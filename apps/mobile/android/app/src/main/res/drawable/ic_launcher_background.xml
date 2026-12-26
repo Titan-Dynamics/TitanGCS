@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- the ground of resources/icon.svg in apps/desktop, under ic_launcher_foreground, which scripts/icon.ts there makes -->
+<!-- the ground of resources/icon.svg in apps/desktop, Titan Planner's own, under ic_launcher_foreground, which scripts/icon.ts there makes -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#1E2125" />
+    <solid android:color="#272725" />
 </shape>
