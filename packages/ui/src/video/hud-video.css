@@ -1,0 +1,6 @@
+/* The video comes into the HUD out of a blur, a little larger and paler, while the HUD's own sky and ground go from over it
+   (hud/Hud.tsx groundFade, as long), and goes the same way under them as they come back */
+canvas[data-video].vid-in{animation:vid-in calc(var(--long)*2) var(--ease-move) both}
+canvas[data-video].vid-out{animation:vid-out calc(var(--long)*2) var(--ease-leave) both}
+@keyframes vid-in{from{filter:blur(14px) saturate(.4);scale:1.08}}
+@keyframes vid-out{to{filter:blur(14px) saturate(.4);scale:1.08}}

@@ -177,3 +177,11 @@ describe('the grid on the ground (TP HudPainter.cs DrawGroundGrid)', () => {
     expect(draw({ north: NaN, east: NaN }).points).toEqual([])
   })
 })
+
+test('as its own ground starts to go or to come, the HUD draws what is there, not what is asked for', async () => {
+  const { groundDrawn } = await import('../src/hud/Hud.tsx')
+  // the first picture of a video coming in: all of the ground still; of one going: none yet
+  expect(groundDrawn(1)).toBe('horizon')
+  expect(groundDrawn(0)).toBe('none')
+  expect([0.01, 0.5, 0.99].map(groundDrawn)).toEqual(['both', 'both', 'both'])
+})

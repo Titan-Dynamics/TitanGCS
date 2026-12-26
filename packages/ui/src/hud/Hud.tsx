@@ -4,7 +4,7 @@ import { drawHud } from './draw.ts'
 import { onIcon } from './legacy/icons.ts'
 import type { Zone } from './look.ts'
 import { HudEase } from './smooth.ts'
-import { useTokens } from '../theme/tokens.ts'
+import { amount, useTokens } from '../theme/tokens.ts'
 import { flashes, isOpen } from './titan/frame.ts'
 import { BLINK_MS } from './titan/rules.ts'
 
@@ -29,6 +29,20 @@ export interface HudProps {
 
 /** how the marks come and go where they are hidden and shown */
 const FADE = 'opacity 250ms ease'
+/**
+ * How long the HUD's own sky and ground take to go where a video's picture takes their place, and to come back when it has
+ * gone, in ms: twice the theme's long motion, and no time where a theme has none. The picture's own way in and out takes as
+ * long (video/HudBackground.tsx).
+ */
+export const groundFade = (): number => amount('motion.long') * 2000
+/** Slow, fast, slow. */
+const eased = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
+/**
+ * What of its own sky and ground the HUD draws for how much of them there is, 0 to 1: all, none, or both, the one under the
+ * other. By how much there is and not by what is asked for: as they start to go they are all there still, and as they start to
+ * come there are none yet. Drawn by what was asked, the first picture of each way had the video bare, or the ground whole.
+ */
+export const groundDrawn = (amount: number): 'horizon' | 'none' | 'both' => (amount >= 1 ? 'horizon' : amount <= 0 ? 'none' : 'both')
 /** The head-up display. It fills its parent; the parent sets the aspect ratio. */
 export function Hud({ data, options = defaultHudOptions, onZone, onContextMenu, onDoubleClick, hidden = false, onPaint, smooth = false, of }: HudProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -42,6 +56,10 @@ export function Hud({ data, options = defaultHudOptions, onZone, onContextMenu, 
     const ctx = el.getContext('2d')!
     let frame = 0
     let key = ''
+    // How much of its own sky and ground it has, 0 to 1, and where that is on its way to: they go and come over a while, by
+    // the maintainer, and do not snap. Drawn twice while they do, with them and without, the one under the other.
+    let ground = latest.current.options.background === 'horizon' ? 1 : 0, going: { from: number; to: number; start: number } | undefined
+    let under: HTMLCanvasElement | undefined
     const draw = () => {
       frame = 0
       const { clientWidth: w, clientHeight: h } = el
@@ -54,12 +72,36 @@ export function Hud({ data, options = defaultHudOptions, onZone, onContextMenu, 
       }
       const now = latest.current
       // between two reports it is on its way from the one to the other
-      const eased = now.smooth ? ease.update(now.data, performance.now(), now.of) : undefined
-      const next = drawHud(ctx, w, h, dpr, eased?.data ?? now.data, now.options, Date.now())
+      const between = now.smooth ? ease.update(now.data, performance.now(), now.of) : undefined
+      const data = between?.data ?? now.data, time = Date.now()
+      const want = now.options.background === 'horizon' ? 1 : 0, took = groundFade()
+      if (want !== (going?.to ?? ground)) going = took > 0 ? { from: ground, to: want, start: performance.now() } : undefined
+      if (going) {
+        const t = (performance.now() - going.start) / took
+        ground = t >= 1 ? going.to : going.from + (going.to - going.from) * eased(t)
+        if (t >= 1) going = undefined
+      } else ground = want
+      let next: Zone[]
+      const drawn = groundDrawn(ground)
+      if (drawn === 'both') {
+        under ??= document.createElement('canvas')
+        if (under.width !== pw || under.height !== ph) {
+          under.width = pw
+          under.height = ph
+        }
+        drawHud(under.getContext('2d')!, w, h, dpr, data, { ...now.options, background: 'horizon' }, time)
+        next = drawHud(ctx, w, h, dpr, data, { ...now.options, background: 'none' }, time)
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+        ctx.globalCompositeOperation = 'destination-over'
+        ctx.globalAlpha = ground
+        ctx.drawImage(under, 0, 0)
+        ctx.globalAlpha = 1
+        ctx.globalCompositeOperation = 'source-over'
+      } else next = drawHud(ctx, w, h, dpr, data, { ...now.options, background: drawn }, time)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       now.onPaint?.(ctx, w, h)
       // and is drawn again with the next frame until it is there
-      if (eased?.moving) redraw.current?.()
+      if (between?.moving || going) redraw.current?.()
       const k = next.map((z) => `${z.id},${z.x | 0},${z.y | 0},${z.w | 0}`).join()
       if (k !== key) {
         key = k

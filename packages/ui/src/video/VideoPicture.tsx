@@ -11,7 +11,8 @@ export function place(fit: Fit, boxWidth: number, boxHeight: number, width: numb
   return { x: (boxWidth - w) / 2, y: (boxHeight - h) / 2, w, h }
 }
 /** The video of a channel, drawn as it comes: nothing is kept back, so that it shows what is now. */
-export function VideoPicture({ channel, fit, style }: { channel: VideoChannel; fit: Fit; style?: CSSProperties }) {
+/** `keep`: with no picture any more it stays as it was, for what fades it out. */
+export function VideoPicture({ channel, fit, style, keep = false, className }: { channel: VideoChannel; fit: Fit; style?: CSSProperties; keep?: boolean; className?: string | undefined }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const el = ref.current!, ctx = el.getContext('2d', { alpha: false, desynchronized: true })!, p = player(channel)
@@ -19,7 +20,10 @@ export function VideoPicture({ channel, fit, style }: { channel: VideoChannel; f
       const dpr = window.devicePixelRatio || 1, w = Math.round(el.clientWidth * dpr), h = Math.round(el.clientHeight * dpr)
       if (!w || !h) return
       if (el.width !== w || el.height !== h) { el.width = w; el.height = h }
-      if (!picture) { ctx.clearRect(0, 0, w, h); return }
+      if (!picture) {
+        if (!keep) ctx.clearRect(0, 0, w, h)
+        return
+      }
       const at = place(fit, w, h, picture.width, picture.height)
       if (fit === 'contain') { ctx.fillStyle = token('video.background'); ctx.fillRect(0, 0, w, h) }
       ctx.drawImage(picture.image, at.x, at.y, at.w, at.h)
@@ -29,6 +33,6 @@ export function VideoPicture({ channel, fit, style }: { channel: VideoChannel; f
     const stop = p.listen(draw), sizes = new ResizeObserver(() => { draw(p.picture) })
     sizes.observe(el)
     return () => { stop(); sizes.disconnect() }
-  }, [channel, fit])
-  return <canvas ref={ref} data-video={channel} aria-hidden="true" style={{ display: 'block', width: '100%', height: '100%', ...style }} />
+  }, [channel, fit, keep])
+  return <canvas ref={ref} data-video={channel} aria-hidden="true" className={className} style={{ display: 'block', width: '100%', height: '100%', ...style }} />
 }
