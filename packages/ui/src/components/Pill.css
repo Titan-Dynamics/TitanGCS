@@ -10,4 +10,7 @@
 .dot{width:8px;height:8px;border-radius:50%;background:var(--t3);flex:none;display:inline-block}
 /* a link's quality (LinkBars): the lit ones in the color of how it is, the others dim, as the Titan HUD has them */
 .bars{flex:none}.bars rect{fill:var(--t1);opacity:.35}.bars rect.lit{fill:currentColor;opacity:1}
+/* nothing comes over the link: red at half strength, on and off by the clock as the HUD's LINK LOST is */
+.bars.lost rect{fill:var(--rd);opacity:.5;animation:bars-lost var(--flash) step-end var(--phase) infinite}
+@keyframes bars-lost{50%{opacity:.12}}
 .dot.gn{background:var(--gn)}.dot.yl{background:var(--ylf)}.dot.rd{background:var(--rd)}.dot.up{background:var(--tk-status-connected)}

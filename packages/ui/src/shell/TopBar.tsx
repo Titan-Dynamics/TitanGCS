@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import { Chip, LinkBars } from '../components/Pill.tsx'
+import { BLINK_MS } from '../hud/titan/rules.ts'
 import { Tag } from '../components/Tag.tsx'
 import { cx } from '../components/cx.ts'
 import { useT } from '../components/text.ts'
@@ -77,7 +78,8 @@ function ConnectionChip({ vehicle, open, onClick }: { vehicle: VehicleInfo | und
   const quality = useField('linkqualitygcs', 0, vehicle?.key)
   return (
     <Chip className="conn" aria-label={vehicle ? `Connection: ${vehicleName(vehicle)}` : 'Connection'} aria-expanded={open} onClick={onClick}>
-      <LinkBars quality={vehicle && !lost ? quality : 0} />
+      {/* none of it comes any more: as the HUD says LINK LOST, and as often */}
+      <LinkBars quality={vehicle && !lost ? quality : 0} {...(vehicle && (lost || quality <= 0) && { flash: BLINK_MS })} />
       {vehicle ? <span className="bb">{vehicleName(vehicle)}</span> : <span className="t2">{vehicles.length ? 'Choose a vehicle' : 'Not connected'}</span>}
       {vehicle && aircraft.length > 1 && aircraft.includes(vehicle) && <Tag>{aircraft.indexOf(vehicle) + 1} of {aircraft.length}</Tag>}
     </Chip>
