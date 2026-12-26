@@ -82,7 +82,7 @@ test('each command of the list, and each of the map\'s menu', async ({ page, sit
     await menu([0.55, 0.5], 'Home', 'Set EKF origin here')
 
     await page.getByRole('button', { name: 'Waypoint 5', exact: true }).click()
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Go to Waypoint' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm' }).click()
     await b.until('it flies to it in Auto', () => b.state.mode === 'Auto' && b.state.wpno === 5)
     await menu([0.5, 0.5], 'Misc', 'Jump to tag')
     await type('7')

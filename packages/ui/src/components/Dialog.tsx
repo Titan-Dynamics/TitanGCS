@@ -170,7 +170,8 @@ export function ConfirmDialog({ title, text, action, cancel = 'Cancel', danger, 
         {askAgain && <Checkbox small checked={again} onChange={setAgain}>Show me again</Checkbox>}
       </>}
     >
-      <p className="msg-text">{text}</p>
+      {/* a question that its title asks whole has no more to say, and no room for it */}
+      {text ? <p className="msg-text">{text}</p> : undefined}
     </Dialog>
   )
 }

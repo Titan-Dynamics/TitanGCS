@@ -2,15 +2,18 @@ import { poiInk } from '@tgcs/core/poi/poi.ts'
 import { useState, type CSSProperties, type MouseEvent } from 'react'
 import { Button, Dialog, Field, Labeled, Menu, NumberField, type MenuEntry } from '../../components/index.ts'
 import { ask } from '../../components/dialogs.tsx'
-import { readSetting, writeSetting } from '../../stores/index.ts'
 import { MapMarker } from '../layers.tsx'
 import type { LngLat } from '../MapView.tsx'
-import { hex, parseColor } from '@tgcs/core/theme/color.ts'
+import { hex, parseColor, readColor } from '@tgcs/core/theme/color.ts'
 import { css, useToken } from '../../theme/tokens.ts'
 import { addPoi, changePoi, clearPois, deletePoi, exportPois, hasPois, importPois, usePois, type Poi } from './store.ts'
 
 /** One without a color of its own is in the theme's, as a color field takes it. */
 const useAccent = () => hex(parseColor(useToken('map.poi'))!.rgb)
+/** The colors a point is offered, by their names, after the theme's own: a press each. Any other is the last one's, to choose. */
+const offered = ['Red', 'OrangeRed', 'DarkOrange', 'Gold', 'Yellow', 'LimeGreen', 'Green', 'Turquoise', 'DeepSkyBlue', 'RoyalBlue', 'BlueViolet', 'Magenta', 'HotPink', 'White', 'Silver', 'Black']
+  .map((name) => ({ name: name.replace(/([a-z])([A-Z])/g, '$1 $2'), color: hex(readColor(name)!) }))
+const same = (a: string, b: string): boolean => a.toUpperCase() === b.toUpperCase()
 /** Asks for a point's name, color and position. TP PoiDialog.cs. */
 function PoiDialog({ title, poi, onAnswer }: { title: string; poi: Poi; onAnswer(p: Poi | null): void }) {
   const accent = useAccent()
@@ -20,7 +23,6 @@ function PoiDialog({ title, poi, onAnswer }: { title: string; poi: Poi; onAnswer
   const done = () => {
     // one left in the accent stays in it, whatever the theme is later
     const picked = color.toUpperCase() === (poi.color ?? accent).toUpperCase() ? poi.color : color.toUpperCase()
-    if (picked !== poi.color && picked) writeSetting('poi_color', picked)
     onAnswer({ ...at, name, color: picked })
   }
   return (
@@ -30,14 +32,23 @@ function PoiDialog({ title, poi, onAnswer }: { title: string; poi: Poi; onAnswer
         <div className="fx g10">
           <Labeled label="Latitude"><NumberField value={at.lat} onChange={(lat) => setAt({ ...at, lat })} min={-90} max={90} step={0.0001} decimals={7} onCard width={130} /></Labeled>
           <Labeled label="Longitude"><NumberField value={at.lng} onChange={(lng) => setAt({ ...at, lng })} min={-180} max={180} step={0.0001} decimals={7} onCard width={130} /></Labeled>
-          <Labeled label="Color"><input type="color" value={color} onChange={(e) => setColor(e.target.value)} style={{ width: 44, height: 30 }} /></Labeled>
         </div>
+        <Labeled label="Color">
+          <div className="poi-colors" role="radiogroup" aria-label="Color">
+            {[{ name: 'Default', color: accent }, ...offered].map((o) => (
+              <button key={o.name} type="button" role="radio" aria-checked={same(o.color, color)} aria-label={o.name} data-tip={o.name} className="poi-color" style={{ background: o.color }} onClick={() => setColor(o.color)} />
+            ))}
+            {/* any other: the system's own way to choose one, which shows it when it is none of those */}
+            <input type="color" aria-label="Other color" data-tip="Other" className="poi-color" data-on={[accent, ...offered.map((o) => o.color)].some((c) => same(c, color)) ? undefined : true} value={color} onChange={(e) => setColor(e.target.value)} />
+          </div>
+        </Labeled>
       </div>
     </Dialog>
   )
 }
 export async function insertPoi(at: LngLat): Promise<void> {
-  const poi: Poi = { lat: at.lat, lng: at.lng, name: '', color: readSetting('poi_color', '') || undefined }
+  // one of the grid's colors, any of them, by the maintainer: points made one after another are told apart
+  const poi: Poi = { lat: at.lat, lng: at.lng, name: '', color: offered[Math.floor(Math.random() * offered.length)]!.color }
   const p = await ask<Poi | null>((answer) => <PoiDialog title="Add POI" poi={poi} onAnswer={answer} />)
   if (p) addPoi(p)
 }

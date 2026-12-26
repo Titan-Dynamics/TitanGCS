@@ -178,8 +178,8 @@ export async function goToWaypoint(seq: number): Promise<void> {
   const v = await target()
   if (!v) return
   const yes = isTouch() ? await askSlide(`Slide to waypoint ${seq}`) : await confirm({
-    title: 'Go to Waypoint', text: `Go to waypoint ${seq}?\n\nIt becomes the current waypoint and the vehicle switches to Auto.`,
-    action: 'Go to Waypoint', showAgain: 'Map2DClickWaypointGoThere',
+    // its title and which one, and no more, by the maintainer
+    title: `Go to Waypoint ${seq}`, text: '', action: 'Confirm', showAgain: 'Map2DClickWaypointGoThere',
   })
   if (!yes) return
   if (await run('Go to Waypoint', () => link.call('vehicle.setWPCurrent', { vehicle: v.key, seq })))

@@ -79,6 +79,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
   const where = useSetting('Map2D_ShowPosition', true)[0]
   const several = useVehicleList().length > 1
   const copter = useSelectedVehicle()?.firmware === 'ArduCopter2'
+  const guided = /^guided/i.test(useField('mode', ''))
   // TP's Dowding plugin adds its two where it is installed, which it is not in TP's own build: here while Dowding is enabled
   const [dowding] = useSetting('Dowding_enabled', false)
   return (
@@ -149,7 +150,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
         </div>}
       </MapView>
       </GimbalStage>
-      {menu && <Menu anchor={menu} entries={menu.quick ? quickMenu(menu.at, menu, keep(menu.at)) : mapMenu(menu.at, overlap, several, copter, dowding, menu, keep(menu.at))} label="Map" onClose={() => setMenu(undefined)} />}
+      {menu && <Menu anchor={menu} entries={menu.quick ? quickMenu(menu.at, menu, keep(menu.at)) : mapMenu(menu.at, overlap, several, copter, dowding, { from: menu, keep: keep(menu.at), guided })} label="Map" onClose={() => setMenu(undefined)} />}
       {settings && <MapSettings onClose={() => setSettings(false)} />}
     </>
   )
@@ -304,11 +305,15 @@ function Held({ at }: { at: LngLat | undefined }) {
   }, [map, lat, lng])
   return null
 }
-/** `from`: where on the screen the menu was asked for; what it asks next is asked there. `keep`: until that is answered. */
-export function mapMenu(at: LngLat, overlap: boolean, several: boolean, copter: boolean, dowding: boolean, from?: Point, keep: (what: Promise<unknown>) => void = (what) => void what): MenuEntry[] {
+/**
+ * `from`: where on the screen the menu was asked for; what it asks next is asked there. `keep`: until that is answered.
+ * `guided`: the vehicle is in Guided, where an altitude can be set: by the maintainer Set altitude is offered there alone,
+ * and not always as in TP, which only keeps it for the next Go here otherwise. The ring under a finger has it always.
+ */
+export function mapMenu(at: LngLat, overlap: boolean, several: boolean, copter: boolean, dowding: boolean, { from, keep = (what) => void what, guided = true }: { from?: Point; keep?: (what: Promise<unknown>) => void; guided?: boolean } = {}): MenuEntry[] {
   return [
     { label: 'Go here', shortcut: DOUBLE, onSelect: () => keep(flyToHere(at, from)) },
-    { label: 'Set altitude', onSelect: () => keep(flyToHereAlt(from)) },
+    ...(guided ? [{ label: 'Set altitude', onSelect: () => keep(flyToHereAlt(from)) }] : []),
     { label: 'Go to coords', onSelect: () => void flyToCoords() },
     poiMenu(at),
     'divider',

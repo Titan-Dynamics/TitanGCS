@@ -39,6 +39,12 @@
 .maplibregl-marker:has(>.wpm.ghost){pointer-events:none}
 /* TP GMapMarkerRallyPt.cs */
 .wpm.rally{width:24px;height:24px;background:var(--tk-map-rally-background);color:var(--tk-map-rally-text);border:2px solid var(--tk-map-rally-border);line-height:20px;box-shadow:0 0 0 1px var(--tk-map-shadow)}
+/* the colors a point is offered (poi/PoiLayer.tsx): a grid of them, the one chosen ringed; the last is any other */
+.poi-colors{display:grid;grid-template-columns:repeat(9,26px);gap:8px}
+.poi-color{width:26px;height:26px;padding:0;border:0;border-radius:var(--r2);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t1) 25%,transparent);cursor:pointer;appearance:none;background:none}
+.poi-color:is([aria-checked="true"],[data-on]){outline:2px solid var(--t1);outline-offset:2px}
+input.poi-color::-webkit-color-swatch-wrapper{padding:0}
+input.poi-color::-webkit-color-swatch{border:0;border-radius:var(--r2)}
 .wpm.poi{width:auto;height:auto;background:none;border:0;display:flex;align-items:center;gap:5px;color:var(--tk-map-label);text-shadow:0 0 3px var(--tk-map-halo),0 0 2px var(--tk-map-halo);font-size:12px}
 /* TP GMapMarkerPOI.Draw: a disc in its color, with an outline and a dot in the middle that stand out from it (--ink), and a shadow round it */
 .wpm.poi i{width:18px;height:18px;border-radius:50%;border:2px solid var(--ink,var(--tk-map-label));background:radial-gradient(circle,var(--ink,var(--tk-map-label)) 0 2.5px,var(--color) 3px);box-shadow:0 0 0 1px var(--tk-map-shadow)}
