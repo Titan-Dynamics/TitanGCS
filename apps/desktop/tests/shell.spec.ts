@@ -332,7 +332,7 @@ test.describe('with a vehicle', () => {
     const list = page.getByRole('dialog', { name: 'Flight modes' })
     await shot(page, 'mode-menu')
     await list.getByRole('option', { name: /^Drift/ }).hover()
-    await list.getByRole('button', { name: 'Pin Drift' }).click()
+    await list.getByRole('button', { name: 'Dock Drift' }).click()
     await expect(page.getByRole('group', { name: 'Pinned modes' }).getByRole('button', { name: 'Drift' })).toBeVisible()
     await list.getByRole('combobox').fill('circ')
     await page.keyboard.press('Enter')

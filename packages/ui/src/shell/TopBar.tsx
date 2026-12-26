@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
+import { Menu } from '../components/Menu.tsx'
 import { Chip, LinkBars } from '../components/Pill.tsx'
 import { BLINK_MS } from '../hud/titan/rules.ts'
 import { Tag } from '../components/Tag.tsx'
@@ -13,6 +14,7 @@ import { armOrDisarm, setMode } from './commands.ts'
 import { GpsChip } from './Gps.tsx'
 import { ModeMenu } from './ModeMenu.tsx'
 import { toolbarModes, useConfiguredModes, useModes, usePins } from './modes.ts'
+import { useReorder } from './reorder.ts'
 import { mac, useShortcut } from './shortcuts.ts'
 
 /** The same on every screen. The vehicle's part shows while there is one, as in TP. */
@@ -47,6 +49,17 @@ function VehicleState({ vehicle }: { vehicle: VehicleInfo }) {
   const bar = toolbarModes(configured, pins.pinned, modes)
   const [list, setList] = useState<Element>()
   const pin = (m: string) => <button key={m} type="button" className={cx('sg', m === mode && 'sel')} aria-pressed={m === mode} onClick={() => void setMode(vehicle.key, m)}>{m}</button>
+  // The person's own: the right button undocks one, and a drag puts it elsewhere among them. Those of the vehicle's switch
+  // are its parameters'
+  const [menu, setMenu] = useState<{ x: number; y: number; mode: string }>()
+  const reorder = useReorder('x', bar.own, pins.movePin)
+  const docked = (m: string) => (
+    <button key={m} type="button" className={cx('sg', m === mode && 'sel')} aria-pressed={m === mode} onClick={() => void setMode(vehicle.key, m)} {...reorder(m)}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        setMenu({ x: e.clientX, y: e.clientY, mode: m })
+      }}>{m}</button>
+  )
   return (
     <>
       <Chip data-guard data-coach="arm" className={armed ? 'armed' : 'disarmed'} data-tip={armed ? 'Disarm' : 'Arm'} onClick={() => void armOrDisarm(vehicle.key)}><Steady text={t(armed ? 'Armed' : 'Disarmed')} of={[t('Armed'), t('Disarmed')]} /></Chip>
@@ -61,9 +74,10 @@ function VehicleState({ vehicle }: { vehicle: VehicleInfo }) {
         <div className="pins" role="group" aria-label="Pinned modes">
           {bar.configured.map(pin)}
           {bar.configured.length > 0 && bar.own.length > 0 && <span className="div" />}
-          {bar.own.map(pin)}
+          {bar.own.map(docked)}
         </div>
       )}
+      {menu && <Menu anchor={menu} label={menu.mode} entries={[{ label: 'Undock', onSelect: () => pins.togglePin(menu.mode) }]} onClose={() => setMenu(undefined)} />}
       <GpsChip vehicle={vehicle.key} />
     </>
   )

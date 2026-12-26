@@ -20,12 +20,12 @@ export function ModeSheet() {
   return v ? <Modes v={v} /> : null
 }
 function Modes({ v }: { v: VehicleInfo }) {
-  const modes = useModes(v), configured = useConfiguredModes(v, modes), { pinned, favorites } = usePins()
+  const modes = useModes(v), configured = useConfiguredModes(v, modes), { pinned } = usePins()
   const mode = useField('mode', '', v.key), armed = useField('armed', false, v.key), can = useCanSend(v)
   const [every, setEvery] = useState(false)
   const has = (name: string) => modes.find((m) => m.name.toLowerCase() === name.toLowerCase())?.name
   // what is wanted in a hurry is there whatever the switch has
-  const first = [...new Set(['Auto', 'Loiter', 'RTL', ...configured, ...pinned, ...favorites].map(has).filter((m) => m !== undefined))]
+  const first = [...new Set(['Auto', 'Loiter', 'RTL', ...configured, ...pinned].map(has).filter((m) => m !== undefined))]
   const shown = every ? [...first, ...modes.map((m) => m.name).filter((m) => !first.includes(m)).sort((a, b) => a.localeCompare(b))] : first
   return (
     <Dialog title="Mode" onClose={close}>

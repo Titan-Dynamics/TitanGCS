@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatEndpoint, isBluetooth, isFlightController, parseEndpoint, portName, rate } from '../src/connection/format.ts'
-import { configuredModes, toolbarModes } from '../src/shell/modes.ts'
+import { configuredModes, movedPin, toolbarModes } from '../src/shell/modes.ts'
 import { matches } from '../src/shell/shortcuts.ts'
 
 const modes = [{ id: 0, name: 'Stabilize' }, { id: 3, name: 'Auto' }, { id: 5, name: 'Loiter' }, { id: 6, name: 'RTL' }, { id: 9, name: 'Land' }]
@@ -9,6 +9,15 @@ const params = (...values: number[]) => new Map(values.map((value, i) => [`FLTMO
 describe('modes', () => {
   it('lists the switch once each, in order', () => expect(configuredModes(params(5, 3, 5, 6, 99, 0), modes, 'ArduCopter2')).toEqual(['Loiter', 'Auto', 'RTL', 'Stabilize']))
   it('reads MODE1 on a rover', () => expect(configuredModes(new Map([['MODE1', { value: 3 }], ['FLTMODE1', { value: 5 }]]), modes, 'ArduRover')).toEqual(['Auto']))
+  it('puts a docked mode before another, or last, by a drag', () => {
+    const docked = ['Land', 'Drift', 'Circle']
+    expect(movedPin(docked, 'Circle', 'Land')).toEqual(['Circle', 'Land', 'Drift'])
+    expect(movedPin(docked, 'Land', 'Circle')).toEqual(['Drift', 'Land', 'Circle'])
+    expect(movedPin(docked, 'Land', undefined)).toEqual(['Drift', 'Circle', 'Land'])
+    // before itself, or one that is not docked: as it was
+    expect(movedPin(docked, 'Drift', 'Drift')).toEqual(docked)
+    expect(movedPin(docked, 'Auto', 'Land')).toEqual(docked)
+  })
   it('has the configured modes, then the pins, and only what the vehicle has', () => {
     expect(toolbarModes(['Loiter', 'Auto'], ['Auto', 'Land', 'QHOVER'], modes)).toEqual({ configured: ['Loiter', 'Auto'], own: ['Land'] })
     expect(toolbarModes([], ['Auto', 'Land', 'QHOVER'], modes)).toEqual({ configured: [], own: ['Auto', 'Land'] })
