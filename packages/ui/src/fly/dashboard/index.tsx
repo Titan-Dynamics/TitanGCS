@@ -152,7 +152,7 @@ export default function Dashboard() {
     else if (by !== undefined) { if (tiles[at + by]) save(moveTile(saved, at, at + by)) } else return
     e.preventDefault()
   }
-  // Add, Edit, Remove and Reset, and no more: a double click on its tab has the dashboard in a window of its own. Nothing
+  // Add, Edit, Remove and Reset, and no more: its tab's own menu has the dashboard in a window of its own (Pop Out). Nothing
   // while it is locked
   const entries = (at: number, point: Anchor): MenuEntry[] => (locked ? [] : [
     { label: 'Add', onSelect: () => setAdding(at >= 0 ? { at: at + 1, anchor: cellOn(at) } : { at: tiles.length, anchor: point }) },

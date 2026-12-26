@@ -127,10 +127,11 @@ function Strip({ side, names, sides, value, onChange, onOpen, label }: {
   }
   return (
     <div onContextMenu={(e) => show(e, [reset, hint])}>
-      <Tabs tabs={mine.map((id) => ({ id, label: byId.get(id)!.label }))} value={value} onChange={onChange} label={label} add={add} onTabDoubleClick={popOut}
+      <Tabs tabs={mine.map((id) => ({ id, label: byId.get(id)!.label }))} value={value} onChange={onChange} label={label} add={add}
         drag={{ group: 'fly', strip: side, onDrop: drop }}
         onTabContextMenu={(id, e) => show(e, [
-          { label: 'Pop Out', icon: 'pop', disabled: !own.has(id), end: 'Double-click', onSelect: () => popOut(id) },
+          // the only way to it, by the maintainer: a double press on a tab did it too, as TP's does, and came by mistake
+          { label: 'Pop Out', icon: 'pop', disabled: !own.has(id), onSelect: () => popOut(id) },
           { label: side === 'hud' ? 'Move Under the Map' : 'Move Under the HUD', onSelect: () => keep({ ...sides, [side]: mine.filter((n) => n !== id), [other]: [...sides[other], id] }) },
           { label: 'Move Left', disabled: mine[0] === id, onSelect: () => move(id, -1) },
           { label: 'Move Right', disabled: mine.at(-1) === id, onSelect: () => move(id, 1) },

@@ -16,7 +16,6 @@ export interface TabsProps<T extends string> {
   /** what "+" offers: the hidden tabs */
   add?: MenuEntry[]
   onTabContextMenu?: (id: T, e: MouseEvent) => void
-  onTabDoubleClick?: (id: T) => void
   /**
    * Its tabs are dragged to another place in it, and to the strips with the same group: `onDrop` gets the tab, the
    * strip's name it was let go on, and where it goes there, before the tab at that index as the strip is now. Not called
@@ -69,7 +68,7 @@ export function showing(widths: readonly number[], room: number, more: number, o
 }
 
 /** A tab strip. Tabs that do not fit go into More; the open one always shows. The panel under it is the caller's, `role="tabpanel"`. */
-export function Tabs<T extends string>({ tabs, value, onChange, label, add, onTabContextMenu, onTabDoubleClick, drag }: TabsProps<T>) {
+export function Tabs<T extends string>({ tabs, value, onChange, label, add, onTabContextMenu, drag }: TabsProps<T>) {
   const [dragging, setDragging] = useState<{ id: T; label: string; x: number; y: number; dx: number; dy: number; drop: Drop | undefined }>()
   // a click that ends a drag is not one on the tab
   const dragged = useRef(false)
@@ -156,7 +155,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, add, onTa
           key={t.id} type="button" role="tab" className={cx('tab', t.id === value && 'on', dragging?.id === t.id && 'lifted')} aria-selected={t.id === value} tabIndex={t.id === value || (!open && t === shown[0]) ? 0 : -1}
           data-index={tabs.indexOf(t)} data-flip={t.id}
           onPointerDown={(e) => press(e, t)}
-          onClick={() => { if (!dragged.current) onChange(t.id) }} onDoubleClick={() => onTabDoubleClick?.(t.id)} onContextMenu={(e) => onTabContextMenu?.(t.id, e)}
+          onClick={() => { if (!dragged.current) onChange(t.id) }} onContextMenu={(e) => onTabContextMenu?.(t.id, e)}
         >
           {say(t.label)}{t.badge}
         </button>
