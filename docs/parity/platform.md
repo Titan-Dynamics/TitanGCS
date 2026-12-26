@@ -15,7 +15,7 @@ Tests: `I` is `apps/desktop/test/import.test.ts`, `D` is `updater.test.ts` there
 | While a board or radio is flashed, quitting, closing the main window and reloading its page ask first; an update and "reset all settings" are refused | ours; TP goes without a word | `main/flashing.ts`, `shell/platform.tsx` | `flashing.test.ts` (the question, the update); `tests/flashing.spec.ts`, with a made-up SiK radio that gets all of its firmware. Windows shutting down, and the settings reset: not proven |
 | P-SHELL-10 A pop-out opens where it was left | `FlightData.cs` | `windows.ts` popOut | Not proven |
 | P-SHELL-11 Starts maximized, or where it was left | `MainV2.cs` | `windows.ts` openMain | Not proven: tests keep windows hidden |
-| P-SHELL-21 The icon | `mpdesktop.ico` | `resources/icon.*`: the drawing TP's is of, with GCS for TP. Its T is where TP's is, to the pixel at 1024 and at 256 (left 10.06%, top 12.4%, 79.88% wide), on the same ground, square (measured 2026-12-26) | In the packages |
+| P-SHELL-21 The icon | `mpdesktop.ico` | `resources/icon.*`: Titan's mark and GCS over the HUD's horizon and ladder, by the maintainer (F-111); every picture of it from `resources/icon.svg` | In the packages |
 | P-OFF-04 Works without a network | | | The specs run with `offline` set. Not proven with the network off |
 | P-FIX-44 The Bluetooth search can't crash the app | | Web Bluetooth | E "a Bluetooth radio ..." (connections) |
 | P-FIX-46 Packages are whole | | G | G |

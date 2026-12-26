@@ -19,10 +19,10 @@ async function draw(width: number, height: number, style = '', box = { x: 0, y: 
   await page.setContent(`<style>body{margin:0;overflow:hidden}svg{position:absolute;overflow:visible;left:${box.x}px;top:${box.y}px;width:${box.size}px;height:${box.size}px}${style}</style>${picture}`)
   return page.screenshot({ omitBackground: true })
 }
-/** Whole and square at every size, as Titan Planner's own is (mpdesktop.ico): the same T, as large and as far from the edges. */
+/** Whole, as it is drawn, at every size. */
 const square = (size: number) => draw(size, size)
-/** As macOS has its own, which no other system rounds for it: 824 of 1024 px, its corners rounded, with a shadow round it. */
-const mac = (size: number) => draw(size, size, `#shape rect{rx:228px}svg{filter:drop-shadow(0 ${size * 0.012}px ${size * 0.012}px #0006)}`, { x: size * 0.0977, y: size * 0.0977, size: size * 0.8047 })
+/** As macOS has its own: 824 of 1024 px, with a shadow round it. */
+const mac = (size: number) => draw(size, size, `svg{filter:drop-shadow(0 ${size * 0.012}px ${size * 0.012}px #0006)}`, { x: size * 0.0977, y: size * 0.0977, size: size * 0.8047 })
 
 /** ICO: a folder of PNGs, which Windows reads at every size since Vista. */
 function ico(pictures: { size: number; png: Buffer }[]): Buffer {
@@ -71,7 +71,7 @@ writeFileSync(join(resources, 'icon.icns'), icns(apple))
 // Android: its launcher cuts the shape itself, out of the middle two thirds, and has the ground from drawable/ic_launcher_background.xml
 const res = join(root, 'apps/mobile/android/app/src/main/res')
 const bare = '#tile{display:none}#all{clip-path:none}'
-/** smaller, for the T's wings to be well inside a circle: on the ground's own color, so that no edge shows */
+/** smaller, for the mark's wings and the letters to be well inside a circle */
 const inCircle = '#craft{transform:translate(512px,512px) scale(.82) translate(-512px,-512px)}'
 const dp = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 }
 for (const [density, by] of Object.entries(dp)) {
@@ -86,7 +86,7 @@ for (const folder of readdirSync(res).filter((d) => d.startsWith('drawable'))) {
   try { was = readFileSync(file) } catch { continue }
   // the size it has: a PNG's is at 16
   const width = was.readUInt32BE(16), height = was.readUInt32BE(20), size = Math.min(width, height) * 0.62
-  // on the icon's own ground, so that it has no edge
-  writeFileSync(file, await draw(width, height, 'body{background:#272725}', { x: (width - size) / 2, y: (height - size) / 2, size }))
+  // whole, in its own shape: the ground has no edge of its own
+  writeFileSync(file, await draw(width, height, 'body{background:#161617}', { x: (width - size) / 2, y: (height - size) / 2, size }))
 }
 await browser.close()
