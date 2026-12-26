@@ -1,4 +1,5 @@
 import './tuning.css'
+import { NoVehicle } from '../../../windows/NoVehicle.tsx'
 import { useRef, useState, type ReactNode } from 'react'
 import { newIn47 } from '@tgcs/core/tuning/changes47.ts'
 import { kindOf, limitsOf, lockedTo, shownCards, startsLocked, unitOf, type ShownRow } from '@tgcs/core/tuning/changes.ts'
@@ -125,8 +126,9 @@ export function RoverTuning() {
 }
 /** FLY's tab: the page for the vehicle, a copter's for any other. TP FlightData.cs TabShown. */
 export function FlyTuning() {
-  const firmware = useSelectedVehicle()?.firmware, params = useParams()
-  if (params.size === 0) return <p className="t2" style={{ padding: 12 }}>Connect to the vehicle to tune it.</p>
+  const vehicle = useSelectedVehicle(), firmware = vehicle?.firmware, params = useParams()
+  // what it still has of a vehicle that has gone stays; with nothing and no vehicle, what every such tab says
+  if (params.size === 0) return vehicle ? <p className="t2" style={{ padding: 12 }}>Connect to the vehicle to tune it.</p> : <NoVehicle />
   if (firmware === 'ArduPlane') return <TuningView compact title="Basic Tuning" page={PLANE} />
   if (firmware === 'ArduRover') return <TuningView compact title="Basic Tuning" page={ROVER} />
   return <TuningView compact title="Extended Tuning" page={COPTER} none={hovers(firmware, params) ? undefined : "These settings are a copter's, or a plane's that can hover."} />

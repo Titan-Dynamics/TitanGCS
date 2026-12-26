@@ -10,6 +10,7 @@ import {
 import { useShortcut } from '../shell/shortcuts.ts'
 import { useForm } from '../stores/form.ts'
 import { useDisplay } from '../stores/display.ts'
+import { NoVehicle } from '../windows/NoVehicle.tsx'
 import { desktop, useParams, useSelectedVehicle, useSetting, useSettingsFrom, writeSetting } from '../stores/index.ts'
 import { useOpenedParams } from '../shell/files.ts'
 import { askReboot, commitParams, compareWithTable, loadIntoTable, pending, refreshParams, resetToDefault, saveParamFile, writeTable } from './actions.ts'
@@ -230,7 +231,7 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
         onContextMenu(e)
       }}
       rowClass={(r) => (r.state === 'failed' ? 'failed' : undefined)} pinned={(r) => r.favorite} widths={embedded ? {} : widths} {...(!embedded && { onWidth: setWidth })}
-      empty={size === 0 ? <EmptyState title="No parameters yet.">Connect to a vehicle, or load a file.</EmptyState> : <EmptyState title="No parameters match." />}
+      empty={size === 0 ? (embedded && !vehicle ? <NoVehicle /> : <EmptyState title="No parameters yet.">Connect to a vehicle, or load a file.</EmptyState>) : <EmptyState title="No parameters match." />}
     />
   )
   return (

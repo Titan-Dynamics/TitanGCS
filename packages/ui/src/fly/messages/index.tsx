@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from '
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { StatusMessage, VehicleKey } from '@tgcs/core/api/link.ts'
 import { cx, SeverityTag, useContextMenu } from '../../components/index.ts'
+import { NoVehicle } from '../../windows/NoVehicle.tsx'
 import { desktop, useMessages, useSelectedKey } from '../../stores/index.ts'
 import { isMenuKey, openMenu } from '../dashboard/menu-key.ts'
 import { afterClear, asText, clock, keepPlace, ROW } from './list.ts'
@@ -69,7 +70,7 @@ export default function Messages() {
   }
   return (
     <div className="msgs" ref={scroller} role="listbox" aria-label="Messages" tabIndex={0} onKeyDown={keys} onContextMenu={onContextMenu}>
-      {list.length === 0 ? <div className="msgs-none">No messages</div> : (
+      {list.length === 0 ? (vehicle === undefined ? <div className="msgs-none"><NoVehicle /></div> : <div className="msgs-none">No messages</div>) : (
         <div className="inner" role="presentation" style={{ height: virtual.getTotalSize() }}>
           {virtual.getVirtualItems().map((v) => {
             const m = row(v.index)

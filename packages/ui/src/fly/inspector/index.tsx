@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEve
 import type { MessageRate, VehicleInfo } from '@tgcs/core/api/link.ts'
 import { sentKey } from '@tgcs/core/api/link-tools.ts'
 import { messageById, type FieldDef } from '@tgcs/core/mavlink/payload.ts'
+import { NoVehicle } from '../../windows/NoVehicle.tsx'
 import { cx, Dialog, EmptyState, Field, Icon, Select, Splitter, Switch, toast } from '../../components/index.ts'
 import { desktop, link, useLinks, useSetting, useVehicleList } from '../../stores/index.ts'
 import { closeWindow, showNode } from '../../windows/WindowHost.tsx'
@@ -163,7 +164,7 @@ export default function Inspector() {
         <span className="fx g6 s12 nw" data-tip="Also list what the planner sends"><Switch checked={own} onChange={setOwn} label="GCS traffic" />GCS traffic</span>
       </div>
       <div className="col grow" ref={box}>
-        {key ? (
+        {lines.length === 0 && !searching && vehicles.length === 0 ? <NoVehicle /> : key ? (
           <Splitter key={String(shape.across)} id={shape.across ? 'InspectorAcross' : 'InspectorDown'} direction={shape.across ? 'across' : 'down'} sized="second" initial={shape.size} min={shape.across ? 260 : 190} minOther={shape.across ? 220 : 90} label="Size of the graph">
             {[list, <FieldGraph key={`${key.vehicle} ${fieldKeyTitle(key)}`} k={key} onPopOut={() => showGraph(key)} />]}
           </Splitter>

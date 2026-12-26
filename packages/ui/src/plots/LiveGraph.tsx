@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button, cx, MenuButton, NumberField, showError, toast, useContextMenu } from '../components/index.ts'
 import { csvName, csvOf, DEFAULT_POINTS, graphUnits, keptPoints, makeGraph, MAX_POINTS, MIN_POINTS, roomFor, smoothChoice, smoothChoices, timeTicks, type Graph, type Sample } from '../fly/inspector/graph.ts'
 import { graphNumber, holdRange, valueSteps } from '../fly/inspector/series-analysis.ts'
-import { desktop, useSetting } from '../stores/index.ts'
+import { desktop, useSelectedKey, useSetting } from '../stores/index.ts'
+import { NoVehicle } from '../windows/NoVehicle.tsx'
 import { plotColor, plotDash, type Column, type Range } from './scale.ts'
 import { TimePlot, type PlotSeries } from './TimePlot.tsx'
 
@@ -106,7 +107,9 @@ export function LiveGraph({ source, tools, label, color = 0, children }: {
     { label: 'Reset', disabled: !view, onSelect: () => setView(undefined) },
     { label: 'Save Data As CSV…', disabled: graph.x.length === 0, onSelect: () => void saveCsv(source, points) },
   ], 'Graph')
-  const plot = graph.x.length === 0 ? <div className="grow live-plot none t3 s12">{derivative ? 'No changes to graph yet' : 'No readings yet'}</div> : (
+  // readings of a vehicle that has gone stay; with none and no vehicle, what every such tab says
+  const connected = useSelectedKey() !== undefined
+  const plot = graph.x.length === 0 ? (connected ? <div className="grow live-plot none t3 s12">{derivative ? 'No changes to graph yet' : 'No readings yet'}</div> : <NoVehicle />) : (
     <div className="col grow live-plot" onContextMenu={menu.onContextMenu}>
       <TimePlot label={`${label}, the last ${graph.x.length} readings${units && ` in ${units}`}`} series={series} data={data} left={y} view={view} onView={setView} yText={graphNumber} ySteps={valueSteps} xTicks={ticks} />
       {menu.menu}
