@@ -38,7 +38,7 @@ export function useAutoHide(): [on: boolean, set: (on: boolean) => void] {
   const theme = useLook((s) => themeHides(s.panels.nav))
   return useSetting<boolean>(autoHideKey, theme)
 }
-/** Page transition animations: the person's choice, or else the theme's, which is off but where it says so. */
+/** Animate screen transitions: the person's choice, or else the theme's, which is off but where it says so. */
 export function usePageTransitions(): [on: boolean, set: (on: boolean) => void] {
   const theme = useLook((s) => s.panels.screens?.transition === true)
   return useSetting<boolean>(pageTransitionsKey, theme)

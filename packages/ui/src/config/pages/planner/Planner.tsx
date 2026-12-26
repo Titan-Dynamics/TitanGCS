@@ -135,7 +135,7 @@ function General() {
       <Profile />
       {!inBrowser && <Line name="Log folder"><span className="el s12" style={{ maxWidth: 150, direction: 'rtl' }} data-tip={shown}>{`\u200E${shown}`}</span><Button size="small" onClick={() => void browse()}>Browse</Button></Line>}
       <Checkbox checked={autoHide} onChange={setAutoHide} tip="A press on the logo shows it. Choosing a theme sets it to the theme's.">Auto hide left panel when connected</Checkbox>
-      <Checkbox checked={moves} onChange={setMoves} tip="Choosing a theme sets it to the theme's.">Page transition animations</Checkbox>
+      <Checkbox checked={moves} onChange={setMoves} tip="Choosing a theme sets it to the theme's.">Animate screen transitions</Checkbox>
       <Tick setting="ask_mode_change">Ask before changing mode</Tick>
       <Checkbox checked={protectedNow} onChange={(on) => void protect(on)}>Password protect SETUP and SETTINGS</Checkbox>
       <Tick setting="analyticsoptout" tip="Which screens and tools are used, under a random id. With this ticked nothing is sent.">Opt out of anonymous statistics</Tick>

@@ -20,7 +20,7 @@ const rules = <T extends z.ZodRawShape>(shape: T) => z.strictObject({ ...shape, 
 export const panelsSchema = z.strictObject({
   nav: rules({ mode: mode.optional(), reveal: reveal.optional() }).optional(),
   connection: rules({ mode: mode.optional() }).optional(),
-  /** the screens between them: whether one gives way to another with both moving, until the person says (Page transition animations) */
+  /** the screens between them: whether one gives way to another with both moving, until the person says (Animate screen transitions) */
   screens: z.strictObject({ transition: z.boolean().optional() }).optional(),
 })
 /** How what is in a dashboard tile is put together. Which tiles there are and what they show is the person's, the same in every theme. */

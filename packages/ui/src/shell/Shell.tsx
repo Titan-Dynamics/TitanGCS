@@ -39,7 +39,7 @@ export function Shell() {
   const [seen, setSeen] = useState<readonly Screen[]>([now])
   if (!seen.includes(now)) setSeen([...seen, now])
   const touch = useTouch(), under = useTouchState((s) => s.page !== undefined)
-  // the screen in sight. With Page transition animations on, beside the list of screens, it gives way to the one chosen, both moving
+  // the screen in sight. With Animate screen transitions on, beside the list of screens, it gives way to the one chosen, both moving
   // (motion.ts turn); otherwise the one chosen is there at once, and fades in
   const [moving] = usePageTransitions(), turned = moving && !touch
   const [last, setLast] = useState(now), shown = turned ? last : now
