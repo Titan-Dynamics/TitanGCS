@@ -1,0 +1,47 @@
+import { useEffect } from 'react'
+import type { TouchBarAction, TouchBarState } from '@tgcs/core/api/desktop.ts'
+import type { VehicleInfo } from '@tgcs/core/api/link.ts'
+import { useT } from '../components/text.ts'
+import { desktop } from '../stores/clients.ts'
+import { useDisplay } from '../stores/display.ts'
+import { readField, useField, useSelectedVehicle, useVehicles } from '../stores/vehicles.ts'
+import { armOrDisarm, setMode } from './commands.ts'
+import { toolbarModes, useConfiguredModes, useModes, usePins } from './modes.ts'
+import { listed, navigate, useNavigation } from './navigation.ts'
+
+/** A touch does what the same control of the rail and the top bar does, with its questions. */
+export function touchBarAction(action: TouchBarAction): void {
+  // as the keys: what a dialog asks is answered first
+  if (document.querySelector('dialog:modal')) return
+  if (action.do === 'screen') {
+    const screen = listed.find((s) => s === action.screen)
+    if (screen) navigate(screen)
+    return
+  }
+  // the bar can be a moment behind: a touch is for the vehicle, and for the arming, that it showed
+  if (action.vehicle !== useVehicles.getState().selected) return
+  if (action.do === 'mode') void setMode(action.vehicle, action.mode)
+  else if (action.arm !== (readField<boolean>('armed', action.vehicle) ?? false)) void armOrDisarm(action.vehicle)
+}
+
+/** What the Touch Bar of a MacBook Pro shows (apps/desktop/src/main/touch-bar.ts). Nothing in the page. */
+export function TouchBar() {
+  const vehicle = useSelectedVehicle()
+  useEffect(() => desktop.on('touchBar', touchBarAction), [])
+  return vehicle ? <OfVehicle key={vehicle.key} vehicle={vehicle} /> : <Shows />
+}
+function OfVehicle({ vehicle }: { vehicle: VehicleInfo }) {
+  const t = useT()
+  const armed = useField('armed', false, vehicle.key), mode = useField('mode', '', vehicle.key)
+  const modes = useModes(vehicle), bar = toolbarModes(useConfiguredModes(vehicle, modes), usePins().pinned, modes)
+  return <Shows vehicle={{ key: vehicle.key, armed, armedText: t(armed ? 'Armed' : 'Disarmed'), armText: t(armed ? 'Disarm' : 'Arm'), mode, modes: [...bar.configured, ...bar.own] }} />
+}
+function Shows({ vehicle }: Pick<TouchBarState, 'vehicle'>) {
+  const t = useT()
+  const screen = useNavigation((s) => s.screen), { displaySimulation } = useDisplay()
+  const state: TouchBarState = { screens: listed.filter((s) => s !== 'sitl' || displaySimulation).map((s) => ({ id: s, label: t(s.toUpperCase()) })), screen, vehicle }
+  // sent when something in it changed, not with every render
+  const text = JSON.stringify(state)
+  useEffect(() => { desktop.call('window.touchBar', JSON.parse(text) as TouchBarState).catch(console.error) }, [text])
+  return null
+}

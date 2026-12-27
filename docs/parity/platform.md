@@ -24,6 +24,7 @@ Tests: `D` is `apps/desktop/test/updater.test.ts`, `LG` is `logging.test.ts` the
 | P-UP-26 Vehicle text can't make a link | `CustomMessageBox.cs` | Our dialogs show text as text and know no `[link;...]` markup, so there is nothing to neutralize | `LinkMarkupTests` don't apply |
 | The computer stays awake while the app is open | `MainV2.cs`, line 922 | `main/platform.ts`; the screen too, while a vehicle is armed | Not proven |
 | Web Tools: AM32, TitanLRS, Backpack, EdgeTX Buddy | `ConfigWebPage.cs` and its four pages | `main/web-view.ts`, `setup/pages/webtools` | P "a website is shown ...", with a page of the test's own. The four sites and their device choosers: not proven |
+| The Touch Bar: screens, arming, modes (F-121) | ours | `main/touch-bar.ts`, `ui/src/shell/TouchBar.tsx` | `tests/touch-bar.spec.ts`: what Electron is given, and what a touch does. How it looks on a real one: not proven |
 | Permissions: the interface gets media, full screen and the clipboard; a website gets nothing but its own devices | ours | `security.ts`, `web-view.ts` | P, both tests |
 
 ## Long run

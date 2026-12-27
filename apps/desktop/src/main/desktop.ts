@@ -11,6 +11,7 @@ import type { Launches } from './launch.ts'
 import type { AppLog } from './logging.ts'
 import type { Settings } from './settings.ts'
 import { onThemes, prepareThemes, readOwnThemes, watchThemes } from './themes.ts'
+import { showTouchBar } from './touch-bar.ts'
 import { version } from './version.ts'
 import { WebViews } from './web-view.ts'
 import type { Windows } from './windows.ts'
@@ -95,6 +96,7 @@ export function serveDesktop(port: Port, win: BrowserWindow, settings: Settings,
       win.setFullScreen(next)
       return next
     },
+    'window.touchBar': (state) => showTouchBar(win, state, (action) => server.emit('touchBar', action)),
     'shell.openExternal': ({ url }) => shell.openExternal(url),
     'shell.showItem': ({ path }) => shell.showItemInFolder(path),
     'shell.openDataFolder': async ({ folder }) => {

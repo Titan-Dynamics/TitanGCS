@@ -24,6 +24,8 @@ import { followNative } from './connection/native.ts'
 import { followRadios } from './connection/radios.ts'
 import { followDrops } from './shell/files.ts'
 import { startPlatform } from './shell/platform.tsx'
+import { mac } from './shell/shortcuts.ts'
+import { TouchBar } from './shell/TouchBar.tsx'
 import { inBrowser } from './stores/browser.ts'
 import type { BrowserHost } from './stores/browser-host.ts'
 import { channels, connectPorts, desktop, link, portOf } from './stores/clients.ts'
@@ -143,6 +145,7 @@ export async function mount(root: HTMLElement, host?: BrowserHost): Promise<void
       {view === null && inBrowser && <JoinOffer />}
       {view === null && host && <BrowserNotice />}
       {view === null && !inBrowser && <ArmHint />}
+      {view === null && !inBrowser && mac && <TouchBar />}
       {view === null && <PluginShortcuts />}
       <DialogHost />
       <ToastHost />

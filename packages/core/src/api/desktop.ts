@@ -22,6 +22,15 @@ export interface AppInfo {
 }
 /** A line one of the app's processes or windows wrote to its console. */
 export interface LogLine { time: number; source: string; level: 'info' | 'warning' | 'error'; text: string }
+/** What the Touch Bar of a MacBook Pro shows, with its texts as they are to be read. */
+const touchBar = z.object({
+  screens: z.array(z.object({ id: z.string(), label: z.string() })),
+  screen: z.string(),
+  vehicle: z.object({ key: z.string(), armed: z.boolean(), armedText: z.string(), armText: z.string(), mode: z.string(), modes: z.array(z.string()) }).optional(),
+})
+export type TouchBarState = z.input<typeof touchBar>
+/** A touch on it; `arm` is what the touched button said. */
+export type TouchBarAction = { do: 'screen'; screen: string } | { do: 'arm'; vehicle: string; arm: boolean } | { do: 'mode'; vehicle: string; mode: string }
 export const desktopMethods = {
   'app.info': method(z.object({})).returns<AppInfo>(),
   /** What the command line, a document opened with the app, or a second start of it asked for since this was last called. */
@@ -56,6 +65,8 @@ export const desktopMethods = {
   /** From a window of its own: shows one of the app's windows (ui windows/registry.ts) in the main window, which comes to the front. */
   'window.inMain': method(z.object({ id: z.string() })).returns<void>(),
   'window.fullScreen': method(z.object({ on: z.boolean().optional() })).returns<boolean>(),
+  /** macOS alone; the other systems have none. */
+  'window.touchBar': method(touchBar).returns<void>(),
   'shell.openExternal': method(z.object({ url: z.url({ protocol: /^https?$/ }) })).returns<void>(),
   'shell.showItem': method(z.object({ path: z.string() })).returns<void>(),
   /** Opens a folder of the app's data, made if it isn't there yet. */
@@ -71,6 +82,7 @@ export interface DesktopEvents extends WebViewEvents {
   launch: Record<string, never>
   /** to the main window: another window asks for one of the app's windows, `window.inMain` */
   show: { window: string }
+  touchBar: TouchBarAction
   /** the Bluetooth radios a search has found so far */
   bluetooth: { devices: { id: string; name: string }[] }
   settings: Record<string, string | null>

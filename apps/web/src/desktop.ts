@@ -109,6 +109,7 @@ export function serveDesktop(port: Port, win: Window, { settings, mounts, lines,
     },
     // a browser's windows show what they are asked for themselves (ui windows/WindowHost.tsx)
     'window.inMain': () => undefined,
+    'window.touchBar': () => undefined,
     'window.fullScreen': async ({ on }) => {
       const next = on ?? win.document.fullscreenElement === null
       if (next) await win.document.documentElement.requestFullscreen()
