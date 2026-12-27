@@ -324,6 +324,35 @@ test.describe('with a vehicle', () => {
     await expect(bar.getByRole('button', { name: 'Armed', exact: true })).toBeVisible()
   })
 
+  test('Search says that arming asks first only while it does', async ({ started: { page } }) => {
+    const bar = page.getByRole('banner'), box = page.getByRole('dialog', { name: 'Search everything' })
+    const command = async (name: string) => {
+      await page.keyboard.press('ControlOrMeta+k')
+      await expect(box.getByRole('combobox')).toBeFocused()
+      await page.keyboard.type(name)
+      return box.getByRole('group', { name: 'Do' }).getByRole('option').filter({ has: page.getByText(name, { exact: true }) })
+    }
+    await bar.getByRole('button', { name: 'Armed', exact: true }).click()
+    await expect(bar.getByRole('button', { name: 'Disarmed', exact: true })).toBeVisible()
+    const asks = await command('Arm')
+    await expect(asks).toContainText('Asks first')
+    await asks.click()
+    const ask = page.getByRole('alertdialog', { name: 'Arm Vehicle' })
+    await ask.getByRole('checkbox', { name: 'Show me again' }).click()
+    await ask.getByRole('button', { name: 'Arm', exact: true }).click()
+    // disarming from Search asks always
+    await expect(bar.getByRole('button', { name: 'Armed', exact: true })).toBeVisible()
+    await expect(await command('Disarm')).toContainText('Asks first')
+    await page.keyboard.press('Escape')
+    await bar.getByRole('button', { name: 'Armed', exact: true }).click()
+    const arm = await command('Arm')
+    await expect(arm).toBeVisible()
+    await expect(arm).not.toContainText('Asks first')
+    await arm.click()
+    await expect(bar.getByRole('button', { name: 'Armed', exact: true })).toBeVisible()
+    await expect(ask).toHaveCount(0)
+  })
+
   test('the mode list searches, sets and pins', async ({ started: { page } }) => {
     await page.getByRole('button', { name: /^Flight mode/ }).click()
     const list = page.getByRole('dialog', { name: 'Flight modes' })

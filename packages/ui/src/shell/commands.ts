@@ -1,5 +1,5 @@
 import type { CommandResult, VehicleKey } from '@tgcs/core/api/link.ts'
-import { confirm, showMessage, showError } from '../components/dialogs.tsx'
+import { confirm, isAsked, showMessage, showError } from '../components/dialogs.tsx'
 import { link } from '../stores/clients.ts'
 import { readSetting } from '../stores/settings.ts'
 import { readField, readMessages } from '../stores/vehicles.ts'
@@ -7,6 +7,10 @@ import { isTouch } from '../stores/form.ts'
 import { askSlide, useTouchState } from './touch/state.ts'
 
 const failed = (r: CommandResult) => r.outcome === 'rejected' || r.outcome === 'timeout'
+
+const ARM_QUESTION = 'ArmVehicleConfirmation'
+/** Whether arming asks first: on touch always, by a slide. */
+export const armingAsks = (): boolean => isTouch() || isAsked(ARM_QUESTION)
 
 /** TP ToolStripVehicleState.ArmButton_Click: asks before arming, and offers to force what the vehicle refused, with its reasons. `asked`: a slide has asked already. */
 export async function armOrDisarm(vehicle: VehicleKey, asked = false): Promise<void> {
@@ -18,7 +22,7 @@ export async function armOrDisarm(vehicle: VehicleKey, asked = false): Promise<v
     if (!(await askSlide('Slide to disarm', true)) || !readField<boolean>('armed', vehicle)) return
   }
   try {
-    if (arm && !asked && !(await confirm({ title: 'Arm Vehicle', text: "Please confirm you'd like to ARM the vehicle.", action: 'Arm', showAgain: 'ArmVehicleConfirmation' }))) return
+    if (arm && !asked && !(await confirm({ title: 'Arm Vehicle', text: "Please confirm you'd like to ARM the vehicle.", action: 'Arm', showAgain: ARM_QUESTION }))) return
     const seen = new Set(readMessages(vehicle))
     const result = await link.call('vehicle.arm', { vehicle, arm, force: false })
     if (!failed(result)) return

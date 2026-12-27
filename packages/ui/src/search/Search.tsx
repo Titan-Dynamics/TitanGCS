@@ -14,7 +14,7 @@ import { showParam, searchParams } from '../params/show.ts'
 import { useMeta, writeParam } from '../params/index.ts'
 import { setupPages } from '../setup/index.tsx'
 import { useShellActions } from '../shell/actions.ts'
-import { armOrDisarm, setMode } from '../shell/commands.ts'
+import { armingAsks, armOrDisarm, setMode } from '../shell/commands.ts'
 import { useModes } from '../shell/modes.ts'
 import { navigate, screens } from '../shell/navigation.ts'
 import { isShown, isUsable, usePageContext, type Page } from '../shell/PagedScreen.tsx'
@@ -70,7 +70,7 @@ function useEntries(vehicle: VehicleInfo | undefined, modes: readonly { name: st
     const list: Entry[] = []
     if (vehicle && context.connected) {
       for (const m of modes) list.push({ id: `mode/${m.name}`, group: 'Do', kind: 'Flight mode', icon: 'rtl', title: `Set mode ${m.name}`, detail: '', words: m.name, about: `Asks the vehicle to change to ${m.name}, at once.`, run: () => void setMode(vehicle.key, m.name) })
-      list.push({ id: 'arm', group: 'Do', kind: 'Command', icon: 'bolt', title: armed ? 'Disarm' : 'Arm', detail: 'Asks first', words: 'motors safety', run: () => void askArm(vehicle, armed) })
+      list.push({ id: 'arm', group: 'Do', kind: 'Command', icon: 'bolt', title: armed ? 'Disarm' : 'Arm', detail: armed || armingAsks() ? 'Asks first' : '', words: 'motors safety', run: () => void askArm(vehicle, armed) })
     }
     list.push({ id: 'theme', group: 'Do', kind: 'Command', icon: other === 'light' ? 'sun' : 'moon', title: `Use the ${other} theme`, detail: '', words: 'dark light appearance', run: () => writeSetting(modeKey, other) })
     for (const s of screens) if ((s !== 'sitl' || display.displaySimulation) && (s !== 'settings' || display.displayPlannerSettings)) list.push({ id: `screen/${s}`, group: 'Go to', kind: 'Screen', icon: s === 'settings' ? 'gear' : s, title: s.toUpperCase(), detail: screenNames[s], words: screenWords[s] ?? '', run: () => navigate(s) })

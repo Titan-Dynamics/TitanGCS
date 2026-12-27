@@ -29,10 +29,13 @@ export interface ConfirmOptions {
   /** shows "Show me again" and remembers the answer under TP's key, `SHOWAGAIN_<tag>` (Common.MessageShowAgain) */
   showAgain?: string
 }
+const againKey = (tag: string): string => `SHOWAGAIN_${tag.replace(/[ +\-.]/g, '_')}`
+/** Whether a question with this `showAgain` is still asked: not once "Show me again" was unticked. */
+export const isAsked = (tag: string): boolean => readSetting(againKey(tag), true)
 /** A question in a window. False when it is cancelled or closed. */
 export async function confirm({ showAgain, ...options }: ConfirmOptions): Promise<boolean> {
-  const key = showAgain && `SHOWAGAIN_${showAgain.replace(/[ +\-.]/g, '_')}`
-  if (key && !readSetting(key, true)) return true
+  const key = showAgain && againKey(showAgain)
+  if (showAgain && !isAsked(showAgain)) return true
   return ask<boolean>((done) => (
     <ConfirmDialog
       {...options} copy={copy} askAgain={key !== undefined}
