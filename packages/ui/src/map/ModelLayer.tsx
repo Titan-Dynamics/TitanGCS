@@ -29,7 +29,7 @@ import { cameraEye, pixelsPerMeter } from './camera.ts'
 import { useMap } from './MapView.tsx'
 import { posesOf, type Pose } from './poses.ts'
 import { rendererOf, sceneOf, type Line3 } from './scene3d.ts'
-import { lineColors, useFlatVehicles } from './VehicleLayer.tsx'
+import { lineColors } from './VehicleLayer.tsx'
 
 const RAD = Math.PI / 180
 /** TP's setting for how long the vehicle's lines are, in pixels, and what it is until it is changed: by the maintainer 300, where TP has 500 */
@@ -161,7 +161,7 @@ const CORNERS = 0.225
 const GLOW_FROM = 30
 interface Glow { lat: number; lng: number; alt: number; color: readonly number[]; radius: number; away: number; picture: HTMLCanvasElement | undefined; name: string; key: string; heading: number; scale: number; /** how much of it is to be seen, 0 to 1 */ seen: number }
 
-export interface ModelOptions { scale: number; color: string; stlPath: string; selected: string | undefined; hide: string | undefined; flat: boolean }
+export interface ModelOptions { scale: number; color: string; stlPath: string; selected: string | undefined; hide: string | undefined }
 interface Drawn { lat: number; lng: number; alt: number; turn: Mat4; geometry: BufferGeometry; color: readonly number[]; opacity: number; /** to a meter of the model's own, and the least it is on the screen */ k: number; least: number }
 
 class Models implements CustomLayerInterface {
@@ -185,7 +185,7 @@ class Models implements CustomLayerInterface {
   #shapes = { level: 1, at: 0 }
   #square: BufferGeometry | undefined
   #gone = false
-  options: ModelOptions = { scale: defaults.scale, color: defaults.color, stlPath: '', selected: undefined, hide: undefined, flat: false }
+  options: ModelOptions = { scale: defaults.scale, color: defaults.color, stlPath: '', selected: undefined, hide: undefined }
 
   /** `over`: a canvas over the map and its markers, as large as the map */
   constructor(map: GlMap, over: HTMLCanvasElement) {
@@ -236,12 +236,12 @@ class Models implements CustomLayerInterface {
   /** The vehicles, the selected one last and so over the others, then the aircraft around. */
   #list(): Drawn[] {
     const poses = posesOf(this.#map)
-    const { scale, selected, hide, flat } = this.options
+    const { scale, selected, hide } = this.options
     const color = (readColor(this.options.color) ?? [255, 0, 0]).map((v) => v / 255)
     const out: Drawn[] = []
     // TP's InactiveDisplayStyle: the others as the selected one, at half opacity, or not there
     const others = readSetting('GMapMarkerBase_InactiveStyle', 'Transparent')
-    for (const p of flat ? [] : poses.all().sort((a, b) => Number(a.key === selected) - Number(b.key === selected))) {
+    for (const p of poses.all().sort((a, b) => Number(a.key === selected) - Number(b.key === selected))) {
       const own = p.key === selected
       if (!own && others === 'Hidden') continue
       const geometry = this.#geometry(p.name)
@@ -463,7 +463,6 @@ export function ModelLayer({ hide }: { hide?: string | undefined }) {
   const scenes = useSceneVehicles()
   const { scale, color, stlPath } = useMap3D()
   const selected = useSelectedKey()
-  const flat = useFlatVehicles()
   const layer = useRef<Models>(undefined)
   useEffect(() => {
     const l = new Models(map, over.current!)
@@ -477,9 +476,9 @@ export function ModelLayer({ hide }: { hide?: string | undefined }) {
   }, [map])
   useEffect(() => { posesOf(map).scenes = scenes }, [map, scenes])
   useEffect(() => {
-    if (layer.current) layer.current.options = { scale, color, stlPath, selected, hide, flat }
+    if (layer.current) layer.current.options = { scale, color, stlPath, selected, hide }
     map.triggerRepaint()
-  }, [map, scale, color, stlPath, selected, hide, flat])
+  }, [map, scale, color, stlPath, selected, hide])
   // Their lines, with every frame as they move: the selected one's, and the others' where they are drawn as it is (TP's
   // InactiveDisplayStyle Normal); not of the one looked from, whose view they would cross
   useEffect(() => {

@@ -15,6 +15,7 @@ Sources read: `GCSViews/FlightData.cs`, `Controls/{DataMapOverlay,Map2DSettingsD
 
 ## Differences from TP
 
+- FLY and PLAN are not put away while another screen is open (`shell/Shell.tsx`): their maps, FLY's video and what their panes hold go on as they were, and nothing starts over when one is back. They are out of sight meanwhile and take no key. PLAN's map takes the place of FLY's as it is opened, as in TP (`FlightPlanner.cs` Activate), and FLY's that of PLAN's, only while no vehicle is connected; with one, each keeps its own place. By the maintainer. Unit `map.test.ts` "a map that stayed ...".
 - While the map goes with the vehicle, the wheel and two fingers zoom about the middle, where the vehicle is; once it was moved, about the pointer as in TP. `fly-screen.spec.ts` "zooming keeps the vehicle in the middle while the map goes with it".
 - The map goes with the vehicle until it is moved away from it, where TP has a Follow button that any drag turns off: moved so that the vehicle stays within a circle about the map's middle, a fifth of its shorter side in radius, it comes back at once when it is let go; moved further it stays, until it is moved back to within that circle and let go, or Re-center is pressed. A zoom changes none of that. Re-center, where Follow was, brings it back from above, north up, at zoom 15. The button is dark while the map is moved away, has its mark in the accent while the map goes with the vehicle, and is lit all over while it does so at zoom 15. In Chase a finger on a touchscreen goes round the vehicle as the mouse does, and two fingers come closer.
 - The wind's dial has the sign for wind at its top left, under its rim, by the maintainer. It is at the bottom left, with the scale over the position beside it; the position's pill has the coordinate system first, and its height without "above home".
@@ -26,7 +27,7 @@ Sources read: `GCSViews/FlightData.cs`, `Controls/{DataMapOverlay,Map2DSettingsD
 - The legend's boxes turn off the line beside them. The distance-to-home balloon has its unit and waits for a home.
 - The takeoff altitude is in meters, as in TP, and the box says so. Fly To Coords checks its coordinates. The EKF origin can be set over the sea (TP refuses where it has no ground height).
 - Points of interest are kept in the setting `poi.txt`, in the format of TP's file. Import and Export use that format.
-- A custom aircraft icon is kept in the settings, so it still shows when its file is gone.
+- TP's picture of one's own for the vehicles (Choose Image, `custom_aircraft_icon`, `GMapMarkerCustom`) is not here, by the maintainer: a vehicle is a model in the map, of the STL file that Map Settings names where there is one.
 - With several vehicles each has its number under it. TP writes it on copters only.
 
 ## The right-click menu (P-DEV-08)

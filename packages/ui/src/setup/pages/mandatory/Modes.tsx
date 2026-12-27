@@ -6,7 +6,6 @@ import { Button, Card, Checkbox, Dialog } from '../../../components/index.ts'
 import { ParamControl, ParamSelect, useMeta, useParamValue } from '../../../params/index.ts'
 import { useParams, useSelectedVehicle, useSetting } from '../../../stores/index.ts'
 import { useModes } from '../../../shell/modes.ts'
-import { useDisplay } from '../../../stores/display.ts'
 import { About, LinkTo, PulseBar, Setting, SetupPage, Table, Tr, usePulses } from './parts.tsx'
 
 export default function Modes() {
@@ -14,10 +13,10 @@ export default function Modes() {
   return v ? <For v={v} /> : null
 }
 function For({ v }: { v: VehicleInfo }) {
-  const params = useParams(), meta = useMeta(), modes = useModes(v), pulses = usePulses('in', 16), display = useDisplay(), [setting, setSetting] = useSetting('FlightModeUserParams', '')
+  const params = useParams(), meta = useMeta(), modes = useModes(v), pulses = usePulses('in', 16), [setting, setSetting] = useSetting('FlightModeUserParams', '')
   const [editing, setEditing] = useState<string>()
   const param = modeChannelParam(params), channel = modeChannel(params), pulse = channel > 0 ? pulses[channel - 1] : undefined, position = positionOf(pulse)
-  const copter = v.firmware === 'ArduCopter2', simple = copter && !display.standardFlightModesOnly && params.has('SIMPLE')
+  const copter = v.firmware === 'ArduCopter2', simple = copter && params.has('SIMPLE')
   const options = setting === '' ? usualOptions : parseOptions(setting)
   const listOf = (name: string) => {
     const now = params.get(name) && Math.round(params.get(name)!.value)

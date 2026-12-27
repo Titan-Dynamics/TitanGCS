@@ -10,7 +10,6 @@ import { Press } from '../../shell/touch/Press.tsx'
 import { chooseMode } from '../../shell/touch/send.ts'
 import { useCanSend } from '../../shell/touch/sheets.tsx'
 import { useTouchState } from '../../shell/touch/state.ts'
-import { useDisplay } from '../../stores/display.ts'
 import { useForm } from '../../stores/form.ts'
 import { useField, useParams, useSelectedVehicle, useSetting, useUnits } from '../../stores/index.ts'
 import { WhoHasControl } from '../../connection/JoinLaptop.tsx'
@@ -124,8 +123,8 @@ const icons: Partial<Record<string, IconName>> = {
 /** The strip on touch, by the tabs' names; every tab is in All, whatever is in it. */
 const TABS = 'FlightData_TouchTabs', first = 'tabQuick,tabActions,tabPagePreFlight,tabPagemessages,tabStatus,tabVideo,tabParams'
 function Tabs() {
-  const display = useDisplay(), plugged = useAdded('tab')
-  const names = useMemo(() => [...flyTabs.map((t) => t.id).filter((n) => isDisplayed(n, display)), ...plugged.map(tabId)], [display, plugged])
+  const plugged = useAdded('tab')
+  const names = useMemo(() => [...flyTabs.map((t) => t.id).filter(isDisplayed), ...plugged.map(tabId)], [plugged])
   const [kept, setKept] = useSetting(TABS, first), all = useTouchState((s) => s.all)
   const [open, setOpen] = usePage<string>('fly', 'tabQuick')
   const [editing, setEditing] = useState(false)

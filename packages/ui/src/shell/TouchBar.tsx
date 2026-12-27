@@ -3,7 +3,6 @@ import type { TouchBarAction, TouchBarState } from '@tgcs/core/api/desktop.ts'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import { useT } from '../components/text.ts'
 import { desktop } from '../stores/clients.ts'
-import { useDisplay } from '../stores/display.ts'
 import { rgbOf, useTokens, type TokenName } from '../theme/tokens.ts'
 import { readField, useField, useSelectedVehicle, useVehicles } from '../stores/vehicles.ts'
 import { useShellActions } from './actions.ts'
@@ -11,6 +10,7 @@ import { armOrDisarm, setMode } from './commands.ts'
 import { toolbarModes, useConfiguredModes, useModes, usePins } from './modes.ts'
 import { listed, navigate, useNavigation } from './navigation.ts'
 import { touchBarButton, useTouchBar } from './touch-bar.ts'
+import { inBrowser } from '../stores/browser.ts'
 
 /** A touch does what the same control of the rail and the top bar does, with its questions. */
 export function touchBarAction(action: TouchBarAction): void {
@@ -45,10 +45,10 @@ const hex = (name: TokenName) => `#${rgbOf(name).map((c) => Math.round(c).toStri
 /** `vehicle` is on FLY's alone; its modes are asked for on the others too, so that they are there with FLY. */
 function Shows({ vehicle }: Pick<TouchBarState, 'vehicle'>) {
   const t = useT()
-  const screen = useNavigation((s) => s.screen), { displaySimulation } = useDisplay(), { buttons } = useTouchBar()
+  const screen = useNavigation((s) => s.screen), { buttons } = useTouchBar()
   useTokens((s) => s.all)
   const state: TouchBarState = {
-    screens: listed.filter((s) => s !== 'sitl' || displaySimulation).map((s) => ({ id: s, label: t(s.toUpperCase()) })), screen, vehicle: screen === 'fly' ? vehicle : undefined,
+    screens: listed.filter((s) => s !== 'sitl' || !inBrowser).map((s) => ({ id: s, label: t(s.toUpperCase()) })), screen, vehicle: screen === 'fly' ? vehicle : undefined,
     buttons: buttons.map(({ id, label, enabled = true, tone }) => ({ id, label: t(label), enabled, ...(tone && { color: hex(`touchBar.${tone}`) }) })),
     colors: { arm: hex('touchBar.danger'), separator: hex('touchBar.separator') },
     texts: { mode: t('Mode'), cancel: t('Cancel'), search: t('Search everything') },

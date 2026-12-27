@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 import { lazy } from '../components/lazy.ts'
 import { EmptyState } from '../components/index.ts'
-import type { Display, DisplayFlag } from '../stores/display.ts'
+import { inBrowser } from '../stores/browser.ts'
 
 export interface FlyTab {
   /** TP's name, which the kept arrangement uses */
@@ -22,16 +22,11 @@ export const flyTabs: readonly FlyTab[] = ([
   ['tabGauges', 'Gauges', 'gauges'], ['tabTransponder', 'Transponder', 'transponder'], ['tabSwarm', 'Swarm', 'swarm'],
   ['tabLiveData', 'Live Data', 'livedata'], ['tabLinkStats', 'Link Stats', 'linkstats'],
 ] as const).map(([id, label, folder]) => ({ id, label, View: view(folder) }))
-/** Which layout flags show each tab; one without any always does. TP FlightData.cs updateDisplayTabControlActions. */
-const flags: Partial<Record<string, readonly DisplayFlag[]>> = {
-  tabQuick: ['displayQuickTab'], tabPagePreFlight: ['displayPreFlightTab'], tabStatus: ['displayStatusTab'], tabScripts: ['displayScriptsTab'], tabTLogs: ['displayTelemetryTab'],
-  tabPagemessages: ['displayMessagesTab'], tabTransponder: ['displayTransponderTab'], tabParams: ['displayParamsTab'], tabVideo: ['displayVideoTab'], tabTuning: ['displayTuningTab'],
-  tabInspector: ['displayInspectorTab'], tabSwarm: ['displaySwarmTab'], tabGauges: ['displayGaugesTab'],
-  // TP has two such tabs, of which a layout shows one; here the one tab has what the layout shows
-  tabActions: ['displayAdvActionsTab', 'displaySimpleActionsTab'],
-}
-/** TP FlightData.cs Displayed */
-export const isDisplayed = (id: string, display: Display): boolean => flags[id]?.some((f) => display[f]) ?? true
+/**
+ * Every tab is there: TP's layouts (DisplayView.cs, FlightData.cs updateDisplayTabControlActions), which left some out, are not
+ * here, by the maintainer. But Scripts in a browser, which can't start Python.
+ */
+export const isDisplayed = (id: string): boolean => !(inBrowser && id === 'tabScripts')
 export const hudDefaults = ['tabQuick', 'tabActions', 'tabVideo', 'tabTuning', 'tabStatus', 'tabInspector', 'tabPagePreFlight', 'tabScripts', 'tabTLogs']
 export const mapDefaults = ['tabPagemessages', 'tabParams', 'tabLiveData']
 export const removedDefaults = ['tabGauges', 'tabTransponder', 'tabSwarm', 'tabLinkStats']

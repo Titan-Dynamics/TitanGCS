@@ -23,7 +23,7 @@ TP's dashboard as of `eb0ba7f0d` (P-DEV-01), in place of the Quick tab's rows an
 | Menu: Edit Tile..., Remove Tile, Add Tile..., Undock, Reset; locked, Undock alone | `index.tsx` | E; none for a locked one |
 | Dashboard Tile: value, label, units, decimals, color, trend, bar and its range, alert and its levels; each change shows at once, and Cancel puts the tile back. The unit on a tile is a menu of the others, in every theme. A tile's color is the same in every theme; Reset takes the theme's colors for it | `EditTile.tsx`, `index.tsx` | C, E; `themes.spec.ts` |
 | Add Tile: a list that is searched; the tile comes after the one pressed, in a color no tile has | `ValueList.tsx`, `tiles.ts` colorFor | C "one added takes a color"; E |
-| `lockQuickView` of the display configuration | `index.tsx` | None |
+| `lockQuickView` of the display configuration | not here: there are no layouts (`planner-settings.md`, Not ported) | none |
 
 ## Messages: `Controls/MessagesList.cs`
 

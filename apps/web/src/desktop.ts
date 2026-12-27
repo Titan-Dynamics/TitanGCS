@@ -54,7 +54,6 @@ export function serveDesktop(port: Port, win: Window, { settings, mounts, lines,
       settings.reset()
       window.location.reload()
     },
-    'layout.custom': () => null,
     'themes.list': () => readOwnThemes(),
     'log.recent': () => [...lines],
 

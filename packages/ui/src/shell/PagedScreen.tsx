@@ -5,13 +5,13 @@ import { useArrive, useGlide } from '../theme/motion.ts'
 import { useT } from '../components/text.ts'
 import { preload } from '../components/lazy.ts'
 import { cx } from '../components/cx.ts'
-import { useDisplay, type Display, type DisplayFlag } from '../stores/display.ts'
 import { useLinks, useParams, useSelectedVehicle } from '../stores/index.ts'
 import { parseSetting, readSetting, useSettingsFrom, writeSetting } from '../stores/settings.ts'
 import { useForm } from '../stores/form.ts'
 import { useTouchState } from './touch/state.ts'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { usePage, type Screen } from './navigation.ts'
+import { NoVehicle } from '../windows/NoVehicle.tsx'
 
 /** What a page may ask before it is offered. TP InitialSetup.cs and SoftwareConfig.cs HardwareConfig_Load. */
 export interface PageContext {
@@ -34,8 +34,6 @@ export interface Page {
   needs?: 'vehicle' | 'link' | 'none' | 'no vehicle'
   /** false leaves it out of the list, such as a copter's page for a plane */
   shown?: (c: PageContext) => boolean
-  /** the layout's flag for it (stores/display.ts): a layout without it leaves the page out */
-  display?: DisplayFlag
   /** other words, and the parameters on it, that Search everything finds it by */
   keywords?: string
 }
@@ -51,17 +49,16 @@ export function usePageContext(): PageContext {
   return { connected, params, firmware: vehicle?.firmware }
 }
 /** Whether the page is listed at all: by the layout, and by what is connected. */
-export const isShown = (p: Page, c: PageContext, display: Display): boolean => (p.display === undefined || display[p.display]) && (p.shown?.(c) ?? true)
+export const isShown = (p: Page, c: PageContext): boolean => p.shown?.(c) ?? true
 export const isUsable = ({ needs = 'vehicle' }: Page, { connected, params }: PageContext): boolean =>
   needs === 'none' || (needs === 'no vehicle' ? !connected : connected && (needs === 'link' || params.size > 0))
 
 export function PagedScreen({ screen, pages, first, label }: { screen: Screen; pages: readonly Page[]; first: string; label: string }) {
   const t = useT()
   const context = usePageContext()
-  const display = useDisplay()
   const open = context.connected
   const usable = (p: Page) => isUsable(p, context)
-  const shown = pages.filter((p) => isShown(p, context, display)).sort((a, b) => a.order - b.order)
+  const shown = pages.filter((p) => isShown(p, context)).sort((a, b) => a.order - b.order)
   const [id, go] = usePage<string>(screen, first)
   const page = shown.find((p) => p.id === id) ?? shown.find((p) => p.id === first) ?? shown[0]
   const sections = [...new Set(shown.map((p) => p.section))]
@@ -138,7 +135,8 @@ export function PagedScreen({ screen, pages, first, label }: { screen: Screen; p
         </>}
       </nav>}
       <section className="grow pageview" aria-label={t(page?.title)}>
-        {page && !usable(page) && <EmptyState icon="link" title={page.title}>{page.needs === 'no vehicle' ? 'Disconnect from the vehicle to use this page.' : open ? 'Waiting for the vehicle’s parameters.' : 'Connect to a vehicle to use this page.'}</EmptyState>}
+        {/* without a vehicle: what every tab and window says then (windows/NoVehicle.tsx) */}
+        {page && !usable(page) && (page.needs !== 'no vehicle' && !open ? <NoVehicle /> : <EmptyState icon="plug" title={page.needs === 'no vehicle' ? 'Disconnect to use this page' : 'Waiting for parameters'} />)}
         {seen.map((s) => shown.find((p) => p.id === s)).filter((p) => p !== undefined).map((p) => (
           // a page that was left keeps what was typed, and does nothing until it is open again
           <Activity key={p.id} mode={p === page && usable(p) ? 'visible' : 'hidden'}><div className="scroll" ref={p === page ? arrive : undefined}><ErrorBoundary name={p.title}><Suspense fallback={null}><p.View /></Suspense></ErrorBoundary></div></Activity>

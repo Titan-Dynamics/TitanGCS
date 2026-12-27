@@ -9,5 +9,5 @@ const hasFtp = (): boolean => {
 }
 export const pages: Page[] = [
   // the first under Advanced, by the maintainer, before its own, which start at 610 (setup/pages/advanced): TP has it on its CONFIG tab
-  { id: 'mavftp', title: 'MAVFtp', section: 'Advanced', order: 600, needs: 'link', display: 'displayMavFTP', shown: (c) => c.connected && hasFtp(), keywords: 'files SD card logs scripts download upload', View: lazy(() => import('./Ftp.tsx')) },
+  { id: 'mavftp', title: 'MAVFtp', section: 'Advanced', order: 600, needs: 'link', shown: (c) => c.connected && hasFtp(), keywords: 'files SD card logs scripts download upload', View: lazy(() => import('./Ftp.tsx')) },
 ]

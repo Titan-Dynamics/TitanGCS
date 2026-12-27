@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { contrast, parseColor, withAlpha } from '../../src/theme/color.ts'
-import { illegible, kindOf, readTheme, resolveTheme, ruled, themeCss, tokenVar, type ThemeSource } from '../../src/theme/index.ts'
+import { illegible, kindOf, readTheme, resolveTheme, ruled, screenTransition, themeCss, tokenVar, type ThemeSource } from '../../src/theme/index.ts'
 import { themeJsonSchema } from '../../src/theme/schema.ts'
 
 const at = new URL('../../data/themes/', import.meta.url)
@@ -33,8 +33,8 @@ describe('the themes that come with the app', () => {
   it('Glacier and Neon Dusk are Titan Dynamics in other colors: its HUD and its panels, with screens that move as they change, and armed keeps the warning\u2019s color, which is not the accent', () => {
     const [td, glacier, neon] = ['td', 'glacier', 'neon-dusk'].map((id) => resolveTheme(id, new Map(builtin.map((s) => [s.id, s])))) as [ReturnType<typeof resolve>, ReturnType<typeof resolve>, ReturnType<typeof resolve>]
     for (const t of [glacier, neon]) {
-      expect(td.panels.screens).toBeUndefined()
-      expect([t.hud, t.panels]).toEqual([td.hud, { ...td.panels, screens: { transition: true } }])
+      expect(td.panels.screens).toEqual({ transition: 'blink' })
+      expect([t.hud, t.panels]).toEqual([td.hud, { ...td.panels, screens: { transition: 'swipe' } }])
       for (const side of [t.dark, t.light]) {
         expect(side['status.armed']).toBe(side['status.warning'])
         expect(side['status.armed']).not.toBe(side['accent.color'])
@@ -185,6 +185,14 @@ describe('the parts', () => {
     expect(now(true)).toEqual({ mode: 'overlay', reveal: 'hover' })
     expect(now(true, true)).toEqual({ mode: 'overlay', reveal: 'always' })
     expect(ruled(undefined, { connected: true, armed: true, narrow: true }, { mode: 'push' })).toEqual({ mode: 'push' })
+  })
+  it('how one screen gives way to another: each theme’s own, and what a tick said before there were three', () => {
+    const of = (id: string) => screenTransition(resolveTheme(id, new Map(builtin.map((s) => [s.id, s]))).panels.screens?.transition)
+    expect(['recon', 'snipes', 'td', 'burnt-kermit', 'glacier', 'neon-dusk'].map(of)).toEqual(['off', 'off', 'blink', 'off', 'swipe', 'swipe'])
+    expect([screenTransition('Swipe'), screenTransition('off'), screenTransition(true), screenTransition('false'), screenTransition(''), screenTransition(undefined, 'swipe'), screenTransition('sideways', 'off')])
+      .toEqual(['swipe', 'off', 'swipe', 'blink', 'blink', 'swipe', 'off'])
+    // a theme written before there were three still reads
+    expect(screenTransition(resolve(theme('mine', { panels: { screens: { transition: true } } })).panels.screens?.transition)).toBe('swipe')
   })
   it('a file says its own version and name', () => {
     expect(readTheme(theme('a', { name: 'A' }))).toMatchObject({ version: 1, name: 'A' })

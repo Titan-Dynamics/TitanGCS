@@ -1,7 +1,6 @@
 import './preflight.css'
 import { checkText } from '@tgcs/core/preflight/checklist.ts'
 import { Button, cx, EmptyState, Tick } from '../../components/index.ts'
-import { useDisplay } from '../../stores/display.ts'
 import { Icon } from '../../theme/Icon.tsx'
 import { colorNamed } from '../../windows/checklist/colors.ts'
 import { useHand, usePreflight } from './checks.ts'
@@ -9,7 +8,6 @@ import { showWindow } from '../../windows/WindowHost.tsx'
 
 /** The PreFlight tab. TP Controls/PreFlight/CheckListControl.cs. */
 export default function PreFlight() {
-  const edit = useDisplay().displayPreFlightTabEdit
   const { list, rows, done, values } = usePreflight()
   const toggle = (k: string) => useHand.setState((s) => {
     const next = new Set(s.ticked)
@@ -24,7 +22,7 @@ export default function PreFlight() {
         <span className="h3 grow">Before the flight</span>
         {list.length > 0 && <span className={cx('n s14', done === list.length ? 'gn' : 'yl')}>{done} of {list.length}</span>}
         {list.length > 0 && <Button size="small" disabled={hand.length === 0} tip="Untick the checks ticked by hand, for the next flight" onClick={clear}>Clear Ticks</Button>}
-        {edit && <Button size="small" onClick={() => showWindow('checklist')}>Edit</Button>}
+        <Button size="small" onClick={() => showWindow('checklist')}>Edit</Button>
       </div>
       {list.length === 0 ? <EmptyState icon="list" title="No checks yet" /> : (
         <div className="checks scroll" role="list" aria-label="Preflight checklist">

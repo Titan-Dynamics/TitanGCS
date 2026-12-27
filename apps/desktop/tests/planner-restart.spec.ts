@@ -17,11 +17,11 @@ const all = (page: Page) => page.locator('.planner').evaluate((root) => Object.f
   return [`${type === 'radio' ? 'radio ' : ''}${name.trim()}`, type === 'checkbox' || type === 'radio' ? checked : el.getAttribute('role') === 'combobox' && el.tagName !== 'INPUT' ? el.textContent : value]
 })))
 /**
- * Not kept by intent, or with a test of its own: planner.spec (the profile, the layout and the password), languages, and the
+ * Not kept by intent, or with a test of its own: planner.spec (the profile and the password), languages, and the
  * themes (shell.spec, and the theme's own tests), of which one with its own colors takes Light or dark away.
  * Interface as Touch is another frame, which apps/web/tests/touch.spec.ts has.
  */
-const apart = [/^Profile in use$/, /^Layout$/, /^Language$/, /^Theme$/, /^Interface$/, /^Password protect/, /^Write every MAVLink message/, /^radio /, /^Voice$/, / file$/]
+const apart = [/^Profile in use$/, /^Language$/, /^Theme$/, /^Interface$/, /^Password protect/, /^Write every MAVLink message/, /^radio /, /^Voice$/, / file$/]
 
 test('each setting is kept and takes effect', async ({ started, relaunch }) => {
   // some forty settings, each a press or two in a window that is slow to answer while it is not shown
@@ -31,11 +31,6 @@ test('each setting is kept and takes effect', async ({ started, relaunch }) => {
   await mkdir(logs)
   await started.app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [p] }) }, logs)
   await open(page)
-  // the control that only a layout of one's own has
-  await page.getByRole('combobox', { name: 'Layout', exact: true }).click()
-  await page.getByRole('option', { name: 'Custom', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Custom Layout' }).getByRole('checkbox', { name: /commit/i }).click()
-  await page.keyboard.press('Escape')
   const before = await all(page)
   // the callouts can be ticked once speech is on
   await page.getByRole('checkbox', { name: 'Enable speech' }).click()
@@ -44,8 +39,9 @@ test('each setting is kept and takes effect', async ({ started, relaunch }) => {
     if (typeof was === 'boolean') {
       await page.locator('.planner').getByRole('checkbox', { name, exact: true }).click()
       const asks = page.getByRole('dialog').getByRole('textbox')
-      // what it is to say, with the number to say it at, as they are
-      for (let i = 0; i < 4 && (await asks.waitFor({ timeout: 250 }).then(() => true, () => false)); i++) {
+      // what it is to say, with the number to say it at, as they are: each is asked a moment after the one before was answered
+      const said = /^(Waypoint|Mode|Battery warning|Altitude warning|Arm and disarm|Low speed|Time interval|Traffic)$/.test(name)
+      for (let i = 0; said && i < 4 && (await asks.waitFor({ timeout: 1500 }).then(() => true, () => false)); i++) {
         await asks.press('Enter')
         await page.waitForTimeout(80)
       }
@@ -68,7 +64,7 @@ test('each setting is kept and takes effect', async ({ started, relaunch }) => {
   await page.getByRole('main', { name: 'FLY' }).waitFor()
   // what the link host is told, before anything is pressed
   const told = () => page.evaluate(() => Object.assign({}, ...(globalThis as unknown as { fakeSent: [string, object][] }).fakeSent.filter(([c]) => c === 'host.configure').map(([, p]) => p)) as object)
-  await expect.poll(told).toEqual({ gcsSysid: 250, logDir: logs, rates: { attitude: 100, position: 100, status: 50, rc: 50, sensors: 100 }, connectTimeout: 30, autoParamCommit: false, severity: 7, noRcReceiver: true })
+  await expect.poll(told).toEqual({ gcsSysid: 250, logDir: logs, rates: { attitude: 100, position: 100, status: 50, rc: 50, sensors: 100 }, connectTimeout: 30, autoParamCommit: true, severity: 7, noRcReceiver: true })
   const last = (name: string) => page.evaluate((n) => Object.assign({}, ...(globalThis as unknown as { fakeSent: [string, object][] }).fakeSent.filter(([c]) => c === n).map(([, p]) => p)) as Record<string, unknown>, name)
   const speech = await last('speech.configure')
   expect(Object.entries(speech).filter(([k, v]) => k.endsWith('enabled') && v !== true)).toEqual([])

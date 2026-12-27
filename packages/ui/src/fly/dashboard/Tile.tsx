@@ -17,7 +17,7 @@ import { leastSpan } from './trend-line.ts'
 const BAR = 4
 interface Props {
   at: number; tile: DashboardTile; left: number; top: number; width: number; height: number; sizes: Sizes; theme: Theme; layout: TileLayout; planner: PlannerUnits
-  customNames: ReadonlyMap<string, string>; live: boolean; locked: boolean; lifted: boolean
+  customNames: ReadonlyMap<string, string>; live: boolean; lifted: boolean
   onUnit(at: number, unit: string): void
 }
 /** the arrow of a unit's menu */
@@ -27,7 +27,7 @@ const ARROW = 11
  * trend and a bar. Past a level it has the level's color and a triangle. TP Dashboard.cs DrawTile. How they are put together is the
  * theme's (core/src/theme/format.ts, tileSchema).
  */
-export const Tile = memo(function Tile({ at, tile, left, top, width, height, sizes: alike, theme, layout, planner, customNames, live, locked, lifted, onUnit }: Props) {
+export const Tile = memo(function Tile({ at, tile, left, top, width, height, sizes: alike, theme, layout, planner, customNames, live, lifted, onUnit }: Props) {
   const value = valueOf(tile.value), field = value && fieldOf(value.name, customNames)
   const raw = useField<unknown>(field ?? '', 0), vehicle = useSelectedKey()
   const mark = useWarningColor(field)
@@ -47,7 +47,7 @@ export const Tile = memo(function Tile({ at, tile, left, top, width, height, siz
   const what = `${tile.value}|${symbol}|${tile.decimals}`, [most, setMost] = useState({ what, length: 0 })
   const longest = Math.max(most.what === what ? most.length : 0, joined.length)
   if (most.what !== what || most.length !== longest) setMost({ what, length: longest })
-  const choices = !locked && value && measure ? unitsOf(value.quantity) : [], picks = choices.length > 1
+  const choices = value && measure ? unitsOf(value.quantity) : [], picks = choices.length > 1
   // a unit there is no other for is a part of the label
   const unitText = joins || !symbol ? '' : above && !picks ? `(${symbol})` : symbol
   const beside = !above || !unitText ? { em: 0, px: 1 } : { em: widthOf(unitText, 'label', 100) * 0.0095, px: picks ? 17 : 4 }
@@ -65,7 +65,7 @@ export const Tile = memo(function Tile({ at, tile, left, top, width, height, siz
   const tip = value && value.label !== label ? `${label} (${value.label})` : cut ? label : undefined
   const trendTop = fits ? Math.round(height * 0.45) - 3 : edges.top + sizes.line + Math.floor(room.height / 3)
   const style = {
-    ...(!lifted && { translate: `${left}px ${top}px` }), width, height, color: look.ink, background: look.back, '--edge': lifted ? 'var(--cy)' : look.edge, '--hover': locked ? look.edge : look.hover,
+    ...(!lifted && { translate: `${left}px ${top}px` }), width, height, color: look.ink, background: look.back, '--edge': lifted ? 'var(--cy)' : look.edge, '--hover': look.hover,
   } as CSSProperties
   const alert = look.alert && (
     <svg className="alert" viewBox="0 0 14 14" width={sizes.labeled ? sizes.line - 2 : 14} aria-hidden><path d="M7 0 14 14H0z" fill={look.alert} /><path d="M7 5.4V9.2M7 11.5v.1" stroke={look.alertInk} strokeWidth={1.75} strokeLinecap="round" /></svg>

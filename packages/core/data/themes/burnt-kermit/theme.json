@@ -104,6 +104,11 @@
     "numbers": "fit",
     "level": "number"
   },
+  "panels": {
+    "screens": {
+      "transition": "off"
+    }
+  },
   "hud": {
     "view": "legacy"
   }

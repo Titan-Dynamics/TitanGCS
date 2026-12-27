@@ -227,7 +227,7 @@ test.describe('feet and knots', () => {
     await expect.poll(async () => (await last('vehicle.commandInt'))?.z).toBeCloseTo(609.6, 2)
   })
   const right = async (page: Page, ...names: string[]) => {
-    await page.locator('.map canvas').first().click({ button: 'right', position: { x: 300, y: 200 } })
+    await page.locator('.screen:not(.away) .map canvas').first().click({ button: 'right', position: { x: 300, y: 200 } })
     for (const name of names) await page.getByRole('menuitem', { name, exact: true }).click()
   }
   const written = async (page: Page) => {

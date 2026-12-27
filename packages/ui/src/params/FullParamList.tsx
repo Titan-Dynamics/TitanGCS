@@ -9,11 +9,10 @@ import {
 } from '../components/index.ts'
 import { useShortcut } from '../shell/shortcuts.ts'
 import { useForm } from '../stores/form.ts'
-import { useDisplay } from '../stores/display.ts'
 import { NoVehicle } from '../windows/NoVehicle.tsx'
 import { desktop, useParams, useSelectedVehicle, useSetting, useSettingsFrom, writeSetting } from '../stores/index.ts'
 import { useOpenedParams } from '../shell/files.ts'
-import { askReboot, commitParams, compareWithTable, loadIntoTable, pending, refreshParams, resetToDefault, saveParamFile, writeTable } from './actions.ts'
+import { askReboot, compareWithTable, loadIntoTable, pending, refreshParams, resetToDefault, saveParamFile, writeTable } from './actions.ts'
 import { BitsButton, change, OptionSelect, StepButtons, ValueInput } from './editors.tsx'
 import { setFavorite } from './favorites.ts'
 import { optionsOf, suggestNames } from './format.ts'
@@ -64,7 +63,6 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
   const params = useParams()
   const t = useOpenTable(embedded ? 'fly' : 'config')
   const { table, version } = t
-  const { displayParamCommitButton } = useDisplay()
   const [main, width] = useWidth(), phone = useForm((s) => s.form === 'phone')
 
   const [search, setSearch] = useState('')
@@ -195,13 +193,12 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
   const reset = () => void resetToDefault(vehicle, params)
   const toggle = (what: 'modified' | 'nonDefault') => (on: boolean) => setOnly(on ? what : undefined)
   const reboot = () => void askReboot(vehicle)
-  const commit = () => void commitParams(vehicle)
   const discard = () => table.revert()
   // Every action a button while they fit, with no room at all left between the search and them, and the search as narrow as
   // it gets, for it gives its room first: how wide that line is, is measured while it is shown, for it goes by the theme's
   // letters and by which buttons there are, and kept for when it is not
   const tools = useRef<HTMLDivElement>(null)
-  const buttons = `${changes > 0} ${hasDefaults} ${displayParamCommitButton}`
+  const buttons = `${changes > 0} ${hasDefaults}`
   const [whole, setWhole] = useState({ buttons, width: 0 })
   const roomy = width >= (whole.buttons === buttons ? whole.width : 0)
   useLayoutEffect(() => {
@@ -225,7 +222,6 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
     // with room for every button, these are buttons too, and there is no menu
     ...(roomy ? [] : [
       { label: 'Reboot', disabled: !online, onSelect: reboot },
-      ...(displayParamCommitButton ? [{ label: 'Commit Params', disabled: !online, onSelect: commit }] : []),
       ...(changes > 0 ? [{ label: 'Discard Changes', onSelect: discard }] : []),
       { label: 'Reset', tone: 'danger' as const, disabled: !online, onSelect: reset },
     ]),
@@ -277,7 +273,6 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
           {more.length > 0 && <MenuButton className="ib" label="More" placement="below-end" entries={more}><Icon name="more" /></MenuButton>}
           {roomy && <>
             <span className="rule" />
-            {displayParamCommitButton && <Button size="small" disabled={!online} onClick={commit}>Commit Params</Button>}
             <Button size="small" disabled={!online} onClick={reboot}>Reboot</Button>
             <Button size="small" variant="danger-text" disabled={!online} onClick={reset}>Reset</Button>
           </>}

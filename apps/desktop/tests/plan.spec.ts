@@ -427,6 +427,13 @@ test.describe('the cards beside the map', () => {
     await page.waitForTimeout(300)
 
     const drag = async (from: number, to: number, end: () => Promise<void> = () => page.mouse.up()) => {
+      // once the cards stand still: one that opened or was dropped moves the others, slowly in a window that draws a few frames a second
+      const where = async () => JSON.stringify([await card(from).locator('.hold').boundingBox(), await card(to).boundingBox()])
+      await expect(async () => {
+        const before = await where()
+        await page.waitForTimeout(400)
+        expect(await where()).toBe(before)
+      }).toPass({ timeout: 20_000 })
       const a = (await card(from).locator('.hold').boundingBox())!, b = (await card(to).boundingBox())!
       await page.mouse.move(a.x + 6, a.y + a.height / 2)
       await page.mouse.down()

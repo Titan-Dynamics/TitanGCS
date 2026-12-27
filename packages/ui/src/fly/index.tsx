@@ -4,7 +4,6 @@ import { Menu, Splitter, Tabs, type MenuEntry } from '../components/index.ts'
 import { preload } from '../components/lazy.ts'
 import { usePage } from '../shell/navigation.ts'
 import { useShortcut } from '../shell/shortcuts.ts'
-import { useDisplay } from '../stores/display.ts'
 import { desktop, useSetting, writeSetting } from '../stores/index.ts'
 import { HudPane, useAspect } from './hud/HudPane.tsx'
 import { FlyMap } from './map/FlyMap.tsx'
@@ -39,9 +38,8 @@ function DesktopFly() {
   const [mapOpen, setMapOpen] = useSetting(keys.open, mapOpenDefault)
   const [swapped, setSwapped] = useSetting('HudSwap', false)
   const [hudOpen, setHudOpen] = usePage<string>('fly', 'tabQuick')
-  const display = useDisplay()
   const plugged = useAdded('tab')
-  const names = useMemo(() => [...flyTabs.map((t) => t.id).filter((n) => isDisplayed(n, display)), ...plugged.map(tabId)], [display, plugged])
+  const names = useMemo(() => [...flyTabs.map((t) => t.id).filter(isDisplayed), ...plugged.map(tabId)], [plugged])
   const sides = useMemo(() => arranged(names, hudList, mapList, removedList), [names, hudList, mapList, removedList])
   const aspect = useAspect()
   useEffect(() => { preload(flyTabs.map((t) => t.View)) }, [])

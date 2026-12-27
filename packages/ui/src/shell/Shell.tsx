@@ -11,7 +11,7 @@ import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { useConnectKeys } from '../connection/keys.ts'
 import { navigate, screens, useNavigation, type Screen } from './navigation.ts'
 import { Rail } from './Rail.tsx'
-import { useShortcut, windows } from './shortcuts.ts'
+import { Shown, useShortcut, windows } from './shortcuts.ts'
 import { useMapKeys } from '../windows/maps/open.ts'
 import { useParamKeys } from '../params/keys.ts'
 import { useToolKeys } from '../tools/open.ts'
@@ -33,15 +33,21 @@ const pages: Record<Screen, ComponentType> = {
   help: lazy(() => import('../help/index.tsx')),
   settings: lazy(() => import('../settings/index.tsx')),
 }
+/**
+ * Screens that are never put to sleep, by the maintainer: the maps of FLY and PLAN, FLY's video and what their panes hold go on
+ * as they are while another screen is open, so that nothing starts over when one is back. Such a screen is out of sight
+ * meanwhile (`.screen.away`), and takes no key or press.
+ */
+const kept: readonly Screen[] = ['fly', 'plan']
 
 export function Shell() {
   const now = useNavigation((s) => s.screen)
   const [seen, setSeen] = useState<readonly Screen[]>([now])
   if (!seen.includes(now)) setSeen([...seen, now])
   const touch = useTouch(), under = useTouchState((s) => s.page !== undefined)
-  // the screen in sight. With Animate screen transitions on, beside the list of screens, it gives way to the one chosen, both moving
-  // (motion.ts turn); otherwise the one chosen is there at once, and fades in
-  const [moving] = usePageTransitions(), turned = moving && !touch
+  // the screen in sight, by Page transitions. Swipe, beside the list of screens: it gives way to the one chosen, both
+  // moving (motion.ts turn). Blink: the one chosen is there at once, and fades in. Off: it is there
+  const how = usePageTransitions(), turned = how === 'swipe' && !touch
   const [last, setLast] = useState(now), shown = turned ? last : now
   useLayoutEffect(() => {
     if (last === now) return
@@ -63,11 +69,13 @@ export function Shell() {
   useOutputKeys()
   useConnectKeys()
   const stage = screens.filter((s) => seen.includes(s)).map((s) => {
-    const Page = pages[s]
+    const Page = pages[s], here = s === shown && !(touch && under)
     return (
-      // a screen that was left keeps its state; its effects stop until it is opened again
-      <Activity key={s} mode={s === shown && !(touch && under) ? 'visible' : 'hidden'}>
-        <main className="screen" ref={s === shown && !(turned && turns()) ? arrive : undefined} aria-label={s.toUpperCase()}><ErrorBoundary name={s.toUpperCase()}><Suspense fallback={null}><Page /></Suspense></ErrorBoundary></main>
+      // a screen that was left keeps its state; its effects stop until it is opened again, but for those that are kept awake
+      <Activity key={s} mode={here || kept.includes(s) ? 'visible' : 'hidden'}>
+        <Shown value={here}>
+          <main className={cx('screen', !here && 'away')} inert={!here} ref={s === shown && how !== 'off' && !(turned && turns()) ? arrive : undefined} aria-label={s.toUpperCase()}><ErrorBoundary name={s.toUpperCase()}><Suspense fallback={null}><Page /></Suspense></ErrorBoundary></main>
+        </Shown>
       </Activity>
     )
   })

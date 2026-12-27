@@ -139,7 +139,19 @@
           "type": "object",
           "properties": {
             "transition": {
-              "type": "boolean"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "off",
+                    "blink",
+                    "swipe"
+                  ]
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
             }
           },
           "additionalProperties": false

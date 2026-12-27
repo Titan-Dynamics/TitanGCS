@@ -4,7 +4,7 @@ import { colorFor, insertTile, moveTile, removeTile, replaceTile, resetTiles, ti
 import { plannerUnits } from '@tgcs/core/dashboard/units.ts'
 import { cx, Menu, type Anchor, type MenuEntry } from '../../components/index.ts'
 import { useTouch } from '../../stores/form.ts'
-import { useLinks, useSelectedVehicle, useSetting, useSettingsFrom, useUnits, writeSetting } from '../../stores/index.ts'
+import { useLinks, useSelectedVehicle, useSettingsFrom, useUnits, writeSetting } from '../../stores/index.ts'
 import { arrange, BESIDE, roomFor, measure, nearest, widthOf } from './arrange.ts'
 import { EditTile } from './EditTile.tsx'
 import { useKeptTiles } from './kept.ts'
@@ -20,14 +20,6 @@ function useLive(): boolean {
   const link = useSelectedVehicle()?.linkId
   const state = useLinks((s) => (link === undefined ? undefined : s.links[link]?.state))
   return state === 'open' || state === 'playback'
-}
-/** TP's display view, a JSON text, can lock the dashboard. */
-function isLocked(view: string): boolean {
-  try {
-    return (JSON.parse(view) as { lockQuickView?: unknown } | null)?.lockQuickView === true
-  } catch {
-    return false
-  }
 }
 /** Until the app's font is there, the texts are measured in another one. */
 const onFont = (changed: () => void) => {
@@ -55,7 +47,6 @@ export default function Dashboard() {
   // TP has the names in capitals, since a NAMED_VALUE_FLOAT is looked up that way
   const customNames = useMemo(() => new Map(Object.entries(customSettings).map(([k, v]) => [k, v.toUpperCase()])), [customSettings])
   const units = useUnits(), planner = useMemo(() => plannerUnits(units), [units]), theme = useTheme(), live = useLive()
-  const locked = isLocked(useSetting('displayview', '')[0])
   const save = (next: readonly DashboardTile[]) => writeSetting(setting, writeTiles(next))
 
   // the tile as it is being edited, in place of the kept one
@@ -99,7 +90,7 @@ export default function Dashboard() {
   const tileAt = (e: { target: EventTarget }) => { const el = (e.target as Element).closest<HTMLElement>('[data-at]'); return el && box.current?.contains(el) ? Number(el.dataset['at']) : -1 }
   const press = (e: PointerEvent) => {
     const from = tileAt(e), el = box.current
-    if (e.button !== 0 || locked || from < 0 || !el) return
+    if (e.button !== 0 || from < 0 || !el) return
     const { left, top: edge } = el.getBoundingClientRect(), top = edge - el.scrollTop, cell = cells[from]!, start = { x: e.clientX, y: e.clientY }, grab = { x: e.clientX - left - cell.left, y: e.clientY - top - cell.top }
     let to = -1
     const move = (m: globalThis.PointerEvent) => {
@@ -141,24 +132,23 @@ export default function Dashboard() {
   useEffect(() => { pickUnit.current = (at, unit) => { const tile = saved[at]; if (tile) save(replaceTile(saved, at, { ...tile, unit })) } })
   // the same one each time: a tile renders for its own value alone
   const setUnit = useCallback((at: number, unit: string) => { pickUnit.current(at, unit) }, [])
-  const edit = (at: number) => { const tile = tiles[at]; if (tile && !locked) setEditing({ at, tile }) }
+  const edit = (at: number) => { const tile = tiles[at]; if (tile) setEditing({ at, tile }) }
   const cellOn = (at: number): Anchor => box.current?.querySelector(`[data-at="${at}"]`) ?? box.current!
   const keys = (e: KeyboardEvent) => {
     const at = (e.target as HTMLElement).matches('.tile') ? tileAt(e) : -1
     if (at < 0) return
-    const by = e.altKey && !locked ? { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key] : undefined
+    const by = e.altKey ? { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key] : undefined
     if (isMenuKey(e)) openMenu(e.target as HTMLElement)
     else if (e.key === 'Enter') edit(at)
     else if (by !== undefined) { if (tiles[at + by]) save(moveTile(saved, at, at + by)) } else return
     e.preventDefault()
   }
-  // Add, Edit, Remove and Reset, and no more: its tab's own menu has the dashboard in a window of its own (Pop Out). Nothing
-  // while it is locked
-  const entries = (at: number, point: Anchor): MenuEntry[] => (locked ? [] : [
+  // Add, Edit, Remove and Reset, and no more: its tab's own menu has the dashboard in a window of its own (Pop Out)
+  const entries = (at: number, point: Anchor): MenuEntry[] => [
     { label: 'Add', onSelect: () => setAdding(at >= 0 ? { at: at + 1, anchor: cellOn(at) } : { at: tiles.length, anchor: point }) },
     ...(at >= 0 ? [{ label: 'Edit', onSelect: () => edit(at) }, { label: 'Remove', onSelect: () => save(removeTile(saved, at)) }] : []),
     { label: 'Reset', onSelect: () => (joined ? writeSetting(setting, null) : save(resetTiles(useLook.getState().resetColors))) },
-  ])
+  ]
   const names = keysOf(tiles), place = drag && cells[order.indexOf(drag.from)]
   return (
     <div
@@ -170,7 +160,7 @@ export default function Dashboard() {
       }}
       onDoubleClick={(e) => {
         // the events of a window opened from it come up through here as well
-        if (locked || !box.current?.contains(e.target as Node) || (e.target as Element).closest('button.unit')) return
+        if (!box.current?.contains(e.target as Node) || (e.target as Element).closest('button.unit')) return
         const at = tileAt(e)
         if (at >= 0) edit(at)
         else if (tiles.length > 0) setAdding({ at: tiles.length, anchor: { x: e.clientX, y: e.clientY } })
@@ -178,10 +168,10 @@ export default function Dashboard() {
     >
       {width > 0 && tiles.map((tile, at) => {
         const c = cells[order.indexOf(at)]!
-        return <Tile key={names[at]} at={at} tile={tile} left={c.left} top={c.top} width={c.right - c.left} height={c.bottom - c.top} {...{ sizes, theme, layout, planner, customNames, live, locked }} lifted={drag?.from === at} onUnit={setUnit} />
+        return <Tile key={names[at]} at={at} tile={tile} left={c.left} top={c.top} width={c.right - c.left} height={c.bottom - c.top} {...{ sizes, theme, layout, planner, customNames, live }} lifted={drag?.from === at} onUnit={setUnit} />
       })}
       {place && <i className="space" style={{ translate: `${place.left}px ${place.top}px`, width: place.right - place.left, height: place.bottom - place.top }} />}
-      {tiles.length === 0 && !locked && <button type="button" className="add" onClick={(e) => setAdding({ at: 0, anchor: e.currentTarget })}>+ Add Tile</button>}
+      {tiles.length === 0 && <button type="button" className="add" onClick={(e) => setAdding({ at: 0, anchor: e.currentTarget })}>+ Add Tile</button>}
       {menu && <Menu entries={entries(menu.tile, menu.at)} anchor={menu.at} label="Dashboard" onClose={() => setMenu(undefined)} />}
       {adding && (
         <ValueList

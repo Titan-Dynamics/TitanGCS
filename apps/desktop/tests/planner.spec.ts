@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, go, rail, resize, shot, test } from './app.ts'
+import { expect, go, resize, shot, test } from './app.ts'
 
 const open = async (page: Page) => {
   await go(page, 'SETTINGS')
@@ -49,17 +49,8 @@ test('settings are kept, a profile brings them back, and a canceled question cha
   await page.keyboard.press('Escape')
 })
 
-test('the layout hides pages, and SETUP and CONFIG can be behind a password', async ({ started: { page } }) => {
+test('SETUP and CONFIG can be behind a password', async ({ started: { page } }) => {
   await open(page)
-  await pick(page, 'Layout', 'Custom')
-  const editor = page.getByRole('dialog', { name: 'Custom Layout' })
-  await editor.getByRole('checkbox', { name: 'Simulation', exact: true }).click()
-  await expect((await rail(page)).getByRole('button', { name: 'SITL', exact: true })).toHaveCount(0)
-  await editor.getByRole('button', { name: 'As Advanced' }).click()
-  await expect((await rail(page)).getByRole('button', { name: 'SITL', exact: true })).toBeVisible()
-  await shot(page, 'planner-layout')
-  await page.keyboard.press('Escape')
-
   const tick = page.getByRole('checkbox', { name: /Password protect/ })
   await tick.click()
   await page.getByLabel('Please enter a password').press('Escape')

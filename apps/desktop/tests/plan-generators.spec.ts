@@ -13,7 +13,7 @@ const answerDialogs = (app: ElectronApplication, path: string) => app.evaluate((
 }, path)
 const rows = (page: Page) => page.locator('.wp-list').evaluate((l) => Number(l.querySelector('.wp-card')?.getAttribute('aria-setsize') ?? 0))
 async function insert(page: Page, ...path: string[]) {
-  await page.locator('.map canvas').first().click({ button: 'right', position: { x: 300, y: 200 } })
+  await page.locator('.screen:not(.away) .map canvas').first().click({ button: 'right', position: { x: 300, y: 200 } })
   for (const name of ['Insert', ...path]) await page.getByRole('menuitem', { name, exact: true }).click()
 }
 
@@ -111,7 +111,7 @@ test.describe('in PLAN', () => {
 test.describe('over FLY', () => {
   test.use({ query: 'fake=3' })
   test('a stacked orbit asks first, and sends to one plane after the other', async ({ started: { page } }) => {
-    await page.locator('.map canvas').first().click({ button: 'right', position: { x: 300, y: 200 } })
+    await page.locator('.screen:not(.away) .map canvas').first().click({ button: 'right', position: { x: 300, y: 200 } })
     // in Misc, while several vehicles are connected
     await page.getByRole('menuitem', { name: 'Misc', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Stacked orbit here' }).click()

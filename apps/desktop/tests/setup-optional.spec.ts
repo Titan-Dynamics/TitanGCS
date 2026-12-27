@@ -145,8 +145,9 @@ test.describe('the joystick', () => {
     await clear(page)
     await expect.poll(async () => (await calls(page)).filter((n) => n === 'joystick.reading').length).toBeGreaterThan(5)
     await pad(page, { gone: true })
-    await expect(page.locator('dialog[open]')).toContainText('Test Stick disconnected. RC override released')
-    await page.locator('dialog[open]').getByRole('button').first().click()
+    // the joystick's window is a dialog too: this is the one over it
+    await expect(page.getByRole('alertdialog')).toContainText('Test Stick disconnected. RC override released')
+    await page.getByRole('alertdialog').getByRole('button').first().click()
     await clear(page)
     await page.waitForTimeout(300)
     expect((await calls(page)).filter((n) => n === 'joystick.reading')).toEqual([])
@@ -202,8 +203,8 @@ test.describe('the joystick', () => {
     await expect(view.getByRole('region', { name: 'Raw values' })).toContainText('Press any button on it')
     // it can't fly yet, and says how it can
     await view.getByRole('button', { name: 'Enable', exact: true }).click()
-    await expect(page.locator('dialog[open]')).toContainText('Press any button on Xbox Bluetooth Gamepad')
-    await page.locator('dialog[open]').getByRole('button').first().click()
+    await expect(page.getByRole('alertdialog')).toContainText('Press any button on Xbox Bluetooth Gamepad')
+    await page.getByRole('alertdialog').getByRole('button').first().click()
     expect((await calls(page)).filter((n) => n.startsWith('joystick.'))).toEqual([])
     // a button is pressed: Chromium has it now, and it is the same one
     await page.evaluate(() => {

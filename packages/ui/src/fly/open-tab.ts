@@ -1,6 +1,5 @@
 /** The FLY tabs as they are kept, and opening one from elsewhere (Search everything). */
 import { navigate } from '../shell/navigation.ts'
-import { readDisplay } from '../stores/display.ts'
 import { readSetting, writeSetting } from '../stores/settings.ts'
 import { isTouch } from '../stores/form.ts'
 import { useTouchState } from '../shell/touch/state.ts'
@@ -27,7 +26,7 @@ export function openFlyTab(id: string): void {
     navigate('fly', id)
     return useTouchState.setState({ up: true, all: false })
   }
-  const names = flyTabs.map((t) => t.id).filter((n) => isDisplayed(n, readDisplay()))
+  const names = flyTabs.map((t) => t.id).filter(isDisplayed)
   const sides = arranged(names, readSetting(keys.hud, NEVER), readSetting(keys.map, NEVER), readSetting(keys.removed, NEVER))
   if (sides.map.includes(id)) {
     writeSetting(keys.open, id)

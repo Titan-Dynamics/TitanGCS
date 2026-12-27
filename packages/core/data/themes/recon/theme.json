@@ -330,6 +330,9 @@
     }
   },
   "panels": {
+    "screens": {
+      "transition": "off"
+    },
     "nav": {
       "mode": "push",
       "reveal": "always"

@@ -5,34 +5,16 @@ import { fastRef, useSelectedKey, useSetting, useVehicleList } from '../stores/i
 import { useMap } from './MapView.tsx'
 import { baseOf, posesOf } from './poses.ts'
 import { project3 } from './scene3d.ts'
-import { customMarker, vehicleMarker, type Line } from './vehicle-markers.ts'
 import { token, useTokens, type TokenName } from '../theme/tokens.ts'
 
-const rad = Math.PI / 180
-export const lineColors = { heading: 'map.vehicle.heading', bearing: 'map.vehicle.bearing', course: 'map.vehicle.course', target: 'map.vehicle.target', radius: 'map.vehicle.radius' } as const satisfies Record<Line, TokenName>
-
-const pictures = new Map<string, HTMLImageElement>()
-/** counts the pictures that have come: the vehicles are drawn again with each */
-let loaded = 0
-function picture(url: string): HTMLImageElement {
-  let i = pictures.get(url)
-  if (!i) {
-    pictures.set(url, (i = new Image()))
-    i.onload = () => { loaded++ }
-    i.src = url
-  }
-  return i
-}
-/** Whether the vehicles are pictures over the map and not models in it: the person chose a picture of their own for them. */
-export function useFlatVehicles(): boolean {
-  return useSetting('custom_aircraft_icon_image', '')[0] !== ''
-}
+export const lineColors = { heading: 'map.vehicle.heading', bearing: 'map.vehicle.bearing', course: 'map.vehicle.course', target: 'map.vehicle.target', radius: 'map.vehicle.radius' } as const satisfies Record<string, TokenName>
 
 /**
  * What is drawn over the map for the vehicles, each where it is on the screen at its height: its number, while several are
- * connected, and its picture where the person chose one of their own (TP's custom_aircraft_icon). Otherwise a vehicle is
- * a model in the map's own picture, with its lines (ModelLayer.tsx): a theme does not say what it is drawn as. TP
- * GMapMarkerPlane and the rest; the others are at half opacity, or not there, by the InactiveDisplayStyle setting.
+ * connected. The vehicle itself is a model in the map's own picture, with its lines (ModelLayer.tsx), of the STL file that Map
+ * Settings names where there is one: TP's picture of one's own for it (custom_aircraft_icon, GMapMarkerCustom) is not here, by
+ * the maintainer. TP GMapMarkerPlane and the rest; the others are at half opacity, or not there, by the InactiveDisplayStyle
+ * setting.
  */
 export function VehicleLayer() {
   const map = useMap()
@@ -40,8 +22,6 @@ export function VehicleLayer() {
   const vehicles = useVehicleList()
   const selected = useSelectedKey()
   const [others] = useSetting('GMapMarkerBase_InactiveStyle', 'Transparent')
-  const [own] = useSetting('custom_aircraft_icon_image', '')
-  const flat = useFlatVehicles()
 
   useEffect(() => {
     const el = canvas.current!
@@ -62,21 +42,6 @@ export function VehicleLayer() {
       ctx.save()
       ctx.translate(p.x, p.y)
       if (!on && others !== 'Normal') ctx.globalAlpha = 0.5
-      if (flat) {
-        const marker = own && picture(own).naturalWidth ? customMarker(own) : vehicleMarker(v)
-        // its nose as the screen has it: the ground's directions are not the screen's on a tilted map
-        const ahead = project3(map, { lat: at.lat + (Math.cos(at.yaw * rad) * 30) / 111_320, lng: at.lng + (Math.sin(at.yaw * rad) * 30) / (111_320 * Math.cos(at.lat * rad)), alt: at.alt })
-        ctx.save()
-        if (!marker.upright && ahead) ctx.rotate(Math.atan2(ahead.x - p.x, p.y - ahead.y))
-        const i = picture(marker.image)
-        if (i.complete && i.naturalWidth) {
-          // TP: the user's own within 70 by 70, its shape kept
-          const s = marker.image === own ? 70 / Math.max(i.naturalWidth, i.naturalHeight) : 0
-          const w = s ? i.naturalWidth * s : marker.width, h = s ? i.naturalHeight * s : marker.height
-          ctx.drawImage(i, -w / 2, -h / 2, w, h)
-        }
-        ctx.restore()
-      }
       if (vehicles.length > 1) {
         ctx.font = `700 12px ${token('font.body')}`
         ctx.textAlign = 'center'
@@ -92,7 +57,7 @@ export function VehicleLayer() {
     const paint = () => {
       const { clientWidth: w, clientHeight: h } = el
       const c = map.getCenter()
-      const now = [loaded, w, h, c.lng, c.lat, map.getZoom(), map.getBearing(), map.getPitch(), map.getRoll(), map.getVerticalFieldOfView(), window.devicePixelRatio, ...vehicles.map((v) => {
+      const now = [w, h, c.lng, c.lat, map.getZoom(), map.getBearing(), map.getPitch(), map.getRoll(), map.getVerticalFieldOfView(), window.devicePixelRatio, ...vehicles.map((v) => {
         const at = place(v)
         return at && `${at.lat},${at.lng},${at.alt.toFixed(1)},${at.yaw.toFixed(1)}`
       })].join()
@@ -107,7 +72,7 @@ export function VehicleLayer() {
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, w, h)
-      if (!flat && vehicles.length < 2) return
+      if (vehicles.length < 2) return
       // the selected one last, over the others
       for (const v of vehicles) if (v.key !== selected) draw(v)
       const mine = vehicles.find((v) => v.key === selected)
@@ -125,6 +90,6 @@ export function VehicleLayer() {
       cancelAnimationFrame(frame)
       map.off('render', paint)
     }
-  }, [map, vehicles, selected, others, own, flat])
+  }, [map, vehicles, selected, others])
   return <canvas ref={canvas} className="canvas" style={{ zIndex: 2 }} aria-hidden="true" />
 }

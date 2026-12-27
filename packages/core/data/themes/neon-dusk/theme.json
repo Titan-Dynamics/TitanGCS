@@ -315,7 +315,7 @@
   },
   "panels": {
     "screens": {
-      "transition": true
+      "transition": "swipe"
     }
   },  "hud": {
     "view": "titan"

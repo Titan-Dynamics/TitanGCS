@@ -477,6 +477,8 @@ test('the map: it glides with the vehicle until it is dragged, zooms in steps to
 })
 
 test('the tabs are dragged along their strip, and between the one under the HUD and the one under the map', async ({ started: { page, userData } }) => {
+  // a dozen drags, each waited for until the tabs stand still: a minute and more in a window that draws a few frames a second
+  test.setTimeout(180_000)
   const hud = page.getByRole('tablist', { name: 'Vehicle' })
   const map = page.getByRole('tablist', { name: 'Under the map' })
   const names = (strip: typeof hud) => strip.getByRole('tab').allTextContents()

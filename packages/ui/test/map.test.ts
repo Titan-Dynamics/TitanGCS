@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { missionOverlay } from '@tgcs/core/mission/overlay.ts'
 import { goingTo, legTo, pathTo } from '../src/map/path.ts'
+import { placeOnReturn } from '../src/map/place.ts'
 import { addPoint } from '../src/map/track-math.ts'
 import { scaleBar } from '../src/map/scale.ts'
 import { toneFactors } from '../src/map3d/gl/shaders.ts'
@@ -73,4 +74,14 @@ test('the track is drawn as a curve through where the vehicle was, its ends wher
   expect(Math.max(...inner.map((q) => Math.abs(radius(q) - 100)))).toBeLessThan(0.8)
   expect(Math.max(...inner.map((q) => Math.abs(q.alt - 50)))).toBeLessThan(0.25)
   expect(smoothTrack(fixes.slice(0, 2))).toEqual(fixes.slice(0, 2))
+})
+
+test('a map that stayed goes where the last one was left only while no vehicle is connected', () => {
+  const here = { lat: -35.36, lng: 149.16, zoom: 15 }, left = { lat: 34.17, lng: -118.48, zoom: 12 }
+  expect(placeOnReturn(here, left, false)).toEqual(left)
+  // with a vehicle each map keeps its own place
+  expect(placeOnReturn(here, left, true)).toBeUndefined()
+  // where it is already, as far as a place is written down, it does not move
+  expect(placeOnReturn(here, { lat: -35.36000004, lng: 149.15999996, zoom: 15.004 }, false)).toBeUndefined()
+  expect(placeOnReturn(here, { ...here, zoom: 16 }, false)).toEqual({ ...here, zoom: 16 })
 })

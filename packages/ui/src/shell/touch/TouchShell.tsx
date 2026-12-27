@@ -4,7 +4,6 @@ import { ConnectionPanel } from '../../connection/ConnectionPanel.tsx'
 import { cx, Icon, IconButton, ProgressBar, Slide, type IconName } from '../../components/index.ts'
 import { useT } from '../../components/text.ts'
 import { useParamDownload } from '../../stores/after-connect.ts'
-import { useDisplay } from '../../stores/display.ts'
 import { useForm } from '../../stores/form.ts'
 import { writeSetting } from '../../stores/settings.ts'
 import { modeKey } from '../../stores/themes.ts'
@@ -17,6 +16,7 @@ import { ArmSheet, ModeSheet } from './sheets.tsx'
 import { More } from './More.tsx'
 import { followTouch, useTouchState } from './state.ts'
 import { TouchBar } from './TouchBar.tsx'
+import { inBrowser } from '../../stores/browser.ts'
 
 /** The frame on a phone and a tablet: the state at the top, the screens at the foot, or at the left on its side. spec/docs/13-mobile.md */
 export function TouchShell({ children }: { children: ReactNode }) {
@@ -82,7 +82,6 @@ function Foot() {
   const t = useT()
   const phone = useForm((s) => s.form === 'phone')
   const now = useNavigation((s) => s.screen), page = useTouchState((s) => s.page)
-  const { displaySimulation, displayPlannerSettings } = useDisplay()
   const light = useLook((s) => s.light), other = light ? 'dark' : 'light'
   const more = page === 'more' || (phone && page === undefined && (now === 'help' || now === 'sitl' || now === 'settings'))
   const item = (label: string, icon: IconName, on: boolean, go: () => void, name?: string) => (
@@ -99,10 +98,10 @@ function Foot() {
       {item('TOOLS', 'tools', page === 'tools', () => useTouchState.setState({ page: 'tools' }))}
       {phone ? item('MORE', 'more', more, () => useTouchState.setState({ page: 'more' })) : <>
         <span className="grow" />
-        {displaySimulation && screen('sitl')}
+        {!inBrowser && screen('sitl')}
         {screen('help')}
         {item(other.toUpperCase(), light ? 'moon' : 'sun', false, () => writeSetting(modeKey, other), `Use the ${other} theme`)}
-        {displayPlannerSettings && screen('settings', 'gear')}
+        {screen('settings', 'gear')}
       </>}
     </nav>
   )

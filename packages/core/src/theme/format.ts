@@ -17,11 +17,22 @@ const mode = z.enum(['push', 'overlay'])
 /** `always`: it is there; `hover`: it is hidden until the pointer, the focus or a press asks for it. */
 const reveal = z.enum(['always', 'hover'])
 const rules = <T extends z.ZodRawShape>(shape: T) => z.strictObject({ ...shape, when: z.partialRecord(z.enum(conditions), z.strictObject(shape)).optional() })
+/** How one screen gives way to another: not at all, the new one fading in, or both moving. */
+export const screenTransitions = ['off', 'blink', 'swipe'] as const
+export type ScreenTransition = (typeof screenTransitions)[number]
+/**
+ * What a theme or the person's setting says of it, as one of the three. `true` and `false` are from before there were three, a
+ * tick: both moving, and the fading in that there was without it.
+ */
+export function screenTransition(said: unknown, otherwise: ScreenTransition = 'blink'): ScreenTransition {
+  const text = typeof said === 'string' || typeof said === 'boolean' ? String(said).toLowerCase() : ''
+  return text === 'true' ? 'swipe' : text === 'false' ? 'blink' : screenTransitions.find((t) => t === text) ?? otherwise
+}
 export const panelsSchema = z.strictObject({
   nav: rules({ mode: mode.optional(), reveal: reveal.optional() }).optional(),
   connection: rules({ mode: mode.optional() }).optional(),
-  /** the screens between them: whether one gives way to another with both moving, until the person says (Animate screen transitions) */
-  screens: z.strictObject({ transition: z.boolean().optional() }).optional(),
+  /** the screens between them: how one gives way to another, until the person says (Screen transitions). A theme from before there were three says `true` or `false` */
+  screens: z.strictObject({ transition: z.union([z.enum(screenTransitions), z.boolean()]).optional() }).optional(),
 })
 /** How what is in a dashboard tile is put together. Which tiles there are and what they show is the person's, the same in every theme. */
 export const tileSchema = z.strictObject({

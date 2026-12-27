@@ -51,8 +51,6 @@ export const desktopMethods = {
   'profiles.load': method(z.object({ name: z.string() })).returns<void>(),
   /** Every setting of the profile in use back to its default; the app closes and starts again. */
   'settings.reset': method(z.object({})).returns<void>(),
-  /** A custom.displayview beside the app, as TP has for its Custom layout, or null. */
-  'layout.custom': method(z.object({})).returns<string | null>(),
   /** The person's own themes, in the data folder's themes folder. docs/themes.md */
   'themes.list': method(z.object({})).returns<ThemeSource[]>(),
   'log.recent': method(z.object({})).returns<LogLine[]>(),

@@ -60,7 +60,6 @@ export function serveDesktop(port: Port, win: BrowserWindow, settings: Settings,
       app.relaunch()
       app.quit()
     },
-    'layout.custom': () => readFile(besideApp('custom.displayview'), 'utf8').catch(() => null),
     'themes.list': () => {
       const folder = join(folders(settings).dataDir, 'themes')
       watchThemes(folder)

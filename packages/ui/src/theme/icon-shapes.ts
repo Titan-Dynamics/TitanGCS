@@ -23,8 +23,9 @@ export const shapes = {
   fly: '<path d="M12 3c1 0 1.6 1 1.6 2.4V9l7.4 4.3v2L13.6 13v4.2l2.4 1.8V21l-4-1.2L8 21v-2l2.4-1.8V13L3 15.3v-2L10.4 9V5.4C10.4 4 11 3 12 3z"/>',
   folder: '<path d="M3.5 6.5h6l2 2.5h9v10h-17z"/>',
   follow: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
-  // a cog with teeth: the spec's gear was drawn as rays and read as the theme's sun
-  gear: '<path d="M18.9 10.6 L21.4 10.8 L21.4 13.2 L18.9 13.4 L17.8 15.9 L19.5 17.8 L17.8 19.5 L15.9 17.8 L13.4 18.9 L13.2 21.4 L10.8 21.4 L10.6 18.9 L8.1 17.8 L6.2 19.5 L4.5 17.8 L6.2 15.9 L5.1 13.4 L2.6 13.2 L2.6 10.8 L5.1 10.6 L6.2 8.1 L4.5 6.2 L6.2 4.5 L8.1 6.2 L10.6 5.1 L10.8 2.6 L13.2 2.6 L13.4 5.1 L15.9 6.2 L17.8 4.5 L19.5 6.2 L17.8 8.1Z"/><circle cx="12" cy="12" r="3"/>',
+  // a cog: six broad teeth, round at the top and at the root, and a hole. The spec's gear was drawn as rays and read as the
+  // theme's sun; one of eight narrow teeth with straight sides blurred at 16 px
+  gear: '<path d="M9.84 5.34L9.97 2.46A9.75 9.75 0 0 1 14.03 2.46L14.16 5.34A7 7 0 0 1 16.68 6.8L19.25 5.48A9.75 9.75 0 0 1 21.27 8.99L18.85 10.54A7 7 0 0 1 18.85 13.46L21.27 15.01A9.75 9.75 0 0 1 19.25 18.52L16.68 17.2A7 7 0 0 1 14.16 18.66L14.03 21.54A9.75 9.75 0 0 1 9.97 21.54L9.84 18.66A7 7 0 0 1 7.32 17.2L4.75 18.52A9.75 9.75 0 0 1 2.73 15.01L5.15 13.46A7 7 0 0 1 5.15 10.54L2.73 8.99A9.75 9.75 0 0 1 4.75 5.48L7.32 6.8A7 7 0 0 1 9.84 5.34Z"/><circle cx="12" cy="12" r="3"/>',
   grip: '<circle cx="9" cy="7" r="1" fill="currentColor"/><circle cx="15" cy="7" r="1" fill="currentColor"/><circle cx="9" cy="12" r="1" fill="currentColor"/><circle cx="15" cy="12" r="1" fill="currentColor"/><circle cx="9" cy="17" r="1" fill="currentColor"/><circle cx="15" cy="17" r="1" fill="currentColor"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   home: '<path d="M4 11l8-7 8 7v8.5h-5.5V14h-5v5.5H4z"/>',

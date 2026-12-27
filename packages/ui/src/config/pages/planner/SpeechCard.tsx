@@ -76,8 +76,7 @@ export function SpeechCard() {
     say(await link.call('speech.preview', { text: readSetting('speechcustom', speechDefaults.speechcustom) }).catch(() => 'Speech is on'))
   }
   return (
-    <Card>
-      <span className="cap">Messages and speech</span>
+    <Card title="Messages and speech">
       <Checkbox checked={on} onChange={(v) => {
         setOn(v)
         if (!v) hush()

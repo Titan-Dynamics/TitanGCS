@@ -1,13 +1,17 @@
 /** How the panels at the window's edges behave: the theme's rules for them, by what is so now. */
 import { useSyncExternalStore } from 'react'
-import { ruled, type Condition } from '@tgcs/core/theme/index.ts'
+import { ruled, screenTransition, type Condition, type ScreenTransition } from '@tgcs/core/theme/index.ts'
 import { useSetting } from '../stores/settings.ts'
 import { useField, useVehicles } from '../stores/vehicles.ts'
 import { useLook } from './theme.ts'
 
 /** Auto hide left panel when connected, on or off; none is the theme's */
 export const autoHideKey = 'auto_hide_left_panel'
-/** Ours, in General: whether one screen gives way to another with both moving (motion.ts turn), on or off; none is the theme's */
+/**
+ * Ours, under Theme in Appearance: how one screen gives way to another (Shell.tsx): off, blink, the new one fading in, or swipe,
+ * both moving (motion.ts turn). None is Theme setting, the theme's own; one that is chosen stays whichever theme is. `true` and
+ * `false` are a tick's, from before there were three.
+ */
 export const pageTransitionsKey = 'Interface_PageTransitions'
 
 const small = typeof window === 'undefined' ? undefined : window.matchMedia('(max-width: 1199px)')
@@ -38,10 +42,16 @@ export function useAutoHide(): [on: boolean, set: (on: boolean) => void] {
   const theme = useLook((s) => themeHides(s.panels.nav))
   return useSetting<boolean>(autoHideKey, theme)
 }
-/** Animate screen transitions: the person's choice, or else the theme's, which is off but where it says so. */
-export function usePageTransitions(): [on: boolean, set: (on: boolean) => void] {
-  const theme = useLook((s) => s.panels.screens?.transition === true)
-  return useSetting<boolean>(pageTransitionsKey, theme)
+/** Page transitions as they are: the person's choice, or else the theme's. */
+export function usePageTransitions(): ScreenTransition {
+  const theme = useLook((s) => screenTransition(s.panels.screens?.transition))
+  const [said] = useSetting(pageTransitionsKey, '')
+  return screenTransition(said, theme)
+}
+/** What the person chose of them: `theme` until one is chosen, and again once that is chosen. */
+export function usePageTransitionChoice(): [choice: ScreenTransition | 'theme', set: (choice: ScreenTransition | 'theme') => void] {
+  const [said, set] = useSetting(pageTransitionsKey, '')
+  return [said === '' ? 'theme' : screenTransition(said), (choice) => set(choice === 'theme' ? null : choice)]
 }
 export function useNavRules(): NavRules {
   const [text] = useSetting(autoHideKey, ''), [on] = useAutoHide()

@@ -6,7 +6,7 @@ import { away, closedPort, expect, go, look, test } from './app.ts'
 // its two items are in the map's menu while it is enabled
 test.use({ query: 'fake=1', settings: { Dowding_enabled: 'True' } })
 test('Dowding: from the FLY map menu, its window; a wrong login and Point At answer', async ({ started: { page } }) => {
-  const map = page.locator('.map canvas').first()
+  const map = page.locator('.screen:not(.away) .map canvas').first()
   await map.click({ button: 'right', position: { x: 300, y: 220 } })
   await page.getByRole('menuitem', { name: 'Dowding', exact: true }).click()
   const win = page.getByRole('dialog', { name: 'Dowding' })
@@ -51,7 +51,7 @@ test('Dowding: from the FLY map menu, its window; a wrong login and Point At ans
 test('Make Terrain DAT: the screen area, the spacing checked as TP, and a cancel leaves no file', async ({ started: { page, userData } }) => {
   await go(page, 'PLAN')
   const open = async () => {
-    await page.locator('.map canvas').first().click({ button: 'right', position: { x: 300, y: 200 } })
+    await page.locator('.screen:not(.away) .map canvas').first().click({ button: 'right', position: { x: 300, y: 200 } })
     await page.getByRole('menuitem', { name: 'Map Tool', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Make Terrain DAT' }).click()
     await page.getByRole('alertdialog', { name: 'Terrain DAT' }).getByRole('button', { name: 'Yes' }).click()

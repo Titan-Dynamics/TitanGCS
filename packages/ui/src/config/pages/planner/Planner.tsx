@@ -3,16 +3,15 @@ import { languageOf, languages } from '@tgcs/i18n'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button, Card, Checkbox, NumberField, Segmented, Select, showError, type Option } from '../../../components/index.ts'
 import { useT } from '../../../components/text.ts'
-import { AircraftIcon } from '../../../fly/map/MapSettings.tsx'
+import { MapSettings } from '../../../fly/map/MapSettings.tsx'
 import { UpdatesCard, useAppInfo } from '../../../help/UpdatesCard.tsx'
 import { protect } from '../../../shell/password.tsx'
 import { inBrowser } from '../../../stores/browser.ts'
-import { layoutNames, parseLayout, presets, useLayout, writeLayout, type LayoutName } from '../../../stores/display.ts'
 import { useDebugMavlink } from '../../../stores/host-config.ts'
 import { desktop, useSetting, writeSetting } from '../../../stores/index.ts'
 import { FORM, forms } from '../../../stores/form.ts'
 import { chooseTheme, chosenTheme, modeKey, openThemesFolder, themeKey, useThemes } from '../../../stores/themes.ts'
-import { useAutoHide, usePageTransitions } from '../../../theme/panels.ts'
+import { useAutoHide, usePageTransitionChoice } from '../../../theme/panels.ts'
 import { showWindow } from '../../../windows/WindowHost.tsx'
 import { loadProfile, resetSettings, saveProfile } from './profiles.ts'
 import { SpeechCard } from './SpeechCard.tsx'
@@ -49,8 +48,7 @@ function Rates() {
   const now = [useSetting(rates[0].key, 4)[0], useSetting(rates[1].key, 2)[0], useSetting(rates[2].key, 2)[0], useSetting(rates[3].key, 2)[0], useSetting(rates[4].key, 2)[0]]
   const preset = presetNames.find((p) => ratePresets[p].every((hz, i) => hz === now[i]))
   return (
-    <Card>
-      <span className="cap">Telemetry rates</span>
+    <Card title="Telemetry rates">
       <Segmented label="Telemetry rates" look="card" value={preset ?? ''} options={presetNames.map((p) => ({ value: p as string, label: p }))}
         onChange={(p) => rates.forEach((r, i) => writeSetting(r.key, ratePresets[p as keyof typeof ratePresets][i]!))} />
       {rates.map((r, i) => (
@@ -85,68 +83,57 @@ function Appearance() {
   const [theme] = useSetting(themeKey, ''), [form, setForm] = useSetting<string>(FORM, 'Auto')
   const [mode, setMode] = useSetting(modeKey, 'dark')
   const { list: themes, refused } = useThemes()
+  const [moves, setMoves] = usePageTransitionChoice(), [autoHide, setAutoHide] = useAutoHide()
   const [wide, setWide] = useSetting('HUD_SixteenXNine', true)
   const [free, setFree] = useSetting('HUD_Freeform', false)
-  const { name, display } = useLayout()
-  const choose = async (to: LayoutName) => {
-    if (to !== 'Custom') return writeLayout({ name: to, display: presets[to] })
-    const text = await desktop.call('layout.custom', {}).catch(() => null)
-    const file = text === null ? undefined : parseLayout(text)
-    writeLayout({ name: 'Custom', display: file?.display ?? display })
-    if (!file) showWindow('layout')
-  }
   return (
-    <Card>
-      <span className="cap">Appearance</span>
+    <Card title="Appearance">
       <Language />
       <Line name="Interface"><Select label="Interface" onCard width={170} value={form} onChange={setForm} options={forms.map((f) => ({ value: f, label: f }))} /></Line>
       <Line name="Theme"><Button size="small" title="Open the themes folder" onClick={openThemesFolder}>Open Folder</Button><Select label="Theme" onCard width={170} value={chosenTheme(theme)} onChange={chooseTheme} options={themes.map((t) => ({ value: t.id, label: t.problem ? `${t.name} (error)` : t.name }))} /></Line>
       {refused && <span className="s12 yl" role="alert">{refused}</span>}
+      <Line name="Page transitions"><Select label="Page transitions" onCard width={170} value={moves} onChange={setMoves}
+        options={[{ value: 'theme', label: 'Theme setting' }, { value: 'off', label: 'Off' }, { value: 'blink', label: 'Blink' }, { value: 'swipe', label: 'Swipe' }]} /></Line>
       <Line name="Light or dark"><Select label="Light or dark" onCard width={170} value={mode} onChange={setMode} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System' }]} /></Line>
       <Line name="HUD"><Select label="HUD shape" onCard width={170} value={free ? 'free' : wide ? '16:9' : '4:3'} options={[{ value: '16:9', label: '16:9' }, { value: '4:3', label: '4:3' }, { value: 'free', label: 'Fill the space' }]}
         onChange={(v) => {
           if (v !== 'free') setWide(v === '16:9')
           setFree(v === 'free')
         }} /></Line>
-      {display.displayPlannerLayout && <Line name="Layout">
-        {name === 'Custom' && <Button size="small" onClick={() => showWindow('layout')}>Change</Button>}
-        <Select label="Layout" onCard width={170} value={name} onChange={(n) => void choose(n)} options={layoutNames.map((n) => ({ value: n, label: n }))} /></Line>}
-      <Line name="Aircraft icon"><AircraftIcon /></Line>
+      <Checkbox checked={autoHide} onChange={setAutoHide} tip="A press on the logo shows it. Choosing a theme sets it to the theme's.">Auto hide left panel when connected</Checkbox>
       <Tick setting="always_fullscreen" on>Always start full screen</Tick>
     </Card>
   )
 }
 
 function General() {
-  const [autoHide, setAutoHide] = useAutoHide(), [moves, setMoves] = usePageTransitions()
   const info = useAppInfo()
   const [folder, setFolder] = useSetting('logdirectory', '')
   const [protectedNow] = useSetting('password_protect', false)
   const debug = useDebugMavlink((s) => s.on)
+  const [map, setMap] = useState(false)
   const browse = async () => {
     const path = await desktop.call('file.choosePath', { title: 'Log Folder', filters: [], directory: true }).catch((e: unknown) => showError('Log Folder', e))
     if (path) setFolder(path)
   }
   const shown = folder || info?.logDir || ''
   return (
-    <Card>
-      <span className="cap">General</span>
+    <Card title="General">
       <Profile />
       {!inBrowser && <Line name="Log folder"><span className="el s12" style={{ maxWidth: 150, direction: 'rtl' }} data-tip={shown}>{`\u200E${shown}`}</span><Button size="small" onClick={() => void browse()}>Browse</Button></Line>}
-      <Checkbox checked={autoHide} onChange={setAutoHide} tip="A press on the logo shows it. Choosing a theme sets it to the theme's.">Auto hide left panel when connected</Checkbox>
-      <Checkbox checked={moves} onChange={setMoves} tip="Choosing a theme sets it to the theme's.">Animate screen transitions</Checkbox>
       <Tick setting="ask_mode_change">Ask before changing mode</Tick>
       <Checkbox checked={protectedNow} onChange={(on) => void protect(on)}>Password protect SETUP and SETTINGS</Checkbox>
       <Tick setting="analyticsoptout" tip="Which screens and tools are used, under a random id. With this ticked nothing is sent.">Opt out of anonymous statistics</Tick>
       <Checkbox checked={debug} onChange={(on) => useDebugMavlink.setState({ on })} tip="Until the planner is closed">Write every MAVLink message to the Console</Checkbox>
-      <div className="fx g6 wrap"><Button size="small" onClick={() => showWindow('all-settings')}>All Settings</Button></div>
+      {/* the window of FLY's map */}
+      <div className="fx g6 wrap"><Button size="small" onClick={() => setMap(true)}>Map Settings</Button><Button size="small" onClick={() => showWindow('all-settings')}>All Settings</Button></div>
+      {map && <MapSettings onClose={() => setMap(false)} />}
     </Card>
   )
 }
 
 /** TP GCSViews/ConfigurationView/ConfigPlanner.cs. A change is kept, and takes effect, at once. */
 export default function Planner() {
-  const { display } = useLayout()
   const [gcs, setGcs] = useSetting('gcsid', 255)
   return (
     <>
@@ -158,18 +145,15 @@ export default function Planner() {
         </div>
         <div className="col">
           <Rates />
-          <Card>
-            <span className="cap">Connection</span>
+          <Card title="Connection">
             <Tick setting="auto_connect_usb" on>Auto-connect over USB</Tick>
             <Tick setting="loadwpsonconnect" on>Load waypoints on connect</Tick>
             <Tick setting="Params_BG">Load active vehicle's params in background</Tick>
             <Tick setting="param_background_others" on>Load other vehicle's params in background</Tick>
-            {display.displayParamCommitButton && <Tick setting="autoParamCommit" on>Save parameters to storage after a write</Tick>}
             <Tick setting="CHK_resetapmonconnect" tip="Pulses DTR as a serial port opens. Leave off for an ESP32 or ELRS TX, which it would reset">Reboot board on serial connect (DTR)</Tick>
             <Line name="GCS ID"><NumberField aria-label="GCS ID" onCard width={130} min={1} max={4294967295} value={gcs} onChange={(v) => setGcs(Math.trunc(v))} /></Line>
           </Card>
-          <Card>
-            <span className="cap">Units</span>
+          <Card title="Default units">
             <Choose name="Distance" setting="distunits" first="Meters" options={lengths} />
             <Choose name="Speed" setting="speedunits" first="meters_per_second" options={speeds} />
             <Choose name="Altitude" setting="altunits" first="Meters" options={lengths} />

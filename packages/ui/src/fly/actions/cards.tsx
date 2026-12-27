@@ -52,7 +52,6 @@ function Quick({ v }: For) {
     </>
   )
 }
-export const QuickModes = ({ v }: For) => <Card title="Flight"><Line><Quick v={v} /></Line></Card>
 export function Flight({ v }: For) {
   const armed = useField('armed', false)
   const mode = useField('mode', '')

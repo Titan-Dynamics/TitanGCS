@@ -16,7 +16,7 @@
 /* one screen gives way to another (motion.ts turn), where Page transition animations is on: the one that leaves falls back and fades, the one
    that comes rises into its place from the end of the list it stands at. What lies over the screens, the list and the Connection
    panel, stays over them */
-html[data-turn] .stage-area>.screen{view-transition-name:screen}
+html[data-turn] .stage-area>.screen:not(.away){view-transition-name:screen}
 html[data-turn] .rails>.rail{view-transition-name:rail}
 html[data-turn] .stage-area>.side{view-transition-name:side}
 html[data-turn="down"]{--turn:1}

@@ -43,7 +43,7 @@ test('Mass > GUIDED: asked first, then each vehicle is told and answers; nothing
     await page.getByRole('button', { name: /^Connection: / }).click()
     // the plugins run all along; give them time to do anything they would do on their own
     await page.waitForTimeout(15_000)
-    const map = page.locator('.map canvas').first()
+    const map = page.locator('.screen:not(.away) .map canvas').first()
     await map.click({ button: 'right', position: { x: 200, y: 160 } })
     await page.getByRole('menuitem', { name: 'Mass', exact: true }).click()
     await page.getByRole('menuitem', { name: 'GUIDED', exact: true }).click()

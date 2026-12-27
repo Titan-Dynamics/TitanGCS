@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { createContext, useContext, useEffect, useRef } from 'react'
 
 /** "F2", "Ctrl+Shift+L". Ctrl is Cmd on macOS. */
 export interface Shortcut { keys: string; description: string }
@@ -32,15 +32,23 @@ if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => {
   hit.run()
 })
 
+/**
+ * Whether the screen a component is on is the one open. A screen that is kept awake while another is open (Shell.tsx: FLY) says
+ * so here, and its keys are not its own until it is back.
+ */
+export const Shown = createContext(true)
+export const useShown = (): boolean => useContext(Shown)
+
 /** A key while the component is shown. TP's keys are in spec/docs/06-screens.md, section 8. */
 export function useShortcut(keys: string, description: string, run: () => void): void {
-  const latest = useRef(run)
+  const latest = useRef(run), shown = useShown()
   useEffect(() => {
     latest.current = run
   })
   useEffect(() => {
+    if (!shown) return
     const id = Symbol(keys)
     active.set(id, { keys, description, run: () => latest.current() })
     return () => void active.delete(id)
-  }, [keys, description])
+  }, [keys, description, shown])
 }

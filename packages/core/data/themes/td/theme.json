@@ -81,6 +81,9 @@
     }
   },
   "panels": {
+    "screens": {
+      "transition": "blink"
+    },
     "nav": {
       "mode": "push",
       "reveal": "always",

@@ -2,12 +2,14 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import './MapView.css'
 import './worker.ts'
 import { create } from 'zustand'
-import { createContext, use, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { AJAXError, config, Map as GlMap, type MapMouseEvent, type StyleSpecification } from 'maplibre-gl'
 import type { MapProvider } from '@tgcs/core/api/services.ts'
 import { IconButton, Pill } from '../components/index.ts'
 import { tileUrl } from '../stores/browser.ts'
-import { readSetting, services, writeSetting } from '../stores/index.ts'
+import { readSetting, services, useVehicles, writeSetting } from '../stores/index.ts'
+import { useShown } from '../shell/shortcuts.ts'
+import { placeOnReturn } from './place.ts'
 import { blenderControls, deepest, dress, setDeepest, sky, viewZoom } from './camera.ts'
 import { scaleBar } from './scale.ts'
 import { forget } from './terrain.ts'
@@ -212,6 +214,26 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
       m.remove()
     }
   }, [remember, tilt])
+
+  // A map that stays while another screen is open (Shell.tsx): as its screen is left it says where it is, before the map of
+  // the one that is opened asks, and as it is back it goes there while no vehicle is connected (place.ts)
+  const shown = useShown(), was = useRef(shown)
+  useLayoutEffect(() => {
+    if (!map || shown || !was.current) return
+    const { lng, lat } = map.getCenter()
+    writeSetting(`${remember}_lat`, Number(lat.toFixed(7)))
+    writeSetting(`${remember}_lng`, Number(lng.toFixed(7)))
+    writeSetting(`${remember}_zoom`, Number((map.getZoom() + 1).toFixed(2)))
+  }, [map, shown, remember])
+  useEffect(() => {
+    const back = shown && !was.current
+    was.current = shown
+    if (!map || !back) return
+    const { lng, lat } = map.getCenter()
+    const left = { lat: readSetting(`${remember}_lat`, lat), lng: readSetting(`${remember}_lng`, lng), zoom: Math.max(0, readSetting(`${remember}_zoom`, map.getZoom() + 1) - 1) }
+    const to = placeOnReturn({ lat, lng, zoom: map.getZoom() }, left, Object.keys(useVehicles.getState().vehicles).length > 0)
+    if (to) map.jumpTo({ center: [to.lng, to.lat], zoom: to.zoom })
+  }, [map, shown, remember])
 
   useEffect(() => {
     if (!map || !chosen) return

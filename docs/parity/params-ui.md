@@ -32,7 +32,7 @@ Tests, by the short names used below:
 | Refresh, asking first in flight | same; also asks when changes would be lost | sitl (disarmed), the question in flight: not proven |
 | Reset to default and reboot | same, its question first | sitl |
 | Reboot | in the More menu, with its question | not proven |
-| Commit Params, where the layout shows it, and Ctrl+Y everywhere | same; the vehicle's answer is shown | sitl (Ctrl+Y); the value is there after a reboot |
+| Ctrl+Y everywhere; TP's Commit Params button, which only a layout of one's own showed, is not here | same; the vehicle's answer is shown | sitl (Ctrl+Y); the value is there after a reboot |
 | F5 everywhere: gets the parameters again | same, through Refresh's question | not proven |
 | Smooth with 1,500 or more | only rows in sight are drawn | fake: 3000 rows scrolled and searched, no task over 200 ms |
 

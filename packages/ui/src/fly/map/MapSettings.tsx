@@ -1,5 +1,4 @@
 import { TfrStatus } from '../../map/airspace/Airspace.tsx'
-import { useRef } from 'react'
 import { showWindow } from '../../windows/WindowHost.tsx'
 import { Button, Checkbox, Dialog, NumberField, prompt, Select, showError } from '../../components/index.ts'
 import { lineColors } from '../../map/index.ts'
@@ -24,7 +23,7 @@ const lines = [
 ] as const
 const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{satcount} HDOP:{gpshdop} Volts:{battery_voltage}'
 const keys = [
-  ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'custom_aircraft_icon', 'custom_aircraft_icon_image', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
+  ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
   'Map2D_ShowWind', 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'mapCache',
   'showairports', 'ShowNoFly', 'showtfr', 'enableadsb',
   keys3D.fov, keys3D.clouds, HAZE, keys3D.scale, keys3D.stlPath, keys3D.smooth, COLOR, TRACKPAD,
@@ -76,7 +75,6 @@ export function MapSettings({ onClose }: { onClose(): void }) {
           </Group>
           <Group title="Vehicle">
             <Line label="Other Vehicles"><Select label="Other Vehicles" value={others} onChange={setOthers} width={150} options={['Normal', 'Transparent', 'Hidden'].map((v) => ({ value: v, label: v }))} /></Line>
-            <Line label="Icon"><AircraftIcon /></Line>
             <Checkbox checked={tip !== ''} onChange={(on) => void tooltip(on)}>Show a tooltip on the vehicle</Checkbox>
           </Group>
           <Group title="3D">
@@ -113,40 +111,6 @@ export function MapSettings({ onClose }: { onClose(): void }) {
         </div>
       </div>
     </Dialog>
-  )
-}
-/** TP's Choose Image: shown in place of every vehicle's shape. The image is kept in the settings, so that it stays when its file goes. */
-export function AircraftIcon() {
-  const [name, setName] = useSetting('custom_aircraft_icon', '')
-  const [, setImage] = useSetting('custom_aircraft_icon_image', '')
-  const input = useRef<HTMLInputElement>(null)
-  const choose = async (file: File) => {
-    try {
-      const bitmap = await createImageBitmap(file)
-      const scale = Math.min(1, 140 / Math.max(bitmap.width, bitmap.height))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-      canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-      setImage(canvas.toDataURL('image/png'))
-      setName(file.name)
-    } catch {
-      await showError('Select Custom Aircraft Icon', "That file isn't an image the planner can read.")
-    }
-  }
-  return (
-    <>
-      <input ref={input} type="file" accept="image/png,image/jpeg,image/bmp" hidden aria-label="Aircraft icon file" onChange={(e) => {
-        const file = e.target.files?.[0]
-        e.target.value = ''
-        if (file) void choose(file)
-      }} />
-      <Button size="small" onClick={() => input.current?.click()}><span className="el" style={{ maxWidth: 110 }}>{name.split(/[\\/]/).pop() || 'Choose Image…'}</span></Button>
-      <Button size="small" disabled={!name} onClick={() => {
-        setName(null)
-        setImage(null)
-      }}>Default</Button>
-    </>
   )
 }
 async function openCache(): Promise<void> {

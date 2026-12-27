@@ -438,7 +438,6 @@ export function startFakeDesktop(port: Port): void {
       localStorage.removeItem('tgcs:settings')
       location.reload()
     },
-    'layout.custom': () => null,
     'themes.list': () => [],
     'log.recent': () => [],
     'file.open': () => null,
