@@ -5,8 +5,7 @@ TitanGCS on a phone or tablet, made for touch. It works in two ways:
 1. **On its own.** A TitanLRS TX module is plugged into the device by USB, and the device has the MAVLink link. No laptop.
 2. **With the laptop.** The device joins a laptop that runs TitanGCS, to view or to fly through the laptop's link.
 
-Android first. Built on a branch off `development` (this was written against `d6da6f6`, 2026-12-26). It answers D-15 in
-`11-decisions-needed.md`.
+Android first. Built on a branch off `development` (this was written against `d6da6f6`, 2026-12-26).
 
 **The design is the 42 screens in `spec/reference/mobile/`, accepted 2026-12-26.** Where this text and a screen differ, the screen
 is right about looks and this text about behavior. The flight data in them is made up.
@@ -108,7 +107,7 @@ web workers, Node's modules replaced by `apps/web/src/shims`, files in OPFS, til
 that refuse others. Read its `docs/adr/0015-browser.md`. The mobile app is that, with native parts where a browser has none.
 
 It is 30 commits behind `development`. Merging conflicts in `config/pages/planner/Planner.tsx`, `connection/ConnectionPanel.tsx`,
-`fly/video/index.tsx`, `help/index.tsx` (all in `packages/ui/src`) and `spec/docs/11-decisions-needed.md`.
+`fly/video/index.tsx` and `help/index.tsx` (all in `packages/ui/src`).
 
 ### The shell
 
@@ -143,15 +142,14 @@ From the TitanLRS source at `9e69960`:
   module's speed is not among them, and a module with no handset (`noCrossfire`, `src/src/tx_main.cpp`) stays silent until a MAVLink packet
   comes in, when it switches to MAVLink mode and starts.
 - So connect directly: 460800 first. `Link.connect` sends a heartbeat each second while it waits, and that wakes it. Then the other speeds
-  the same way. Remember the speed for each device. Leave AUTO's list as it is on the desktop, as it is TP's, or add 460800 there with an
-  entry in `11-decisions-needed.md`.
+  the same way. Remember the speed for each device. Leave AUTO's list as it is on the desktop, as it is TP's, or add 460800 there.
 - Sending is only for a device that the person has allowed and that looks like a module (its USB ids), not for every port.
 
 ### From the module to the aircraft
 
 `Found` shows four steps. All are known already:
 
-1. The module: a component with `VehicleInfo.radio` = `TX` (F-29).
+1. The module: a component with `VehicleInfo.radio` = `TX`.
 2. Its radio: its parameters `TX_PKT_RATE`, `TX_POWER`.
 3. The aircraft: the first vehicle without `radio`.
 4. FLY opens by itself.
@@ -200,7 +198,7 @@ One phase at a time, each with its exit met before the next. "On a device" means
 ### Phase 0. The base
 
 Bring `browser-support` into the working tree (`git merge --no-commit browser-support`), resolve the conflicts, and keep what `development` has
-where both changed the same thing. Put this in `11-decisions-needed.md` (D-15) and add its rows to the parity matrix.
+where both changed the same thing. Add its rows to the parity matrix.
 
 **Exit:** `corepack pnpm check`, `test:e2e` and `test:web` pass. The desktop app looks and works as before.
 

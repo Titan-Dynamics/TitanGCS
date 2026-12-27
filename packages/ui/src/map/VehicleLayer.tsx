@@ -31,7 +31,7 @@ export function useFlatVehicles(): boolean {
 /**
  * What is drawn over the map for the vehicles, each where it is on the screen at its height: its number, while several are
  * connected, and its picture where the person chose one of their own (TP's custom_aircraft_icon). Otherwise a vehicle is
- * a model in the map's own picture, with its lines (ModelLayer.tsx): a theme does not say what it is drawn as (F-83). TP
+ * a model in the map's own picture, with its lines (ModelLayer.tsx): a theme does not say what it is drawn as. TP
  * GMapMarkerPlane and the rest; the others are at half opacity, or not there, by the InactiveDisplayStyle setting.
  */
 export function VehicleLayer() {

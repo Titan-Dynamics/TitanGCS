@@ -14,7 +14,7 @@ import { paramsServicesMethods, type ParamsServicesEvents } from './services-par
 import { cameraAtStart, cameraMethods, type SitlCamera } from './services-camera.ts'
 
 /**
- * `restricted`: the service's terms limit fetching its tiles directly, or are not established to allow it (D-05).
+ * `restricted`: the service's terms limit fetching its tiles directly, or are not established to allow it.
  * `user`: the customer's own server or key.
  */
 export type MapTerms = 'open' | 'restricted' | 'user'

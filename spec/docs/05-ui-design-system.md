@@ -40,7 +40,7 @@ Brief from the product owner: **clean, tight, modern, professional, readable, hi
 
 ### Left alone (not themed)
 
-Since F-67 a theme can change these too, but for the map's imagery and the colors a person gives a tile: `docs/themes.md`.
+A theme can change these too, but for the map's imagery and the colors a person gives a tile: `docs/themes.md`.
 
 - HUD sky (`#1747B8` to `#4A93F2`) and ground (`#8A5A2A` to `#4C3014`); symbology is white with a dark casing in both themes.
 - Dashboard item colours: from TP's `Resources/DefaultQuickViewSettings.csv`. Users set them per item, as in TP.
@@ -138,7 +138,7 @@ Rules:
 - Use container queries on panels, not only window-width media queries, because pop-out windows and splitters change a panel's size independently of the window.
 - Minimum window size 800 × 600.
 - Every split position persists (TP: "Split percentages on every divider persist across launches").
-- An **Interface Size** setting (85% to 150%) scales the whole interface for high-density or distant screens. This is a proposal, listed in `11` as D-12.
+- An **Interface Size** setting (85% to 150%) scales the whole interface for high-density or distant screens. This is a proposal.
 
 ## Motion
 
@@ -180,7 +180,7 @@ Rules:
 
 `design/icons/*.svg`: 24 × 24, 1.7 px stroke, round caps, `currentColor`. Three are special:
 
-- `td-mark.svg`: the Titan Dynamics mark, redrawn from TP's `Resources/TD_MP.png`. Get the official vector from Titan Dynamics before release (D-13).
+- `td-mark.svg`: the Titan Dynamics mark, redrawn from TP's `Resources/TD_MP.png`. Get the official vector from Titan Dynamics before release.
 - `sat.svg`: the GPS icon, traced from TP's `Resources/gps.png`.
 - `joy.svg`: the joystick icon, rebuilt from the outline in TP's `Controls/ToolStripJoystickButton.cs`, without the cable.
 

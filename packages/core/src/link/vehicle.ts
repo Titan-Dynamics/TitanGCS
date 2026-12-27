@@ -84,7 +84,6 @@ export class Vehicle implements VehicleContext {
   /**
    * A TitanLRS TX or receiver, by the TLRS of its heartbeat: part of the link. It is listed with its link, not among the
    * aircraft, and is not chosen by itself while an aircraft is there; a person can still choose it, for its parameters.
-   * spec/docs/11-decisions-needed.md, F-29.
    */
   get radio(): 'TX' | 'RX' | undefined {
     return this.firmware !== 'TitanLRS' ? undefined : this.compid === TITANLRS_TX_COMPID ? 'TX' : 'RX'

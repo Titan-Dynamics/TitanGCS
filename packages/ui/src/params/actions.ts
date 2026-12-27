@@ -20,7 +20,7 @@ const NOT_CONNECTED = 'You are not connected'
 const isArmed = (v: VehicleInfo) => readField<boolean>('armed', v.key) === true
 /**
  * A TitanLRS radio's settings can drop the link they are written over (packet rate, band, link mode): with a vehicle on
- * that link armed, it is asked first. Not TP's (spec/docs/11-decisions-needed.md, F-29).
+ * that link armed, it is asked first. Not TP's.
  */
 async function radioMayDrop(radio: VehicleInfo): Promise<boolean> {
   if (!radio.radio) return true

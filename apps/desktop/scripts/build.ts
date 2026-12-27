@@ -77,7 +77,7 @@ export const version = own.version + (buildNumber && `.${buildNumber}`)
 const node = (entry: string, out: string): BuildOptions => ({
   absWorkingDir: root, entryPoints: [entry], outfile: join(dist, out), bundle: true, platform: 'node', target: 'node24', format: 'esm',
   external: ['electron'],
-  // the releases page updates come from; without one a build has no updates (spec D-14 is open)
+  // the releases page updates come from; without one a build has no updates
   // TGCS_CHANNEL: 'release' for one from main; any other is a development build, and its window says so
   define: { TGCS_VERSION: JSON.stringify(own.version), TGCS_UPDATE_URL: JSON.stringify(process.env['TGCS_UPDATE_URL'] ?? ''), TGCS_CHANNEL: JSON.stringify(process.env['TGCS_CHANNEL'] ?? ''), TGCS_BUILD: JSON.stringify(buildNumber) },
   loader: { '.svg': 'text' },

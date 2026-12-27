@@ -90,7 +90,7 @@ Read `ExtLibs/Controls/HUD.cs` for every drawn element and the condition under w
 | Status | `FlyStatus` | Status tab in `FlightData.cs` | Every `VehicleState` field with its value, searchable |
 | Inspector | `Fly3D` | `Controls/MAVLinkInspector.cs` | Every message by system and component, rate, fields; graph a field; also opens as a window |
 | PreFlight | `FlyPreflight` | `Controls/PreFlight/`, `checklistDefault.xml` | Checklist with live conditions; editor in `WinChecks` |
-| Scripts | `FlyScripts` | `Script.cs`, `Controls/ScriptConsole.cs` | See D-04 |
+| Scripts | `FlyScripts` | `Script.cs`, `Controls/ScriptConsole.cs` | `docs/adr/0012-python-scripts.md` |
 | Logs | `Logs`, `FlyTlogs` | `Log/`, Logs tab in `FlightData.cs` | Two pages on tabs along the bottom: Dataflash Logs (list from the vehicle on Refresh, download, auto analysis, review) and Telemetry Logs (the log folder by vehicle type, newest first; play with speed and seek; graph; convert). Log Index from Tools or the tab. |
 | Gauges | `FlyGauges` | Gauges tab | Classic dials |
 | Transponder | `FlyTransponder` | Transponder tab | Ident, squawk, mode, flight ID, status flags |

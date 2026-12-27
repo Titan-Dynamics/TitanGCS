@@ -1,6 +1,6 @@
 # 0008. Joysticks are read with the Gamepad API, in the main window
 
-Status: accepted, 2026-12-18. Settles D-10 for macOS; Windows and Linux are still to be tried with a real joystick.
+Status: accepted, 2026-12-18. Settled for macOS; Windows and Linux are still to be tried with a real joystick.
 
 Titan Planner (TP) reads joysticks with DirectInput on Windows and from `/dev/input` on Linux. Here the main window reads them with `navigator.getGamepads()` and passes each reading to the link host, which makes the channels and sends them at TP's rate. No dependency is added.
 

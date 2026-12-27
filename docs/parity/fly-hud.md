@@ -1,6 +1,6 @@
 # The HUD
 
-Titan Planner's HUD as it is at `eb0ba7f0d`, both of its styles, in place of the HUD of the mocks (P-DEV-03, F-42). TP paths are in
+Titan Planner's HUD as it is at `eb0ba7f0d`, both of its styles, in place of the HUD of the mocks (P-DEV-03). TP paths are in
 the Titan Planner source; "Where" is under `packages/ui/src/`. Tests: `H` is `packages/ui/test/hud.test.ts`, `HD` is
 `packages/ui/test/hud-data.test.ts`, `E` is `apps/desktop/tests/hud-states.spec.ts`, which makes a picture of each state in both
 styles for a person to look at.
@@ -13,11 +13,11 @@ styles for a person to look at.
 | What a vehicle's state gives it: targets, batteries, GPS, EKF, vibration, link, messages, the person's own items | `hud/data.ts`, `fly/hud/data.ts` | HD |
 | The right-click menu, in TP's order (`contextMenuStripHud`): HUD Style with Font Size for Titan, the items, the colors of the ground | `fly/hud/HudPane.tsx` | E; none for each entry |
 | HUD Items over User Items (`FlightData.cs` HudItemSwitches, ShowHudItems, AddHudItemsMenu): what the HUD draws, each ticked while shown, kept as the names of what is hidden in `HudItems`. TP's names in the menu (Altitude, Vibration) and the setting's own (Alt, Vibe). GPS with Legacy, Snipes and Recon, and not with Titan, which has none. X-Track with all four. All but AOA with Recon, which doesn't draw it; WP Distance is its ETA. TP's Battery 2 is not there: no HUD here draws a second battery | `fly/hud/items.ts` | `hud-items.test.ts`; e2e plugins.spec |
-| **Ours, F-75: the Titan HUD's wind is off until it is ticked** (`HUD_TitanWind`). TP has it on until unticked, as the other styles here still do, by `HudItems` | `fly/hud/items.ts` | `hud-items.test.ts` "the Titan HUD's wind ..." |
+| **Ours: the Titan HUD's wind is off until it is ticked** (`HUD_TitanWind`). TP has it on until unticked, as the other styles here still do, by `HudItems` | `fly/hud/items.ts` | `hud-items.test.ts` "the Titan HUD's wind ..." |
 | `HUD_Style`, `HUD_TitanTextSize` and the other settings under TP's keys | `fly/hud/HudPane.tsx` | H "starts as TP does ..." |
 | The EKF, vibration and pre-arm marks open their windows | `hud/Hud.tsx` | `fly-screen.spec.ts` "the HUD: its three styles, the marks that open their windows ..." |
 
-## Snipes, a third style (F-62)
+## Snipes, a third style
 
 Not in Titan Planner. By the maintainer: the HUD of the mocks, which was the only one here before TP's two, is kept as the style
 **Snipes**, between Titan and Legacy in HUD Style. `HS` is `packages/ui/test/hud-snipes.test.ts`.

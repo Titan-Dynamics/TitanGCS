@@ -213,7 +213,7 @@
 ],
 "P-VID-26": [
 "open: V",
-"map3d.spec; looked at"
+"looked at"
 ],
 "P-SHELL-01": [
 "done",
@@ -273,7 +273,7 @@
 ],
 "P-SHELL-17": [
 "done",
-"shortcuts.spec, connections.spec, video.spec, map3d.spec"
+"shortcuts.spec, connections.spec, video.spec"
 ],
 "P-SHELL-18": [
 "done",
@@ -481,7 +481,7 @@
 ],
 "P-MAP-19": [
 "done",
-"maps.spec; formats: F-16"
+"maps.spec"
 ],
 "P-MAP-20": [
 "open: V",
@@ -489,11 +489,11 @@
 ],
 "P-3D-01": [
 "open: V",
-"core/test/map3d, map3d.spec; 144 fps on an M4; looked at"
+"core/test/map3d; 144 fps on an M4; looked at"
 ],
 "P-3D-02": [
 "done",
-"map3d.spec"
+"the one map: looked at"
 ],
 "P-3D-03": [
 "done",
@@ -505,15 +505,15 @@
 ],
 "P-3D-05": [
 "done",
-"map3d.spec"
+"the one map: looked at"
 ],
 "P-3D-06": [
 "open: V",
-"map3d.sitl.spec; looked at"
+"looked at"
 ],
 "P-3D-07": [
 "open: V",
-"map3d.spec"
+"the one map: looked at"
 ],
 "P-3D-08": [
 "open: V",
@@ -521,23 +521,23 @@
 ],
 "P-3D-09": [
 "done",
-"map3d.spec"
+"the one map: looked at"
 ],
 "P-3D-10": [
 "done",
-"map3d.sitl.spec"
+"the one map: looked at"
 ],
 "P-3D-11": [
 "done",
-"map3d.spec"
+"the one map: looked at"
 ],
 "P-3D-12": [
 "done",
-"map3d.spec, map3d.sitl.spec"
+"the one map: looked at"
 ],
 "P-3D-13": [
 "done",
-"map3d.spec"
+"the one map: looked at"
 ],
 "P-PLAN-01": [
 "done",
@@ -796,7 +796,7 @@
 "core/test/params/files, params.sitl.spec"
 ],
 "P-CFG-04": [
-"left out: F-11",
+"left out",
 "by the maintainer; TP hides them"
 ],
 "P-CFG-05": [
@@ -893,7 +893,7 @@
 ],
 "P-TOOL-05": [
 "done",
-"maps.spec, map3d.spec, tools.spec"
+"maps.spec, tools.spec"
 ],
 "P-TOOL-07": [
 "done",

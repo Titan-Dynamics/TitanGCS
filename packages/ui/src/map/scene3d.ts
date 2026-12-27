@@ -1,7 +1,7 @@
 /**
  * What the tilted map draws at its height, in MapLibre's own picture so that the ground hides what is behind it: lines as wide
  * on the screen as the 2D map's, and walls. It also knows where a place at a height is on the screen, which the markers and
- * the pictures drawn over the map are put by. By the maintainer everything on the one map is at its height (F-80); TP's 3D map
+ * the pictures drawn over the map are put by. By the maintainer everything on the one map is at its height; TP's 3D map
  * has these in Controls/Map3D/Overlays.
  */
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as GlMap } from 'maplibre-gl'

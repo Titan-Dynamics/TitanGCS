@@ -27,7 +27,6 @@ Written 2026-12-17 against `Titan-Dynamics/TitanPlanner`, branch `ui-overhaul`, 
 | `docs/08-platform-and-packaging.md` | Operating systems, native dependencies, installers, updates, data folders |
 | `docs/09-testing-and-acceptance.md` | Test layers, SITL in CI, what "done" means |
 | `docs/10-plan.md` | Phased build plan with exit criteria |
-| `docs/11-decisions-needed.md` | Things only Titan Dynamics can decide, and known risks |
 | `design/tokens.json`, `design/tokens.css` | Colour, type, radius and size tokens for both themes |
 | `design/README.md` | What the design assets are and how to read a mock |
 | `design/icons/`, `design/fonts/` | The icon set as SVG (including the Titan Dynamics mark, joystick and GPS icons); Open Sans |
@@ -42,13 +41,12 @@ Written 2026-12-17 against `Titan-Dynamics/TitanPlanner`, branch `ui-overhaul`, 
 
 1. Create the new repository. Copy this whole folder into it as `spec/`, and copy `CLAUDE.md` to the repo root.
 2. Clone Titan Planner beside it at the commit above, read-only, at `../TitanPlanner`. Every "TP source" path in these docs is relative to that clone.
-3. Settle the items in `docs/11-decisions-needed.md` that block Phase 0. The rest can wait until the phase that needs them.
-4. Start Claude Code in the new repo with: *"Read CLAUDE.md and spec/README.md, then spec/docs/10-plan.md. Begin Phase 0."*
-5. Work one phase at a time. A phase is finished when its exit criteria in `docs/10-plan.md` pass, not when its code is written.
+3. Start Claude Code in the new repo with: *"Read CLAUDE.md and spec/README.md, then spec/docs/10-plan.md. Begin Phase 0."*
+4. Work one phase at a time. A phase is finished when its exit criteria in `docs/10-plan.md` pass, not when its code is written.
 
 ## Reading order for a person
 
-`docs/00`, then `docs/11` (the decisions), then `docs/10` (the plan). Open `design/mocks/html/Main.html` in a browser to see the target.
+`docs/00`, then `docs/10` (the plan). Open `design/mocks/html/Main.html` in a browser to see the target.
 
 ## What this package does not contain
 

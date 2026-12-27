@@ -1,6 +1,6 @@
 /**
  * The map providers TP registers (GMapProviders' fields, then Program.cs), in its drop-down's order.
- * `terms` is this project's reading for D-05, not legal advice: anything not plainly open is marked restricted.
+ * `terms` is this project's reading, not legal advice: anything not plainly open is marked restricted.
  */
 import type { MapArea, MapTerms } from '@tgcs/core/api/services.ts'
 import {
@@ -182,7 +182,7 @@ export const providers: readonly ProviderDef[] = [
   amap('AMap', 'webrd04', 7),
   amap('AMapSatellite', 'webst04', 6),
   google('GoogleMap', 'm', 'm@354000000', (t) => `https://mts${server(t, 4)}.google.com/vt`, 'lyrs'),
-  // the default, as TP's is and as the maintainer decided (D-05)
+  // the default, as TP's is and as the maintainer decided
   google('GoogleSatelliteMap', 'k', '955', (t) => `https://khms${server(t, 4)}.google.com/kh`, undefined, { default: true }),
   google('GoogleHybridMap', 'h', 'h@333000000', (t) => `https://mts${server(t, 4)}.google.com/maps/vt`, 'lyrs', { layers: ['GoogleSatelliteMap', 'GoogleHybridMap'] }),
   google('GoogleTerrainMap', 't', 't@354,r@354000000', (t) => `https://mts${server(t, 4)}.google.com/maps/vt`, 'lyrs'),

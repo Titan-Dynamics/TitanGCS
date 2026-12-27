@@ -19,7 +19,7 @@ Windows, macOS, Linux, Android and the browser.
 TitanGCS flies, plans, sets up and simulates multirotors, planes, VTOLs, helicopters, rovers and subs over MAVLink. It
 is [Titan Planner](https://github.com/Titan-Dynamics/TitanPlanner), the Titan Dynamics edition of Mission Planner,
 rebuilt from the ground up in TypeScript, React and Electron. It needs no .NET and no Mono, and it reads Titan Planner's
-settings, missions, parameter files and logs.
+missions, parameter files and logs.
 
 ## What it does
 

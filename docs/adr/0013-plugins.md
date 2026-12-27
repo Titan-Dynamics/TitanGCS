@@ -1,6 +1,6 @@
 # 0013. Plugins are ES modules, each in a worker of its own
 
-Status: accepted, 2026-12-18. Decision D-03 (provisional) in `spec/docs/11-decisions-needed.md`.
+Status: accepted, 2026-12-18.
 
 Titan Planner compiles C# plugins into its own process: one that hangs stops the loop of all of them, and one can do anything the app can. C# plugins cannot run here.
 

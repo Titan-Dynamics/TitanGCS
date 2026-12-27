@@ -33,7 +33,7 @@ Other ways to a vehicle (TCP, UDP, Bluetooth) stay open.
 
 - The `AutoConnect` list has an editor in Connection Options. In TP it is edited in `config.xml`.
 - Entries of the `Video` format are skipped here; the video part reads them from the same list.
-- A new network link has a field for its port, and one for its host where it has one (F-56). TP asks for each in a box of its own.
+- A new network link has a field for its port, and one for its host where it has one. TP asks for each in a box of its own.
 - The links are watched in the link host. The main window is told, and connects, so that its progress and its errors are shown.
 
 ## Bugs in TP fixed here

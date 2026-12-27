@@ -1,6 +1,6 @@
 # 0019. Anonymous usage statistics
 
-Status: accepted by the maintainer, 2026-12-26. It takes the place of D-09's "none".
+Status: accepted by the maintainer, 2026-12-26. It takes the place of the earlier answer, none.
 
 The interface sends what of it is used to PostHog's US cloud, as TP does (`ExtLibs/Utilities/Tracking.cs`), to a project of its own. `packages/ui/src/analytics`:
 

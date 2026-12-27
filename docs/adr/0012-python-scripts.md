@@ -1,6 +1,6 @@
 # 0012. Python scripts run in Pyodide, in a thread of the link process
 
-Status: accepted, 2026-12-18. Decision D-04 (provisional) in `spec/docs/11-decisions-needed.md`.
+Status: accepted, 2026-12-18.
 
 Titan Planner runs scripts with IronPython 3.4 inside its own process. Here `pyodide` 314.0.8 (MPL-2.0, Python 3.14) runs them in a Node worker thread of the link process: `packages/outputs/src/scripts.ts` and `scripts-worker.ts`. Six files, 13.5 MB, come with the app, so it works without the internet. No other Python package is bundled.
 

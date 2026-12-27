@@ -205,7 +205,7 @@ the one the Recon theme starts with (`"hud": { "view": "recon" }`). Drawn on the
 
 It is the same in dark and in light: it is an instrument.
 
-**Under another theme it is in that theme's HUD colors** (by the maintainer, `11-decisions-needed.md` F-74): the dark picture and the
+**Under another theme it is in that theme's HUD colors** (by the maintainer): the dark picture and the
 signal color are the Recon theme's, and under Titan Dynamics, Snipes or any other the same marks are drawn in `hud.text`, `hud.target`
 and that theme's sky and ground. So `base` has `hud.recon.*` as references to the theme's own HUD tokens, and the Recon theme's file has
 the values below.

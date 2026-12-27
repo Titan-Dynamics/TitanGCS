@@ -21,7 +21,7 @@ const SCENE = 'plan-ghost'
 /**
  * What a press on the map would add, under the pointer while the map is seen at an angle: the next waypoint with its number, at
  * the height the bar's altitude gives it, or the rally point with its R, each on its line to the ground and half seen through.
- * Nothing for the fence. By the maintainer (F-106): TP's map has none.
+ * Nothing for the fence. By the maintainer: TP's map has none.
  */
 export function Ghost() {
   const map = useMap()

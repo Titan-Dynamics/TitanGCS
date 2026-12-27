@@ -42,13 +42,13 @@ Two principles shape the order:
 |---|---|---|
 | S1 Video | GStreamer bound from Node, raw frames to the renderer | `04-video.md`, Phase 0 spike |
 | S2 Serial and USB | Chosen libraries build for Electron on all three OSes; ELRS no-reset ordering works | Real board and real ELRS transmitter |
-| S3 3D engine | three.js port of Map3D versus CesiumJS (D-06) | A terrain patch with TP's imagery cache and SRTM, vehicle model, 60 fps |
+| S3 3D engine | three.js port of Map3D versus CesiumJS | A terrain patch with TP's imagery cache and SRTM, vehicle model, 60 fps |
 | S4 2D map | Map library with custom protocol tile sources and offline cache | Every TP provider type renders; works offline |
-| S5 BLE and joystick | D-10 options | One working path per OS |
-| S6 Scripting | Pyodide with a shim of TP's script API (D-04) | TP's sample scripts run |
+| S5 BLE and joystick | options to be decided | One working path per OS |
+| S6 Scripting | Pyodide with a shim of TP's script API | TP's sample scripts run |
 | S7 Pop-outs | Same-origin child windows sharing stores | HUD popped out at 60 fps on a second monitor |
 
-**Exit:** CI green on three OSes; an installable app that shows the shell and a moving placeholder HUD fed from the link host; all spikes decided; D-01, D-02, D-03, D-04, D-06, D-08 answered.
+**Exit:** CI green on three OSes; an installable app that shows the shell and a moving placeholder HUD fed from the link host; all spikes decided.
 
 ---
 
@@ -144,7 +144,7 @@ Two principles shape the order:
 
 ## Phase 10. Plugins, scripting, languages, installers, updater
 
-**Build:** plugin host and manager, bundled plugins ported, scripting, all languages wired, installers with drivers, updater and channels, first-run import from TP, usage statistics per D-09.
+**Build:** plugin host and manager, bundled plugins ported, scripting, all languages wired, installers with drivers, updater and channels, first-run import from TP, usage statistics.
 
 **Closes:** P-PLG, P-SYS, P-SHELL-19, remaining plugin-dependent rows.
 

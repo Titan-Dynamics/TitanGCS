@@ -16,7 +16,7 @@ const systems: Record<string, string> = { darwin: 'macOS', win32: 'Windows', lin
 /**
  * TP GCSViews/Help.cs. By the maintainer it is the guides, with what helps when something is wrong under them, and the guide
  * that is chosen beside them, and the keys under them: updates and the version are in SETTINGS, and the open source licenses are
- * found in Search (F-59). Where the app is a page of a browser, which shows no site inside another's, a guide opens in a tab.
+ * found in Search. Where the app is a page of a browser, which shows no site inside another's, a guide opens in a tab.
  */
 export default function Help() {
   const info = useAppInfo()

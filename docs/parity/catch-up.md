@@ -15,13 +15,13 @@ To see what a line is about: `git -C ../TitanPlanner show <commit>`, and
 |---|---|---|---|---|
 | P-DEV-01 | **Dashboard**: tiles in even rows that fill the tab, a value in its unit, a bar, the last minute's trend, Caution and Warning levels, units of their own, editing with each change shown, `Dashboard_Tiles` as JSON with the old `dashboardItem` keys read | `c3e0377f6` `632f5d349` `0caba2b8e` | Quick tab's rows and columns with gauges | done: `docs/parity/fly-panels.md`, Dashboard |
 | P-DEV-02 | **Multi Plot**: rows as even as they can be | `0caba2b8e` | as many columns as fit | todo |
-| P-DEV-03 | **HUD Style**: Titan beside Legacy, with Font Size | `c69708a7e` and 9 later | the HUD of the mocks, with Titan's ground grid (F-32) | done, as TP's whole HUD (F-42): `packages/ui/test/hud.test.ts`, `hud-data.test.ts` |
+| P-DEV-03 | **HUD Style**: Titan beside Legacy, with Font Size | `c69708a7e` and 9 later | the HUD of the mocks, with Titan's ground grid | done, as TP's whole HUD: `packages/ui/test/hud.test.ts`, `hud-data.test.ts` |
 | P-DEV-04 | **3D map**: POIs, rally points, fence exclusions as walls | `68c53725c` | none of the three | done: `docs/parity/map3d.md` P-3D-06 |
 | P-DEV-05 | **3D map**: chase camera stays outside the model; turn arc for planes only, in meters; straight to the vehicle when shown again | `ee63cf918` `f7fd8e7c0` `abf7f850e` | to check | todo |
 | P-DEV-06 | **2D map**: a rally point is a purple disc with a white R; fence corners are accent dots on PLAN and not drawn on FLY; the map turns with the no-fly zones shown | `68c53725c` `f747a7b18` `eb0ba7f0d` | to check | todo |
 | P-DEV-07 | **2D Map Settings** have Altitude above sea level (kept, from home's height once there is a home) and Clear Track | `9c404c6b0` `a8df8146a` | both in the Actions tab, not kept | todo |
 | P-DEV-08 | **FLY map menu**: Go here, Set altitude, Go to coords and the rest in sentence case; Misc at the bottom | `4c6395bb9` `7ec79b013` | Fly To Here, title case | done: `docs/parity/fly-map.md`, The right-click menu |
-| P-DEV-09 | **SIMULATION**: a vehicle is picked, then Start and Stop; Logging, wind, swarm by count, spacing and links; the output in place of the map, a tab per vehicle; it stops once its links are closed | `a4612a77b` `dcb0247d4` `1adee3bad` | a tile starts at once; output folded | done: a tile is picked (`SITL_Vehicle`) and Start alone starts it, as a swarm where the Swarm card is on; Stop, or Stop Swarm, alone stops it (`ui/src/sitl/index.tsx`). `simulation.spec.ts` "one that will not start" passes; its swarm and `sitl-screen.sitl.spec.ts` need simulators and were not run. Where it differs from TP: F-97 |
+| P-DEV-09 | **SIMULATION**: a vehicle is picked, then Start and Stop; Logging, wind, swarm by count, spacing and links; the output in place of the map, a tab per vehicle; it stops once its links are closed | `a4612a77b` `dcb0247d4` `1adee3bad` | a tile starts at once; output folded | done: a tile is picked (`SITL_Vehicle`) and Start alone starts it, as a swarm where the Swarm card is on; Stop, or Stop Swarm, alone stops it (`ui/src/sitl/index.tsx`). `simulation.spec.ts` "one that will not start" passes; its swarm and `sitl-screen.sitl.spec.ts` need simulators and were not run. |
 | P-DEV-10 | **Motor Setup**: Reverse by DShot (`SERVO_BLH_RVMASK`), the reboot it needs; the guide in a window of its own | `e1c7e1104` `a84a3891e` | neither | todo |
 | P-DEV-11 | **Onboard OSD**: a screen's settings in a line, one list with a search and each item's place typed, resolution from the screen's setting, Write changes live | `65b1046aa` `c549916cb` `f6fedcb62` `b055d2f70` `81344d0c0` | tables, Small preview and Digital boxes | done: `docs/parity/config-pages.md`, Onboard OSD |
 | P-DEV-12 | **Parameters**: bits show what they add, decimal options are listed and shown | `5c7999de2` | bit numbers; decimals to check | todo |
@@ -45,9 +45,9 @@ To see what a line is about: `git -C ../TitanPlanner show <commit>`, and
 | What | Here |
 |---|---|
 | Titan Planner took out the **Swarm** tab and **Stacked Orbit** (`7ec79b013`), to come back as a plugin. | Both stay: they work here, and the first rule is no regressions. Nothing moves when Titan Planner's plugin comes. |
-| **Titan** is Titan Planner's default HUD style. | Titan is the default here too, and the HUD is TP's (F-42). |
-| The OSD page **writes changes live** by default. | The box is there and off by default, as its box for writing on leaving was (F-08): a write is a person's deliberate act. |
-| **Usage statistics** grew (`b9479a565`). | Sent since 2026-12-26, with fewer things about a flight (D-09, `docs/adr/0019-statistics.md`). |
+| **Titan** is Titan Planner's default HUD style. | Titan is the default here too, and the HUD is TP's. |
+| The OSD page **writes changes live** by default. | The box is there and off by default, as its box for writing on leaving was: a write is a person's deliberate act. |
+| **Usage statistics** grew (`b9479a565`). | Sent since 2026-12-26, with fewer things about a flight (`docs/adr/0019-statistics.md`). |
 
 ## Does not apply
 

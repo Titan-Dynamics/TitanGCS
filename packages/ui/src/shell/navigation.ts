@@ -2,7 +2,7 @@ import { create } from 'zustand'
 
 /**
  * TP's top menu, in its order: FLY is its DATA, SITL its SIMULATION. By the maintainer its CONFIG is a section of SETUP, and what
- * was CONFIG's Planner page is the screen `settings`, which has a button of its own at the foot of the rail (F-66).
+ * was CONFIG's Planner page is the screen `settings`, which has a button of its own at the foot of the rail.
  */
 export const screens = ['fly', 'plan', 'setup', 'sitl', 'help', 'settings'] as const
 export type Screen = (typeof screens)[number]

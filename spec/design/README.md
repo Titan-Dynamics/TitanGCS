@@ -25,10 +25,10 @@ Vehicle names (Tornado, Proton, Avenger), ports, parameter values, the mission n
 
 ## Map imagery
 
-The aerial imagery in `mocks/html/img/` is from the Queensland Government's open imagery service ("Imagery © State of Queensland"), fetched for these drawings. Its licence terms were not reviewed. It is here so the mocks look like the product; it is not a recommendation to ship that service as a map provider. See decision D-05.
+The aerial imagery in `mocks/html/img/` is from the Queensland Government's open imagery service ("Imagery © State of Queensland"), fetched for these drawings. Its licence terms were not reviewed. It is here so the mocks look like the product; it is not a recommendation to ship that service as a map provider.
 
 ## Marks that belong to others
 
-- The Titan Dynamics mark in `icons/td-mark.svg` was redrawn from Titan Planner's `Resources/TD_MP.png`. Replace it with the official vector (decision D-13).
+- The Titan Dynamics mark in `icons/td-mark.svg` was redrawn from Titan Planner's `Resources/TD_MP.png`. Replace it with the official vector.
 - `icons/sat.svg` was traced from Titan Planner's `Resources/gps.png`; `icons/joy.svg` was rebuilt from the outline in `Controls/ToolStripJoystickButton.cs`.
 - The Long Range Hooligans logo appears on the `WinLrh` board as Titan Planner ships it.

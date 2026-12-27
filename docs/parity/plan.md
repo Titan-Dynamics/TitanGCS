@@ -60,7 +60,7 @@ Map Tool also has Rotate Map, Prefetch (what is on the screen, or an area dragge
 
 ## On the map
 
-Everything drawn on a map is in TP's colors (F-49). Where they are from, and where they are here (`packages/ui/src/`):
+Everything drawn on a map is in TP's colors. Where they are from, and where they are here (`packages/ui/src/`):
 
 | What | TP | Here |
 |---|---|---|

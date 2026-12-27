@@ -1,6 +1,6 @@
 /**
  * How the one map is looked at. It is always the 3D map, with the ground's heights and everything on it at its own: 2D is its
- * camera straight above, 3D the camera at a tilt, and in Chase and FPV it goes with a vehicle. By the maintainer (F-80): TP has
+ * camera straight above, 3D the camera at a tilt, and in Chase and FPV it goes with a vehicle. By the maintainer: TP has
  * a 2D map and a 3D map apart. The mouse and the trackpad turn it as Blender's do, and as in Blender the view from above is all
  * but without perspective, so that what is high up is over its place on the ground there.
  */

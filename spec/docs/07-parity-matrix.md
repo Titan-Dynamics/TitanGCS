@@ -118,7 +118,7 @@ IDs P-VID-01 to 26 are defined in `04-video.md`.
 | P-VID-23 | Record HUD with video; Open Folder | `ExtLibs/Utilities/AviWriter.cs` | `FlyVideo` | `services/video` | E | 6 |<!--s--> done | video.spec |
 | P-VID-24 | One source, Start/Stop, status, remembered | `Controls/FlightPlannerVideoOptions.cs` | `FlyVideo` | `services/video` | E: start and stop races | 6 |<!--s--> done | video.spec, services/test/video |
 | P-VID-25 | HUD image over the built-in HTTP server | `Utilities/httpserver.cs` |  | `services/video` | E | 9 |<!--s--> done | outputs.sitl.spec decodes the pictures |
-| P-VID-26 | HUD over the 3D map | `Controls/Map3D/Map3D.cs` |  | `services/video` | V | 7 |<!--s--> in progress: V missing | map3d.spec; looked at |
+| P-VID-26 | HUD over the 3D map | `Controls/Map3D/Map3D.cs` |  | `services/video` | V | 7 |<!--s--> in progress: V missing | looked at |
 
 ## P-SHELL. Shell, top bar and common behaviour
 
@@ -140,7 +140,7 @@ IDs P-VID-01 to 26 are defined in `04-video.md`.
 | P-SHELL-14 | Error dialog with Copy (error and build version) | `MainV2.cs` |  | `ui/components` | E | 2 |<!--s--> done | components.spec, shell.spec |
 | P-SHELL-15 | Toasts: parameter written, auto-connected | `Controls/ParamWriteToast.cs` | `Params` | `ui/components` | E | 2 |<!--s--> done | components.spec, params.sitl.spec |
 | P-SHELL-16 | Progress window shared by parameters, missions, logs, updates | `ExtLibs/Controls/ProgressReporterDialogue.cs` | `Connect` | `ui/components` | E | 2 |<!--s--> done | components.spec, params.spec |
-| P-SHELL-17 | Keyboard shortcuts (see `06-screens.md`, section 8) | `Utilities/KeyboardShortcuts.cs` | `Help` | `ui/shortcuts` | E: each shortcut | 2 |<!--s--> done | shortcuts.spec, connections.spec, video.spec, map3d.spec |
+| P-SHELL-17 | Keyboard shortcuts (see `06-screens.md`, section 8) | `Utilities/KeyboardShortcuts.cs` | `Help` | `ui/shortcuts` | E: each shortcut | 2 |<!--s--> done | shortcuts.spec, connections.spec, video.spec |
 | P-SHELL-18 | Mouse wheel scrolls past fields instead of changing them | `Controls/Look.cs` |  | `ui/components` | E | 2 |<!--s--> done | components.spec |
 | P-SHELL-19 | Localisation: TP's languages carried over | MainV2.resx and the other resource files |  | `i18n` | U: key coverage per language | 10 |<!--s--> todo |  |
 | P-SHELL-20 | Speech: all TP speech options and call-outs | `Utilities/Speech.cs`, `GCSViews/ConfigurationView/ConfigPlanner.cs` | `Planner` | `services/speech` | U; M per OS | 9 |<!--s--> in progress: M missing | core/test/host/speech, ui tests; nobody has listened |
@@ -188,7 +188,7 @@ Spec in `06-screens.md`, section 1.
 | P-FLY-15 | Live Data and Multi Plot | `Controls/MultiPlot.cs`, `Utilities/MultiPlotGraph.cs` | `FlyStatus`, `WinMultiPlot` | `ui/plots` | E; U: ported `MultiPlotTests` | 9 |<!--s--> done | fly-extras.spec, ported MultiPlotTests |
 | P-FLY-16 | Gauges tab | `GCSViews/FlightData.cs` | `FlyGauges` | `ui/fly/gauges` | V | 9 |<!--s--> done | fly-extras.spec, screens.spec; looked at in both themes |
 | P-FLY-17 | Transponder tab | `GCSViews/FlightData.cs` | `FlyTransponder` | `ui/fly/transponder` | S | 9 |<!--s--> in progress: S missing | fly-extras.spec and a scripted vehicle; SITL has no such transponder |
-| P-FLY-18 | Scripts tab | `Script.cs`, `Controls/ScriptConsole.cs` | `FlyScripts` | `plugins/scripts` | see D-04 | 10 |<!--s--> todo |  |
+| P-FLY-18 | Scripts tab | `Script.cs`, `Controls/ScriptConsole.cs` | `FlyScripts` | `plugins/scripts` | `docs/adr/0012-python-scripts.md` | 10 |<!--s--> todo |  |
 | P-FLY-19 | Flight summary after disarm | `GCSViews/FlightData.cs` | `Summary` | `ui/fly/summary` | S | 9 |<!--s--> done | fly-extras.sitl.test |
 | P-FLY-20 | Warning Manager | `ExtLibs/Utilities/Warnings/WarningEngine.cs` | `WinChecks` | `core/warnings` | U; E | 9 |<!--s--> done | fly-extras.sitl.test, fly-extras.spec |
 | P-FLY-21 | EKF Status, Vibration windows | `Controls/EKFStatus.cs`, `Controls/Vibration.cs` | `WinStatus` | `ui/windows` | V; long-run test | 2 |<!--s--> done | windows.test, screens.spec; looked at in both themes |
@@ -199,7 +199,7 @@ Spec in `06-screens.md`, section 1.
 
 | ID | Feature | TP source | Mock | Module | Proof | Phase | Status | Proven by |
 |---|---|---|---|---|---|---|---|---|
-| P-MAP-01 | Every TP map provider, plus custom, WMS, WMTS | `ExtLibs/Maps/`, `ExtLibs/GMap.NET.Core/` | `Main` | `services/tiles, ui/map` | E: a tile from each; see D-05 | 2 |<!--s--> in progress: E missing | maps.spec with a local server; a tile from each of the 90 was not fetched |
+| P-MAP-01 | Every TP map provider, plus custom, WMS, WMTS | `ExtLibs/Maps/`, `ExtLibs/GMap.NET.Core/` | `Main` | `services/tiles, ui/map` | E: a tile from each | 2 |<!--s--> in progress: E missing | maps.spec with a local server; a tile from each of the 90 was not fetched |
 | P-MAP-02 | Shared disk tile cache; prefetch; map cache window (Ctrl+X) | `ExtLibs/GMap.NET.Core/` | `WinOffline` | `services/tiles` | U; E | 2 |<!--s--> done | services/test/tiles, maps.spec |
 | P-MAP-03 | Vehicle icon and lines; legend and toggles in 2D Map Settings | `GCSViews/FlightData.cs` | `Main` | `ui/map` | V; S | 2 |<!--s--> in progress: V missing | ui/test/fly-map, flight.sitl.spec; looked at |
 | P-MAP-04 | Follow that glides; drag stops it; smooth drag; animated zoom | `GCSViews/FlightData.cs` | `Main` | `ui/map` | E | 2 |<!--s--> done | fly-screen.spec |
@@ -217,7 +217,7 @@ Spec in `06-screens.md`, section 1.
 | P-MAP-16 | Other vehicles at half opacity; show their lines (setting) | `GCSViews/FlightData.cs` | `Swarm` | `ui/map` | S | 9 |<!--s--> done | swarm.sitl.test, tools.spec |
 | P-MAP-17 | Propagation and RF map (Ctrl+W) | `Controls/PropagationSettings.cs`, `ExtLibs/Maps/Propagation.cs` |  | `ui/map/propagation` | U; V | 9 |<!--s--> in progress: V missing | core/test/propagation, maps.spec; looked at |
 | P-MAP-18 | Elevation: SRTM, DTED, GeoTiff; thread-safe; downloads | `ExtLibs/Utilities/srtm.cs` | `Plan` | `services/elevation` | U: values equal TP at sample points | 3 |<!--s--> in progress: U missing | services/test/elevation, geotiff; values of Titan Planner itself were not to be had |
-| P-MAP-19 | Custom GDAL imagery; import map tiles; loaded DEMs | `ExtLibs/GDAL/` | `Tools` | `services/tiles` | E; see D-10 | 9 |<!--s--> done | maps.spec; formats: F-16 |
+| P-MAP-19 | Custom GDAL imagery; import map tiles; loaded DEMs | `ExtLibs/GDAL/` | `Tools` | `services/tiles` | E | 9 |<!--s--> done | maps.spec |
 | P-MAP-20 | Photo overlap, camera footprints | `GCSViews/FlightData.cs` | `FlyMenu` | `ui/map` | V | 9 |<!--s--> in progress: V missing | core/test/grid |
 
 ## P-3D. 3D map
@@ -226,19 +226,19 @@ TP_CHANGES "3D Map (Map3D)" is the specification.
 
 | ID | Feature | TP source | Mock | Module | Proof | Phase | Status | Proven by |
 |---|---|---|---|---|---|---|---|---|
-| P-3D-01 | Terrain streaming: quadtree, level of detail, ordering, no holes, grid floor, off the UI thread | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | U: tile selection; V; performance budget | 7 |<!--s--> in progress: V missing | core/test/map3d, map3d.spec; 144 fps on an M4; looked at |
-| P-3D-02 | Imagery through the shared tile cache; offline from `.mappack` | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | E offline | 7 |<!--s--> done | map3d.spec |
+| P-3D-01 | Terrain streaming: quadtree, level of detail, ordering, no holes, grid floor, off the UI thread | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | U: tile selection; V; performance budget | 7 |<!--s--> in progress: V missing | core/test/map3d; 144 fps on an M4; looked at |
+| P-3D-02 | Imagery through the shared tile cache; offline from `.mappack` | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | E offline | 7 |<!--s--> done | the one map: looked at |
 | P-3D-03 | Elevation always arrives; tiles re-meshed | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | U | 7 |<!--s--> done | core/test/map3d |
 | P-3D-04 | Vehicle models per MAV type; tailsitter attitude; other vehicles | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | V; S | 7 |<!--s--> in progress: V, S missing | core/test/map3d; plane and quad looked at |
-| P-3D-05 | Chase and FPV (Alt+F) cameras; camera saved on close | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | E | 7 |<!--s--> done | map3d.spec |
-| P-3D-06 | Trail, heading and nav-bearing lines, waypoints at frame height, marker fade | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | V; S | 7 |<!--s--> in progress: V missing | map3d.sitl.spec; looked at |
-| P-3D-07 | ADS-B with correct depth | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | V | 7 |<!--s--> in progress: V missing | map3d.spec |
+| P-3D-05 | Chase and FPV (Alt+F) cameras; camera saved on close | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | E | 7 |<!--s--> done | the one map: looked at |
+| P-3D-06 | Trail, heading and nav-bearing lines, waypoints at frame height, marker fade | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | V; S | 7 |<!--s--> in progress: V missing | looked at |
+| P-3D-07 | ADS-B with correct depth | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | V | 7 |<!--s--> in progress: V missing | the one map: looked at |
 | P-3D-08 | Clouds, haze, sky gradient | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | V | 7 |<!--s--> in progress: V missing | looked at |
-| P-3D-09 | HUD Overlay; Smooth Movement; marker size; settings dialog with persistence | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | E | 7 |<!--s--> done | map3d.spec |
-| P-3D-10 | Tlog playback in 3D | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | E | 7 |<!--s--> done | map3d.sitl.spec |
-| P-3D-11 | Stats For Nerds | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | E | 7 |<!--s--> done | map3d.spec |
-| P-3D-12 | Idle rendering; light when hidden; clean stop on disconnect | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | performance test | 7 |<!--s--> done | map3d.spec, map3d.sitl.spec |
-| P-3D-13 | 2D and 3D waypoint and position sync | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | E | 7 |<!--s--> done | map3d.spec |
+| P-3D-09 | HUD Overlay; Smooth Movement; marker size; settings dialog with persistence | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | E | 7 |<!--s--> done | the one map: looked at |
+| P-3D-10 | Tlog playback in 3D | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | E | 7 |<!--s--> done | the one map: looked at |
+| P-3D-11 | Stats For Nerds | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | E | 7 |<!--s--> done | the one map: looked at |
+| P-3D-12 | Idle rendering; light when hidden; clean stop on disconnect | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | performance test | 7 |<!--s--> done | the one map: looked at |
+| P-3D-13 | 2D and 3D waypoint and position sync | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | E | 7 |<!--s--> done | the one map: looked at |
 
 ## P-PLAN. PLAN
 
@@ -316,7 +316,7 @@ One row per page. Mock and source per page in `06-screens.md`, section 3. Rule f
 | P-SETUP-29 | Bluetooth Setup, ESP8266 Setup | `GCSViews/ConfigurationView/ConfigHWBT.cs`, `GCSViews/ConfigurationView/ConfigHWesp8266.cs` | `SetupBt`, `SetupEsp` | `ui/setup` | H | 5 |<!--s--> in progress: H missing | radios.spec with simulated modules |
 | P-SETUP-30 | FFT Setup | `GCSViews/ConfigurationView/ConfigFFT.cs` | `SetupFft` | `ui/setup` | S | 5 |<!--s--> done | setup-pages.sitl.spec: its settings are on the vehicle |
 | P-SETUP-31 | Heli Setup | `GCSViews/ConfigurationView/ConfigTradHeli4.cs` |  | `ui/setup` | S: Heli SITL | 5 |<!--s--> done | setup-pages.sitl.spec on a helicopter; setup.sitl.test |
-| P-SETUP-32 | Web Tools: AM32, TitanLRS, Backpack, EdgeTX Buddy | `GCSViews/ConfigurationView/ConfigWebTools.cs`, `GCSViews/ConfigurationView/ConfigTitanLRS.cs` | `SetupWeb` | `ui/setup` | E; see D-11 | 5 |<!--s--> done | platform.spec, with sites of the test's own |
+| P-SETUP-32 | Web Tools: AM32, TitanLRS, Backpack, EdgeTX Buddy | `GCSViews/ConfigurationView/ConfigWebTools.cs`, `GCSViews/ConfigurationView/ConfigTitanLRS.cs` | `SetupWeb` | `ui/setup` | E | 5 |<!--s--> done | platform.spec, with sites of the test's own |
 | P-SETUP-33 | Advanced: Terminal, REPL, Security (secure boot), param loading, device info | `GCSViews/ConfigurationView/ConfigTerminal.cs`, `GCSViews/ConfigurationView/ConfigREPL.cs`, `GCSViews/ConfigurationView/ConfigSecure.cs` | `SetupTerminal`, `SetupSecurity` | `ui/setup` | S; H | 5 |<!--s--> in progress: H missing | radios.spec, core tests |
 | P-SETUP-34 | Setup navigation: sections, greyed until connected | `GCSViews/InitialSetup.cs` | `SetupFailsafe` | `ui/setup` | E | 5 |<!--s--> done | setup-mandatory.spec, firmware.spec |
 
@@ -327,7 +327,7 @@ One row per page. Mock and source per page in `06-screens.md`, section 3. Rule f
 | P-CFG-01 | Full Parameter List: table, groups, search, in-place edit, enumerations, bitmasks | `GCSViews/ConfigurationView/ConfigRawParams.cs` | `Params` | `ui/config` | S; E | 4 |<!--s--> done | params.sitl.spec, params.spec |
 | P-CFG-02 | Write Params, Refresh, Load, Save, Compare, Reset to Default, Commit | `GCSViews/ConfigurationView/ConfigRawParams.cs`, `Controls/paramcompare.cs` | `Params`, `WinCompare` | `ui/config` | S | 4 |<!--s--> done | params.sitl.spec: Commit, and the value there after a reboot |
 | P-CFG-03 | Load-file dialog with calibration, out-of-range and missing tables | `ExtLibs/Utilities/ParamFile.cs` | `WinCompare` | `ui/config` | U: ported `ParamFileLoadTests` | 4 |<!--s--> done | core/test/params/files, params.sitl.spec |
-| P-CFG-04 | Standard and Advanced Params | `GCSViews/ConfigurationView/ConfigFriendlyParams.cs` | `CfgStdParams` | `ui/config` | S | 4 |<!--s--> left out: F-11 | by the maintainer; TP hides them |
+| P-CFG-04 | Standard and Advanced Params | `GCSViews/ConfigurationView/ConfigFriendlyParams.cs` | `CfgStdParams` | `ui/config` | S | 4 |<!--s--> left out | by the maintainer; TP hides them |
 | P-CFG-05 | Basic and Extended Tuning for Plane, Copter, Rover; rover and RC9/RC10 fixes | `GCSViews/ConfigurationView/ConfigArduplane.cs`, `GCSViews/ConfigurationView/ConfigArducopter.cs`, `GCSViews/ConfigurationView/ConfigArdurover.cs` | `Tuning`, `CfgCopterBasic`, `CfgCopterExt` | `ui/config` | S | 4 |<!--s--> done | config-pages.sitl.test on copter, plane, quadplane and rover: each row written and read back |
 | P-CFG-06 | GeoFence | `GCSViews/ConfigurationView/ConfigAC_Fence.cs` | `CfgFence` | `ui/config` | S | 4 |<!--s--> done | config-pages.sitl.test, config-pages.sitl.spec |
 | P-CFG-07 | Onboard OSD: settings table, screens with drag layout | `GCSViews/ConfigurationView/ConfigOSD.cs` | `CfgOsd` | `ui/config` | S | 4 |<!--s--> done | config-pages.sitl.spec |
@@ -351,7 +351,7 @@ One row per page. Mock and source per page in `06-screens.md`, section 3. Rule f
 | P-LOG-02 | Log Index with map thumbnails; no duplicates; damaged logs flagged | `Log/LogIndex.cs`, `Utilities/TelemetryLogIndex.cs` | `Logs` | `core/logs, ui/logs` | U: ported index tests | 8 |<!--s--> done | services/test logs, logs.spec |
 | P-LOG-03 | Log Browse: graph any field, presets, map, modes, events, parameters | `Log/LogBrowse.cs`, `graphs/mavgraphs.xml` | `Logs` | `core/logs, ui/logs` | E; U | 8 |<!--s--> done | logs.spec, logs.sitl.spec |
 | P-LOG-04 | Dataflash, text log and ULog readers; multi-GB logs | `ExtLibs/Utilities/DFLog.cs`, `ExtLibs/Utilities/BinaryLog.cs`, `ExtLibs/Utilities/ULog.cs` |  | `core/logs, ui/logs` | U: field values equal TP; performance budget | 8 |<!--s--> in progress: U missing | core/test/logs, 110 MB in the app and 2 GB in a test; values not compared with Titan Planner |
-| P-LOG-05 | Auto analysis | `LogAnalyzer/` | `Logs` | `core/logs, ui/logs` | U: output equal TP for reference logs; see D-10 | 8 |<!--s--> in progress: U missing | core tests; not compared with Titan Planner's program |
+| P-LOG-05 | Auto analysis | `LogAnalyzer/` | `Logs` | `core/logs, ui/logs` | U: output equal TP for reference logs | 8 |<!--s--> in progress: U missing | core tests; not compared with Titan Planner's program |
 | P-LOG-06 | FFT, Spectrogram (Ctrl+Shift+L), with the fork's corrections | `ExtLibs/Utilities/fft.cs`, `ExtLibs/Utilities/Spectrogram.cs` |  | `core/logs, ui/logs` | U: numeric comparison with TP | 8 |<!--s--> done | core/test FFT, logs.spec |
 | P-LOG-07 | Tlog tools: graph, KML and GPX, CSV, sort, map logs, extract parameters and waypoints | `Log/MavlinkLog.cs` | `FlyTlogs` | `core/logs, ui/logs` | U | 8 |<!--s--> done | services/test logs, logs.spec |
 | P-LOG-08 | MATLAB export | `ExtLibs/Utilities/MatLab.cs` |  | `core/logs, ui/logs` | U | 8 |<!--s--> done | core tests |
@@ -368,7 +368,7 @@ Every tool in TP's Ctrl+F window. The mock lists 41; the source is authoritative
 | P-TOOL-02 | Vehicle: LRH Dashboard, Reboot, Safety Switch, QNH, Baro Height, Message Intervals, Signing, Restore Parameters, Force Accel and Compass Calibration, Proximity | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | tools-use.spec, tools.spec, outputs.spec (Signing) |
 | P-TOOL-03 | Firmware & Hardware: Bootloader Upgrade, DFU Mode, APJ Tool, Decode Device IDs | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | tools-use.spec, firmware tests |
 | P-TOOL-04 | Logs: Log Index, Sort TLogs, Map Logs, Anonymize Log, Mag Offsets from Log, Geotag Images | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | logs.spec, geotag.spec, tools.spec |
-| P-TOOL-05 | Maps & Terrain: Custom GDAL Imagery, Import Map Tiles, Loaded DEMs, 3D Map Window | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | maps.spec, map3d.spec, tools.spec |
+| P-TOOL-05 | Maps & Terrain: Custom GDAL Imagery, Import Map Tiles, Loaded DEMs, 3D Map Window | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | maps.spec, tools.spec |
 | P-TOOL-06 | Outputs & Links: MAVLink Mirror, NMEA, Cursor on Target, Follow Me, Moving Base | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | outputs.spec, outputs.sitl.test |
 | P-TOOL-07 | Swarm: Formation, Follow the Leader, Follow Swarm | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | tools-use.spec, tools.spec (Formation), swarm.sitl.test |
 | P-TOOL-08 | Video: OSD Video, VLC Stream | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | video.spec |
@@ -397,11 +397,11 @@ Every tool in TP's Ctrl+F window. The mock lists 41; the source is authoritative
 |---|---|---|---|---|---|---|---|---|
 | P-JOY-01 | Device list, axes, buttons, expo, reverse, deadzone, per-button functions and settings | `Joystick/JoystickSetup.cs`, `ExtLibs/ArduPilot/Joystick/JoystickBase.cs` | `SetupJoystick` | `services/joystick` | U; H: two controller types per OS | 9 |<!--s--> in progress: H missing | core/test/joystick, joystick.spec with a made-up gamepad |
 | P-JOY-02 | RC override and `MANUAL_CONTROL` output at TP's rate; enable and disable; failsafe on loss | `ExtLibs/ArduPilot/Joystick/JoystickBase.cs` | `Main` | `core/joystick` | S | 9 |<!--s--> done | setup-optional.sitl.test: MANUAL_CONTROL drives a sub's thrusters |
-| P-JOY-03 | Works while the window is not focused | `ExtLibs/ArduPilot/Joystick/JoystickWindows.cs` |  | `services/joystick` | H; see D-10 | 9 |<!--s--> in progress: H missing | macOS kept polling unfocused, without a joystick |
+| P-JOY-03 | Works while the window is not focused | `ExtLibs/ArduPilot/Joystick/JoystickWindows.cs` |  | `services/joystick` | H | 9 |<!--s--> in progress: H missing | macOS kept polling unfocused, without a joystick |
 
 ## P-PLG. Plugins and scripting
 
-Blocked on D-03 and D-04.
+Blocked on the plugin and scripting models (`docs/adr/0013-plugins.md`, `docs/adr/0012-python-scripts.md`).
 
 | ID | Feature | TP source | Mock | Module | Proof | Phase | Status | Proven by |
 |---|---|---|---|---|---|---|---|---|
@@ -418,13 +418,13 @@ Blocked on D-03 and D-04.
 | P-SYS-02 | Updater: stable and Dev channels; progress; checksums | `Utilities/Update.cs`, `Utilities/UpdateDownload.cs` | `Help` | `services/update` | U: ported `UpdateDownloadTests`; E | 10 |<!--s--> todo |  |
 | P-SYS-03 | Own data folders; import of TP settings and files | `ExtLibs/Utilities/DataFolderMigration.cs`, `ExtLibs/Utilities/Settings.cs` |  | `services/storage` | U; E | 10 |<!--s--> todo |  |
 | P-SYS-04 | App logs capped at 100 MB of each kind | `MainV2.cs` |  | `desktop/logging` | U | 2 |<!--s--> todo |  |
-| P-SYS-05 | Usage statistics with opt-out | `ExtLibs/Utilities/Tracking.cs` | `Planner` | `services/telemetry` | U; see D-09 | 10 |<!--s--> todo |  |
+| P-SYS-05 | Usage statistics with opt-out | `ExtLibs/Utilities/Tracking.cs` | `Planner` | `services/telemetry` | U | 10 |<!--s--> todo |  |
 | P-SYS-06 | Start-up: window appears whole and soon | `MainV2.cs` |  | `desktop` | performance budget | 2 |<!--s--> todo |  |
 | P-SYS-07 | CI: build, test, package, checksums, release notes | `.github/workflows/main.yml` |  | `ci` | CI green | 0 |<!--s--> todo |  |
 
 ## P-MOB. Phone and tablet
 
-Not in TP: an agreed addition (D-15). The phases are those of `13-mobile.md`, M0 to M7, and the mocks are in `reference/mobile/`.
+Not in TP: an agreed addition. The phases are those of `13-mobile.md`, M0 to M7, and the mocks are in `reference/mobile/`.
 
 | ID | Feature | TP source | Mock | Module | Proof | Phase | Status | Proven by |
 |---|---|---|---|---|---|---|---|---|

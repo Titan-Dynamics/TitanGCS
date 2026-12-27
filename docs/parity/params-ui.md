@@ -59,5 +59,5 @@ The XML is read outside the interface; what the interface gets is ready-made, ab
 
 ## Not ported, or different
 
-- Standard and Advanced Params, which Titan Planner's layouts always hide (`displayStandardParams`, `displayAdvancedParams`), aren't here (F-11).
+- Standard and Advanced Params, which Titan Planner's layouts always hide (`displayStandardParams`, `displayAdvancedParams`), aren't here.
 - Presets from GitHub: Titan Planner removed them, so they aren't here.

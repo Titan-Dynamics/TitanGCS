@@ -14,7 +14,7 @@ const KEY = 'tgcs:browser-notice'
 const seen = (): boolean => { try { return localStorage.getItem(KEY) !== null } catch { return false } }
 const remember = (): void => { try { localStorage.setItem(KEY, 'dismissed') } catch (e) { console.warn('The browser keeps nothing for this site', e) } }
 
-/** spec/docs/11-decisions-needed.md, F-80 */
+/** What the app has in a browser, and what the desktop app adds. */
 const here = ['No install', 'Flight, planning, setup and tuning', 'USB serial (Chrome or Edge)', 'Webcam and capture card video']
 const desktopAdds = ['Everything in the browser version', 'UDP and TCP', 'SITL', 'RTSP, UDP and GStreamer video', 'Python scripts, SSH and NTRIP', 'Works offline']
 

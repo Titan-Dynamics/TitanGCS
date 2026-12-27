@@ -29,7 +29,7 @@ TP's non-UI code builds as a .NET Standard 2.0 library (`MissionPlannerLib.cspro
 
 The TypeScript tests run the same inputs and compare within stated tolerances. This turns "does it behave like TP" into an automated check for the numeric heart of the application. Generate the expected outputs once on a Windows runner and commit them, so other runners do not need .NET.
 
-**Reference data** (`testdata/`): tlogs and dataflash logs for Plane, QuadPlane, Copter, Rover, Sub and Heli, including dual GPS, dual battery, a long flight, a lossy link and a multi-vehicle log; mission, fence, rally, polygon, parameter and `.mappack` files written by TP. Titan Dynamics should supply real flight logs (D-16).
+**Reference data** (`testdata/`): tlogs and dataflash logs for Plane, QuadPlane, Copter, Rover, Sub and Heli, including dual GPS, dual battery, a long flight, a lossy link and a multi-vehicle log; mission, fence, rally, polygon, parameter and `.mappack` files written by TP. Titan Dynamics should supply real flight logs.
 
 ## SITL in CI
 
@@ -46,7 +46,7 @@ The TypeScript tests run the same inputs and compare within stated tolerances. T
 
 ## Performance budgets
 
-Proposed; confirm on the reference laptop Titan Dynamics names (D-16).
+Proposed; confirm on the reference laptop Titan Dynamics names.
 
 | Measure | Budget |
 |---|---|
@@ -88,7 +88,7 @@ TP_CHANGES "Reliability, Performance & Threading" lists what the fork tuned; eac
 
 A phase is accepted when:
 
-1. Every parity row assigned to it is `done` with its proof, or `blocked` on a decision recorded in `11`.
+1. Every parity row assigned to it is `done` with its proof, or `blocked` on a decision of the maintainer's.
 2. CI is green on all three operating systems.
 3. Visual review against the mocks is signed off for its screens, both themes.
 4. The performance budgets that apply are met.

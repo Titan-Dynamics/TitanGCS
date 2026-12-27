@@ -8,14 +8,14 @@ Tests: `D` is `apps/desktop/test/updater.test.ts`, `LG` is `logging.test.ts` the
 | P-SYS-02 A new release is looked for once a day, a Dev build at each start with "Dev updates" or on a Dev build | `Update.cs` CheckForUpdate | `updater.ts`, `shell/platform.tsx` | D "offers a newer release ...", "follows the development builds or the releases ...". P "without an address it says so". Once a day: not proven |
 | The five latest changes, this project's first | `UpdateNotice.cs` | `release.ts` parseChangeLog | N, TP's four `UpdateNoticeTests` by name; P "a new version is shown ..." |
 | Progress, checksum, then the swap | `UpdateDownload.cs`, `Updater` | `updater.ts` | D "downloads, checks ...", "keeps nothing ...", "swaps the app ..." (a small signed app on macOS). The app's own code alone (`code.ts`, `start.ts`): D `code.test.ts` and "gets the code alone ...". By hand on macOS, 2026-12-26, two packages: 0.5.0.1 got 9 MB, started as 0.5.0.2 with its signature whole; broken code gave way to the package's own. The Windows installer's silent run: not proven |
-| P-SYS-03 Import of Titan Planner's settings and files | `DataFolderMigration.cs` | None | Removed by the maintainer: F-101 |
+| P-SYS-03 Import of Titan Planner's settings and files | `DataFolderMigration.cs` | None | Removed by the maintainer |
 | P-SYS-04, P-FIX-21 Logs and crash dumps are kept to 100 MB of each kind | `MainV2.cs`, `DataCleanup.cs` | `logging.ts`, `main/platform.ts` | LG. Dumps: not proven |
 | P-SYS-06 The window shows once it is painted | `MainV2.cs` | `windows.ts` | Not measured |
 | P-SYS-07 CI builds, tests and packages on three systems | `main.yml` | `.github/workflows/ci.yml` | Not run: there is no repository yet |
 | While a board or radio is flashed, quitting, closing the main window and reloading its page ask first; an update and "reset all settings" are refused | ours; TP goes without a word | `main/flashing.ts`, `shell/platform.tsx` | `flashing.test.ts` (the question, the update); `tests/flashing.spec.ts`, with a made-up SiK radio that gets all of its firmware. Windows shutting down, and the settings reset: not proven |
 | P-SHELL-10 A pop-out opens where it was left | `FlightData.cs` | `windows.ts` popOut | Not proven |
 | P-SHELL-11 Starts maximized, or where it was left | `MainV2.cs` | `windows.ts` openMain | Not proven: tests keep windows hidden |
-| P-SHELL-21 The icon | `mpdesktop.ico` | `resources/icon.*`: Titan's mark and GCS over the HUD's horizon and ladder, by the maintainer (F-111); every picture of it from `resources/icon.svg` | In the packages |
+| P-SHELL-21 The icon | `mpdesktop.ico` | `resources/icon.*`: Titan's mark and GCS over the HUD's horizon and ladder, by the maintainer; every picture of it from `resources/icon.svg` | In the packages |
 | P-OFF-04 Works without a network | | | The specs run with `offline` set. Not proven with the network off |
 | P-FIX-44 The Bluetooth search can't crash the app | | Web Bluetooth | E "a Bluetooth radio ..." (connections) |
 | P-FIX-46 Packages are whole | | G | G |
@@ -24,7 +24,7 @@ Tests: `D` is `apps/desktop/test/updater.test.ts`, `LG` is `logging.test.ts` the
 | P-UP-26 Vehicle text can't make a link | `CustomMessageBox.cs` | Our dialogs show text as text and know no `[link;...]` markup, so there is nothing to neutralize | `LinkMarkupTests` don't apply |
 | The computer stays awake while the app is open | `MainV2.cs`, line 922 | `main/platform.ts`; the screen too, while a vehicle is armed | Not proven |
 | Web Tools: AM32, TitanLRS, Backpack, EdgeTX Buddy | `ConfigWebPage.cs` and its four pages | `main/web-view.ts`, `setup/pages/webtools` | P "a website is shown ...", with a page of the test's own. The four sites and their device choosers: not proven |
-| The Touch Bar: screens and the search; arming and modes on FLY, Read and Write on PLAN, Start and Stop on SITL (F-121) | ours | `main/touch-bar.ts`, `ui/src/shell/TouchBar.tsx`, `touch-bar.ts` | `tests/touch-bar.spec.ts`: what Electron is given, and what a touch does. How it looks: on the bar of a MacBook Pro 13 (M1), by `screencapture -b`, 2026-12-27: all of it fits, with six modes and with ten |
+| The Touch Bar: screens and the search; arming and modes on FLY, Read and Write on PLAN, Start and Stop on SITL | ours | `main/touch-bar.ts`, `ui/src/shell/TouchBar.tsx`, `touch-bar.ts` | `tests/touch-bar.spec.ts`: what Electron is given, and what a touch does. How it looks: on the bar of a MacBook Pro 13 (M1), by `screencapture -b`, 2026-12-27: all of it fits, with six modes and with ten |
 | Permissions: the interface gets media, full screen and the clipboard; a website gets nothing but its own devices | ours | `security.ts`, `web-view.ts` | P, both tests |
 
 ## Long run

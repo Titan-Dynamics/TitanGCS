@@ -4,7 +4,7 @@ Sources read: `Controls/Map3D/**` (TP), the section "3D Map (Map3D)" of `spec/re
 
 Ours: `packages/core/src/map3d/` (what can be computed without a screen), `packages/core/src/host/map3d.ts` (which vehicles have a position, their model, the tailsitter's frame), `packages/ui/src/map3d/` (the picture, the settings, the window).
 
-Tests: **U** `packages/core/test/map3d/{terrain,scene}.test.ts` (TP's Map3DTerrainTests, TailsitterFrameTests and VehiclePositionTests are among them) and `packages/core/test/host/map3d.test.ts`; **E** `apps/desktop/tests/map3d.spec.ts` (the real app with made-up vehicles, tiles and heights, offline); **S** `apps/desktop/tests/map3d.sitl.spec.ts` (ArduCopter in SITL); **L** looked at in the pictures those make.
+Tests: **U** `packages/core/test/map3d/{terrain,scene}.test.ts` (TP's Map3DTerrainTests, TailsitterFrameTests and VehiclePositionTests are among them) and `packages/core/test/host/map3d.test.ts`; **L** looked at in the app. The app's tests of TP's 3D map as a tab of its own went with that tab, when the 2D and 3D maps became one: what is drawn on the one map is looked at, and its behaviour is in `fly-screen.spec.ts`, `double.spec.ts` and `radar.spec.ts`.
 
 | Row | What | TP | Proof |
 |---|---|---|---|
@@ -22,7 +22,7 @@ Tests: **U** `packages/core/test/map3d/{terrain,scene}.test.ts` (TP's Map3DTerra
 | P-3D-06, P-FIX-10 | Trail, its length, its end at the vehicle | `Overlays/` | U, L |
 | P-3D-06, P-FIX-41 | Heading, GPS heading and bearing lines, turn arc | `Overlays/` | U; lines L, arc not looked at |
 | P-3D-06 | Waypoints at their frame's height, legs that follow the ground, fading, yellow dots | `Overlays/MissionOverlay.cs` | U, L |
-| F-78 | Waypoints, home and where Guided goes as the 2D map's too, not TP's 3D pictures of them: the same shapes, colors by kind or the theme's, the states of the one flown to and of those done, and only in Auto | `map3d/engine.ts` #drawMission, `gl/atlas.ts`, a tint on each picture (`gl/shaders.ts`); `core/test/map3d/scene.test.ts` (each point's command); by eye beside the 2D map |
+| ours | Waypoints, home and where Guided goes as the 2D map's too, not TP's 3D pictures of them: the same shapes, colors by kind or the theme's, the states of the one flown to and of those done, and only in Auto | `map3d/engine.ts` #drawMission, `gl/atlas.ts`, a tint on each picture (`gl/shaders.ts`); `core/test/map3d/scene.test.ts` (each point's command); by eye beside the 2D map |
 | P-3D-07 | ADS-B, hidden by terrain, facts under the mouse | `Overlays/AdsbOverlay.cs` | U; E with one made-up aircraft. One behind a hill: not looked at |
 | P-3D-08 | Three cloud layers, haze, sky | `Rendering/` | U (clouds), L |
 | | Not TP's: the ground's pictures in the theme's `map.imagery` tone, as the 2D maps' | | U `packages/ui/test/map.test.ts`; E "in the Recon theme" |
@@ -31,7 +31,7 @@ Tests: **U** `packages/core/test/map3d/{terrain,scene}.test.ts` (TP's Map3DTerra
 | P-3D-09 | Smooth Movement | `Scene/` | U |
 | P-3D-05 | The chase camera stays out of the model (TP `43e057b72`) | `Scene/ChaseClearance.cs` | U `overlays.test.ts` (TP's tests) |
 | P-3D-06 | The fence's exclusions as red walls (TP `43e057b72`) | `Overlays/FenceOverlay.cs` | U `overlays.test.ts`; L |
-| P-3D-06 | POIs and rally points in the 2D map's pictures (the disc in the POI's color, the purple disc with a white R: `GMapMarkerPOI.Draw`, `GMapMarkerRallyPt.Draw`), square to the camera, their names under the mouse (TP `68c53725c`, F-65) | `Overlays/PointsOverlay.cs` | E, L; `packages/core/test/poi/poi.test.ts` for the outline's color |
+| P-3D-06 | POIs and rally points in the 2D map's pictures (the disc in the POI's color, the purple disc with a white R: `GMapMarkerPOI.Draw`, `GMapMarkerRallyPt.Draw`), square to the camera, their names under the mouse (TP `68c53725c`) | `Overlays/PointsOverlay.cs` | E, L; `packages/core/test/poi/poi.test.ts` for the outline's color |
 | P-3D-06 | The turn arc for planes only (TP `43e057b72`) | `Common.IsPlane` | U |
 | P-3D-10 | A telemetry log shows in it | `Map3D.Vehicles.cs` | S, with a log of a vehicle on the ground. Speed, pause and rewind: not proven |
 | P-3D-11 | Stats For Nerds | `Map3D.cs` | E |
@@ -41,7 +41,7 @@ Tests: **U** `packages/core/test/map3d/{terrain,scene}.test.ts` (TP's Map3DTerra
 | P-3D-12 | Comes back from a lost graphics context | none | E |
 | P-3D-13 | Without a vehicle it follows the 2D map; a vehicle counts once it has a position | `Scene/VehiclePosition.cs` | U, E, S |
 
-## The one map (F-80)
+## The one map
 
 By the maintainer the 2D map and this one are one: `packages/ui/src/map`, MapLibre's, which every screen's map already was. There is one scene, always 3D, with the ground's heights and everything at its own; 2D is its camera straight above, all but without perspective. Nothing has a flat version but what is drawn on the ground. The 3D Map tab and its window are gone.
 
@@ -51,7 +51,7 @@ By the maintainer the 2D map and this one are one: `packages/ui/src/map`, MapLib
 | 2D, 3D, Chase and FPV in FLY (Alt+F for FPV); 2D and 3D in PLAN. From above the camera's angle of view is 2°, MapLibre's own from a tilt of 25° on, so that what is high is over its place on the ground | `fly/map/FlyMap.tsx` ViewSwitch, `map/TiltButton.tsx`, `map/camera.ts` fit | L; the zoom is the same after every change of view (measured) |
 | The middle button turns the map, with Shift it moves it, with Ctrl it zooms; two fingers on a trackpad turn it (Trackpad controls in Map Settings) | `map/camera.ts` blenderControls | L (middle button); the trackpad not tried |
 | Every change of view is flown: the view goes over from the one into the other in a second, the size things are drawn at evenly, the turn the short way round; between 2D and 3D the map tilts | `map/views.ts` blend, `fly/map/Director.tsx`, `map/camera.ts` settle | U `packages/ui/test/fly-map.test.ts`; where each view comes to rest measured in the app under test, the same zoom after every change. How it looks on the way was not seen: the hidden window draws a frame or two a second |
-| The map holds the vehicle itself in the middle, at its height, in 2D and 3D, always (F-116); moved, it rests 2 s once it is let go and comes back, unless the vehicle was out of sight then, when it stays the person's until they bring the vehicle into sight or press Re-center | `fly/map/Director.tsx` | L: goes on with the vehicle, 9 m a second; panned 320 m, still for 2.6 s, then back; panned 2.4 km, out of sight, still 7 s on, its middle on the ground again |
+| The map holds the vehicle itself in the middle, at its height, in 2D and 3D; moved a little (the vehicle within a fifth of the map's shorter side of its middle) it comes back at once, and moved further it stays the person's until they move it back to within that or press Re-center | `fly/map/Director.tsx` | L: panned 128 px, back within 2 s; panned 346 px, still there 3.5 s on, also after a zoom out and in; panned back to 117 px and let go, with the vehicle again; Re-center and Chase bring it back |
 | Re-center, where TP's Follow is: the vehicle in the middle from above, north up, at zoom 15; always flown to, also from Chase and FPV, and from far away out, over the ground and in again (`map/views.ts` `arc`) | `fly/map/Director.tsx` `recenter`; `fly-map.test.ts` "a long way back to the vehicle" | L: from 3D and 4 km away, and from Chase: zoom 15.00, bearing 0, pitch 0, within 15 m of the vehicle, the view 2D |
 | The zoom's bar measures by the map's own limits, whatever MapLibre's is while the camera is flown, and shows the zoom of the view that is shown, which a flight ends at; it comes and goes with the view, with no wait | `map/camera.ts` `viewZoom`, `deepest`; `map/MapView.tsx` `ZoomRail` | L: flown back from 4 km away in 3D: of 24 all the way while MapLibre's limit was 33, the knob at 36.0% as it landed and after; from Chase: 24 down to 15 |
 | Tiles: 64 asked for at a time (MapLibre's 16, and 8 while the map moves, which one that follows a vehicle always does), 700 kept, and the coarse ones of zoom 10 and less drawn under the map's own | `map/MapView.tsx` | not measured |
@@ -66,15 +66,13 @@ By the maintainer the 2D map and this one are one: `packages/ui/src/map`, MapLib
 | Chase and FPV draw from a few centimeters to 300 km, and the view from above from well before the ground: MapLibre's own start would cut off the model and the ground under it | `map/camera.ts` depthRange, fit (MapLibre's camera state, no public call) | L |
 | One Map Settings window, the 3D map's under 3D; without Rotate the map, Show the distance to home, Camera Dist and Camera Height | `fly/map/MapSettings.tsx` | L |
 | Chase starts 3.4 lengths of the model behind it and a third of one above, every time; the wheel goes a tenth nearer or further with each notch | `fly/map/Director.tsx` | not looked at since |
-| PLAN's compass: its needle points north, a press turns the map north up. FLY has Re-center for that (F-116) | `map/NorthButton.tsx` | L: turned 60°, back to 0 after a press |
+| PLAN's compass: its needle points north, a press turns the map north up. FLY has Re-center for that | `map/NorthButton.tsx` | L: turned 60°, back to 0 after a press |
 
 Not as the 2D map had them: a leg's dashes (jumps and takeoff legs are solid), the casing under the legs, the part of the leg behind the vehicle in another color, ADS-B pictures as flat pictures (each is a solid now). Not on the one map yet: the HUD over the map, Stats For Nerds, legs that follow the ground for terrain altitudes, loiter circles at their height, what plugins, KML, photos and the gimbal draw (on the ground as before). The old engine's files in `packages/ui/src/map3d` (`Map3DView.tsx`, `engine.ts`, `gl/`, `NerdStats.tsx`, `SettingsDialog.tsx`) and the ADS-B pictures in `map/airspace/sprites` are no longer reached; `sources.ts`, `tile.worker.ts`, `settings.ts` and `vehicles.ts` are still used. `apps/desktop/tests/map3d.spec.ts` is of the old tab, and the app tests that count on the flat map's lines and settings names are stale.
 
 ## Speed
 
-Apple M4, macOS, a hidden window of 1440 by 900, Google satellite over Zermatt, three vehicles, Stats For Nerds open: 144 frames a second on average (the screen's rate), 113 to 118 in the slowest, 0.5 to 1.0 ms of the interface's time for each, while 30 to 50 tiles a second loaded. Repeat it with
-
-`TGCS_ONLINE=<folder> corepack pnpm --filter @tgcs/desktop test:e2e tests/map3d.spec.ts -g "60 frames"`
+Apple M4, macOS, a hidden window of 1440 by 900, Google satellite over Zermatt, three vehicles, Stats For Nerds open: 144 frames a second on average (the screen's rate), 113 to 118 in the slowest, 0.5 to 1.0 ms of the interface's time for each, while 30 to 50 tiles a second loaded: measured on the 3D map that was a tab of its own.
 
 The folder keeps the tiles and heights. Not measured: Windows, Linux, weaker graphics, long flights.
 
@@ -88,7 +86,7 @@ The folder keeps the tiles and heights. Not measured: Windows, Linux, weaker gra
 
 ## The ground round the camera
 
-TP `Terrain/TerrainQuadtree.cs`, `Map3D.cs` ViewRadius. `packages/ui/src/map/around.ts`, `terrain.ts`; F-102.
+TP `Terrain/TerrainQuadtree.cs`, `Map3D.cs` ViewRadius. `packages/ui/src/map/around.ts`, `terrain.ts`.
 
 - Round the camera, in view or not, a tile is refined until one of its pixels takes no more than 5 of the screen's (TP's 1.25
   times its PrefetchFactor of 4), from tiles of zoom 9, out to TP's view radius: 30 to 150 km, by the camera's height. A camera

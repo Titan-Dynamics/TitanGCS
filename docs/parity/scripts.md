@@ -31,7 +31,7 @@ Run as they are on the simulator: example1, example3, example4 wp, example5 inje
 
 ## Not ported
 
-- .NET: Windows Forms, and any assembly a script loads itself. D-04 says why.
+- .NET: Windows Forms, and any assembly a script loads itself. `docs/adr/0012-python-scripts.md` says why.
 - Packages from PyPI. Only Python's own library is there.
 
 ## Bugs in TP fixed here

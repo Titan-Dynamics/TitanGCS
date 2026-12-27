@@ -68,7 +68,10 @@ range=("$head")
 # "<sha>\t<subject>" per commit, oldest first
 commits=()
 # a loop, not mapfile: macOS's bash 3.2 has none, and a local preview runs there
-while IFS= read -r line; do commits+=("$line"); done < <(git log --no-merges --reverse --format='%H%x09%s' "${range[@]}")
+# A subject that starts with the ids of what it advances ("P-FIX-22: ", "F-102 to F-104: ") is listed without them: they
+# are the repository's own, and say nothing to who reads the notes
+plain() { awk -F'\t' 'BEGIN { OFS = "\t" } { sub(/^([A-Z]+-[A-Z0-9-]+(, | to | and )?)+: /, "", $2); $2 = toupper(substr($2, 1, 1)) substr($2, 2); print }'; }
+while IFS= read -r line; do commits+=("$line"); done < <(git log --no-merges --reverse --format='%H%x09%s' "${range[@]}" | plain)
 
 # list <md|txt> <entries...>: one bullet per commit, capped at $max
 list() {

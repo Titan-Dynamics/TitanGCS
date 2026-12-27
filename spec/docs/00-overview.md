@@ -45,7 +45,7 @@ If a mock shows something Titan Planner does not have and it is not in this tabl
 ## Constraints
 
 - **Language and runtime:** TypeScript everywhere. No C# service, no .NET runtime. Native code only where the platform forces it (see `08`), and then behind a TypeScript interface.
-- **Licence:** Titan Planner is GPL v3. See `11-decisions-needed.md`, D-01.
+- **Licence:** Titan Planner is GPL v3.
 - **Offline first:** the app must be fully usable with no internet: cached maps, cached elevation, cached parameter metadata, bundled firmware manifest fallback. Air-gapped use is a stated purpose of Titan Planner's Offline Maps.
 - **Safety:** this software commands aircraft. A wrong or duplicated command can cause damage or injury. See rule 7 in `CLAUDE.md`.
 

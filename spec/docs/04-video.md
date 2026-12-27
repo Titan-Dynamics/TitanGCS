@@ -29,7 +29,7 @@ Read `AutoConnect.cs` for the exact default pipelines and which are enabled by d
 | P-VID-20 | Video as the HUD's background | `ExtLibs/Controls/HUD.cs` (`bgimage`) | The HUD draws its symbology over the video |
 | P-VID-21 | HUD Overlay on or off | Video tab; Alt+H | With the overlay off the video shows clean |
 | P-VID-22 | OSD colour | Video tab | Colour of the HUD symbology over video |
-| P-VID-23 | Record the HUD with its video | `ExtLibs/Utilities/AviWriter.cs`; Video tab "Record HUD", "Open Folder" | Records to the log folder. Container is decision D-07. |
+| P-VID-23 | Record the HUD with its video | `ExtLibs/Utilities/AviWriter.cs`; Video tab "Record HUD", "Open Folder" | Records to the log folder. |
 | P-VID-24 | One source at a time, one Start/Stop button, a status indicator | Video tab | States: stopped, connecting, playing with its size, no video. Source and settings remembered between launches. |
 | P-VID-25 | HUD image over HTTP | `Utilities/httpserver.cs` | The built-in server serves the current HUD frame |
 | P-VID-26 | HUD over the 3D map | 3D map settings "HUD Overlay" | The FLY HUD without sky and ground, drawn over the 3D view |
@@ -64,7 +64,7 @@ Raw frames are chosen over handing the stream to Chromium's own decoder because 
 
 **Phase 0 spike (blocking):** prove Path A on Windows, macOS and Linux with: an RTSP H.264 stream, a UDP RTP H.265 stream on 5601, and a typed pipeline using `videotestsrc`. Measure glass-to-glass latency and CPU. Record the result in an ADR. Pass marks: latency no worse than TP on the same machine and stream; 1080p30 without dropped frames on a mid-range laptop.
 
-**Getting GStreamer onto the machine** is decision D-08: bundle it, download on first use as TP does, or require a system install on Linux and macOS.
+**Getting GStreamer onto the machine**: bundle it, download on first use as TP does, or require a system install on Linux and macOS.
 
 ### Path B: Chromium media capture (capture devices)
 
@@ -82,7 +82,7 @@ Port the state machine from `FlightPlannerVideoOptions.cs`, including the fork's
 
 ### Recording
 
-Composite video and HUD on one canvas, capture with `canvas.captureStream()` and `MediaRecorder`, write through the main process to the log folder. TP writes AVI; see D-07.
+Composite video and HUD on one canvas, capture with `canvas.captureStream()` and `MediaRecorder`, write through the main process to the log folder. TP writes AVI.
 
 ### The gimbal window
 

@@ -42,7 +42,7 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
   // read here, so that the list moves as one is added
   const added = useEntries((s) => s.list)
   const all = useVehicleList()
-  // a link's own components, as a TitanLRS TX and RX, are shown with the link, not as vehicles (F-29)
+  // a link's own components, as a TitanLRS TX and RX, are shown with the link, not as vehicles
   const vehicles = all.filter((v) => !v.radio)
   const links = useLinkList()
   const key = useSelectedKey()
@@ -61,7 +61,7 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
     const name = vehicleName(v)
     selectVehicle(v.key).then(() => {
       // a TitanLRS radio's few parameters are read when it is chosen, so its list shows without a Refresh. Not TP's: its
-      // background loader takes only autopilots with MAVFTP (VehicleParamLoader.cs); spec/docs/11-decisions-needed.md, F-29
+      // background loader takes only autopilots with MAVFTP (VehicleParamLoader.cs)
       if (v.radio && readParamCount(v.key) === 0) void refreshParams(v)
     }, (e: unknown) => showError(`Could not switch to ${name}`, e))
   }

@@ -186,7 +186,7 @@ export class Link {
           s.n++
           seen.set(vehicle.key, s)
           // a TitanLRS radio opens the link only when nothing else is there, as on the bench: an aircraft heard is
-          // waited for, though the radios start first (spec/docs/11-decisions-needed.md, F-29)
+          // waited for, though the radios start first
           if (vehicle.radio && [...seen.values()].some((o) => !o.v.radio)) return
           if ((s.n >= 2 && vehicle.compid === 1) || s.n >= 4) resolve(vehicle)
         })

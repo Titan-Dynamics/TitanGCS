@@ -103,14 +103,14 @@ Keep keys and file formats identical to TP unless there is a reason not to. Oper
 |---|---|---|
 | HUD | Canvas 2D at device pixel ratio, redrawn each animation frame from the fast channel | Needs frame capture for recording and the built-in HTTP server's HUD image, video underlay, and plugin drawing. The mock's SVG defines the look. |
 | 2D map | A WebGL raster map library with custom sources (recommend MapLibre GL JS; verify) fed by the main-process tile cache through a custom protocol | Every TP provider is a raster tile source; one cache serves 2D, 3D and offline packs |
-| 3D map | WebGL2. Port TP's own engine (`Controls/Map3D/`) on three.js, or adopt CesiumJS. See `11`, D-06. | TP's 3D map has very specific behaviour |
+| 3D map | WebGL2. Port TP's own engine (`Controls/Map3D/`) on three.js, or adopt CesiumJS. | TP's 3D map has very specific behaviour |
 | Graphs (live data, logs, tuning, LRH) | A canvas plotting library built for large series (recommend uPlot; verify) | Dataflash logs have millions of points |
 | Tables (parameters, waypoints, logs, inspector) | Virtualised rows | Full Parameter List is over a thousand rows; the inspector updates constantly |
 | 3D vehicle and calibration models | three.js loading TP's STL models | TP ships the models |
 
 ## Extension points
 
-TP's plugin interface (`Plugin/Plugin.cs`: `Init`, `Loaded`, `SetupUI`, `Loop`, `Exit`, and hooks to add Actions, draw on the HUD and override HUD icon slots) and IronPython scripting (`Script.cs`, `Scripts/*.py`) cannot be loaded by a TypeScript app. The new plugin and scripting model is decision D-03 and D-04 in `11-decisions-needed.md`. The architecture reserves:
+TP's plugin interface (`Plugin/Plugin.cs`: `Init`, `Loaded`, `SetupUI`, `Loop`, `Exit`, and hooks to add Actions, draw on the HUD and override HUD icon slots) and IronPython scripting (`Script.cs`, `Scripts/*.py`) cannot be loaded by a TypeScript app. The new plugin and scripting model is in `docs/adr/0013-plugins.md` and `docs/adr/0012-python-scripts.md`. The architecture reserves:
 
 - a `PluginHost` in the link host with read access to state and gated access to commands,
 - UI contribution points: Actions menu entries, HUD draw callbacks and icon slots, map layers, FLY tabs, Tools cards, Setup pages,
@@ -121,4 +121,4 @@ TP's plugin interface (`Plugin/Plugin.cs`: `Init`, `Loaded`, `SetupUI`, `Loop`, 
 - Every process logs to rotating files capped in size (TP caps its own logs at 100 MB of each kind).
 - An error dialog has Copy, which puts the error and build version on the clipboard (TP has this).
 - A crashed services process is restarted; a crashed link host is restarted and its links reopened, with a visible notice. The renderer survives both.
-- Anonymous usage statistics go through one module with one off switch (TP uses PostHog with opt-out). Whether to keep them at all is decision D-09.
+- Anonymous usage statistics go through one module with one off switch (TP uses PostHog with opt-out).

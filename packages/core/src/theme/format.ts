@@ -46,7 +46,7 @@ export const tileSchema = z.strictObject({
 export const dashboardSchema = z.strictObject({ resetColors: z.record(z.string().min(1).max(64), z.string().max(100)).optional() })
 /**
  * Read from files written when a theme could have an arrow for the vehicles, so that those still open: nothing is drawn by it
- * any more. By the maintainer a theme does not say what a vehicle is drawn as, nor in which color (F-83).
+ * any more. By the maintainer a theme does not say what a vehicle is drawn as, nor in which color.
  */
 export const mapSchema = z.strictObject({ vehicle: z.enum(['picture', 'arrow']).optional() })
 export const themeSchema = z.strictObject({

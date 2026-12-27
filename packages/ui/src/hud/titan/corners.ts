@@ -91,7 +91,7 @@ export function homeAndWind(p: TitanPainter, f: Frame, units: { speed: string; d
   }
   // the arrow shows where the wind blows to
   if (f.wind) row('WIND', f.wind.speed >= 0.05 ? f.wind.from + 180 : undefined, symbol, `${f.wind.speed.toFixed(1)}${units.speed}`)
-  // TP writes HOME; by the maintainer, H (F-79)
+  // TP writes HOME; by the maintainer, H
   if (f.home && l.detail === 'full') row('H', f.home.distance > 0 ? f.home.bearing : undefined, p.colors.good, distance(f.home.distance, units.dist))
 }
 

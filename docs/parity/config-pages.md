@@ -6,7 +6,7 @@ Tests: `tuning.test` is `packages/core/test/tuning/tuning.test.ts`, `osd.test` a
 
 ## Where they are
 
-TP has them on its CONFIG tab. By the maintainer (F-66) they are the section **Software** of SETUP, between Hardware (TP's Mandatory
+TP has them on its CONFIG tab. By the maintainer they are the section **Software** of SETUP, between Hardware (TP's Mandatory
 Hardware) and Optional (its Optional Hardware), in TP's order, and CONFIG is no screen of its own; TP's Planner page is the screen SETTINGS, with a gear at the foot of the rail.
 `packages/ui/src/config/index.ts` gives the pages their section and their places, `setup/index.tsx` lists them, `settings/index.tsx`
 is the planner's page. Proof: `apps/desktop/tests/shell.spec.ts` "the rail goes to each screen", `screens.spec.ts` "every page of

@@ -2,7 +2,7 @@
 
 **Decision.** The services process receives streams itself: RTP (H.264, H.265, JPEG), RTSP, MPEG-TS, bare H.264 or H.265 over TCP, MJPEG and HLS. It puts the packets into pictures and sends them, still encoded, over the windows' RPC port. Each window decodes with WebCodecs (`createImageBitmap` for JPEG, `getUserMedia` for capture devices) and draws on a canvas under the HUD. Only a typed pipeline that does more than receive needs GStreamer: an installed `gst-launch-1.0` runs it, with the `appsink name=outsink` replaced by `y4menc ! tcpclientsink` to a local port.
 
-**Why.** It works on a fresh macOS, Windows or Linux with nothing to install, no native module and no license question, and the GPU decodes. The spec's path A (GStreamer for everything) would have needed D-08 first.
+**Why.** It works on a fresh macOS, Windows or Linux with nothing to install, no native module and no license question, and the GPU decodes. The spec's path A (GStreamer for everything) would have needed GStreamer on the machine first.
 
 **Measured** on an Apple silicon Mac, 1080p at 30 pictures a second, 8 Mbit/s, in the real app (`apps/desktop/tests/video.spec.ts`, which prints it):
 

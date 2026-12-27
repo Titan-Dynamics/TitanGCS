@@ -29,7 +29,7 @@ They stay in the list with TP's addresses: cached tiles and packs of them still 
 
 TP sends OpenStreetMap's own address as the referer. Its servers now answer that with HTTP 200 and a picture saying "Access blocked", which TP and an earlier build of this app keep as a map tile. Here an app sends its name and no referer, as their policy asks, and that is answered with the map. The notice is never kept or shown as a tile; if it comes, the app stops asking until it restarts and the map says why it is empty.
 
-The same policy forbids bulk download and "prefetch features". TP offers them for this map. So does this app, one tile at a time and with a warning: whether it should is open under D-05.
+The same policy forbids bulk download and "prefetch features". TP offers them for this map. So does this app, one tile at a time and with a warning: whether it should is open.
 
 ## Differences from TP
 
@@ -52,4 +52,4 @@ The same policy forbids bulk download and "prefetch features". TP offers them fo
 
 ## Not ported
 
-Formats other than GeoTIFF that GDAL opens, GeoTIFF imagery that isn't 8-bit, and pictures placed by a world file (D-10).
+Formats other than GeoTIFF that GDAL opens, GeoTIFF imagery that isn't 8-bit, and pictures placed by a world file.
