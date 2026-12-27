@@ -18,11 +18,13 @@ export interface AppWindow {
   /** In the page it is first this high, is made larger and smaller by its corner, and its View fills it. */
   height?: number
   /**
-   * The size of its own window. With one it opens there in the desktop app and is never in the page, as TP's are all windows
-   * of their own: in the page it lies under the websites HELP and SETUP show, which Electron draws over the page. In a
-   * browser it opens in the page, with a button that moves it out. Without one it is in the page everywhere.
+   * The size of its own window, which its Pop Out button moves it to; without it the window can't be moved out. It opens in
+   * the page, by the maintainer: as windows of their own, which they were for a day, they opened full screen on a Mac whose
+   * app is full screen. A website that HELP or SETUP shows hides while a window of the page is over it (WebTool.tsx).
    */
   popOut?: { width: number; height: number }
+  /** it opens in that window of its own from the start, and is never in the page; in a browser it is as the others */
+  own?: boolean
   /** where the Tools window lists it, and what it says about it there */
   tool?: {
     group: ToolGroup

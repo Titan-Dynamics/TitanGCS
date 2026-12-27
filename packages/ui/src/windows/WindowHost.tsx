@@ -35,10 +35,10 @@ export function showWindow(id: string): void {
   if (!w) throw new Error(`There is no window ${id}`)
   track(named(idOf(id), 'tool_opened'))
   if (w.run) void w.run()
-  // In a window of its own where it can be (registry.ts): asked for again, that comes to the front (main's popOut). A browser
-  // may make it a tab, so there it opens in the page
-  else if (w.popOut && !inBrowser) popOutWindow(w)
-  // one that can't, asked for from a window of its own, as the Tools window is: in the app's, not over what asked for it
+  // One that has a window of its own from the start (registry.ts `own`): asked for again, that comes to the front (main's
+  // popOut). A browser may make it a tab, so there it opens in the page
+  else if (w.own && w.popOut && !inBrowser) popOutWindow(w)
+  // any other, asked for from a window of its own, as from the Tools window once it was moved out: in the app's, not over what asked for it
   else if (inOwnWindow && !inBrowser) desktop.call('window.inMain', { id }).catch(console.error)
   else showNode(id, (at) => <Shown w={w} at={at} />)
 }
