@@ -46,6 +46,8 @@
 /* the HUD's marks over the view from the vehicle: under the map's controls, and the map has the mouse */
 .fly-hudover{position:absolute;inset:0;z-index:9;pointer-events:none;opacity:0;transition:opacity 0s ease}
 .fly-hudover.on{opacity:1}
+/* a HUD's shade is over all of the map, past the HUD's own top and foot */
+.fly-hudover>.hud-shade{position:absolute;inset:calc(-1*var(--inset,0px)) 0;pointer-events:none}
 @starting-style{.fly-hudover.on{opacity:0}}
 @media (prefers-reduced-motion:reduce){.fly-hudover{transition:none}}
 /* the zoom's rail starts under the mission's strip; without that it is as high as the map */

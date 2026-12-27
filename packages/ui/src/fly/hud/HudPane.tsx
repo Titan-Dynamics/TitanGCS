@@ -4,6 +4,7 @@ import { fieldInfo, itemList } from '@tgcs/core/state/field-info.ts'
 import { unitMultiplier } from '@tgcs/core/util/units.ts'
 import { Checkbox, Dialog, Field, Menu, prompt, type MenuEntry } from '../../components/index.ts'
 import { defaultHudOptions, type HudOptions } from '../../hud/index.ts'
+import { vignetteShade } from '../../hud/recon/index.ts'
 import { targetShown } from '../../hud/titan/rules.ts'
 import { useLook } from '../../theme/theme.ts'
 import { useTokens } from '../../theme/tokens.ts'
@@ -111,7 +112,13 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
   const plugins = usePluginHud(options)
 
   const { View } = view
-  if (overlay) return <View data={data} options={plugins.options} onPaint={plugins.onPaint} smooth={smooth} of={vehicle} />
+  // Over the map its shade is not in its picture, which keeps clear of the map's controls, but over all of the map (fly.css)
+  if (overlay) return (
+    <>
+      {plugins.options.vignette && <div className="hud-shade" style={{ background: vignetteShade() }} />}
+      <View data={data} options={plugins.options.vignette ? { ...plugins.options, vignette: false } : plugins.options} onPaint={plugins.onPaint} smooth={smooth} of={vehicle} />
+    </>
+  )
 
   // TP's, in its order: contextMenuStripHud
   const entries: MenuEntry[] = [

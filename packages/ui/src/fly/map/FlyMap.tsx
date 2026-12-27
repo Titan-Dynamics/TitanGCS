@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { DowdingLayer, dowdingMenu } from '../dowding/index.tsx'
 import { speechConversion } from '@tgcs/core/state/speech.ts'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
@@ -259,7 +259,7 @@ function FpvHud() {
     measure()
     return () => sizes.disconnect()
   }, [map, there])
-  return there ? <div className={on ? 'fly-hudover on' : 'fly-hudover'} style={{ transitionDuration: `${HUD_FADE}ms`, top: inset, bottom: inset }}><HudPane overlay /></div> : null
+  return there ? <div className={on ? 'fly-hudover on' : 'fly-hudover'} style={{ transitionDuration: `${HUD_FADE}ms`, top: inset, bottom: inset, '--inset': `${inset}px` } as CSSProperties}><HudPane overlay /></div> : null
 }
 /** the room between the map's controls and the HUD over it, in px */
 const CLEAR_OF = 8

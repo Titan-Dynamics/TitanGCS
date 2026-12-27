@@ -108,6 +108,8 @@ class Painter {
 /** The plain picture: sky and ground, and the grid on it. Nothing else asks what is behind the marks. */
 /** how much of the picture's width, in its middle, the shade leaves clear */
 const CLEAR = 0.66
+/** how much of its darkest the shade is, from an edge to where it ends */
+const SHADE = [[0, 1], [0.5, 0.25], [1, 0]] as const
 /**
  * A shade down the two sides, as a lens darkens what is off its middle: none over the middle two thirds of the picture's
  * width, and from there darker to each edge, slowly at first, where it is as dark as the theme has it
@@ -120,13 +122,22 @@ function vignette({ ctx, g }: Painter) {
   ctx.save()
   for (const [edge, inner] of [[0, wide], [g.W, g.W - wide]] as const) {
     const shade = ctx.createLinearGradient(edge, 0, inner, 0)
-    shade.addColorStop(0, faded(dark, most))
-    shade.addColorStop(0.5, faded(dark, most * 0.25))
-    shade.addColorStop(1, faded(dark, 0))
+    for (const [at, share] of SHADE) shade.addColorStop(at, faded(dark, most * share))
     ctx.fillStyle = shade
     ctx.fillRect(Math.min(edge, inner), 0, wide, g.H)
   }
   ctx.restore()
+}
+/**
+ * The same shade as a background of the page, for what is larger than the picture: over the map seen from the vehicle the
+ * marks keep clear of the map's controls, and the shade is over all of the map (HudPane.tsx). None where the theme has none.
+ */
+export function vignetteShade(): string | undefined {
+  const most = amount('hud.recon.vignette')
+  if (!(most > 0)) return undefined
+  const dark = token('hud.recon.casing'), wide = ((1 - CLEAR) / 2) * 100
+  const from = (side: 'left' | 'right') => `linear-gradient(to ${side === 'left' ? 'right' : 'left'},${SHADE.map(([at, share]) => `${faded(dark, most * share)} ${(at * wide).toFixed(2)}%`).join(',')})`
+  return `${from('left')},${from('right')}`
 }
 
 function ground({ ctx, g, color }: Painter, d: HudData, { sky, ground: earth }: HudOptions) {
