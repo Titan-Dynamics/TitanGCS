@@ -15,7 +15,10 @@ Sources read: `GCSViews/FlightData.cs`, `Controls/{DataMapOverlay,Map2DSettingsD
 
 ## Differences from TP
 
-- While the map follows the vehicle, the wheel and two fingers zoom about the middle, where the vehicle is; once it was dragged, or with Follow off, about the pointer as in TP (F-60). `fly-screen.spec.ts` "zooming keeps the vehicle in the middle while it is followed".
+- While the map goes with the vehicle, the wheel and two fingers zoom about the middle, where the vehicle is; once it was moved, about the pointer as in TP (F-60, F-116). `fly-screen.spec.ts` "zooming keeps the vehicle in the middle while the map goes with it".
+- The map goes with the vehicle always, where TP has a Follow button that a drag turns off (F-116): moved, it rests there for 2 s once it is let go and comes back, unless the vehicle was out of sight then, when it stays. Re-center, where Follow was, brings it back from above, north up, at zoom 15.
+- The wind's dial has the sign for wind at its top left, under its rim, by the maintainer. It is at the bottom left, with the scale over the position beside it; the position's pill has the coordinate system first, and its height without "above home".
+- The map's controls, by the maintainer: the mission's strip as wide as the map, and under it one line with Re-center and the views at the left, and Map Settings, a gear, at the right, before the zoom's rail.
 - Map settings apply as they are changed; TP applies them as the window closes.
 - The legend's boxes turn off the line beside them (F-03). The distance-to-home balloon has its unit and waits for a home (F-04).
 - The takeoff altitude is in meters, as in TP, and the box says so. Fly To Coords checks its coordinates. The EKF origin can be set over the sea (TP refuses where it has no ground height).
