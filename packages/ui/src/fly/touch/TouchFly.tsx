@@ -119,7 +119,7 @@ function Panel({ up, onUp, children }: { up: boolean; onUp(up: boolean): void; c
 
 const icons: Partial<Record<string, IconName>> = {
   tabQuick: 'tools', tabActions: 'bolt', tabVideo: 'video', tabTuning: 'chart', tabStatus: 'list', tabInspector: 'search', tabPagePreFlight: 'check', tabScripts: 'file', tabTLogs: 'clock', tab3DMap: 'cube',
-  tabPagemessages: 'warn', tabParams: 'config', tabLiveData: 'chart', tabGauges: 'compass', tabTransponder: 'radio', tabSwarm: 'net',
+  tabPagemessages: 'warn', tabParams: 'config', tabLiveData: 'chart', tabGauges: 'compass', tabTransponder: 'radio', tabSwarm: 'net', tabLinkStats: 'plug',
 }
 /** The strip on touch, by the tabs' names; every tab is in All, whatever is in it. */
 const TABS = 'FlightData_TouchTabs', first = 'tabQuick,tabActions,tabPagePreFlight,tabPagemessages,tabStatus,tabVideo,tabParams'

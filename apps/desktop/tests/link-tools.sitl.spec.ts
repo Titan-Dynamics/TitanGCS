@@ -10,10 +10,8 @@ test('messages, the clock, the height offset, what is sent, and tabs in windows 
 
   // the connection panel's Link Stats is TP's ConnectionStats window, graph and all (MainV2.cs ShowConnectionStatsForm)
   await page.getByRole('button', { name: /^Connection/ }).click()
-  await page.getByRole('button', { name: 'Link Stats', exact: true }).click()
-  // in the page, and in a window of its own once its button is pressed
   const stats = app.waitForEvent('window')
-  await page.getByRole('dialog', { name: 'Link Stats' }).getByRole('button', { name: /pop out/i }).click()
+  await page.getByRole('button', { name: 'Link Stats', exact: true }).click()
   const panelStats = await stats
   for (const text of ['Download', 'Upload', 'Bytes/s', 'Packets/s', 'Pkts Lost', 'Quality', 'Total Bytes', 'Max time between packets (ms)']) await expect(panelStats.getByText(text, { exact: true }).first()).toBeVisible()
   await expect(panelStats.getByRole('checkbox', { name: 'MAVLink 2' })).toBeVisible()
@@ -23,7 +21,6 @@ test('messages, the clock, the height offset, what is sent, and tabs in windows 
   await expect(panelStats.getByText(/^Download \(Min: /)).toBeVisible({ timeout: 10_000 })
   await page.waitForTimeout(5000)
   await shot(panelStats, 'link-stats')
-  // it has left the page
   await expect(page.getByRole('dialog', { name: 'Link Stats' })).toHaveCount(0)
 
   const mode = await page.getByRole('button', { name: /^Flight mode: / }).boundingBox()

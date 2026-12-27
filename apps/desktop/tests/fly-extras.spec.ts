@@ -41,6 +41,20 @@ test('PreFlight: its checks follow the vehicle, and its editor changes them', as
   expect(await read.count()).toBe(many)
 })
 
+test('Link Stats: a tab under the map, which can be dragged to the other side', async ({ started: { page } }) => {
+  await tab(page, 'Link Stats')
+  const strip = (name: string) => page.getByRole('tablist', { name }), pane = page.getByRole('tabpanel', { name: 'Link Stats' })
+  await expect(strip('Under the map').getByRole('tab', { name: 'Link Stats' })).toBeVisible()
+  await expect(pane.getByText('Pkts Lost', { exact: true })).toBeVisible()
+  await expect(pane.getByRole('img', { name: 'Bytes a second, Download and Upload' })).toBeVisible()
+  await page.waitForTimeout(3000)
+  await shot(page, 'link-stats-tab')
+  await strip('Under the map').getByRole('tab', { name: 'Link Stats' }).dragTo(strip('Vehicle').getByRole('tab', { name: 'Actions' }))
+  await expect(strip('Vehicle').getByRole('tab', { name: 'Link Stats' })).toHaveAttribute('aria-selected', 'true')
+  await expect(strip('Under the map').getByRole('tab', { name: 'Link Stats' })).toHaveCount(0)
+  await expect(pane.getByText('Pkts Lost', { exact: true })).toBeVisible()
+  await shot(page, 'link-stats-tab-left')
+})
 test('Live Data: graphs what is chosen, and keeps it', async ({ started: { page } }) => {
   await tab(page, 'Live Data')
   await expect(page.getByText('low / high / mean')).toBeVisible()

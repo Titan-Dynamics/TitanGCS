@@ -143,15 +143,11 @@ test.describe('the left bar with a vehicle there', () => {
     await expect(panel).toBeVisible()
     // a swarm is of more than one
     await expect(panel.getByRole('button', { name: 'Swarm' })).toHaveCount(0)
-    // Link Stats opens in the page, and its button moves it to a window of its own
-    await panel.getByRole('button', { name: 'Link Stats', exact: true }).click()
-    const stats = page.getByRole('dialog', { name: 'Link Stats' })
-    await expect(stats).toBeVisible()
-    expect(app.windows()).toHaveLength(1)
+    // Link Stats opens in a window of its own
     const opened = app.waitForEvent('window')
-    await stats.getByRole('button', { name: /pop out/i }).click()
+    await panel.getByRole('button', { name: 'Link Stats', exact: true }).click()
     await (await opened).close()
-    await expect(stats).toHaveCount(0)
+    await expect(page.getByRole('dialog', { name: 'Link Stats' })).toHaveCount(0)
     await expect(panel).toBeVisible()
     // its menu, and what that adds
     await panel.getByRole('button', { name: 'Add link' }).click()
