@@ -60,7 +60,9 @@ describe('ADS-B feeds', () => {
     await until(() => events.at(-1)?.planes.length === 2)
     expect(events.at(-1)!.status).toContain(`Connected to the receiver at 127.0.0.1 port ${servers[0]}`)
     await f.handlers['traffic.configure']({ on: false, server: '', port: 30003 }, rest)
-    expect(f.handlers['traffic.state']({}, rest)).toMatchObject({ on: false, status: '' })
+    // turned off, what the feeds brought is forgotten at once, and said so at once
+    expect(f.handlers['traffic.state']({}, rest)).toMatchObject({ on: false, status: '', planes: [] })
+    expect(events.at(-1)).toMatchObject({ on: false, planes: [] })
   })
 })
 

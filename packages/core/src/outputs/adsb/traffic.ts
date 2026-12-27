@@ -66,6 +66,15 @@ export class Traffic {
     return t && now - t.time < KEEP_SECONDS * 1000 ? t.level : Threat.NONE
   }
 
+  /**
+   * This computer's feeds were turned off: what they brought is forgotten at once, and not kept until it is old. By the
+   * maintainer; TP keeps them for their time. What the vehicle itself hears and sees stays: it goes on saying it.
+   */
+  forget(): void {
+    for (const [id, p] of this.planes) if (p.source !== 'vehicle') this.planes.delete(id)
+    this.#waiting.clear()
+  }
+
   expire(now: number): void {
     for (const [id, p] of this.planes) {
       if (now - p.time > (p.obstacle === undefined ? KEEP_SECONDS : KEEP_OBSTACLE_SECONDS) * 1000) this.planes.delete(id)

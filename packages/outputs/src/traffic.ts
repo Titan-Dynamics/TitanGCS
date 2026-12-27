@@ -114,9 +114,13 @@ export const trafficWith = (o: TrafficOptions = {}): FeatureFactory<Pick<typeof 
         if (plane) link.send('ADSB_VEHICLE', adsbMessage(plane, now), v)
       }
     }
+    tell()
+  }
+  /** Says how it is: while there are aircraft, and when something has changed. `now`: whatever was said before. */
+  function tell(now = false): void {
     const s = state()
     const key = `${s.on} ${s.status} ${s.planes.length}`
-    if (s.planes.length || key !== told) ctx.emit('traffic', s)
+    if (now || s.planes.length || key !== told) ctx.emit('traffic', s)
     told = key
   }
   const timer = setInterval(second, o.every ?? 1000)
@@ -143,8 +147,14 @@ export const trafficWith = (o: TrafficOptions = {}): FeatureFactory<Pick<typeof 
     handlers: {
       'traffic.configure': (c) => {
         if (c.on === config.on && c.server === config.server && c.port === config.port) return
+        const off = config.on && !c.on
         config = c
         start()
+        // turned off: what the feeds brought is gone at once, and the map hears of it at once
+        if (off) {
+          traffic.forget()
+          tell(true)
+        }
       },
       'traffic.center': (p) => { center = p },
       'traffic.state': () => state(),

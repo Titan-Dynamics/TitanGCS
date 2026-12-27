@@ -9,7 +9,27 @@ import { token } from '../../theme/tokens.ts'
 
 /** The aircraft around, as the link host last told: once a second while there are any. */
 export const useTraffic = create<TrafficState>(() => ({ on: false, planes: [], status: '', failed: false }))
-link.on('traffic', (s) => { useTraffic.setState(s) })
+/** how long the aircraft take out of sight when they are turned off, in ms */
+export const TRAFFIC_FADE = 400
+/** Those that were there when they were turned off, for as long as they take out of sight: forgotten after that. */
+let leaving: { planes: Plane[]; since: number } | undefined
+link.on('traffic', (s) => {
+  const was = useTraffic.getState()
+  if (was.on && !s.on) {
+    const stay = new Set(s.planes.map((p) => p.id)), gone = was.planes.filter((p) => !stay.has(p.id))
+    if (gone.length) {
+      const these = (leaving = { planes: gone, since: performance.now() })
+      setTimeout(() => { if (leaving === these) leaving = undefined }, TRAFFIC_FADE)
+    }
+  } else if (s.on) leaving = undefined
+  useTraffic.setState(s)
+})
+/** The aircraft that are on their way out of sight, and how much of them is still to be seen, 1 to 0; none once they are gone. */
+export function leavingTraffic(now = performance.now()): { planes: readonly Plane[]; seen: number } | undefined {
+  if (!leaving) return undefined
+  const seen = 1 - (now - leaving.since) / TRAFFIC_FADE
+  return seen > 0 ? { planes: leaving.planes, seen } : undefined
+}
 link.onAttach(() => { link.call('traffic.state', {}).then((s) => { useTraffic.setState(s) }, () => {}) })
 
 /** TP's settings of it, as the link host takes them. */

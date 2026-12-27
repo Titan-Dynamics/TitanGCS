@@ -24,7 +24,7 @@ import { isTouch } from '../stores/form.ts'
 import { desktop, fastRef, readField, readParam, readSetting, useSelectedKey } from '../stores/index.ts'
 import { token } from '../theme/tokens.ts'
 import { SIZE, spritePicture, spriteSolid } from './airspace/sprites.ts'
-import { planeColor, sprite, useTraffic } from './airspace/traffic.ts'
+import { leavingTraffic, planeColor, sprite, useTraffic } from './airspace/traffic.ts'
 import { cameraEye, pixelsPerMeter } from './camera.ts'
 import { useMap } from './MapView.tsx'
 import { posesOf, type Pose } from './poses.ts'
@@ -141,7 +141,7 @@ const ADSB_SIZE = 500, LEAST_GLOW = 26
 const MOST_GLOW = 0.11
 /** from above there is none, and it is all there from this tilt on, in degrees: it grows as the map is tilted and goes as it is leveled */
 const GLOW_FROM = 30
-interface Glow { lat: number; lng: number; alt: number; color: readonly number[]; radius: number; away: number; picture: HTMLCanvasElement | undefined; name: string; key: string; heading: number; scale: number }
+interface Glow { lat: number; lng: number; alt: number; color: readonly number[]; radius: number; away: number; picture: HTMLCanvasElement | undefined; name: string; key: string; heading: number; scale: number; /** how much of it is to be seen, 0 to 1 */ seen: number }
 
 export interface ModelOptions { scale: number; color: string; stlPath: string; selected: string | undefined; hide: string | undefined; flat: boolean }
 interface Drawn { lat: number; lng: number; alt: number; turn: Mat4; geometry: BufferGeometry; color: readonly number[]; opacity: number; /** to a meter of the model's own, and the least it is on the screen */ k: number; least: number }
@@ -251,12 +251,15 @@ class Models implements CustomLayerInterface {
     // how far each is from the selected vehicle, or from the middle of the map without one: what TP's 3D map colors it by
     const mine = fastRef(this.options.selected ?? '').current, middle = this.#map.getCenter()
     const from = mine && (mine.lat !== 0 || mine.lng !== 0) ? { lat: mine.lat, lng: mine.lng } : { lat: middle.lat, lng: middle.lng }
-    return useTraffic.getState().planes.filter((p) => p.obstacle === undefined).map((p) => {
+    // those that were turned off go on for a moment, ever fainter (airspace/traffic.ts)
+    const going = leavingTraffic()
+    if (going) this.#map.triggerRepaint()
+    return [...useTraffic.getState().planes.map((p) => ({ p, seen: 1 })), ...(going?.planes ?? []).map((p) => ({ p, seen: going!.seen }))].filter(({ p }) => p.obstacle === undefined).map(({ p, seen }) => {
       const at = predict(p, now), ground = this.#map.queryTerrainElevation([at.lng, at.lat]), away = distanceOf(from, at)
       const { name, scale } = sprite(p.category), tint = planeColor(p)
       return {
         lat: at.lat, lng: at.lng, alt: Math.max(at.alt, (ground ?? at.alt) + 10), color: trafficColor(away, p.onGround), radius: ADSB_SIZE / 2 / (p.onGround ? 5 : 1), away,
-        picture: spritePicture(name, tint), name, key: `${name} ${tint}`, heading: p.trackKnown ? p.heading : 0, scale,
+        picture: spritePicture(name, tint), name, key: `${name} ${tint}`, heading: p.trackKnown ? p.heading : 0, scale, seen,
       }
     }).sort((a, b) => b.away - a.away)
   }
@@ -349,7 +352,7 @@ class Models implements CustomLayerInterface {
       if (solid && g.picture) {
         const half = Math.max(SHEET_REAL * g.scale * 2, (SIZE * g.scale) / 2 / pixelsPerMeter(this.#map, g)), heads = rot('z', -g.heading)
         const sheet = this.#sheet(i), u = sheet.material.uniforms as { place: { value: Matrix4 }; turn: { value: Matrix3 }; map: { value: CanvasTexture | null }; opacity: { value: number } }
-        u.opacity.value = shape
+        u.opacity.value = shape * g.seen
         u.place.value.fromArray(multiply(world, multiply(heads, [half, 0, 0, 0, 0, half, 0, 0, 0, 0, half, 0, 0, 0, 0, 1])))
         u.turn.value.set(heads[0]!, heads[4]!, heads[8]!, heads[1]!, heads[5]!, heads[9]!, heads[2]!, heads[6]!, heads[10]!)
         u.map.value = this.#texture(g.key, g.picture)
@@ -368,7 +371,7 @@ class Models implements CustomLayerInterface {
       const { place, size, tint, strength } = mesh.material.uniforms as { place: { value: Matrix4 }; size: { value: Vector2 }; tint: { value: Vector3 }; strength: { value: number } }
       // as wide on the screen as its circle is at its distance: no smaller than can be found, and no larger than a part of the picture
       const radius = Math.min(Math.max(g.radius * each, LEAST_GLOW * window.devicePixelRatio), MOST_GLOW * height) * (0.5 + 0.5 * grown)
-      strength.value = grown
+      strength.value = grown * g.seen
       place.value.fromArray(world)
       size.value.set((radius * 2) / width, (radius * 2) / height)
       tint.value.set(g.color[0]!, g.color[1]!, g.color[2]!)

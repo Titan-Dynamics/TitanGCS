@@ -26,6 +26,13 @@ export function AdsbLayer() {
   const open = useRef(false)
   useEffect(() => { open.current = kept.length > 0 }, [kept])
   const any = useTraffic((s) => s.planes.length > 0)
+  // turned off, the aircraft are forgotten, and the cards that were kept open with them
+  const on = useTraffic((s) => s.on)
+  const [wasOn, setWasOn] = useState(on)
+  if (wasOn !== on) {
+    setWasOn(on)
+    if (!on && kept.length) setKept([])
+  }
 
   useEffect(() => {
     const el = canvas.current!, ctx = el.getContext('2d')!
