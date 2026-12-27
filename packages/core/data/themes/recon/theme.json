@@ -190,6 +190,15 @@
         "border": "#FFFFFF"
       },
       "poi": "#FFFFFF",
+      "traffic": {
+        "corners": 1,
+        "away": {
+          "near": "{palette.red}",
+          "middle": "{palette.amber}",
+          "far": "{palette.signal}",
+          "ground": "{palette.mist}"
+        }
+      },
       "sky3d": {
         "top": "#32436B",
         "horizon": "#5E789A",

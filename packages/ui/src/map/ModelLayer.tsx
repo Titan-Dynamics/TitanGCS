@@ -22,9 +22,9 @@ import { defaults, useMap3D } from '../map3d/settings.ts'
 import { useSceneVehicles } from '../map3d/vehicles.ts'
 import { isTouch } from '../stores/form.ts'
 import { desktop, fastRef, readField, readParam, readSetting, useSelectedKey } from '../stores/index.ts'
-import { token } from '../theme/tokens.ts'
+import { amount, rgbOf, token } from '../theme/tokens.ts'
 import { SIZE, spritePicture, spriteSolid } from './airspace/sprites.ts'
-import { leavingTraffic, planeColor, sprite, useTraffic } from './airspace/traffic.ts'
+import { awayColors, leavingTraffic, planeColor, sprite, useTraffic } from './airspace/traffic.ts'
 import { cameraEye, pixelsPerMeter } from './camera.ts'
 import { useMap } from './MapView.tsx'
 import { posesOf, type Pose } from './poses.ts'
@@ -71,7 +71,8 @@ let sources: MapSources | undefined
 /**
  * An aircraft around, in the views from the side: a ball of light in its color, white at its heart and glowing out, in a
  * circle of that color, square to the camera. TP's 3D map has the circle (Overlays/AdsbOverlay.cs); the ball is the
- * maintainer's.
+ * maintainer's. With a theme whose `map.traffic.corners` is on, the four corners of a square round a dot in its place, their
+ * lines as wide on the screen whatever their size, over a dark edge: the mark Recon's HUD had for the waypoint.
  */
 const glowVertex = `precision highp float;
 in vec3 position;
@@ -87,8 +88,23 @@ const glowFragment = `precision highp float;
 in vec2 vAt;
 uniform vec3 tint;
 uniform float strength;
+// of the corners, in pixels: half their square, 0 for the ball of light; from the middle to the edge of what is drawn; one of the screen's own
+uniform vec3 corners;
+uniform vec3 casing;
 out vec4 color;
 void main() {
+  if (corners.x > 0.0) {
+    vec2 p = abs(vAt) * corners.y;
+    float side = corners.x, arm = side * 0.45, one = corners.z;
+    // how far from the nearest of a corner's two arms, and from the dot's edge as if it were such a line
+    float d = min(length(vec2(p.x - side, max(max(side - arm - p.y, p.y - side), 0.0))), length(vec2(p.y - side, max(max(side - arm - p.x, p.x - side), 0.0))));
+    d = min(d, max(length(p) - one * 0.9, 0.0));
+    float line = 1.0 - smoothstep(one * 0.9 - 0.5, one * 0.9 + 0.5, d), dark = 1.0 - smoothstep(one * 1.8 - 0.5, one * 1.8 + 0.5, d);
+    float all = mix(dark * 0.55, 1.0, line);
+    if (all <= 0.0) discard;
+    color = vec4(mix(casing, tint, line), all * strength);
+    return;
+  }
   float r = length(vAt);
   if (r > 1.0) discard;
   float ring = 1.0 - smoothstep(0.0, 0.035, abs(r - 0.93));
@@ -139,6 +155,8 @@ const SHEET_REAL = 30
 const ADSB_SIZE = 500, LEAST_GLOW = 26
 /** and no larger than this share of the picture's height */
 const MOST_GLOW = 0.11
+/** the corners in place of that circle are this much of its size, by the maintainer: small, and larger and smaller as it is */
+const CORNERS = 0.225
 /** from above there is none, and it is all there from this tilt on, in degrees: it grows as the map is tilted and goes as it is leveled */
 const GLOW_FROM = 30
 interface Glow { lat: number; lng: number; alt: number; color: readonly number[]; radius: number; away: number; picture: HTMLCanvasElement | undefined; name: string; key: string; heading: number; scale: number; /** how much of it is to be seen, 0 to 1 */ seen: number }
@@ -252,13 +270,13 @@ class Models implements CustomLayerInterface {
     const mine = fastRef(this.options.selected ?? '').current, middle = this.#map.getCenter()
     const from = mine && (mine.lat !== 0 || mine.lng !== 0) ? { lat: mine.lat, lng: mine.lng } : { lat: middle.lat, lng: middle.lng }
     // those that were turned off go on for a moment, ever fainter (airspace/traffic.ts)
-    const going = leavingTraffic()
+    const going = leavingTraffic(), colors = awayColors()
     if (going) this.#map.triggerRepaint()
     return [...useTraffic.getState().planes.map((p) => ({ p, seen: 1 })), ...(going?.planes ?? []).map((p) => ({ p, seen: going!.seen }))].filter(({ p }) => p.obstacle === undefined).map(({ p, seen }) => {
       const at = predict(p, now), ground = this.#map.queryTerrainElevation([at.lng, at.lat]), away = distanceOf(from, at)
       const { name, scale } = sprite(p.category), tint = planeColor(p)
       return {
-        lat: at.lat, lng: at.lng, alt: Math.max(at.alt, (ground ?? at.alt) + 10), color: trafficColor(away, p.onGround), radius: ADSB_SIZE / 2 / (p.onGround ? 5 : 1), away,
+        lat: at.lat, lng: at.lng, alt: Math.max(at.alt, (ground ?? at.alt) + 10), color: trafficColor(away, p.onGround, colors), radius: ADSB_SIZE / 2 / (p.onGround ? 5 : 1), away,
         picture: spritePicture(name, tint), name, key: `${name} ${tint}`, heading: p.trackKnown ? p.heading : 0, scale, seen,
       }
     }).sort((a, b) => b.away - a.away)
@@ -294,7 +312,7 @@ class Models implements CustomLayerInterface {
       this.#square ??= new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3)).setIndex([0, 1, 2, 2, 1, 3])
       const material = new RawShaderMaterial({
         glslVersion: GLSL3, vertexShader: glowVertex, fragmentShader: glowFragment, transparent: true, depthWrite: false, side: DoubleSide,
-        uniforms: { place: { value: new Matrix4() }, size: { value: new Vector2() }, tint: { value: new Vector3() }, strength: { value: 1 } },
+        uniforms: { place: { value: new Matrix4() }, size: { value: new Vector2() }, tint: { value: new Vector3() }, strength: { value: 1 }, corners: { value: new Vector3() }, casing: { value: new Vector3() } },
       })
       m = this.#glowPool[i] = Object.assign(new Mesh<BufferGeometry, RawShaderMaterial>(this.#square, material), { matrixAutoUpdate: false, frustumCulled: false, renderOrder: 1 })
     }
@@ -343,6 +361,7 @@ class Models implements CustomLayerInterface {
     if (shape !== want) this.#map.triggerRepaint()
     const traffic = this.#traffic(), sheets: Mesh[] = []
     let glows = 0
+    const cornered = amount('map.traffic.corners') > 0, casing = rgbOf('map.casing'), dpr = window.devicePixelRatio
     traffic.forEach((g, i) => {
       const at = MercatorCoordinate.fromLngLat([g.lng, g.lat], g.alt)
       const meter = at.meterInMercatorCoordinateUnits()
@@ -368,9 +387,13 @@ class Models implements CustomLayerInterface {
       const each = pixels(world, 1, width, height)
       if (!(each > 0)) return
       const mesh = this.#glow(glows++)
-      const { place, size, tint, strength } = mesh.material.uniforms as { place: { value: Matrix4 }; size: { value: Vector2 }; tint: { value: Vector3 }; strength: { value: number } }
+      const { place, size, tint, strength, corners, casing: edge } = mesh.material.uniforms as { place: { value: Matrix4 }; size: { value: Vector2 }; tint: { value: Vector3 }; strength: { value: number }; corners: { value: Vector3 }; casing: { value: Vector3 } }
       // as wide on the screen as its circle is at its distance: no smaller than can be found, and no larger than a part of the picture
-      const radius = Math.min(Math.max(g.radius * each, LEAST_GLOW * window.devicePixelRatio), MOST_GLOW * height) * (0.5 + 0.5 * grown)
+      const circle = Math.min(Math.max(g.radius * each, LEAST_GLOW * dpr), MOST_GLOW * height) * (0.5 + 0.5 * grown)
+      // the corners' lines reach out of their square by half their width, and by the dark edge
+      const half = cornered ? circle * CORNERS : 0, radius = cornered ? half + 3 * dpr : circle
+      corners.value.set(half, radius, dpr)
+      edge.value.set(casing[0] / 255, casing[1] / 255, casing[2] / 255)
       strength.value = grown * g.seen
       place.value.fromArray(world)
       size.value.set((radius * 2) / width, (radius * 2) / height)

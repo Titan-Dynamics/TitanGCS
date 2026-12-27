@@ -16,13 +16,25 @@ export const LEAST_HIT = 20
 
 export interface SceneAircraft { plane: Plane; position: LatLngAlt; distance: number; radius: number; color: readonly [number, number, number] }
 
-/** Red near our vehicle, yellow, then green; gray on the ground. */
-export function trafficColor(distance: number, grounded: boolean): readonly [number, number, number] {
-  if (grounded) return [0.7, 0.7, 0.7]
-  if (distance <= RED) return [1, 0, 0]
-  if (distance <= YELLOW) return [1, (distance - RED) / (YELLOW - RED), 0]
-  if (distance <= GREEN) return [1 - (distance - YELLOW) / (GREEN - YELLOW), 1, 0]
-  return [0, 1, 0]
+/** Red, green and blue, each 0 to 1 */
+type Color = readonly [number, number, number]
+/** The color of one that is near, of one half way out, of one far off, and of one on the ground: TP's */
+export interface TrafficColors { near: Color; middle: Color; far: Color; ground: Color }
+const COLORS: TrafficColors = { near: [1, 0, 0], middle: [1, 1, 0], far: [0, 1, 0], ground: [0.7, 0.7, 0.7] }
+const between = (a: Color, b: Color, t: number): Color => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+
+/** Red near our vehicle, yellow, then green; gray on the ground. `colors`: others in their place. */
+export function trafficColor(distance: number, grounded: boolean, colors = COLORS): Color {
+  if (grounded) return colors.ground
+  if (distance <= RED) return colors.near
+  if (distance <= YELLOW) return between(colors.near, colors.middle, (distance - RED) / (YELLOW - RED))
+  if (distance <= GREEN) return between(colors.middle, colors.far, (distance - YELLOW) / (GREEN - YELLOW))
+  return colors.far
+}
+/** A color as bright and as pure as its hue can be: one between two others is duller than they are. A gray stays as it is. */
+export function pure(c: Color): Color {
+  const low = Math.min(...c), high = Math.max(...c)
+  return high - low < 1e-6 ? c : [(c[0] - low) / (high - low), (c[1] - low) / (high - low), (c[2] - low) / (high - low)]
 }
 /** The aircraft to draw, the farthest first. `smooth`: carried on from their last report. `now`: ms since 1970. */
 export function sceneTraffic(planes: readonly Plane[], own: LatLng, diameter: number, smooth: boolean, now: number, ground: GroundAt): SceneAircraft[] {

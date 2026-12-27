@@ -1,3 +1,5 @@
+import { outlines } from './outline.ts'
+
 /** The aircraft's pictures by category, in a color. TP GMapMarkerADSBPlane. */
 /** a picture's side, in the 2D map's pixels */
 export const SIZE = 72
@@ -36,6 +38,21 @@ export function spritePicture(name: string, color: string): HTMLCanvasElement | 
   return el
 }
 
+const shapes = new Map<string, Path2D>()
+/** A sprite's outline as a path from its middle, in the picture's pixels: sharp at any size and turn, which the picture itself is not where it is tiny. Undefined until it has loaded. */
+export function spriteShape(name: string): Path2D | undefined {
+  const done = shapes.get(name)
+  if (done) return done
+  const picture = spritePicture(name, 'white')
+  if (!picture) return undefined
+  const { data } = picture.getContext('2d')!.getImageData(0, 0, SIZE, SIZE), path = new Path2D()
+  for (const line of outlines((x, y) => (x < 0 || y < 0 || x >= SIZE || y >= SIZE ? 0 : data[(y * SIZE + x) * 4 + 3]! / 255), SIZE)) {
+    line.forEach(([x, y], i) => { path[i ? 'lineTo' : 'moveTo'](x + 0.5 - SIZE / 2, y + 0.5 - SIZE / 2) })
+    path.closePath()
+  }
+  shapes.set(name, path)
+  return path
+}
 
 export interface Solid { position: Float32Array; normal: Float32Array; uv: Float32Array; index: Uint16Array }
 const solids = new Map<string, Solid>()

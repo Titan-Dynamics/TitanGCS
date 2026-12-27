@@ -11,7 +11,7 @@ import { flatNormals, modelFor, packModel, parseStl, unpackModel } from '../../s
 import { FRESH_MS, HIGH_LATENCY_FRESH_MS, positionKnown } from '../../src/map3d/place.ts'
 import { FrameStats } from '../../src/map3d/stats.ts'
 import { VehicleTracker, type Fix } from '../../src/map3d/tracker.ts'
-import { facingCircle, sceneTraffic, trafficColor } from '../../src/map3d/traffic.ts'
+import { facingCircle, pure, sceneTraffic, trafficColor } from '../../src/map3d/traffic.ts'
 import { directionLine, Trail, turnArc } from '../../src/map3d/trail.ts'
 import { MAV_CMD, MAV_FRAME, MAV_TYPE } from '../../src/mavlink/generated/enums.ts'
 import { distanceOf, newpos } from '../../src/mission/geodesy.ts'
@@ -414,6 +414,12 @@ describe('aircraft', () => {
   it('goes by distance from red to green, gray on the ground', () => {
     expect([1000, 5000, 7500, 10_000, 15_000, 20_000, 40_000].map((d) => trafficColor(d, false))).toEqual([[1, 0, 0], [1, 0, 0], [1, 0.5, 0], [1, 1, 0], [0.5, 1, 0], [0, 1, 0], [0, 1, 0]])
     expect(trafficColor(1000, true)).toEqual([0.7, 0.7, 0.7])
+    // a theme's own
+    const own = { near: [1, 0, 0.5], middle: [0, 0, 1], far: [0, 1, 1], ground: [0, 0, 0] } as const
+    expect([5000, 7500, 10_000, 15_000, 30_000].map((d) => trafficColor(d, false, own))).toEqual([[1, 0, 0.5], [0.5, 0, 0.75], [0, 0, 1], [0, 0.5, 1], [0, 1, 1]])
+    expect(trafficColor(1000, true, own)).toEqual([0, 0, 0])
+    // as pure as it can be, between two as well
+    expect([pure([0.875, 0.75, 0]), pure([1, 0, 0.2]), pure([0.5, 0.5, 0.5])]).toEqual([[1, 0.75 / 0.875, 0], [1, 0, 0.2], [0.5, 0.5, 0.5]])
   })
   it('leaves out the far and the stale, carries the rest on and puts the far ones first', () => {
     const list = sceneTraffic([plane({ id: '1' }), plane({ id: '2', lat: 40.1 }), plane({ id: '3', lat: 41 }), plane({ id: '4', time: now - 31_000 }), plane({ id: '5', lat: 0, lng: 0 })], here, 500, true, now + 5000, () => undefined)

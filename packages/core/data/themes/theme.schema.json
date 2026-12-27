@@ -2688,6 +2688,109 @@
                     "number"
                   ],
                   "default": "rgba(169,169,169,0.5)"
+                },
+                "corners": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": 0
+                },
+                "away": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "near": {
+                      "type": [
+                        "string",
+                        "number"
+                      ],
+                      "default": "#FF0000"
+                    },
+                    "middle": {
+                      "type": [
+                        "string",
+                        "number"
+                      ],
+                      "default": "#FFFF00"
+                    },
+                    "far": {
+                      "type": [
+                        "string",
+                        "number"
+                      ],
+                      "default": "#00FF00"
+                    },
+                    "ground": {
+                      "type": [
+                        "string",
+                        "number"
+                      ],
+                      "default": "#B3B3B3"
+                    }
+                  }
+                }
+              }
+            },
+            "radar": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "background": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": "#FFFFFF"
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": "#69717A"
+                },
+                "text": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": "#101214"
+                },
+                "near": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": "#D5001C"
+                },
+                "middle": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": "#D45F00"
+                },
+                "far": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": "#0A8A2E"
+                },
+                "ground": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": "#BFC5CB"
+                },
+                "neon": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": 0
                 }
               }
             },

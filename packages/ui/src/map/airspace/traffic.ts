@@ -5,7 +5,8 @@ import { distanceOf } from '@tgcs/core/mission/geodesy.ts'
 import { categoryName, DEFAULT_SERVER, emitterOf, migrateServer, predict, type Plane } from '@tgcs/core/outputs/adsb/index.ts'
 import { link } from '../../stores/index.ts'
 import type { DisplayUnits } from '@tgcs/core/util/units.ts'
-import { token } from '../../theme/tokens.ts'
+import { pure, trafficColor, type TrafficColors } from '@tgcs/core/map3d/traffic.ts'
+import { amount, rgbOf, token, type TokenName } from '../../theme/tokens.ts'
 
 /** The aircraft around, as the link host last told: once a second while there are any. */
 export const useTraffic = create<TrafficState>(() => ({ on: false, planes: [], status: '', failed: false }))
@@ -52,6 +53,24 @@ export function sprite(category: string): { name: string; scale: number } {
   return { name, scale: scale * 0.5 }
 }
 export const planeColor = (p: Pick<Plane, 'onGround' | 'threat'>): string => (p.onGround ? token('map.traffic.grounded') : p.threat === 2 ? token('map.traffic.danger') : token('map.traffic.plane'))
+const colorsOf = (part: 'traffic.away' | 'radar'): TrafficColors => {
+  const of = (which: keyof TrafficColors) => rgbOf(`map.${part}.${which}` satisfies TokenName).map((c) => c / 255) as unknown as TrafficColors['near']
+  return { near: of('near'), middle: of('middle'), far: of('far'), ground: of('ground') }
+}
+/** What the map's views from the side color an aircraft by, how far it is: the theme's (core/src/map3d/traffic.ts trafficColor). */
+export const awayColors = (): TrafficColors => colorsOf('traffic.away')
+/** The same for the radar, which has its own, brighter. */
+export const radarColors = (): TrafficColors => colorsOf('radar')
+/**
+ * The color on the radar of an aircraft so far from the vehicle, in meters, whatever view the map is in: by how far it is, and
+ * that of a near one wherever the vehicle or its feed says it is about to collide.
+ */
+export function threatColor(p: Pick<Plane, 'onGround' | 'threat'>, away: number, colors = radarColors()): string {
+  const rgb = !p.onGround && p.threat === 2 ? colors.near : trafficColor(away, p.onGround, colors)
+  // neon: pure, and of the wider range of colors that most screens of today have, beyond what rgb() can say
+  if (amount('map.radar.neon') > 0 && !p.onGround) return `color(display-p3 ${pure(rgb).map((c) => c.toFixed(3)).join(' ')})`
+  return `rgb(${rgb.map((c) => Math.round(c * 255)).join()})`
+}
 
 export interface PlaneFacts { away?: string; above?: string; name: string; kind: string; lines: string[]; risk?: 'Warning' | 'Danger' }
 /**

@@ -124,6 +124,9 @@ const traffic = (emit: Emit): Handlers<typeof trafficMethods> => {
       planes: timer ? [
         plane({ id: '7C6B2F', callsign: 'QFA451', heading: 64, speed: 12, alt: 2400, category: 'A3', type: 'B738', threat: MAV_COLLISION_THREAT_LEVEL.NONE }, 300, -600),
         plane({ id: '7C1A05', callsign: 'VHXYZ', heading: 200, speed: 8, alt: 690, category: 'A1', type: 'C172', threat: MAV_COLLISION_THREAT_LEVEL.HIGH }, 250, 250),
+        // `?traffic=around`: others on every side, in km north and east and where they head
+        ...(new URLSearchParams(location.search).get('traffic') !== 'around' ? [] : ([[-3.5, 0.5, 5], [-2, -7, 70], [-1.5, 8.5, 250], [11, 9, 215], [-15, -5, 180], [9, -15, 100], [-12, 12, 330], [5, -5, 160], [-2.8, 2.8, 90], [0, 30, 270]] as const)
+          .map(([north, east, heading], i): Plane => ({ ...plane({ id: `7C00${i + 10}`, callsign: `VOZ${i + 100}`, heading, speed: 60, alt: 900, category: 'A3', type: 'B738', threat: i === 0 ? MAV_COLLISION_THREAT_LEVEL.HIGH : MAV_COLLISION_THREAT_LEVEL.NONE }, north * 1000, east * 1000), onGround: i === 8 }))),
       ] : [],
     }
   }

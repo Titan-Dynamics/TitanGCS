@@ -25,6 +25,7 @@ import { RemoteIdStatus } from '../../windows/outputs/RemoteIdStatus.tsx'
 import { MapPictures } from '../../windows/outputs/web-images.ts'
 import { Airspace } from '../../map/airspace/Airspace.tsx'
 import { AdsbLayer } from '../../map/airspace/AdsbLayer.tsx'
+import { Radar } from '../../map/airspace/Radar.tsx'
 import { AisLayer } from '../../map/airspace/AisLayer.tsx'
 import { clickTaken, takeClick } from '../../map/clicks.ts'
 import { pinMark } from '../../map/PointerMark.tsx'
@@ -51,13 +52,13 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
   // a double press, which flies there
   const pressed = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(pressed.current), [])
-  // A press that closes a menu, or the box that asks for an altitude, does only that: it opens no menu where it fell, and
+  // A press that closes a menu, the large radar, or the box that asks for an altitude, does only that: it opens no menu where it fell, and
   // is not the first of a double press that flies there. Known as it comes down, before the menu has heard of it.
   const closing = useRef({ now: false, at: -Infinity })
   useEffect(() => {
     const down = (e: PointerEvent) => {
       if (!(e.target instanceof Element) || !e.target.closest('.map')) return
-      const open = document.querySelector('.pop.menu:not(.leaving)') !== null
+      const open = document.querySelector('.pop.menu:not(.leaving), .radar.large') !== null
       closing.current = { now: open, at: open ? performance.now() : closing.current.at }
     }
     window.addEventListener('pointerdown', down, true)
@@ -140,6 +141,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
             </div>
           </div>
           <Free over><ZoomRail /></Free>
+          <Radar />
           {/* the wind's dial, and beside it the scale over the position; those at the left without it */}
           <div className="fly-where">
             {wind && <Wind />}
