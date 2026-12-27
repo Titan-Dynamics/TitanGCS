@@ -67,6 +67,10 @@ TP paths are in the Titan Planner source; "Where" is under `packages/services/sr
 
 ## Differences from Titan Planner
 
+SITL:
+
+- Stop ends the simulator with what it started (`sitl/end.ts`). On Windows a simulator that has rebooted, after Reset to Default for one, is another program under the first, which only waits for it; TP's `KillSimulators` ends the first and leaves the simulator running with its ports. Here that also left Stop waiting for good, for pipes the simulator still held. S "ends what the program started as well ..." (Windows only).
+
 Maps:
 
 - The default is GoogleSatelliteMap, as TP's is. `terms` is this project's cautious reading: only OpenStreetMap, OpenSeaMap and the Japanese survey's maps are `open`. It is not legal advice.

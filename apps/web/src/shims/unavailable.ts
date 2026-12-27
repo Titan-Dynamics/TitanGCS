@@ -73,6 +73,7 @@ export function execFile(_program: string, _args: unknown, o: unknown, done?: un
   setTimeout(() => answer(new Unavailable('Programs of the computer are'), '', ''))
 }
 export function spawn(): never { throw new Unavailable('Programs of the computer are') }
+export function spawnSync(): never { throw new Unavailable('Programs of the computer are') }
 
 // node:worker_threads, for the Scripts tab's Python
 export class Worker {

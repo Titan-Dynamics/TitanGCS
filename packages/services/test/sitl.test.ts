@@ -1,8 +1,10 @@
+import { spawn } from 'node:child_process'
 import { chmodSync, existsSync, readFileSync, statSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { downloadFiles, isCurrent } from '../src/http.ts'
+import { end } from '../src/sitl/end.ts'
 import { copyAircraft, defaultParams, kindOf, percentOf, programFor, progressText, simulatorImage, sizeText, type ImageOptions } from '../src/sitl/images.ts'
 import { defaultFiles, identity, newPos, sitlArgs, splitArgs, swarmArgs } from '../src/sitl/sitl.ts'
 import { defaultParamFiles, parseVehicleInfo } from '../src/sitl/vehicle-info.ts'
@@ -205,6 +207,28 @@ describe('arguments', () => {
   })
 })
 
+// a simulator that rebooted is two programs on Windows only
+describe.skipIf(process.platform !== 'win32')('ending', () => {
+  it('ends what the program started as well, which holds its pipes', async () => {
+    // as Cygwin's exec leaves a simulator that rebooted: the first waits, and another under it has its pipes
+    const under = "setInterval(() => {}, 1000)"
+    const first = `const c = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(under)}], { stdio: 'inherit' }); console.log(c.pid); setInterval(() => {}, 1000)`
+    const child = spawn(process.execPath, ['-e', first], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    const pid = await new Promise<number>((resolve) => child.stdout.once('data', (d: Buffer) => resolve(Number(String(d)))))
+    const alive = () => { try { process.kill(pid, 0); return true } catch { return false } }
+    try {
+      expect(alive()).toBe(true)
+      // it closes only once the other has let go of its pipes
+      const closed = new Promise<void>((resolve) => child.once('close', () => resolve()))
+      end(child)
+      await closed
+      expect(alive()).toBe(false)
+    } finally {
+      if (alive()) process.kill(pid)
+      child.kill()
+    }
+  }, 20_000)
+})
 describe.skipIf(process.platform === 'win32')('running', () => {
   /** A stand-in for the simulator. */
   function program(body: string) {

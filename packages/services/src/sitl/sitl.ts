@@ -8,6 +8,7 @@ import { createServer } from 'node:net'
 import { delimiter, join } from 'node:path'
 import type { Fetch } from '../http.ts'
 import { Camera } from './camera.ts'
+import { end, endNow } from './end.ts'
 import { copyAircraft, defaultParams, programFor, simulatorImage, type ImageOptions, type Release, type Vehicle } from './images.ts'
 import { SimulatedRadio } from './radio.ts'
 
@@ -29,6 +30,8 @@ const FIRST_PORT = 5760
 const MOST_LINES = 3000
 const READY_MS = 30_000
 const KILL_MS = 2000
+/** how long after a program has ended its pipes may stay open, before it counts as gone all the same */
+const CLOSE_MS = 1000
 const STATUS_MS = 200
 
 /** TP's cmb_model */
@@ -123,7 +126,7 @@ export class Sitl {
   #starting: AbortController | undefined
   /** One start or stop at a time: a second one waits for the first to leave nothing half done. */
   #queue: Promise<unknown> = Promise.resolve()
-  readonly #onExit = () => this.#running.forEach((v) => v.child.kill('SIGKILL'))
+  readonly #onExit = () => this.#running.forEach((v) => endNow(v.child))
 
   constructor(dir: string, fetch: Fetch, altitude: (lat: number, lng: number) => Promise<number>, emit: (s: SitlStatus) => void, bundled?: string) {
     this.#dir = dir
@@ -284,14 +287,19 @@ export class Sitl {
       instance, sysid, child, ready: false, printed,
       camera: new Camera(instance, options, { home: { lat: home.lat, lng: home.lng, alt: home.alt, heading: home.heading }, wind }, portFree, () => this.#changed()),
       exited: new Promise((resolve) => {
+        let told = false
+        const gone = (code: number | null, sig: NodeJS.Signals | null) => {
+          if (!told) this.#print(printed, `Exited, ${sig ?? `code ${code}`}`)
+          told = true
+          resolve()
+        }
         child.once('error', (e) => {
           this.#print(printed, e.message)
           resolve()
         })
-        child.once('close', (code, sig) => {
-          this.#print(printed, `Exited, ${sig ?? `code ${code}`}`)
-          resolve()
-        })
+        child.once('close', gone)
+        // one whose pipes something it started still holds never closes: it has ended, and a stop must not wait for more
+        child.once('exit', (code, sig) => setTimeout(() => gone(code, sig), CLOSE_MS))
       }),
     }
     if (!this.#running.length) process.on('exit', this.#onExit)
@@ -336,8 +344,8 @@ export class Sitl {
 
   async #kill(): Promise<void> {
     await Promise.all(this.#running.map(async (v) => {
-      v.child.kill()
-      const force = setTimeout(() => v.child.kill('SIGKILL'), KILL_MS)
+      end(v.child)
+      const force = setTimeout(() => end(v.child, true), KILL_MS)
       await v.exited
       clearTimeout(force)
     }))
