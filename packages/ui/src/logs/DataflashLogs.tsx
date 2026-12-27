@@ -54,7 +54,7 @@ export default function DataflashLogs() {
         <Button size="small" disabled={!idle} tip="Get the list of logs on the vehicle" onClick={() => void listLogs()}>Refresh</Button>
         <Button size="small" variant="primary" disabled={!idle || ticked.size === 0} count={ticked.size || undefined} tip="Download the logs ticked in the list" onClick={() => void downloadLogs(logs.filter((l) => ticked.has(l.id)))}>Download</Button>
         <Button size="small" disabled={!idle || logs.length === 0} tip="Download every log on the vehicle" onClick={() => void downloadLogs(logs)}>Download All</Button>
-        <Button size="small" variant="danger-text" disabled={!idle} tip="Erase every log on the vehicle. This can't be undone." onClick={() => void eraseLogs()}>Erase All Logs</Button>
+        <Button size="small" variant="danger-text" disabled={!idle} tip="Erase every log on the vehicle" onClick={() => void eraseLogs()}>Erase All Logs</Button>
         <span className="grow" />
         <Button size="small" tip="Open a log of this computer in the log browser" onClick={() => void viewLog()}>View Log</Button>
         <IconButton icon="folder" filled label="Open Log Folder" onClick={() => void folder()} />

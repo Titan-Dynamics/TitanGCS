@@ -80,7 +80,7 @@ function LensCard({ lens, onLens, onCamera }: { lens: Camera; onLens(lens: Camer
   const save = async () => {
     const name = (await prompt({ title: 'Save Camera', label: 'Its name in the list of cameras', value: lens.name, action: 'Save Camera', check: (t) => (t.trim() ? undefined : 'A camera needs a name') }))?.trim()
     if (!name) return
-    if (isBuiltIn(name) && !(await confirm({ title: 'Save Camera', text: `${name} is one of the cameras that come with the list. Use these numbers for it?`, action: 'Save Camera' }))) return
+    if (isBuiltIn(name) && !(await confirm({ title: 'Save Camera', text: `Change the listed ${name}?`, action: 'Save Camera' }))) return
     const camera = { ...lens, name }
     keepCamera(camera)
     onCamera(camera)

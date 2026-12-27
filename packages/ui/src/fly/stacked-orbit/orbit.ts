@@ -68,10 +68,10 @@ export function retryBlocked(plan: OrbitPlan<Plane>, now: (key: VehicleKey) => n
 }
 export const frameText = (frame: number): string => (plainFrame(frame) === 0 ? 'above sea level' : plainFrame(frame) === 10 ? 'above the terrain' : 'above each aircraft’s home')
 /** The question before anything is sent. */
-export function confirmText(plan: OrbitPlan<Plane>, center: LatLng, now: (p: Plane) => string, alt: (meters: number) => string): string {
+export function confirmText(plan: OrbitPlan<Plane>, center: LatLng, now: (p: Plane) => string, alt: (meters: number) => string, kind: StackKind = 'plane'): string {
   const n = plan.slots.length
   return [
-    `Send ${n} aircraft to orbit ${center.lat.toFixed(6)}, ${center.lng.toFixed(6)}?`, '', `Altitudes are ${frameText(plan.frame)}, ${alt(plan.separation)} apart.`, '',
+    `Send ${n} aircraft to ${kind === 'copter' ? 'hold over' : 'orbit'} ${center.lat.toFixed(6)}, ${center.lng.toFixed(6)}?`, '', `Altitudes are ${frameText(plan.frame)}, ${alt(plan.separation)} apart.`, '',
     ...[...plan.slots].reverse().map((s) => `Aircraft ${s.aircraft.name}: ${alt(s.target)} (now ${now(s.aircraft)})`),
     ...(plan.warnings.length ? ['', ...plan.warnings] : []),
   ].join('\n')
@@ -84,5 +84,22 @@ export function orbitRadius(param: (name: string) => number | undefined): number
   }
   return undefined
 }
-/** Only ArduPlane circles a Guided point. */
-export const canStack = (v: VehicleInfo): boolean => v.firmware === 'ArduPlane' && v.compid === 1 && !v.canNode
+/**
+ * What stacks: planes, which circle a Guided point (a stacked orbit, TP's), and copters, which hold one in Guided (a stacked
+ * loiter, by the maintainer). Not both in one stack: a plane's circle would pass through the copters' column
+ */
+export type StackKind = 'plane' | 'copter'
+export const stackKind = (v: VehicleInfo): StackKind | undefined =>
+  v.compid !== 1 || v.canNode ? undefined : v.firmware === 'ArduPlane' ? 'plane' : v.firmware === 'ArduCopter2' ? 'copter' : undefined
+export const canStack = (v: VehicleInfo): boolean => stackKind(v) !== undefined
+export const stackName = (kind: StackKind | undefined): string => (kind === 'copter' ? 'Stacked Loiter' : kind === 'plane' ? 'Stacked Orbit' : 'Stacked Orbit or Loiter')
+/**
+ * The kind of a stack: that of the first ticked aircraft that stacks, or else the only kind there is; undefined where there
+ * are both and none is ticked, 'none' where none of them stacks.
+ */
+export function stackKindOf(list: readonly VehicleInfo[], ticked: ReadonlySet<VehicleKey>): StackKind | 'none' | undefined {
+  const first = list.find((v) => ticked.has(v.key) && canStack(v))
+  if (first) return stackKind(first)
+  const kinds = new Set(list.flatMap((v) => stackKind(v) ?? []))
+  return kinds.size === 0 ? 'none' : kinds.size === 1 ? [...kinds][0] : undefined
+}

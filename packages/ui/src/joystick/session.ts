@@ -315,7 +315,7 @@ export async function exportAll(): Promise<void> {
   }
 }
 export async function importAll(): Promise<void> {
-  if (!(await confirm({ title: 'Import joystick settings', text: 'The settings in the file replace those saved here. Export yours first if you want to keep them.', action: 'Import' }))) return
+  if (!(await confirm({ title: 'Import joystick settings', text: 'Replace your joystick settings with the file’s?', action: 'Import' }))) return
   try {
     const chosen = await desktop.call('file.openFiles', { title: 'Import joystick settings', filters, multiple: false })
     if (!chosen?.files[0]) return

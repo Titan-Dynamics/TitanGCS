@@ -231,7 +231,7 @@ export async function setHomeHere(at: LngLat): Promise<void> {
   if (!v) return
   const alt = await groundAt(at)
   if (alt === undefined) return
-  if (!(await confirm({ title: 'Are you sure?', text: 'This will reset the onboard home position (effects RTL etc). Are you Sure?', action: 'Set home here', danger: true }))) return
+  if (!(await confirm({ title: 'Set Home', text: 'Set home here? RTL returns here.', action: 'Set home here', danger: true }))) return
   const done = await run('Set home here', () =>
     link.call('vehicle.commandInt', { vehicle: v.key, command: MAV_CMD.DO_SET_HOME, frame: MAV_FRAME.GLOBAL, params: [0, 0, 0, 0], x: e7(at.lat), y: e7(at.lng), z: alt }))
   if (done) await run('Set home here', async () => { await link.call('vehicle.getHome', { vehicle: v.key }) })

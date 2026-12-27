@@ -23,7 +23,7 @@ import { useSceneVehicles } from '../map3d/vehicles.ts'
 import { isTouch } from '../stores/form.ts'
 import { desktop, fastRef, readField, readParam, readSetting, useSelectedKey, useVehicles } from '../stores/index.ts'
 import { amount, rgbOf, token } from '../theme/tokens.ts'
-import { SIZE, spritePicture, spriteSolid } from './airspace/sprites.ts'
+import { ABOVE_GROUND, drawnHalf, spritePicture, spriteSolid } from './airspace/sprites.ts'
 import { awayColors, leavingTraffic, planeColor, sprite, useTraffic } from './airspace/traffic.ts'
 import { cameraEye, pixelsPerMeter } from './camera.ts'
 import { useMap } from './MapView.tsx'
@@ -149,8 +149,6 @@ void main() {
  * long, in ms, once the tilt has gone over that line or back: by the clock, and not by how far the map is tilted.
  */
 const SHAPE_TO = 65, SHAPE_MS = 350
-/** half an aircraft's picture is no smaller than this in the air, in meters */
-const SHEET_REAL = 30
 /** an aircraft's circle is TP's ADSB Size across, a fifth of it on the ground, and no smaller than this on the screen, in pixels */
 const ADSB_SIZE = 500, LEAST_GLOW = 26
 /** and no larger than this share of the picture's height */
@@ -176,6 +174,8 @@ class Models implements CustomLayerInterface {
   #above: WebGLRenderer | undefined
   readonly #camera = new Camera()
   readonly #pool: Mesh<BufferGeometry, RawShaderMaterial>[] = []
+  /** the depth of each faded one, drawn first with no color: only its nearest surface is then faded, and not every face inside it */
+  readonly #depths: Mesh<BufferGeometry, RawShaderMaterial>[] = []
   readonly #geometries = new Map<string, BufferGeometry | 'loading'>()
   readonly #glowPool: Mesh<BufferGeometry, RawShaderMaterial>[] = []
   readonly #sheetPool: Mesh<BufferGeometry, RawShaderMaterial>[] = []
@@ -233,6 +233,15 @@ class Models implements CustomLayerInterface {
     }
     return m
   }
+  #depth(i: number, of: Mesh<BufferGeometry, RawShaderMaterial>): Mesh<BufferGeometry, RawShaderMaterial> {
+    let m = this.#depths[i]
+    if (!m) {
+      // the same program and uniforms as its color's: the same depths, to the bit
+      const material = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: vertex, fragmentShader: fragment, side: DoubleSide, colorWrite: false, uniforms: of.material.uniforms })
+      m = this.#depths[i] = Object.assign(new Mesh<BufferGeometry, RawShaderMaterial>(undefined, material), { matrixAutoUpdate: false, frustumCulled: false })
+    }
+    return m
+  }
   /** The vehicles, the selected one last and so over the others, then the aircraft around. */
   #list(): Drawn[] {
     const poses = posesOf(this.#map)
@@ -276,7 +285,7 @@ class Models implements CustomLayerInterface {
       const at = predict(p, now), ground = this.#map.queryTerrainElevation([at.lng, at.lat]), away = distanceOf(from, at)
       const { name, scale } = sprite(p.category), tint = planeColor(p)
       return {
-        lat: at.lat, lng: at.lng, alt: Math.max(at.alt, (ground ?? at.alt) + 10), color: trafficColor(away, p.onGround, colors), radius: ADSB_SIZE / 2 / (p.onGround ? 5 : 1), away,
+        lat: at.lat, lng: at.lng, alt: Math.max(at.alt, (ground ?? at.alt) + ABOVE_GROUND), color: trafficColor(away, p.onGround, colors), radius: ADSB_SIZE / 2 / (p.onGround ? 5 : 1), away,
         picture: spritePicture(name, tint), name, key: `${name} ${tint}`, heading: p.trackKnown ? p.heading : 0, scale, seen,
       }
     }).sort((a, b) => b.away - a.away)
@@ -338,7 +347,7 @@ class Models implements CustomLayerInterface {
     }
     const main = Array.from(args.defaultProjectionData.mainMatrix)
     const { drawingBufferWidth: width, drawingBufferHeight: height } = gl
-    const shown: Mesh[] = [], vehicles: Mesh[] = []
+    const shown: Mesh[] = [], vehicles: Mesh[] = [], depths: Mesh[] = []
     for (const d of this.#list()) {
       const at = MercatorCoordinate.fromLngLat([d.lng, d.lat], d.alt)
       const meter = at.meterInMercatorCoordinateUnits()
@@ -355,9 +364,15 @@ class Models implements CustomLayerInterface {
       base.value.set(d.color[0]!, d.color[1]!, d.color[2]!, d.opacity)
       mesh.material.transparent = d.opacity < 1
       mesh.geometry = d.geometry
+      if (d.opacity < 1) {
+        const depth = this.#depth(vehicles.length, mesh)
+        depth.geometry = d.geometry
+        depths.push(depth)
+      }
       vehicles.push(mesh)
     }
-    this.#drawOver(vehicles, width, height)
+    // the depths are opaque, and so drawn before the faded colors
+    this.#drawOver([...depths, ...vehicles], width, height)
     // 0 from above to 1 at a tilt, slow at both ends
     const tilt = Math.min(1, Math.max(0, this.#map.getPitch() / GLOW_FROM)), grown = tilt * tilt * (3 - 2 * tilt)
     // the aircraft's shapes go once the tilt is past the line, and come back once it is under it again
@@ -377,7 +392,7 @@ class Models implements CustomLayerInterface {
       // itself: as large as its picture on the 2D map from afar, and its own size up close
       const solid = shape > 0 && g.picture && world[15]! > args.nearZ ? this.#solid(g.name) : undefined
       if (solid && g.picture) {
-        const half = Math.max(SHEET_REAL * g.scale * 2, (SIZE * g.scale) / 2 / pixelsPerMeter(this.#map, g)), heads = rot('z', -g.heading)
+        const perMeter = pixelsPerMeter(this.#map, g), half = drawnHalf(g.scale, perMeter) / perMeter, heads = rot('z', -g.heading)
         const sheet = this.#sheet(i), u = sheet.material.uniforms as { place: { value: Matrix4 }; turn: { value: Matrix3 }; map: { value: CanvasTexture | null }; opacity: { value: number } }
         u.opacity.value = shape * g.seen
         u.place.value.fromArray(multiply(world, multiply(heads, [half, 0, 0, 0, 0, half, 0, 0, 0, 0, half, 0, 0, 0, 0, 1])))

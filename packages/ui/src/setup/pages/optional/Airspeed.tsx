@@ -20,7 +20,7 @@ function Zero() {
   const key = useSelectedKey(), armed = useArmed()
   const [state, setState] = useState<'' | 'busy' | 'done'>('')
   const zero = async () => {
-    if (!key || !(await confirm({ title: 'Set the airspeed to zero', text: 'Cover the tube so that no wind gets in, and keep the vehicle still. Its barometer is set anew as well.', action: 'Set to Zero' }))) return
+    if (!key || !(await confirm({ title: 'Set the airspeed to zero', text: 'Cover the tube and keep the vehicle still.', action: 'Set to Zero' }))) return
     setState('busy')
     try {
       const why = refusal(await link.call('vehicle.command', { vehicle: key, command: 241, params: [0, 0, 1, 0, 0, 0, 0], requireAck: true }))

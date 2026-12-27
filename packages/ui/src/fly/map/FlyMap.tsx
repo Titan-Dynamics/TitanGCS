@@ -33,7 +33,7 @@ import { insertPoi, PoiLayer, poiMenu } from '../../map/poi/PoiLayer.tsx'
 import { KmlLayer } from '../../plan/kml-overlay.tsx'
 import { MissionOnMap, MissionProgressBar } from './MissionOnMap.tsx'
 import { OrbitLayer } from '../stacked-orbit/OrbitLayer.tsx'
-import { stackedOrbitHere } from '../stacked-orbit/state.ts'
+import { stackedOrbitHere, useStackKind } from '../stacked-orbit/state.ts'
 import { gimbalMenu, GimbalPointer, GimbalStage } from '../../video/GimbalOnMap.tsx'
 import { PhotoLayer } from '../photos/PhotoLayer.tsx'
 import { PluginLayers, pluginMenu } from '../../plugins/parts.tsx'
@@ -76,7 +76,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
   const vehicle = useSelectedKey()
   const wind = useSetting('Map2D_ShowWind', true)[0]
   const where = useSetting('Map2D_ShowPosition', true)[0]
-  const several = useVehicleList().length > 1
+  const several = useVehicleList().length > 1, stack = useStackKind()
   const copter = useSelectedVehicle()?.firmware === 'ArduCopter2'
   const guided = /^guided/i.test(useField('mode', ''))
   // TP's Dowding plugin adds its two where it is installed, which it is not in TP's own build: here while Dowding is enabled
@@ -154,7 +154,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
         </div>}
       </MapView>
       </GimbalStage>
-      {menu && <Menu anchor={menu} entries={menu.quick ? quickMenu(menu.at, menu, keep(menu.at)) : mapMenu(menu.at, overlap, several, copter, dowding, { from: menu, keep: keep(menu.at), guided })} label="Map" onClose={() => setMenu(undefined)} />}
+      {menu && <Menu anchor={menu} entries={menu.quick ? quickMenu(menu.at, menu, keep(menu.at)) : mapMenu(menu.at, overlap, several, copter, dowding, { from: menu, keep: keep(menu.at), guided, stack })} label="Map" onClose={() => setMenu(undefined)} />}
       {settings && <MapSettings onClose={() => setSettings(false)} />}
     </>
   )
@@ -332,7 +332,7 @@ function Held({ at }: { at: LngLat | undefined }) {
  * `guided`: the vehicle is in Guided, where an altitude can be set: by the maintainer Set altitude is offered there alone,
  * and not always as in TP, which only keeps it for the next Go here otherwise. The ring under a finger has it always.
  */
-export function mapMenu(at: LngLat, overlap: boolean, several: boolean, copter: boolean, dowding: boolean, { from, keep = (what) => void what, guided = true }: { from?: Point; keep?: (what: Promise<unknown>) => void; guided?: boolean } = {}): MenuEntry[] {
+export function mapMenu(at: LngLat, overlap: boolean, several: boolean, copter: boolean, dowding: boolean, { from, keep = (what) => void what, guided = true, stack }: { from?: Point; keep?: (what: Promise<unknown>) => void; stack?: string | undefined; guided?: boolean } = {}): MenuEntry[] {
   return [
     { label: 'Go here', shortcut: DOUBLE, onSelect: () => keep(flyToHere(at, from)) },
     ...(guided ? [{ label: 'Set altitude', onSelect: () => keep(flyToHereAlt(from)) }] : []),
@@ -355,7 +355,7 @@ export function mapMenu(at: LngLat, overlap: boolean, several: boolean, copter: 
     { label: 'Misc', items: [
       { label: 'Jump to tag', onSelect: () => void jumpToTag() },
       ...(copter ? [{ label: 'Takeoff', onSelect: () => void takeoff() }] : []),
-      ...(several ? [{ label: 'Stacked orbit here', onSelect: () => stackedOrbitHere(at) }] : []),
+      ...(several ? [{ label: stack === 'copter' ? 'Stacked loiter here' : 'Stacked orbit here', onSelect: () => stackedOrbitHere(at) }] : []),
     ] },
     ...(dowding ? dowdingMenu(at) : []),
     ...pluginMenu('mapMenu', at),

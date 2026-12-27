@@ -178,7 +178,7 @@ function Live({ vehicle }: { vehicle: string }) {
   }
   const done = async () => {
     const some = fits?.some((f) => f.samples > 100 && f.covered < DIRECTIONS * 0.7) || !fits?.some((f) => f.samples > 100)
-    if (some && !(await confirm({ title: 'Live Calibration', text: 'You are missing data points. do you want to run the calibration anyway?', action: 'run anyway' }))) return
+    if (some && !(await confirm({ title: 'Live Calibration', text: 'Missing data points. Calibrate anyway?', action: 'run anyway' }))) return
     await link.call('compass.liveDone', { vehicle }).catch((e: unknown) => showError('Live Calibration', e))
   }
   return (

@@ -36,7 +36,7 @@ export function choosePlan(type: MissionType): void {
   showPlan(type)
   if (type === 1 && !editor.rows.length && !editor.polygons.length) void confirm({
     title: 'Fence', action: 'OK', showAgain: 'FlightPlan Fence Polygons',
-    text: "Draw or load a polygon with the round polygon button at the left of the map, then choose Fence Inclusion (stay inside it) or Fence Exclusion (stay out of it) in its box. A click on a polygon's outline opens its box again.\n\nA click anywhere else on the map adds a circle to stay out of, as large as the WP Radius.",
+    text: 'Draw a polygon, then pick Inclusion or Exclusion in its box. A click elsewhere adds an exclusion circle.',
   })
 }
 

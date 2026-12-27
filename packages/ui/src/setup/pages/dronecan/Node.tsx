@@ -172,7 +172,7 @@ function Details({ n }: { n: CanNodeState }) {
 }
 
 export async function restart(node: number): Promise<void> {
-  if (!(await confirm({ title: 'Restart the node', text: `Restart ${nodeText(node)}? What it does stops for a moment: don't do it in flight.`, action: 'Restart', danger: true }))) return
+  if (!(await confirm({ title: 'Restart the node', text: `Restart ${nodeText(node)}?`, action: 'Restart', danger: true }))) return
   const r = await working(`Restarting node ${node}`, () => link.call('dronecan.restart', { node }))
   if (r !== undefined) await (r ? showMessage('Restart', `Node ${node} restarts.`) : showError('Restart', `Node ${node} didn't restart.`))
 }

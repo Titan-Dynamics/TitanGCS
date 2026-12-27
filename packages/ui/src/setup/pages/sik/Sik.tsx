@@ -62,7 +62,7 @@ export default function Sik() {
     const apart = remote && SYNCED.filter((n) => setting('local', n) && setting('remote', n) && valueOf(setting('local', n), edits.local) !== valueOf(setting('remote', n), edits.remote))
     if (apart?.length && !(await confirm({ title: 'Save', text: `These aren't the same on both radios, so they won't hear each other any more:\n${apart.join(', ')}`, action: 'Save anyway', danger: true }))) return
     if (!remote && pair && Object.keys(edits.local.values).some((n) => (SYNCED as readonly string[]).includes(n))
-      && !(await confirm({ title: 'Save', text: "The remote radio isn't here. What you changed has to be the same on it, or the two won't hear each other.", action: 'Save' }))) return
+      && !(await confirm({ title: 'Save', text: "The remote radio isn't here. Change it to match.", action: 'Save' }))) return
     const r = await working('Saving the settings', (o) => link.call('sik.save', { way: way!, local: local.write, ...(remote && { remote: remote.write }) }, o))
     if (!r) return
     setPair(undefined)
@@ -91,7 +91,7 @@ export default function Sik() {
     edit(side, { values: Object.fromEntries([...read].filter(([n, v]) => n !== KEY && /^\d+$/.test(v)).map(([n, v]) => [n, Number(v)])), ...(key !== undefined && { key }) })
   }
   const reset = async () => {
-    if (!(await confirm({ title: 'Factory settings', text: 'Put both radios back to how they came? The settings they have are lost.', action: 'Reset', danger: true }))) return
+    if (!(await confirm({ title: 'Factory settings', text: 'Reset both radios to factory settings?', action: 'Reset', danger: true }))) return
     const r = await working('Factory settings', (o) => link.call('sik.reset', { way: way! }, o))
     if (!r) return
     setPair(undefined)
@@ -108,7 +108,7 @@ export default function Sik() {
       const { board } = await link.call('sik.identify', { way: way! }, o)
       return services.call('firmware.radio', path ? { path } : { board, beta: from === 'beta' }, o)
     })
-    if (!got || !(await confirm({ title: 'Firmware', text: `Write ${got.name} to the radio that is plugged in? Once it is being written, leave the radio plugged in until it is done.`, action: 'Write firmware', danger: true }))) return
+    if (!got || !(await confirm({ title: 'Firmware', text: `Write ${got.name} to the radio?`, action: 'Write firmware', danger: true }))) return
     const r = await working('Firmware', (o) => link.call('sik.program', { way: way!, name: got.name, data: got.data }, o).then(() => true), (p) => p.percent >= 0)
     setPair(undefined)
     if (r) await showMessage('Firmware', 'The firmware is written. Load the settings to see that the radio works.')

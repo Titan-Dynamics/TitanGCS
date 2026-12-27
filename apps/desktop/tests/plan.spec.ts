@@ -121,7 +121,7 @@ test('each plan has its own cards and its own undo, and a polygon becomes a fenc
   await click(-100, -80)
   await click(100, -80)
   await page.getByRole('radio', { name: /^Fence/ }).click()
-  await expect(page.getByText(/^Draw or load a polygon with the round polygon button/)).toBeVisible()
+  await expect(page.getByText(/^Draw a polygon, then pick Inclusion or Exclusion/)).toBeVisible()
   await page.getByRole('button', { name: 'OK' }).click()
   await expect(page.getByText('Nothing here yet. Click on the map to add to it.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled({ enabled: false })

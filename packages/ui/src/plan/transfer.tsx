@@ -111,7 +111,7 @@ export async function passes(problems: readonly PlanProblem[], type: MissionType
       await message('Write', 'Your home location is invalid')
       return false
     }
-    if (p.kind === 'absolute' && !await question({ title: 'Alt Mode', text: 'Absolute Alt is selected are you sure?', action: 'Yes', cancel: 'No' })) toRelative()
+    if (p.kind === 'absolute' && !await question({ title: 'Alt Mode', text: 'Absolute Alt is selected. Continue?', action: 'Yes', cancel: 'No' })) toRelative()
     if (type !== 0) continue
     if (p.kind === 'low') {
       await message('Write', `Low alt on WP#${p.number}\nPlease reduce the alt warning, or increase the altitude`)

@@ -50,7 +50,7 @@ export async function setMode(vehicle: VehicleKey, mode: string, asked = false):
     asked = true
   }
   try {
-    if (readField<boolean>('failsafe', vehicle) && !(await confirm({ title: 'Failsafe', text: 'You are in failsafe, are you sure?', action: `Set ${mode}`, danger: true }))) return
+    if (readField<boolean>('failsafe', vehicle) && !(await confirm({ title: 'Failsafe', text: 'In failsafe. Continue?', action: `Set ${mode}`, danger: true }))) return
     if (!asked && readSetting('ask_mode_change', false) && !(await confirm({ title: 'Change Mode', text: `Change the mode to ${mode}?`, action: `Set ${mode}` }))) return
     const result = await link.call('vehicle.setMode', { vehicle, mode })
     if (failed(result)) await showMessage(`The vehicle did not change to ${mode}`, result.text)

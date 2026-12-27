@@ -29,7 +29,7 @@ function follow(): void {
 export async function viewKml(): Promise<void> {
   try {
     if (!readSetting('WebServer_on', false)) {
-      if (!(await confirm({ title: 'View KML', text: 'Google Earth reads the plan from this app’s web server, which is off. Turn it on? Only programs on this computer can reach it.', action: 'Turn on' }))) return
+      if (!(await confirm({ title: 'View KML', text: 'Google Earth needs the web server. Turn it on?', action: 'Turn on' }))) return
       writeSetting('WebServer_lan', false)
       writeSetting('WebServer_on', true)
     }

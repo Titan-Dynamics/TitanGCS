@@ -58,7 +58,7 @@ export function Flight({ v }: For) {
   const arm = async () => {
     if (!v) return
     // the toolbar's button disarms at once; this one, among others, asks
-    if (!isTouch() && readField<boolean>('armed', v.key) && !(await confirm({ title: 'Disarm', text: 'Are you sure you want to Disarm', action: 'Disarm', danger: true }))) return
+    if (!isTouch() && readField<boolean>('armed', v.key) && !(await confirm({ title: 'Disarm', text: 'Disarm?', action: 'Disarm', danger: true }))) return
     await armOrDisarm(v.key)
   }
   return (
@@ -189,7 +189,7 @@ export function More({ v, mount }: For & { mount: boolean }) {
     if (text !== null) await report('Message', () => sendText(v.key, 5, text))
   }
   const reboot = async () => {
-    if (v && (await confirm({ title: 'Reboot', text: 'Are you sure you want to reboot the autopilot?', action: 'Reboot', danger: true })))
+    if (v && (await confirm({ title: 'Reboot', text: 'Reboot the autopilot?', action: 'Reboot', danger: true })))
       await report('Reboot', () => link.call('vehicle.reboot', { vehicle: v.key, bootloader: false }))
   }
   return (

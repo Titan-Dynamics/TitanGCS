@@ -7,7 +7,9 @@ import { project3 } from '../scene3d.ts'
 import { useMap, type LngLat } from '../MapView.tsx'
 import { IconButton } from '../../components/index.ts'
 import { PlaneFacts } from './PlaneFacts.tsx'
-import { factsFrom, useTraffic } from './traffic.ts'
+import { factsFrom, sprite, useTraffic } from './traffic.ts'
+import { ABOVE_GROUND, drawnHalf } from './sprites.ts'
+import { pixelsPerMeter } from '../camera.ts'
 import { token } from '../../theme/tokens.ts'
 
 const RAD = Math.PI / 180
@@ -75,9 +77,13 @@ export function AdsbLayer() {
     const at = (e: { point: { x: number; y: number } }) => {
       const now = Date.now()
       return useTraffic.getState().planes.filter((p) => p.obstacle === undefined).map((p) => {
-        const to = predict(p, now), q = project3(map, to)
-        return { id: p.id, away: q ? Math.hypot(q.x - e.point.x, q.y - e.point.y) : Infinity }
-      }).filter((p) => p.away < 22).sort((a, b) => a.away - b.away)[0]?.id
+        // where the map draws it, lifted off the ground as it is (ModelLayer), and on most of its picture: up close that is far
+        // wider than the 22 pixels from its middle that are enough from afar
+        const at = predict(p, now), ground = map.queryTerrainElevation([at.lng, at.lat]), to = { ...at, alt: Math.max(at.alt, (ground ?? at.alt) + ABOVE_GROUND) }
+        const q = project3(map, to), reach = Math.max(22, drawnHalf(sprite(p.category).scale, pixelsPerMeter(map, to)) * 0.7)
+        const away = q ? Math.hypot(q.x - e.point.x, q.y - e.point.y) : Infinity
+        return { id: p.id, away, near: away < reach }
+      }).filter((p) => p.near).sort((a, b) => a.away - b.away)[0]?.id
     }
     let mouse: { point: { x: number; y: number } } | undefined
     const look = () => { setTip(mouse && at(mouse)) }

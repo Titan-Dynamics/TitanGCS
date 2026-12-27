@@ -22,7 +22,7 @@ export async function sortFolder(): Promise<void> {
 /** how many of the logs left in place are named */
 const SHOWN = 10
 async function sort(title: string, where: string, folder?: string): Promise<void> {
-  if (!(await confirm({ title, text: `Every log in ${where} and the folders under it is moved to a folder there for its vehicle type and system ID. Empty logs are deleted.`, action: 'Sort' }))) return
+  if (!(await confirm({ title, text: `Sort the logs in ${where} by vehicle? Empty logs are deleted.`, action: 'Sort' }))) return
   try {
     const exclude = Object.values(useLinks.getState().links).flatMap((l) => l.tlog ?? [])
     const { moved, deleted, skipped } = await withProgress(title, (w) => services.call('logs.sort', { recursive: true, exclude, ...(folder ? { folder } : {}) }, w))

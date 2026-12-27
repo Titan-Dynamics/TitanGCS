@@ -63,7 +63,7 @@ export function useChanges(page?: TuningPage): Waiting {
     if (vehicle === undefined || writing > 0 || sent.size === 0) return []
     // all the questions before the first is sent: TP sends some and then asks
     for (const name of doubled(sent, params, isAmount)) {
-      if (await confirm({ title: 'Large Value', text: `${name} has more than doubled the last input. Are you sure?`, action: 'Yes', cancel: 'No' })) continue
+      if (await confirm({ title: 'Large Value', text: `${name} more than doubled. Continue?`, action: 'Yes', cancel: 'No' })) continue
       setChanges((c) => new Map([...c].filter(([n]) => n !== name)))
       return []
     }

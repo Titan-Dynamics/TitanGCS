@@ -13,3 +13,7 @@
 .swarm-person { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: var(--r-fld); background: var(--p2); flex-wrap: wrap; }
 @media (max-width: 900px) { .swarm-window { flex-direction: column; } .swarm-side { width: 100%; } }
 .swarm-orbit { display: flex; flex-direction: column; gap: 10px; padding: 18px 6px 12px; }
+/* the stack where nothing connected stacks: there, out of focus, with why over it */
+.stack-off { position: relative; }
+.stack-off > [inert] { filter: blur(4px); opacity: .6; user-select: none; }
+.stack-why { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }

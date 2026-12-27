@@ -10,6 +10,10 @@ const MAGIC_WITH_DEFAULTS = 0x671c
  * A header of magic, count and total (uint16 each), then for each parameter: type (low 4 bits) and flags (high 4, bit 0: a
  * default follows the value), length of the name it has in common with the one before (low 4) and of the rest less one
  * (high 4), the rest of the name, the value. Zeros between parameters are padding.
+ *
+ * More than the header counts is whole too: a vehicle that adds parameters after it began the file (ArduPlane 4.6 SITL: 1409 in
+ * the header, 1419 in the file, and 1419 by message) has them at its end. TP wants the two the same, and asks for every one by
+ * message instead.
  */
 export function unpackParams(data: Uint8Array): Param[] | undefined {
   if (data.length < 6) return undefined
@@ -53,7 +57,7 @@ export function unpackParams(data: Uint8Array): Param[] | undefined {
     if (e instanceof RangeError) return undefined
     throw e
   }
-  return out.length === count && count <= total ? out : undefined
+  return out.length >= count && count <= total ? out : undefined
 }
 
 const TYPES = [0, MAV_PARAM_TYPE.INT8, MAV_PARAM_TYPE.INT16, MAV_PARAM_TYPE.INT32, MAV_PARAM_TYPE.REAL32] as const

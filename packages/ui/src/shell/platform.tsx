@@ -61,7 +61,7 @@ export async function update(): Promise<void> {
       return await desktop.call('shell.showItem', { path: got.file })
     }
     if (armed()) return await showMessage('Update', 'A vehicle is armed. Install the update when it is disarmed.')
-    if (!(await confirm({ title: 'Install the update', text: 'Updating closes TitanGCS, installs the new version and starts it again. Links to vehicles are closed.', action: 'Install' }))) return
+    if (!(await confirm({ title: 'Install the update', text: 'TitanGCS restarts. Links to vehicles close.', action: 'Install' }))) return
     if (armed()) return await showMessage('Update', 'A vehicle is armed. Install the update when it is disarmed.')
     await desktop.call('update.install', {})
   } catch (e) {

@@ -74,7 +74,7 @@ test('search, groups, filters, favorites and editing in the table', async ({ sta
   await row('BATT_LOW_TIMER').getByRole('textbox').fill('121')
   await page.keyboard.press('Enter')
   const ask = page.getByRole('alertdialog', { name: 'Out of range' })
-  await expect(ask).toContainText('BATT_LOW_TIMER value is out of range. Do you want to continue?')
+  await expect(ask).toContainText('BATT_LOW_TIMER is out of range. Continue?')
   await ask.getByRole('button', { name: 'No' }).click()
   await expect(list.getByRole('grid')).toBeFocused()
   await expect(write).toBeDisabled()

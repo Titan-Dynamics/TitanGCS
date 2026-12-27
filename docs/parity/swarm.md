@@ -29,6 +29,13 @@ Titan Planner (TP): `Swarm/`, `Controls/SwarmControl.cs`. Ours: `packages/core/s
 
 ## Different
 
-- TP ticks only planes, as its ticks are for the Stacked Orbit. The commands work on any vehicle, so any can be ticked; the Stacked Orbit still takes only planes.
+- TP ticks only planes, as its ticks are for the Stacked Orbit. The commands work on any vehicle, so any can be ticked. The stack takes
+  planes (Stacked Orbit) or copters (Stacked Loiter, which hold the point in Guided), never both; for anything else it is shown blurred.
+- By the maintainer: TP's Takeoff is Guided and a takeoff, unarmed, and its Land is LAND, both a copter's. Here Takeoff arms: a plane in
+  TAKEOFF, a copter or quadplane in Guided with a takeoff. Land is LAND for a copter, QLAND for a quadplane, and AUTOLAND for a plane, or
+  RTL where it has none. A rover is told neither.
+- By the maintainer: Delay, seconds from one aircraft to the next for every command to several (none for Disarm). The buttons stay usable;
+  a newer command, or Cancel, ends a wait. Several planes taking off or landing with no Delay, or on RTL, are asked about first.
+- By the maintainer: Formation and Follow the Leader don't start with planes and copters together.
 - Follow the Leader's distance can be set, and starts at 10 m; TP has 2 m, fixed.
 - The gimbal's side of `Formation.cs` can't be reached from TP's screens, so it isn't here. `Swarm/FollowLeader` and `Swarm/SRB` have no way in either.

@@ -40,7 +40,7 @@ export default function FollowSwarm() {
   const phase = (to: 'idle' | 'RTH' | 'LandAlt') => link.call('swarm.change', { phase: to }).catch((e: unknown) => showError('Follow Swarm', e))
   const start = async () => {
     if (!ground || !air) return
-    if (flying(up).length && !(await confirm({ title: 'Follow Swarm', text: 'There appears to be a drone in the air at the moment. Are you sure you want to continue?', action: 'Continue', danger: true }))) return
+    if (flying(up).length && !(await confirm({ title: 'Follow Swarm', text: 'A drone is in the air. Continue?', action: 'Continue', danger: true }))) return
     if (!(await confirm({ title: 'Follow Swarm', text: `${up.map(nameWithId).join(', ')} will be put in Guided, armed, and take off by themselves.\nRTL_ALT (or RTL_ALT_M) is set to 0 and WPNAV_ACCEL (or WP_ACC) to 1 m/s/s on each; they are not put back.`, action: 'Start', danger: true }))) return
     void startSwarm({ kind: 'waypoint', ground: ground.key, air: air.key, others: others.map((v) => v.key), options })
   }
@@ -74,7 +74,7 @@ export default function FollowSwarm() {
         <div className="fx g8" style={{ flexWrap: 'wrap' }}>
           <Button size="small" disabled={running !== 'waypoint'} tip="Fly the rest of the path, and land" onClick={() => void phase('RTH')}>Return along the path</Button>
           <Button size="small" disabled={running !== 'waypoint'} tip="Begin again with taking off" onClick={() => void phase('idle')}>Reset Mode</Button>
-          <Button size="small" variant="danger-text" disabled={running !== 'waypoint'} onClick={() => void confirm({ title: 'RTL', text: 'Abandon the mission? They spread out in height where they are, and return to land.', action: 'RTL', danger: true }).then((yes) => (yes ? phase('LandAlt') : undefined))}>RTL (abandon mission)</Button>
+          <Button size="small" variant="danger-text" disabled={running !== 'waypoint'} onClick={() => void confirm({ title: 'RTL', text: 'Abandon the mission and land?', action: 'RTL', danger: true }).then((yes) => (yes ? phase('LandAlt') : undefined))}>RTL (abandon mission)</Button>
         </div>
         <Commands followers={up} all={up} height={5} land={false} />
         <div><Button size="small" disabled={!up.length} onClick={() => void navGuided()}>NAV guided</Button></div>

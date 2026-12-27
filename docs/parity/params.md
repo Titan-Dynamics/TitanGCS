@@ -23,6 +23,7 @@ Tests are in `packages/core/test/params/`. Those named after a TP test class are
 | `ConfigRawParams.cs` 1609 | Decimals come from a rounded logarithm: a step of 0.5 gets none | As many as the step has |
 | `ConfigRawParams.cs` 1257 | A search that isn't a valid expression throws | Searched for as it is written |
 | `ParameterMetaDataRepository.cs` 79, 111, `ParamChoices.cs` 31 | Choices are cut at commas inside their names | pdef choices keep them |
+| `ExtLibs/ArduPilot/parampck.cs` 125 | A `param.pck` with more parameters than its header counts, as a vehicle that adds some after it began the file sends (ArduPlane 4.6 SITL: 1409 and 1419), is refused, and every parameter is asked for by message | Read whole (`parampck.test.ts`) |
 
 ## Differences from TP
 

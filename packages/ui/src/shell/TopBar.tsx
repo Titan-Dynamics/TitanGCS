@@ -113,8 +113,8 @@ function VehicleState({ vehicle }: { vehicle: VehicleInfo }) {
 
 function ConnectionChip({ vehicle, open, onClick }: { vehicle: VehicleInfo | undefined; open: boolean; onClick(): void }) {
   const vehicles = useVehicleList()
-  // counted without the link's own components, which the Connection panel shows with their link
-  const aircraft = vehicles.filter((v) => !v.radio)
+  // its ID only beside others: autopilots on open links, without a gimbal, camera or CAN node of the same vehicle
+  const flying = useLinks((st) => vehicles.filter((v) => !v.radio && v.compid === 1 && !v.canNode && st.links[v.linkId]?.state === 'open').length)
   const lost = useLinks((s) => vehicle !== undefined && s.links[vehicle.linkId]?.state === 'closed')
   // what comes over the link, and not that it is open: an open link with nothing on it lights none
   const quality = useField('linkqualitygcs', 0, vehicle?.key)
@@ -123,7 +123,8 @@ function ConnectionChip({ vehicle, open, onClick }: { vehicle: VehicleInfo | und
       {/* none of it comes any more: as the HUD says LINK LOST, and as often */}
       <LinkBars quality={vehicle && !lost ? quality : 0} {...(vehicle && (lost || quality <= 0) && { flash: BLINK_MS })} />
       {vehicle ? <span className="bb">{vehicleName(vehicle)}</span> : <span className="t2">{vehicles.length ? 'Choose a vehicle' : 'Not connected'}</span>}
-      {vehicle && aircraft.length > 1 && aircraft.includes(vehicle) && <Tag>{aircraft.indexOf(vehicle) + 1} of {aircraft.length}</Tag>}
+      {/* its ID, as on its card, where there are several */}
+      {vehicle && flying > 1 && <Tag>{vehicle.sysid}</Tag>}
     </Chip>
   )
 }

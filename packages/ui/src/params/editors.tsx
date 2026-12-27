@@ -10,7 +10,7 @@ import { stepped } from '../components/number.ts'
 export async function change(table: ParamTable, name: string, text: string): Promise<SetResult> {
   const r = table.setText(name, text)
   if (r === 'read-only') await showMessage('ReadOnly', `${name} is marked as ReadOnly, and will not be changed`)
-  if (r === 'out of range' && (await confirm({ title: 'Out of range', text: `${name} value is out of range. Do you want to continue?`, action: 'Yes', cancel: 'No' }))) return table.setText(name, text, true)
+  if (r === 'out of range' && (await confirm({ title: 'Out of range', text: `${name} is out of range. Continue?`, action: 'Yes', cancel: 'No' }))) return table.setText(name, text, true)
   return r
 }
 export interface EditProps { table: ParamTable; row: ParamRow }

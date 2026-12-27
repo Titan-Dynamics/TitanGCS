@@ -60,7 +60,7 @@ export default function Ssh() {
     } catch (e) {
       if (now.stop.signal.aborted) return
       if (e instanceof Error && e.message.includes(KEY_CHANGED)) {
-        if (!(await confirm({ title: 'Another computer answers', text: `${KEY_CHANGED}. It was installed anew, or another computer has its address. The password was not sent.`, action: 'Trust the new one', danger: true }))) return
+        if (!(await confirm({ title: 'Another computer answers', text: `${KEY_CHANGED}. The password was not sent.`, action: 'Trust the new one', danger: true }))) return
         writeSetting(keyOf(at.host, at.port), null)
         return connect()
       }

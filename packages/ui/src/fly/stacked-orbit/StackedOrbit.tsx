@@ -4,8 +4,8 @@ import type { VehicleKey } from '@tgcs/core/api/link.ts'
 import { MIN_SEPARATION, planStackedOrbit, type OrbitPlan } from '@tgcs/core/mission/stacked-orbit.ts'
 import { Button, Checkbox, confirm, Labeled, NumberField, Segmented, showMessage } from '../../components/index.ts'
 import { fastRef, link, readField, services, useLinks, useSetting, useUnits, useVehicleList, vehicleName } from '../../stores/index.ts'
-import { canStack, confirmText, retryBlocked, sendStack, type Orbiter, type Plane } from './orbit.ts'
-import { useOrbit } from './state.ts'
+import { canStack, confirmText, retryBlocked, sendStack, stackKind, stackName, type Orbiter, type Plane } from './orbit.ts'
+import { useOrbit, useStackKind } from './state.ts'
 
 /** What was sent, and who has taken it. Forgotten when anything it was made from changes. */
 interface Sent { plan: OrbitPlan<Plane>; done: ReadonlySet<VehicleKey> }
@@ -36,8 +36,22 @@ const io: Orbiter = {
   wait: (ms) => new Promise((r) => setTimeout(r, ms)),
 }
 
-/** The planes to stack, their slots, and sending them there. TP Controls/SwarmControl.cs. */
+/**
+ * The aircraft to stack, their slots, and sending them there. TP Controls/SwarmControl.cs, for planes; copters the same, where
+ * a Guided point is held. Where none of them stacks it is there, out of focus, with why.
+ */
 export default function StackedOrbit() {
+  const kind = useStackKind()
+  if (kind !== 'none') return <Stack kind={kind} />
+  return (
+    <div className="stack-off">
+      <div inert aria-hidden><Stack kind={undefined} /></div>
+      <div className="stack-why s13 b">For planes and copters only, for now.</div>
+    </div>
+  )
+}
+
+function Stack({ kind }: { kind: 'plane' | 'copter' | undefined }) {
   const { center, ticked } = useOrbit()
   const units = useUnits()
   // meters, whatever is shown
@@ -84,7 +98,8 @@ export default function StackedOrbit() {
     const { amsl, home } = where(key)
     return frame === 0 ? amsl : frame === 10 ? amsl - groundAmsl : amsl - home
   }
-  const planes = list.filter((v) => ticked.has(v.key) && canStack(v)).map((v): Plane => {
+  // of one kind: the first ticked's
+  const planes = list.filter((v) => ticked.has(v.key) && canStack(v) && stackKind(v) === kind).map((v): Plane => {
     const { amsl, home } = where(v.key)
     return { key: v.key, name: String(v.sysid), sysid: v.sysid, amsl, homeAmsl: home }
   })
@@ -120,18 +135,18 @@ export default function StackedOrbit() {
   }
   const send = async () => {
     if (!center || fresh.errors.length) return
-    const yes = await confirm({ title: 'Stacked Orbit', text: confirmText(fresh, center, (p) => alt(nowIn(p.key)), alt), action: `Send ${fresh.slots.length} Aircraft` })
+    const yes = await confirm({ title: stackName(kind), text: confirmText(fresh, center, (p) => alt(nowIn(p.key)), alt, kind), action: `Send ${fresh.slots.length} Aircraft` })
     if (yes) await go({ plan: fresh, done: new Set() })
   }
   const retry = async () => {
     if (!sent) return
     const conflicts = retryBlocked(sent.plan, (key) => where(key).amsl, sent.done, alt)
     if (conflicts.length) {
-      await showMessage('Stacked Orbit', `Retry would send aircraft through levels the stack now holds:\n\n${conflicts.join('\n')}\n\nSend a new stack instead.`)
+      await showMessage(stackName(kind), `Retry would send aircraft through levels the stack now holds:\n\n${conflicts.join('\n')}\n\nSend a new stack instead.`)
       return
     }
     const n = sent.plan.slots.length - sent.done.size
-    if (await confirm({ title: 'Stacked Orbit', text: `Send the same slots to the ${n} aircraft not yet in the stack?`, action: 'Retry' })) await go(sent)
+    if (await confirm({ title: stackName(kind), text: `Send the same slots to the ${n} aircraft not yet in the stack?`, action: 'Retry' })) await go(sent)
   }
   const top = plan.slots.at(-1)
   const left = sent ? sent.plan.slots.length - sent.done.size : 0
@@ -156,14 +171,15 @@ export default function StackedOrbit() {
         <div className="hd cap" role="row"><span style={{ width: 130 }}>Aircraft</span><span style={{ width: 110 }}>Mode</span><span style={{ width: 66 }}>Now</span><span style={{ width: 66 }}>Slot</span><span style={{ width: 54 }}>Params</span><span className="grow">Status</span></div>
         {list.length === 0 && <div className="row t2">No aircraft is connected.</div>}
         {list.map((v) => {
-          const can = canStack(v)
+          const other = kind !== undefined && ticked.size > 0 && canStack(v) && stackKind(v) !== kind
+          const can = canStack(v) && !other
           const why = blocked(v.key)
           const gone = why === 'No link' || why === 'Disconnected' || links === undefined
           const slot = plan.slots.find((s) => s.aircraft.key === v.key)
           const state = status[v.key]
           return (
             <div className="row" role="row" key={v.key} style={gone ? { opacity: 0.5 } : undefined}>
-              <span style={{ width: 130 }}><Checkbox small checked={ticked.has(v.key) && can} disabled={!can || busy} tip={can ? vehicleName(v) : 'Only ArduPlane circles a point in Guided'} onChange={(on) => {
+              <span style={{ width: 130 }}><Checkbox small checked={ticked.has(v.key) && can} disabled={!can || busy} tip={can ? vehicleName(v) : other ? 'Planes and copters are stacked apart' : 'Planes and copters only'} onChange={(on) => {
                 useOrbit.setState({ ticked: new Set(on ? [...ticked, v.key] : [...ticked].filter((k) => k !== v.key)) })
                 forget()
               }}>{v.sysid} {vehicleName(v)}</Checkbox></span>
@@ -183,7 +199,7 @@ export default function StackedOrbit() {
         {center && plan.slots.length > 0 && ground?.at === at && Number.isNaN(groundAmsl) && frame !== 10 && <div className="yl">The ground at the center isn’t known (no elevation data), so the clearance above it isn’t checked.</div>}
       </div>
       <div className="fx g8">
-        <Button variant="primary" disabled={busy || !center || fresh.slots.length === 0 || fresh.errors.length > 0} onClick={() => void send()}>Send Stacked Orbit</Button>
+        <Button variant="primary" disabled={busy || !center || fresh.slots.length === 0 || fresh.errors.length > 0} onClick={() => void send()}>{kind === 'copter' ? 'Send Stacked Loiter' : 'Send Stacked Orbit'}</Button>
         {sent && left > 0 && !busy && <Button onClick={() => void retry()}>Retry</Button>}
         {busy && <Button onClick={() => { cancelled.current = true }}>Cancel</Button>}
       </div>

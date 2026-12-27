@@ -98,7 +98,7 @@ export default function LogIndex() {
     return next
   })
   const remove = async (list: readonly LogIndexEntry[]) => {
-    if (!(await confirm({ title: 'Delete logs', text: `Do you really want to delete ${countText(list.length, 'log')}? ${list.length === 1 ? 'Its picture and .rlog are' : 'Their pictures and .rlog files are'} deleted as well.`, action: 'Delete', danger: true }))) return
+    if (!(await confirm({ title: 'Delete logs', text: `Delete ${countText(list.length, 'log')}?`, action: 'Delete', danger: true }))) return
     const { failed } = await services.call('logs.delete', { paths: list.map((l) => l.path), ...(folder ? { folder } : {}) }).catch((e: unknown) => ({ failed: [e instanceof Error ? e.message : String(e)] }))
     const gone = new Set(list.map((l) => l.path).filter((p) => !failed.includes(p)))
     if (failed.length > 0) await showMessage('Delete logs', `Not everything could be deleted:\n${failed.slice(0, 10).map(fileName).join('\n')}${failed.length > 10 ? `\nand ${failed.length - 10} more` : ''}`)

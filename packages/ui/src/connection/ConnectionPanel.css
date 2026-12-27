@@ -5,6 +5,10 @@
 .conn-panel .vcard{gap:7px;padding:9px 10px 10px 12px}
 .conn-panel .lcard{gap:6px;padding:9px 10px 10px 12px}
 .conn-panel .lpart{height:32px;border-top:1px solid var(--sep);padding-top:5px}
+/* one to switch to: the whole of it */
+.conn-panel [data-pick]{cursor:pointer;transition:background-color var(--quick)}
+.conn-panel .vcard[data-pick]:hover{background:var(--glass-up)}
+.conn-panel .lpart[data-pick]:hover{background:var(--glass-on)}
 .conn-panel .addlink{width:100%;height:36px}
 .conn-panel .newlink form>.fld{flex:1 1 0}
 .conn-panel .newlink form>.host+.fld{flex:0 0 84px}

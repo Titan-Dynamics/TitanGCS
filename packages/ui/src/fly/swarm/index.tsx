@@ -5,8 +5,10 @@ import { Button, Checkbox, confirm, EmptyState, Select } from '../../components/
 import { link, selectVehicle, useField, useLinks, useSelectedKey, useUnits, useVehicleList, vehicleName } from '../../stores/index.ts'
 import { showWindow } from '../../windows/WindowHost.tsx'
 import StackedOrbit from '../stacked-orbit/StackedOrbit.tsx'
-import { useOrbit } from '../stacked-orbit/state.ts'
-import { arm, each, flying, inSwarm, mode, nameWithId, useSaid } from './commands.ts'
+import { useOrbit, useStackKind } from '../stacked-orbit/state.ts'
+import { stackName } from '../stacked-orbit/orbit.ts'
+import { arm, each, flying, inSwarm, mode, nameWithId, planes, useSaid, type Step } from './commands.ts'
+import { DelayField, Waiting } from './parts.tsx'
 
 /** The Swarm tab: every aircraft on every link, and commands to those ticked. TP Controls/SwarmControl.cs. */
 export default function Swarm() {
@@ -18,6 +20,7 @@ export default function Swarm() {
   const [modes, setModes] = useState<string[]>([])
   const [chosen, setChosen] = useState('')
   const [busy, setBusy] = useState(false)
+  const stack = useStackKind(), stackTitle = stackName(stack === 'none' ? undefined : stack)
   const kinds = [...new Set(picked.map((v) => v.firmware))].join()
   useEffect(() => {
     let gone = false
@@ -33,11 +36,14 @@ export default function Swarm() {
     return () => { gone = true }
     // picked is a new list each time
   }, [kinds])
-  const run = async (name: string, step: Parameters<typeof each>[2][number], ask?: string) => {
-    if (ask && !(await confirm({ title: name, text: ask, action: name, danger: true }))) return
+  const run = async (name: string, step: Step, ask?: string, danger = true) => {
+    if (ask && !(await confirm({ title: name, text: ask, action: name, danger }))) return
     setBusy(true)
-    await each(picked, name, [step]).finally(() => setBusy(false))
+    // the buttons are back once those that don't wait have it; Disarm doesn't wait
+    await each(picked, name, [step], { now: name === 'Disarm', started: () => setBusy(false) }).finally(() => setBusy(false))
   }
+  // planes on RTL all circle home at one height
+  const homing = planes(picked).length
   const names = picked.map(nameWithId).join(', ')
   const none = picked.length === 0 || busy
   if (!all.length) return <EmptyState icon="fly" title="No aircraft">Connect to the aircraft of the swarm, on one link or several.</EmptyState>
@@ -51,16 +57,18 @@ export default function Swarm() {
           </tr></thead>
           <tbody>{all.map((v) => <Row key={v.key} vehicle={v} ticked={ticked.has(v.key)} onTick={(on) => tick([v.key], on)} />)}</tbody>
         </table>
-        <section className="swarm-orbit" aria-label="Stacked Orbit"><h2 className="b s14">Stacked Orbit</h2><StackedOrbit /></section>
+        <section className="swarm-orbit" aria-label={stackTitle}><h2 className="b s14">{stack === 'copter' ? 'Stacked Loiter' : stackTitle}</h2><StackedOrbit /></section>
       </div>
       <div className="swarm-bar">
         <Select label="Mode" width={130} value={chosen} options={modes.map((value) => ({ value, label: value }))} onChange={setChosen} disabled={none} />
         <Button disabled={none || !chosen} onClick={() => void run(chosen, mode(chosen))}>Set Mode</Button>
-        <Button disabled={none} onClick={() => void run('Arm', arm(true), `Arm ${names}? The motors can turn.`)}>Arm</Button>
+        <Button disabled={none} onClick={() => void run('Arm', arm(true), `Arm ${names}?`)}>Arm</Button>
         <Button disabled={none} onClick={() => void run('Disarm', arm(false), `Disarm ${names}?${flying(picked).length ? ` ${flying(picked).length} of them fly.` : ''}`)}>Disarm</Button>
-        <Button disabled={none} onClick={() => void run('RTL', mode('RTL'))}>RTL</Button>
+        <Button disabled={none} onClick={() => void run('RTL', mode('RTL'), homing > 1 ? `${homing} planes will circle home at one height.` : undefined, false)}>RTL</Button>
         <Button variant="ghost" onClick={() => showWindow('formation')}>Formation…</Button>
         <span className="grow" />
+        <DelayField />
+        <Waiting />
         <span className="s12 t2" role="status">{picked.length === 0 ? 'Tick the aircraft to command' : `${picked.length} ticked`}</span>
       </div>
     </div>

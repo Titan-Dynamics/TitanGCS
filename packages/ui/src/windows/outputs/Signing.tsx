@@ -52,7 +52,7 @@ export default function Signing() {
     toast({ title: added === 1 ? '1 key imported' : `${added} keys imported` })
   })
   const setAside = () => run('aside', async () => {
-    if (!(await confirm({ title, text: 'Start again without keys? The file that can’t be read is kept under another name.', action: 'Start again', danger: true }))) return
+    if (!(await confirm({ title, text: 'Start again without keys? The old file is kept.', action: 'Start again', danger: true }))) return
     const { movedTo, ...rest } = await link.call('signing.setAside', {})
     setState(rest)
     toast({ title: `The old file is now ${movedTo}` })

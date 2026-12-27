@@ -5,7 +5,7 @@ import type { CraftState } from '@tgcs/core/swarm/craft.ts'
 import { freeOffset, offsetOf, type Offset } from '@tgcs/core/swarm/formation.ts'
 import { Button, Checkbox, EmptyState, Labeled, NumberField, showError } from '../../components/index.ts'
 import { link, readAboveHome, readField } from '../../stores/index.ts'
-import { nameWithId } from './commands.ts'
+import { mixed, nameWithId } from './commands.ts'
 import { Grid } from './Grid.tsx'
 import { Commands, Ended, Person, useSwarmList, VehicleSelect } from './parts.tsx'
 import { startSwarm, stopSwarm, useStopOnClose, useSwarmRun } from './run.ts'
@@ -31,6 +31,8 @@ export default function Formation() {
   const offsets: Record<string, Offset> = {}
   for (const v of list) if (v !== leader) offsets[v.key] = state.offsets[v.key] ?? freeOffset(Object.entries({ ...state.offsets, ...offsets }).filter(([k]) => k !== leader.key).map(([, o]) => o))
   const followers = list.filter((v) => v !== leader && !state.out.has(v.key))
+  // a plane can't keep beside a copter, nor a copter beside a plane
+  const apart = mixed([leader, ...followers])
   const place = (changed: Record<string, Offset>) => {
     useFormation.setState({ leader: leader.key, offsets: { ...state.offsets, ...offsets, ...changed } })
     if (running === 'formation') link.call('swarm.change', { offsets: Object.entries(changed).map(([vehicle, offset]) => ({ vehicle, offset })) }).catch((e: unknown) => showError('Formation', e))
@@ -74,9 +76,10 @@ export default function Formation() {
         </div>
         <Commands followers={followers} all={[leader, ...followers]} height={5} />
         <div className="fx g8">
-          {running === 'formation' ? <Button variant="danger" onClick={stopSwarm}>Stop</Button> : <Button variant="primary" disabled={running !== undefined || followers.length === 0} onClick={() => void start()}>Start</Button>}
+          {running === 'formation' ? <Button variant="danger" onClick={stopSwarm}>Stop</Button> : <Button variant="primary" disabled={running !== undefined || followers.length === 0 || apart} onClick={() => void start()}>Start</Button>}
           <Button disabled={running !== undefined} tip="Take the places they have now, of those within 200 m of the leader" onClick={updatePositions}>Update Pos</Button>
         </div>
+        {apart && !running && <span className="s12 yl">Planes and copters can’t mix</span>}
         <Ended />
       </div>
     </div>

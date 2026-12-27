@@ -57,6 +57,9 @@ describe('param.pck', () => {
     big.set(p, 7)
     expect(unpackParams(big.subarray(7, 7 + p.length))).toHaveLength(LIST.length)
   })
+  it('reads one with more than its header counts: the parameters added after the header was written', () => {
+    expect(unpackParams(pack(LIST, { count: 6, total: 6 }))!.map((p) => p.name)).toEqual(LIST.map((p) => p[0]))
+  })
   it('refuses what is not a whole file', () => {
     const good = pack(LIST)
     expect(unpackParams(new Uint8Array(5))).toBeUndefined()

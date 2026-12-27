@@ -142,7 +142,7 @@ export function connectLast(options: ConnectOptions = useConnectOptions.getState
 export async function leave(linkId: string): Promise<void> {
   const moving = Object.values(useVehicles.getState().vehicles).some((v) =>
     v.linkId === linkId && (readField('linkqualitygcs', v.key) ?? 0) > 0 && (readField('groundspeed', v.key) ?? 0) > 4)
-  if (moving && !(await confirm({ title: 'Disconnect', text: 'Your model is still moving are you sure you want to disconnect?', action: 'Disconnect', danger: true }))) return
+  if (moving && !(await confirm({ title: 'Disconnect', text: 'The vehicle is moving. Disconnect?', action: 'Disconnect', danger: true }))) return
   await disconnect(linkId)
 }
 /** Opens a link that was lost again, as it was. Undefined when it was not opened from here. */

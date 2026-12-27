@@ -117,7 +117,7 @@ test.describe('three vehicles', () => {
     await expect(page.getByText('3 ticked')).toBeVisible()
     await page.getByRole('button', { name: 'Arm', exact: true }).last().click()
     const ask = page.getByRole('alertdialog').or(page.getByRole('dialog')).last()
-    await expect(ask.getByText(/The motors can turn/)).toBeVisible()
+    await expect(ask.getByText(/^Arm /)).toBeVisible()
     await ask.getByRole('button', { name: 'Arm' }).click()
     await expect(page.locator('.swarm-list tbody td:last-child', { hasText: /^Arm($|: )/ })).toHaveCount(3)
     // the Stacked Orbit is in the tab too, with the same ticks, for planes only
@@ -131,15 +131,20 @@ test.describe('three vehicles', () => {
     const tools = await openTools(page)
     await tools.getByRole('button', { name: 'Open: Formation' }).click()
     const w = page.getByRole('dialog', { name: 'Formation' })
-    const right = w.getByRole('spinbutton', { name: / Right$/ }).or(w.getByRole('textbox', { name: / Right$/ })).first()
-    await expect(right).toHaveValue(/^10/)
+    // two planes and a copter: no start until they are one kind
+    await expect(w.getByText('Planes and copters can’t mix')).toBeVisible()
+    await expect(w.getByRole('button', { name: 'Start' })).toBeDisabled()
+    await w.getByRole('checkbox', { name: /2 takes part$/ }).click()
+    const right = w.getByRole('spinbutton', { name: / 3 Right$/ }).or(w.getByRole('textbox', { name: / 3 Right$/ })).first()
+    // the second follower's place, beside the first's at 10 m
+    await expect(right).toHaveValue(/^20/)
     const point = w.locator('[data-point]').nth(1)
     const box = (await point.boundingBox())!
     await page.mouse.move(box.x + box.width / 2, box.y + 15)
     await page.mouse.down()
     await page.mouse.move(box.x + box.width / 2 + 60, box.y + 80, { steps: 5 })
     await page.mouse.up()
-    await expect(right).not.toHaveValue(/^10(\.0)?$/)
+    await expect(right).not.toHaveValue(/^20(\.0)?$/)
     await w.getByRole('button', { name: 'Start' }).click()
     await expect(w.getByText('Following the leader')).toBeVisible()
     await shot(page, 'formation')

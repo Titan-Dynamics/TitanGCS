@@ -88,7 +88,7 @@ const paramEntry = (p: Param, meta: ParamMeta | undefined): Entry => ({
 })
 /** Arming asks by itself; the toolbar's Disarm does not, but a word typed is easier to get wrong than a button. */
 async function askArm(vehicle: VehicleInfo, armed: boolean): Promise<void> {
-  if (armed && !(await confirm({ title: 'Disarm', text: 'Disarm the vehicle? Its motors stop.', action: 'Disarm', danger: true }))) return
+  if (armed && !(await confirm({ title: 'Disarm', text: 'Disarm?', action: 'Disarm', danger: true }))) return
   await armOrDisarm(vehicle.key)
 }
 const none: readonly { name: string }[] = []

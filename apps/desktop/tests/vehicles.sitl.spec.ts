@@ -16,10 +16,10 @@ test('two vehicles on two links: each command goes to the one chosen, and a lost
     await shot(page, 'sitl-two-vehicles')
 
     // the plane is chosen, and only the plane changes
-    await panel.getByRole('region', { name: 'Fixed wing' }).getByRole('button', { name: 'Switch To' }).click()
+    await panel.getByRole('button', { name: 'Fixed wing', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Connection: Fixed wing' })).toBeVisible()
     await chooseMode(page, 'FBWA')
-    await panel.getByRole('region', { name: 'Quadrotor' }).getByRole('button', { name: 'Switch To' }).click()
+    await panel.getByRole('button', { name: 'Quadrotor', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Connection: Quadrotor' })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Flight mode: (?!FBWA)/ })).toBeVisible()
     await chooseMode(page, 'Loiter')

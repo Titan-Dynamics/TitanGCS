@@ -1,6 +1,6 @@
 import { showWindow } from '../windows/WindowHost.tsx'
 import './ConnectionPanel.css'
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import type { LinkInfo, SerialPortInfo, TransportSpec, VehicleInfo } from '@tgcs/core/api/link.ts'
 import { Button, IconButton, LinkButton } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
@@ -149,6 +149,15 @@ function useSerialPorts(): { ports: SerialPortInfo[]; error: string | undefined 
   return { ...found, ports: found.ports.toSorted((a, b) => Number(isFlightController(b)) - Number(isFlightController(a))) }
 }
 
+/** One that isn't the active one is chosen by a press on it, or Enter. By the maintainer: TP has a Switch To button */
+const pick = (active: boolean, onSwitch: () => void) => (active ? {} : {
+  role: 'button', tabIndex: 0, 'data-pick': '', onClick: onSwitch,
+  onKeyDown: (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
+    onSwitch()
+  },
+})
 function VehicleCard({ vehicle, active, onSwitch }: { vehicle: VehicleInfo; active: boolean; onSwitch(): void }) {
   const armed = useField('armed', false, vehicle.key)
   const mode = useField('mode', '', vehicle.key)
@@ -157,14 +166,14 @@ function VehicleCard({ vehicle, active, onSwitch }: { vehicle: VehicleInfo; acti
   const on = useLinks((s) => s.links[vehicle.linkId]?.label)
   const lost = useLinks((s) => s.links[vehicle.linkId]?.state === 'closed')
   return (
-    <Card data-flip={vehicle.key} active={active} className="vcard" aria-label={vehicleName(vehicle)}>
+    <Card data-flip={vehicle.key} active={active} className="vcard" aria-label={vehicleName(vehicle)} {...pick(active, onSwitch)}>
       <div className="fx g8" style={{ height: 26 }}>
         <Icon name={isPlane(vehicle) ? 'fly' : 'cube'} />
         <span className="bb s14 el">{vehicleName(vehicle)}</span>
         <Tag style={{ height: 18, padding: '0 6px' }}>{vehicle.sysid}</Tag>
         <span className="grow" />
         {lost && <Tag tone="bad">Link lost</Tag>}
-        {active ? <Tag tone="accent">Active</Tag> : <Button size="small" onClick={onSwitch}>Switch To</Button>}
+        {active && <Tag tone="accent">Active</Tag>}
       </div>
       {mode !== '' && (
         <div className="fx g8">
@@ -185,11 +194,11 @@ const kinds: Record<string, string> = { serial: 'Serial', tcp: 'TCP', udp: 'UDP,
 /** A component of the link itself, as a TitanLRS TX or receiver: chosen as a vehicle is, for its parameters. */
 function LinkPart({ part, active, onSwitch }: { part: VehicleInfo; active: boolean; onSwitch(): void }) {
   return (
-    <div className="fx g8 lpart" aria-label={vehicleName(part)}>
+    <div className="fx g8 lpart" aria-label={vehicleName(part)} {...pick(active, onSwitch)}>
       <Icon name="radio" />
       <span className="b el">{vehicleName(part)}</span>
       <span className="s12 t2 el grow">{part.versionString}</span>
-      {active ? <Tag tone="accent">Active</Tag> : <Button size="small" onClick={onSwitch}>Switch To</Button>}
+      {active && <Tag tone="accent">Active</Tag>}
     </div>
   )
 }

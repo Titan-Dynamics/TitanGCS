@@ -19,7 +19,7 @@ export function useConnectKeys(): void {
   useShortcut('Ctrl+R', 'Reboot the autopilot', () => void reboot(vehicle))
 }
 async function reboot(vehicle: VehicleInfo | undefined): Promise<void> {
-  if (!vehicle || !(await confirm({ title: 'Reboot', text: 'Are you sure you want to reboot the autopilot?', action: 'Reboot', danger: true }))) return
+  if (!vehicle || !(await confirm({ title: 'Reboot', text: 'Reboot the autopilot?', action: 'Reboot', danger: true }))) return
   try {
     const r = await link.call('vehicle.reboot', { vehicle: vehicle.key, bootloader: false })
     if (r.outcome === 'rejected' || r.outcome === 'timeout') await showMessage('Reboot', `The vehicle did not reboot: ${r.text}`)

@@ -2,7 +2,7 @@ import './swarm.css'
 import { useState } from 'react'
 import { Button, Checkbox, EmptyState, Labeled, NumberField, showError } from '../../components/index.ts'
 import { link, useSetting } from '../../stores/index.ts'
-import { nameWithId } from './commands.ts'
+import { mixed, nameWithId } from './commands.ts'
 import { Commands, Ended, Person, useSwarmList, VehicleSelect } from './parts.tsx'
 import { startSwarm, stopSwarm, useStopOnClose, useSwarmRun } from './run.ts'
 
@@ -17,6 +17,7 @@ export default function FollowLeader() {
   const leader = list.find((v) => v.key === chosen) ?? list[0]
   if (!leader || list.length < 2) return <EmptyState icon="fly" title="Follow the Leader">Connect to two vehicles or more, on one link or several.</EmptyState>
   const followers = list.filter((v) => v !== leader && !out.has(v.key))
+  const apart = mixed([leader, ...followers])
   return (
     <div className="swarm-side" style={{ width: '100%' }}>
       <div className="fx g12">
@@ -34,7 +35,8 @@ export default function FollowLeader() {
       </div>
       <Commands followers={followers} all={[leader, ...followers]} height={5} />
       <p className="s12 t2">Start puts followers in Guided</p>
-      <div className="fx g8">{running === 'path' ? <Button variant="danger" onClick={stopSwarm}>Stop</Button> : <Button variant="primary" disabled={running !== undefined || followers.length === 0} onClick={() => void startSwarm({ kind: 'path', leader: leader.key, followers: followers.map((v) => v.key), gap })}>Start</Button>}</div>
+      <div className="fx g8">{running === 'path' ? <Button variant="danger" onClick={stopSwarm}>Stop</Button> : <Button variant="primary" disabled={running !== undefined || followers.length === 0 || apart} onClick={() => void startSwarm({ kind: 'path', leader: leader.key, followers: followers.map((v) => v.key), gap })}>Start</Button>}</div>
+      {apart && !running && <span className="s12 yl">Planes and copters can’t mix</span>}
       <Ended />
     </div>
   )

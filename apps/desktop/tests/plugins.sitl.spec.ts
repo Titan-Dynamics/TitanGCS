@@ -66,7 +66,7 @@ test('Mass > GUIDED: asked first, then each vehicle is told and answers; nothing
     expect(said).toMatch(/2\/1: .+/)
     await page.getByRole('button', { name: /^Connection: / }).click()
     for (const name of ['Fixed wing', 'Quadrotor']) {
-      await panel.getByRole('region', { name }).getByRole('button', { name: 'Switch To' }).click()
+      await panel.getByRole('button', { name, exact: true }).click()
       await expect(page.getByRole('button', { name: `Connection: ${name}` })).toBeVisible()
       await expect(page.getByRole('button', { name: /^Flight mode: Guided/i })).toBeVisible({ timeout: 15_000 })
     }

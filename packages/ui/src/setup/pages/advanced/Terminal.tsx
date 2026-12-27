@@ -36,7 +36,7 @@ function PortTerminal() {
   }
   const write = (t: string) => void link.call('terminal.write', { text: t }).catch((e: unknown) => showError('Terminal', e))
   const reboot = async () => {
-    if (await confirm({ title: 'Reboot', text: 'Send "reboot" to what is connected here? Never do it in flight.', action: 'Reboot', danger: true })) write('reboot\r')
+    if (await confirm({ title: 'Reboot', text: 'Send "reboot"?', action: 'Reboot', danger: true })) write('reboot\r')
   }
   return (
     <>

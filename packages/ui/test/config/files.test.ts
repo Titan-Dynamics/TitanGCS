@@ -30,7 +30,7 @@ describe('MAVFtp files', () => {
     expect(summary(all, new Set())).toBe('1 folder, 2 files, 1.5 kB')
     expect(summary(all, new Set(['a', 'c']))).toBe('1 folder, 1 file picked, 500 B')
     expect(summary([], new Set())).toBe('0 files')
-    expect(deleteQuestion([all[1]!])).toBe("Delete b from the vehicle? This can't be undone.")
+    expect(deleteQuestion([all[1]!])).toBe('Delete b from the vehicle?')
     expect(deleteQuestion([all[0]!])).toContain('the folder a and everything in it')
     expect(deleteQuestion(all)).toContain('these 3 files and folders, with everything in the folders,')
   })

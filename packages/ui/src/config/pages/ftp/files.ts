@@ -55,7 +55,7 @@ export function deleteQuestion(items: readonly Entry[]): string {
   const folders = items.some((e) => e.isDirectory)
   const what = items.length > 1 ? `these ${items.length}${folders ? ' files and folders, with everything in the folders,' : ' files'}`
     : folders ? `the folder ${items[0]!.name} and everything in it` : items[0]!.name
-  return `Delete ${what} from the vehicle? This can't be undone.`
+  return `Delete ${what} from the vehicle?`
 }
 /** Why a name can't be one on the vehicle. */
 export const badName = (name: string): string | undefined =>

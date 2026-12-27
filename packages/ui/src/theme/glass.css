@@ -6,3 +6,6 @@
 /* dark in both themes, as what is written on them is white */
 :is(.nerds,.autoland-tag,.fly-wind,.gsay){backdrop-filter:var(--frost-dark)}
 :is(.map>.over,.m3d .tools) .seg{background:var(--glass);box-shadow:var(--line-glass)}
+/* a plain button on the Connection panel is its glass too, and not a color of its own */
+.conn-panel .btn:not(.pri,.acc,.dn,.go,.gh,[data-variant="danger-text"]){background:var(--glass-up);box-shadow:var(--line-glass)}
+.conn-panel .btn:not(.pri,.acc,.dn,.go,.gh,[data-variant="danger-text"]):hover:not(:disabled){background:var(--glass-top);filter:none}

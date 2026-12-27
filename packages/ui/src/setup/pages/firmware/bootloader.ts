@@ -10,7 +10,7 @@ const MAGIC = 290876
 
 async function sure(board: string): Promise<boolean> {
   return await confirm({ title: 'Bootloader Upgrade', text: `Upgrade the bootloader of ${board}? If it goes wrong the board can be left unusable.`, action: 'Upgrade', danger: true })
-    && await confirm({ title: 'Bootloader Upgrade', text: 'Last chance. It takes up to 5 minutes: leave the board powered and connected until it says it is done.', action: 'Upgrade the bootloader', danger: true })
+    && await confirm({ title: 'Bootloader Upgrade', text: 'Last chance. It takes up to 5 minutes.', action: 'Upgrade the bootloader', danger: true })
 }
 async function flash(vehicle: string): Promise<string> {
   const r = await link.call('vehicle.command', { vehicle, command: MAV_CMD.FLASH_BOOTLOADER, params: [0, 0, 0, 0, MAGIC], requireAck: true })

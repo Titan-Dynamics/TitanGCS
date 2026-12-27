@@ -3,6 +3,12 @@ import { outlines } from './outline.ts'
 /** The aircraft's pictures by category, in a color. TP GMapMarkerADSBPlane. */
 /** a picture's side, in the 2D map's pixels */
 export const SIZE = 72
+/** half an aircraft's picture is no smaller than this in the air, in meters */
+export const SHEET_REAL = 30
+/** Half an aircraft's picture as the map draws it, in pixels: its picture's on the 2D map from afar, its own size up close. */
+export const drawnHalf = (scale: number, pixelsPerMeter: number): number => Math.max(SHEET_REAL * scale * 2 * pixelsPerMeter, (SIZE * scale) / 2)
+/** The picture's lowest height above the ground: it is not drawn into it. */
+export const ABOVE_GROUND = 10
 const files = import.meta.glob<string>('./sprites/*.png', { eager: true, query: '?url', import: 'default' })
 const pictures = new Map<string, HTMLImageElement>()
 const colored = new Map<string, HTMLCanvasElement>()

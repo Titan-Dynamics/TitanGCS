@@ -107,7 +107,7 @@ export async function compareWithTable(t: OpenTable): Promise<void> {
     else if (r === 'out of range') outside.push(d)
   }
   if (readOnly.length > 0) await showMessage('ReadOnly', `${readOnly.join(', ')} ${readOnly.length === 1 ? 'is' : 'are'} marked as ReadOnly, and will not be changed`)
-  const text = outside.length === 1 ? `${outside[0]!.name} value is out of range. Do you want to continue?` : `${outside.map((d) => d.name).join(', ')} values are out of range. Do you want to continue?`
+  const text = outside.length === 1 ? `${outside[0]!.name} is out of range. Continue?` : `${outside.map((d) => d.name).join(', ')} are out of range. Continue?`
   if (outside.length > 0 && (await confirm({ title: 'Out of range', text, action: 'Yes', cancel: 'No' }))) for (const d of outside) t.table.set(d.name, d.newValue, true)
 }
 /** For a page without a table of its own (Initial Params, defaults): the ones left ticked are written at once. False when nothing was. */
@@ -248,7 +248,7 @@ async function reboot(vehicle: VehicleInfo): Promise<boolean> {
 }
 export async function askReboot(vehicle: VehicleInfo | undefined): Promise<void> {
   if (!online(vehicle)) return
-  const text = `Are you sure you want to reboot the autopilot?${isArmed(vehicle) ? '\nThe vehicle is armed.' : ''}`
+  const text = `Reboot the autopilot?${isArmed(vehicle) ? '\nThe vehicle is armed.' : ''}`
   if (await confirm({ title: 'Reboot', text, action: 'Reboot', danger: isArmed(vehicle) })) {
     if (await reboot(vehicle)) toast({ title: 'The autopilot is rebooting' })
   }
@@ -261,7 +261,7 @@ export async function resetToDefault(vehicle: VehicleInfo | undefined, params: R
   if (isArmed(vehicle)) return showMessage('Reset params', 'Disarm the vehicle first.')
   const name = ['FORMAT_VERSION', 'SYSID_SW_MREV'].find((n) => params.has(n))
   if (name === undefined) return showMessage('Reset params', 'This vehicle has neither FORMAT_VERSION nor SYSID_SW_MREV, so it can\'t be reset this way.')
-  if (!(await confirm({ title: 'Reset params', text: 'This will reset all params to their default value\nAre you sure?', action: 'Reset', danger: true }))) return
+  if (!(await confirm({ title: 'Reset params', text: 'Reset every parameter to its default?', action: 'Reset', danger: true }))) return
   if (isArmed(vehicle)) return showMessage('Reset params', 'Disarm the vehicle first.')
   const w = nothingYet(vehicle)
   await send(vehicle.key, [[name, 0]], w, new AbortController().signal, () => undefined)

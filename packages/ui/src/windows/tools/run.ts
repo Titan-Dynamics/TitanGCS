@@ -41,9 +41,9 @@ export async function toggleSafetySwitch(): Promise<void> {
   const v = selected()
   const sensors = readField<SensorValues>('sensors_enabled', v.key)
   if (!sensors?.seen) throw new Error('The vehicle has not said yet whether its safety switch is on.')
-  if (!(await confirm({ title: 'Toggle Safety Switch', text: 'Toggle the safety switch? With it off, the motors can turn once armed.', action: sensors.motor_control ? 'Turn it on' : 'Turn it off', danger: true }))) return
+  if (!(await confirm({ title: 'Toggle Safety Switch', text: 'Toggle the safety switch?', action: sensors.motor_control ? 'Turn it on' : 'Turn it off', danger: true }))) return
   const r = await command(v, MAV_CMD.DO_SET_MODE, [MAV_MODE_FLAG.SAFETY_ARMED, sensors.motor_control ? 1 : 0])
-  await showMessage('Toggle Safety Switch', answerText(r, sensors.motor_control ? 'The safety switch is on: the motors are held.' : 'The safety switch is off: the motors can turn once armed.'))
+  await showMessage('Toggle Safety Switch', answerText(r, sensors.motor_control ? 'Safety switch on.' : 'Safety switch off.'))
 }
 export async function setQnh(): Promise<void> {
   const v = selected()
@@ -60,7 +60,7 @@ export async function setQnh(): Promise<void> {
 async function forceCalibration(title: string, what: string, params: number[]): Promise<void> {
   const v = selected()
   // ArduPilot GCS_Common.cpp: 76 in the sensor's parameter marks what it has as its calibration, for a board whose parameters were put back
-  if (!(await confirm({ title, text: `Count the ${what} as calibrated with the parameters it has now? This is for a board whose parameters were restored.`, action: 'Mark' }))) return
+  if (!(await confirm({ title, text: `Mark the ${what} as calibrated?`, action: 'Mark' }))) return
   await showMessage(title, answerText(await command(v, MAV_CMD.PREFLIGHT_CALIBRATION, params), `The ${what} counts as calibrated. Reboot the autopilot for its checks to see it.`))
 }
 export const forceAccel = (): Promise<void> => forceCalibration('Force Accel Calibration', 'accelerometer', [0, 0, 0, 0, 76, 0, 0])
@@ -72,7 +72,7 @@ export async function restoreParameters(): Promise<void> {
   if (!file) return
   const values = readParamFile(file.text)
   if (!values.size) throw new Error(`There are no parameters in ${file.name}.`)
-  if (!(await confirm({ title: 'Restore Parameters', text: `Write the ${values.size} parameters of ${file.name} to the vehicle? This can take some minutes.`, action: 'Write Params', danger: true }))) return
+  if (!(await confirm({ title: 'Restore Parameters', text: `Write the ${values.size} parameters of ${file.name}?`, action: 'Write Params', danger: true }))) return
   const known = new Map((await link.call('params.list', { vehicle: v.key })).map((p) => [p.name, p.value]))
   const result = await withProgress('Restore Parameters', (signal, progress) => restoreParams(values, {
     value: (name) => known.get(name),
@@ -195,7 +195,7 @@ export async function armAndTakeoff(): Promise<void> {
 }
 export async function lockUpAutopilot(): Promise<void> {
   const v = selected()
-  const ask = () => confirm({ title: 'Lock Up Autopilot', text: 'Hang the autopilot? A vehicle in flight crashes.', action: 'Hang', danger: true })
+  const ask = () => confirm({ title: 'Lock Up Autopilot', text: 'Hang the autopilot?', action: 'Hang', danger: true })
   if (!(await ask()) || !(await ask())) return
   await command(v, MAV_CMD.PREFLIGHT_REBOOT_SHUTDOWN, [42, 24, 71, 93, 0, 0, 0], false)
   await showMessage('Lock Up Autopilot', 'Sent. A vehicle that took it stops answering.')

@@ -35,11 +35,11 @@ function Module({ vehicle }: { vehicle: VehicleKey | undefined }) {
   const set = (c: Partial<EspSettings>) => setS({ ...s, ...c })
   const wrong = espError(s)
   const save = async () => {
-    if (!(await confirm({ title: 'ESP8266 Setup', text: `Save these settings and restart the module? It is gone for a moment, and is then ${s.join ? 'on' : 'its own network'} "${s.ssid}".`, action: 'Save' }))) return
+    if (!(await confirm({ title: 'ESP8266 Setup', text: 'Save and restart the module?', action: 'Save' }))) return
     if (await working('ESP8266 Setup', (o) => link.call('esp8266.write', { vehicle: vehicle!, settings: s }, o).then(() => true))) await showMessage('ESP8266 Setup', 'The module has its settings, and restarts.')
   }
   const reset = async () => {
-    if (!(await confirm({ title: 'ESP8266 Setup', text: 'Put the module back to how it came? Its settings are lost.', action: 'Reset', danger: true }))) return
+    if (!(await confirm({ title: 'ESP8266 Setup', text: 'Reset the module to factory settings?', action: 'Reset', danger: true }))) return
     if (await working('ESP8266 Setup', () => link.call('esp8266.reset', { vehicle: vehicle! }).then(() => true))) look()
   }
   const address = (name: string, key: 'ip' | 'subnet' | 'gateway') => <Setting name={name}><Field small width={170} aria-label={name} value={s[key]} onChange={(v) => set({ [key]: v })} /></Setting>

@@ -43,5 +43,5 @@ export async function exportPois(): Promise<void> {
 export async function clearPois(): Promise<void> {
   const n = read().length
   if (!n) return void showMessage('Clear All POIs', 'There are none.')
-  if (await confirm({ title: 'Clear All POIs', text: `${n === 1 ? 'Delete the POI?' : `Delete all ${n} POIs?`} This can't be undone.\n\nExport them first to keep them.`, action: 'Delete', danger: true })) save([])
+  if (await confirm({ title: 'Clear All POIs', text: n === 1 ? 'Delete the POI?' : `Delete all ${n} POIs?`, action: 'Delete', danger: true })) save([])
 }

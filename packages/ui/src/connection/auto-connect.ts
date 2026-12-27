@@ -68,7 +68,7 @@ async function offer(s: NetworkService): Promise<void> {
   const open = Object.values(useLinks.getState().links).some((l) => l.state === 'open' && l.label === networkLabel(s))
   if (asked.has(s.id) || open) return
   asked.add(s.id)
-  if (await confirm({ title: 'Mavlink', text: `A Mavlink stream has been detected, ${s.name} (${s.host}). Would you like to connect to it?`, action: 'Connect', cancel: 'No' })) connectToService(s)
+  if (await confirm({ title: 'Mavlink', text: `MAVLink found: ${s.name} (${s.host}). Connect?`, action: 'Connect', cancel: 'No' })) connectToService(s)
 }
 export const networkLabel = (s: NetworkService): string => `UDPCl ${s.host}:${s.port}`
 export const connectToService = (s: NetworkService): void => void connect({ kind: 'udpcl', host: s.host, port: s.port }, networkLabel(s), useConnectOptions.getState())

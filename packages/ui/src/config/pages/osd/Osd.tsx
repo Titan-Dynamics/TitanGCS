@@ -238,7 +238,7 @@ function Osd({ vehicle }: { vehicle: string }) {
 
   const refresh = async (ask = true) => {
     if (ask && w.changes.size > 0 && !(await confirm({ title: 'Refresh', text: 'This will reset your changes. Continue?', action: 'Refresh' }))) return
-    if (ask && armed && !(await confirm({ title: 'Refresh Params', text: 'The vehicle is armed. Reading all its parameters takes the link for a while. Continue?', action: 'Refresh', danger: true }))) return
+    if (ask && armed && !(await confirm({ title: 'Refresh Params', text: 'The vehicle is armed. Continue?', action: 'Refresh', danger: true }))) return
     const abort = new AbortController()
     setAt({ percent: -1, text: 'Getting the parameters', abort })
     try {

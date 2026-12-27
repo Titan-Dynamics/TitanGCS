@@ -30,7 +30,7 @@ export default function SshLogs() {
       return await withProgress(title, (w) => run({ ...place, ...(known ? { hostKey: known } : {}) }, w))
     } catch (e) {
       if (e instanceof Error && e.message.includes(KEY_CHANGED)) {
-        if (!(await confirm({ title: 'Another computer answers', text: `${KEY_CHANGED}. It was installed anew, or another computer has its address. The password was not sent.`, action: 'Trust the new one', danger: true }))) return undefined
+        if (!(await confirm({ title: 'Another computer answers', text: `${KEY_CHANGED}. The password was not sent.`, action: 'Trust the new one', danger: true }))) return undefined
         writeSetting(keyOf(place.host, port), null)
         return ask(title, run)
       }
@@ -53,7 +53,7 @@ export default function SshLogs() {
   /** TP's Clear Logs: those in the list, not what came since. */
   const erase = async () => {
     const names = logs!.map((l) => l.name)
-    if (!(await confirm({ title: 'Clear Logs', text: `Erase ${countText(names.length, 'log')} on ${host.trim()}? This can't be undone.`, action: 'Clear Logs', danger: true }))) return
+    if (!(await confirm({ title: 'Clear Logs', text: `Erase ${countText(names.length, 'log')} on ${host.trim()}?`, action: 'Clear Logs', danger: true }))) return
     if (await ask('Clear Logs', (p, w) => services.call('sshLogs.erase', { ...p, names }, w).then(() => true))) toast({ tone: 'success', title: 'The logs are erased' })
     await list()
   }

@@ -132,7 +132,7 @@ export function remove(s: Sequence): void {
 export async function convert(s: Sequence): Promise<void> {
   const yes = await confirm({
     title: 'Convert to waypoints', action: 'Convert to Waypoints',
-    text: 'Convert this autoland sequence to plain waypoints?\n\nThe waypoints stay as they are and can then be edited one by one, but the sequence can no longer be edited as an autoland. This can’t be undone.',
+    text: 'Convert the autoland to plain waypoints?',
   })
   if (!yes) return
   const mark = autolandFingerprint(plan().editor.items(), s.start)

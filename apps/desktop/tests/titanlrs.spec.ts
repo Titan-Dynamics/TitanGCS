@@ -64,12 +64,12 @@ test('a TitanLRS TX and RX are shown with their link, and chosen from it for the
     await shot(page, 'titanlrs-connection')
 
     // chosen from the link, for its parameters, as TP's vehicles are
-    await card.getByLabel('TitanLRS TX').getByRole('button', { name: 'Switch To' }).click()
+    await card.getByRole('button', { name: 'TitanLRS TX', exact: true }).click()
     await expect(card.getByLabel('TitanLRS TX')).toContainText('Active')
     await page.getByRole('button', { name: 'Close', exact: true }).first().click()
     // FLY's Params: CONFIG's Parameters shows once a component's parameters have come, as in TP
     await page.getByRole('tab', { name: 'Params', exact: true }).click()
-    // read on Switch To, with no Refresh
+    // read once chosen, with no Refresh
     const list = page.locator('.param-list.embedded')
     const grid = list.getByRole('grid', { name: 'Parameters' })
     await expect(grid.getByText('TX_POWER')).toBeVisible({ timeout: 15_000 })

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { planStackedOrbit } from '@tgcs/core/mission/stacked-orbit.ts'
-import { confirmText, orbitRadius, retryBlocked, sendStack, type Orbiter, type Plane } from '../src/fly/stacked-orbit/orbit.ts'
+import type { VehicleInfo } from '@tgcs/core/api/link.ts'
+import { confirmText, orbitRadius, retryBlocked, sendStack, stackKindOf, stackName, type Orbiter, type Plane } from '../src/fly/stacked-orbit/orbit.ts'
 
 const plane = (n: number, amsl: number): Plane => ({ key: `v${n}`, name: String(n), sysid: n, amsl, homeAmsl: 0 })
 const center = { lat: -35, lng: 149 }
@@ -75,4 +76,16 @@ test('the question names every aircraft, and the widest circle is drawn', () => 
   expect(text).toContain('Aircraft 3: 160 m (now 5 m)')
   expect(orbitRadius((n) => (n === 'WP_LOITER_RAD' ? -80 : undefined))).toBe(80)
   expect(orbitRadius(() => 0)).toBeUndefined()
+})
+
+test('planes stack in an orbit and copters in a loiter, never together; nothing else stacks', () => {
+  const v = (key: string, firmware: string) => ({ key, firmware, compid: 1, canNode: false }) as unknown as VehicleInfo
+  const plane = v('p', 'ArduPlane'), copter = v('c', 'ArduCopter2'), rover = v('r', 'ArduRover')
+  expect(stackKindOf([plane, rover], new Set())).toBe('plane')
+  expect(stackKindOf([copter], new Set())).toBe('copter')
+  // both, and none ticked: not yet one or the other; the first ticked chooses
+  expect(stackKindOf([plane, copter], new Set())).toBeUndefined()
+  expect(stackKindOf([plane, copter], new Set(['c']))).toBe('copter')
+  expect(stackKindOf([rover], new Set(['r']))).toBe('none')
+  expect([stackName('plane'), stackName('copter')]).toEqual(['Stacked Orbit', 'Stacked Loiter'])
 })
