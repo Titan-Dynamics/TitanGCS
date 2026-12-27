@@ -29,7 +29,7 @@ function For({ v }: { v: VehicleInfo }) {
   const heads = ['#', 'PWM', 'Mode', ...(simple ? ['Simple Mode', 'Super Simple Mode'] : [])]
   const there = options.filter((o) => params.has(o))
   return (
-    <SetupPage title="Flight Modes">
+    <SetupPage title="Flight Modes" width={1100}>
       <div className="cards" style={{ '--least': '440px' } as React.CSSProperties}>
         <div className="col g12" style={{ minWidth: 0 }}>
           {param && <Card><Setting name="Mode channel">

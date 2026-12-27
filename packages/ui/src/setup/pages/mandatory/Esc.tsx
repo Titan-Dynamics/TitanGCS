@@ -18,7 +18,7 @@ export default function Esc() {
     setSet(await writeParam('ESC_CALIBRATION', 3, vehicle === undefined ? {} : { vehicle }))
   }
   return (
-    <SetupPage title="ESC Calibration" warning="Remove the propellers">
+    <SetupPage title="ESC Calibration" width={1100} warning="Remove the propellers">
       {!motors ? <About>This vehicle has no multirotor motors. Its throttle output&apos;s range is set on Servo Output.</About> : <div className="cards">
         <Card title="Motors">
           <Setting name="ESC Type"><ParamSelect name={['MOT_PWM_TYPE', 'Q_M_PWM_TYPE']} label="ESC Type" /></Setting>

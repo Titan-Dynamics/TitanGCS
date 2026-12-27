@@ -1,4 +1,7 @@
-/** SETUP's Hardware, TP's Mandatory Hardware, in TP InitialSetup.cs' order and with its conditions. */
+/**
+ * SETUP's Hardware, TP's Mandatory Hardware, in TP InitialSetup.cs' order and with its conditions. By the maintainer three of
+ * its pages are under Optional, at its end: ESC Calibration, HW ID and ADSB; and Flight Modes is the first under Software.
+ */
 import { lazy } from '../../../components/lazy.ts'
 import type { Page, PageContext } from '../../../shell/PagedScreen.tsx'
 
@@ -26,11 +29,13 @@ export const pages: Page[] = [
   page('servos', 'Servo Output', 160, lazy(() => import('./Servos.tsx')), undefined, 'SERVO_FUNCTION trim'),
   page('surfaces', 'Control Surfaces', 165, lazy(() => import('./Surfaces.tsx')), isPlane, 'aileron elevator rudder reverse'),
   page('serial', 'Serial Ports', 170, lazy(() => import('./Serial.tsx')), undefined, 'UART baud protocol'),
-  page('esc', 'ESC Calibration', 180, lazy(() => import('./Esc.tsx'))),
   page('battery', 'Battery Monitor', 190, lazy(() => import('./Battery.tsx')), undefined, 'voltage current'),
-  page('modes', 'Flight Modes', 200, lazy(() => import('./Modes.tsx')), undefined, 'aux functions RC options'),
+  // before every page of Software, which start at 250 (config/index.ts)
+  { ...page('modes', 'Flight Modes', 249, lazy(() => import('./Modes.tsx')), undefined, 'aux functions RC options'), section: 'Software' },
   page('failsafe', 'FailSafe', 210, lazy(() => import('./Failsafe.tsx'))),
   page('initial-tune', 'Initial Tune Params', 220, lazy(() => import('./InitialTune.tsx')), (c) => isCopter(c) || isQuadplane(c), 'props battery'),
-  page('hwid', 'HW ID', 230, lazy(() => import('./HwId.tsx')), undefined, 'sensors device'),
-  page('adsb', 'ADSB', 240, lazy(() => import('./Adsb.tsx')), undefined, 'transponder avoidance'),
+  // after the last of Optional's own, 348 (optional/optional.page.ts)
+  { ...page('esc', 'ESC Calibration', 350, lazy(() => import('./Esc.tsx'))), section: 'Optional' },
+  { ...page('hwid', 'HW ID', 352, lazy(() => import('./HwId.tsx')), undefined, 'sensors device'), section: 'Optional' },
+  { ...page('adsb', 'ADSB', 354, lazy(() => import('./Adsb.tsx')), undefined, 'transponder avoidance'), section: 'Optional' },
 ]

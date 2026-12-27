@@ -40,8 +40,8 @@ const amounts = [
 ] as const
 
 /**
- * The one map's settings: TP's Map2DSettingsDialog.cs and, under 3D, what the tilted map takes of its Map3DSettingsDialog.cs
- * (F-80). A change shows at once, where TP applies them as the window closes; Reset puts back the defaults.
+ * The one map's settings: TP's Map2DSettingsDialog.cs and, under 3D, what the tilted map takes of its Map3DSettingsDialog.cs.
+ * A change shows at once, where TP applies them as the window closes; Reset puts back the defaults.
  */
 export function MapSettings({ onClose }: { onClose(): void }) {
   const [length, setLength] = useSetting(LENGTH, LINES)

@@ -8,5 +8,6 @@ const hasFtp = (): boolean => {
   return ((selected === undefined ? 0 : vehicles[selected]?.capabilities ?? 0) & MAV_PROTOCOL_CAPABILITY.FTP) !== 0
 }
 export const pages: Page[] = [
-  { id: 'mavftp', title: 'MAVFtp', order: 70, needs: 'link', display: 'displayMavFTP', shown: (c) => c.connected && hasFtp(), keywords: 'files SD card logs scripts download upload', View: lazy(() => import('./Ftp.tsx')) },
+  // the first under Advanced, by the maintainer, before its own, which start at 610 (setup/pages/advanced): TP has it on its CONFIG tab
+  { id: 'mavftp', title: 'MAVFtp', section: 'Advanced', order: 600, needs: 'link', display: 'displayMavFTP', shown: (c) => c.connected && hasFtp(), keywords: 'files SD card logs scripts download upload', View: lazy(() => import('./Ftp.tsx')) },
 ]

@@ -30,7 +30,7 @@ export default function Battery() {
   }
   const list = batteriesOf(params)
   return (
-    <SetupPage title="Battery Monitor">
+    <SetupPage title="Battery Monitor" width={1100}>
       {list.length === 0 ? <About>This vehicle has no battery monitors.</About> : <div className="cards" style={{ '--least': '400px' } as React.CSSProperties}>
         {list.map((n) => <BatteryCard key={`${key}${n}`} n={n} waits={!rebooting && needsReboot(params, n, was ?? new Map())} rebooting={rebooting} onReboot={() => void restart()} />)}
       </div>}

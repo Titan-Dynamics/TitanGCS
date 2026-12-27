@@ -38,7 +38,7 @@ export default function Compass() {
     if (need) void confirm({ title: 'Reboot', text: 'Reboot required, reboot now?', action: 'Reboot', cancel: 'Later' }).then((yes) => yes && reboot(k))
   }, [])
   return (
-    <SetupPage title="Compass">
+    <SetupPage title="Compass" width={1100}>
       {newer ? <Newer changed={changed} list={list} /> : there ? <Older /> : <About>This vehicle has no compass, or its compasses are turned off.</About>}
       {there && <div className="two">
         {onboard || newer ? <Onboard vehicle={key} cal={cal} now={now} changed={changed} nameOf={(i) => list.find((c) => c.id === cal?.started?.[i])?.name} /> : <Live vehicle={key} />}

@@ -46,7 +46,7 @@ export default function Accel() {
       {busy === what ? <Said>Keep the vehicle still…</Said> : told[what] && <Said tone={told[what].ok ? 'good' : 'bad'}>{told[what].text}</Said>}</Card>
   )
   return (
-    <SetupPage title="Accel Calibration">
+    <SetupPage title="Accel Calibration" width={1100}>
       <div className="two">
         <Card title="Calibrate Accel">
           {!step ? <>

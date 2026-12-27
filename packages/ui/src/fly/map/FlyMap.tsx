@@ -176,8 +176,8 @@ function Recenter({ touch = false }: { touch?: boolean }) {
 }
 /**
  * From above, from the side, behind the vehicle and from it: the one map's views. The last two go with a vehicle. `children`:
- * what is before them. After them the tick for the aircraft around, always, and then the HUD's, which comes and goes with the
- * view from the vehicle.
+ * what is before them. After them the HUD's tick, which comes and goes with the view from the vehicle, and then the tick for
+ * the aircraft around, always.
  */
 function ViewSwitch({ vehicle, children }: { vehicle: boolean; children?: ReactNode }) {
   const [mode, setMode] = useMapMode()
@@ -199,8 +199,9 @@ function ViewSwitch({ vehicle, children }: { vehicle: boolean; children?: ReactN
           { value: '2d', label: '2D', tip: 'From above' }, { value: '3d', label: '3D', tip: 'Or drag with the middle button' },
           { value: 'chase', label: 'Chase', disabled: !vehicle, tip: 'Behind the vehicle. Drag to go round it, scroll to come closer' }, { value: 'fpv', label: 'FPV', disabled: !vehicle, tip: `From the vehicle (${keysText('Alt+F')})` },
         ]} />
+      {/* the HUD's tick, before the aircraft's: it comes and goes with the view from the vehicle, making and giving up its room (fly.css) */}
+      <span className={mode === 'fpv' ? 'fly-comes on' : 'fly-comes'} inert={mode !== 'fpv'} aria-hidden={mode !== 'fpv' || undefined}><Checkbox checked={hud} onChange={setHud}>HUD</Checkbox></span>
       <Checkbox checked={traffic} onChange={setTraffic}>ADSB</Checkbox>
-      {mode === 'fpv' && <Checkbox checked={hud} onChange={setHud}>HUD</Checkbox>}
     </>
   )
 }

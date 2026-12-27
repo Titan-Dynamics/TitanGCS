@@ -26,6 +26,7 @@
 .pb>i{position:absolute;top:0;bottom:0;left:0;border-radius:var(--r1);background:var(--t1)}
 .pb>b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--cy)}
 .pb>b.bad{background:var(--rd)}
+.fs-values .pb>i{background:var(--cy)}
 /* TP's BarCell: as high as the text of its row, filled in the accent, its marks in the text's color across all of it */
 .pb.thick{height:22px;border-radius:var(--r1);overflow:hidden}
 .pb.thick>i{border-radius:0;background:color-mix(in srgb,var(--cy) 78%,var(--p1))}
@@ -40,6 +41,8 @@
 .pick small{color:var(--t2);font-size:11.5px}
 .steps{display:flex;gap:6px}
 .port .ct>small{margin-left:8px;font-size:12px;font-weight:500;color:var(--t2)}
+/* a port's name is in the accent, by the maintainer; one that is off stays faint */
+.port .ct{color:var(--cy)}
 .port.off .ct{color:var(--t3)}
 .steps>i{height:4px;border-radius:2px;flex:1;background:var(--p3)}
 .steps>i.on{background:var(--cy)}

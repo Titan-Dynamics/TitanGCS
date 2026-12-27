@@ -2,10 +2,9 @@
 import { useState, type ReactNode } from 'react'
 import { channelFunction, isReceived, sticksOf } from '@tgcs/core/setup/channels.ts'
 import { failsafeNames, nameOf, whatHappens, type FailsafeSetting } from '@tgcs/core/setup/failsafe.ts'
-import { Button, Card, cx, Icon } from '../../../components/index.ts'
+import { Card, cx, Icon } from '../../../components/index.ts'
 import { ParamCheck, ParamNumber, ParamSelect } from '../../../params/index.ts'
 import { useParams } from '../../../stores/index.ts'
-import { navigate } from '../../../shell/navigation.ts'
 import { About, isRover, LinkTo, PulseBar, SetupPage, Table, Tr, useFirmware, useOptionName, usePulses } from './parts.tsx'
 
 type Lost = 'battery' | 'radio' | 'ground'
@@ -55,20 +54,20 @@ export default function Failsafe() {
             {line(has('groundTimeout') && 'When nothing is heard for', num('groundTimeout', 'Ground station timeout', 's', 2, 120, 1, 0), !both && 'then', !both && act('groundEnable', 'What to do without the ground station'))}
             {both && line('then', <b key="b">{groundOn ? `As for the radio${long ? `, after ${params.get('FS_LONG_TIMEOUT')?.value ?? 0} s` : ''}: ${option(nameOf(params, 'both')!)}` : 'Nothing'}</b>)}
           </> : <About>This vehicle has no failsafe for the ground station.</About>)}
-          <h3 className="n">Radio and servos now</h3>
-          <Table label="Radio and servos now" columns="24px minmax(80px,1fr) minmax(90px,2fr) 48px minmax(80px,1fr) minmax(90px,2fr) 48px" least={560} heads={['Ch', 'Radio', '', '', 'Output', '', 'Servo']}>
+          <h3 className="n">Radio and servo values</h3>
+          {/* its bars in the accent, by the maintainer */}
+          <div className="fs-values"><Table label="Radio and servo values" columns="24px minmax(80px,1fr) minmax(90px,2fr) 48px minmax(80px,1fr) minmax(90px,2fr) 48px" least={560} heads={['Ch', 'Radio', '', '', 'Output', '', 'Servo']}>
             {ins.map((v, i) => {
               const n = i + 1, f = Math.round(params.get(`SERVO${n}_FUNCTION`)?.value ?? 0), out = outs[i]!
               return <Tr key={n} cells={[<span className="t3" key="n">{n}</span>, channelFunction(params, n, rover, name), <PulseBar key="i" value={v} label={`Channel ${n}`} bad={n === throttle ? [floor] : []} />, isReceived(v) ? v : '–',
                 f ? name(`SERVO${n}_FUNCTION`, f) ?? f : '', <PulseBar key="o" value={out} label={`Output ${n}`} />, isReceived(out) ? out : '–']} />
             })}
-          </Table>
+          </Table></div>
         </div>
-        <Card aria-label="What will happen">
-          <span className="cap">{story.title}</span><h3 className="n" style={{ fontSize: 16 }}>What will happen</h3>
+        <Card aria-label="Failsafe behavior">
+          <span className="cap">{story.title}</span><h3 className="n" style={{ fontSize: 16 }}>Failsafe behavior</h3>
           {story.moments.map((m) => <div className="moment" key={m.at + m.text}><b>{m.at}</b><span>{m.text}</span></div>)}
           {story.warnings.map((w) => <div className="fx g8" key={w}><Icon name="warn" size={14} className="yl" /><span>{w}</span></div>)}
-          <Button icon="cube" style={{ marginTop: 10 }} onClick={() => navigate('sitl')}>Try it in SITL</Button>
         </Card>
       </div>
     </SetupPage>

@@ -92,19 +92,25 @@ export async function reboot(vehicle: string): Promise<boolean> {
   return false
 }
 /** For what is only taken as the autopilot starts. */
-export function RebootCard({ title = 'Reboot', children, before }: { title?: string; children: ReactNode; before?: () => void }) {
+/** Reboots the vehicle, which is asked first; `before` is told once it does. `danger`: red, as Write is. */
+export function RebootButton({ before, small, danger }: { before?: () => void; small?: boolean; danger?: boolean }) {
   const key = useSelectedKey(), armed = useArmed()
   const [state, setState] = useState<'' | 'busy' | 'done'>('')
   return (
+    <>
+      <Button {...(small && { size: 'small' as const })} {...(danger && { variant: 'danger' as const })} disabled={armed || !key} busy={state === 'busy'} tip={armed ? 'Disarm the vehicle first' : undefined} onClick={() => {
+        setState('busy')
+        void reboot(key!).then((ok) => { setState(ok ? 'done' : ''); if (ok) before?.() })
+      }}>Reboot</Button>
+      {state === 'done' && <Said>The vehicle is rebooting.</Said>}
+    </>
+  )
+}
+export function RebootCard({ title = 'Reboot', children, before }: { title?: string; children: ReactNode; before?: () => void }) {
+  return (
     <Card title={title}>
       <About>{children}</About>
-      <div className="fx g10 wrap">
-        <Button disabled={armed || !key} busy={state === 'busy'} tip={armed ? 'Disarm the vehicle first' : undefined} onClick={() => {
-          setState('busy')
-          void reboot(key!).then((ok) => { setState(ok ? 'done' : ''); if (ok) before?.() })
-        }}>Reboot</Button>
-        {state === 'done' && <Said>The vehicle is rebooting.</Said>}
-      </div>
+      <div className="fx g10 wrap"><RebootButton {...(before && { before })} /></div>
     </Card>
   )
 }

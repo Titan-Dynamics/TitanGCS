@@ -22,7 +22,7 @@ Tests: `core` is `packages/core/test/sik` (a simulated SiK radio with its bootlo
 | Signal (`SikRadio/Rssi.cs`) | `watchSignal` | not proven |
 | Bluetooth Setup (`CV/ConfigHWBT.cs`) | `setup/pages/bluetooth` | host |
 | ESP8266 Setup (`CV/ConfigHWESP8266.cs`) | `setup/pages/esp8266` | host; the page with a module: not proven |
-| Advanced, Tools (`CV/ConfigAdvanced.cs`) | `setup/pages/advanced/Tools.tsx`: lists the windows there are | e2e (All Tools) |
+| Advanced, Tools (`CV/ConfigAdvanced.cs`) | left out by the maintainer: the Tools window (Ctrl+F) has every one of them | tools.spec |
 | Terminal: NSH over the link, a port (`CV/ConfigTerminal.cs`) | `setup/pages/advanced/Terminal.tsx` | host; e2e (a port) |
 | Script REPL (`CV/ConfigREPL.cs`, `ExtLibs/ArduPilot/AP_REPL.cs`) | `setup/pages/advanced/Repl.tsx` | host; sitl: ArduPilot refuses it |
 

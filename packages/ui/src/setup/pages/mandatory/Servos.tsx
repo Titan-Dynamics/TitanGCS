@@ -34,7 +34,7 @@ export default function Servos() {
   }
   const rows = Array.from({ length: count }, (_, i) => i + 1).filter((n) => params.has(`SERVO${n}_FUNCTION`) || params.has(`SERVO${n}_MIN`))
   return (
-    <SetupPage title="Servo Output">
+    <SetupPage title="Servo Output" width={1100}>
       <LeftOver setting={SETTING} testing={testing !== undefined} />
       <Table label="Servo outputs" columns="22px minmax(96px,1fr) minmax(134px,1.6fr) 30px 70px 70px 70px minmax(70px,1fr) 112px 204px" least={1010} heads={['#', 'Now', 'Function', 'Rev', 'Min', 'Trim', 'Max', '', 'Equidistant', 'Test']}>
         {rows.map((n) => <Servo key={`${key}${n}`} n={n} f={functions.get(n) ?? 0} testing={testing?.servo === n ? testing.test : undefined} blocked={armed || (testing !== undefined && testing.servo !== n)} onTest={(t, r) => void start(n, t, r)} />)}
