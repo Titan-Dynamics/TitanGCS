@@ -32,12 +32,13 @@ const turn = (deg: number) => ((deg % 360) + 360) % 360
  * The aircraft as they are now, the farthest first. `up`: the bearing at the radar's top. `reach`: those farther are left out,
  * where a radar shows more than its range, in its corners. Not what the vehicle's obstacle avoidance sees, which is no aircraft.
  */
-export function blips(planes: readonly Plane[], own: LatLng, up: number, now: number, range = RADAR_RANGE, reach = range): Blip[] {
+/** `heading`: the one drawn of each, where it is not the one it reports (traffic.ts shownHeading) */
+export function blips(planes: readonly Plane[], own: LatLng, up: number, now: number, range = RADAR_RANGE, reach = range, heading?: (p: Plane) => number): Blip[] {
   return planes.flatMap((plane): Blip[] => {
     if (plane.obstacle !== undefined) return []
     const place = predict(plane, now), away = distanceOf(own, place)
     if (away > reach) return []
     const at = bearingOf(own, place) - up, far = away / range
-    return [{ plane, x: Math.sin(at * DEG) * far, y: -Math.cos(at * DEG) * far, away, heads: turn((plane.trackKnown ? plane.heading : 0) - up) }]
+    return [{ plane, x: Math.sin(at * DEG) * far, y: -Math.cos(at * DEG) * far, away, heads: turn((plane.trackKnown ? (heading?.(plane) ?? plane.heading) : 0) - up) }]
   }).sort((a, b) => b.away - a.away)
 }

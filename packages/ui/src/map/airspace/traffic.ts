@@ -25,6 +25,48 @@ link.on('traffic', (s) => {
   } else if (s.on) leaving = undefined
   useTraffic.setState(s)
 })
+/**
+ * How long an aircraft takes to turn most of the way to a heading it reports, and to lean most of the way into a turn, in ms;
+ * the most it turns by in a second, in degrees, that is believed; after how long with the same heading it flies straight; and
+ * the most it banks, in degrees. ADSB has a heading every second or two
+ */
+const TURN_MS = 700, LEAN_MS = 900, MOST_RATE = 25, STRAIGHT_MS = 3000, MOST_BANK = 30
+interface Turning { shown: number; at: number; told: number; toldAt: number; rate: number; turn: number }
+const headings = new Map<string, Turning>()
+const around = (deg: number) => ((((deg % 360) + 540) % 360) - 180)
+/**
+ * An aircraft's heading as it is drawn: it turns to each one it reports over about a second, the short way round, rather than
+ * at once. How fast it turns is taken from one report to the next, for its bank (bankOf). By the maintainer
+ */
+export function shownHeading(id: string, heading: number, now = performance.now()): number {
+  const h = headings.get(id)
+  if (!h) {
+    headings.set(id, { shown: heading, at: now, told: heading, toldAt: now, rate: 0, turn: 0 })
+    return heading
+  }
+  if (heading !== h.told) {
+    const secs = (now - h.toldAt) / 1000
+    if (secs > 0.2) h.rate = Math.max(-MOST_RATE, Math.min(MOST_RATE, around(heading - h.told) / secs))
+    h.told = heading
+    h.toldAt = now
+  } else if (now - h.toldAt > STRAIGHT_MS) h.rate = 0
+  const dt = Math.max(0, now - h.at)
+  h.shown = (((h.shown + around(heading - h.shown) * (1 - Math.exp(-dt / TURN_MS))) % 360) + 360) % 360
+  h.turn += (h.rate - h.turn) * (1 - Math.exp(-dt / LEAN_MS))
+  h.at = now
+  return h.shown
+}
+/** How far an aircraft banks, in degrees, right down for more: as a turn as fast at its speed (m/s) takes, to 30. After shownHeading. */
+export function bankOf(id: string, speed: number): number {
+  const turn = headings.get(id)?.turn ?? 0, bank = Math.atan((speed * turn * (Math.PI / 180)) / 9.81) * (180 / Math.PI)
+  return Math.max(-MOST_BANK, Math.min(MOST_BANK, bank))
+}
+/** the headings of those that are gone are forgotten */
+useTraffic.subscribe(({ planes }) => {
+  if (headings.size <= planes.length) return
+  const here = new Set(planes.map((p) => p.id))
+  for (const id of headings.keys()) if (!here.has(id)) headings.delete(id)
+})
 /** The aircraft that are on their way out of sight, and how much of them is still to be seen, 1 to 0; none once they are gone. */
 export function leavingTraffic(now = performance.now()): { planes: readonly Plane[]; seen: number } | undefined {
   if (!leaving) return undefined

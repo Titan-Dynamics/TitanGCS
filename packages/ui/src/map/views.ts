@@ -49,6 +49,18 @@ export function blend(a: View, b: View, k: number): View {
   }
 }
 /**
+ * The view `k` of the way from one to another with the eye going straight from where it is to where it will be, turning as it
+ * goes: between two views of a vehicle (Chase and FPV), which blend would take back and in again as their distances and tilts
+ * change apart. By the maintainer.
+ */
+export function straight(a: View, b: View, k: number): View {
+  const ea = eyeOf(a), eb = eyeOf(b), turn = ((((b.bearing - a.bearing) % 360) + 540) % 360) - 180
+  const bearing = a.bearing + turn * k, pitch = a.pitch + (b.pitch - a.pitch) * k, d = a.d + (b.d - a.d) * k
+  const eye = { lat: ea.lat + (eb.lat - ea.lat) * k, lng: ea.lng + (eb.lng - ea.lng) * k, alt: ea.alt + (eb.alt - ea.alt) * k }
+  // what it looks at: as far ahead of the eye, along its look
+  return { ...onMap(away(eye, bearing, d * Math.sin(pitch * RAD))), alt: eye.alt - d * Math.cos(pitch * RAD), d, bearing, pitch, roll: a.roll + (b.roll - a.roll) * k, fov: a.fov + (b.fov - a.fov) * k }
+}
+/**
  * The way from one view to another that is far from it: out, over the ground and in again, so that the ground goes by no faster
  * than it can be seen, and by the shortest such way (van Wijk and Nuij, Smooth and efficient zooming and panning, 2003, as
  * MapLibre's flyTo has it). Where there is no way over the ground to speak of, the one view goes over into the other (blend).

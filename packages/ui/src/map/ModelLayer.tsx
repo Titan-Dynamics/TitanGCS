@@ -9,13 +9,13 @@
  */
 import { useEffect, useRef } from 'react'
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as GlMap } from 'maplibre-gl'
-import { BufferAttribute, BufferGeometry, Camera, CanvasTexture, DoubleSide, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, RawShaderMaterial, Scene, Vector2, Vector3, Vector4, WebGLRenderer } from 'three'
+import { BackSide, BufferAttribute, BufferGeometry, Camera, DoubleSide, GLSL3, Matrix3, Matrix4, Mesh, RawShaderMaterial, Scene, Vector2, Vector3, Vector4, WebGLRenderer } from 'three'
 import { multiply, type Mat4 } from '@tgcs/core/map3d/matrix.ts'
 import type { ModelName } from '@tgcs/core/map3d/model.ts'
 import { trafficColor } from '@tgcs/core/map3d/traffic.ts'
 import { distanceOf } from '@tgcs/core/mission/geodesy.ts'
 import { predict } from '@tgcs/core/outputs/adsb/index.ts'
-import { readColor } from '@tgcs/core/theme/color.ts'
+import { parseColor, readColor } from '@tgcs/core/theme/color.ts'
 import { toast } from '../components/index.ts'
 import { MapSources, modelUrl } from '../map3d/sources.ts'
 import { defaults, useMap3D } from '../map3d/settings.ts'
@@ -23,9 +23,10 @@ import { useSceneVehicles } from '../map3d/vehicles.ts'
 import { isTouch } from '../stores/form.ts'
 import { desktop, fastRef, readField, readParam, readSetting, useSelectedKey, useVehicles } from '../stores/index.ts'
 import { amount, rgbOf, token } from '../theme/tokens.ts'
-import { ABOVE_GROUND, drawnHalf, spritePicture, spriteSolid } from './airspace/sprites.ts'
-import { awayColors, leavingTraffic, planeColor, sprite, useTraffic } from './airspace/traffic.ts'
-import { cameraEye, pixelsPerMeter } from './camera.ts'
+import { ABOVE_GROUND, drawnHalf } from './airspace/sprites.ts'
+import { aircraftModel } from './airspace/models.ts'
+import { awayColors, bankOf, leavingTraffic, planeColor, shownHeading, sprite, useTraffic } from './airspace/traffic.ts'
+import { cameraEye, mapMode, pixelsPerMeter, rigged } from './camera.ts'
 import { useMap } from './MapView.tsx'
 import { posesOf, type Pose } from './poses.ts'
 import { rendererOf, sceneOf, type Line3 } from './scene3d.ts'
@@ -114,50 +115,69 @@ void main() {
   color = vec4(mix(tint, vec3(1.0), clamp(heart * 0.85 + bloom * 0.15, 0.0, 1.0)), alpha * strength);
 }`
 /**
- * An aircraft by its category: TP's picture of it on the 2D map (GMapMarkerADSBPlane) as a low solid with that picture on it
- * (airspace/sprites.ts), level at the aircraft's height and turned to where it heads. From above it is the picture as it
- * was, lit a little at its edges; from the side it has a body.
+ * An aircraft by its category, its model (airspace/models.ts) level at its height and turned to where it heads. Its body is
+ * its color where it faces up and darker where it faces aside or down, so that from above it is that color; round it is the
+ * map's dark edge, as wide on the screen at any size (its back faces pushed out by it); a propeller or a rotor is a disc of
+ * its color, faint and see-through. By the maintainer, where TP has a picture on the 2D map (GMapMarkerADSBPlane).
  */
-const sheetVertex = `precision highp float;
+const bodyVertex = `precision highp float;
 in vec3 position;
 in vec3 normal;
-in vec2 uv;
 uniform mat4 place;
 uniform mat3 turn;
-out vec2 vUv;
-out float vLight;
-const vec3 light = vec3(0.39801, 0.597022, 0.696526);
+uniform vec4 base;
+out vec4 vColor;
+// lit from above, and a little from one side: what faces up is its color, what faces the side of the light a little darker,
+// the other side darker still, and below the darkest, so that from the side it has a shape and from above it is as it was
+const vec2 side = vec2(0.6, 0.8);
 void main() {
-  vUv = uv;
-  // what faces up is as the picture is
-  vLight = min(1.0, 0.82 + 0.26 * max(dot(normalize(turn * normal), light), 0.0));
+  vec3 n = normalize(turn * normal);
+  vColor = vec4(base.rgb * clamp(0.75 + 0.25 * n.z + 0.12 * dot(n.xy, side), 0.0, 1.0), base.a);
   gl_Position = place * vec4(position, 1.0);
 }`
-const sheetFragment = `precision highp float;
-in vec2 vUv;
-in float vLight;
-uniform sampler2D map;
-uniform float opacity;
+const edgeVertex = `precision highp float;
+in vec3 position;
+in vec3 normal;
+uniform mat4 place;
+uniform vec2 size;
+uniform float edge;
+void main() {
+  vec4 p = place * vec4(position, 1.0), q = place * vec4(position + normal * 0.01, 1.0);
+  vec2 out_ = q.xy / q.w - p.xy / p.w;
+  float l = length(out_);
+  if (l > 1e-7) p.xy += out_ / l * edge * 2.0 / size * p.w;
+  gl_Position = p;
+}`
+const plainVertex = `precision highp float;
+in vec3 position;
+uniform mat4 place;
+void main() {
+  gl_Position = place * vec4(position, 1.0);
+}`
+const plainFragment = `precision highp float;
+uniform vec4 base;
 out vec4 color;
 void main() {
-  vec4 c = texture(map, vUv);
-  if (c.a < 0.5) discard;
-  color = vec4(c.rgb * vLight, opacity);
+  color = base;
 }`
-/**
- * An aircraft's own shape is there up to this tilt, in degrees, and past it only its light is. It comes and goes over this
- * long, in ms, once the tilt has gone over that line or back: by the clock, and not by how far the map is tilted.
- */
-const SHAPE_TO = 65, SHAPE_MS = 350
+/** An aircraft's color, 0 to 1, and how much of it is seen: the grounded ones' gray is at half, as a faded vehicle is. */
+function solidColor(text: string): { tint: readonly number[]; alpha: number } {
+  const c = parseColor(text) ?? { rgb: readColor(text) ?? [255, 255, 255], alpha: 1 }
+  return { tint: c.rgb.map((v) => v / 255), alpha: c.alpha }
+}
+/** the edge round an aircraft, in pixels of the screen, as its picture's was */
+const AIRCRAFT_EDGE = 1.6
 /** an aircraft's circle is TP's ADSB Size across, a fifth of it on the ground, and no smaller than this on the screen, in pixels */
 const ADSB_SIZE = 500, LEAST_GLOW = 26
+/** the aircraft that have wings to bank with */
+const WINGED = new Set(['light', 'small', 'large', 'heavy', 'highly_manuv', 'uav', 'unknown'])
 /** and no larger than this share of the picture's height */
 const MOST_GLOW = 0.11
 /** the corners in place of that circle are this much of its size, by the maintainer: small, and larger and smaller as it is */
 const CORNERS = 0.225
 /** from above there is none, and it is all there from this tilt on, in degrees: it grows as the map is tilted and goes as it is leveled */
 const GLOW_FROM = 30
-interface Glow { lat: number; lng: number; alt: number; color: readonly number[]; radius: number; away: number; picture: HTMLCanvasElement | undefined; name: string; key: string; heading: number; scale: number; /** how much of it is to be seen, 0 to 1 */ seen: number }
+interface Glow { lat: number; lng: number; alt: number; color: readonly number[]; radius: number; away: number; /** its own color, 0 to 1, and how much of it is seen */ tint: readonly number[]; alpha: number; /** the ground under it, m above sea level */ ground: number; name: string; heading: number; /** degrees, right down for more */ bank: number; scale: number; /** how much of it is to be seen, 0 to 1 */ seen: number }
 
 export interface ModelOptions { scale: number; color: string; stlPath: string; selected: string | undefined; hide: string | undefined }
 interface Drawn { lat: number; lng: number; alt: number; turn: Mat4; geometry: BufferGeometry; color: readonly number[]; opacity: number; /** to a meter of the model's own, and the least it is on the screen */ k: number; least: number }
@@ -178,11 +198,14 @@ class Models implements CustomLayerInterface {
   readonly #depths: Mesh<BufferGeometry, RawShaderMaterial>[] = []
   readonly #geometries = new Map<string, BufferGeometry | 'loading'>()
   readonly #glowPool: Mesh<BufferGeometry, RawShaderMaterial>[] = []
-  readonly #sheetPool: Mesh<BufferGeometry, RawShaderMaterial>[] = []
-  readonly #textures = new Map<string, CanvasTexture>()
-  readonly #solids = new Map<string, BufferGeometry>()
-  /** how much of the aircraft's shapes is there, 0 to 1, and when that was */
-  #shapes = { level: 1, at: 0 }
+  /** each aircraft's body, its edge and its discs */
+  readonly #bodies: Mesh<BufferGeometry, RawShaderMaterial>[] = []
+  readonly #edges: Mesh<BufferGeometry, RawShaderMaterial>[] = []
+  readonly #discs: Mesh<BufferGeometry, RawShaderMaterial>[] = []
+  /** the depth of each see-through one, drawn first with no color: only its nearest surface is then seen through */
+  readonly #airDepths: Mesh<BufferGeometry, RawShaderMaterial>[] = []
+  /** a model's solids: its body lit by its faces, its body for its edge, its discs */
+  readonly #solids = new Map<string, { lit: BufferGeometry; edge: BufferGeometry; discs: BufferGeometry[]; low: number }>()
   #square: BufferGeometry | undefined
   #gone = false
   options: ModelOptions = { scale: defaults.scale, color: defaults.color, stlPath: '', selected: undefined, hide: undefined }
@@ -197,9 +220,8 @@ class Models implements CustomLayerInterface {
     this.#above?.dispose()
     this.#above?.forceContextLoss()
     for (const g of new Set(this.#geometries.values())) if (g !== 'loading') g.dispose()
-    for (const m of [...this.#pool, ...this.#glowPool, ...this.#sheetPool]) m.material.dispose()
-    for (const t of this.#textures.values()) t.dispose()
-    for (const g of this.#solids.values()) g.dispose()
+    for (const m of [...this.#pool, ...this.#glowPool, ...this.#bodies, ...this.#edges, ...this.#discs, ...this.#airDepths]) m.material.dispose()
+    for (const g of this.#solids.values()) for (const x of [g.lit, g.edge, ...g.discs]) x.dispose()
     this.#square?.dispose()
   }
   #geometry(name: ModelName): BufferGeometry | undefined {
@@ -286,34 +308,52 @@ class Models implements CustomLayerInterface {
       const { name, scale } = sprite(p.category), tint = planeColor(p)
       return {
         lat: at.lat, lng: at.lng, alt: Math.max(at.alt, (ground ?? at.alt) + ABOVE_GROUND), color: trafficColor(away, p.onGround, colors), radius: ADSB_SIZE / 2 / (p.onGround ? 5 : 1), away,
-        picture: spritePicture(name, tint), name, key: `${name} ${tint}`, heading: p.trackKnown ? p.heading : 0, scale, seen,
+        ...solidColor(tint), ground: ground ?? at.alt, name, heading: p.trackKnown ? shownHeading(p.id, p.heading) : 0, scale, seen,
+        // a winged one leans into its turns; a helicopter, a balloon, a parachute and a truck stay level (by the maintainer)
+        bank: p.trackKnown && !p.onGround && WINGED.has(name) ? bankOf(p.id, p.speed) : 0,
       }
     }).sort((a, b) => b.away - a.away)
   }
-  #sheet(i: number): Mesh<BufferGeometry, RawShaderMaterial> {
-    let m = this.#sheetPool[i]
-    if (!m) {
-      // among what is seen through, so that it is drawn after the lights, and over its own: it hides what is behind it all the same
-      const material = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: sheetVertex, fragmentShader: sheetFragment, side: DoubleSide, transparent: true, depthWrite: true, uniforms: { place: { value: new Matrix4() }, turn: { value: new Matrix3() }, map: { value: null }, opacity: { value: 1 } } })
-      m = this.#sheetPool[i] = Object.assign(new Mesh<BufferGeometry, RawShaderMaterial>(undefined, material), { matrixAutoUpdate: false, frustumCulled: false, renderOrder: 2 })
-    }
-    return m
+  /** a mesh of one of the pools, made the first time */
+  #part(pool: Mesh<BufferGeometry, RawShaderMaterial>[], i: number, make: () => RawShaderMaterial, renderOrder: number): Mesh<BufferGeometry, RawShaderMaterial> {
+    return (pool[i] ??= Object.assign(new Mesh<BufferGeometry, RawShaderMaterial>(undefined, make()), { matrixAutoUpdate: false, frustumCulled: false, renderOrder }))
   }
-  /** The solid of a category's picture; none until the picture has loaded. */
-  #solid(name: string): BufferGeometry | undefined {
-    let g = this.#solids.get(name)
-    if (g) return g
-    const solid = spriteSolid(name)
-    if (!solid) return undefined
-    g = new BufferGeometry().setAttribute('position', new BufferAttribute(solid.position, 3)).setAttribute('normal', new BufferAttribute(solid.normal, 3)).setAttribute('uv', new BufferAttribute(solid.uv, 2))
-    g.setIndex(new BufferAttribute(solid.index, 1))
-    this.#solids.set(name, g)
-    return g
+  #body(i: number) {
+    return this.#part(this.#bodies, i, () => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: bodyVertex, fragmentShader: fragment, transparent: true, uniforms: { place: { value: new Matrix4() }, turn: { value: new Matrix3() }, base: { value: new Vector4() } } }), 2)
   }
-  #texture(key: string, picture: HTMLCanvasElement): CanvasTexture {
-    let t = this.#textures.get(key)
-    if (!t) this.#textures.set(key, (t = Object.assign(new CanvasTexture(picture), { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, anisotropy: 4 })))
-    return t
+  #edge(i: number) {
+    return this.#part(this.#edges, i, () => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: edgeVertex, fragmentShader: plainFragment, transparent: true, side: BackSide,
+      // a few steps of the depth behind where it is: far off, a thin wing's two sides are one step apart, and its edge would come
+      // through the body there, in other places each frame. Steps are small near and large far, as the depth's precision is
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 6,
+      uniforms: { place: { value: new Matrix4() }, size: { value: new Vector2() }, edge: { value: 1 }, base: { value: new Vector4() } } }), 2)
+  }
+  /** the same program and uniforms as its body's: the same depths, to the bit */
+  #airDepth(i: number, of: Mesh<BufferGeometry, RawShaderMaterial>) {
+    return this.#part(this.#airDepths, i, () => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: bodyVertex, fragmentShader: fragment, colorWrite: false, uniforms: of.material.uniforms }), 0)
+  }
+  #disc(i: number) {
+    return this.#part(this.#discs, i, () => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: plainVertex, fragmentShader: plainFragment, transparent: true, depthWrite: false, side: DoubleSide, uniforms: { place: { value: new Matrix4() }, base: { value: new Vector4() } } }), 3)
+  }
+  /** A model's solids; none until it has come (models.ts). */
+  #model(name: string): { lit: BufferGeometry; edge: BufferGeometry; discs: BufferGeometry[]; low: number } | undefined {
+    const have = this.#solids.get(name)
+    if (have) return have
+    const m = aircraftModel(name, () => this.#map.triggerRepaint())
+    if (!m) return undefined
+    const of = (mesh: { position: Float32Array; index: Uint32Array }) => new BufferGeometry().setAttribute('position', new BufferAttribute(mesh.position, 3)).setIndex(new BufferAttribute(mesh.index, 1))
+    // lit by its faces, as it was made: each face its own corners
+    const lit = of(m.body).toNonIndexed()
+    lit.computeVertexNormals()
+    // its edge by its corners' own outward ways, which its faces share
+    const edge = of(m.body)
+    edge.computeVertexNormals()
+    // how far below its middle it reaches, as a share of its half: it is lifted by that off the ground
+    let low = 0
+    for (let i = 2; i < m.body.position.length; i += 3) low = Math.min(low, m.body.position[i]!)
+    const made = { lit, edge, discs: m.discs.map(of), low }
+    this.#solids.set(name, made)
+    return made
   }
   #glow(i: number): Mesh<BufferGeometry, RawShaderMaterial> {
     let m = this.#glowPool[i]
@@ -343,7 +383,7 @@ class Models implements CustomLayerInterface {
     // the programs of an aircraft's glow and of its solid, the first time, before one is seen from the side and waits for them
     if (!this.#warm) {
       this.#warm = true
-      rendererOf(this.#map, gl).compile(Object.assign(new Scene(), { children: [this.#glow(0), this.#sheet(0)] }), this.#camera)
+      rendererOf(this.#map, gl).compile(Object.assign(new Scene(), { children: [this.#glow(0), this.#body(0), this.#edge(0), this.#disc(0)] }), this.#camera)
     }
     const main = Array.from(args.defaultProjectionData.mainMatrix)
     const { drawingBufferWidth: width, drawingBufferHeight: height } = gl
@@ -375,12 +415,9 @@ class Models implements CustomLayerInterface {
     this.#drawOver([...depths, ...vehicles], width, height)
     // 0 from above to 1 at a tilt, slow at both ends
     const tilt = Math.min(1, Math.max(0, this.#map.getPitch() / GLOW_FROM)), grown = tilt * tilt * (3 - 2 * tilt)
-    // the aircraft's shapes go once the tilt is past the line, and come back once it is under it again
-    const clock = performance.now(), want = this.#map.getPitch() <= SHAPE_TO ? 1 : 0, by = this.#shapes.at ? Math.min(0.15, (clock - this.#shapes.at) / SHAPE_MS) : 1
-    this.#shapes = { level: want > this.#shapes.level ? Math.min(1, this.#shapes.level + by) : Math.max(0, this.#shapes.level - by), at: clock }
-    const shape = this.#shapes.level
-    if (shape !== want) this.#map.triggerRepaint()
-    const traffic = this.#traffic(), sheets: Mesh[] = []
+    const traffic = this.#traffic(), sheets: Mesh[] = [], near3 = rigged(mapMode(this.#map))
+    const edgeColor = (readColor(token('map.casing')) ?? [0, 0, 0]).map((v) => v / 255)
+    let discs = 0
     // their lights say how near the vehicle each is: with none connected there are none, by the maintainer
     const near = Object.keys(useVehicles.getState().vehicles).length > 0
     let glows = 0
@@ -390,16 +427,40 @@ class Models implements CustomLayerInterface {
       const meter = at.meterInMercatorCoordinateUnits()
       const world = multiply(main, [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, at.x, at.y, at.z, 1])
       // itself: as large as its picture on the 2D map from afar, and its own size up close
-      const solid = shape > 0 && g.picture && world[15]! > args.nearZ ? this.#solid(g.name) : undefined
-      if (solid && g.picture) {
-        const perMeter = pixelsPerMeter(this.#map, g), half = drawnHalf(g.scale, perMeter) / perMeter, heads = rot('z', -g.heading)
-        const sheet = this.#sheet(i), u = sheet.material.uniforms as { place: { value: Matrix4 }; turn: { value: Matrix3 }; map: { value: CanvasTexture | null }; opacity: { value: number } }
-        u.opacity.value = shape * g.seen
-        u.place.value.fromArray(multiply(world, multiply(heads, [half, 0, 0, 0, 0, half, 0, 0, 0, 0, half, 0, 0, 0, 0, 1])))
-        u.turn.value.set(heads[0]!, heads[4]!, heads[8]!, heads[1]!, heads[5]!, heads[9]!, heads[2]!, heads[6]!, heads[10]!)
-        u.map.value = this.#texture(g.key, g.picture)
-        sheet.geometry = solid
-        sheets.push(sheet)
+      // its model, at every tilt (by the maintainer)
+      const model = world[15]! > args.nearZ ? this.#model(g.name) : undefined
+      if (model) {
+        const perMeter = pixelsPerMeter(this.#map, g), half = drawnHalf(g.scale, perMeter, near3) / perMeter, heads = multiply(rot('z', -g.heading), rot('y', g.bank))
+        // all of it over the ground, which would hide the half of a large one below its middle where it is drawn wide from afar
+        const lift = Math.max(0, g.ground + ABOVE_GROUND - model.low * half - g.alt), up = lift > 0 ? MercatorCoordinate.fromLngLat([g.lng, g.lat], g.alt + lift) : at
+        const lifted = lift > 0 ? multiply(main, [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, up.x, up.y, up.z, 1]) : world
+        const place = multiply(lifted, multiply(heads, [half, 0, 0, 0, 0, half, 0, 0, 0, 0, half, 0, 0, 0, 0, 1])), seen = g.seen * g.alpha
+        const body = this.#body(i), b = body.material.uniforms as { place: { value: Matrix4 }; turn: { value: Matrix3 }; base: { value: Vector4 } }
+        b.place.value.fromArray(place)
+        b.turn.value.set(heads[0]!, heads[4]!, heads[8]!, heads[1]!, heads[5]!, heads[9]!, heads[2]!, heads[6]!, heads[10]!)
+        b.base.value.set(g.tint[0]!, g.tint[1]!, g.tint[2]!, seen)
+        body.geometry = model.lit
+        const edge = this.#edge(i), e = edge.material.uniforms as { place: { value: Matrix4 }; size: { value: Vector2 }; edge: { value: number }; base: { value: Vector4 } }
+        e.place.value.fromArray(place)
+        e.size.value.set(width, height)
+        e.edge.value = AIRCRAFT_EDGE * dpr
+        e.base.value.set(edgeColor[0]!, edgeColor[1]!, edgeColor[2]!, seen)
+        edge.geometry = model.edge
+        // one seen through: its own depth first, which hides its faces behind and inside, and its edge inside its outline
+        if (seen < 1) {
+          const depth = this.#airDepth(i, body)
+          depth.geometry = model.lit
+          sheets.push(depth)
+        }
+        sheets.push(edge, body)
+        for (const d of model.discs) {
+          const disc = this.#disc(discs++), u = disc.material.uniforms as { place: { value: Matrix4 }; base: { value: Vector4 } }
+          u.place.value.fromArray(place)
+          // its color made lighter, a quarter seen
+          u.base.value.set(0.5 + g.tint[0]! / 2, 0.5 + g.tint[1]! / 2, 0.5 + g.tint[2]! / 2, 0.3 * seen)
+          disc.geometry = d
+          sheets.push(disc)
+        }
       }
       // its light, in the views from the side
       if (grown <= 0 || !near) return
@@ -498,6 +559,30 @@ export function ModelLayer({ hide }: { hide?: string | undefined }) {
     }
   }, [map])
   useEffect(() => { posesOf(map).scenes = scenes }, [map, scenes])
+  // While ADSB is on and has aircraft, the map is drawn every frame where it is seen, so that they fly on smoothly between
+  // its words, as they do with a vehicle that moves: with none, nothing else draws it again (by the maintainer)
+  useEffect(() => {
+    let frame = 0
+    const tick = () => {
+      frame = requestAnimationFrame(tick)
+      if (map.getContainer().checkVisibility()) map.triggerRepaint()
+    }
+    const keep = (t: { on: boolean; planes: readonly unknown[] }) => {
+      const want = t.on && t.planes.length > 0
+      if (want === (frame !== 0)) return
+      if (want) frame = requestAnimationFrame(tick)
+      else {
+        cancelAnimationFrame(frame)
+        frame = 0
+      }
+    }
+    keep(useTraffic.getState())
+    const off = useTraffic.subscribe(keep)
+    return () => {
+      off()
+      cancelAnimationFrame(frame)
+    }
+  }, [map])
   useEffect(() => {
     if (layer.current) layer.current.options = { scale, color, stlPath, selected, hide }
     map.triggerRepaint()

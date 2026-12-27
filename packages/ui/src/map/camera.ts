@@ -20,6 +20,8 @@ import { distanceOf, ease, eyeOf } from './views.ts'
 
 /** from above; from the side, free; behind the vehicle; from the vehicle */
 export type MapMode = '2d' | '3d' | 'chase' | 'fpv'
+/** The views from the vehicle, which it rigs the camera to: Chase and FPV. */
+export const rigged = (m: MapMode): boolean => m === 'chase' || m === 'fpv'
 /** where the 3D button tilts the map to, and how far a person can, in degrees from straight down */
 export const TILT = 50, MAX_PITCH = 80
 /** the camera's angle of view from above, MapLibre's own at a tilt, and the tilt by which it has gone from the one to the other */
@@ -28,7 +30,7 @@ const FLAT_FOV = 2, FOV = 36.87, FULL = 25
  * From further out than this zoom, as the map's bar has it, the map is seen from above only: tilted, the whole world is a slab
  * with the sky round it, and its edges walls. By the maintainer.
  */
-const FLAT_UNDER = 10
+const FLAT_UNDER = 8
 const farOut = (map: GlMap): boolean => map.getZoom() + 1 < FLAT_UNDER
 /** degrees for a pixel dragged with the middle button, and for one of two fingers */
 const TURN = 0.3, FINGERS = 0.25

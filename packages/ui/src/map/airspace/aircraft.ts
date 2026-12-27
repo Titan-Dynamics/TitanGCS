@@ -1,20 +1,15 @@
 /**
- * The aircraft of ADSB as the map draws them: from above, the nose up, on a grid of 64 by 64. By the maintainer, in place of TP's
- * pictures (GMapMarkerADSBPlane's sprites): sharp at every size, and in any color. Each has its body, in the aircraft's color
- * with a dark edge, and what is drawn on it in the edge's color: the trucks' windows and signs, the balloon's seams.
+ * The outlines of ADSB's aircraft, from above, the nose up, on a grid of 64 by 64: the radar draws them, and the map's models
+ * (models.ts) were made from them. By the maintainer, in place of TP's pictures (GMapMarkerADSBPlane's sprites).
  * Every part goes round the same way (clockwise on the screen), so that parts over each other fill as one.
  */
 type P = readonly [number, number]
 export interface Aircraft {
   /** the parts of its body, as paths */
   body: readonly string[]
-  /** filled in the edge's color */
-  fill?: readonly string[]
-  /** drawn in the edge's color, this wide */
-  line?: readonly (readonly [path: string, width: number])[]
 }
-/** The grid, and how far the edge reaches out of the body. */
-export const GRID = 64, EDGE = 1.6
+/** the grid's side */
+export const GRID = 64
 
 const n = (v: number) => String(Math.round(v * 100) / 100)
 const poly = (points: readonly P[]): string => `M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')}Z`
@@ -38,7 +33,6 @@ const bar = ([x1, y1]: P, [x2, y2]: P, w: number): string => {
 
 /** a truck from above, its cab at the front */
 const truck = [box(21, 6, 22, 52, 3.5)]
-const windscreen = box(24.5, 10, 15, 4.6, 1.6)
 
 export const AIRCRAFT: Readonly<Record<string, Aircraft>> = {
   // a high wing, straight, and a propeller
@@ -80,7 +74,6 @@ export const AIRCRAFT: Readonly<Record<string, Aircraft>> = {
       sym([[32, 1.5], [33, 5], [34.2, 11], [35, 18], [36, 24], [55, 41.6], [55.6, 44.6], [54.6, 46], [38, 45.6], [37.4, 49], [45, 55.4], [45.4, 58],
         [44.6, 58.8], [36, 57.6], [35.2, 60.6], [33.4, 61], [32, 61]]),
     ],
-    line: [['M32 9.5L32 16', 1.4]],
   },
   // a helicopter: its body, its tail and two blades across
   rotocraft: {
@@ -88,7 +81,6 @@ export const AIRCRAFT: Readonly<Record<string, Aircraft>> = {
       ellipse(32, 27, 6.6, 10.6), box(30.8, 34, 2.4, 22, 1.2), box(25.6, 52.6, 12.8, 2.8, 1.4),
       bar([11, 6], [53, 48], 3), bar([53, 6], [11, 48], 3),
     ],
-    fill: [ellipse(32, 27, 2.2, 2.2)],
   },
   // a drone: long thin wings, a V at its tail, its propeller behind
   uav: {
@@ -104,23 +96,18 @@ export const AIRCRAFT: Readonly<Record<string, Aircraft>> = {
       sym([[32, 5], [38, 5.6], [43, 7.6], [46.6, 11], [48.6, 15.6], [49.2, 20.6], [48.2, 26], [45.6, 31.6], [41.6, 37], [38, 41], [36.6, 44], [32, 44.6]]),
       box(28.4, 49.4, 7.2, 6.2, 1.2), bar([29, 44], [29.6, 49.8], 1.2), bar([35, 44], [34.4, 49.8], 1.2),
     ],
-    line: [['M32 5.6L32 44', 1.2], ['M25.6 6.8Q20 24 28.8 44', 1.2], ['M38.4 6.8Q44 24 35.2 44', 1.2]],
   },
   // a parachute's canopy, in cells
   parachute: {
     body: [box(3, 24, 58, 16, 8)],
-    line: [11, 18.5, 25.5, 32, 38.5, 45.5, 53].map((x): readonly [string, number] => [`M${x} 25.4L${x} 38.6`, 1.1]),
   },
   // a fire engine: its cab's window, and a flame
   emergency_surface: {
     body: truck,
-    fill: [windscreen, 'M32 26.5C36.4 30.6 39.2 34 38.4 39C37.8 43 35.2 45.4 32 45.4C28.8 45.4 26.2 43 25.8 39.4C25.4 35.8 27.6 33.4 29.4 31C29.8 33.6 30.8 35.2 32 35.8C32.8 33 32.8 30 32 26.5Z'],
   },
   // a service truck: its cab's window, and a spanner
   service_surface: {
     body: truck,
-    fill: [windscreen],
-    line: [['M27.2 44.8L35 37', 3.4], ['M41.39 34.51A3.6 3.6 0 1 1 37.49 30.61', 2.8]],
   },
   // what is not known: a plain aeroplane
   unknown: {
@@ -129,24 +116,4 @@ export const AIRCRAFT: Readonly<Record<string, Aircraft>> = {
         [42.6, 56.4], [34.2, 54.4], [32, 56]]),
     ],
   },
-}
-
-/** Draws an aircraft over the canvas's square of `side` pixels from its corner: its edge first, then its body over it. */
-export function drawAircraft(c: CanvasRenderingContext2D, name: string, color: string, edge: string, side: number): void {
-  const a = AIRCRAFT[name] ?? AIRCRAFT['unknown']!
-  c.save()
-  c.scale(side / GRID, side / GRID)
-  Object.assign(c, { lineJoin: 'round', lineCap: 'round', strokeStyle: edge, fillStyle: edge, lineWidth: EDGE * 2 })
-  const body = a.body.map((d) => new Path2D(d))
-  // the edge of each part, under the bodies of all: where parts meet there is none
-  for (const p of body) c.stroke(p)
-  c.fillStyle = color
-  for (const p of body) c.fill(p)
-  c.fillStyle = edge
-  for (const d of a.fill ?? []) c.fill(new Path2D(d))
-  for (const [d, w] of a.line ?? []) {
-    c.lineWidth = w
-    c.stroke(new Path2D(d))
-  }
-  c.restore()
 }

@@ -1,0 +1,43 @@
+/**
+ * The meshes of a GLB file (glTF 2.0, binary): each one's name, the corners of its triangles and their order. Only what ADSB's
+ * models have is read: one list of triangles to a mesh, float corners, indices of 8, 16 or 32 bits, in the file's own buffer.
+ * The glTF 2.0 specification, "GLB File Format Specification" and "Accessors".
+ */
+export interface GlbMesh { name: string; position: Float32Array; index: Uint32Array }
+
+const JSON_CHUNK = 0x4e4f534a, BIN_CHUNK = 0x004e4942
+const FLOAT = 5126, SIZES: Readonly<Record<number, number>> = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }
+interface Accessor { bufferView: number; byteOffset?: number; componentType: number; count: number; type: string }
+interface View { byteOffset?: number; byteLength: number; byteStride?: number }
+interface Gltf { meshes?: { name?: string; primitives: { attributes: { POSITION: number }; indices?: number; mode?: number }[] }[]; accessors: Accessor[]; bufferViews: View[] }
+
+export function readGlb(bytes: Uint8Array): GlbMesh[] {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  if (bytes.length < 20 || v.getUint32(0, true) !== 0x46546c67 || v.getUint32(4, true) !== 2) throw new Error('Not a GLB file')
+  let gltf: Gltf | undefined, bin: Uint8Array | undefined
+  for (let o = 12; o + 8 <= Math.min(bytes.length, v.getUint32(8, true));) {
+    const length = v.getUint32(o, true), type = v.getUint32(o + 4, true), data = bytes.subarray(o + 8, o + 8 + length)
+    if (type === JSON_CHUNK) gltf = JSON.parse(new TextDecoder().decode(data)) as Gltf
+    else if (type === BIN_CHUNK) bin = data
+    o += 8 + length
+  }
+  if (!gltf || !bin) throw new Error('A GLB file without its parts')
+  const { accessors, bufferViews } = gltf, buffer = bin
+  /** an accessor's values, `width` to an element */
+  const values = (i: number, width: number): number[] => {
+    const a = accessors[i]!, view = bufferViews[a.bufferView]!, size = SIZES[a.componentType]
+    if (!size) throw new Error(`An accessor of type ${a.componentType}`)
+    const stride = view.byteStride ?? size * width, start = (view.byteOffset ?? 0) + (a.byteOffset ?? 0), out: number[] = []
+    const d = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength)
+    for (let e = 0; e < a.count; e++) for (let c = 0; c < width; c++) {
+      const at = start + e * stride + c * size
+      out.push(a.componentType === FLOAT ? d.getFloat32(at, true) : size === 1 ? d.getUint8(at) : size === 2 ? d.getUint16(at, true) : d.getUint32(at, true))
+    }
+    return out
+  }
+  return (gltf.meshes ?? []).flatMap((m) => m.primitives.filter((p) => (p.mode ?? 4) === 4).map((p) => {
+    const position = Float32Array.from(values(p.attributes.POSITION, 3))
+    const index = p.indices === undefined ? Uint32Array.from({ length: position.length / 3 }, (_, i) => i) : Uint32Array.from(values(p.indices, 1))
+    return { name: m.name ?? '', position, index }
+  }))
+}

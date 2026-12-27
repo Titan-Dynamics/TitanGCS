@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { newpos } from '@tgcs/core/mission/geodesy.ts'
 import type { Plane } from '@tgcs/core/outputs/adsb/index.ts'
 import { blips, nextRange, ringStep, wheeled } from '../src/map/airspace/blips.ts'
-import { threatColor } from '../src/map/airspace/traffic.ts'
+import { bankOf, shownHeading, threatColor } from '../src/map/airspace/traffic.ts'
 
 const own = { lat: 34, lng: -118 }
 const plane = (bearing: number, meters: number, more: Partial<Plane> = {}) =>
@@ -35,4 +35,23 @@ it('zooms through its ranges by its buttons and anywhere between by the wheel, a
   expect([1000, 2000, 5000, 10_000, 20_000, 50_000].map(ringStep)).toEqual([200, 500, 1000, 2000, 5000, 10_000])
   // past its range, to its corners
   expect(blips([plane(0, 8000), plane(0, 13_000)], own, 0, 0, 5000, 10_000).map((b) => Math.round(b.y * 10) / 10)).toEqual([-1.6])
+})
+it('turns an aircraft to the heading it reports over about a second, the short way round', () => {
+  expect(shownHeading('t1', 350, 0)).toBe(350)
+  // past north, the short way: up, not down through 180
+  const soon = shownHeading('t1', 20, 300), later = shownHeading('t1', 20, 3000)
+  expect((soon - 350 + 360) % 360).toBeGreaterThan(0)
+  expect((soon - 350 + 360) % 360).toBeLessThan(30)
+  expect(later).toBeCloseTo(20, 0)
+})
+it('banks an aircraft into its turn as its speed asks, to 30 degrees, and levels it flying straight', () => {
+  // 3 degrees a second to the right at 60 m/s: about 18 degrees once it has leant in
+  for (let t = 0; t <= 6000; t += 100) shownHeading('b1', 90 + Math.floor(t / 1000) * 3, t)
+  expect(bankOf('b1', 60)).toBeGreaterThan(14)
+  expect(bankOf('b1', 60)).toBeLessThan(19)
+  // as fast at 250 m/s: no more than 30
+  expect(bankOf('b1', 250)).toBe(30)
+  // the same heading for a while: level again
+  for (let t = 6100; t <= 14_000; t += 100) shownHeading('b1', 108, t)
+  expect(Math.abs(bankOf('b1', 60))).toBeLessThan(1)
 })
