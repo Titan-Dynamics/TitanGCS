@@ -7,10 +7,12 @@ import { Button, Card, cx, Icon, showError, showMessage } from '../../../compone
 import { ParamBits, ParamCheck, ParamControl, ParamNumber, ParamSelect, useMeta, writeParam, type ParamNumberProps } from '../../../params/index.ts'
 import { desktop, link, useField, useParams, useSelectedKey, useSelectedVehicle, useVehicles } from '../../../stores/index.ts'
 
-export function SetupPage({ title, warning, actions, children }: { title: string; warning?: string | undefined; actions?: ReactNode; children: ReactNode }) {
+/** `about`: a line under the title, as TP's CardPage has one. `width`: the most the page takes of a wide window, in px. */
+export function SetupPage({ title, about, width, warning, actions, children }: { title: string; about?: string; width?: number; warning?: string | undefined; actions?: ReactNode; children: ReactNode }) {
   return (
-    <div className="sp">
+    <div className="sp" style={width ? { maxWidth: width } : undefined}>
       <header className="sh"><h2 className="h1">{title}</h2>{actions}{warning && <span className="warning"><Icon name="warn" size={15} className="yl" />{warning}</span>}</header>
+      {about && <p className="about sa">{about}</p>}
       {children}
     </div>
   )
@@ -44,14 +46,16 @@ export function Tr({ cells, now, off, label }: { cells: readonly ReactNode[]; no
   return <div role="row" className={cx(now && 'now', off && 'off')} aria-label={label} aria-current={now || undefined}>{cells.map((c, i) => <span role="cell" key={i}>{c}</span>)}</div>
 }
 /** Where a pulse is in its range. */
-export function PulseBar({ value, label, marks = [], bad = [], min = 800, max = 2200, flipped }: { value: number; label: string; marks?: readonly number[]; bad?: readonly number[]; min?: number; max?: number; flipped?: boolean }) {
+/** `thick`: TP's BarCell, filled in the accent as high as its row's text, with what `text` says in its middle. */
+export function PulseBar({ value, label, marks = [], bad = [], min = 800, max = 2200, flipped, thick, text }: { value: number; label: string; marks?: readonly number[]; bad?: readonly number[]; min?: number; max?: number; flipped?: boolean; thick?: boolean; text?: string }) {
   const at = (v: number) => { const f = Math.max(0, Math.min(1, (v - min) / (max - min))); return `${100 * (flipped ? 1 - f : f)}%` }
   const there = value > min && value < max
   return (
-    <span className="pb" role="meter" aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={there ? value : undefined} aria-valuetext={there ? `${value}` : 'No signal'}>
+    <span className={thick ? 'pb thick' : 'pb'} role="meter" aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={there ? value : undefined} aria-valuetext={there ? `${value}` : 'No signal'}>
       {there && <i style={{ width: at(value) }} />}
       {marks.filter((m) => m > 0).map((m, i) => <b key={i} style={{ left: at(m) }} />)}
       {bad.filter((m) => m > 0).map((m, i) => <b key={`b${i}`} className="bad" style={{ left: at(m) }} />)}
+      {text && <span className="txt">{text}</span>}
     </span>
   )
 }

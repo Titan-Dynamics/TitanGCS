@@ -1,5 +1,5 @@
 /** TP ConfigRadioInput.cs and its Layout. */
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { MAV_CMD } from '@tgcs/core/mavlink/generated/enums.ts'
 import { CHANNELS, channelFunction, channelNames, isReceived, RadioCalibration, sticksOf, type Range } from '@tgcs/core/setup/channels.ts'
 import { Button, Card, showError } from '../../../components/index.ts'
@@ -71,7 +71,7 @@ export default function Radio() {
   }
   const state = (): Told => {
     if (step === 'save') return { tone: 'good', text: `Channel ${saving}` }
-    if (armed) return { tone: 'bad', text: 'The vehicle is armed. Disarm it to calibrate.' }
+    if (armed) return { tone: 'bad', text: 'Disarm the vehicle to calibrate.' }
     if (result && (step === 'none' || result.tone === 'bad')) return result
     if (!signal) return { tone: 'caution', text: `No signal. ${CHECK}` }
     if (step === 'move') { const left = received.filter((c) => !cal.current.wentAllTheWay(c)); return left.length > 0 ? { tone: 'caution', text: `Not at both ends yet: ${names(left)}.` } : { tone: 'good', text: 'Everything has gone from end to end.' } }
@@ -79,50 +79,61 @@ export default function Radio() {
     return all.filter(isStick).every((c) => { const r = rangeOf(c); return r.min === 1100 && r.max === 1900 }) ? { tone: 'caution', text: 'Not calibrated yet.' } : { tone: 'good', text: 'Calibrated.' }
   }
   const now = state()
-  const [title, text] = step === 'move' ? ['Move everything to its limits', 'Move both sticks all the way around, and every switch, dial and slider from one end to the other. The marks on the bars go with them, to about 1100 and 1900 on most transmitters.']
-    : step === 'rest' ? ['Let go of the sticks', `${rover ? 'Leave the sticks in the middle, the throttle too. ' : 'Leave the sticks in the middle, and the throttle all the way down. '}Where each one rests is saved as its trim.`]
-      : step === 'save' ? ['Saving', 'The range of each channel is written to the vehicle.'] : ['Calibrate Radio', 'Teaches the vehicle how far each stick and switch goes. Do it before the first flight, and again after changing the transmitter or its settings.']
+  // TP ShowStep
+  const [title, text] = step === 'move' ? ['Move everything to its limits', 'Every stick, switch and dial, to both ends.']
+    : step === 'rest' ? ['Center the sticks', rover ? 'The throttle too.' : 'Throttle all the way down.']
+      : step === 'save' ? ['Saving', ''] : ['Calibrate Radio', 'Remove the props first. Turn on the transmitter, with the receiver connected.']
   const protocols = params.get('RC_PROTOCOLS')?.value
   const stick = (x: number, y: number) => <Stick key={`${x}${y}`} axes={[x, y].map((c) => ({ name: nameOf(c), value: pulses[c - 1] ?? 0, ...rangeOf(c), falls: isReversed(c) !== (c === sticks.pitch) }))} />
   return (
-    <SetupPage title="Radio Calibration">
-      <div className="cards" style={{ '--least': '330px' } as React.CSSProperties}>
-        <Card title={title} active={calibrating} aria-label="Calibrate Radio">
-          <div className="steps" aria-hidden>{['move', 'rest', 'save'].map((s, i) => <i key={s} className={['move', 'rest', 'save'].indexOf(step) >= i ? 'on' : ''} />)}</div>
-          <About>{text}</About>
-          {step === 'none' && <About>Take the props off first, or unplug the motors&apos; power: the sticks can arm the vehicle. Then turn the transmitter on, with the receiver connected.</About>}
+    <SetupPage title="Radio Calibration" about="Calibrate the transmitter's sticks and switches" width={1100}>
+      {/* TP ConfigRadioInput.Layout.cs BuildPage: the sticks, and the calibration at their right; the channels; the binding */}
+      <div className="radio-top">
+        {stick(sticks.yaw, sticks.throttle)}{stick(sticks.roll, sticks.pitch)}
+        <Card title={title} active={calibrating} aria-label="Calibrate Radio" className="radio-cal">
+          {calibrating && <div className="steps" aria-hidden>{['move', 'rest', 'save'].map((s, i) => <i key={s} className={['move', 'rest', 'save'].indexOf(step) >= i ? 'on' : ''} />)}</div>}
+          {text && <About>{text}</About>}
           <Said tone={now.tone}>{now.text}</Said>
-          <div className="fx g8"><Button variant="primary" busy={step === 'save'} disabled={armed || (step === 'rest' && !signal)} onClick={next}>{step === 'move' ? 'Done' : step === 'rest' ? 'Save' : step === 'save' ? 'Saving' : 'Calibrate Radio'}</Button>{(step === 'move' || step === 'rest') && <Button onClick={() => { setResult(undefined); set('none') }}>Cancel</Button>}</div>
+          <div className="fx g8 foot"><Button variant="primary" busy={step === 'save'} disabled={armed || (step === 'rest' && !signal)} onClick={next}>{step === 'move' ? 'Done' : step === 'rest' ? 'Save' : step === 'save' ? 'Saving' : 'Calibrate Radio'}</Button>{(step === 'move' || step === 'rest') && <Button onClick={() => { setResult(undefined); set('none') }}>Cancel</Button>}</div>
         </Card>
-        <Card title="Sticks"><div className="fx g16" style={{ justifyContent: 'center' }}>{stick(sticks.yaw, sticks.throttle)}{stick(sticks.roll, sticks.pitch)}</div></Card>
-        {(protocols === undefined || (protocols & 33) !== 0) && <Bind vehicle={key} disabled={armed || calibrating} />}
-        {params.has('ELEVON_MIXING') && <Card title="Elevon Config"><ParamRow title="Elevon mixing" of="ELEVON_MIXING" tick /><ParamRow title="Reverse the mixing" of="ELEVON_REVERSE" tick /><ParamRow title="Reverse elevon channel 1" of="ELEVON_CH1_REV" tick /><ParamRow title="Reverse elevon channel 2" of="ELEVON_CH2_REV" tick /></Card>}
       </div>
-      <Table label="Channels" columns="28px minmax(110px,1fr) minmax(140px,3fr) 70px 48px 48px 48px 62px" least={600} heads={['Ch', 'Function', 'Position', 'Now', 'Min', 'Trim', 'Max', 'Reverse']}>
+      <Table label="Channels" columns="30px minmax(110px,1fr) minmax(220px,3fr) 52px 52px 52px 64px" least={620} heads={['#', 'Function', 'Position', 'Min', 'Trim', 'Max', 'Reverse']}>
         {all.map((c) => {
           const there = isReceived(pulses[c - 1]), r = rangeOf(c), found = cal.current.isFound(c), value = (v: number) => <span className={found ? 'cy n' : ''}>{v > 0 ? Math.round(v) : ''}</span>
-          return <Tr key={c} label={`Channel ${c}`} off={!there} cells={[c, <b key="f">{nameOf(c) || <span className="t3">None</span>}</b>, <PulseBar key="b" value={pulses[c - 1]!} label={`Channel ${c} position`} marks={there ? [r.min, r.trim, r.max] : []} flipped={isReversed(c)} />, there ? pulses[c - 1] : 'No signal', value(r.min), value(r.trim), value(r.max),
+          return <Tr key={c} label={`Channel ${c}`} off={!there} cells={[<span className="t3" key="n">{c}</span>, <b key="f">{nameOf(c) || <span className="t3">None</span>}</b>, <Fragment key="b"><span className="n pulse">{there ? pulses[c - 1] : ''}</span><PulseBar thick value={pulses[c - 1]!} label={`Channel ${c} position`} marks={there ? [r.min, r.trim, r.max] : []} flipped={isReversed(c)} text={there ? '' : 'No signal'} /></Fragment>, value(r.min), value(r.trim), value(r.max),
             copter && isStick(c) ? '' : <ParamCheck key="r" name={reversedName(c)} label={`Reverse channel ${c}`} {...(params.has(`RC${c}_REV`) && { on: -1, off: 1 })} />]} />
         })}
       </Table>
+      {(protocols === undefined || (protocols & 33) !== 0) && <Bind vehicle={key} disabled={armed || calibrating} />}
+      {params.has('ELEVON_MIXING') && <Card title="Elevon Config"><ParamRow title="Elevon mixing" of="ELEVON_MIXING" tick /><ParamRow title="Reverse the mixing" of="ELEVON_REVERSE" tick /><ParamRow title="Reverse elevon channel 1" of="ELEVON_CH1_REV" tick /><ParamRow title="Reverse elevon channel 2" of="ELEVON_CH2_REV" tick /></Card>}
       {copter && <About>A copter&apos;s sticks can&apos;t be reversed here: that would make it uncontrollable. Reverse them in the transmitter.</About>}
     </SetupPage>
   )
 }
 interface Axis extends Range { name: string; value: number; falls: boolean }
-/** TP RCStickControl: where a stick is, in the box of its range. */
+/** The two arrows before an axis' name: up and down, or left and right. TP RCStickControl DrawName. */
+const Ways = ({ across }: { across?: boolean }) => (
+  <svg className="ways" viewBox="0 0 14 14" aria-hidden>{across ? <path d="M5 3.5L1.5 7 5 10.5zM9 3.5L12.5 7 9 10.5z" /> : <path d="M3.5 5L7 1.5 10.5 5zM3.5 9L7 12.5 10.5 9z" />}</svg>
+)
+/**
+ * TP RCStickControl: a stick as a card: a dot where it is, in the box of how far it goes; over it the axis that goes up and down
+ * with its pulse, and under it the one that goes across.
+ */
 export function Stick({ axes }: { axes: Axis[] }) {
   const at = (v: number, falls: boolean) => { const f = (Math.max(800, Math.min(2200, v)) - 800) / 1400; return 100 * (falls ? 1 - f : f) }
   const [x, y] = axes as [Axis, Axis], there = isReceived(x.value) && isReceived(y.value)
   const box = { x: Math.min(at(x.min, x.falls), at(x.max, x.falls)), y: 100 - Math.max(at(y.min, y.falls), at(y.max, y.falls)), w: Math.abs(at(x.max, x.falls) - at(x.min, x.falls)), h: Math.abs(at(y.max, y.falls) - at(y.min, y.falls)) }
+  const name = (a: Axis, across?: boolean) => <div className="axis"><Ways {...(across && { across })} /><b className="el">{a.name}</b><span className="n t2">{isReceived(a.value) ? Math.round(a.value) : ''}</span></div>
   return (
-    <div className="col g6" style={{ flex: '0 1 170px', alignItems: 'center' }}>
+    <section className="card stick-card" aria-label={`${y.name}, ${x.name}`}>
+      {name(y)}
       <svg className="stick" viewBox="0 0 100 100" role="img" aria-label={`${x.name} ${there ? Math.round(x.value) : 'no signal'}, ${y.name} ${there ? Math.round(y.value) : 'no signal'}`}>
-        <path d="M50 4V96M4 50H96" stroke="var(--sep)" strokeWidth={0.8} />{x.max > 0 && y.max > 0 && <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={2} fill="none" stroke="var(--t3)" strokeWidth={0.8} />}
-        {there ? <circle cx={at(x.value, x.falls)} cy={100 - at(y.value, y.falls)} r={6} fill="var(--cy)" /> : <text x={50} y={53} textAnchor="middle" fontSize={8} fill="var(--t2)">No signal</text>}
+        {x.max > 0 && y.max > 0 && <rect className="range" x={box.x} y={box.y} width={box.w} height={box.h} />}
+        <path d="M50 1V99M1 50H99" stroke="var(--sep)" strokeWidth={0.8} />
+        {there ? <><circle className="ring" cx={at(x.value, x.falls)} cy={100 - at(y.value, y.falls)} r={6.4} /><circle cx={at(x.value, x.falls)} cy={100 - at(y.value, y.falls)} r={5} fill="var(--cy)" /></> : <text x={50} y={53} textAnchor="middle" fontSize={8} fill="var(--t2)">No signal</text>}
       </svg>
-      <small className="t2">{y.name}, {x.name}</small>
-    </div>
+      {name(x, true)}
+    </section>
   )
 }
 function Bind({ vehicle, disabled }: { vehicle: string; disabled: boolean }) {
@@ -136,6 +147,11 @@ function Bind({ vehicle, disabled }: { vehicle: string; disabled: boolean }) {
     } catch (e) { void showError('Spektrum Bind', e) }
     setBusy(false)
   }
-  return <Card title="Spektrum Bind"><About>For a Spektrum satellite receiver on the flight controller&apos;s own port. Pick what the transmitter sends: DSMX8 is DSMX with 8 or more channels.</About>
-    <div className="fx g8 wrap">{['Bind DSM2', 'Bind DSMX', 'Bind DSMX8'].map((t, i) => <Button key={t} disabled={disabled || busy} onClick={() => void bind(i)}>{t}</Button>)}</div>{said && <Said tone={said.tone}>{said.text}</Said>}</Card>
+  // TP BuildPage _bind: one line, the three at its right
+  return (
+    <Card className="radio-bind" aria-label="Bind a Spektrum receiver">
+      <div className="fx g8"><b className="grow">Bind a Spektrum receiver</b>{['DSM2', 'DSMX', 'DSMX8'].map((t, i) => <Button key={t} aria-label={`Bind ${t}`} disabled={disabled || busy} onClick={() => void bind(i)}>{t}</Button>)}</div>
+      {said && <Said tone={said.tone}>{said.text}</Said>}
+    </Card>
+  )
 }

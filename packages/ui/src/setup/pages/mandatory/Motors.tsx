@@ -132,7 +132,7 @@ function Multirotor() {
   if (motors.length === 0 || f?.frameClass === CLASS.heli) return <SetupPage title="Motor Setup"><About>This kind of frame has no motors to spin here.</About></SetupPage>
   const can = safe && !busy
   return (
-    <SetupPage title="Motor Setup" warning="Remove the propellers" actions={f && <div className="fx g8"><ParamSelect name={f.classParam} label="Frame class" width={150} /><ParamSelect name={f.typeParam} label="Frame type" width={150} /></div>}>
+    <SetupPage title="Motor Setup" width={1100} warning="Remove the propellers" actions={f && <div className="fx g8"><ParamSelect name={f.classParam} label="Frame class" width={150} /><ParamSelect name={f.typeParam} label="Frame type" width={150} /></div>}>
       <Safety on={safe} onChange={(on) => { setSafe(on); if (!on && running) void stop() }}>Take the propellers off first. A motor starts as soon as you press Spin, and the vehicle doesn&apos;t have to be armed.</Safety>
       {reboots && <ReverseReboot />}
       <Card title="Test"><div className="fx g12 wrap">
@@ -245,7 +245,7 @@ function Wing() {
       : said ?? (safe ? 'Ready.' : 'Turn the switch on to spin a motor.')
   const can = safe && !busy && !test && found.length > 0
   return (
-    <SetupPage title="Motor Setup" warning="Remove the propellers before testing.">
+    <SetupPage title="Motor Setup" width={1100} warning="Remove the propellers before testing.">
       <LeftOver setting={SETTING} testing={test !== undefined} />
       <Safety on={safe} onChange={(x) => { setSafe(x); if (!x && test) stop() }}>Take the propellers off first. The vehicle has to be disarmed, and its safety switch, if it has one, pressed.</Safety>
       {reboots && <ReverseReboot />}

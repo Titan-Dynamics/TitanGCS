@@ -40,6 +40,8 @@ export interface Page {
   keywords?: string
 }
 
+/** What a page is found by, in the list's search: its name, its section, and the other words it has for Search everything. */
+export const pageMatches = (p: Pick<Page, 'title' | 'section' | 'keywords'>, words: string): boolean => `${p.title} ${p.section ?? ''} ${p.keywords ?? ''}`.toLowerCase().includes(words)
 /** TP's name of the setting: "MenuOpen_ConfigMandatory" for Hardware, which is its Mandatory Hardware, "MenuOpen_ConfigOptional" */
 const keyOf = (section: string) => `MenuOpen_Config${section === 'Hardware' ? 'Mandatory' : section.replace(/ Hardware$/, '').replace(/ /g, '')}`
 export function usePageContext(): PageContext {
@@ -81,7 +83,7 @@ export function PagedScreen({ screen, pages, first, label }: { screen: Screen; p
   if (phone && listing) {
     const words = find.trim().toLowerCase(), chosen = part ?? sections.find((s) => s !== undefined)
     const open = (p: Page) => { go(p.id); useTouchState.setState({ listing: false }) }
-    const those = shown.filter((p) => (words ? `${p.title} ${p.section ?? ''} ${p.keywords ?? ''}`.toLowerCase().includes(words) : p.section === undefined || p.section === chosen))
+    const those = shown.filter((p) => (words ? pageMatches(p, words) : p.section === undefined || p.section === chosen))
     return (
       <div className="tpages">
         <Field icon="search" clearable value={find} onChange={setFind} placeholder={`Search ${screen.toUpperCase()}`} aria-label={`Search ${screen.toUpperCase()}`} />
@@ -93,19 +95,47 @@ export function PagedScreen({ screen, pages, first, label }: { screen: Screen; p
       </div>
     )
   }
+  // The list's search, by the maintainer: over every page, whatever section it is in and whether that is folded. What is found
+  // is listed in place of the sections, each under its section's name, those that can be used first; Enter opens the first
+  const sought = find.trim().toLowerCase()
+  const found = sought ? shown.filter((p) => pageMatches(p, sought)).sort((a, b) => Number(usable(b)) - Number(usable(a))) : []
+  const pick = (p: Page) => {
+    go(p.id)
+    setFind('')
+  }
   const row = (p: Page) => (
-    <button key={p.id} type="button" className={cx('tr', p.section === undefined && 'h', p === page && 'on', !usable(p) && 'dis')} aria-current={p === page ? 'page' : undefined} onClick={() => go(p.id)}
+    <button key={p.id} type="button" className={cx('tr', p.section === undefined && 'h', p === page && 'on', !usable(p) && 'dis')} aria-current={p === page ? 'page' : undefined} onClick={() => pick(p)}
       data-tip={usable(p) ? undefined : p.needs === 'no vehicle' ? 'Disconnect to use this page' : 'Connect to a vehicle to use this page'}><span className="el">{t(p.title)}</span></button>
   )
   return (
     <div className="body paged">
       {phone ? <div className="tpages-head"><IconButton icon="left" label="Back" onClick={() => useTouchState.setState({ listing: true })} /><span className="t2 b">{screen.toUpperCase()}</span></div> : <nav ref={list} className={cx('pn tree', sections.every((s) => s === undefined) && 'plain')} aria-label={label}>
-        {sections.map((s) => s === undefined ? shown.filter((p) => p.section === undefined).map(row) : (
-          <div key={s} className="col" style={{ gap: 1 }}>
-            <button type="button" className="tr h" aria-expanded={isOpen(s)} onClick={() => writeSetting(keyOf(s), !isOpen(s))}>{s}<Icon name="right" size={13} /></button>
-            <Fold open={isOpen(s)}>{shown.filter((p) => p.section === s).map(row)}</Fold>
-          </div>
-        ))}
+        <Field
+          icon="search" small clearable value={find} onChange={setFind} placeholder="Search..." aria-label={`Search ${screen.toUpperCase()}`}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && found[0]) pick(found[0])
+            else if (e.key === 'Escape' && find) setFind('')
+            else return
+            e.preventDefault()
+            e.stopPropagation()
+          }}
+        />
+        {sought ? <>
+          {[...new Set(found.map((p) => p.section))].map((n) => (
+            <div key={n ?? ''} className="col" style={{ gap: 1 }}>
+              {n !== undefined && <div className="cap">{n}</div>}
+              {found.filter((p) => p.section === n).map(row)}
+            </div>
+          ))}
+          {found.length === 0 && <div className="cap">Nothing found</div>}
+        </> : <>
+          {sections.map((s) => s === undefined ? shown.filter((p) => p.section === undefined).map(row) : (
+            <div key={s} className="col" style={{ gap: 1 }}>
+              <button type="button" className="tr h" aria-expanded={isOpen(s)} onClick={() => writeSetting(keyOf(s), !isOpen(s))}>{s}<Icon name="right" size={13} /></button>
+              <Fold open={isOpen(s)}>{shown.filter((p) => p.section === s).map(row)}</Fold>
+            </div>
+          ))}
+        </>}
       </nav>}
       <section className="grow pageview" aria-label={t(page?.title)}>
         {page && !usable(page) && <EmptyState icon="link" title={page.title}>{page.needs === 'no vehicle' ? 'Disconnect from the vehicle to use this page.' : open ? 'Waiting for the vehicle’s parameters.' : 'Connect to a vehicle to use this page.'}</EmptyState>}
