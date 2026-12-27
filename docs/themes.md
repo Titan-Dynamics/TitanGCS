@@ -99,9 +99,10 @@ Parts: `app` (with `data-connected`, `data-armed`), `topbar`, `nav`, `nav-item`,
 ## What a theme can't do
 
 - Hide whether the vehicle is armed, or a caution or an error. A theme whose styles do is not applied.
-- Have text, warnings or what is chosen in colors that can't be read on their ground: the contrast is checked in dark and in light
-  (`LEGIBLE` in `core/src/theme/resolve.ts`).
 - Load anything: no `@import`, no address. A picture is written into the file, `url("data:…")`. No scripts.
+
+Its colors are its own: a theme is applied with any there are, also where a text can't be read on them. Those that come with the app are held
+to a least contrast by a test (`LEGIBLE` in `core/src/theme/resolve.ts`).
 
 ## In the code
 

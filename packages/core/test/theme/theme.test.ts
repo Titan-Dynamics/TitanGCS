@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { contrast, parseColor, withAlpha } from '../../src/theme/color.ts'
-import { kindOf, readTheme, resolveTheme, ruled, themeCss, tokenVar, type ThemeSource } from '../../src/theme/index.ts'
+import { illegible, kindOf, readTheme, resolveTheme, ruled, themeCss, tokenVar, type ThemeSource } from '../../src/theme/index.ts'
 import { themeJsonSchema } from '../../src/theme/schema.ts'
 
 const at = new URL('../../data/themes/', import.meta.url)
@@ -27,6 +27,7 @@ describe('the themes that come with the app', () => {
       expect(Object.keys(t.dark).filter((k) => !k.startsWith('palette.')).sort()).toEqual(Object.keys(t.light).filter((k) => !k.startsWith('palette.')).sort())
       expect(t.dark['surface.panel']).not.toBe(t.light['surface.panel'])
       expect(Object.values(t.dark).filter((v) => /[{}]/.test(String(v)))).toEqual([])
+      expect([illegible(t.dark), illegible(t.light)]).toEqual([[], []])
     }
   })
   it('Glacier and Neon Dusk are Titan Dynamics in other colors: its HUD and its panels, with screens that move as they change, and armed keeps the warning\u2019s color, which is not the accent', () => {
@@ -141,13 +142,17 @@ describe('what is wrong is said, with its place', () => {
   })
 })
 
-describe('what must be read can be, whatever a theme does', () => {
+describe('a person’s own theme has the colors it says, also those that can’t be read', () => {
   it.each([
-    ['text on a panel', { dark: { text: { primary: '#333333' } } }, 'text.primary can\'t be read on surface.'],
-    ['what is wrong', { dark: { status: { warning: '#222222' } } }, 'on status.warning in dark'],
-    ['in light as well', { light: { text: { primary: '#EEEEEE' } } }, 'in light'],
-    ['a color nobody sees', { dark: { status: { warning: '#FF000000' } } }, 'can\'t be read'],
-  ])('%s', (_, file, words) => { expect(why(theme('a', file))).toContain(words) })
+    ['text on a panel', { dark: { text: { primary: '#333333' } } }],
+    ['navy with Recon’s black text on it', { extends: 'recon', tokens: { palette: { signal: '#00004A' } }, dark: { accent: { color: '#00004A' } } }],
+    ['in light as well', { light: { text: { primary: '#EEEEEE' } } }],
+    ['a color nobody sees', { dark: { status: { warning: '#FF000000' } } }],
+  ])('%s', (_, file) => {
+    expect(why(theme('a', file))).toBe('')
+    const t = resolve(theme('a', file))
+    expect([...illegible(t.dark), ...illegible(t.light)]).not.toEqual([])
+  })
 })
 
 describe('the parts', () => {

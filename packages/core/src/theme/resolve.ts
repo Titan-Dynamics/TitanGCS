@@ -53,7 +53,7 @@ export const kindOf = (v: string | number): Kind =>
   (typeof v === 'number' ? 'number' : parseColor(v) ? 'color' : /^-?[\d.]+px$/.test(v) ? 'length' : /^[\d.]+m?s$/.test(v) ? 'time' : 'text')
 const kinds: Record<Kind, string> = { number: 'a number', color: 'a color', length: 'a length, as "6px"', time: 'a time, as "0.2s"', text: 'text' }
 
-/** What must be read whatever a theme does: the text and what it stands on, and the least contrast. */
+/** What must be read in the themes that come with the app, which a test holds them to: the text and what it stands on, and the least contrast. A person's own has the colors it says. */
 /** `under`: what the ground itself lies on, where that is not the window: a HUD's casing is drawn on its ground */
 const LEGIBLE: readonly (readonly [ink: string, back: string, least: number, under?: string])[] = [
   ['text.primary', 'surface.panel', 4.5], ['text.primary', 'surface.card', 4.5], ['text.secondary', 'surface.panel', 3],
@@ -68,7 +68,7 @@ const LEGIBLE: readonly (readonly [ink: string, back: string, least: number, und
   ['hud.recon.warning', 'hud.recon.textCasing', 2.5, 'hud.recon.groundTop'],
 ]
 
-function check(tokens: Tokens, base: Tokens, at: string, side: Side): void {
+function check(tokens: Tokens, base: Tokens, at: string): void {
   for (const [name, v] of Object.entries(tokens)) {
     if (name.startsWith(PALETTE)) continue
     if (!Object.hasOwn(base, name)) throw new ThemeError(`${at}there is no token ${name}`)
@@ -76,11 +76,14 @@ function check(tokens: Tokens, base: Tokens, at: string, side: Side): void {
     if (kind !== got && kind !== 'text') throw new ThemeError(`${at}${name} must be ${kinds[kind]}, and is ${JSON.stringify(v)}`)
     if (typeof v === 'number' ? !Number.isFinite(v) : /[;{}<>\\]|\/\*|url\(|image-set/i.test(v)) throw new ThemeError(`${at}${name} can't be ${JSON.stringify(v)}`)
   }
+}
+/** What can't be read in it, of what must be. */
+export function illegible(tokens: Tokens): string[] {
   const color = (name: string, under: Rgb): Rgb => { const c = parseColor(String(tokens[name]))!; return blend(under, c.rgb, c.alpha) }
-  for (const [ink, back, least, under = 'surface.window'] of LEGIBLE) {
+  return LEGIBLE.flatMap(([ink, back, least, under = 'surface.window']) => {
     const ground = color(back, color(under, [0, 0, 0])), ratio = contrast(color(ink, ground), ground)
-    if (ratio < least) throw new ThemeError(`${at}${ink} can't be read on ${back} in ${side}: its contrast is ${ratio.toFixed(1)}, and ${least} is the least`)
-  }
+    return ratio < least ? [`${ink} on ${back}: ${ratio.toFixed(1)}, and ${least} is the least`] : []
+  })
 }
 
 /** The colors for Reset, a token's in place of its name. */
@@ -109,7 +112,7 @@ export function resolveTheme(id: string, sources: ReadonlyMap<string, ThemeSourc
   const side = (s: Side): Tokens => {
     const all = (list: typeof chain) => follow(Object.assign({}, ...list.flatMap((c) => [flat(c.file.tokens), flat(c.file[s])])) as Record<string, string | number>, at)
     const tokens = all(chain)
-    if (id !== BASE) check(tokens, all(chain.slice(0, 1)), at, s)
+    if (id !== BASE) check(tokens, all(chain.slice(0, 1)), at)
     return tokens
   }
   const panels: Panels = {}, dark = side('dark'), light = side('light')
