@@ -130,8 +130,8 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
           <Recenter touch />
           <TouchViews vehicle={vehicle !== undefined} />
         </div></div> : <div className="over">
-          {/* the mission's strip, as wide as the map, where there is one; under it the map's own controls in a line: the
-              views at the left, its settings at the right, before the zoom's rail (fly.css) */}
+          {/* the mission's strip, as wide as the map, where there is one; under it the map's own controls in a line, its
+              settings after all the others (fly.css) */}
           <div className="fly-top">
             <MissionProgressBar />
             <div className="fly-view">
@@ -170,12 +170,15 @@ function Recenter({ touch = false }: { touch?: boolean }) {
 }
 /**
  * From above, from the side, behind the vehicle and from it: the one map's views. The last two go with a vehicle. `children`:
- * what is before them. The HUD's tick, which comes and goes with the view from the vehicle, is after them, so that nothing
- * moves for it.
+ * what is before them. After them the tick for the aircraft around, always, and then the HUD's, which comes and goes with the
+ * view from the vehicle.
  */
 function ViewSwitch({ vehicle, children }: { vehicle: boolean; children?: ReactNode }) {
   const [mode, setMode] = useMapMode()
   const [hud, setHud] = useSetting(keys3D.hud, in3D.hud)
+  // TP's ADSB of its settings (enableadsb), at hand on the map by the maintainer. It asks for no server here, as Map Settings
+  // does where it is turned on: the one that was set, or the one there is without
+  const [traffic, setTraffic] = useSetting('enableadsb', false)
   // TP's key of its 3D map
   useShortcut('Alt+F', 'Look from the vehicle, and back', () => { if (vehicle) setMode(mode === 'fpv' ? 'chase' : 'fpv') })
   // TP's key is the video's, where the HUD has it, and of the HUD over the view from the vehicle otherwise
@@ -190,6 +193,7 @@ function ViewSwitch({ vehicle, children }: { vehicle: boolean; children?: ReactN
           { value: '2d', label: '2D', tip: 'From above' }, { value: '3d', label: '3D', tip: 'Or drag with the middle button' },
           { value: 'chase', label: 'Chase', disabled: !vehicle, tip: 'Behind the vehicle. Drag to go round it, scroll to come closer' }, { value: 'fpv', label: 'FPV', disabled: !vehicle, tip: `From the vehicle (${keysText('Alt+F')})` },
         ]} />
+      <Checkbox checked={traffic} onChange={setTraffic}>ADSB</Checkbox>
       {mode === 'fpv' && <Checkbox checked={hud} onChange={setHud}>HUD</Checkbox>}
     </>
   )
@@ -233,8 +237,30 @@ function FpvHud() {
     const timer = setTimeout(() => setThere(false), HUD_FADE)
     return () => clearTimeout(timer)
   }, [on, there])
-  return there ? <div className={on ? 'fly-hudover on' : 'fly-hudover'} style={{ transitionDuration: `${HUD_FADE}ms` }}><HudPane overlay /></div> : null
+  // Its top and its foot are clear of the map's own controls at the top and at the bottom, by the maintainer: its marks there
+  // were under them. By as much at both ends, the more of the two, so that its middle stays the middle of the view, where
+  // the camera looks; and by no more than a quarter of the map
+  const map = useMap()
+  const [inset, setInset] = useState(0)
+  useEffect(() => {
+    if (!there) return
+    const box = map.getContainer().parentElement
+    if (!box) return
+    const top = box.querySelector('.fly-top'), foot = box.querySelector('.fly-where')
+    const measure = () => {
+      const all = box.getBoundingClientRect(), over = top?.getBoundingClientRect(), under = foot?.getBoundingClientRect()
+      const most = Math.max(over ? over.bottom - all.top : 0, under ? all.bottom - under.top : 0)
+      setInset(Math.round(Math.min(most + CLEAR_OF, all.height / 4)))
+    }
+    const sizes = new ResizeObserver(measure)
+    for (const el of [box, top, foot]) if (el) sizes.observe(el)
+    measure()
+    return () => sizes.disconnect()
+  }, [map, there])
+  return there ? <div className={on ? 'fly-hudover on' : 'fly-hudover'} style={{ transitionDuration: `${HUD_FADE}ms`, top: inset, bottom: inset }}><HudPane overlay /></div> : null
 }
+/** the room between the map's controls and the HUD over it, in px */
+const CLEAR_OF = 8
 /** how long the HUD over the map takes to come and to go, in ms */
 const HUD_FADE = 250
 /**

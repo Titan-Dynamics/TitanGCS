@@ -18,17 +18,20 @@
 .fly-progress .line>b.next{background:var(--tk-progress-flown);color:var(--tk-progress-next)}
 @container (max-width:240px){.fly-progress .line>b.num{width:8px;height:8px;margin:-4px 0 0 -4px;font-size:0}}
 .fly-progress .line>em{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--tk-progress-flown);box-shadow:0 0 0 2px var(--float)}
-/* The map's own controls at its top: the mission's strip, as wide as the map, where there is one, and under it one line, at
-   its left the button that brings the map back to the vehicle and the views, and the settings at its right, before the zoom's
-   rail; the map has the mouse between them. */
+/* The map's own controls at its top left: the mission's strip, as wide as the map, where there is one, and under it one line
+   with the button that brings the map back to the vehicle, the views, the ticks for the aircraft around and for the HUD
+   where it is, and the settings after all of them; no further than the zoom's rail. */
 .map>.over>.fly-top{position:absolute;left:12px;top:12px;right:12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
 .fly-top>*{pointer-events:auto}
 .fly-top>.fly-progress{align-self:stretch;pointer-events:none}
-.fly-view{display:flex;align-items:center;gap:8px;align-self:stretch;margin-right:44px;pointer-events:none}
-.fly-view>*{pointer-events:auto}
-.fly-view>.disc:last-child{margin-left:auto}
-/* the HUD's tick beside it, on the map as its buttons are */
-.fly-view>.ckl{height:36px;padding:0 12px 0 10px;border-radius:var(--r3);background:var(--tk-mapButton-background);box-shadow:var(--line-glass);font-weight:var(--w6)}
+.fly-view{display:flex;align-items:stretch;gap:8px;max-width:calc(100% - 44px)}
+/* Every part of the line is as high as the theme has the map's buttons, as round as they are, and of their glass: the views
+   and the ticks take all three from them, and what is chosen among the views is as round too. */
+.map>.over .fly-view>:is(.seg,.ckl){height:auto;border-radius:var(--r3);background:var(--tk-mapButton-background);box-shadow:var(--line-glass)}
+.fly-view>.seg{align-items:stretch}
+.fly-view>.seg>.sg{height:auto;border-radius:var(--r3)}
+/* the ticks beside it, for the aircraft around and for the HUD */
+.fly-view>.ckl{padding:0 12px 0 10px;font-weight:var(--w6)}
 /* what is of the map's own zoom fades in and out, and takes no press on its way out; the zoom's rail has the whole map to be
    placed in, as it had, and leaves it the mouse */
 /* it is what is in it that fades, and not the box round it: the zoom's rail is glass, and a parent with an opacity would
