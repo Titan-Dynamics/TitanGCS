@@ -1,6 +1,7 @@
-import { outlines } from './outline.ts'
+import { AIRCRAFT, drawAircraft, GRID } from './aircraft.ts'
+import { token } from '../../theme/tokens.ts'
 
-/** The aircraft's pictures by category, in a color. TP GMapMarkerADSBPlane. */
+/** The aircraft's pictures by category, in a color: drawn from their outlines (aircraft.ts), which by the maintainer take the place of TP GMapMarkerADSBPlane's sprites. */
 /** a picture's side, in the 2D map's pixels */
 export const SIZE = 72
 /** half an aircraft's picture is no smaller than this in the air, in meters */
@@ -9,53 +10,28 @@ export const SHEET_REAL = 30
 export const drawnHalf = (scale: number, pixelsPerMeter: number): number => Math.max(SHEET_REAL * scale * 2 * pixelsPerMeter, (SIZE * scale) / 2)
 /** The picture's lowest height above the ground: it is not drawn into it. */
 export const ABOVE_GROUND = 10
-const files = import.meta.glob<string>('./sprites/*.png', { eager: true, query: '?url', import: 'default' })
-const pictures = new Map<string, HTMLImageElement>()
+/** a picture's side in its own pixels: sharp where the map draws it large up close */
+const DRAWN = 256
 const colored = new Map<string, HTMLCanvasElement>()
 
-/** A sprite with its white parts in a color; undefined until it has loaded. TP GMapMarkerADSBPlane.ColorSprite. */
-export function spritePicture(name: string, color: string): HTMLCanvasElement | undefined {
-  const key = `${name} ${color}`
+/** An aircraft in a color, with the map's dark edge (aircraft.ts). */
+export function spritePicture(name: string, color: string): HTMLCanvasElement {
+  const edge = token('map.casing'), key = `${name} ${color} ${edge}`
   const done = colored.get(key)
   if (done) return done
-  let image = pictures.get(name)
-  if (!image) {
-    image = new Image()
-    image.src = files[`./sprites/${name}.png`]!
-    pictures.set(name, image)
-  }
-  if (!image.complete || !image.naturalWidth) return undefined
-  const layer = (draw: (c: CanvasRenderingContext2D) => void) => {
-    const el = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE })
-    draw(el.getContext('2d', { willReadFrequently: true })!)
-    return el
-  }
-  const fill = layer((c) => {
-    c.fillStyle = color
-    c.fillRect(0, 0, SIZE, SIZE)
-  }).getContext('2d')!.getImageData(0, 0, 1, 1).data
-  const el = layer((c) => {
-    c.drawImage(image, 0, 0, SIZE, SIZE)
-    const data = c.getImageData(0, 0, SIZE, SIZE)
-    for (let i = 0; i < data.data.length; i += 4) if (data.data[i + 3] && data.data[i] === 255 && data.data[i + 1] === 255 && data.data[i + 2] === 255) data.data.set(fill, i)
-    c.putImageData(data, 0, 0)
-  })
+  const el = Object.assign(document.createElement('canvas'), { width: DRAWN, height: DRAWN })
+  drawAircraft(el.getContext('2d')!, name, color, edge, DRAWN)
   colored.set(key, el)
   return el
 }
 
 const shapes = new Map<string, Path2D>()
-/** A sprite's outline as a path from its middle, in the picture's pixels: sharp at any size and turn, which the picture itself is not where it is tiny. Undefined until it has loaded. */
-export function spriteShape(name: string): Path2D | undefined {
+/** An aircraft's body as one path from its middle, in a picture's SIZE: sharp at any size and turn. */
+export function spriteShape(name: string): Path2D {
   const done = shapes.get(name)
   if (done) return done
-  const picture = spritePicture(name, 'white')
-  if (!picture) return undefined
-  const { data } = picture.getContext('2d')!.getImageData(0, 0, SIZE, SIZE), path = new Path2D()
-  for (const line of outlines((x, y) => (x < 0 || y < 0 || x >= SIZE || y >= SIZE ? 0 : data[(y * SIZE + x) * 4 + 3]! / 255), SIZE)) {
-    line.forEach(([x, y], i) => { path[i ? 'lineTo' : 'moveTo'](x + 0.5 - SIZE / 2, y + 0.5 - SIZE / 2) })
-    path.closePath()
-  }
+  const path = new Path2D(), to = new DOMMatrix().translate(-SIZE / 2, -SIZE / 2).scale(SIZE / GRID)
+  for (const d of (AIRCRAFT[name] ?? AIRCRAFT['unknown']!).body) path.addPath(new Path2D(d), to)
   shapes.set(name, path)
   return path
 }
@@ -67,20 +43,15 @@ const STEP = 2, ROUND = 7, RISE = 6
 /**
  * A picture as a low solid, for the map's own picture: its outline blown up like a cushion, rounded at its edges, flatter
  * below than on top, with the picture itself on it, which cuts its outline. From above it is the picture; from the side it has
- * a body. Two long and wide, its nose to the north; undefined until the picture has loaded. By the maintainer.
+ * a body. Two long and wide, its nose to the north. By the maintainer.
  */
-export function spriteSolid(name: string): Solid | undefined {
+export function spriteSolid(name: string): Solid {
   const done = solids.get(name)
   if (done) return done
-  let image = pictures.get(name)
-  if (!image) {
-    image = new Image()
-    image.src = files[`./sprites/${name}.png`]!
-    pictures.set(name, image)
-  }
-  if (!image.complete || !image.naturalWidth) return undefined
   const pen = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }).getContext('2d', { willReadFrequently: true })!
-  pen.drawImage(image, 0, 0, SIZE, SIZE)
+  // only where it is matters here, and not its colors
+  const solidColor = token('map.traffic.plane')
+  drawAircraft(pen, name, solidColor, solidColor, SIZE)
   const { data } = pen.getImageData(0, 0, SIZE, SIZE)
   // how far each pixel of it is from its edge, in pixels: over it there and back
   const far = new Float32Array(SIZE * SIZE)

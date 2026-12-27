@@ -2,7 +2,6 @@ import { expect, it } from 'vitest'
 import { newpos } from '@tgcs/core/mission/geodesy.ts'
 import type { Plane } from '@tgcs/core/outputs/adsb/index.ts'
 import { blips, nextRange, ringStep, wheeled } from '../src/map/airspace/blips.ts'
-import { outlines } from '../src/map/airspace/outline.ts'
 import { threatColor } from '../src/map/airspace/traffic.ts'
 
 const own = { lat: 34, lng: -118 }
@@ -36,14 +35,4 @@ it('zooms through its ranges by its buttons and anywhere between by the wheel, a
   expect([1000, 2000, 5000, 10_000, 20_000, 50_000].map(ringStep)).toEqual([200, 500, 1000, 2000, 5000, 10_000])
   // past its range, to its corners
   expect(blips([plane(0, 8000), plane(0, 13_000)], own, 0, 0, 5000, 10_000).map((b) => Math.round(b.y * 10) / 10)).toEqual([-1.6])
-})
-it('has the outline of a picture as closed lines, with a hole the other way round', () => {
-  // a square of 4 by 4 with a hole of 2 by 2 in it
-  const at = (x: number, y: number) => (x >= 1 && x <= 4 && y >= 1 && y <= 4 && !(x >= 2 && x <= 3 && y >= 2 && y <= 3) ? 1 : 0)
-  const area = (l: readonly (readonly [number, number])[]) => l.reduce((sum, [x, y], i) => { const [a, b] = l[(i + 1) % l.length]!; return sum + (x * b - a * y) / 2 }, 0)
-  const lines = outlines(at, 6), areas = lines.map(area).sort((a, b) => Math.abs(b) - Math.abs(a))
-  expect(lines).toHaveLength(2)
-  expect(Math.abs(areas[0]!)).toBeCloseTo(15.5)
-  expect(Math.abs(areas[1]!)).toBeCloseTo(3.5, 0)
-  expect(Math.sign(areas[0]!)).toBe(-Math.sign(areas[1]!))
 })
