@@ -64,11 +64,11 @@ test('Make Terrain DAT: the screen area, the spacing checked as TP, and a cancel
   await expect(page.getByText('Spacing must be between 5 and 100 meters')).toBeVisible()
   await page.getByRole('alertdialog').getByRole('button', { name: 'OK' }).click()
   await open()
-  await spacing.getByRole('textbox').fill('100')
+  // the finest, which takes the longest: it is cancelled while it is made, however slow the window is to say so
+  await spacing.getByRole('textbox').fill('5')
   await spacing.getByRole('button', { name: 'OK' }).click()
   const progress = page.getByRole('dialog', { name: /^Generate terrain data for Lat -?\d+ Lon -?\d+$/ })
   await expect(progress.getByText(/Making block \d+ of \d+/)).toBeVisible()
-  await page.screenshot({ path: test.info().outputPath('terrain.png') })
   await progress.getByRole('button', { name: 'Close' }).click()
   await expect(progress).toHaveCount(0)
   await expect.poll(async () => (await readdir(join(userData, 'TerrainData')).catch(() => [])).length).toBe(0)

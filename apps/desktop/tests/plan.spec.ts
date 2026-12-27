@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
-import { expect, go, resize, shot, SMOKE, test } from './app.ts'
+import { expect, framesPerSecond, go, resize, shot, SMOKE, SMOOTH, test } from './app.ts'
 
 const home = { TXT_homelat: '-27.7654', TXT_homelng: '153.3301', TXT_homealt: '12', maplast_lat: '-27.7654', maplast_lng: '153.3301', maplast_zoom: '16', plan_cards_open: 'True' }
 test.use({ query: 'fake=0', settings: home })
@@ -105,7 +105,10 @@ test('a menu inside a menu opens beside its item, whichever was open before', as
   const from = (await item('Loiter').boundingBox())!, to = (await item('Forever').boundingBox())!
   expect(Math.abs(to.y - from.y)).toBeLessThan(80)
   expect(Math.min(Math.abs(to.x - from.x - from.width), Math.abs(from.x - to.x - to.width))).toBeLessThan(40)
-  // an item crossed on the way does not open in its place
+  // an item crossed on the way does not open in its place: where the window draws often enough for the pointer to be across
+  // it in less than the time it waits
+  const fps = await framesPerSecond(page)
+  if (fps < SMOOTH) return void test.info().annotations.push({ type: 'not judged', description: `an item crossed on the way: the window draws ${fps} frames a second` })
   const [poi, waypoint] = [(await item('POI').boundingBox())!, (await item('Waypoint Here').boundingBox())!]
   await page.mouse.move(poi.x + poi.width - 10, poi.y + 10)
   await page.mouse.move(waypoint.x + 20, waypoint.y + 10)
@@ -428,9 +431,10 @@ test.describe('the cards beside the map', () => {
       await page.mouse.move(a.x + 6, a.y + a.height / 2)
       await page.mouse.down()
       await page.mouse.move(a.x + 6, b.y + b.height / 2, { steps: 8 })
-      await page.waitForTimeout(280)
+      // the cards make room, and settle again: a second in a window that draws a few frames in one
+      await page.waitForTimeout(1000)
       await end()
-      await page.waitForTimeout(280)
+      await page.waitForTimeout(1000)
     }
     await drag(1, 3, async () => {
       // those it passed have made room, and nothing is changed yet

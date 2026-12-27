@@ -405,7 +405,7 @@ test.describe('the top bar', () => {
   test('the pinned modes stay beside the mode button, which is as wide as its mode, and in their order', async ({ started: { page } }) => {
     const pins = page.getByRole('group', { name: 'Pinned modes' }), mode = page.getByRole('button', { name: /^Flight mode: / })
     await expect(pins).toBeVisible()
-    // by the maintainer the button is as wide as its mode's name (F-55), so what follows it moves with a change of mode, by that alone
+    // by the maintainer the button is as wide as its mode's name, so what follows it moves with a change of mode, by that alone
     const gap = async () => {
       const [m, p] = [(await mode.boundingBox())!, (await pins.boundingBox())!]
       return Math.round((p.x - (m.x + m.width)) * 10) / 10

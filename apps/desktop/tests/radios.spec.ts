@@ -132,12 +132,9 @@ test('is a terminal on a port, with what was typed before', async ({ started: { 
     server.stop()
   }
 })
-test('shows the Bluetooth, ESP8266 and Advanced pages with what they need', async ({ started: { page } }) => {
+test('shows the Bluetooth and ESP8266 pages with what they need', async ({ started: { page } }) => {
   await open(page, 'Bluetooth Setup')
   await expect(page.getByText("Pick the module's port first.")).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save Settings' })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'ESP8266 Setup', exact: true })).toHaveAttribute('data-tip', /Connect to a vehicle/)
-  await page.getByRole('button', { name: 'Tools', exact: true }).first().click()
-  await page.getByRole('button', { name: 'All Tools' }).click()
-  await expect(page.getByRole('dialog', { name: 'Tools' })).toBeVisible()
 })

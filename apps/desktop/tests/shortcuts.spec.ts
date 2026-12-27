@@ -159,10 +159,7 @@ test('those of PLAN', async ({ started: { app, page, userData } }) => {
 test('those of a page or a window, and that is all of them', async ({ started: { app, page, userData } }) => {
   await go(page, 'SITL')
   await expect(page.getByRole('main', { name: 'SITL' }).getByRole('button').first()).toBeVisible()
-  // as many as the Swarm card has, at once, as TP: one is enough here
-  const count = page.getByRole('main', { name: 'SITL' }).getByRole('spinbutton', { name: 'Count' })
-  await count.fill('1')
-  await count.press('Enter')
+  // one vehicle: the swarm is off until it is ticked
   for (const keys of ['Ctrl+S', 'Ctrl+D']) {
     await press(page, 'SITL screen', keys)
     const stop = page.getByRole('main', { name: 'SITL' }).getByRole('button', { name: 'Stop', exact: true })

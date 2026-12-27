@@ -4,14 +4,14 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { SURVEY_DEFAULTS } from '../../../packages/core/src/mission/survey-mission.ts'
 import { writeSurvey } from '../../../packages/core/src/mission/survey-file.ts'
-import { expect, go, SMOKE, test } from './app.ts'
+import { expect, go, setupPage, SMOKE, test } from './app.ts'
 
 const home = { TXT_homelat: '-27.7654', TXT_homelng: '153.3301', TXT_homealt: '100', maplast_lat: '-27.7654', maplast_lng: '153.3301', maplast_zoom: '16' }
 const held = process.platform === 'darwin' ? 'Meta' : 'Control'
 const rows = (page: Page) => page.locator('.wp-list').locator('.wp-card')
 const faked = (page: Page) => page.evaluate(() => (globalThis as unknown as { fakeCalls: string[] }).fakeCalls.slice())
 async function setup(page: Page, title: string) {
-  await page.getByRole('navigation', { name: 'Setup pages' }).getByRole('button', { name: title, exact: true }).click()
+  await setupPage(page, title)
   return page.getByRole('region', { name: title, exact: true })
 }
 async function plan(page: Page) {
@@ -98,8 +98,8 @@ test.describe('in feet', () => {
     const typed = Number(await editor.getByRole('textbox', { name: 'Altitude ASL (ft)' }).inputValue())
     await editor.getByRole('button', { name: 'Set Home' }).click()
     await expect(box).toContainText(`${typed.toFixed(0)} ft ASL`)
-    // the made-up quad is some 100 m up
-    expect(typed).toBeGreaterThan(300)
+    // the made-up quad is some 90 to 100 m up: in feet, which is three times that
+    expect(typed).toBeGreaterThan(200)
   })
 })
 

@@ -4,15 +4,12 @@ import type { Locator, Page } from '@playwright/test'
 import { MAV_CMD } from '../../../packages/core/src/mavlink/generated/enums.ts'
 import { MSG_ID } from '../../../packages/core/src/mavlink/index.ts'
 import { Bench, sleep } from '../test/bench.ts'
-import { go } from './app.ts'
+import { go, setupPage } from './app.ts'
 import { connect, expect, test } from './sitl.ts'
 
 const setup = (page: Page) => go(page, 'SETUP')
 async function open(page: Page, title: string): Promise<Locator> {
-  const list = page.getByRole('navigation', { name: 'Setup pages' }), group = list.getByRole('button', { name: 'Optional', exact: true })
-  const entry = list.getByRole('button', { name: title, exact: true })
-  if (!(await entry.isVisible())) await group.click()
-  await entry.click()
+  await setupPage(page, title)
   const view = page.getByRole('region', { name: title, exact: true })
   await expect(view.getByRole('heading', { level: 2 })).toBeVisible()
   return view

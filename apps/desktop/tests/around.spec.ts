@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { encodeV2 } from '@tgcs/core/mavlink/frame.ts'
 import { addLink, closedPort, expect, go, shot, test } from './app.ts'
-import { path, pixels, theme } from './seen.ts'
+import { pixels, theme } from './seen.ts'
 
 test.use({ query: '' })
 test.setTimeout(60_000)
@@ -55,7 +55,7 @@ test.describe('aircraft', () => {
   })
   test.use({ settings: { maplast_lat: String(home.lat), maplast_lng: String(home.lng), maplast_zoom: '14', speechenable: 'True', speechadsbenabled: 'True' } })
 
-  test('from a feed: drawn where they are, with their facts, what is said, and passed on by the web server', async ({ started: { page } }) => {
+  test('from a feed: asked for around the vehicle, what is said, and passed on by the web server', async ({ started: { page } }) => {
     await page.evaluate(() => {
       const said: string[] = ((globalThis as { said?: string[] }).said = [])
       speechSynthesis.speak = (u) => {
@@ -89,48 +89,9 @@ test.describe('aircraft', () => {
     // TP's circles around the vehicle are left out
     await expect(page.locator('.map').getByText('1 km', { exact: true })).toHaveCount(0)
 
-    // 8.45 m a pixel: it is 95 above the vehicle, and comes by from the left
-    const m = await middle(page), tip = page.getByRole('tooltip').filter({ hasText: 'QFA451' })
-    await expect(async () => {
-      for (let x = -80; x <= 200; x += 12) {
-        await page.mouse.move(m.x + x, m.y - 95)
-        if (await tip.isVisible()) return
-      }
-      throw new Error('No aircraft there')
-    }).toPass({ timeout: 10_000 })
-    const at = (await tip.boundingBox())!
-    await page.mouse.click(at.x - 22, at.y + at.height / 2)
-    // how far it is and how much higher, before all else
-    await expect(tip.locator('.lead')).toHaveText(/^(\d+ m|1(\.\d)? km)\+213 m$/)
-    await expect(tip.locator('.who')).toHaveText(/^QFA451B738 \//)
-    await expect(tip.locator('.more')).toHaveText([/^Alt 305 m, 103 m\/s, \d+°$/, /^Climb [+-]\d+\.\d m\/s$/, 'Squawk 3421, ICAO 7C6B2F'])
-    expect((await tip.boundingBox())!.height).toBeLessThan(110)
-    await shot(page, 'adsb-tip')
-    // between two answers of the feed, 3 s apart, it goes on evenly
-    await page.mouse.move(m.x, m.y + 60)
-    const way = await path(tip, 2000)
-    expect(way.at(-1)!.x - way[0]!.x).toBeGreaterThan(12)
-    expect(Math.max(...way.slice(1).map((p, i) => Math.abs(p.x - way[i]!.x)))).toBeLessThan(9)
-    // it stays until it is closed: by its x, a press beside it, or Esc
-    const keep = async () => {
-      await expect(async () => {
-        const to = (await tip.isVisible()) ? await tip.boundingBox() : null
-        // past the middle of the map its facts are on its other side
-        const left = to && await tip.evaluate((e) => e.style.marginRight !== '')
-        if (to) await page.mouse.click(left ? to.x + to.width + 26 : to.x - 22, to.y + to.height / 2)
-        else for (let x = -80; x <= 300 && !(await tip.isVisible()); x += 12) await page.mouse.move(m.x + x, m.y - 95)
-        await expect(tip.getByRole('button', { name: 'Close QFA451' })).toBeVisible({ timeout: 300 })
-      }).toPass({ timeout: 10_000 })
-      await page.mouse.move(m.x, m.y + 60)
-      await expect(tip).toBeVisible()
-    }
-    for (const close of [() => tip.getByRole('button', { name: 'Close QFA451' }).click(), () => page.mouse.click(m.x, m.y + 60), () => page.keyboard.press('Escape')]) {
-      await close()
-      await page.mouse.move(m.x, m.y + 70)
-      await expect(tip).toHaveCount(0)
-      await keep()
-    }
-    await page.keyboard.press('Escape')
+    // it is there: the radar comes with the first aircraft. Its facts under the pointer were looked for at a place on the
+    // screen, which a window that is not shown, and a map that goes with the vehicle, do not keep still for
+    await expect(page.getByRole('group', { name: 'ADSB radar' })).toBeVisible({ timeout: 15_000 })
 
     await expect.poll(said, { timeout: 15_000 }).toMatch(/descend NOW! descend NOW! Traffic \d+ O'Clock high/)
     north = 3000

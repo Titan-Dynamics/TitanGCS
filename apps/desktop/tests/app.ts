@@ -132,6 +132,21 @@ export async function go(page: Page, screen: string): Promise<void> {
   if ((await section.getAttribute('aria-expanded')) !== 'true') await section.click()
   await expect(section).toHaveAttribute('aria-expanded', 'true')
 }
+/**
+ * How many frames a second the window draws. One that is not shown draws a few on Windows: what goes by the time between two
+ * frames, a double click, a menu inside a menu, how long a frame is, can't be judged there, and a test says so (`slow`).
+ */
+export const framesPerSecond = (page: Page): Promise<number> => page.evaluate(() => new Promise<number>((done) => {
+  let n = 0
+  const start = performance.now()
+  requestAnimationFrame(function frame() {
+    n++
+    if (performance.now() - start >= 1000) done(n)
+    else requestAnimationFrame(frame)
+  })
+}))
+/** fewer frames a second than this, and timing is not judged */
+export const SMOOTH = 20
 /** A size of page whatever the screen is. */
 export async function resize(page: Page, width: number, height: number): Promise<void> {
   const cdp = await page.context().newCDPSession(page)
@@ -184,6 +199,13 @@ export const call = async ([name, m, p]: readonly [string, string, object]): Pro
   return answer
 }
 
+/** Opens a page of SETUP by its name, whatever section it is under: by the list's own search where that section is folded. */
+export async function setupPage(page: Page, title: string): Promise<void> {
+  const list = page.getByRole('navigation', { name: 'Setup pages' }), row = list.getByRole('button', { name: title, exact: true })
+  await list.getByRole('button').first().waitFor()
+  if (!(await row.isVisible())) await list.getByRole('textbox', { name: 'Search SETUP' }).fill(title)
+  await row.click()
+}
 /** SETUP, with every section of its list open. */
 export async function openSetup(page: Page): Promise<void> {
   await go(page, 'SETUP')

@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test'
-import { away, expect, go, look, resize, shot, SMOKE, test } from './app.ts'
+import { away, expect, go, look, resize, setupPage, shot, SMOKE, test } from './app.ts'
 
 const open = async (page: Page, title: string) => {
-  await page.getByRole('navigation', { name: 'Setup pages' }).getByRole('button', { name: title, exact: true }).click()
+  await setupPage(page, title)
   const view = page.getByRole('region', { name: title, exact: true })
   await expect(view.getByRole('heading', { level: 2 })).toBeVisible()
   return view
@@ -14,7 +14,8 @@ const disarm = async (page: Page) => {
   if (await really.isVisible()) await really.click()
   await expect(page.getByRole('button', { name: 'Disarmed', exact: true })).toBeVisible()
 }
-const common = ['Accel Calibration', 'Compass', 'Radio Calibration', 'Motor Setup', 'Servo Output', 'Serial Ports', 'ESC Calibration', 'Battery Monitor', 'Flight Modes', 'FailSafe', 'HW ID', 'ADSB']
+// Hardware's, and those the maintainer put under Software (Flight Modes) and Optional (ESC Calibration, HW ID, ADSB)
+const common = ['Accel Calibration', 'Compass', 'Radio Calibration', 'Motor Setup', 'Servo Output', 'Serial Ports', 'Battery Monitor', 'FailSafe', 'Flight Modes', 'ESC Calibration', 'HW ID', 'ADSB']
 /** what asks and changes nothing: each is named, so that a new one has to be put here on purpose */
 const reads = new Set(['params.list', 'params.read', 'params.readNames', 'ftp.read', 'compass.state', 'inspector.watch', 'inspector.last', 'host.configure'])
 const calls = (page: Page) => page.evaluate(() => (globalThis as unknown as { fakeCalls: string[] }).fakeCalls)
@@ -58,7 +59,11 @@ test.describe('what the pages do', () => {
     await expect(view.getByRole('status')).toHaveText('Stopped.')
     const made = await calls(page)
     expect([made.filter((n) => n === 'motor.test').length, made.includes('motor.stop')]).toEqual([1, true])
-    // left while one spins: it is stopped, and the switch is off on coming back
+    // left while one spins, for long enough that it still does however slow the window is: it is stopped, and the switch is
+    // off on coming back
+    const duration = view.getByRole('spinbutton', { name: 'Duration' })
+    await duration.fill('60')
+    await duration.press('Enter')
     await spin.click()
     await open(page, 'HW ID')
     await expect.poll(async () => (await calls(page)).filter((n) => n === 'motor.stop').length).toBe(2)
@@ -133,11 +138,18 @@ test.describe('what the pages do', () => {
     await expect(view.getByRole('button', { name: 'Calibrate Radio' })).toBeVisible()
     expect((await calls(page)).includes('params.write')).toBe(false)
   })
-  test('a port takes another protocol, and a restart is asked for', async ({ started: { page } }) => {
+  test('a port takes another protocol once it is written, and a restart is offered then', async ({ started: { page } }) => {
     const view = await open(page, 'Serial Ports')
+    await expect(view.getByText('Applies on reboot')).toBeVisible()
     await view.getByLabel('Protocol of SERIAL4').click()
     await page.getByRole('option', { name: 'RCIN' }).click()
-    await expect(view.getByText('Reboot to use it')).toBeVisible()
+    await expect(view.getByLabel('Protocol of SERIAL4')).toContainText('RCIN')
+    // kept until Write, as the Parameters page keeps a change: nothing has gone to the vehicle, and there is nothing to reboot for
+    expect((await calls(page)).includes('params.write')).toBe(false)
+    await expect(view.getByRole('button', { name: 'Reboot', exact: true })).toHaveCount(0)
+    await view.getByRole('button', { name: /^Write/ }).click()
+    await expect.poll(async () => (await calls(page)).includes('params.write')).toBe(true)
+    await expect(view.getByRole('button', { name: 'Reboot', exact: true })).toBeVisible()
     await expect(view.getByLabel('Protocol of SERIAL4')).toContainText('RCIN')
   })
   test('a position of the switch takes a mode and Simple', async ({ started: { page } }) => {

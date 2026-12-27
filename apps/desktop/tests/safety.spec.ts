@@ -4,13 +4,13 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { writeSurvey } from '../../../packages/core/src/mission/survey-file.ts'
 import { SURVEY_DEFAULTS } from '../../../packages/core/src/mission/survey-mission.ts'
-import { expect, go, SMOKE, test } from './app.ts'
+import { expect, go, setupPage, SMOKE, test } from './app.ts'
 
 type Sent = { vehicle: string; command?: number; params?: number[]; alt?: number; values?: { name: string; value: number }[] }
 const sent = (page: Page, name: string) => page.evaluate((n) => (globalThis as unknown as { fakeSent: [string, unknown][] }).fakeSent.filter(([m]) => m === n).map(([, p]) => p), name) as Promise<Sent[]>
 const targets = async (page: Page, name: string) => (await sent(page, name)).map((p) => p.vehicle)
 const open = async (page: Page, title: string) => {
-  await page.getByRole('navigation', { name: 'Setup pages' }).getByRole('button', { name: title, exact: true }).click()
+  await setupPage(page, title)
   const view = page.getByRole('region', { name: title, exact: true })
   await expect(view.getByRole('heading', { level: 2 })).toBeVisible()
   return view
@@ -72,7 +72,8 @@ test.describe('three vehicles', () => {
       await expect(page.getByText('Writing the')).toBeVisible()
       await choose(page, kind === 'Fence' ? 2 : 0)
       await expect.poll(() => targets(page, 'plan.write')).toEqual(['udp:14550/2/1'])
-      await expect(page.getByText('Writing the')).toHaveCount(0)
+      // a dozen items, a step each 150 ms, in a window that may be slow to take its turns
+      await expect(page.getByText('Writing the')).toHaveCount(0, { timeout: 20_000 })
       expect(await targets(page, 'vehicle.getHome')).toEqual(['udp:14550/2/1'])
       if (kind === 'Mission') await expect.poll(() => targets(page, 'params.write')).toEqual(['udp:14550/2/1'])
       const [w] = await page.evaluate(() => (globalThis as unknown as { fakeSent: [string, { items: unknown[] }][] }).fakeSent.filter(([m]) => m === 'plan.write').map(([, p]) => p.items.length))
@@ -122,6 +123,10 @@ test.describe('one quad', () => {
     test(`no motor of Spin All starts after ${how}`, SMOKE, async ({ started: { page } }) => {
       const view = await open(page, 'Motor Setup')
       await view.getByRole('switch').click()
+      // long enough that they still turn when the page is left, however slow the window is: one that has run out needs no stop
+      const duration = view.getByRole('spinbutton', { name: 'Duration' })
+      await duration.fill('60')
+      await duration.press('Enter')
       await view.getByRole('button', { name: 'Spin All' }).click()
       await expect.poll(async () => (await targets(page, 'motor.test')).length).toBeGreaterThan(0)
       if (how === 'Esc') await page.keyboard.press('Escape')
@@ -194,6 +199,11 @@ test.describe('feet and knots', () => {
     }
     const last = async (name: string) => (await sent(page, name)).at(-1) as Sent & { z?: number }
     const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog'))
+    // Set altitude is in the menu in Guided, where it is of use
+    await page.getByRole('button', { name: /^Flight mode: / }).click()
+    // the option's own name has its Dock button's in it
+    await page.getByRole('dialog', { name: 'Flight modes' }).getByRole('option').filter({ has: page.getByText('Guided', { exact: true }) }).click()
+    await expect(page.getByRole('button', { name: 'Flight mode: Guided' })).toBeVisible()
     await menu('Set altitude')
     await expect(dialog).toContainText('ft')
     await dialog.getByRole('textbox').fill('300')

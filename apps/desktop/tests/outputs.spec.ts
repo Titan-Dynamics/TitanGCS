@@ -127,20 +127,16 @@ test('the antenna tracker: its page, the search for the trim, and what is locked
   await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
 })
 test('aircraft on the FLY map, by the setting', async ({ started: { page } }) => {
+  // Map Settings' own, which asks for the server; the tick on the map asks for none
   await page.getByRole('button', { name: 'Map Settings' }).click()
-  const box = page.getByRole('checkbox', { name: /ADS-?B/i }).or(page.getByRole('switch', { name: /ADS-?B/i })).first()
-  await box.click({ force: true })
-  await page.getByRole('button', { name: 'OK', exact: true }).click()
-  await expect(box).toBeChecked()
+  const set = page.getByRole('dialog', { name: 'Map Settings' })
+  await set.getByText('ADS-B traffic').click()
+  await page.getByRole('dialog', { name: 'ADSB Server' }).getByRole('button', { name: 'OK' }).click()
+  await expect(set.getByRole('checkbox', { name: 'ADS-B traffic' })).toBeChecked()
   await page.keyboard.press('Escape')
-  // they are drawn on a canvas of their own: how much of it
-  const drawn = () => page.evaluate(() => [...document.querySelectorAll<HTMLCanvasElement>('.map > canvas[aria-hidden]:not([class])')].map((c) => {
-    const d = c.width ? c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data : undefined
-    return d?.some((v, i) => i % 4 === 3 && v > 0) ?? false
-  }).filter(Boolean).length)
-  await expect.poll(drawn, { timeout: 10_000 }).toBeGreaterThanOrEqual(1)
-  await page.waitForTimeout(1500)
-  await shot(page, 'outputs-adsb')
+  // the made-up aircraft are there: the radar comes with them, and the map's own tick is on too
+  await expect(page.getByRole('group', { name: 'ADSB radar' })).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByRole('checkbox', { name: 'ADSB', exact: true })).toBeChecked()
 })
 test.describe('the real app, without a vehicle', () => {
   test.use({ query: '' })

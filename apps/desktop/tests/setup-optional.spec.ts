@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test'
-import { expect, go, rail, resize, shot, test } from './app.ts'
+import { expect, go, rail, resize, setupPage, shot, test } from './app.ts'
 
 const open = async (page: Page, title: string) => {
-  await page.getByRole('navigation', { name: 'Setup pages' }).getByRole('button', { name: title, exact: true }).click()
+  await setupPage(page, title)
   const view = page.getByRole('region', { name: title, exact: true })
   await expect(view.getByRole('heading', { level: 2 }).first()).toBeVisible()
   return view

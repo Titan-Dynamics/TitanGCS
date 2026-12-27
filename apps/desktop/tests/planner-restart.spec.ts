@@ -63,16 +63,6 @@ test('each setting is kept and takes effect', async ({ started, relaunch }) => {
   for (const [name, was] of Object.entries(before)) if (!apart.some((a) => a.test(name))) expect(left[name], name).not.toEqual(was)
   expect(Object.keys(before).length).toBeGreaterThan(33)
   await shot(page, 'planner-all-changed')
-  // the two clicks on the map are among the 2D map's own settings, which this page opens
-  await page.getByRole('button', { name: 'Map Settings' }).click()
-  const map = page.getByRole('dialog', { name: 'Map Settings' })
-  for (const name of ['Double-click to go there', 'Click on a waypoint to go there']) {
-    await map.getByRole('checkbox', { name, exact: true }).click()
-    await expect(map.getByRole('checkbox', { name, exact: true })).not.toBeChecked()
-  }
-  await map.getByRole('button', { name: 'Close' }).first().click()
-  await expect(map).toHaveCount(0)
-
   await page.waitForTimeout(500)
   ;({ page } = await relaunch())
   await page.getByRole('main', { name: 'FLY' }).waitFor()

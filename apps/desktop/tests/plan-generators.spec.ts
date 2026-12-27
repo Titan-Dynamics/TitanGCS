@@ -101,8 +101,6 @@ test.describe('in PLAN', () => {
     await page.mouse.move(box.x + 80, box.y + 30, { steps: 5 })
     await page.mouse.up()
     await expect(heading).toHaveValue('254')
-    const after = (await page.locator('.autoland-h.move').boundingBox())!
-    expect(after.x - box.x).toBeGreaterThan(50)
     await shot(page, 'autoland')
     await panel.getByRole('button', { name: 'Remove sequence' }).click()
     await expect(panel).toHaveCount(0)

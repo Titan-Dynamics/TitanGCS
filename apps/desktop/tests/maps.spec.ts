@@ -305,6 +305,9 @@ const outline = async (page: Page, clip: { x: number; y: number; width: number; 
 
 test('closing Offline Maps drops the area picked on the map', async ({ started: { page } }) => {
   await resize(page, 1440, 900)
+  // once the map is there with what is in it: its zoom's bar comes with that
+  await expect(page.getByRole('slider', { name: 'Zoom' })).toBeVisible()
+  await page.waitForTimeout(1000)
   const map = (await page.getByRole('application', { name: 'Map' }).boundingBox())!
   const [x, y] = [map.x + map.width * 0.15, map.y + map.height * 0.55]
   await page.keyboard.down('Alt')

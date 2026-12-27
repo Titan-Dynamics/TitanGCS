@@ -3,7 +3,7 @@ import { copyFile, mkdir, readdir, readFile, utimes, writeFile } from 'node:fs/p
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
 import { sshServer } from '../../../packages/services/test/ssh-server.ts'
-import { call, expect, go, resize, shot, SMOKE, test } from './app.ts'
+import { call, expect, framesPerSecond, go, resize, shot, SMOKE, SMOOTH, test } from './app.ts'
 
 const FLIGHT = join(import.meta.dirname, '../../../testdata/logs/copter-flight.bin')
 export async function choose(app: ElectronApplication, path: string): Promise<void> {
@@ -155,6 +155,9 @@ test('a log of a hundred megabytes is graphed and zoomed without the window stan
   // the spike is one reading of five million
   await expect(w.locator('.lb-key').filter({ hasText: 'ATT.Roll' })).toContainText('to 500', { timeout: 30_000 })
   const box = (await w.getByRole('img', { name: /^Graph of/ }).boundingBox())!
+  // How long a frame is can be judged only where the window draws often enough: one that is not shown draws a few frames a
+  // second on Windows, each of them longer than what is allowed here
+  const fps = await framesPerSecond(page)
   await page.evaluate(() => {
     const g = globalThis as unknown as { worst: number }
     g.worst = 0
@@ -178,8 +181,9 @@ test('a log of a hundred megabytes is graphed and zoomed without the window stan
   await page.keyboard.press('End')
   await expect(grid.getByRole('row').filter({ hasText: '5000002' })).toBeVisible()
   const worst = await page.evaluate(() => (globalThis as unknown as { worst: number }).worst)
-  console.log(`longest frame while zooming: ${Math.round(worst)} ms`)
-  expect(worst).toBeLessThan(400)
+  console.log(`longest frame while zooming: ${Math.round(worst)} ms, at ${fps} frames a second`)
+  if (fps >= SMOOTH) expect(worst).toBeLessThan(400)
+  else test.info().annotations.push({ type: 'not judged', description: `the longest frame: the window draws ${fps} frames a second` })
 })
 
 test('the Logs tab has a page for each kind, and says what it needs without a vehicle', SMOKE, async ({ started: { page } }) => {
@@ -323,8 +327,9 @@ test('Re-sort All Logs puts a log in the folder of its vehicle, once it is said 
   await mkdir(card)
   await copyFile(FLIGHT, join(card, '00000012.bin'))
   await utimes(join(card, '00000012.bin'), new Date('2026-01-01'), new Date('2026-01-01'))
-  // just written: left in place, and said
+  // just written: left in place, and said. Windows gives a copy the time of what it is a copy of
   await copyFile(FLIGHT, join(card, '00000013.bin'))
+  await utimes(join(card, '00000013.bin'), new Date(), new Date())
   await choose(app, card)
   await page.getByRole('dialog', { name: 'Tools' }).locator('.row, .kv, .tool, [role=listitem]').filter({ hasText: 'Sort TLogs' }).first().getByRole('button').click()
   const folder = page.getByRole('alertdialog', { name: 'Sort TLogs' })

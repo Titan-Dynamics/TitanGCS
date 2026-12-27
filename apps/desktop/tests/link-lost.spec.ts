@@ -28,7 +28,8 @@ test('a lost link shows as lost, and its vehicle’s link quality falls to 0', S
     await addLink(page, 'TCP', `127.0.0.1:${port}`)
     const card = page.locator('.vcard')
     await expect(card).toContainText('100%', { timeout: 15_000 })
-    await expect(chip.locator('.dot')).toHaveClass(/\bup\b/)
+    // its bars, all three lit
+    await expect(chip.locator('.bars')).toHaveClass(/\bgn\b/)
     const height = page.locator('.tile').filter({ hasText: 'Altitude' })
     await expect(height).toContainText('42')
 
@@ -40,7 +41,7 @@ test('a lost link shows as lost, and its vehicle’s link quality falls to 0', S
     await expect(link.getByRole('button', { name: 'Dismiss' })).toBeVisible({ timeout: 10_000 })
     await expect(link).toContainText('0%quality')
     await expect(card.getByText('Link lost')).toBeVisible()
-    await expect(chip.locator('.dot')).toHaveClass(/\brd\b/)
+    await expect(chip.locator('.bars')).toHaveClass(/\blost\b/)
     // falling: below what it was within 2 s, and 0 once 10 s have passed
     await expect(card).not.toContainText('Link100%', { timeout: 3_000 })
     await expect(card).toContainText('Link0%', { timeout: 15_000 })

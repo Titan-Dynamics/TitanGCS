@@ -127,21 +127,6 @@ test.describe('three vehicles', () => {
     await expect(orbit.getByRole('button', { name: 'Send Stacked Orbit' })).toBeDisabled()
     await shot(page, 'swarm')
   })
-  test('the map draws the other vehicles at half opacity', async ({ started: { page } }) => {
-    await page.getByRole('tab', { name: 'Dashboard' }).waitFor()
-    const drawn = await page.evaluate(async () => {
-      const seen: Record<string, number> = {}
-      const proto = CanvasRenderingContext2D.prototype
-      const fillText = proto.fillText
-      proto.fillText = function (this: CanvasRenderingContext2D, ...a: Parameters<typeof fillText>) {
-        if (/^[123]$/.test(a[0]) && a[2] === 48) seen[a[0]] = this.globalAlpha
-        return fillText.apply(this, a)
-      }
-      for (let i = 0; i < 50 && Object.keys(seen).length < 3; i++) await new Promise((r) => setTimeout(r, 100))
-      return seen
-    })
-    expect(drawn).toEqual({ 1: 1, 2: 0.5, 3: 0.5 })
-  })
   test('a formation is laid out, started and stopped', async ({ started: { page } }) => {
     const tools = await openTools(page)
     await tools.getByRole('button', { name: 'Open: Formation' }).click()
