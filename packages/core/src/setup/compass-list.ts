@@ -46,4 +46,13 @@ export function moved(ids: readonly number[], place: number, by: number): number
 }
 /** A place without a compass is cleared. */
 export const orderWrites = (p: ParamValues, ids: readonly number[]): Write[] => [0, 1, 2].filter((i) => p.has(orderName(i))).map((i) => ({ name: orderName(i), value: ids[i] ?? 0 }))
+/**
+ * One that is used has no offsets yet: of the first three in the vehicle's order, or the first where it has no order (firmware
+ * before the order, TP ConfigHWCompass.cs).
+ */
+export function compassNeeded(p: ParamValues, names: Iterable<string>): boolean {
+  const used = (place: number) => (p.get(useName(p, place) ?? '')?.value ?? 1) !== 0
+  if (!p.has(orderName(0))) return p.has('COMPASS_OFS_X') && used(0) && ['X', 'Y', 'Z'].every((a) => (p.get(`COMPASS_OFS_${a}`)?.value ?? 0) === 0)
+  return compassesOf(p, names).slice(0, USED).some((c, i) => used(i) && stateOf(c, i) === 'Not calibrated')
+}
 export const stateOf = (c: Compass, place: number): string => c.missing ? 'Missing' : place >= USED ? 'Not used' : c.calibrated === false ? 'Not calibrated' : c.calibrated ? 'Calibrated' : ''

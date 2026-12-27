@@ -31,7 +31,7 @@ function Zero() {
       await showError('Airspeed', e)
     }
   }
-  return <Setting name={state === 'done' ? <Said tone="good">The vehicle took it. It needs a moment to settle.</Said> : 'Set it to zero now'}><Button disabled={armed || !key} busy={state === 'busy'} tip={armed ? 'Disarm the vehicle first' : undefined} onClick={() => void zero()}>Set to Zero</Button></Setting>
+  return <Setting name={state === 'done' ? <Said tone="good">The vehicle took it. It needs a moment to settle.</Said> : 'Reset calibration'}><Button disabled={armed || !key} busy={state === 'busy'} tip={armed ? 'Disarm the vehicle first' : undefined} onClick={() => void zero()}>Reset</Button></Setting>
 }
 
 export default function Airspeed() {
@@ -54,7 +54,7 @@ export default function Airspeed() {
             {on && types && !NOT_I2C.has(type) && <Choose title="I2C bus" of={of('BUS')} />}
             {on && (!types || type === ANALOG) && <Choose title="Pin" of={of('PIN')} {...(!types && { words: OLD_PINS })} width={280} />}
             {on && type === MS4525 && <ParamRow title="Pressure range" of={of('PSI_RANGE')} unit="psi" step={0.1} decimals={2} />}
-            {on && <Choose title="Tubes" of={of('TUBE_ORDR', 'TUBE_ORDER')} words={worded('As usual', 'The other way round', 'Find out by itself')} />}
+            {on && <Choose title="Tubes" of={of('TUBE_ORDR', 'TUBE_ORDER')} words={worded('As usual', 'The other way round', 'Learn automatically')} />}
             {on && prefix === 'ARSPD_' && <Zero />}
           </Card>
           {on && (
@@ -62,7 +62,7 @@ export default function Airspeed() {
               <Choose title="Use airspeed" of={of('USE')} words={worded('No, only show and log it', 'Yes', 'Only with no throttle')} />
               <Choose title="Set it to zero" of={of('SKIP_CAL')} words={worded('At every start', 'Not at a start', 'By hand after every start')} />
               <ParamRow title="Ratio" of={of('RATIO')} step={0.05} decimals={3} />
-              <ParamRow title="Work the ratio out in flight" of={of('AUTOCAL')} tick />
+              <ParamRow title="Learn ratio in-flight" of={of('AUTOCAL')} tick />
             </Card>
           )}
         </div>

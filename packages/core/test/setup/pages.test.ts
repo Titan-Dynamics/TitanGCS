@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { batteriesOf, batteryNames, calibrated, currentText, isUnknownCurrent, moduleOf, needsReboot, portOf, remainingText, setMonitor } from '../../src/setup/battery.ts'
 import { canBeSimple, channelFunction, channelNames, parseOptions, positionOf, RadioCalibration, switchPlace } from '../../src/setup/channels.ts'
-import { compassesOf, moved, orderWrites, stateOf } from '../../src/setup/compass-list.ts'
+import { accelNeeded } from '../../src/setup/accel-cal.ts'
+import { compassesOf, compassNeeded, moved, orderWrites, stateOf } from '../../src/setup/compass-list.ts'
 import { whatHappens } from '../../src/setup/failsafe.ts'
 import { applyRule, crowded, mavlinkPorts, parseUarts, portsOf, type SerialRules } from '../../src/setup/serial.ts'
 import { checksOf, stepsOf, stickOf, surfacesOf, wayOf } from '../../src/setup/surfaces.ts'
@@ -101,6 +102,26 @@ describe('compasses', () => {
     const list = compassesOf(p, p.keys())
     expect(list.map((c, i) => [c.id, stateOf(c, i), c.external])).toEqual([[97539, 'Calibrated', true], [131874, 'Missing', undefined], [658945, 'Not calibrated', false]])
     expect(list[0]).toMatchObject({ name: 'DroneCAN compass', orient: 'COMPASS_ORIENT' })
+  })
+  it('need calibrating while one that is used has no offsets', () => {
+    // the first has offsets, the second is gone, and the third, without any, is the third in use
+    expect(compassNeeded(p, p.keys())).toBe(true)
+    const fine = params({ COMPASS_PRIO1_ID: 97539, COMPASS_PRIO2_ID: 658945, COMPASS_DEV_ID: 97539, COMPASS_DEV_ID2: 658945, COMPASS_USE: 1, COMPASS_USE2: 1, COMPASS_OFS_X: 5, COMPASS_OFS_Y: 0, COMPASS_OFS_Z: 0, COMPASS_OFS2_X: 0, COMPASS_OFS2_Y: -3, COMPASS_OFS2_Z: 0 })
+    expect(compassNeeded(fine, fine.keys())).toBe(false)
+    // one without offsets that is not used asks for nothing
+    const off = params({ COMPASS_PRIO1_ID: 97539, COMPASS_PRIO2_ID: 658945, COMPASS_DEV_ID: 97539, COMPASS_DEV_ID2: 658945, COMPASS_USE: 1, COMPASS_USE2: 0, COMPASS_OFS_X: 5, COMPASS_OFS_Y: 0, COMPASS_OFS_Z: 0, COMPASS_OFS2_X: 0, COMPASS_OFS2_Y: 0, COMPASS_OFS2_Z: 0 })
+    expect(compassNeeded(off, off.keys())).toBe(false)
+    // firmware before the order: its first compass
+    const old = params({ COMPASS_USE: 1, COMPASS_OFS_X: 0, COMPASS_OFS_Y: 0, COMPASS_OFS_Z: 0 })
+    expect([compassNeeded(old, old.keys()), compassNeeded(params({ COMPASS_USE: 0, COMPASS_OFS_X: 0, COMPASS_OFS_Y: 0, COMPASS_OFS_Z: 0 }), []), compassNeeded(params({}), [])]).toEqual([true, false, false])
+  })
+  it('and so does an accelerometer the vehicle has, without offsets', () => {
+    expect(accelNeeded(params({ INS_ACC_ID: 3408138, INS_ACCOFFS_X: 0, INS_ACCOFFS_Y: 0, INS_ACCOFFS_Z: 0 }))).toBe(true)
+    expect(accelNeeded(params({ INS_ACC_ID: 3408138, INS_ACCOFFS_X: 0.01, INS_ACCOFFS_Y: 0, INS_ACCOFFS_Z: 0 }))).toBe(false)
+    // the second, where there is one
+    expect(accelNeeded(params({ INS_ACC_ID: 1, INS_ACCOFFS_X: 0.01, INS_ACCOFFS_Y: 0, INS_ACCOFFS_Z: 0, INS_ACC2_ID: 2, INS_ACC2OFFS_X: 0, INS_ACC2OFFS_Y: 0, INS_ACC2OFFS_Z: 0 }))).toBe(true)
+    expect(accelNeeded(params({ INS_ACC_ID: 1, INS_ACCOFFS_X: 0.01, INS_ACCOFFS_Y: 0, INS_ACCOFFS_Z: 0, INS_ACC2_ID: 0, INS_ACC2OFFS_X: 0, INS_ACC2OFFS_Y: 0, INS_ACC2OFFS_Z: 0 }))).toBe(false)
+    expect(accelNeeded(params({}))).toBe(false)
   })
   it('are moved by writing the whole order', () => {
     expect(moved([1, 2, 3, 4], 3, -1)).toEqual([1, 2, 4, 3])

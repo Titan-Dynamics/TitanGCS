@@ -15,7 +15,7 @@ const disarm = async (page: Page) => {
   await expect(page.getByRole('button', { name: 'Disarmed', exact: true })).toBeVisible()
 }
 // Hardware's, and those the maintainer put under Software (Flight Modes) and Optional (ESC Calibration, HW ID, ADSB)
-const common = ['Accel Calibration', 'Compass', 'Radio Calibration', 'Motor Setup', 'Servo Output', 'Serial Ports', 'Battery Monitor', 'FailSafe', 'Flight Modes', 'ESC Calibration', 'HW ID', 'ADSB']
+const common = ['Sensor Calibration', 'Radio Calibration', 'Motor Setup', 'Servo Output', 'Serial Ports', 'Battery Monitor', 'FailSafe', 'Flight Modes', 'ESC Calibration', 'HW ID', 'ADSB']
 /** what asks and changes nothing: each is named, so that a new one has to be put here on purpose */
 const reads = new Set(['params.list', 'params.read', 'params.readNames', 'ftp.read', 'compass.state', 'inspector.watch', 'inspector.last', 'host.configure'])
 const calls = (page: Page) => page.evaluate(() => (globalThis as unknown as { fakeCalls: string[] }).fakeCalls)
@@ -72,13 +72,13 @@ test.describe('what the pages do', () => {
     await expect(spin).toBeDisabled()
   })
   test('the six positions are taken one after another', async ({ started: { page } }) => {
-    const view = await open(page, 'Accel Calibration')
+    const view = await open(page, 'Sensor Calibration')
     await shot(page, 'accel')
     await view.getByRole('button', { name: 'Calibrate Accel' }).click()
     for (const where of ['level', 'on its left side', 'on its right side', 'nose down', 'nose up', 'on its back']) {
-      await expect(view.getByRole('heading', { name: `Place the vehicle ${where}` })).toBeVisible()
+      await expect(view.getByText(`Place the vehicle ${where}`, { exact: true })).toBeVisible()
       if (where === 'nose down') await shot(page, 'accel-running')
-      await view.getByRole('button', { name: 'Click when Done' }).click()
+      await view.getByRole('button', { name: 'Next', exact: true }).click()
     }
     await expect(view.getByText('Calibrated. Restart the flight controller now')).toBeVisible()
   })

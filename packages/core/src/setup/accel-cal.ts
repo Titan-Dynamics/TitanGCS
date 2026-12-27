@@ -60,3 +60,12 @@ export class AccelCalibration {
     return now - this.#heard > GONE ? { ok: false, text: 'Nothing was heard from the vehicle. Check the connection, then start again.' } : undefined
   }
 }
+
+/**
+ * An accelerometer the vehicle has is without offsets: ArduPilot's own test of it (AP_InertialSensor::accel_calibrated_ok_all,
+ * "exactly 0.0 offset is extremely unlikely"), which is what refuses to arm with "3D Accel calibration needed".
+ */
+export function accelNeeded(p: { get(name: string): { value: number } | undefined; has(name: string): boolean }): boolean {
+  const zero = (n: string) => (p.get(n)?.value ?? 0) === 0
+  return ['', '2', '3'].some((i) => p.has(`INS_ACC${i}OFFS_X`) && (i === '' ? !p.has('INS_ACC_ID') || !zero('INS_ACC_ID') : !zero(`INS_ACC${i}_ID`)) && ['X', 'Y', 'Z'].every((x) => zero(`INS_ACC${i}OFFS_${x}`)))
+}

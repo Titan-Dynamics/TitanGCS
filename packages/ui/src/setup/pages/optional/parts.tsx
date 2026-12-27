@@ -21,7 +21,7 @@ export const Missing = ({ children }: { children: ReactNode }) => <Card><p class
 export function useSensorState(sensor: string): string {
   const none: Record<string, unknown> = nothing
   const present = useField('sensors_present', none), health = useField('sensors_health', none)
-  return !present[sensor] ? '–' : health[sensor] ? 'Works' : 'No data'
+  return !present[sensor] ? '–' : health[sensor] ? 'Active' : 'No data'
 }
 const nothing = {}
 

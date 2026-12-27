@@ -156,13 +156,13 @@ test.describe('a plane', () => {
 
       view = await open(page, 'FFT Setup')
       await b.write([{ name: 'LOG_BITMASK', value: 65535 + 0x80000 }])
-      await fill(view.getByLabel(/^Samples in a batch/), '2048')
+      await fill(view.getByLabel(/^Sample count/), '2048')
       await has(b, { INS_LOG_BAT_CNT: 2048 })
-      await expect(view.getByLabel(/^Samples in a batch/)).toHaveValue('2048')
-      await expect(view.getByRole('button', { name: 'Turn It Off' })).toHaveCount(0)
+      await expect(view.getByLabel(/^Sample count/)).toHaveValue('2048')
+      await expect(view.getByRole('button', { name: 'Disable', exact: true })).toHaveCount(0)
       await view.getByRole('checkbox', { name: 'IMU1' }).click()
       // raw IMU data leaves batches no room
-      await view.getByRole('button', { name: 'Turn It Off' }).click()
+      await view.getByRole('button', { name: 'Disable', exact: true }).click()
       await has(b, { INS_LOG_BAT_MASK: 1, LOG_BITMASK: 65535 })
 
       view = await open(page, 'ADSB')

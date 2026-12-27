@@ -21,9 +21,9 @@ export function SetupPage({ title, about, width, warning, actions, children }: {
 export function Setting({ name, hint, indent, children }: { name: ReactNode; hint?: ReactNode; indent?: boolean; children?: ReactNode }) {
   return <div className={cx('st', indent && 'in')}><span className="nm">{name}</span><span className="ctl">{children}</span>{hint && <span className="hint">{hint}</span>}</div>
 }
-export type RowProps = Omit<ParamNumberProps, 'name'> & { title: ReactNode; of: string | readonly string[]; indent?: boolean; hint?: ReactNode; tick?: boolean }
+export type RowProps = Omit<ParamNumberProps, 'name'> & { title: ReactNode; of: string | readonly string[]; indent?: boolean; hint?: ReactNode; tick?: boolean; /** other words for a bit of a bitmask, by its number */ bits?: Readonly<Record<number, string>> }
 /** The setting of a parameter, there only where the vehicle has it. */
-export function ParamRow({ title, of, indent, hint, tick, ...rest }: RowProps) {
+export function ParamRow({ title, of, indent, hint, tick, bits, ...rest }: RowProps) {
   const params = useParams(), meta = useMeta()
   const names = typeof of === 'string' ? [of] : of
   const name = names.find((n) => params.has(n))
@@ -31,7 +31,7 @@ export function ParamRow({ title, of, indent, hint, tick, ...rest }: RowProps) {
   const m = meta(name), label = rest.label ?? (typeof title === 'string' ? `${title} (${name})` : name)
   const common = { ...rest, name, label }
   if (tick) return <div className={cx('st', indent && 'in')}><span className="nm"><ParamCheck name={name}>{title}</ParamCheck></span>{hint && <span className="hint">{hint}</span>}</div>
-  if (m?.bitmask) return <div className={cx('col g6', indent && 'in')}><span>{title}</span><ParamBits name={name} columns={2} /></div>
+  if (m?.bitmask) return <div className={cx('col g6', indent && 'in')}><span>{title}</span><ParamBits name={name} columns={2} {...(bits && { words: bits })} /></div>
   return <Setting name={title} hint={hint} indent={indent ?? false}>{m?.values ? <ParamSelect name={name} label={label} width={rest.width ?? 220} /> : rest.unit !== undefined || rest.min !== undefined || rest.decimals !== undefined ? <ParamNumber {...common} /> : <ParamControl name={name} label={label} />}</Setting>
 }
 export function Table({ label, columns, heads, least, children }: { label: string; /** grid-template-columns */ columns: string; heads: readonly ReactNode[]; least?: number; children: ReactNode }) {

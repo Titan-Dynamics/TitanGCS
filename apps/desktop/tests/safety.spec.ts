@@ -195,7 +195,8 @@ test.describe('feet and knots', () => {
   test('on the map of FLY', async ({ started: { page } }) => {
     const menu = async (...names: string[]) => {
       await page.getByRole('application', { name: 'Map', exact: true }).click({ button: 'right', position: { x: 300, y: 300 } })
-      for (const name of names) await page.getByRole('menuitem', { name, exact: true }).click()
+      // Go here's name has its shortcut after it
+      for (const name of names) await page.getByRole('menuitem', { name, exact: name !== 'Go here' }).click()
     }
     const last = async (name: string) => (await sent(page, name)).at(-1) as Sent & { z?: number }
     const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog'))

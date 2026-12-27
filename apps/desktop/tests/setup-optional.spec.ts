@@ -12,7 +12,14 @@ const setup = async (page: Page) => {
   const section = page.getByRole('navigation', { name: 'Setup pages' }).getByRole('button', { name: 'Optional', exact: true })
   if ((await section.getAttribute('aria-expanded')) !== 'true') await section.click()
 }
-const PAGES = ['CAN GPS Order', 'Joystick', 'Compass/Motor Calib', 'Range Finder', 'Airspeed', 'PX4Flow', 'Optical Flow', 'OSD', 'Camera Gimbal', 'Parachute', 'FFT Setup']
+/** The joystick's window, by its key: it is no page of SETUP, having its mark on the top bar and a window. */
+const joystick = async (page: Page) => {
+  await page.keyboard.press('ControlOrMeta+j')
+  const view = page.getByRole('dialog', { name: 'Joystick' })
+  await expect(view.getByRole('combobox', { name: 'Joystick', exact: true })).toBeVisible()
+  return view
+}
+const PAGES = ['CAN GPS Order', 'Compass/Motor Calib', 'Range Finder', 'Airspeed', 'PX4Flow', 'Optical Flow', 'OSD', 'Camera Gimbal', 'Parachute', 'FFT Setup']
 const reads = new Set(['params.list', 'params.read', 'params.readNames', 'inspector.watch', 'inspector.last', 'host.configure', 'vehicle.modes', 'vehicle.messages', 'vehicle.state', 'vehicle.list'])
 const calls = (page: Page) => page.evaluate(() => (globalThis as unknown as { fakeCalls: string[] }).fakeCalls)
 const clear = (page: Page) => page.evaluate(() => void ((globalThis as unknown as { fakeCalls: string[] }).fakeCalls.length = 0))
@@ -63,7 +70,7 @@ test.describe('the joystick', () => {
   test.use({ query: 'fake=1' })
   test('an open list keeps its order when a joystick is found', async ({ started: { page } }) => {
     await setup(page)
-    const view = await open(page, 'Joystick')
+    const view = await joystick(page)
     const axis = view.getByRole('combobox', { name: 'Channel 2 axis', exact: true })
     await axis.click()
     const options = page.getByRole('option'), before = await options.allTextContents(), y = page.getByRole('option', { name: 'Y', exact: true })
@@ -80,7 +87,7 @@ test.describe('the joystick', () => {
   })
   test('is found, set up, saved, enabled, and lost', async ({ started: { page } }) => {
     await setup(page)
-    const view = await open(page, 'Joystick')
+    const view = await joystick(page)
     await expect(view.getByRole('combobox', { name: 'Joystick', exact: true })).toContainText('No joystick found')
     await expect(view.getByRole('button', { name: 'Enable', exact: true })).toBeDisabled()
     // nothing of it to show till it is found
@@ -190,7 +197,7 @@ test.describe('the joystick', () => {
     await plug(page, 'Xbox Bluetooth Gamepad')
     await expect(page.getByRole('button', { name: 'Joystick, disabled' })).toBeVisible()
     await setup(page)
-    const view = await open(page, 'Joystick'), which = view.getByRole('combobox', { name: 'Joystick', exact: true })
+    const view = await joystick(page), which = view.getByRole('combobox', { name: 'Joystick', exact: true })
     await expect(which).toContainText('Xbox Bluetooth Gamepad')
     await expect(view.getByRole('region', { name: 'Raw values' })).toContainText('Press any button on it')
     // it can't fly yet, and says how it can
@@ -276,20 +283,20 @@ test.describe('what the pages do', () => {
     await expect(view.getByRole('status')).toHaveText('Set on one port.')
     await expect(view.getByText('Fast enough for an OSD')).toHaveCount(2)
   })
-  test('changes to a joystick are asked about on leaving its page', async ({ started: { page } }) => {
+  test('changes to a joystick are asked about as its window is closed', async ({ started: { page } }) => {
     await pad(page)
     await setup(page)
-    const view = await open(page, 'Joystick')
+    const view = await joystick(page)
     const expo = view.getByLabel('Channel 2 expo')
     const axis = view.getByRole('combobox', { name: 'Channel 2 axis', exact: true })
     await axis.click()
     await page.getByRole('option', { name: 'Y', exact: true }).click()
     await expo.fill('30')
     await expo.press('Enter')
-    await go(page, 'FLY')
-    await expect(page.locator('dialog[open]')).toContainText('Save the changes to the Copter settings of Test Stick?')
-    await page.locator('dialog[open]').getByRole('button', { name: 'Save', exact: true }).click()
-    await go(page, 'SETUP')
+    await view.getByRole('button', { name: 'Close', exact: true }).click()
+    const ask = page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: 'Save the changes to the Copter settings of Test Stick?' })
+    await ask.getByRole('button', { name: 'Save', exact: true }).click()
+    await joystick(page)
     await expect(axis).toContainText('Y')
     await expect(expo).toHaveValue('30')
   })

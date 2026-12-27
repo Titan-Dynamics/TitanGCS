@@ -33,6 +33,12 @@ Proofs, by their short names here:
 | HW ID | ConfigHWIDs.cs | Every device ID in words | unit `device-id`; seen on screen |
 | ADSB | ConfigADSB.cs | Receiver, avoidance, transponder | sitl: parameters behind the enable are read; a transponder that isn't there. Not proven with a transponder |
 
+Accel Calibration and Compass are one page here, Sensor Calibration, the accelerometer's part over the compasses': the
+maintainer's choice. Beside each heading it says in red when a calibration is needed: an accelerometer the vehicle has
+without offsets (ArduPilot's own test before arming), or a compass in use without them. Level and Simple are buttons of the
+accelerometer's card, and TP's "Click when Done" is Next, in one row with Cancel and what to do. The compasses' texts are
+cut to a line, and Learn in flight is a tick under Large Vehicle MagCal.
+
 ## Bugs in TP fixed here
 
 - `ConfigSerial.cs`: reads one digit of a port's number, so SERIAL10 and up are missed. Ours reads all of it.

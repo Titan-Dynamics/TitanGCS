@@ -18,7 +18,7 @@ export default function Bluetooth() {
     await (found ? showMessage('Bluetooth Setup', 'The module has its settings. Turn it off and on.') : showError('Bluetooth Setup', 'No module has answered. Check its wires, and that nothing is connected to it over Bluetooth.'))
   }
   return (
-    <SetupPage title="Bluetooth Setup">
+    <SetupPage title="Bluetooth Setup" width={1100}>
       <p className="t2">Sets up an HC-05 or HC-06 that is wired to a USB to serial adapter on this computer. It can take a minute to find it, as each speed is tried.</p>
       <Card title="Module">
         <Setting name="Port"><Select label="Port" width={230} value={there ? port : undefined} placeholder="Pick the port" options={ports.map((p) => ({ value: p.path, label: p.description || p.path }))} onChange={setPort} /></Setting>

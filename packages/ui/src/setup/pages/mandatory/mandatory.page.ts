@@ -22,8 +22,8 @@ export const pages: Page[] = [
   // before Copter 3.5
   known('frame-old', 'Frame Type', 105, lazy(() => import('./FrameOld.tsx')), (c) => has(c, 'FRAME') && !newFrame(c)),
   page('frame', 'Frame Type', 110, lazy(() => import('./Frame.tsx')), newFrame, 'FRAME_CLASS FRAME_TYPE'),
-  page('accel', 'Accel Calibration', 120, lazy(() => import('./Accel.tsx')), undefined, 'accelerometer level'),
-  page('compass', 'Compass', 130, lazy(() => import('./Compass.tsx')), undefined, 'magnetometer calibration'),
+  // TP's Accel Calibration and its Compass, as one page by the maintainer
+  page('sensors', 'Sensor Calibration', 120, lazy(() => import('./Sensors.tsx')), undefined, 'accel accelerometer level compass magnetometer calibration'),
   page('radio', 'Radio Calibration', 140, lazy(() => import('./Radio.tsx')), undefined, 'RC transmitter bind'),
   page('motors', 'Motor Setup', 150, lazy(() => import('./Motors.tsx')), undefined, 'motor test order'),
   page('servos', 'Servo Output', 160, lazy(() => import('./Servos.tsx')), undefined, 'SERVO_FUNCTION trim'),
@@ -34,8 +34,8 @@ export const pages: Page[] = [
   { ...page('modes', 'Flight Modes', 249, lazy(() => import('./Modes.tsx')), undefined, 'aux functions RC options'), section: 'Software' },
   page('failsafe', 'FailSafe', 210, lazy(() => import('./Failsafe.tsx'))),
   page('initial-tune', 'Initial Tune Params', 220, lazy(() => import('./InitialTune.tsx')), (c) => isCopter(c) || isQuadplane(c), 'props battery'),
-  // after the last of Optional's own, 348 (optional/optional.page.ts)
-  { ...page('esc', 'ESC Calibration', 350, lazy(() => import('./Esc.tsx'))), section: 'Optional' },
+  // the third of Optional's, and the two others after the last of its own, 348 (optional/optional.page.ts)
+  { ...page('esc', 'ESC Calibration', 297, lazy(() => import('./Esc.tsx'))), section: 'Optional' },
   { ...page('hwid', 'HW ID', 352, lazy(() => import('./HwId.tsx')), undefined, 'sensors device'), section: 'Optional' },
   { ...page('adsb', 'ADSB', 354, lazy(() => import('./Adsb.tsx')), undefined, 'transponder avoidance'), section: 'Optional' },
 ]

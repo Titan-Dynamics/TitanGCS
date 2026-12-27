@@ -25,9 +25,11 @@ Proofs, by their short names here:
 | FFT Setup | ConfigFFT.cs | What is recorded; the clash with fast logging | opened only |
 | Raw Sensors (window) | RAW_Sensor.cs | Graph of accelerometers and gyros, CSV, radio and servo pulses | e2e: opens, sends nothing |
 
-Added from the mocks: a choice of range finder, airspeed sensor and gimbal where there are more than one, and Set to Zero on Airspeed. The second airspeed sensor has no live reading, because the vehicle's state has only one airspeed.
+Added from the mocks: a choice of range finder, airspeed sensor and gimbal where there are more than one, and Set to Zero on Airspeed (named Reset calibration here, with Reset). The second airspeed sensor has no live reading, because the vehicle's state has only one airspeed.
 
-FFT Setup's buttons for the FFT and Spectrogram windows show once windows with the ids `fft` and `spectrogram` exist. None do yet.
+FFT Setup's buttons for the FFT and Spectrogram windows show once windows with the ids `fft` and `spectrogram` exist. None do yet. Its words are not TP's: ArduPilot's terms (Batch sampling, Sample count, Log bitmask), by the maintainer.
+
+The list is not in TP's order at its head: Airspeed, OSD, ESC Calibration and Sik Radio come first, then TP's from RTK/GPS Inject on. Joystick is no page of it: it has its mark on the top bar and its window (Ctrl+J). Both by the maintainer.
 
 ## Bugs in TP fixed here
 

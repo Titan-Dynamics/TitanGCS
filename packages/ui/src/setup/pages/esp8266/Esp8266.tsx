@@ -29,7 +29,7 @@ function Module({ vehicle }: { vehicle: VehicleKey | undefined }) {
   }, [vehicle])
   useEffect(look, [look])
   if (!now || !s) return (
-    <SetupPage title="ESP8266 Setup"><Card title={now === undefined ? 'Looking for the module' : 'No module has answered'}>
+    <SetupPage title="ESP8266 Setup" width={1100}><Card title={now === undefined ? 'Looking for the module' : 'No module has answered'}>
       <p className="t2">{now === undefined ? 'Asking it for its settings' : 'Connect to the vehicle over it, or over another port while it is on a telemetry port of the vehicle.'}</p><div><Button disabled={now === undefined} onClick={look}>Look Again</Button></div></Card></SetupPage>
   )
   const set = (c: Partial<EspSettings>) => setS({ ...s, ...c })
@@ -44,7 +44,7 @@ function Module({ vehicle }: { vehicle: VehicleKey | undefined }) {
   }
   const address = (name: string, key: 'ip' | 'subnet' | 'gateway') => <Setting name={name}><Field small width={170} aria-label={name} value={s[key]} onChange={(v) => set({ [key]: v })} /></Setting>
   return (
-    <SetupPage title="ESP8266 Setup">
+    <SetupPage title="ESP8266 Setup" width={1100}>
       <Card title="Wi-Fi">
         <Setting name="Join a network" hint="Off: the module makes a network of its own"><Checkbox checked={s.join} onChange={(join) => set({ join })}>Join</Checkbox></Setting>
         <Setting name="Network name"><Field small width={230} aria-label="Network name" maxLength={MOST_LETTERS} value={s.ssid} onChange={(ssid) => set({ ssid })} /></Setting>

@@ -112,8 +112,8 @@ export function ParamCheck({ name, label, disabled, delay, on = 1, off = 0, chil
   return look === 'switch' ? <Switch {...common} label={label ?? p.name} /> : <Checkbox {...common}>{children}</Checkbox>
 }
 
-/** A tick for each bit. */
-export function ParamBits({ name, disabled, delay = 300, columns = 1, onWritten }: ParamControlProps & { columns?: number }) {
+/** A tick for each bit. `words`: other words for a bit than its documentation has, by the bit's number. */
+export function ParamBits({ name, disabled, delay = 300, columns = 1, words, onWritten }: ParamControlProps & { columns?: number; words?: Readonly<Record<number, string>> }) {
   const p = useParamValue(name, delay)
   const choices = choicesOf(p.meta)
   if (!p.param || !choices?.areBits) return <ParamNumber name={name} disabled={disabled ?? false} />
@@ -124,7 +124,7 @@ export function ParamBits({ name, disabled, delay = 300, columns = 1, onWritten 
         <Checkbox key={c.value} checked={isBitSet(value, c.value)} disabled={disabled} onChange={() => {
           const next = toggleBit(value, c.value, type)
           void p.set(next).then((ok) => ok && onWritten?.(next))
-        }}>{c.name}</Checkbox>
+        }}>{words?.[c.value] ?? c.name}</Checkbox>
       ))}
     </div>
   )

@@ -1,4 +1,9 @@
-/** SETUP's Optional, TP's Optional Hardware, in TP InitialSetup.cs' order and with its conditions. */
+/**
+ * SETUP's Optional, TP's Optional Hardware, in TP InitialSetup.cs' order and with its conditions. Its Joystick is not among
+ * them, by the maintainer: it has its mark on the top bar and a window (joystick/joystick.windows.ts). And four are before the
+ * rest, by the maintainer too: Airspeed, OSD, ESC Calibration (mandatory.page.ts) and Sik Radio (sik.page.ts), at 295 to 298,
+ * before TP's first of these, 300. A section stands where its first page does, and Software's is before that.
+ */
 import { lazy } from '../../../components/lazy.ts'
 import type { Page, PageContext } from '../../../shell/PagedScreen.tsx'
 
@@ -7,13 +12,12 @@ const isTracker = (c: PageContext) => c.firmware === 'ArduTracker'
 
 export const pages: Page[] = [
   page('gps-order', 'CAN GPS Order', 306, lazy(() => import('./GpsOrder.tsx')), { display: 'displayGPSOrder', keywords: 'GPS1_CAN_OVRIDE DroneCAN node' }),
-  page('joystick', 'Joystick', 310, lazy(() => import('../../../joystick/JoystickPage.tsx')), { needs: 'none', keywords: 'gamepad controller RC override axis button', display: 'displayJoystick' }),
   page('compassmot', 'Compass/Motor Calib', 312, lazy(() => import('./CompassMot.tsx')), { display: 'displayCompassMotorCalib', keywords: 'compassmot interference current' }),
   page('rangefinder', 'Range Finder', 314, lazy(() => import('./RangeFinder.tsx')), { display: 'displayRangeFinder', keywords: 'RNGFND lidar sonar distance' }),
-  page('airspeed', 'Airspeed', 316, lazy(() => import('./Airspeed.tsx')), { display: 'displayAirSpeed', keywords: 'ARSPD pitot' }),
+  page('airspeed', 'Airspeed', 295, lazy(() => import('./Airspeed.tsx')), { display: 'displayAirSpeed', keywords: 'ARSPD pitot' }),
   page('px4flow', 'PX4Flow', 318, lazy(() => import('./Px4Flow.tsx')), { display: 'displayPx4Flow', needs: 'none', keywords: 'focus lens' }),
   page('optflow', 'Optical Flow', 320, lazy(() => import('./OpticalFlow.tsx')), { display: 'displayOpticalFlow', keywords: 'FLOW_TYPE' }),
-  page('osd-telemetry', 'OSD', 322, lazy(() => import('./Osd.tsx')), { display: 'displayOsd', keywords: 'telemetry rates minimosd SR0' }),
+  page('osd-telemetry', 'OSD', 296, lazy(() => import('./Osd.tsx')), { display: 'displayOsd', keywords: 'telemetry rates minimosd SR0' }),
   page('gimbal', 'Camera Gimbal', 324, lazy(() => import('./Gimbal.tsx')), { display: 'displayCameraGimbal', keywords: 'mount MNT1 shutter camera trigger' }),
   page('tracker', 'Antenna tracker', 326, lazy(() => import('./AntennaTracker.tsx')), { display: 'displayAntennaTracker', shown: isTracker, keywords: 'yaw pitch servo' }),
   page('parachute', 'Parachute', 342, lazy(() => import('./Parachute.tsx')), { display: 'displayParachute', keywords: 'CHUTE' }),
