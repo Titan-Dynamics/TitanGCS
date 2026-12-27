@@ -231,13 +231,14 @@ class Models implements CustomLayerInterface {
       const box = geometry.boundingBox!
       const span = (Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z) * scale) / 1000
       poses.spans.set(p.key, span)
-      // The one that is looked from would be all around the eye: it goes as the camera comes to it, whole from a length of
-      // its own outside its bounds and gone within them, and comes back the same way
+      // The one that is looked from would be all around the eye: it goes as the camera comes to it, whole from three of its
+      // lengths away and gone within one, and comes back the same way. By the maintainer twice as far as it was: it was
+      // still there with the camera at its tail
       let seen = 1
       if (p.key === hide) {
         const eye = cameraEye(this.#map)
         const far = Math.hypot((p.lat - eye.lat) * 111_320, (p.lng - eye.lng) * 111_320 * Math.cos(p.lat * RAD), p.alt - eye.alt)
-        seen = Math.min(1, Math.max(0, (far - span / 2) / span))
+        seen = Math.min(1, Math.max(0, (far - span) / (2 * span)))
         if (seen <= 0) continue
       }
       out.push({ lat: p.lat, lng: p.lng, alt: p.alt, turn: turned(p.model), geometry, color, opacity: (own || others === 'Normal' ? 1 : 0.5) * seen, k: scale / 1000, least: leastNow() })

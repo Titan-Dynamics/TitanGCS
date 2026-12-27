@@ -48,3 +48,35 @@ export function blend(a: View, b: View, k: number): View {
     bearing: a.bearing + turn * k, pitch: a.pitch + (b.pitch - a.pitch) * k, roll: a.roll + (b.roll - a.roll) * k, fov,
   }
 }
+
+/**
+ * The way from one view to another that is far from it: out, over the ground and in again, so that the ground goes by no faster
+ * than it can be seen, and by the shortest such way (van Wijk and Nuij, Smooth and efficient zooming and panning, 2003, as
+ * MapLibre's flyTo has it). Where there is no way over the ground to speak of, the one view goes over into the other (blend).
+ * `wide`: how many of its heights the picture is wide. `most`: the most meters across the picture's height on the way.
+ * `long`: how long the way is: a doubling of the scale alone is a half.
+ */
+export function arc(a: View, b: View, wide = 1, most = Infinity): { at(k: number): View; long: number } {
+  const half = (f: number) => Math.tan((f * RAD) / 2), side = Math.max(1, wide), rho = 1.42, rho2 = rho * rho
+  // meters across the picture at either end, and between what the two look at
+  const w0 = 2 * a.d * half(a.fov) * side, w1 = 2 * b.d * half(b.fov) * side
+  const u1 = Math.hypot((b.lat - a.lat) * 111_320, (b.lng - a.lng) * 111_320 * Math.cos(a.lat * RAD))
+  if (u1 < 1e-3 * Math.min(w0, w1)) return { at: (k) => blend(a, b, k), long: Math.abs(Math.log(w1 / w0)) / rho }
+  const r = (end: boolean) => -Math.asinh((w1 * w1 - w0 * w0 + (end ? -1 : 1) * rho2 * rho2 * u1 * u1) / (2 * (end ? w1 : w0) * rho2 * u1))
+  const r0 = r(false), long = (r(true) - r0) / rho
+  const turn = ((((b.bearing - a.bearing) % 360) + 540) % 360) - 180
+  return {
+    long,
+    at: (k) => {
+      if (k <= 0) return a
+      if (k >= 1) return b
+      const s = k * long, fov = a.fov + (b.fov - a.fov) * k
+      const w = Math.min((w0 * Math.cosh(r0)) / Math.cosh(r0 + rho * s), most * side)
+      const u = (w0 * ((Math.cosh(r0) * Math.tanh(r0 + rho * s) - Math.sinh(r0)) / rho2)) / u1
+      return {
+        lat: a.lat + (b.lat - a.lat) * u, lng: a.lng + (b.lng - a.lng) * u, alt: a.alt + (b.alt - a.alt) * u, d: w / (2 * half(fov) * side),
+        bearing: a.bearing + turn * k, pitch: a.pitch + (b.pitch - a.pitch) * k, roll: a.roll + (b.roll - a.roll) * k, fov,
+      }
+    },
+  }
+}

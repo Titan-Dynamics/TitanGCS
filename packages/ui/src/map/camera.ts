@@ -42,6 +42,10 @@ interface Camera {
   zoom?: number
   /** something else puts the camera where it is, every frame: a flight from one view into another */
   driven?: boolean
+  /** the deepest zoom of the map's own views, which a driven camera goes past */
+  deepest?: number
+  /** the zoom of the view a driven camera shows: of what it looks at, from how far */
+  shows?: number | undefined
 }
 const cameras = new WeakMap<GlMap, Camera>()
 const cameraOf = (map: GlMap): Camera => {
@@ -103,8 +107,40 @@ export function pixelsPerMeter(map: GlMap, at: { lat: number; lng: number; alt: 
   const far = Math.hypot((at.lat - eye.lat) * 111_320, (at.lng - eye.lng) * 111_320 * Math.cos(at.lat * rad), at.alt - eye.alt)
   return (map.getContainer().clientHeight || 1) / 2 / (Math.tan((map.getVerticalFieldOfView() * rad) / 2) * Math.max(far, 0.01))
 }
-/** While a camera is driven its angle of view and depth are the driver's. */
-export const setDriven = (map: GlMap, on: boolean): void => { cameraOf(map).driven = on }
+/** Whether a place at its height is in the picture. */
+export function inSight(map: GlMap, at: { lat: number; lng: number; alt: number }): boolean {
+  const eye = cameraEye(map), rad = Math.PI / 180, turn = map.getBearing() * rad, tilt = map.getPitch() * rad
+  // east, north and up of the eye, in meters; then before it, to its right and over the middle of its look
+  const e = (((at.lng - eye.lng + 540) % 360) - 180) * 111_320 * Math.cos(at.lat * rad), n = (at.lat - eye.lat) * 111_320, u = at.alt - eye.alt
+  const along = e * Math.sin(turn) + n * Math.cos(turn)
+  const before = along * Math.sin(tilt) - u * Math.cos(tilt)
+  if (before <= 0) return false
+  const box = map.getContainer(), half = Math.tan((map.getVerticalFieldOfView() * rad) / 2) * before
+  return Math.abs(along * Math.cos(tilt) + u * Math.sin(tilt)) <= half && Math.abs(e * Math.cos(turn) - n * Math.sin(turn)) <= half * (box.clientWidth / (box.clientHeight || 1))
+}
+/** While a camera is driven its angle of view and depth are the driver's, and it may come nearer than the map's own views do. */
+export const setDriven = (map: GlMap, on: boolean): void => {
+  const c = cameraOf(map)
+  if (on) c.deepest ??= map.getMaxZoom()
+  c.driven = on
+}
+/**
+ * The deepest zoom of the map's own views: its provider's. A driven camera has MapLibre's limit raised for as long as it is
+ * driven (fly/map/Director.tsx), so what shows the zoom, its bar, measures by this one and not by MapLibre's of the moment.
+ */
+export function setDeepest(map: GlMap, zoom: number): void {
+  const c = cameraOf(map)
+  c.deepest = zoom
+  if (!c.driven) map.setMaxZoom(zoom)
+}
+export const deepest = (map: GlMap): number => cameraOf(map).deepest ?? map.getMaxZoom()
+/**
+ * The zoom of the view that is shown. The map's own; while its camera is driven, the zoom of a view from above that has what the
+ * camera looks at as large: MapLibre's then is of a place somewhere before the camera, by which it chooses the ground's detail,
+ * and is another. A flight ends at the zoom it showed last.
+ */
+export const viewZoom = (map: GlMap): number => cameraOf(map).shows ?? map.getZoom()
+export const setViewZoom = (map: GlMap, zoom: number | undefined): void => { cameraOf(map).shows = zoom }
 export const fovFor = (pitch: number): number => FLAT_FOV + (FOV - FLAT_FOV) * Math.min(1, Math.max(0, pitch) / FULL)
 export function fit(map: GlMap): void {
   if (!free(map) || cameraOf(map).driven) return
@@ -176,7 +212,8 @@ export function setMapMode(map: GlMap, mode: MapMode): void {
 /** The zoom the map had before its camera went with a vehicle. */
 export const freeZoom = (map: GlMap): number | undefined => cameraOf(map).zoom
 const glides = new WeakMap<GlMap, number>()
-const halt = (map: GlMap): void => {
+/** Ends a tilt or a turn that is on its way (glide). */
+export const haltGlide = (map: GlMap): void => {
   cancelAnimationFrame(glides.get(map) ?? 0)
   glides.delete(map)
 }
@@ -185,7 +222,7 @@ const halt = (map: GlMap): void => {
  * frame, which ends that one.
  */
 function glide(map: GlMap, to: { pitch: number; bearing?: number; zoom?: number | undefined }, ms: number): void {
-  halt(map)
+  haltGlide(map)
   const from = { pitch: map.getPitch(), bearing: map.getBearing(), roll: map.getRoll(), zoom: map.getZoom() }
   const turn = to.bearing === undefined ? 0 : ((to.bearing - from.bearing + 540) % 360) - 180
   const start = performance.now()
@@ -213,7 +250,7 @@ export function settle(map: GlMap): void {
 
 /** Turns the map about its middle. From above, that makes it the 3D view; turned all the way down again, it is the 2D one. */
 function orbit(map: GlMap, bearing: number, pitch: number): void {
-  halt(map)
+  haltGlide(map)
   // from far out it turns and does not tilt
   const to = farOut(map) ? 0 : Math.max(0, Math.min(MAX_PITCH, map.getPitch() + pitch))
   if (mapMode(map) === '2d' && to > 0) note(map, '3d')
@@ -247,7 +284,8 @@ export function blenderControls(map: GlMap): () => void {
     if (!last) return
     const dx = e.clientX - last.x, dy = e.clientY - last.y
     last = { x: e.clientX, y: e.clientY }
-    if (e.shiftKey) map.panBy([-dx, -dy], { animate: false })
+    // with the event, by which a map that follows a vehicle knows the pan for the person's (fly/map/Director.tsx)
+    if (e.shiftKey) map.panBy([-dx, -dy], { animate: false }, { originalEvent: e })
     else if (e.ctrlKey || e.metaKey) map.setZoom(map.getZoom() - dy * 0.01)
     else orbit(map, dx * TURN, -dy * TURN)
   }
@@ -260,7 +298,7 @@ export function blenderControls(map: GlMap): () => void {
     e.stopPropagation()
     map.stop()
     // the fingers' own way is the other than the scroll's
-    if (e.shiftKey) map.panBy([e.deltaX, e.deltaY], { animate: false })
+    if (e.shiftKey) map.panBy([e.deltaX, e.deltaY], { animate: false }, { originalEvent: e })
     else orbit(map, -e.deltaX * FINGERS, e.deltaY * FINGERS)
   }
   el.addEventListener('pointerdown', down)

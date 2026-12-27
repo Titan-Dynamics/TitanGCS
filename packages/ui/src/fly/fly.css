@@ -18,15 +18,15 @@
 .fly-progress .line>b.next{background:var(--tk-progress-flown);color:var(--tk-progress-next)}
 @container (max-width:240px){.fly-progress .line>b.num{width:8px;height:8px;margin:-4px 0 0 -4px;font-size:0}}
 .fly-progress .line>em{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--tk-progress-flown);box-shadow:0 0 0 2px var(--float)}
-/* The map's own controls at its top left: the settings and the mission's strip in one line, Follow and the views in the next,
-   each line's parts on its middle whatever their sizes; the map has the mouse between them. Up to the zoom's rail. */
-.map>.over>.fly-top{position:absolute;left:12px;top:12px;right:64px;display:grid;grid-template:"tool strip" auto "follow view" auto/auto minmax(0,1fr);gap:8px 10px;align-items:center;justify-items:start;pointer-events:none}
+/* The map's own controls at its top: the mission's strip, as wide as the map, where there is one, and under it one line, at
+   its left the button that brings the map back to the vehicle and the views, and the settings at its right, before the zoom's
+   rail; the map has the mouse between them. */
+.map>.over>.fly-top{position:absolute;left:12px;top:12px;right:12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
 .fly-top>*{pointer-events:auto}
-.fly-top>.tool{grid-area:tool}
-.fly-top>.follow{grid-area:follow}
-.fly-top>.fly-view{grid-area:view}
-.fly-top>.fly-progress{grid-area:strip;justify-self:stretch;pointer-events:none}
-.fly-view{display:flex;align-items:center;gap:10px}
+.fly-top>.fly-progress{align-self:stretch;pointer-events:none}
+.fly-view{display:flex;align-items:center;gap:8px;align-self:stretch;margin-right:44px;pointer-events:none}
+.fly-view>*{pointer-events:auto}
+.fly-view>.disc:last-child{margin-left:auto}
 /* the HUD's tick beside it, on the map as its buttons are */
 .fly-view>.ckl{height:36px;padding:0 12px 0 10px;border-radius:var(--r3);background:var(--tk-mapButton-background);box-shadow:var(--line-glass);font-weight:var(--w6)}
 /* what is of the map's own zoom fades in and out, and takes no press on its way out; the zoom's rail has the whole map to be
@@ -45,19 +45,22 @@
 .fly-hudover.on{opacity:1}
 @starting-style{.fly-hudover.on{opacity:0}}
 @media (prefers-reduced-motion:reduce){.fly-hudover{transition:none}}
-/* without the mission's strip beside the first of them, they are all in one line */
-.map>.over>.fly-top:not(:has(>.fly-progress)){grid-template:"tool follow view" auto/auto auto minmax(0,1fr);column-gap:8px}
-/* with the mission's strip the top line is as wide as the map, and the zoom's rail starts under it; without it the rail is
-   as high as the map */
-.map>.over>.fly-top:has(>.fly-progress){right:12px}
+/* the zoom's rail starts under the mission's strip; without that it is as high as the map */
 .map>.over:has(>.fly-top>.fly-progress) .zoom{top:56px}
-.fly-wind{width:54px;height:54px;border-radius:50%;background:var(--glass-dark);pointer-events:none}
+.fly-wind{position:relative;display:block;width:54px;height:54px;border-radius:50%;background:var(--glass-dark);pointer-events:none}
+/* the sign for wind at the dial's top left, its end under the rim; a dark edge keeps it readable over any ground */
+.fly-wind-box{position:relative;width:54px;height:54px;pointer-events:none}
+.fly-wind-sign{position:absolute;left:-8px;top:-8px;filter:drop-shadow(0 0 1px var(--tk-map-halo)) drop-shadow(0 0 2px var(--tk-map-halo))}
 /* the map takes the clicks between and beside them */
-.fly-where{position:absolute;left:12px;bottom:12px;align-items:flex-start;pointer-events:none}
-.fly-where>:is(.card,button){pointer-events:auto}
-.fly-where>.card{flex-direction:row;align-items:center;min-height:30px;border-radius:var(--r3);background:var(--glass);box-shadow:var(--line-glass)}
-.fly-where>button.pill{height:30px;padding:0 12px;gap:10px;white-space:pre}
+.fly-where{position:absolute;left:12px;bottom:12px;display:flex;align-items:flex-end;gap:10px;pointer-events:none}
+.fly-where>.col{align-items:flex-start}
+.fly-where>.col>:is(.card,button){pointer-events:auto}
+.fly-where>.col>.card{flex-direction:row;align-items:center;min-height:30px;border-radius:var(--r3);background:var(--glass);box-shadow:var(--line-glass)}
+.fly-where>.col>button.pill{height:30px;padding:0 12px;gap:10px;white-space:pre}
 @container (max-width:520px){.fly-where .note{display:none}}
 /* the map's credit wraps beside the position, and goes over it where there is no room beside it */
 .map:has(.fly-where) .credit{max-width:calc(100% - 430px)}
 @container (max-width:660px){.map:has(.fly-where) .credit{bottom:46px;max-width:calc(100% - 240px)}}
+/* with the wind's dial before them they reach that much further */
+.map:has(.fly-wind-box) .credit{max-width:calc(100% - 494px)}
+@container (max-width:660px){.map:has(.fly-wind-box) .credit{max-width:calc(100% - 304px)}}

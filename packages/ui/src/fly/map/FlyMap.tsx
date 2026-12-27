@@ -5,13 +5,12 @@ import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import type { CurrentState } from '@tgcs/core/state/current-state.ts'
 import { Checkbox, Disc, Icon, Menu, Segmented, type MenuEntry } from '../../components/index.ts'
 import { useMapMode, type MapMode } from '../../map/camera.ts'
-import { NorthButton } from '../../map/NorthButton.tsx'
 import { LEAST, ModelLayer } from '../../map/ModelLayer.tsx'
 import { baseOf, posesOf } from '../../map/poses.ts'
 import { smoothTrack } from '../../map/track-math.ts'
 import { project3, sceneOf } from '../../map/scene3d.ts'
 import { Hold } from '../touch/Hold.tsx'
-import { Director, FLIGHT } from './Director.tsx'
+import { Director, FLIGHT, recenter } from './Director.tsx'
 import { HudPane } from '../hud/HudPane.tsx'
 import { defaults as in3D, keys as keys3D } from '../../map3d/settings.ts'
 import { isShown, toggleOverlay, useVideo } from '../../video/store.ts'
@@ -45,9 +44,8 @@ recordTracks()
 /** The map of the FLY screen: TP's 2D map (FlightData.cs gMapControl1, DataMapOverlay.cs) and its 3D map (Controls/Map3D) in one (F-80). */
 export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the map now */ still: boolean; onHold(at: LngLat): void; children: ReactNode } } = {}) {
   const [provider] = useSetting('MapType', '')
-  // only its button ends it: a map that is dragged away comes back to the vehicle (Director.tsx)
-  const [follows, setFollows] = useSetting('CHK_autopan', true)
-  const following = follows && !touch?.still
+  // the map goes with the vehicle, always (Director.tsx, F-116): not while a finger holds a place on it
+  const following = !touch?.still
   const [menu, setMenu] = useState<{ at: LngLat; x: number; y: number; quick?: true }>()
   // a press on the bare map opens the few things of its menu that are done most, once it is clear that it is not the first of
   // a double press, which flies there
@@ -129,23 +127,27 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
         {touch?.children}
         {touch ? <div className="over"><div className="tmap-right col g8">
           <button type="button" className="tmap" onClick={() => setSettings(true)}><Icon name="layers" size={22} />Map</button>
-          <button type="button" className="tmap" aria-pressed={follows} onClick={() => setFollows(!follows)}><Icon name="follow" size={22} />Follow</button>
+          <Recenter touch />
           <TouchViews vehicle={vehicle !== undefined} />
         </div></div> : <div className="over">
-          {/* Two lines, the mission's strip beside the first, or one line without it: laid out, so that they are in line
-              whatever sizes a theme gives the buttons (fly.css) */}
+          {/* the mission's strip, as wide as the map, where there is one; under it the map's own controls in a line: the
+              views at the left, its settings at the right, before the zoom's rail (fly.css) */}
           <div className="fly-top">
-            <Disc icon="wrench" label="Map Settings" className="tool" onClick={() => setSettings(true)} />
             <MissionProgressBar />
-            <Disc icon="follow" label="Follow" pressed={following} className={following ? 'follow on' : 'follow'} onClick={() => setFollows(!following)} />
-            <ViewSwitch vehicle={vehicle !== undefined} />
+            <div className="fly-view">
+              <ViewSwitch vehicle={vehicle !== undefined}><Recenter /></ViewSwitch>
+              <Disc icon="gear" label="Map Settings" onClick={() => setSettings(true)} />
+            </div>
           </div>
           <Free over><ZoomRail /></Free>
-          <div className="fly-where col g6">
+          {/* the wind's dial, and beside it the scale over the position; those at the left without it */}
+          <div className="fly-where">
             {wind && <Wind />}
-            <RemoteIdStatus />
-            <Free><MapScale /></Free>
-            {where && <Where />}
+            <div className="col g6">
+              <RemoteIdStatus />
+              <Free><MapScale /></Free>
+              {where && <Where />}
+            </div>
           </div>
         </div>}
       </MapView>
@@ -156,8 +158,22 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
   )
 }
 
-/** From above, from the side, behind the vehicle and from it: the one map's views. The last two go with a vehicle. */
-function ViewSwitch({ vehicle }: { vehicle: boolean }) {
+/**
+ * Back to the vehicle, from above and north up: the map's view at rest (Director.tsx recenter). By the maintainer in place of
+ * TP's Follow, which is always on here, and of the compass that turned the map north up (F-116).
+ */
+function Recenter({ touch = false }: { touch?: boolean }) {
+  const map = useMap()
+  return touch
+    ? <button type="button" className="tmap" onClick={() => recenter(map)}><Icon name="follow" size={22} />Center</button>
+    : <Disc icon="follow" label="Re-center" onClick={() => recenter(map)} />
+}
+/**
+ * From above, from the side, behind the vehicle and from it: the one map's views. The last two go with a vehicle. `children`:
+ * what is before them. The HUD's tick, which comes and goes with the view from the vehicle, is after them, so that nothing
+ * moves for it.
+ */
+function ViewSwitch({ vehicle, children }: { vehicle: boolean; children?: ReactNode }) {
   const [mode, setMode] = useMapMode()
   const [hud, setHud] = useSetting(keys3D.hud, in3D.hud)
   // TP's key of its 3D map
@@ -168,14 +184,14 @@ function ViewSwitch({ vehicle }: { vehicle: boolean }) {
     else setHud(!hud)
   })
   return (
-    <div className="fly-view">
-      <NorthButton />
+    <>
+      {children}
       <Segmented<'2d' | '3d' | 'chase' | 'fpv'> look="accent" label="View" value={mode} onChange={setMode} options={[
           { value: '2d', label: '2D', tip: 'From above' }, { value: '3d', label: '3D', tip: 'Or drag with the middle button' },
           { value: 'chase', label: 'Chase', disabled: !vehicle, tip: 'Behind the vehicle. Drag to go round it, scroll to come closer' }, { value: 'fpv', label: 'FPV', disabled: !vehicle, tip: `From the vehicle (${keysText('Alt+F')})` },
         ]} />
       {mode === 'fpv' && <Checkbox checked={hud} onChange={setHud}>HUD</Checkbox>}
-    </div>
+    </>
   )
 }
 const VIEWS: [MapMode, string][] = [['2d', '2D'], ['3d', '3D'], ['chase', 'Chase'], ['fpv', 'FPV']]
@@ -222,27 +238,13 @@ function FpvHud() {
 /** how long the HUD over the map takes to come and to go, in ms */
 const HUD_FADE = 250
 /**
- * What is of the map's own zoom: not there while the camera goes with a vehicle, whose distance is another, nor while it
- * is on its way from that to a view of the map's own, when the zoom is the flight's and not the one it lands at. It fades
- * in once the camera is there, and out with the view. `over`: it has the whole map to lay itself out in, as its controls do.
+ * What is of the map's own zoom: not there while the camera goes with a vehicle, whose distance is another. It fades in and
+ * out with the view, at once: on the camera's way between the two it shows the zoom of the view as it is, and ends at the one
+ * it lands at (camera.ts viewZoom). `over`: it has the whole map to lay itself out in, as its controls do.
  */
 function Free({ children, over = false }: { children: ReactNode; over?: boolean }) {
   const [mode] = useMapMode()
-  const rig = (m: string) => m === 'chase' || m === 'fpv'
-  const [was, setWas] = useState(mode)
-  const [arrived, setArrived] = useState(true)
-  const fresh = was !== mode
-  if (fresh) {
-    setWas(mode)
-    // between two of the map's own views it tilts where it is, unless it was still on its way to the first
-    setArrived(arrived && !rig(was) && !rig(mode))
-  }
-  useEffect(() => {
-    if (arrived) return
-    const timer = setTimeout(() => setArrived(true), FLIGHT + 150)
-    return () => clearTimeout(timer)
-  }, [arrived, mode])
-  const on = !rig(mode) && arrived && !fresh
+  const on = mode === '2d' || mode === '3d'
   const [there, setThere] = useState(on)
   if (on && !there) setThere(true)
   useEffect(() => {
@@ -445,7 +447,11 @@ function TipText({ vehicle, template }: { vehicle: VehicleInfo; template: string
   return <span>{speechConversion(state, template)}</span>
 }
 
-/** The wind: its speed, and a mark on the rim where it blows to, larger the stronger it is. None when it is calm. TP DataMapOverlay.DrawWind. */
+/**
+ * The wind: its speed, and a mark on the rim where it blows to, larger the stronger it is. None when it is calm. TP
+ * DataMapOverlay.DrawWind. By the maintainer with the sign for wind at its top left, under its rim, which says what the dial
+ * is of.
+ */
 function Wind() {
   const from = useField('wind_dir', 0), speed = useField('wind_vel', 0)
   const unit = useUnits().speed
@@ -460,6 +466,8 @@ function Wind() {
   const size = 6 + 4 * Math.min(1, speed / 10)
   const text = shown.toFixed(shown < 10 ? 1 : 0)
   return (
+    <div className="fly-wind-box">
+    <Icon name="wind" size={20} stroke={2.4} className="fly-wind-sign" style={{ color: css('map.label') }} />
     <svg className="fly-wind" viewBox="-27 -27 54 54" role="img" aria-label={`Wind ${text} ${unit.name} from ${from.toFixed(0)} degrees`}>
       <circle r="22" style={{ fill: 'none', stroke: css('map.compassRing') }} strokeDasharray="1 3" />
       {speed >= 0.5 && (
@@ -471,10 +479,14 @@ function Wind() {
       <text textAnchor="middle" y="3" style={{ fill: css('map.label') }} fontSize="14" fontWeight="600">{text}</text>
       <text textAnchor="middle" y="13" style={{ fill: css('map.compassUnit') }} fontSize="9" fontWeight="600">{unit.name}</text>
     </svg>
+    </div>
   )
 }
 
-/** The vehicle's position and its height above home, or above sea level with Alt AMSL. A press shows the next coordinate system; its menu copies it. */
+/**
+ * The coordinate system, the vehicle's position in it, and its height: above home, which is not said, or above sea level with
+ * Alt AMSL, which is. A press shows the next coordinate system; its menu copies it.
+ */
 function Where() {
   const lat = useField('lat', 0), lng = useField('lng', 0), alt = useField('alt', 0), amsl = useField('altoffsethome', 0) !== 0
   const unit = useUnits().alt
@@ -493,9 +505,9 @@ function Where() {
           e.stopPropagation()
           setMenu({ x: e.clientX, y: e.clientY })
         }}>
-        <span>{place}</span>
-        {fix && <span className="t2 note">{height} above {amsl ? 'sea level' : 'home'}</span>}
         <span className="cy">{system}</span>
+        <span>{place}</span>
+        {fix && <span className="t2 note">{height}{amsl ? ' AMSL' : ''}</span>}
       </button>
       {menu && (
         <Menu anchor={menu} label="Position" onClose={() => setMenu(undefined)} entries={[

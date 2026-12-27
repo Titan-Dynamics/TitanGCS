@@ -8,7 +8,7 @@ import type { MapProvider } from '@tgcs/core/api/services.ts'
 import { IconButton, Pill } from '../components/index.ts'
 import { tileUrl } from '../stores/browser.ts'
 import { readSetting, services, writeSetting } from '../stores/index.ts'
-import { blenderControls, dress, sky } from './camera.ts'
+import { blenderControls, deepest, dress, setDeepest, sky, viewZoom } from './camera.ts'
 import { scaleBar } from './scale.ts'
 import { forget } from './terrain.ts'
 import { PointerMark } from './PointerMark.tsx'
@@ -189,7 +189,7 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
         layers: [...next.layers, ...(before?.layers ?? []).filter((l) => l.id !== 'ground' && !l.id.startsWith('base:'))],
       }),
     })
-    map.setMaxZoom(Math.min(23, chosen.maxZoom + 3))
+    setDeepest(map, Math.min(23, chosen.maxZoom + 3))
   }, [map, chosen])
 
   useEffect(() => (map ? useTokens.subscribe(() => {
@@ -214,12 +214,12 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
   )
 }
 
-/** The zoom, as everyone else counts it. */
+/** The zoom of the view that is shown (camera.ts viewZoom), as everyone else counts it. */
 export function useZoom(): number {
   const map = useMap()
-  const [zoom, setZoom] = useState(() => map.getZoom() + 1)
+  const [zoom, setZoom] = useState(() => viewZoom(map) + 1)
   useEffect(() => {
-    const on = () => { setZoom(map.getZoom() + 1) }
+    const on = () => { setZoom(viewZoom(map) + 1) }
     map.on('zoom', on)
     // MapLibre has a zoom of its own doing without saying so: one that keeps the camera out of the ground
     map.on('moveend', on)
@@ -231,10 +231,15 @@ export function useZoom(): number {
   return zoom
 }
 
+/**
+ * The zoom's bar. Its ends are those of the map's own views, whatever MapLibre's limit is at the moment, and its knob is at the
+ * zoom of the view that is shown: so it is where the view is all the way through a flight, and stays there when that lands.
+ */
 export function ZoomRail() {
   const map = useMap()
-  const zoom = useZoom()
-  const min = map.getMinZoom() + 1, max = map.getMaxZoom() + 1
+  const min = map.getMinZoom() + 1, max = deepest(map) + 1
+  // a camera that goes with a vehicle is nearer than the deepest
+  const zoom = Math.min(max, Math.max(min, useZoom()))
   const to = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
     map.jumpTo({ zoom: max - 1 - Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) * (max - min) })
@@ -262,9 +267,9 @@ export function ZoomRail() {
 
 export function Scale({ feet = false }: { feet?: boolean }) {
   const map = useMap()
-  useZoom()
+  const zoom = useZoom() - 1
   const { lat } = map.getCenter()
-  const mpp = (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** map.getZoom())
+  const mpp = (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom)
   const { width, text } = scaleBar(mpp, feet)
   return <div className="scale"><i style={{ width }} /><span className="n">{text}</span></div>
 }
