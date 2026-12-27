@@ -30,6 +30,31 @@ for (const [name, [width, height]] of Object.entries(sizes)) {
     })
   })
 }
+for (const [name, width, height, columns] of [['phone', 440, 760, 1], ['small phone', 360, 780, 1], ['tablet', 1280, 800, 2]] as const)
+  test.describe(`Map Settings on a ${name}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true })
+    test('is as wide as its window', async ({ app: { page, url } }) => {
+      await page.goto(`${url}?fake=1&quiet=1`)
+      await page.locator('.tmap', { hasText: 'Map' }).first().tap()
+      const box = page.getByRole('dialog', { name: 'Map Settings' })
+      await expect(box).toBeVisible()
+      await page.waitForTimeout(500)
+      const { off, lefts } = await box.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return {
+          off: [...el.querySelectorAll<HTMLElement>('button, input, label, h3, span')].filter((x) => { const b = x.getBoundingClientRect(); return b.width > 0 && (b.right > r.right + 0.5 || b.left < r.left - 0.5) }).map((x) => x.getAttribute('aria-label') ?? x.textContent),
+          lefts: new Set([...el.querySelectorAll('.col.g16')].map((x) => Math.round(x.getBoundingClientRect().left))).size,
+        }
+      })
+      expect(off).toEqual([])
+      expect(lefts).toBe(columns)
+      await shot(page, `map-settings-${name}`)
+      for (const [i, title] of ['Smooth movement', 'Airports', 'Position'].entries()) {
+        await box.getByText(title, { exact: true }).scrollIntoViewIfNeeded()
+        await shot(page, `map-settings-${name}-${i + 2}`)
+      }
+    })
+  })
 test.describe('commands', () => {
   test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true })
   test('a mode goes at the end of the slide, and not when it is let go sooner, taken away or canceled', async ({ app: { page, url } }) => {
@@ -47,6 +72,9 @@ test.describe('commands', () => {
     await rtl.tap()
     await slide(page, 'Slide to RTL')
     await expect(state).toContainText('RTL')
+    // the mission's waypoints stay apart along the whole width
+    const marks = await page.locator('.tstrip [data-part="mission-mark"]').evaluateAll((all) => all.map((m) => m.getBoundingClientRect().left))
+    expect(marks.at(-1)! - marks[0]!).toBeGreaterThan(330)
     // Loiter stops it: one tap
     await page.getByRole('button', { name: 'Loiter', exact: true }).tap()
     await expect(state).toContainText('Loiter')

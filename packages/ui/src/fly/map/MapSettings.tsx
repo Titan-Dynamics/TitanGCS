@@ -62,7 +62,8 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   return (
     <Dialog title="Map Settings" width={640} onClose={onClose}
       footer={<><Button variant="primary" onClick={onClose}>Close</Button><Button onClick={() => { for (const k of keys) writeSetting(k, null) }}>Reset</Button></>}>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, alignItems: 'start' }}>
+      {/* one under the other where two have no room, as on a phone */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 270px), 1fr))', gap: 20, alignItems: 'start' }}>
         <div className="col g16">
           <Group title="Legend">
             {lines.map(([label, key, color]) => (
