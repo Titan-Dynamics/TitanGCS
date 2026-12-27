@@ -17,7 +17,7 @@ const files = (app: ElectronApplication, path: string) => app.evaluate(({ dialog
 }, path)
 /** Pressed in another test, which looks at more of it. */
 const elsewhere: Record<string, string> = {
-  'Everywhere F12': 'connections.spec', 'Everywhere Ctrl+T': 'connections.spec', 'Everywhere Alt+H': 'video.spec', '3D map Alt+F': 'map3d.spec', '3D map Alt+H': 'map3d.spec',
+  'Everywhere F12': 'connections.spec', 'Everywhere Ctrl+T': 'connections.spec', 'Everywhere Alt+H': 'video.spec',
 }
 const done = new Set<string>() // a test that fails starts a new process, where the ones before it are not known
 /** Presses a shortcut of the list, by its place and keys. */
@@ -27,20 +27,25 @@ const press = async (page: Page, where: string, keys: string, as = keys) => {
   await page.keyboard.press(as.replace('Ctrl', 'ControlOrMeta'))
 }
 
-test('those that work everywhere', async ({ started: { app, page } }) => {
+test('those that work everywhere', async ({ started: { page } }) => {
   const all = (keys: string) => press(page, 'Everywhere', keys)
   for (const [keys, name] of [['F3', 'PLAN'], ['F4', 'SETUP'], ['F2', 'FLY']] as const) {
     await all(keys)
     await expect(page.getByRole('main', { name })).toBeVisible()
   }
-  // the joystick has a window of its own, as TP's
-  const joystick = app.waitForEvent('window')
-  await all('Ctrl+J')
-  const own = await joystick
-  await expect(own.getByRole('combobox', { name: 'Joystick', exact: true })).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Joystick', exact: true })).toHaveCount(0)
-  await own.close()
-  for (const [keys, title] of [['Ctrl+F', 'Tools'], ['Ctrl+G', 'NMEA'], ['Ctrl+L', 'LRH Dashboard'], ['Ctrl+Shift+L', 'Spectrogram'], ['Ctrl+X', 'Map Cache'], ['Ctrl+W', 'Propagation'], ['Ctrl+P', 'Plugins']] as const) {
+  // the map's two: the view from the vehicle and back, and the HUD over that view
+  const views = page.getByRole('radiogroup', { name: 'View' }), hud = page.getByRole('checkbox', { name: 'HUD', exact: true })
+  // once the map is back with its vehicle, which the views that go with it wait for
+  await expect(views.getByRole('radio', { name: 'Chase', exact: true })).toBeEnabled()
+  await press(page, '3D map', 'Alt+F', 'Alt+f')
+  await expect(views.getByRole('radio', { name: 'FPV', exact: true })).toBeChecked()
+  const shown = await hud.isChecked()
+  await press(page, '3D map', 'Alt+H', 'Alt+h')
+  await expect(hud).toBeChecked({ checked: !shown })
+  await press(page, '3D map', 'Alt+F', 'Alt+f')
+  await expect(views.getByRole('radio', { name: 'Chase', exact: true })).toBeChecked()
+  // each opens its window, in the page
+  for (const [keys, title] of [['Ctrl+J', 'Joystick'], ['Ctrl+F', 'Tools'], ['Ctrl+G', 'NMEA'], ['Ctrl+L', 'LRH Dashboard'], ['Ctrl+Shift+L', 'Spectrogram'], ['Ctrl+X', 'Map Cache'], ['Ctrl+W', 'Propagation'], ['Ctrl+P', 'Plugins']] as const) {
     await all(keys)
     const w = page.getByRole('dialog', { name: title, exact: true })
     await expect(w, keys).toBeVisible()

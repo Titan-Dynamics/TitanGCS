@@ -29,7 +29,7 @@ Proofs, by their short names here:
 | Import and Export of `.joycfg` | JoystickSetup.cs | unit `config`. The file windows not tried, nor a file exported by a real TP |
 | Saving asked about on leaving | JoystickSetup.cs | e2e |
 | On the top bar while one is plugged in, in the text's color, and in the accent while enabled; menu Enable or Disable and Settings; Ctrl+J | ToolStripJoystickButton.cs, MainV2.cs | e2e |
-| Its window: a window of its own, which the joystick flies on without (Open, Window); the page in TP's layout: the head on one line, then Raw values, the channels and the buttons side by side; bars in the accent with their values on them; buttons counted from 0 | JoystickSetup.cs, JoystickSetup.Layout.cs | e2e "the chip, and its window ..."; the look by eye against TP's |
+| Its window: in the page, by the maintainer, and by its Pop Out a window of its own, as TP's is one, which the joystick flies on without (Open, Window); the page in TP's layout: the head on one line, then Raw values, the channels and the buttons side by side; bars in the accent with their values on them; buttons counted from 0 | JoystickSetup.cs, JoystickSetup.Layout.cs | e2e "the chip, and its window ..."; the look by eye against TP's |
 | Works without focus | JoystickWindows.cs | measured without a joystick; see the ADR |
 
 TP has no deadzone, though the matrix lists one: nothing in its joystick code makes one. There is none here either.

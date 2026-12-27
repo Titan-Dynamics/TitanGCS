@@ -23,8 +23,6 @@ export interface AppWindow {
    * app is full screen. A website that HELP or SETUP shows hides while a window of the page is over it (WebTool.tsx).
    */
   popOut?: { width: number; height: number }
-  /** it opens in that window of its own from the start, and is never in the page; in a browser it is as the others */
-  own?: boolean
   /** where the Tools window lists it, and what it says about it there */
   tool?: {
     group: ToolGroup

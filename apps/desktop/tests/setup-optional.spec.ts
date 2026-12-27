@@ -152,9 +152,10 @@ test.describe('the joystick', () => {
     await page.getByRole('menuitem', { name: 'Disable' }).click()
     await expect(page.getByRole('button', { name: 'Joystick, disabled' })).toBeVisible()
 
-    // TP JoystickSetup.Open: a window of its own
-    const opened = app.waitForEvent('window')
+    // in the page, and by its button in a window of its own, as TP's JoystickSetup.Open is one
     await page.keyboard.press('ControlOrMeta+j')
+    const opened = app.waitForEvent('window')
+    await page.getByRole('dialog', { name: 'Joystick' }).getByRole('button', { name: 'Pop Out' }).click()
     const own = await opened
     await expect(page.getByRole('dialog', { name: 'Joystick' })).toHaveCount(0)
     await pad(own)
