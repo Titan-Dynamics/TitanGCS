@@ -8,7 +8,7 @@ type Amount = { [K in keyof Map3DSettings]: Map3DSettings[K] extends number ? K 
 const amounts: [Amount, string, { min: number; max: number; step: number; decimals: number; unit?: string }][] = [
   ['cameraDist', 'Camera Dist', { min: 0.1, max: 100, step: 0.05, decimals: 2, unit: 'm' }], ['cameraHeight', 'Camera Height', { min: -100, max: 100, step: 0.05, decimals: 2, unit: 'm' }],
   ['fov', 'Camera FoV', { min: 30, max: 120, step: 5, decimals: 0, unit: '°' }], ['scale', 'Model Scale (m)', { min: 0.1, max: 10, step: 0.1, decimals: 2 }],
-  ['markerSize', 'Marker Size', { min: 10, max: 500, step: 5, decimals: 0, unit: 'm' }], ['adsbSize', 'ADSB Size', { min: 50, max: 2000, step: 50, decimals: 0, unit: 'm' }],
+  ['markerSize', 'Marker Size', { min: 10, max: 500, step: 5, decimals: 0, unit: 'm' }], ['adsbSize', 'ADS-B Size', { min: 50, max: 2000, step: 50, decimals: 0, unit: 'm' }],
   ['clouds', 'Cloud Density', { min: 0, max: 100, step: 10, decimals: 0, unit: '%' }],
 ]
 const flags: [Flag, string][] = [

@@ -296,12 +296,12 @@ export function Radar() {
   if (!there) return null
   const km = `${Number((range / 1000).toFixed(range < 10_000 ? 1 : 0))} km`
   return (
-    <div ref={box} className={`radar${on ? ' on' : ''}${large ? ' large' : ''}${top ? ' top' : ''}${drag === undefined ? '' : ' held'}`} data-part="adsb-radar" role="group" aria-label="ADSB radar" style={{ '--fade': `${TRAFFIC_FADE}ms`, '--up': drag ?? (top ? 1 : 0) } as CSSProperties}>
+    <div ref={box} className={`radar${on ? ' on' : ''}${large ? ' large' : ''}${top ? ' top' : ''}${drag === undefined ? '' : ' held'}`} data-part="adsb-radar" role="group" aria-label="ADS-B radar" style={{ '--fade': `${TRAFFIC_FADE}ms`, '--up': drag ?? (top ? 1 : 0) } as CSSProperties}>
       <canvas ref={canvas} {...(large && { onPointerMove: look, onPointerLeave: () => setHover(undefined) })} role="img" aria-label={`Aircraft within ${large ? km : `${RADAR_RANGE / 1000} km`}`} />
       {large
         ? (
           <>
-            <span className="name">ADSB</span>
+            <span className="name">ADS-B</span>
             {hover && <RadarTip {...hover} vehicle={vehicle} right={hover.x > (box.current?.clientWidth ?? 0) / 2} />}
             <IconButton className="close" icon="x" label="Close the radar" onClick={() => setLarge(false)} />
             <div className="zooms">

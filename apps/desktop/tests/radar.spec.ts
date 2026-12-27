@@ -6,7 +6,7 @@ test.use({ query: 'fake=1&traffic=around', settings: { enableadsb: 'True' } })
 test.setTimeout(90_000)
 
 test('the radar is over the map in every view, and comes and goes with the ADSB tick', async ({ started: { page } }) => {
-  const radar = page.getByRole('group', { name: 'ADSB radar' })
+  const radar = page.getByRole('group', { name: 'ADS-B radar' })
   await expect(radar).toBeVisible()
   // how much of it is of a color, apart from its middle, where the vehicle and those right beside it are
   const share = (color: 'red' | 'yellow' | 'green') => radar.locator('canvas').evaluate((el: HTMLCanvasElement, color) => {
@@ -37,7 +37,7 @@ test('the radar is over the map in every view, and comes and goes with the ADSB 
 })
 
 test('the radar is dragged to the map’s top or its foot, whichever is nearer, stays there, and a press still makes it large', async ({ started: { page }, relaunch }) => {
-  const radar = page.getByRole('group', { name: 'ADSB radar' }), open = radar.getByRole('button', { name: 'Enlarge the radar' })
+  const radar = page.getByRole('group', { name: 'ADS-B radar' }), open = radar.getByRole('button', { name: 'Enlarge the radar' })
   const at = async () => (await radar.boundingBox())!
   await expect(open).toBeVisible()
   const foot = await at(), map = (await page.getByRole('application', { name: 'Map', exact: true }).boundingBox())!
@@ -59,12 +59,12 @@ test('the radar is dragged to the map’s top or its foot, whichever is nearer, 
   await open.click()
   await expect(radar.getByRole('button', { name: 'Close the radar' })).toBeVisible()
   await expect.poll(async () => { const r = await at(); return Math.round(r.y - map.y) + ' ' + (r.height > 200 && r.y + r.height <= map.y + map.height / 2 + 1) }).toBe('12 true')
-  const again = (await relaunch()).page.getByRole('group', { name: 'ADSB radar' })
+  const again = (await relaunch()).page.getByRole('group', { name: 'ADS-B radar' })
   await expect.poll(async () => (await again.boundingBox())?.y).toBe(top.y)
 })
 
 test('a press makes the radar large, with a zoom of its own, and one beside it small again', async ({ started: { page } }) => {
-  const radar = page.getByRole('group', { name: 'ADSB radar' }), map = page.locator('.map', { has: radar }), open = radar.getByRole('button', { name: 'Enlarge the radar' })
+  const radar = page.getByRole('group', { name: 'ADS-B radar' }), map = page.locator('.map', { has: radar }), open = radar.getByRole('button', { name: 'Enlarge the radar' })
   const zoom = map.getByRole('slider', { name: 'Zoom' }), was = await zoom.getAttribute('aria-valuenow')
   const large = async () => {
     await open.click()
@@ -119,7 +119,7 @@ for (const theme of ['td', 'recon', 'glacier', 'neon-dusk'])
   test.describe(`light, with ${theme}`, () => {
     test.use({ settings: { enableadsb: 'True', ui_theme_id: theme } })
     test('the radar is on the glass of the map\'s buttons, in light and in dark', async ({ started: { page } }) => {
-      const radar = page.getByRole('group', { name: 'ADSB radar' }), button = page.getByRole('button', { name: 'Map Settings' })
+      const radar = page.getByRole('group', { name: 'ADS-B radar' }), button = page.getByRole('button', { name: 'Map Settings' })
       const ground = async () => Promise.all([radar, button].map((of) => of.evaluate((el) => { const s = getComputedStyle(el); return `${s.backgroundColor} ${s.backdropFilter}` })))
       const same = async () => { const [a, b] = await ground(); expect(a).toBe(b) }
       await look(page, 'light')
@@ -140,6 +140,6 @@ test.describe('with no aircraft', () => {
   test('the radar is not there', async ({ started: { page } }) => {
     await expect(page.getByRole('checkbox', { name: 'ADS-B', exact: true })).toBeChecked()
     await page.waitForTimeout(1500)
-    await expect(page.getByRole('group', { name: 'ADSB radar' })).toHaveCount(0)
+    await expect(page.getByRole('group', { name: 'ADS-B radar' })).toHaveCount(0)
   })
 })

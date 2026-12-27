@@ -129,7 +129,7 @@ async function openCache(): Promise<void> {
 }
 /** TP AskAdsbServer: the server, and a TCP one's port. False if canceled. */
 async function askTraffic(): Promise<boolean> {
-  const answer = await prompt({ title: 'ADSB Server', label: 'Server IP or API base URL (see ardupilot.org/planner/docs/common-adsb.html). Live data from adsb.fi is for personal, non-commercial use.', value: readSetting('adsbserverv2', readSetting('adsbserver', '')) || 'https://opendata.adsb.fi', action: 'OK' })
+  const answer = await prompt({ title: 'ADS-B Server', label: 'Server IP or API base URL (see ardupilot.org/planner/docs/common-adsb.html). Live data from adsb.fi is for personal, non-commercial use.', value: readSetting('adsbserverv2', readSetting('adsbserver', '')) || 'https://opendata.adsb.fi', action: 'OK' })
   if (!answer) return false
   const server = answer.trim().replace(/\/$/, '')
   if (!/^http/i.test(server)) {

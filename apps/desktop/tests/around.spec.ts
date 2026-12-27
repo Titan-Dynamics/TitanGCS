@@ -76,7 +76,7 @@ test.describe('aircraft', () => {
     await page.getByRole('button', { name: 'Map Settings' }).click()
     const set = page.getByRole('dialog', { name: 'Map Settings' })
     await set.getByText('ADS-B traffic').click()
-    const server = page.getByRole('dialog', { name: 'ADSB Server' })
+    const server = page.getByRole('dialog', { name: 'ADS-B Server' })
     await server.getByRole('textbox').fill(`http://127.0.0.1:${(feed.address() as AddressInfo).port}/`)
     await server.getByRole('button', { name: 'OK' }).click()
     await expect(set.getByRole('checkbox', { name: 'ADS-B traffic' })).toBeChecked()
@@ -91,7 +91,7 @@ test.describe('aircraft', () => {
 
     // it is there: the radar comes with the first aircraft. Its facts under the pointer were looked for at a place on the
     // screen, which a window that is not shown, and a map that goes with the vehicle, do not keep still for
-    await expect(page.getByRole('group', { name: 'ADSB radar' })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('group', { name: 'ADS-B radar' })).toBeVisible({ timeout: 15_000 })
 
     await expect.poll(said, { timeout: 15_000 }).toMatch(/descend NOW! descend NOW! Traffic \d+ O'Clock high/)
     north = 3000

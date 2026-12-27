@@ -24,7 +24,7 @@ export default function Adsb() {
     if (!hidden || asked.current === key + hidden) return
     asked.current = key + hidden
     setReading(true)
-    link.call('params.readNames', { vehicle: key, names: hidden.split(',') }).catch((e: unknown) => showError('ADSB', e)).finally(() => setReading(false))
+    link.call('params.readNames', { vehicle: key, names: hidden.split(',') }).catch((e: unknown) => showError('ADS-B', e)).finally(() => setReading(false))
   }, [key, hidden])
   const later = (group: string, isOn: boolean) => isOn && !lists(group) && <Said>{reading ? 'Reading its settings from the vehicle…' : 'Its settings come once the vehicle has restarted and is connected again.'}</Said>
   const rest = (group: string) => [...params.keys()].filter((n) => n.startsWith(group) && !known.has(n)).sort().map((n) => <ParamRow key={n} of={n} title={meta(n)?.humanName ?? n} />)
@@ -33,7 +33,7 @@ export default function Adsb() {
   </Setting>
   const adsb = params.has('ADSB_TYPE') || params.has('ADSB_ENABLE'), avoidance = params.has('AVD_ENABLE')
   return (
-    <SetupPage title="ADSB">
+    <SetupPage title="ADS-B">
       {!adsb && !avoidance && <About>This vehicle&apos;s firmware has no ADS-B.</About>}
       <div className="cards" style={{ '--least': '420px' } as React.CSSProperties}>
         {adsb && <Card title="Receiver or transponder">
@@ -73,7 +73,7 @@ function Transponder({ vehicle }: { vehicle: string }) {
       const t = await link.call('transponder.ask', { vehicle })
       setIds(t)
       setSaid(t.flightId === undefined && t.registration === undefined ? { ask: "The transponder hasn't answered." } : {})
-    } catch (e) { void showError('ADSB', e) }
+    } catch (e) { void showError('ADS-B', e) }
     setBusy('')
   }
   const heard = ids?.flightId !== undefined || ids?.registration !== undefined
@@ -86,7 +86,7 @@ function Transponder({ vehicle }: { vehicle: string }) {
       const { has } = await link.call('transponder.save', { vehicle, what, id })
       setIds((i) => ({ ...i, [what]: has ?? id }))
       setSaid({ [what]: has === undefined ? "The transponder didn't say it has it." : has === id ? 'Saved in the transponder.' : 'The transponder kept the one it had.' })
-    } catch (e) { setSaid({}); void showError('ADSB', e) }
+    } catch (e) { setSaid({}); void showError('ADS-B', e) }
     setBusy('')
   }
   const own = (title: string, what: 'flightId' | 'registration') => <Setting name={title} hint={said[what]}>

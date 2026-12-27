@@ -131,11 +131,11 @@ test('aircraft on the FLY map, by the setting', async ({ started: { page } }) =>
   await page.getByRole('button', { name: 'Map Settings' }).click()
   const set = page.getByRole('dialog', { name: 'Map Settings' })
   await set.getByText('ADS-B traffic').click()
-  await page.getByRole('dialog', { name: 'ADSB Server' }).getByRole('button', { name: 'OK' }).click()
+  await page.getByRole('dialog', { name: 'ADS-B Server' }).getByRole('button', { name: 'OK' }).click()
   await expect(set.getByRole('checkbox', { name: 'ADS-B traffic' })).toBeChecked()
   await page.keyboard.press('Escape')
   // the made-up aircraft are there: the radar comes with them, and the map's own tick is on too
-  await expect(page.getByRole('group', { name: 'ADSB radar' })).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByRole('group', { name: 'ADS-B radar' })).toBeVisible({ timeout: 10_000 })
   await expect(page.getByRole('checkbox', { name: 'ADS-B', exact: true })).toBeChecked()
 })
 test.describe('the real app, without a vehicle', () => {

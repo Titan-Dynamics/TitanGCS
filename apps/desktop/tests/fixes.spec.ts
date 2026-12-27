@@ -107,7 +107,7 @@ test.describe('with a vehicle that has every parameter', () => {
   test.use({ query: 'fake=1&params=all', settings: home })
   test('P-FIX-19: the ADSB page has every setting of the receiver and of avoidance', async ({ started: { page } }) => {
     await go(page, 'SETUP')
-    const view = await setup(page, 'ADSB')
+    const view = await setup(page, 'ADS-B')
     const type = view.getByRole('combobox', { name: 'ADSB_TYPE' })
     await type.click()
     await page.getByRole('option').nth(1).click()
