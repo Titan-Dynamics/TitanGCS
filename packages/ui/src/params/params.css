@@ -2,6 +2,8 @@
 .param-list{flex:1 1 0;min-width:0;min-height:0;display:flex}
 .param-list>.col{min-width:0}
 .param-list .tools{height:48px;flex:none;padding:0 10px}
+/* with every button in it none is narrower than it is, but the search, which says so itself: that is how the line is measured (FullParamList.tsx) */
+.param-list .tools.whole>:not(.grow){flex-shrink:0}
 .param-list .tools>.rule{width:1px;height:20px;background:var(--p3)}
 .param-list .groups{height:100%;padding:0 2px 8px 6px;gap:0}
 .param-list .tree.groups>.tr{height:27px;padding:0 8px;font-size:12px;font-weight:500;color:var(--t2);margin:0}

@@ -197,8 +197,22 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
   const reboot = () => void askReboot(vehicle)
   const commit = () => void commitParams(vehicle)
   const discard = () => table.revert()
-  // every action a button: measured with Discard Changes showing, and with Commit Params when it is shown
-  const roomy = width >= (displayParamCommitButton ? 990 : 866)
+  // Every action a button while they fit, with no room at all left between the search and them, and the search as narrow as
+  // it gets, for it gives its room first: how wide that line is, is measured while it is shown, for it goes by the theme's
+  // letters and by which buttons there are, and kept for when it is not
+  const tools = useRef<HTMLDivElement>(null)
+  const buttons = `${changes > 0} ${hasDefaults} ${displayParamCommitButton}`
+  const [whole, setWhole] = useState({ buttons, width: 0 })
+  const roomy = width >= (whole.buttons === buttons ? whole.width : 0)
+  useLayoutEffect(() => {
+    const el = tools.current
+    if (!roomy || !el) return
+    const look = getComputedStyle(el), parts = [...el.children].filter((c) => !c.classList.contains('grow'))
+    // one that gets narrower, the search, at its least
+    const least = (c: Element) => { const own = getComputedStyle(c); return own.flexShrink === '0' ? c.getBoundingClientRect().width : Number.parseFloat(own.minWidth) || 0 }
+    const needed = Math.ceil(parts.reduce((sum, c) => sum + least(c), 0) + (Number.parseFloat(look.columnGap) || 0) * (el.children.length - 1) + Number.parseFloat(look.paddingLeft) + Number.parseFloat(look.paddingRight))
+    if (whole.buttons !== buttons || needed !== whole.width) setWhole({ buttons, width: needed })
+  })
   const tight = width < 420
   const more: MenuEntry[] = [
     ...(roomy ? [] : [
@@ -246,9 +260,9 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
     >
       {!embedded && <WriteKey write={write} />}
       <div className="col grow" ref={main}>
-        <div className={cx('fx tools nw', roomy ? 'g4' : 'g6')}>
+        <div ref={tools} className={cx('fx tools nw', roomy ? 'g4 whole' : 'g6')}>
           {!phone && <IconButton icon="list" filled label={groups ? 'Hide the groups' : 'Show the groups'} aria-expanded={groups} onClick={() => showGroups(!groups)} />}
-          <SearchBox value={search} onChange={setSearch} label="Search parameters" width={embedded ? 150 : 304} suggest={(text) => suggestNames(params.keys(), text)} />
+          <SearchBox value={search} onChange={setSearch} label="Search parameters" width={embedded ? 200 : 304} suggest={(text) => suggestNames(params.keys(), text)} />
           {roomy && <Checkbox small checked={only === 'modified'} onChange={toggle('modified')}>Modified</Checkbox>}
           {roomy && hasDefaults && <Checkbox small checked={only === 'nonDefault'} onChange={toggle('nonDefault')}>Not Default</Checkbox>}
           <span className="grow" />
