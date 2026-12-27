@@ -4,6 +4,7 @@ import { Button, Card, Checkbox, Combobox, confirm, cx, Field, NumberField, Prog
 import { MapMarker, MapView, Scale, useMap, ZoomRail, type LngLat } from '../map/index.ts'
 import { HomeMark } from '../map/MissionLayer.tsx'
 import { useShortcut } from '../shell/shortcuts.ts'
+import { useTouchBarButtons } from '../shell/touch-bar.ts'
 import { services, useSetting, useUnits } from '../stores/index.ts'
 import { quadPlanePicture, subPicture } from '../theme/vehicle-pictures.tsx'
 import { cameraAtStart, CameraCard, CameraOptionsCard } from './CameraCard.tsx'
@@ -129,6 +130,9 @@ export default function Sitl() {
     else if (swarm) startSwarmOf(tile.vehicle, one)
     else void startVehicle(tile.name, { vehicle: tile.vehicle, model: model.trim() || tile.model, home: at, speedup, wipe, extra, release, wind, logging, camera: cameraAtStart(), radio: radioAtStart() })
   }
+  const goes = active ? (ofSwarm ? 'Stop Swarm' : 'Stop') : swarm ? 'Start Swarm' : 'Start'
+  // each has an id of its own: a touch meant for Start doesn't stop
+  useTouchBarButtons([{ id: active ? 'stop' : 'start', label: goes, tone: active ? 'danger' : 'go', run: go }])
 
   return (
     <div className="body sitl">
@@ -207,7 +211,7 @@ export default function Sitl() {
               <ProgressBar value={starting.percent} label="Starting the simulator" />
             </Card>
           )}
-          <Button size="large" variant={active ? 'danger' : 'go'} className="sitl-go" onClick={go}>{active ? (ofSwarm ? 'Stop Swarm' : 'Stop') : swarm ? 'Start Swarm' : 'Start'}</Button>
+          <Button size="large" variant={active ? 'danger' : 'go'} className="sitl-go" onClick={go}>{goes}</Button>
         </div>
       </div>
     </div>

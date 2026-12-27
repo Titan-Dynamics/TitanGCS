@@ -4,10 +4,13 @@ import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import { useT } from '../components/text.ts'
 import { desktop } from '../stores/clients.ts'
 import { useDisplay } from '../stores/display.ts'
+import { rgbOf, useTokens, type TokenName } from '../theme/tokens.ts'
 import { readField, useField, useSelectedVehicle, useVehicles } from '../stores/vehicles.ts'
+import { useShellActions } from './actions.ts'
 import { armOrDisarm, setMode } from './commands.ts'
 import { toolbarModes, useConfiguredModes, useModes, usePins } from './modes.ts'
 import { listed, navigate, useNavigation } from './navigation.ts'
+import { touchBarButton, useTouchBar } from './touch-bar.ts'
 
 /** A touch does what the same control of the rail and the top bar does, with its questions. */
 export function touchBarAction(action: TouchBarAction): void {
@@ -18,6 +21,8 @@ export function touchBarAction(action: TouchBarAction): void {
     if (screen) navigate(screen)
     return
   }
+  if (action.do === 'button') return touchBarButton(action.id)
+  if (action.do === 'search') return useShellActions.getState().search?.()
   // the bar can be a moment behind: a touch is for the vehicle, and for the arming, that it showed
   if (action.vehicle !== useVehicles.getState().selected) return
   if (action.do === 'mode') void setMode(action.vehicle, action.mode)
@@ -36,10 +41,18 @@ function OfVehicle({ vehicle }: { vehicle: VehicleInfo }) {
   const modes = useModes(vehicle), bar = toolbarModes(useConfiguredModes(vehicle, modes), usePins().pinned, modes)
   return <Shows vehicle={{ key: vehicle.key, armed, armedText: t(armed ? 'Armed' : 'Disarmed'), armText: t(armed ? 'Disarm' : 'Arm'), mode, modes: [...bar.configured, ...bar.own] }} />
 }
+const hex = (name: TokenName) => `#${rgbOf(name).map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`
+/** `vehicle` is on FLY's alone; its modes are asked for on the others too, so that they are there with FLY. */
 function Shows({ vehicle }: Pick<TouchBarState, 'vehicle'>) {
   const t = useT()
-  const screen = useNavigation((s) => s.screen), { displaySimulation } = useDisplay()
-  const state: TouchBarState = { screens: listed.filter((s) => s !== 'sitl' || displaySimulation).map((s) => ({ id: s, label: t(s.toUpperCase()) })), screen, vehicle }
+  const screen = useNavigation((s) => s.screen), { displaySimulation } = useDisplay(), { buttons } = useTouchBar()
+  useTokens((s) => s.all)
+  const state: TouchBarState = {
+    screens: listed.filter((s) => s !== 'sitl' || displaySimulation).map((s) => ({ id: s, label: t(s.toUpperCase()) })), screen, vehicle: screen === 'fly' ? vehicle : undefined,
+    buttons: buttons.map(({ id, label, enabled = true, tone }) => ({ id, label: t(label), enabled, ...(tone && { color: hex(`touchBar.${tone}`) }) })),
+    colors: { arm: hex('touchBar.danger'), separator: hex('touchBar.separator') },
+    texts: { mode: t('Mode'), cancel: t('Cancel'), search: t('Search everything') },
+  }
   // sent when something in it changed, not with every render
   const text = JSON.stringify(state)
   useEffect(() => { desktop.call('window.touchBar', JSON.parse(text) as TouchBarState).catch(console.error) }, [text])

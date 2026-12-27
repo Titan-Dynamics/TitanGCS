@@ -3,7 +3,8 @@ import { Splitter } from '../components/Splitter.tsx'
 import { IconButton } from '../components/index.ts'
 import { ErrorBoundary } from '../shell/ErrorBoundary.tsx'
 import { useShortcut } from '../shell/shortcuts.ts'
-import { useSetting } from '../stores/index.ts'
+import { useTouchBarButtons } from '../shell/touch-bar.ts'
+import { useSelectedVehicle, useSetting } from '../stores/index.ts'
 import { editor, usePlanScreen } from './context.ts'
 import { useDrawing } from './drawing.ts'
 import { setGroup } from './edit.ts'
@@ -52,6 +53,8 @@ function Keys() {
   useShortcut('Delete', 'Delete the waypoint or corner picked', () => deletePicked())
   useShortcut('Backspace', 'Delete the waypoint or corner picked', () => deletePicked())
   useShortcut('Escape', 'Leave what is being drawn or picked', escape)
+  const enabled = useSelectedVehicle() !== undefined
+  useTouchBarButtons([{ id: 'read', label: 'Read', enabled, run: () => void readPlan() }, { id: 'write', label: 'Write', enabled, run: () => void writePlan() }])
   return null
 }
 function Panel() {

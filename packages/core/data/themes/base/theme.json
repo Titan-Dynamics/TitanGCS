@@ -123,6 +123,11 @@
       "box": "#FF2B2B",
       "aim": "#1E6BFF"
     },
+    "touchBar": {
+      "danger": "#FF0000",
+      "go": "#00B33C",
+      "separator": "#707070"
+    },
     "osdPreview": {
       "skyTop": "#2D5A8C",
       "skyBottom": "#A3B8C6",

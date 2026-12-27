@@ -954,6 +954,33 @@
             }
           }
         },
+        "touchBar": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "danger": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "default": "#FF0000"
+            },
+            "go": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "default": "#00B33C"
+            },
+            "separator": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "default": "#707070"
+            }
+          }
+        },
         "osdPreview": {
           "type": "object",
           "additionalProperties": false,

@@ -22,15 +22,21 @@ export interface AppInfo {
 }
 /** A line one of the app's processes or windows wrote to its console. */
 export interface LogLine { time: number; source: string; level: 'info' | 'warning' | 'error'; text: string }
+const hex = z.string().regex(/^#[\da-f]{6}$/i)
 /** What the Touch Bar of a MacBook Pro shows, with its texts as they are to be read. */
 const touchBar = z.object({
   screens: z.array(z.object({ id: z.string(), label: z.string() })),
   screen: z.string(),
+  /** on FLY */
   vehicle: z.object({ key: z.string(), armed: z.boolean(), armedText: z.string(), armText: z.string(), mode: z.string(), modes: z.array(z.string()) }).optional(),
+  /** what the screen in sight has there: ui shell/touch-bar.ts */
+  buttons: z.array(z.object({ id: z.string(), label: z.string(), enabled: z.boolean(), color: hex.optional() })),
+  colors: z.object({ arm: hex, separator: hex }),
+  texts: z.object({ mode: z.string(), cancel: z.string(), search: z.string() }),
 })
 export type TouchBarState = z.input<typeof touchBar>
 /** A touch on it; `arm` is what the touched button said. */
-export type TouchBarAction = { do: 'screen'; screen: string } | { do: 'arm'; vehicle: string; arm: boolean } | { do: 'mode'; vehicle: string; mode: string }
+export type TouchBarAction = { do: 'screen'; screen: string } | { do: 'arm'; vehicle: string; arm: boolean } | { do: 'mode'; vehicle: string; mode: string } | { do: 'button'; id: string } | { do: 'search' }
 export const desktopMethods = {
   'app.info': method(z.object({})).returns<AppInfo>(),
   /** What the command line, a document opened with the app, or a second start of it asked for since this was last called. */
