@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatEndpoint, isBluetooth, isFlightController, parseEndpoint, portName, rate } from '../src/connection/format.ts'
-import { configuredModes, movedPin, toolbarModes } from '../src/shell/modes.ts'
+import { configuredModes, movedPin, switchPlaces, toolbarModes } from '../src/shell/modes.ts'
 import { matches } from '../src/shell/shortcuts.ts'
 
 const modes = [{ id: 0, name: 'Stabilize' }, { id: 3, name: 'Auto' }, { id: 5, name: 'Loiter' }, { id: 6, name: 'RTL' }, { id: 9, name: 'Land' }]
@@ -8,6 +8,7 @@ const params = (...values: number[]) => new Map(values.map((value, i) => [`FLTMO
 
 describe('modes', () => {
   it('lists the switch once each, in order', () => expect(configuredModes(params(5, 3, 5, 6, 99, 0), modes, 'ArduCopter2')).toEqual(['Loiter', 'Auto', 'RTL', 'Stabilize']))
+  it('says where each is on the switch, a mode that is there twice at both', () => expect([...switchPlaces(params(5, 3, 5, 6, 99, 0), modes, 'ArduCopter2')]).toEqual([['Loiter', [1, 3]], ['Auto', [2]], ['RTL', [4]], ['Stabilize', [6]]]))
   it('reads MODE1 on a rover', () => expect(configuredModes(new Map([['MODE1', { value: 3 }], ['FLTMODE1', { value: 5 }]]), modes, 'ArduRover')).toEqual(['Auto']))
   it('puts a docked mode before another, or last, by a drag', () => {
     const docked = ['Land', 'Drift', 'Circle']

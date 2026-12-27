@@ -13,7 +13,7 @@ import { useShellActions } from './actions.ts'
 import { armOrDisarm, setMode } from './commands.ts'
 import { GpsChip } from './Gps.tsx'
 import { ModeMenu } from './ModeMenu.tsx'
-import { toolbarModes, useConfiguredModes, useModes, usePins } from './modes.ts'
+import { switchParams, toolbarModes, useConfiguredModes, useModes, usePins, useSwitchPlaces } from './modes.ts'
 import { useReorder } from './reorder.ts'
 import { mac, useShortcut } from './shortcuts.ts'
 
@@ -44,7 +44,7 @@ function VehicleState({ vehicle }: { vehicle: VehicleInfo }) {
   const armed = useField('armed', false, vehicle.key)
   const mode = useField('mode', '', vehicle.key)
   const modes = useModes(vehicle)
-  const configured = useConfiguredModes(vehicle, modes)
+  const configured = useConfiguredModes(vehicle, modes), places = useSwitchPlaces(vehicle, modes)
   const pins = usePins()
   const bar = toolbarModes(configured, pins.pinned, modes)
   const [list, setList] = useState<Element>()
@@ -65,7 +65,7 @@ function VehicleState({ vehicle }: { vehicle: VehicleInfo }) {
       <Chip data-guard data-coach="arm" className={armed ? 'armed' : 'disarmed'} data-tip={armed ? 'Disarm' : 'Arm'} onClick={() => void armOrDisarm(vehicle.key)}><Steady text={t(armed ? 'Armed' : 'Disarmed')} of={[t('Armed'), t('Disarmed')]} /></Chip>
       <Chip className="mode" aria-label={`Flight mode: ${mode || 'unknown'}`} aria-haspopup="dialog" aria-expanded={list !== undefined} onClick={(e) => setList(list ? undefined : e.currentTarget)}><span>{mode || '---'}</span><Icon name="down" size={14} /></Chip>
       {list && (
-        <ModeMenu anchor={list} modes={modes} configured={configured} current={mode} pins={pins} onClose={() => setList(undefined)} onPick={(m) => {
+        <ModeMenu anchor={list} modes={modes} configured={configured} places={places} from={switchParams(vehicle.firmware)} current={mode} pins={pins} onClose={() => setList(undefined)} onPick={(m) => {
           setList(undefined)
           void setMode(vehicle.key, m)
         }} />

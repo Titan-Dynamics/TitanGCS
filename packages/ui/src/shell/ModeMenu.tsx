@@ -2,6 +2,7 @@ import './ModeMenu.css'
 import { useId, useState } from 'react'
 import { Field } from '../components/Field.tsx'
 import { Popover } from '../components/Popover.tsx'
+import { Tag } from '../components/Tag.tsx'
 import { cx } from '../components/cx.ts'
 import { Icon } from '../theme/Icon.tsx'
 import type { Mode, usePins } from './modes.ts'
@@ -10,10 +11,11 @@ import { useReorder } from './reorder.ts'
 /**
  * TP ToolStripVehicleState's list: the modes on the vehicle's switch, then those the person docked in the top bar, in the
  * order they were docked, which a drag changes, then the rest. Each has a mark that docks it. By the maintainer without TP's
- * stars.
+ * stars, and with the place on the switch before each of its modes (`places`, of the parameters `from`1 to 6): they are
+ * there, and in that order, because the vehicle's parameters say so.
  */
-export function ModeMenu({ anchor, modes, configured, current, pins, onPick, onClose }: {
-  anchor: Element; modes: readonly Mode[]; configured: readonly string[]; current: string; pins: ReturnType<typeof usePins>; onPick(mode: string): void; onClose(): void
+export function ModeMenu({ anchor, modes, configured, places, from, current, pins, onPick, onClose }: {
+  anchor: Element; modes: readonly Mode[]; configured: readonly string[]; places: ReadonlyMap<string, readonly number[]>; from: string; current: string; pins: ReturnType<typeof usePins>; onPick(mode: string): void; onClose(): void
 }) {
   const id = useId()
   const [search, setSearch] = useState('')
@@ -38,6 +40,8 @@ export function ModeMenu({ anchor, modes, configured, current, pins, onPick, onC
       >
         {/* a docked one is taken hold of here, to be dragged among the others */}
         {docked.includes(mode) && <Icon name="handle" size={14} className="hold" />}
+        {/* where it is on the switch */}
+        {own && <span className="place" aria-label={`${from}${places.get(mode)?.join(` and ${from}`) ?? ''}`}>{places.get(mode)?.join(',')}</span>}
         <span className={cx('txt', mode === current && 'bb')}>{mode}</span>
         {/* a configured mode is in the top bar as it is */}
         {!own && (
@@ -64,7 +68,7 @@ export function ModeMenu({ anchor, modes, configured, current, pins, onPick, onC
       />
       {/* Named parts where the vehicle's switch has modes: those, the docked ones if there are any, and the others. With none
           on the switch the list is one, the docked ones first, and has no names */}
-      {parts && first.length > 0 && <div className="cap mh">Configured modes</div>}
+      {parts && first.length > 0 && <div className="cap mh fx"><span className="grow">Configured modes</span><Tag>{`${from}X`}</Tag></div>}
       <div role="listbox" id={id} aria-label="Flight modes">
         {first.map(line)}
         {parts && docked.length > 0 && <>{first.length > 0 && <div className="ms" />}<div className="cap mh">Docked modes</div></>}

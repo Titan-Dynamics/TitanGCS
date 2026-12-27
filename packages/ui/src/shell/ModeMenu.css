@@ -2,6 +2,11 @@
 .modes>[role=listbox]{max-height:min(600px,calc(100vh - 170px));overflow:auto;margin:0 -6px;padding:0 6px}
 .modes>.fld{margin-bottom:6px;height:28px}
 .modes .mi>button{padding:4px;margin:-4px;border-radius:var(--r1);color:var(--t3)}
+/* the parameters the configured modes are from, at the right of their heading and in its size */
+.modes .mh>.tag{height:16px;padding:0 5px;font-size:inherit;font-weight:inherit;letter-spacing:0;text-transform:none}
+/* a configured mode's place on the switch */
+.modes .mi>.place{flex:none;min-width:10px;color:var(--t3);font-weight:var(--w6);font-variant-numeric:tabular-nums}
+.modes .mi.on>.place{color:var(--sel-t2)}
 .modes .mi>svg.hold{color:var(--t3);cursor:grab;flex:none;margin:0 -4px 0 -2px}
 /* where a docked mode that is dragged would go: over or under this one */
 .modes .mi[data-drop="before"]{box-shadow:inset 0 2px 0 var(--cy)}

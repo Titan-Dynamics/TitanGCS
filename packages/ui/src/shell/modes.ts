@@ -6,17 +6,21 @@ import { useSetting } from '../stores/settings.ts'
 import { useParam, useParams } from '../stores/vehicles.ts'
 
 export interface Mode { id: number; name: string }
-/** TP ToolStripVehicleState.GetVehicleFltModes: the modes on the vehicle's switch, in order, each once. */
-export function configuredModes(params: ReadonlyMap<string, Pick<Param, 'value'>>, modes: readonly Mode[], firmware: string): string[] {
-  const prefix = firmware === 'ArduRover' ? 'MODE' : 'FLTMODE'
-  const found = new Set<string>()
+/** The parameters of the vehicle's switch: FLTMODE1 to FLTMODE6, and a rover's MODE1 to MODE6. */
+export const switchParams = (firmware: string): string => (firmware === 'ArduRover' ? 'MODE' : 'FLTMODE')
+/** The modes on the vehicle's switch, in its order, each with the places it has there, 1 to 6: a mode can be at several. */
+export function switchPlaces(params: ReadonlyMap<string, Pick<Param, 'value'>>, modes: readonly Mode[], firmware: string): Map<string, number[]> {
+  const prefix = switchParams(firmware)
+  const found = new Map<string, number[]>()
   for (let i = 1; i <= 6; i++) {
     const value = params.get(prefix + i)?.value
     const mode = value === undefined ? undefined : modes.find((m) => m.id === Math.trunc(value))
-    if (mode) found.add(mode.name)
+    if (mode) found.set(mode.name, [...(found.get(mode.name) ?? []), i])
   }
-  return [...found]
+  return found
 }
+/** TP ToolStripVehicleState.GetVehicleFltModes: the modes on the vehicle's switch, in order, each once. */
+export const configuredModes = (params: ReadonlyMap<string, Pick<Param, 'value'>>, modes: readonly Mode[], firmware: string): string[] => [...switchPlaces(params, modes, firmware).keys()]
 /**
  * TP ToolbarModes with its Pin All on, which by the maintainer it always is here (`ModeSelectorPinAll` is not read): the configured
  * modes, then the person's own pins; pins this vehicle does not have stay saved and do not show.
@@ -42,6 +46,7 @@ export function useModes(vehicle: VehicleInfo): Mode[] {
   return modes
 }
 export const useConfiguredModes = (vehicle: VehicleInfo, modes: readonly Mode[]): string[] => configuredModes(useParams(vehicle.key), modes, vehicle.firmware)
+export const useSwitchPlaces = (vehicle: VehicleInfo, modes: readonly Mode[]): Map<string, number[]> => switchPlaces(useParams(vehicle.key), modes, vehicle.firmware)
 
 const split = (s: string) => [...new Set(s.split(',').filter((x) => x.trim() !== ''))]
 /** A docked mode put before another, or last with none: the list as it is then. One that is not docked, or put before itself, leaves it. */
