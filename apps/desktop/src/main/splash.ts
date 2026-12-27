@@ -36,7 +36,6 @@ export function openSplash(colors: { ground: string; text: string }): Splash & {
     say(o) {
       if (win.isDestroyed()) return
       installing = !o.skip
-      win.setProgressBar(o.percent < 0 ? 2 : o.percent / 100)
       there.then(() => (win.isDestroyed() ? undefined : win.webContents.executeJavaScript(`say(${JSON.stringify(o)})`))).catch(() => undefined) // closed meanwhile
     },
     close: () => { if (!win.isDestroyed()) win.destroy() },
