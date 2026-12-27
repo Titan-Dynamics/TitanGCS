@@ -5,7 +5,6 @@ import { Icon } from '../theme/Icon.tsx'
 import { useFlip, useGlide } from '../theme/motion.ts'
 import { MenuButton, type MenuEntry } from './Menu.tsx'
 import { cx } from './cx.ts'
-import { useT } from './text.ts'
 
 export interface Tab<T extends string> { id: T; label: string; badge?: ReactNode }
 export interface TabsProps<T extends string> {
@@ -87,7 +86,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, add, onTa
       // where it is already: no line, and nothing done if it is let go there
       if (drop && drop.strip === drag.strip && (drop.at === from || drop.at === from + 1)) drop = undefined
       document.body.style.cursor = dropAt(drag.group, m.clientX, m.clientY) ? '' : 'no-drop'
-      setDragging({ id: t.id, label: say(t.label), x: m.clientX, y: m.clientY, dx: start.x - box.left, dy: start.y - box.top, drop })
+      setDragging({ id: t.id, label: t.label, x: m.clientX, y: m.clientY, dx: start.x - box.left, dy: start.y - box.top, drop })
     }
     const end = (done: boolean) => {
       window.removeEventListener('pointermove', move)
@@ -114,13 +113,12 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, add, onTa
     window.addEventListener('keydown', key, true)
     window.addEventListener('blur', cancel)
   }
-  const say = useT()
   const bar = useRef<HTMLDivElement>(null)
   const sizes = useRef<HTMLDivElement>(null)
   const [measured, setMeasured] = useState<{ widths: number[]; room: number; more: number }>()
   useGlide(bar, ':scope>.tab.on', [{ of: '::after', sized: 'width' }])
   useFlip(bar)
-  const names = tabs.map((x) => say(x.label)).join('\n')
+  const names = tabs.map((x) => x.label).join('\n')
   useLayoutEffect(() => {
     const el = bar.current
     if (!el) return
@@ -149,7 +147,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, add, onTa
     bar.current?.querySelectorAll<HTMLElement>('[role=tab]')[shown.indexOf(tab)]?.focus()
   }
   return (
-    <div className="tabs" data-part="tabs" ref={bar} role="tablist" aria-label={say(label)} onKeyDown={keys} {...(drag && { 'data-tab-group': drag.group, 'data-strip': drag.strip })}>
+    <div className="tabs" data-part="tabs" ref={bar} role="tablist" aria-label={label} onKeyDown={keys} {...(drag && { 'data-tab-group': drag.group, 'data-strip': drag.strip })}>
       {shown.map((t) => (
         <button
           key={t.id} type="button" role="tab" className={cx('tab', t.id === value && 'on', dragging?.id === t.id && 'lifted')} aria-selected={t.id === value} tabIndex={t.id === value || (!open && t === shown[0]) ? 0 : -1}
@@ -157,7 +155,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, add, onTa
           onPointerDown={(e) => press(e, t)}
           onClick={() => { if (!dragged.current) onChange(t.id) }} onContextMenu={(e) => onTabContextMenu?.(t.id, e)}
         >
-          {say(t.label)}{t.badge}
+          {t.label}{t.badge}
         </button>
       ))}
       {rest.length > 0 && (
@@ -166,7 +164,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, add, onTa
       <span className="grow" />
       {add && add.length > 0 && <MenuButton className="tab" label="Add a tab" placement="below-end" entries={add}><Icon name="plus" size={15} /></MenuButton>}
       <div className="sizes" ref={sizes} aria-hidden>
-        {tabs.map((t) => <span key={t.id} className="tab">{say(t.label)}{t.badge}</span>)}
+        {tabs.map((t) => <span key={t.id} className="tab">{t.label}{t.badge}</span>)}
         <span className="tab">More<Icon name="down" size={13} /></span>
       </div>
       {dragging && createPortal(

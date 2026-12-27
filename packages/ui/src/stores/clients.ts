@@ -1,3 +1,4 @@
+import { t } from '@tgcs/i18n'
 import type { desktopMethods, DesktopEvents } from '@tgcs/core/api/desktop.ts'
 import type { LinkEvents, linkMethods } from '@tgcs/core/api/link.ts'
 import type { servicesMethods, ServicesEvents } from '@tgcs/core/api/services.ts'
@@ -74,8 +75,15 @@ export function channel<M extends AnyMethods, E>(): Channel<M, E> {
 export const link = channel<typeof linkMethods, LinkEvents>()
 /** Tiles, elevation, SITL, logs. */
 export const services = channel<typeof servicesMethods, ServicesEvents>()
+const main = channel<typeof desktopMethods, DesktopEvents>()
+/** What the system's own window for a file says, in the language chosen: it is no element of the page (jsx/translate.ts). */
+function said<P>(method: PropertyKey, params: P): P {
+  if (!String(method).startsWith('file.choose')) return params
+  const { title, filters } = params as { title: string; filters?: readonly { name: string }[] }
+  return { ...params, title: t(title), ...(filters && { filters: filters.map((f) => ({ ...f, name: t(f.name) })) }) }
+}
 /** The main process: settings, files, windows. */
-export const desktop = channel<typeof desktopMethods, DesktopEvents>()
+export const desktop: typeof main = { ...main, call: (method, params, options) => main.call(method, said(method, params), options) }
 
 /** A browser's port as the rpc's. */
 export function portOf(port: MessagePort): Port {

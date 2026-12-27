@@ -142,7 +142,7 @@ IDs P-VID-01 to 26 are defined in `04-video.md`.
 | P-SHELL-16 | Progress window shared by parameters, missions, logs, updates | `ExtLibs/Controls/ProgressReporterDialogue.cs` | `Connect` | `ui/components` | E | 2 |<!--s--> done | components.spec, params.spec |
 | P-SHELL-17 | Keyboard shortcuts (see `06-screens.md`, section 8) | `Utilities/KeyboardShortcuts.cs` | `Help` | `ui/shortcuts` | E: each shortcut | 2 |<!--s--> done | shortcuts.spec, connections.spec, video.spec |
 | P-SHELL-18 | Mouse wheel scrolls past fields instead of changing them | `Controls/Look.cs` |  | `ui/components` | E | 2 |<!--s--> done | components.spec |
-| P-SHELL-19 | Localisation: TP's languages carried over | MainV2.resx and the other resource files |  | `i18n` | U: key coverage per language | 10 |<!--s--> todo |  |
+| P-SHELL-19 | Localisation: English, Spanish, French and German, with texts of our own (the maintainer's, in place of TP's languages) | `ConfigPlanner.cs`, `L10N.cs` |  | `i18n` | U: every text in each language; E | 10 |<!--s--> todo |  |
 | P-SHELL-20 | Speech: all TP speech options and call-outs | `Utilities/Speech.cs`, `GCSViews/ConfigurationView/ConfigPlanner.cs` | `Planner` | `services/speech` | U; M per OS | 9 |<!--s--> in progress: M missing | core/test/host/speech, ui tests; nobody has listened |
 | P-SHELL-21 | Titan Dynamics branding: icon, splash, tab icons, vehicle icons (Tornado, Proton, custom) | `Resources/` | `Main` | `ui/assets` | V | 2 |<!--s--> in progress: V missing | looked at |
 

@@ -1,8 +1,8 @@
 import './PagedScreen.css'
+import { t } from '@tgcs/i18n'
 import { Activity, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
 import { EmptyState, Field, Fold, Icon, IconButton } from '../components/index.ts'
 import { useArrive, useGlide } from '../theme/motion.ts'
-import { useT } from '../components/text.ts'
 import { preload } from '../components/lazy.ts'
 import { cx } from '../components/cx.ts'
 import { useLinks, useParams, useSelectedVehicle } from '../stores/index.ts'
@@ -38,8 +38,8 @@ export interface Page {
   keywords?: string
 }
 
-/** What a page is found by, in the list's search: its name, its section, and the other words it has for Search everything. */
-export const pageMatches = (p: Pick<Page, 'title' | 'section' | 'keywords'>, words: string): boolean => `${p.title} ${p.section ?? ''} ${p.keywords ?? ''}`.toLowerCase().includes(words)
+/** What a page is found by, in the list's search: its name and its section, also in the language chosen, and the other words it has for Search everything. */
+export const pageMatches = (p: Pick<Page, 'title' | 'section' | 'keywords'>, words: string): boolean => `${p.title} ${t(p.title)} ${p.section ?? ''} ${t(p.section ?? '')} ${p.keywords ?? ''}`.toLowerCase().includes(words)
 /** TP's name of the setting: "MenuOpen_ConfigMandatory" for Hardware, which is its Mandatory Hardware, "MenuOpen_ConfigOptional" */
 const keyOf = (section: string) => `MenuOpen_Config${section === 'Hardware' ? 'Mandatory' : section.replace(/ Hardware$/, '').replace(/ /g, '')}`
 export function usePageContext(): PageContext {
@@ -54,7 +54,6 @@ export const isUsable = ({ needs = 'vehicle' }: Page, { connected, params }: Pag
   needs === 'none' || (needs === 'no vehicle' ? !connected : connected && (needs === 'link' || params.size > 0))
 
 export function PagedScreen({ screen, pages, first, label }: { screen: Screen; pages: readonly Page[]; first: string; label: string }) {
-  const t = useT()
   const context = usePageContext()
   const open = context.connected
   const usable = (p: Page) => isUsable(p, context)
@@ -86,7 +85,7 @@ export function PagedScreen({ screen, pages, first, label }: { screen: Screen; p
         <Field icon="search" clearable value={find} onChange={setFind} placeholder={`Search ${screen.toUpperCase()}`} aria-label={`Search ${screen.toUpperCase()}`} />
         {!words && <div className="tparts" role="group" aria-label="Sections">{sections.filter((s) => s !== undefined).map((s) => <button key={s} type="button" className={cx('tpart', s === chosen && 'on')} aria-pressed={s === chosen} onClick={() => setPart(s)}>{s}</button>)}</div>}
         <nav className="tpages-list" aria-label={label}>
-          {those.map((p) => <button key={p.id} type="button" className={cx('tmore', !usable(p) && 'dis')} onClick={() => open(p)}><span className="col grow"><span className="b">{t(p.title)}</span>{!usable(p) && <span className="t2 s12">{p.needs === 'no vehicle' ? 'Disconnect to use this page' : context.connected ? 'Waiting for the vehicle’s parameters' : 'Connect to a vehicle to use this page'}</span>}</span><Icon name="right" size={18} /></button>)}
+          {those.map((p) => <button key={p.id} type="button" className={cx('tmore', !usable(p) && 'dis')} onClick={() => open(p)}><span className="col grow"><span className="b">{p.title}</span>{!usable(p) && <span className="t2 s12">{p.needs === 'no vehicle' ? 'Disconnect to use this page' : context.connected ? 'Waiting for the vehicle’s parameters' : 'Connect to a vehicle to use this page'}</span>}</span><Icon name="right" size={18} /></button>)}
           {those.length === 0 && <EmptyState icon="search" title={`Nothing matches “${find.trim()}”.`} />}
         </nav>
       </div>
@@ -102,7 +101,7 @@ export function PagedScreen({ screen, pages, first, label }: { screen: Screen; p
   }
   const row = (p: Page) => (
     <button key={p.id} type="button" className={cx('tr', p.section === undefined && 'h', p === page && 'on', !usable(p) && 'dis')} aria-current={p === page ? 'page' : undefined} onClick={() => pick(p)}
-      data-tip={usable(p) ? undefined : p.needs === 'no vehicle' ? 'Disconnect to use this page' : 'Connect to a vehicle to use this page'}><span className="el">{t(p.title)}</span></button>
+      data-tip={usable(p) ? undefined : p.needs === 'no vehicle' ? 'Disconnect to use this page' : 'Connect to a vehicle to use this page'}><span className="el">{p.title}</span></button>
   )
   return (
     <div className="body paged">
@@ -134,7 +133,7 @@ export function PagedScreen({ screen, pages, first, label }: { screen: Screen; p
           ))}
         </>}
       </nav>}
-      <section className="grow pageview" aria-label={t(page?.title)}>
+      <section className="grow pageview" aria-label={page?.title}>
         {/* without a vehicle: what every tab and window says then (windows/NoVehicle.tsx) */}
         {page && !usable(page) && (page.needs !== 'no vehicle' && !open ? <NoVehicle /> : <EmptyState icon="plug" title={page.needs === 'no vehicle' ? 'Disconnect to use this page' : 'Waiting for parameters'} />)}
         {seen.map((s) => shown.find((p) => p.id === s)).filter((p) => p !== undefined).map((p) => (

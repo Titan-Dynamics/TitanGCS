@@ -1,5 +1,4 @@
 import { Icon, Segmented, type IconName } from '../../components/index.ts'
-import { useT } from '../../components/text.ts'
 import { openFlyTab } from '../../fly/open-tab.ts'
 import { inBrowser } from '../../stores/browser.ts'
 import { writeSetting } from '../../stores/settings.ts'
@@ -12,11 +11,10 @@ import { useTouchState } from './state.ts'
 
 /** What the rail has and a phone's foot has no room for. */
 export function More() {
-  const t = useT()
   const light = useLook((s) => s.light), v = useSelectedVehicle()
   const only = useLinks((s) => Object.values(s.links).find((l) => l.state === 'open'))
   const row = (icon: IconName, name: string, go: (() => void) | undefined, about?: string) => (
-    <button key={name} type="button" className="tmore" disabled={!go} onClick={go}><Icon name={icon} size={22} /><span className="col grow"><span className="b">{t(name)}</span>{about && <span className="t2 s12">{about}</span>}</span>{go && <Icon name="right" size={18} />}</button>
+    <button key={name} type="button" className="tmore" disabled={!go} onClick={go}><Icon name={icon} size={22} /><span className="col grow"><span className="b">{name}</span>{about && <span className="t2 s12">{about}</span>}</span>{go && <Icon name="right" size={18} />}</button>
   )
   return (
     <div className="tmores">
@@ -28,7 +26,7 @@ export function More() {
       {row('help', 'HELP', () => navigate('help'))}
       {row('sitl', 'SITL', inBrowser ? undefined : () => navigate('sitl'), inBrowser ? 'Needs TitanGCS on a laptop' : undefined)}
       {row('lock', 'Lock the Screen', () => useTouchState.setState({ page: undefined, locked: true }), 'For your pocket. Alarms stay on.')}
-      <div className="tmore"><Icon name={light ? 'sun' : 'moon'} size={22} /><span className="grow b">{t('LIGHT')}</span>
+      <div className="tmore"><Icon name={light ? 'sun' : 'moon'} size={22} /><span className="grow b">LIGHT</span>
         <Segmented label="Theme" look="accent" value={light ? 'light' : 'dark'} onChange={(m) => writeSetting(modeKey, m)} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} /></div>
     </div>
   )

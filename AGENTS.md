@@ -30,7 +30,8 @@ corepack pnpm dev       # the app from source, reloading the interface as it cha
 | `corepack pnpm test` | Unit tests |
 | `corepack pnpm test:sitl` | The link host and services against ArduPilot's simulator |
 | `corepack pnpm test:e2e [tests/<file>]` | The real app, driven by Playwright; `*.sitl.spec.ts` fly a simulated vehicle |
-| `corepack pnpm gen:mavlink` / `gen:i18n` | Regenerate the MAVLink dialect / the strings from Titan Planner's `.resx` |
+| `corepack pnpm gen:mavlink` | Regenerates the MAVLink dialect |
+| `corepack pnpm strings` | Lists the texts that have no Spanish, French or German yet; with `--fix` it puts `strings.json` in order |
 
 - `package` builds the installers (dmg and zip on macOS, setup.exe and zip on Windows, AppImage and deb on Linux), with
   `version.txt`, `checksums.txt` and `ChangeLog.txt`, then starts the packaged app hidden and runs its tests. It can
@@ -108,8 +109,8 @@ packages/services/     Services: video, SITL, firmware, tile cache, elevation, H
 packages/outputs/      What the link host sends on: mirrors, NMEA, ADS-B, CoT, Follow Me, terrain, web server
 packages/plugins/      Titan Planner's sample plugins, ported
 packages/ui/           React components, screens, design tokens
-packages/i18n/         Strings converted from Titan Planner's .resx files
-tools/                 Code generators (MAVLink, parameter metadata, resx to JSON) and the parity status tool
+packages/i18n/         The app's texts in Spanish, French and German, by their English (src/strings.json)
+tools/                 Code generators (MAVLink, parameter metadata), the list of texts without a translation, and the parity status tool
 spec/                  The plan and spec this was built from
 docs/                  docs/adr (decisions), docs/parity (proof of each parity area), docs/engineering.md
 ```
@@ -138,8 +139,11 @@ docs/                  docs/adr (decisions), docs/parity (proof of each parity a
 - **Names follow Titan Planner.** Interface wording (FLY, PLAN, SETUP, CONFIG, Parameters, Write Params, ...)
   and setting keys are Titan Planner's, so its settings and files read here.
 - **Strict TypeScript.** No `any` without a comment saying why.
-- **Strings.** `packages/i18n/src/generated` is made from Titan Planner's `.resx` by `gen:i18n`; do not edit it by
-  hand. Components look texts up by their English.
+- **Strings.** The app speaks English, Spanish, French and German. A text is written in English where it is shown, and nothing has to
+  ask for its translation: it is looked up as its element is made (`packages/ui/src/jsx/translate.ts`).
+  **Translate before a commit:** every text that is new or was changed gets its line in `packages/i18n/src/strings.json`,
+  `"English": ["Spanish", "French", "German"]`, or `null` where it stays English (flight modes, parameters, names).
+  `corepack pnpm strings` lists those that have none. As short as the English, and in the words the file already has.
 - **Colors and measures** are theme tokens (`packages/core/data/themes`, `docs/themes.md`): none is written into the interface, and no
   code asks which theme it is. A test holds both.
 - **Icons** are drawn in `packages/ui/src/theme/icon-shapes.ts` on a 24 × 24 grid, stroked in the text's color. The app's own icon is

@@ -56,6 +56,8 @@ export interface MissionLayerProps {
   fixed?: (number: number) => boolean
   /** without the arrowheads, as legacy.ts has it */
   plain?: boolean
+  /** an arrowhead in the middle of each leg, where the style has one: on FLY's map, and not on PLAN's, by the maintainer */
+  arrows?: boolean
 }
 /**
  * Home as the 2D maps mark it, for what shows a home that is no mission's: the same square with its H, in the color a mission's
@@ -68,7 +70,7 @@ export function HomeMark({ tip }: { tip?: string }) {
   return <div className="wpm home" role="img" aria-label="Home" data-tip={tip} style={byKind ? { background: markerColor(markerStyle(16, style).marker) } : undefined}>H</div>
 }
 /** A mission as it is flown. TP WPOverlay2.cs; what it shows is worked out by core/mission/overlay.ts. */
-export function MissionLayer({ overlay, current, selected, onClick, onDoubleClick, onContextMenu, onDragStart, onDrag, onDrop, onInsert, onInsertDrop, fixed, plain = false }: MissionLayerProps) {
+export function MissionLayer({ overlay, current, selected, onClick, onDoubleClick, onContextMenu, onDragStart, onDrag, onDrop, onInsert, onInsertDrop, fixed, plain = false, arrows = true }: MissionLayerProps) {
   const map = useMap()
   const byKind = useAmount('map.waypoint.byKind') > 0
   const own = useMissionStyle(), style = plain ? LEGACY_STYLE : own
@@ -96,7 +98,7 @@ export function MissionLayer({ overlay, current, selected, onClick, onDoubleClic
       const color = flown && look.color === token('map.route.line') ? token('map.route.done') : look.color
       lines.push({ path, color, width: look.width })
       // in the leg's middle, pointing on: a tenth of a straight leg, no shorter than 4 m and no longer than 60
-      if (look.arrow && path.length === 2) {
+      if (arrows && look.arrow && path.length === 2) {
         const [a, b] = path as [Point3, Point3], meters = gone * 111_320, long = Math.min(60, Math.max(4, meters * 0.1)) / Math.max(meters, 1e-6)
         const at = (t: number): Point3 => ({ lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t, alt: a.alt + (b.alt - a.alt) * t })
         if (long < 0.5) lines.push({ path: [at(0.5 - long / 2), at(0.5 + long / 2)], color, width: look.width * 4, taper: true })
@@ -108,7 +110,7 @@ export function MissionLayer({ overlay, current, selected, onClick, onDoubleClic
     }
     scene.set('mission', { lines })
     return () => { scene.set('mission', undefined) }
-  }, [map, heights, overlay, style, current, ground])
+  }, [map, heights, overlay, style, current, ground, arrows])
   const inView = useInView()
   const markers = useMemo(() => {
     // a survey can have thousands: those in view, and as many of them as can be told apart

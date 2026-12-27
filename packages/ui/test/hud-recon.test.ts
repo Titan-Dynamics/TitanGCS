@@ -129,4 +129,11 @@ describe('its colors', () => {
       expect([all['hud.recon.casing'], all['hud.recon.textCasing'], all['hud.recon.caution'], all['hud.recon.warning'], all['hud.recon.grid']]).toEqual(['rgba(0,0,0,0.55)', 'rgba(0,0,0,0.6)', '#FFB224', '#FF453A', 0.3])
     }
   })
+  test('are Recon\u2019s grays under Dark Rouge, with its red for what is aimed at and its orange for what warns', () => {
+    for (const side of ['dark', 'light'] as const) {
+      useTokens.setState({ all: resolveTheme('dark-rouge', builtin)[side] })
+      expect(options(), side).toMatchObject({ style: 'recon', color: '#FFFFFF', target: '#FF2350', sky: ['#0B0C0D', '#2A2D30'], ground: ['#232628', '#0D0E0F'] })
+      expect(useTokens.getState().all['hud.recon.warning']).toBe('#FF7A1F')
+    }
+  })
 })

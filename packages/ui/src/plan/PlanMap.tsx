@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import type { MapMouseEvent } from 'maplibre-gl'
 import { Button, Disc, Icon, IconButton, Menu, Pill, type IconName, type MenuEntry } from '../components/index.ts'
-import { useT } from '../components/text.ts'
 import { mapMode, setMapMode } from '../map/camera.ts'
 import { ModelLayer } from '../map/ModelLayer.tsx'
 import { NorthButton } from '../map/NorthButton.tsx'
@@ -227,8 +226,7 @@ function Method({ onClick }: { onClick(e: MouseEvent<HTMLElement>): void }) {
 }
 /** `look`: TP's own buttons there (FlightPlanner.MapOverlay.cs AddPlanButtons): the files and Read in the accent, Write in red. */
 function Tool({ icon, label, look, worded, disabled, onClick }: { icon: IconName; label: string; look?: 'pri' | 'write'; /** keeps its word where there is little room */ worded?: boolean; disabled?: boolean; onClick(e: MouseEvent<HTMLElement>): void }) {
-  const t = useT()
-  return <button type="button" className={`ptool${look ? ` ${look}` : ''}`} aria-label={t(label)} data-tip={t(label)} disabled={disabled} onClick={onClick}><Icon name={icon} size={15} /><span className={worded ? 'kept' : ''}>{t(label)}</span></button>
+  return <button type="button" className={`ptool${look ? ` ${look}` : ''}`} aria-label={label} data-tip={label} disabled={disabled} onClick={onClick}><Icon name={icon} size={15} /><span className={worded ? 'kept' : ''}>{label}</span></button>
 }
 /** The round buttons of the other parts: Fixed Wing Autoland. */
 function Parts() {

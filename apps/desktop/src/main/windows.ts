@@ -45,6 +45,13 @@ function sized(win: BrowserWindow, width: number, height: number): void {
  */
 const icon = app.isPackaged ? undefined : ['..', '../..'].map((up) => join(import.meta.dirname, up, 'resources', process.platform === 'win32' ? 'icon.ico' : 'icon.png')).find((f) => existsSync(f))
 
+/**
+ * Where the tests' windows are on Windows, which gives one that is not shown 2 frames a second, so that a press takes two seconds to
+ * be answered: shown, far outside of every screen, in no list of windows, and never with the focus. Elsewhere one that is not
+ * shown is drawn as any other.
+ */
+const away = underTest && process.platform === 'win32' ? { x: -20_000, y: -20_000, type: 'toolbar', focusable: false, skipTaskbar: true } : undefined
+
 export class Windows {
   readonly #settings: Settings
   readonly #log: AppLog
@@ -107,7 +114,7 @@ export class Windows {
 
   #create(query: Record<string, string>, bounds: Partial<Rectangle>, title: string, bar: BrowserWindowConstructorOptions = {}): BrowserWindow {
     const win = new BrowserWindow({
-      ...bounds, ...bar, title, show: false, ...(icon && { icon }),
+      ...bounds, ...bar, ...away, title, show: false, ...(icon && { icon }),
       minWidth: query['view'] ? 320 : 800, minHeight: query['view'] ? 240 : 600,
       backgroundColor: colors(this.#settings).ground,
       webPreferences: {
@@ -119,8 +126,8 @@ export class Windows {
     })
     win.webContents.on('console-message', ({ level, message, sourceId, lineNumber }) =>
       this.#log.write(query['view'] ?? 'window', level === 'error' || level === 'warning' ? level : 'info', `${message}${level === 'error' && sourceId ? ` (${sourceId}:${lineNumber})` : ''}`))
-    // hidden, it still paints: paintWhenInitiallyHidden is on unless told otherwise, and nothing is throttled
     if (!underTest) win.once('ready-to-show', () => win.show())
+    else if (away) win.once('ready-to-show', () => win.showInactive())
     win.on('closed', () => {
       this.#served.get(win)?.close()
       this.#served.delete(win)

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { LngLat, type Map as GlMap } from 'maplibre-gl'
 import type { VehicleKey } from '@tgcs/core/api/link.ts'
-import { deepest, depthRange, fit, fovFor, freeZoom, fromWheel, haltGlide, mapMode, setDriven, setMapMode, settle, setViewZoom, TILT, TRACKPAD, type MapMode } from '../../map/camera.ts'
+import { deepest, depthRange, fit, fovFor, freeZoom, fromWheel, haltGlide, mapMode, setDriven, setInside, setMapMode, settle, setViewZoom, TILT, TRACKPAD, type MapMode } from '../../map/camera.ts'
 import { useMap } from '../../map/MapView.tsx'
 import { posesOf, type Pose } from '../../map/poses.ts'
 import { arc, away, blend, distanceOf, ease, eyeOf, onMap, zoomOf, type View } from '../../map/views.ts'
@@ -18,6 +18,16 @@ const FAR = 300_000, AHEAD = 600
 /** a change of view takes this long, in ms; the map that follows a vehicle closes a gap to it with this time constant, in s */
 /** how long the camera takes from one view to another, in ms */
 export const FLIGHT = 1100
+/** how long the HUD over the view from the vehicle takes to come and go, in ms: it is there as the camera arrives */
+export const HUD_FADE = 250
+/**
+ * Into the vehicle from a view of the map's own, the camera goes behind it first, where Chase is, and is near there early in
+ * that flight (early), which the ground's finer heights there come in meanwhile; it waits there for them for at most WAIT, in
+ * ms, and then goes in, for INTO. TO: how long the flight to that place is
+ */
+const TO = 850, WAIT = 250, INTO = 500
+/** Slow, fast at a quarter of the way, and a long slowing down after: most of the way is gone at half the time. */
+const early = (k: number): number => 1 - (1 - k) ** 4 * (1 + 4 * k)
 const CLOSES = 0.22
 /** FPV looks at a point this far before the vehicle's nose, in meters: near, so that the way there from behind it is short */
 const NOSE = 2
@@ -106,7 +116,7 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
      * A flight from a view, begun then; `moving`: it took over from one that was on its way, so it starts at speed and only
      * slows in. `far`: it may have a long way over the ground, and goes out, over and in (views.ts arc), for `ms`.
      */
-    let was = mapMode(map), flight: { from: View; start: number; moving: boolean; far?: boolean; ms?: number } | undefined
+    let was = mapMode(map), flight: { from: View; start: number; moving: boolean; far?: boolean; ms?: number; via?: MapMode; waits?: number } | undefined
     /** the picture's width in its heights, and the most meters across its height on a long flight: the world twice over */
     const wide = () => map.getContainer().clientWidth / height()
     const most = () => (height() * 40075016.686) / (512 * 2 ** 1.5)
@@ -296,7 +306,12 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
         // Between two free views the map tilts by itself (camera.ts); any other change is flown. One that comes while a flight is
         // on its way starts a new one from where the camera is: the old one's end has changed under it
         if (p && (rigged(m) || rigged(was) || flight)) {
-          flight = { from: shown ?? viewOf(), start: now, moving: flight !== undefined }
+          // Into the vehicle from a view of the map's own: by way of the place behind it, where Chase is (WAIT). Flown straight in,
+          // the camera arrived before the ground's finer heights did, and the ground jumped under it as they came
+          const swoop = m === 'fpv' && !rigged(was)
+          if (swoop) place = behind()
+          flight = { from: shown ?? viewOf(), start: now, moving: flight !== undefined, ...(swoop && { via: 'chase' as const, ms: TO }) }
+          setInside(map, false)
           drive(true)
         }
         if (m === 'chase') place = behind()
@@ -306,6 +321,7 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
       }
       // the vehicle is gone: the map is left where it is, and is its own. The next one has it again
       if (!p) {
+        setInside(map, false)
         if (driven) land(undefined)
         else if (!rigged(m)) release()
         part(false)
@@ -313,15 +329,29 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
         return
       }
       if (flight) {
-        const k = Math.min(1, (now - flight.start) / (flight.ms ?? FLIGHT)), by = flight.moving ? 1 - (1 - k) ** 3 : ease(k)
-        const to = target(m, p, flight.from)
+        const k = Math.min(1, (now - flight.start) / (flight.ms ?? FLIGHT)), by = flight.moving ? 1 - (1 - k) ** 3 : flight.via ? early(k) : ease(k)
+        // behind the vehicle until the ground there has come in, and then into it
+        if (flight.waits !== undefined) {
+          show(target(flight.via ?? m, p))
+          const waited = now - flight.waits
+          if (waited < WAIT && !map.areTilesLoaded()) return
+          flight = { from: shown ?? viewOf(), start: now, moving: false, ms: INTO }
+          return
+        }
+        const to = target(flight.via ?? m, p, flight.from)
         const v = flight.far ? arc(flight.from, to, wide(), most()).at(by) : blend(flight.from, to, by)
         show(v)
+        if (m === 'fpv' && !flight.via) setInside(map, now - flight.start >= (flight.ms ?? FLIGHT) - HUD_FADE)
         if (k < 1) return
+        if (flight.via) {
+          flight = { ...flight, waits: now }
+          return
+        }
         flight = undefined
         if (!rigged(m)) land(v)
         return
       }
+      setInside(map, m === 'fpv')
       if (rigged(m)) return show(target(m, p))
       // A free view. While the vehicle is not to move it, a finger's ring being open, it is the map's own
       if (!latest.current.follow) {
@@ -378,8 +408,7 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
       put = { lat: here.lat, lng: here.lng }
     })
 
-    // Chase: a drag with the left or the middle button, or with a finger, goes round the vehicle, the wheel comes closer, a
-    // double click goes behind it again; on a trackpad two fingers go round it and a pinch comes closer, as they turn and zoom
+    // Chase: a drag with the left or the middle button, or with a finger, goes round the vehicle, the wheel comes closer; on a trackpad two fingers go round it and a pinch comes closer, as they turn and zoom
     // the free views, and so does a pinch of two fingers on a screen
     const fingers = new Map<number, { x: number; y: number }>()
     /** how far apart the first two are, in pixels */
@@ -417,13 +446,11 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
       if (!fromWheel(e) && readSetting(TRACKPAD, true)) return turn(-e.deltaX * FINGERS, -e.deltaY * FINGERS)
       closer(NOTCH_BY ** (e.deltaY / NOTCH))
     }
-    const again = (e: Event) => { if (chasing(e)) place = behind() }
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
     el.addEventListener('pointercancel', up)
     el.addEventListener('wheel', wheel, { passive: false })
-    el.addEventListener('dblclick', again)
     return () => {
       off()
       map.off('move', moved)
@@ -432,7 +459,6 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
       el.removeEventListener('pointerup', up)
       el.removeEventListener('pointercancel', up)
       el.removeEventListener('wheel', wheel)
-      el.removeEventListener('dblclick', again)
       centering.delete(map)
       // the map is gone when the screen is
       try {

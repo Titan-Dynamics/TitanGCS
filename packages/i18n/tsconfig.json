@@ -1,4 +1,4 @@
 { "extends": "../../tsconfig.base.json",
   "compilerOptions": { "outDir": "./.tsbuild", "rootDir": ".", "types": [], "lib": ["ES2024"]  },
-  "include": ["src", "src/generated/*.json"],
+  "include": ["src", "src/*.json"],
   "references": [] }

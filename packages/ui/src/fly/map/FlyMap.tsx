@@ -4,13 +4,13 @@ import { speechConversion } from '@tgcs/core/state/speech.ts'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import type { CurrentState } from '@tgcs/core/state/current-state.ts'
 import { Checkbox, Disc, Icon, Menu, Segmented, type MenuEntry } from '../../components/index.ts'
-import { useMapMode, type MapMode } from '../../map/camera.ts'
+import { useInside, useMapMode, type MapMode } from '../../map/camera.ts'
 import { LEAST, ModelLayer } from '../../map/ModelLayer.tsx'
 import { baseOf, posesOf } from '../../map/poses.ts'
 import { smoothTrack } from '../../map/track-math.ts'
 import { project3, sceneOf } from '../../map/scene3d.ts'
 import { Hold } from '../touch/Hold.tsx'
-import { Director, FLIGHT, RECENTER, recenter, useCentered } from './Director.tsx'
+import { Director, HUD_FADE, RECENTER, recenter, useCentered } from './Director.tsx'
 import { HudPane } from '../hud/HudPane.tsx'
 import { defaults as in3D, keys as keys3D } from '../../map3d/settings.ts'
 import { isShown, toggleOverlay, useVideo } from '../../video/store.ts'
@@ -221,21 +221,9 @@ function TouchViews({ vehicle }: { vehicle: boolean }) {
 function FpvHud() {
   const [mode] = useMapMode()
   const [hud] = useSetting(keys3D.hud, in3D.hud)
-  // With the view it comes as the camera arrives: its fade ends when the flight to the view does. Ticked while the camera is
-  // there already, it comes at once; and it goes at once, with its tick or with the view
-  const [was, setWas] = useState(mode)
-  const [arrived, setArrived] = useState(true)
-  const fresh = was !== mode
-  if (fresh) {
-    setWas(mode)
-    setArrived(false)
-  }
-  useEffect(() => {
-    if (mode !== 'fpv' || arrived) return
-    const timer = setTimeout(() => setArrived(true), FLIGHT - HUD_FADE)
-    return () => clearTimeout(timer)
-  }, [mode, arrived])
-  const on = mode === 'fpv' && hud && arrived && !fresh
+  // With the view it comes as the camera arrives, its fade ending as the flight does: what flies the camera says when
+  // (Director.tsx). Ticked while the camera is there already, it comes at once; and it goes at once, with its tick or the view
+  const inside = useInside(), on = mode === 'fpv' && hud && inside
   // it fades in and out, and is there until it is out of sight
   const [there, setThere] = useState(on)
   if (on && !there) setThere(true)
@@ -269,7 +257,6 @@ function FpvHud() {
 /** the room between the map's controls and the HUD over it, in px */
 const CLEAR_OF = 8
 /** how long the HUD over the map takes to come and to go, in ms */
-const HUD_FADE = 250
 /**
  * What is of the map's own zoom: not there while the camera goes with a vehicle, whose distance is another. It fades in and
  * out with the view, at once: on the camera's way between the two it shows the zoom of the view as it is, and ends at the one

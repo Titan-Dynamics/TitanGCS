@@ -37,6 +37,17 @@ header.top{height:40px;flex:none;display:flex;align-items:center;gap:5px;margin-
 .top .armed:hover{filter:brightness(1.08);background:var(--tk-status-armed)}
 .top .disarmed{box-shadow:inset 0 0 0 1.5px var(--tk-status-disarmed)}
 .top .mode{box-shadow:inset 0 0 0 1.5px var(--cy);gap:6px;padding:0 9px;font-weight:var(--w7)}
+/* its name's room grows or shrinks to it (TopBar.tsx Fitted); a letter that reaches past its own width, as a bold f does, is
+   not cut */
+.top .fitted{display:inline-block;overflow:clip;overflow-clip-margin:3px;white-space:nowrap;transition:width var(--normal) var(--ease)}
+.top .fitted>span{display:inline-block}
+/* it glows once in its accent, inside and out, where the mode changed other than by its list (TopBar.tsx) */
+.top .mode>.glow{position:absolute;inset:0;border-radius:inherit;pointer-events:none;animation:mode-glow calc(var(--long)*4) ease-out both}
+@keyframes mode-glow{
+  from{box-shadow:0 0 0 0 transparent,inset 0 0 0 0 transparent}
+  20%{box-shadow:0 0 16px 3px color-mix(in srgb,var(--cy) 75%,transparent),inset 0 0 12px 1px color-mix(in srgb,var(--cy) 55%,transparent)}
+  to{box-shadow:0 0 0 0 transparent,inset 0 0 0 0 transparent}
+}
 .top .mode>svg{color:var(--t2)}
 /* the other texts it can have are in the same place, out of sight */
 .steady{display:inline-grid;text-align:center;white-space:nowrap}

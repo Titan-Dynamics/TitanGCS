@@ -1,6 +1,5 @@
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import { Chip, cx, Icon } from '../../components/index.ts'
-import { useT } from '../../components/text.ts'
 import { JoystickChip } from '../../joystick/JoystickChip.tsx'
 import { useLaptop } from '../../connection/laptop.ts'
 import { useForm } from '../../stores/form.ts'
@@ -37,11 +36,10 @@ export function TouchBar() {
 }
 
 function State({ v }: { v: VehicleInfo }) {
-  const t = useT()
   const armed = useField('armed', false, v.key), mode = useField('mode', '', v.key)
   return (
-    <button type="button" className="tstate" data-armed={armed || undefined} data-part="vehicle-state" aria-haspopup="dialog" aria-label={`${t(armed ? 'Armed' : 'Disarmed')}, flight mode: ${mode || 'unknown'}`} onClick={() => useTouchState.setState({ sheet: 'modes' })}>
-      <span>{t(armed ? 'Armed' : 'Disarmed')}</span><span className="el">{mode || '---'}</span>
+    <button type="button" className="tstate" data-armed={armed || undefined} data-part="vehicle-state" aria-haspopup="dialog" aria-label={`${armed ? 'Armed' : 'Disarmed'}, flight mode: ${mode || 'unknown'}`} onClick={() => useTouchState.setState({ sheet: 'modes' })}>
+      <span>{armed ? 'Armed' : 'Disarmed'}</span><span className="el">{mode || '---'}</span>
     </button>
   )
 }

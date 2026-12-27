@@ -2,7 +2,6 @@ import './Checkbox.css'
 import type { ReactNode } from 'react'
 import { Icon } from '../theme/Icon.tsx'
 import { cx } from './cx.ts'
-import { useT } from './text.ts'
 
 /** The box alone, for a row or menu item that is itself the control. */
 export function Tick({ on, mixed }: { on: boolean; mixed?: boolean }) {
@@ -23,17 +22,16 @@ export interface CheckboxProps {
   tip?: string
 }
 export function Checkbox({ checked, onChange, children, label, mixed = false, disabled, small, tip }: CheckboxProps) {
-  const t = useT()
   return (
-    <label className={cx('ckl', small && 'small', disabled && 'off')} data-tip={t(tip)}>
+    <label className={cx('ckl', small && 'small', disabled && 'off')} data-tip={tip}>
       <input
-        type="checkbox" checked={checked} disabled={disabled} aria-label={t(label)} onChange={(e) => onChange?.(e.target.checked)}
+        type="checkbox" checked={checked} disabled={disabled} aria-label={label} onChange={(e) => onChange?.(e.target.checked)}
         ref={(el) => {
           if (el) el.indeterminate = mixed
         }}
       />
       <Tick on={checked} mixed={mixed} />
-      {t(children)}
+      {children}
     </label>
   )
 }

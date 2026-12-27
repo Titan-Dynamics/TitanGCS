@@ -292,14 +292,20 @@ let turned = 0
 /**
  * One screen gives way to another: the one that leaves falls back and fades as a picture of itself, and the one that comes rises
  * into its place from the end of the list of screens it stands at (`way`). The movement is in motion.css, by `data-turn` on the
- * root. `change` puts the new one in the other's place; it is always run, and at once where nothing can move.
+ * root, and by `data-turn-kind`, the way it is done (Page transitions). `change` puts the new one in the other's place; it is
+ * always run, and at once where nothing can move.
  */
-export function turn(way: 'up' | 'down', change: () => void): void {
+export function turn(way: 'up' | 'down', kind: string, change: () => void): void {
   if (!turns()) return change()
   const root = document.documentElement, id = ++turned
   root.dataset['turn'] = way
+  root.dataset['turnKind'] = kind
   // one that another overtakes ends with it, and leaves the way to that one
-  const done = () => { if (id === turned) delete root.dataset['turn'] }
+  const done = () => {
+    if (id !== turned) return
+    delete root.dataset['turn']
+    delete root.dataset['turnKind']
+  }
   document.startViewTransition(() => flushSync(change)).finished.then(done, done)
 }
 

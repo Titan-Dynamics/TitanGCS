@@ -3,7 +3,6 @@ import { useId, type ComponentProps, type ReactNode } from 'react'
 import { Icon, type IconName } from '../theme/Icon.tsx'
 import { IconButton } from './Button.tsx'
 import { cx } from './cx.ts'
-import { useT } from './text.ts'
 
 /** How a field sits: `onCard` is a step lighter, for a card or a menu. */
 export interface FieldLook {
@@ -43,11 +42,10 @@ export function Field({ value, onChange, icon, start, end, error, clearable, onC
 
 /** A caption over a field. The field in it takes its name from the caption. */
 export function Labeled({ label, children, error, className }: { label: string; children: ReactNode; error?: string | undefined; className?: string }) {
-  const t = useT()
   const id = useId()
   return (
     <label className={cx('lf', className)} aria-describedby={error ? id : undefined}>
-      <span className="cap">{t(label)}</span>
+      <span className="cap">{label}</span>
       {children}
       {error && <span className="msg" id={id}>{error}</span>}
     </label>

@@ -3,7 +3,7 @@ import { inBrowser } from '../stores/browser.ts'
 import { desktop } from '../stores/clients.ts'
 
 /** The Tools window's groups, in its order. */
-export const toolGroups = ['Vehicle', 'Firmware & Hardware', 'Logs', 'Maps & Terrain', 'Outputs & Links', 'Swarm', 'Video', 'Planner', 'Developer'] as const
+export const toolGroups = ['Vehicle', 'Firmware & Hardware', 'Logs', 'Maps & Terrain', 'Outputs & Links', 'Swarm', 'Video', 'TitanGCS', 'Developer'] as const
 export type ToolGroup = (typeof toolGroups)[number]
 
 /**

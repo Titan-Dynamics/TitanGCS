@@ -38,8 +38,8 @@ test('messages, the clock, the height offset, what is sent, and tabs in windows 
   await page.evaluate(call, popOut('window:inspector'))
   const inspector = await own
   await inspector.getByRole('switch', { name: 'GCS traffic' }).click()
-  await expect(inspector.getByText(/^Sent by the planner: Vehicle 255/)).toBeVisible()
-  await inspector.getByText(/^Sent by the planner/).click()
+  await expect(inspector.getByText(/^Sent by TitanGCS: Vehicle 255/)).toBeVisible()
+  await inspector.getByText(/^Sent by TitanGCS/).click()
   await expect(inspector.getByText(/^HEARTBEAT \(#0\)/)).not.toHaveCount(0)
   await expect(inspector.getByText(/^STATUSTEXT \(#253\)/)).not.toHaveCount(0)
   await shot(inspector, 'link-tools-inspector')

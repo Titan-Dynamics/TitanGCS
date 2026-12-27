@@ -145,7 +145,11 @@
                   "enum": [
                     "off",
                     "blink",
-                    "swipe"
+                    "swipe",
+                    "zoom",
+                    "crossfade",
+                    "slide",
+                    "blur"
                   ]
                 },
                 {

@@ -60,7 +60,7 @@ export function Mission({ onOpen, onMenu }: Handlers) {
   const keyOf = (number: number) => editor.rows[number - 1]?.key
   return (
     <>
-      <MissionLayer overlay={overlay} plain={!current} {...(edits && {
+      <MissionLayer overlay={overlay} plain={!current} arrows={false} {...(edits && {
         selected, fixed: (n: number) => n > 0 && ownsRow(keyOf(n) ?? -1),
         onClick: (n: number, e: MouseEvent) => {
           const key = keyOf(n)

@@ -1,11 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import { Menu } from '../components/Menu.tsx'
 import { Chip, LinkBars } from '../components/Pill.tsx'
 import { BLINK_MS } from '../hud/titan/rules.ts'
 import { Tag } from '../components/Tag.tsx'
 import { cx } from '../components/cx.ts'
-import { useT } from '../components/text.ts'
 import { JoystickChip } from '../joystick/JoystickChip.tsx'
 import { useField, useLinks, useSelectedVehicle, useVehicleList, vehicleName } from '../stores/vehicles.ts'
 import { Icon } from '../theme/Icon.tsx'
@@ -34,13 +33,31 @@ export function TopBar({ panelOpen, onTogglePanel }: { panelOpen: boolean; onTog
   )
 }
 
+/**
+ * A text whose room grows or shrinks to it, and what is after it in the bar with it, rather than all at once: a mode's name is
+ * longer or shorter than the last. Its room follows what is in it, the font's coming in too.
+ */
+function Fitted({ text }: { text: string }) {
+  const room = useRef<HTMLSpanElement>(null), inside = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const r = room.current, i = inside.current
+    if (!r || !i) return
+    // in whole pixels up, of its width as drawn, which offsetWidth rounds down as often as up
+    const fit = () => { r.style.width = `${Math.ceil(i.getBoundingClientRect().width)}px` }
+    fit()
+    const watch = new ResizeObserver(fit)
+    watch.observe(i)
+    return () => watch.disconnect()
+  }, [])
+  return <span ref={room} className="fitted"><span ref={inside}>{text}</span></span>
+}
+
 /** A text with the room of the longest it can be, so that what is beside it stays where it is when it changes. */
 function Steady({ text, of }: { text: string; of: readonly string[] }) {
   return <span className="steady"><span>{text}</span>{of.map((w) => <i key={w} data-text={w} aria-hidden />)}</span>
 }
 
 function VehicleState({ vehicle }: { vehicle: VehicleInfo }) {
-  const t = useT()
   const armed = useField('armed', false, vehicle.key)
   const mode = useField('mode', '', vehicle.key)
   const modes = useModes(vehicle)
@@ -48,6 +65,16 @@ function VehicleState({ vehicle }: { vehicle: VehicleInfo }) {
   const pins = usePins()
   const bar = toolbarModes(configured, pins.pinned, modes)
   const [list, setList] = useState<Element>()
+  // The mode glows when it changes other than by its own list: a button of the bar, a key, the vehicle's switch or the vehicle
+  // itself. The name changes at once all the same
+  const picked = useRef<string>(undefined), was = useRef({ key: vehicle.key, mode }), [glows, setGlows] = useState(0)
+  useEffect(() => {
+    const before = was.current
+    was.current = { key: vehicle.key, mode }
+    if (before.key !== vehicle.key || !before.mode || before.mode === mode) return
+    if (picked.current !== mode) setGlows((n) => n + 1)
+    picked.current = undefined
+  }, [vehicle.key, mode])
   const pin = (m: string) => <button key={m} type="button" className={cx('sg', m === mode && 'sel')} aria-pressed={m === mode} onClick={() => void setMode(vehicle.key, m)}>{m}</button>
   // The person's own: the right button undocks one, and a drag puts it elsewhere among them. Those of the vehicle's switch
   // are its parameters'
@@ -62,11 +89,12 @@ function VehicleState({ vehicle }: { vehicle: VehicleInfo }) {
   )
   return (
     <>
-      <Chip data-guard data-coach="arm" className={armed ? 'armed' : 'disarmed'} data-tip={armed ? 'Disarm' : 'Arm'} onClick={() => void armOrDisarm(vehicle.key)}><Steady text={t(armed ? 'Armed' : 'Disarmed')} of={[t('Armed'), t('Disarmed')]} /></Chip>
-      <Chip className="mode" aria-label={`Flight mode: ${mode || 'unknown'}`} aria-haspopup="dialog" aria-expanded={list !== undefined} onClick={(e) => setList(list ? undefined : e.currentTarget)}><span>{mode || '---'}</span><Icon name="down" size={14} /></Chip>
+      <Chip data-guard data-coach="arm" className={armed ? 'armed' : 'disarmed'} data-tip={armed ? 'Disarm' : 'Arm'} onClick={() => void armOrDisarm(vehicle.key)}><Steady text={armed ? 'Armed' : 'Disarmed'} of={['Armed', 'Disarmed']} /></Chip>
+      <Chip className="mode" aria-label={`Flight mode: ${mode || 'unknown'}`} aria-haspopup="dialog" aria-expanded={list !== undefined} onClick={(e) => setList(list ? undefined : e.currentTarget)}><Fitted text={mode || '---'} /><Icon name="down" size={14} />{glows > 0 && <i key={glows} className="glow" aria-hidden />}</Chip>
       {list && (
         <ModeMenu anchor={list} modes={modes} configured={configured} places={places} from={switchParams(vehicle.firmware)} current={mode} pins={pins} onClose={() => setList(undefined)} onPick={(m) => {
           setList(undefined)
+          picked.current = m
           void setMode(vehicle.key, m)
         }} />
       )}

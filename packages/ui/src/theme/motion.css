@@ -23,9 +23,30 @@ html[data-turn="down"]{--turn:1}
 html[data-turn="up"]{--turn:-1}
 ::view-transition-group(screen){overflow:clip}
 ::view-transition-old(screen),::view-transition-new(screen){mix-blend-mode:normal}
-::view-transition-old(screen){animation:calc(var(--long)*.7) var(--ease-leave) both screen-out}
-::view-transition-new(screen){animation:calc(var(--long)*1.25) var(--ease-move) both screen-in}
+/* Swipe */
+html[data-turn-kind="swipe"]::view-transition-old(screen){animation:calc(var(--long)*.7) var(--ease-leave) both screen-out}
+html[data-turn-kind="swipe"]::view-transition-new(screen){animation:calc(var(--long)*1.25) var(--ease-move) both screen-in}
 ::view-transition-old(rail),::view-transition-old(side){display:none}
 ::view-transition-new(rail),::view-transition-new(side){animation:none;mix-blend-mode:normal}
 @keyframes screen-out{to{opacity:0;scale:.94;translate:0 calc(var(--turn,1)*-4%)}}
 @keyframes screen-in{from{opacity:0;translate:0 calc(var(--turn,1)*12%)}}
+/* Zoom: the one that leaves comes a little nearer and fades, the one that comes grows into its place */
+html[data-turn-kind="zoom"]::view-transition-old(screen){animation:calc(var(--long)*.8) var(--ease-leave) both zoom-out}
+html[data-turn-kind="zoom"]::view-transition-new(screen){animation:var(--long) var(--ease-move) both zoom-in}
+@keyframes zoom-out{to{opacity:0;scale:1.03}}
+@keyframes zoom-in{from{opacity:0;scale:.96}}
+/* Crossfade: the two fade over each other */
+html[data-turn-kind="crossfade"]::view-transition-old(screen){animation:var(--long) ease both turn-fade-out}
+html[data-turn-kind="crossfade"]::view-transition-new(screen){animation:var(--long) ease both turn-fade-in}
+@keyframes turn-fade-out{to{opacity:0}}
+@keyframes turn-fade-in{from{opacity:0}}
+/* Slide: the one that comes pushes in, whole, from the end of the list it stands at, and the one that leaves goes out the other way */
+html[data-turn-kind="slide"]::view-transition-old(screen){animation:var(--long) var(--ease-move) both slide-out}
+html[data-turn-kind="slide"]::view-transition-new(screen){animation:var(--long) var(--ease-move) both slide-in}
+@keyframes slide-out{to{opacity:0;translate:0 calc(var(--turn,1)*-30%)}}
+@keyframes slide-in{from{translate:0 calc(var(--turn,1)*100%)}}
+/* Blur: the one that leaves blurs away, the one that comes clears */
+html[data-turn-kind="blur"]::view-transition-old(screen){animation:calc(var(--long)*.8) ease both blur-out}
+html[data-turn-kind="blur"]::view-transition-new(screen){animation:var(--long) ease both blur-in}
+@keyframes blur-out{to{opacity:0;filter:blur(16px)}}
+@keyframes blur-in{from{opacity:0;filter:blur(16px)}}

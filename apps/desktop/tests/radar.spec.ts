@@ -36,6 +36,33 @@ test('the radar is over the map in every view, and comes and goes with the ADSB 
   await expect(radar).toBeVisible()
 })
 
+test('the radar is dragged to the map’s top or its foot, whichever is nearer, stays there, and a press still makes it large', async ({ started: { page }, relaunch }) => {
+  const radar = page.getByRole('group', { name: 'ADSB radar' }), open = radar.getByRole('button', { name: 'Enlarge the radar' })
+  const at = async () => (await radar.boundingBox())!
+  await expect(open).toBeVisible()
+  const foot = await at(), map = (await page.getByRole('application', { name: 'Map', exact: true }).boundingBox())!
+  const drag = async (to: number) => {
+    const r = await at()
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(r.x + r.width / 2 - 90, to, { steps: 6 })
+    // up and down only
+    expect((await at()).x).toBe(foot.x)
+    await page.mouse.up()
+  }
+  await drag(map.y + map.height * 0.6)
+  await expect.poll(async () => (await at()).y).toBe(foot.y)
+  await drag(map.y + map.height * 0.3)
+  await expect.poll(async () => (await at()).y - map.y).toBeLessThan(80)
+  const top = await at()
+  // the large one is where the small one was
+  await open.click()
+  await expect(radar.getByRole('button', { name: 'Close the radar' })).toBeVisible()
+  await expect.poll(async () => { const r = await at(); return Math.round(r.y - map.y) + ' ' + (r.height > 200 && r.y + r.height <= map.y + map.height / 2 + 1) }).toBe('12 true')
+  const again = (await relaunch()).page.getByRole('group', { name: 'ADSB radar' })
+  await expect.poll(async () => (await again.boundingBox())?.y).toBe(top.y)
+})
+
 test('a press makes the radar large, with a zoom of its own, and one beside it small again', async ({ started: { page } }) => {
   const radar = page.getByRole('group', { name: 'ADSB radar' }), map = page.locator('.map', { has: radar }), open = radar.getByRole('button', { name: 'Enlarge the radar' })
   const zoom = map.getByRole('slider', { name: 'Zoom' }), was = await zoom.getAttribute('aria-valuenow')

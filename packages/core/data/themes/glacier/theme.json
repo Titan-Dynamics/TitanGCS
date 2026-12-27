@@ -229,7 +229,7 @@
   },
   "panels": {
     "screens": {
-      "transition": "swipe"
+      "transition": "slide"
     }
   },  "hud": {
     "view": "titan"

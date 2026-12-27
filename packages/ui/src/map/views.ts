@@ -48,7 +48,6 @@ export function blend(a: View, b: View, k: number): View {
     bearing: a.bearing + turn * k, pitch: a.pitch + (b.pitch - a.pitch) * k, roll: a.roll + (b.roll - a.roll) * k, fov,
   }
 }
-
 /**
  * The way from one view to another that is far from it: out, over the ground and in again, so that the ground goes by no faster
  * than it can be seen, and by the shortest such way (van Wijk and Nuij, Smooth and efficient zooming and panning, 2003, as

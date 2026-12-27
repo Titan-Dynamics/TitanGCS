@@ -163,10 +163,12 @@ test('those of a page or a window, and that is all of them', async ({ started: {
   for (const keys of ['Ctrl+S', 'Ctrl+D']) {
     await press(page, 'SITL screen', keys)
     const stop = page.getByRole('main', { name: 'SITL' }).getByRole('button', { name: 'Stop', exact: true })
-    // the made-up link reaches no simulator, and says so
-    await page.getByRole('alertdialog').filter({ hasText: 'Could not connect to SITL' }).getByRole('button', { name: 'OK' }).click({ timeout: 15_000 })
+    // The key has started it, which is all there is to see here: the made-up link reaches no simulator, and says so. On
+    // Windows none comes with the app, and a test has nothing from the internet: it says that
+    const said = page.getByRole('alertdialog').filter({ hasText: /Could not connect to SITL|has not been downloaded/ })
+    await said.getByRole('button', { name: 'OK' }).click({ timeout: 15_000 })
     await go(page, 'SITL')
-    await stop.click()
+    if (await stop.isVisible()) await stop.click()
     await expect(stop).toBeHidden()
   }
   await go(page, 'CONFIG')

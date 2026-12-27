@@ -46,6 +46,8 @@ interface Camera {
   deepest?: number
   /** the zoom of the view a driven camera shows: of what it looks at, from how far */
   shows?: number | undefined
+  /** the camera is in the vehicle, or as near arriving there as the HUD over it takes to fade in (Director.tsx) */
+  inside?: boolean
 }
 const cameras = new WeakMap<GlMap, Camera>()
 const cameraOf = (map: GlMap): Camera => {
@@ -236,6 +238,24 @@ function glide(map: GlMap, to: { pitch: number; bearing?: number; zoom?: number 
   }
   glides.set(map, requestAnimationFrame(step))
 }
+/** where a zoom by the buttons is on its way to */
+const zooming = new WeakMap<GlMap, { to: number; frame: number }>()
+/**
+ * Zooms by whole steps, over a moment, by the bar's buttons and the keys: from where the last press is on its way to. Every frame
+ * for itself and not by MapLibre's easing, which a map that follows a vehicle ends before it has begun (glide).
+ */
+export function zoomBy(map: GlMap, steps: number): void {
+  const before = zooming.get(map)
+  if (before) cancelAnimationFrame(before.frame)
+  const from = map.getZoom(), to = Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), Math.round(before?.to ?? from) + steps)), start = performance.now()
+  const step = (now: number) => {
+    const t = Math.min(1, Math.max(0, (now - start) / 250))
+    try { map.jumpTo({ zoom: from + (to - from) * ease(t) }) } catch { return void zooming.delete(map) }
+    if (t < 1) zooming.set(map, { to, frame: requestAnimationFrame(step) })
+    else zooming.delete(map)
+  }
+  zooming.set(map, { to, frame: requestAnimationFrame(step) })
+}
 /** Turns a free view north up, at the tilt it has. */
 export function faceNorth(map: GlMap): void {
   if (free(map)) glide(map, { pitch: map.getPitch(), bearing: 0 }, 700)
@@ -318,6 +338,22 @@ export function blenderControls(map: GlMap): () => void {
     el.removeEventListener('auxclick', mouse)
     el.removeEventListener('wheel', wheel, { capture: true })
   }
+}
+
+/** That the camera is in the vehicle, or as near arriving there as the HUD takes to fade in: what flies it says so. */
+export function setInside(map: GlMap, on: boolean): void {
+  const c = cameraOf(map)
+  if (!!c.inside === on) return
+  c.inside = on
+  for (const h of c.heard) h()
+}
+export function useInside(): boolean {
+  const map = useMap()
+  return useSyncExternalStore((heard) => {
+    const c = cameraOf(map)
+    c.heard.add(heard)
+    return () => { c.heard.delete(heard) }
+  }, () => cameraOf(map).inside === true)
 }
 
 /** How the map around this component is looked at, and the way to change it. */

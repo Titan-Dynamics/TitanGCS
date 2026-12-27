@@ -7,7 +7,7 @@ import { themeJsonSchema } from '../../src/theme/schema.ts'
 
 const at = new URL('../../data/themes/', import.meta.url)
 const text = (path: string) => readFileSync(new URL(path, at), 'utf8')
-const builtin: ThemeSource[] = [{ id: 'base', json: text('base/theme.json') }, { id: 'td', json: text('td/theme.json') }, { id: 'snipes', json: text('snipes/theme.json'), css: text('snipes/theme.css') }, { id: 'recon', json: text('recon/theme.json'), css: text('recon/theme.css') }, { id: 'burnt-kermit', json: text('burnt-kermit/theme.json'), css: text('burnt-kermit/theme.css') }, { id: 'glacier', json: text('glacier/theme.json'), css: text('glacier/theme.css') }, { id: 'neon-dusk', json: text('neon-dusk/theme.json'), css: text('neon-dusk/theme.css') }]
+const builtin: ThemeSource[] = [{ id: 'base', json: text('base/theme.json') }, { id: 'td', json: text('td/theme.json') }, { id: 'snipes', json: text('snipes/theme.json'), css: text('snipes/theme.css') }, { id: 'recon', json: text('recon/theme.json'), css: text('recon/theme.css') }, { id: 'burnt-kermit', json: text('burnt-kermit/theme.json'), css: text('burnt-kermit/theme.css') }, { id: 'glacier', json: text('glacier/theme.json'), css: text('glacier/theme.css') }, { id: 'neon-dusk', json: text('neon-dusk/theme.json'), css: text('neon-dusk/theme.css') }, { id: 'dark-rouge', json: text('dark-rouge/theme.json'), css: text('dark-rouge/theme.css') }]
 const theme = (id: string, file: object, css?: string): ThemeSource => ({ id, json: JSON.stringify({ version: 1, name: id, dark: {}, light: {}, ...file }), css })
 const resolve = (...own: ThemeSource[]) => resolveTheme(own[0]!.id, new Map([...builtin, ...own].map((s) => [s.id, s])))
 const why = (...own: ThemeSource[]): string => { try { resolve(...own); return '' } catch (e) { return (e as Error).message } }
@@ -22,7 +22,7 @@ function hue(color: string): number {
 
 describe('the themes that come with the app', () => {
   it('are whole, in dark and in light', () => {
-    for (const id of ['td', 'snipes', 'recon', 'burnt-kermit', 'glacier', 'neon-dusk']) {
+    for (const id of ['td', 'snipes', 'recon', 'burnt-kermit', 'glacier', 'neon-dusk', 'dark-rouge']) {
       const t = resolveTheme(id, new Map(builtin.map((s) => [s.id, s])))
       expect(Object.keys(t.dark).filter((k) => !k.startsWith('palette.')).sort()).toEqual(Object.keys(t.light).filter((k) => !k.startsWith('palette.')).sort())
       expect(t.dark['surface.panel']).not.toBe(t.light['surface.panel'])
@@ -30,17 +30,21 @@ describe('the themes that come with the app', () => {
       expect([illegible(t.dark), illegible(t.light)]).toEqual([[], []])
     }
   })
-  it('Glacier and Neon Dusk are Titan Dynamics in other colors: its HUD and its panels, with screens that move as they change, and armed keeps the warning\u2019s color, which is not the accent', () => {
-    const [td, glacier, neon] = ['td', 'glacier', 'neon-dusk'].map((id) => resolveTheme(id, new Map(builtin.map((s) => [s.id, s])))) as [ReturnType<typeof resolve>, ReturnType<typeof resolve>, ReturnType<typeof resolve>]
-    for (const t of [glacier, neon]) {
+  it('Glacier, Neon Dusk and Dark Rouge are Titan Dynamics in other colors: its panels, each with its own screen change, its HUD but Dark Rouge\u2019s, which is Recon\u2019s, and armed keeps the warning\u2019s color, which is not the accent', () => {
+    const [td, glacier, neon, rouge] = ['td', 'glacier', 'neon-dusk', 'dark-rouge'].map((id) => resolveTheme(id, new Map(builtin.map((s) => [s.id, s])))) as [ReturnType<typeof resolve>, ReturnType<typeof resolve>, ReturnType<typeof resolve>]
+    // how far round the wheel of hues the accent is from what warns: far, and in Dark Rouge, whose accent is red and whose warning
+    // is orange for that, farther than in Titan Dynamics, whose accent is orange and whose warning is red
+    const gap = (side: Record<string, unknown>) => {
+      const apart = Math.abs(hue(String(side['accent.color'])) - hue(String(side['status.warning'])))
+      return Math.min(apart, 360 - apart)
+    }
+    for (const [t, transition, hud, least] of [[glacier, 'slide', td.hud, 50], [neon, 'swipe', td.hud, 50], [rouge, 'zoom', 'recon', gap(td.dark)]] as const) {
       expect(td.panels.screens).toEqual({ transition: 'blink' })
-      expect([t.hud, t.panels]).toEqual([td.hud, { ...td.panels, screens: { transition: 'swipe' } }])
+      expect([t.hud, t.panels]).toEqual([hud, { ...td.panels, screens: { transition } }])
       for (const side of [t.dark, t.light]) {
         expect(side['status.armed']).toBe(side['status.warning'])
         expect(side['status.armed']).not.toBe(side['accent.color'])
-        // an accent that is told from what warns: far from it round the wheel of hues
-        const apart = Math.abs(hue(String(side['accent.color'])) - hue(String(side['status.warning'])))
-        expect(Math.min(apart, 360 - apart)).toBeGreaterThan(50)
+        expect(gap(side)).toBeGreaterThan(least)
       }
     }
     expect([glacier.name, glacier.dark['accent.color'], glacier.light['accent.color']]).toEqual(['Glacier', '#00F0FF', '#007E94'])
@@ -188,7 +192,7 @@ describe('the parts', () => {
   })
   it('how one screen gives way to another: each theme’s own, and what a tick said before there were three', () => {
     const of = (id: string) => screenTransition(resolveTheme(id, new Map(builtin.map((s) => [s.id, s]))).panels.screens?.transition)
-    expect(['recon', 'snipes', 'td', 'burnt-kermit', 'glacier', 'neon-dusk'].map(of)).toEqual(['off', 'off', 'blink', 'off', 'swipe', 'swipe'])
+    expect(['recon', 'snipes', 'td', 'burnt-kermit', 'glacier', 'neon-dusk', 'dark-rouge'].map(of)).toEqual(['off', 'off', 'blink', 'off', 'slide', 'swipe', 'zoom'])
     expect([screenTransition('Swipe'), screenTransition('off'), screenTransition(true), screenTransition('false'), screenTransition(''), screenTransition(undefined, 'swipe'), screenTransition('sideways', 'off')])
       .toEqual(['swipe', 'off', 'swipe', 'blink', 'blink', 'swipe', 'off'])
     // a theme written before there were three still reads

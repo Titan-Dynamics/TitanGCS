@@ -10,7 +10,7 @@ import { tileUrl } from '../stores/browser.ts'
 import { readSetting, services, useVehicles, writeSetting } from '../stores/index.ts'
 import { useShown } from '../shell/shortcuts.ts'
 import { placeOnReturn } from './place.ts'
-import { blenderControls, deepest, dress, setDeepest, sky, viewZoom } from './camera.ts'
+import { blenderControls, deepest, dress, setDeepest, sky, viewZoom, zoomBy } from './camera.ts'
 import { scaleBar } from './scale.ts'
 import { forget } from './terrain.ts'
 import { PointerMark } from './PointerMark.tsx'
@@ -146,6 +146,8 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
   const list = useProviders()
   const chosen = pickProvider(list, provider)
   useEffect(() => { calls.current = { onClick, onDoubleClick, onPointer } })
+  /** whether its screen is the one open, now and at the last look */
+  const shown = useShown(), was = useRef(shown)
 
   useEffect(() => {
     let m: GlMap
@@ -186,12 +188,13 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
       writeSetting(`${remember}_lng`, Number(lng.toFixed(7)))
       writeSetting(`${remember}_zoom`, Number((m.getZoom() + 1).toFixed(2)))
     }
-    // not while a vehicle is being followed: that moves the map many times a second
+    // not while a vehicle is being followed: that moves the map many times a second. Nor while another screen is open: the place
+    // is that screen's map's then, though this one may go on after its vehicle
     m.on('moveend', () => {
       clearTimeout(timer)
       timer = setTimeout(() => {
         timer = undefined
-        save()
+        if (was.current) save()
       }, 1500)
     })
     const controls = tilt ? blenderControls(m) : undefined
@@ -199,13 +202,24 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
       if (tilt) dress(m)
       setMap(m)
     })
+    // The programs of what is drawn only on a map tilted to its horizon, the sky's first: made ready once the map is there, by one
+    // picture from low over it that nobody sees, and not as the camera first flies down into a vehicle, which waited for them
+    if (tilt) m.once('idle', () => {
+      try {
+        const was = { center: m.getCenter(), zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing() }
+        m.jumpTo({ pitch: m.getMaxPitch() })
+        m.redraw()
+        m.jumpTo(was)
+        m.redraw()
+      } catch { /* the map was taken away */ }
+    })
     // in the same frame as its box: its own way is every 50 ms, which lags behind a bar that is dragged and a panel that comes in
     const sizes = new ResizeObserver(() => { if (box.current?.clientWidth) m.resize().redraw() })
     sizes.observe(box.current!)
     return () => {
       sizes.disconnect()
       // the next map, of this screen or another, goes on from here
-      if (timer !== undefined) save()
+      if (timer !== undefined && was.current) save()
       clearTimeout(timer)
       setMap(undefined)
       controls?.()
@@ -217,7 +231,6 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
 
   // A map that stays while another screen is open (Shell.tsx): as its screen is left it says where it is, before the map of
   // the one that is opened asks, and as it is back it goes there while no vehicle is connected (place.ts)
-  const shown = useShown(), was = useRef(shown)
   useLayoutEffect(() => {
     if (!map || shown || !was.current) return
     const { lng, lat } = map.getCenter()
@@ -305,12 +318,12 @@ export function ZoomRail() {
   }
   return (
     <Pill className="zoom" data-part="map-zoom">
-      <IconButton icon="plus" label="Zoom in" iconSize={17} onClick={() => { map.zoomTo(Math.round(map.getZoom()) + 1) }} />
+      <IconButton icon="plus" label="Zoom in" iconSize={17} onClick={() => zoomBy(map, 1)} />
       <span className="n s12">{Math.round(zoom)}</span>
       <div className="rail" role="slider" aria-label="Zoom" aria-valuemin={min} aria-valuemax={max} aria-valuenow={Math.round(zoom)} tabIndex={0}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowUp') map.zoomIn()
-          if (e.key === 'ArrowDown') map.zoomOut()
+          if (e.key === 'ArrowUp') zoomBy(map, 1)
+          if (e.key === 'ArrowDown') zoomBy(map, -1)
         }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -319,7 +332,7 @@ export function ZoomRail() {
         onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) to(e) }}>
         <i data-part="map-zoom-knob" style={{ top: `${((max - zoom) / (max - min)) * 100}%` }} />
       </div>
-      <IconButton icon="minus" label="Zoom out" iconSize={17} onClick={() => { map.zoomTo(Math.round(map.getZoom()) - 1) }} />
+      <IconButton icon="minus" label="Zoom out" iconSize={17} onClick={() => zoomBy(map, -1)} />
     </Pill>
   )
 }

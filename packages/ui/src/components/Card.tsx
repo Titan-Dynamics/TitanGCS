@@ -1,7 +1,6 @@
 import './Card.css'
 import type { ComponentProps, ReactNode } from 'react'
 import { cx } from './cx.ts'
-import { useT } from './text.ts'
 
 export interface CardProps extends Omit<ComponentProps<'section'>, 'title'> {
   title?: ReactNode
@@ -13,10 +12,9 @@ export interface CardProps extends Omit<ComponentProps<'section'>, 'title'> {
   end?: ReactNode
 }
 export function Card({ title, active, row, end, className, children, ...rest }: CardProps) {
-  const t = useT()
   return (
     <section data-part="card" className={cx('card', active && 'active', row && 'row-card', className)} {...rest}>
-      {title !== undefined && (end === undefined ? <span className="ct">{t(title)}</span> : <div className="ch"><span className="ct">{t(title)}</span>{end}</div>)}
+      {title !== undefined && (end === undefined ? <span className="ct">{title}</span> : <div className="ch"><span className="ct">{title}</span>{end}</div>)}
       {children}
     </section>
   )

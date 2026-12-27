@@ -2,7 +2,6 @@ import './planner.css'
 import { languageOf, languages } from '@tgcs/i18n'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button, Card, Checkbox, NumberField, Segmented, Select, showError, type Option } from '../../../components/index.ts'
-import { useT } from '../../../components/text.ts'
 import { MapSettings } from '../../../fly/map/MapSettings.tsx'
 import { UpdatesCard, useAppInfo } from '../../../help/UpdatesCard.tsx'
 import { protect } from '../../../shell/password.tsx'
@@ -17,8 +16,7 @@ import { loadProfile, resetSettings, saveProfile } from './profiles.ts'
 import { SpeechCard } from './SpeechCard.tsx'
 
 function Line({ name, children }: { name: string; children: ReactNode }) {
-  const t = useT()
-  return <div className="line"><span className="k">{t(name)}</span>{children}</div>
+  return <div className="line"><span className="k">{name}</span>{children}</div>
 }
 function Tick({ setting, on = false, tip, children }: { setting: string; on?: boolean; tip?: string; children: string }) {
   const [value, set] = useSetting(setting, on)
@@ -93,7 +91,7 @@ function Appearance() {
       <Line name="Theme"><Button size="small" title="Open the themes folder" onClick={openThemesFolder}>Open Folder</Button><Select label="Theme" onCard width={170} value={chosenTheme(theme)} onChange={chooseTheme} options={themes.map((t) => ({ value: t.id, label: t.problem ? `${t.name} (error)` : t.name }))} /></Line>
       {refused && <span className="s12 yl" role="alert">{refused}</span>}
       <Line name="Page transitions"><Select label="Page transitions" onCard width={170} value={moves} onChange={setMoves}
-        options={[{ value: 'theme', label: 'Theme setting' }, { value: 'off', label: 'Off' }, { value: 'blink', label: 'Blink' }, { value: 'swipe', label: 'Swipe' }]} /></Line>
+        options={[{ value: 'theme', label: 'Theme setting' }, { value: 'off', label: 'Off' }, { value: 'blink', label: 'Blink' }, { value: 'swipe', label: 'Swipe' }, { value: 'zoom', label: 'Zoom' }, { value: 'crossfade', label: 'Crossfade' }, { value: 'slide', label: 'Slide' }, { value: 'blur', label: 'Blur' }]} /></Line>
       <Line name="Light or dark"><Select label="Light or dark" onCard width={170} value={mode} onChange={setMode} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System' }]} /></Line>
       <Line name="HUD"><Select label="HUD shape" onCard width={170} value={free ? 'free' : wide ? '16:9' : '4:3'} options={[{ value: '16:9', label: '16:9' }, { value: '4:3', label: '4:3' }, { value: 'free', label: 'Fill the space' }]}
         onChange={(v) => {
@@ -124,7 +122,7 @@ function General() {
       <Tick setting="ask_mode_change">Ask before changing mode</Tick>
       <Checkbox checked={protectedNow} onChange={(on) => void protect(on)}>Password protect SETUP and SETTINGS</Checkbox>
       <Tick setting="analyticsoptout" tip="Which screens and tools are used, under a random id. With this ticked nothing is sent.">Opt out of anonymous statistics</Tick>
-      <Checkbox checked={debug} onChange={(on) => useDebugMavlink.setState({ on })} tip="Until the planner is closed">Write every MAVLink message to the Console</Checkbox>
+      <Checkbox checked={debug} onChange={(on) => useDebugMavlink.setState({ on })} tip="Until TitanGCS is closed">Write every MAVLink message to the Console</Checkbox>
       {/* the window of FLY's map */}
       <div className="fx g6 wrap"><Button size="small" onClick={() => setMap(true)}>Map Settings</Button><Button size="small" onClick={() => showWindow('all-settings')}>All Settings</Button></div>
       {map && <MapSettings onClose={() => setMap(false)} />}

@@ -62,7 +62,7 @@ export default function Inspector() {
     if (searching && left.length === 0) continue
     const open = searching || (opened.get(v.key) ?? shown.length === 1)
     const name = componentName(v.compid)
-    lines.push({ id: v.key, foldId: v.key, level: 1, vehicle: v, open, label: `${v.key === sentKey(v.linkId) ? 'Sent by the planner: ' : ''}Vehicle ${v.sysid}, component ${v.compid}${name ? ` ${name}` : ''}${severalLinks ? `, ${links[v.linkId]?.label ?? v.linkId}` : ''}` })
+    lines.push({ id: v.key, foldId: v.key, level: 1, vehicle: v, open, label: `${v.key === sentKey(v.linkId) ? 'Sent by TitanGCS: ' : ''}Vehicle ${v.sysid}, component ${v.compid}${name ? ` ${name}` : ''}${severalLinks ? `, ${links[v.linkId]?.label ?? v.linkId}` : ''}` })
     if (!open) continue
     for (const { rate, fields, byField } of left) {
       const id = `${v.key} ${rate.msgid}`
@@ -161,7 +161,7 @@ export default function Inspector() {
       <div className="fx g6">
         <Field className="grow" icon="search" placeholder="Search messages and fields" aria-label="Search messages and fields" clearable value={search} onChange={setSearch} />
         <Select label="Vehicle" width={118} value={only} onChange={setOnly} options={[{ value: ALL, label: 'All vehicles' }, ...systems.map(([value, label]) => ({ value, label }))]} />
-        <span className="fx g6 s12 nw" data-tip="Also list what the planner sends"><Switch checked={own} onChange={setOwn} label="GCS traffic" />GCS traffic</span>
+        <span className="fx g6 s12 nw" data-tip="Also list what TitanGCS sends"><Switch checked={own} onChange={setOwn} label="GCS traffic" />GCS traffic</span>
       </div>
       <div className="col grow" ref={box}>
         {lines.length === 0 && !searching && vehicles.length === 0 ? <NoVehicle /> : key ? (

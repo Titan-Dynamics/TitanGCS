@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { builtinModules } from 'node:module'
 import { join } from 'node:path'
 import react from '@vitejs/plugin-react'
-import type { InlineConfig, Plugin } from 'vite'
+import type { InlineConfig, Plugin, PluginOption } from 'vite'
 import { relay } from './relay.ts'
 
 export const root = join(import.meta.dirname, '..')
@@ -26,6 +26,19 @@ export const shims: Plugin = {
     throw new Error(`node:${name} has no shim: add one to src/shims`)
   },
 }
+const JSX = '@tgcs/ui/jsx'
+/**
+ * React, whose elements are made by packages/ui/src/jsx, which translates their texts. For the app from source its plugin has Vite
+ * bundle that apart, with a dictionary of its own in which no language is ever set: it is taken from there by its path instead.
+ */
+export const elements: PluginOption = [react({ jsxImportSource: JSX }), {
+  name: 'tgcs-jsx',
+  config(c) {
+    const list = c.optimizeDeps
+    if (list?.include) list.include = list.include.filter((name) => !name.startsWith(JSX))
+    return { resolve: { alias: { [JSX]: join(root, '../../packages/ui/src/jsx') } } }
+  },
+}]
 /** The relay, beside the pages that Vite serves. */
 const relayed: Plugin = {
   name: 'tgcs-relay',
@@ -46,7 +59,7 @@ const { version } = JSON.parse(readFileSync(join(root, '../desktop/package.json'
 export const dist = process.env['TGCS_WEB_DIST'] ?? join(root, 'dist')
 
 export const config: InlineConfig = {
-  configFile: false, root, plugins: [shims, layers, react(), relayed], logLevel: 'warn',
+  configFile: false, root, plugins: [shims, layers, elements, relayed], logLevel: 'warn',
   define: { TGCS_VERSION: JSON.stringify(version), TGCS_CHANNEL: JSON.stringify(process.env['TGCS_CHANNEL'] ?? '') },
   worker: { format: 'es', plugins: () => [shims] },
   // a pre-bundled copy is not the one whose worker packages/ui/src/map/worker.ts names; geotiff reads files by node:fs

@@ -33,7 +33,7 @@ export function UpdatesCard({ title = <span className="cap">Updates</span> }: { 
         </div>
       )}
       <Checkbox checked={atStart} onChange={setAtStart}>Install updates on start</Checkbox>
-      <Checkbox checked={dev} onChange={setDev}>Dev updates</Checkbox>
+      <Checkbox checked={dev} onChange={setDev}>Dev (Beta) updates</Checkbox>
       <div className="fx g6 wrap">
         {offered && <Button variant="primary" onClick={() => void update()}>Update</Button>}
         <Button disabled={checking} onClick={look}>{checking ? 'Checking…' : 'Check for Updates'}</Button>

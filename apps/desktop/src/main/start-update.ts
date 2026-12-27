@@ -13,7 +13,7 @@ export interface Splash {
 const patience = 5000
 
 /**
- * `devBuild`: what this one is, which it goes on with unless "Dev updates" says otherwise.
+ * `devBuild`: what this one is, which it goes on with unless "Dev (Beta) updates" says otherwise.
  * True when the app is on its way out, for the new one to start. Anything else opens the app that is there: no internet, a failure,
  * a skip. A version that was installed and isn't the one running is not tried again by itself, or the app would never open.
  */

@@ -2,7 +2,6 @@ import './Dialog.css'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { useLeave } from '../theme/motion.ts'
 import { useForm } from '../stores/form.ts'
-import { useT } from './text.ts'
 import { Button, IconButton, type ButtonProps } from './Button.tsx'
 import { Checkbox } from './Checkbox.tsx'
 import { Field } from './Field.tsx'
@@ -38,7 +37,6 @@ export interface DialogProps {
  * afterwards and makes the rest inert. A press on the scrim does nothing.
  */
 export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, width = 520, height, modal = true, at, alert, onKeyDown }: DialogProps) {
-  const t = useT()
   const el = useRef<HTMLDialogElement>(null)
   const name = useId()
   const form = useForm((s) => s.form)
@@ -130,8 +128,8 @@ export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, w
         }}
       >
         {page && onClose && <IconButton icon="left" iconSize={22} label="Back" onClick={onClose} />}
-        <h2 className="h2 el" id={name}>{t(title)}</h2>
-        {subtitle !== undefined && <span className="s12 t2 el">{t(subtitle)}</span>}
+        <h2 className="h2 el" id={name}>{title}</h2>
+        {subtitle !== undefined && <span className="s12 t2 el">{subtitle}</span>}
         <span className="grow" />
         {onPopOut && form === 'desktop' && <IconButton icon="pop" label="Pop Out" onClick={onPopOut} />}
         {onClose && !page && <IconButton icon="x" label="Close" onClick={onClose} />}
@@ -191,7 +189,6 @@ export interface PromptDialogProps {
   onAnswer(text: string | null): void
 }
 export function PromptDialog({ title, label, value = '', placeholder, action = 'OK', check, onAnswer }: PromptDialogProps) {
-  const t = useT()
   const [text, setText] = useState(value)
   const error = check?.(text)
   return (
@@ -203,9 +200,9 @@ export function PromptDialog({ title, label, value = '', placeholder, action = '
       </>}
     >
       <div className="col g4">
-        <span className="cap">{t(label)}</span>
+        <span className="cap">{label}</span>
         <Field
-          onCard aria-label={t(label)} value={text} onChange={setText} placeholder={placeholder} error={text === value ? undefined : error} data-autofocus
+          onCard aria-label={label} value={text} onChange={setText} placeholder={placeholder} error={text === value ? undefined : error} data-autofocus
           onKeyDown={(e) => {
             if (e.key !== 'Enter' || error !== undefined) return
             // the same press would go on to the button that has the focus once this is closed

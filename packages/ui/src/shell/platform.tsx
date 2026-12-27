@@ -34,7 +34,7 @@ async function withProgress<T>(title: string, run: (signal: AbortSignal, onProgr
 
 /** 'release' for a build from main: apps/desktop/scripts/build.ts */
 declare const TGCS_CHANNEL: string | undefined
-/** "Dev updates" as long as nobody chose: a development build goes on with development builds, a release with releases. */
+/** "Dev (Beta) updates" as long as nobody chose: a development build goes on with development builds, a release with releases. */
 export const devUpdates = typeof TGCS_CHANNEL === 'string' && TGCS_CHANNEL !== 'release'
 
 /** What the last check said: shown by the Updates card. */

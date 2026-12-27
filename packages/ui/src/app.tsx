@@ -5,8 +5,9 @@ import './theme/motion.css'
 import './theme/glass.css'
 // the styles of every component, before those of the screens, so that a class works wherever it is used
 import './components/index.ts'
+import { Fragment, useSyncExternalStore, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { language, setLanguage } from '@tgcs/i18n'
+import { language, onLanguage, setLanguage } from '@tgcs/i18n'
 import { DialogHost } from './components/dialogs.tsx'
 import { ToastHost } from './components/Toast.tsx'
 import { toast } from './components/toasts.ts'
@@ -140,7 +141,7 @@ export async function mount(root: HTMLElement, host?: BrowserHost): Promise<void
     if (e.key === 'Enter' && e.target instanceof HTMLElement && !e.target.closest('button, a, summary, textarea, form, [contenteditable]')) e.preventDefault()
   })
   createRoot(root).render(
-    <>
+    <InLanguage>{() => <>
       {view === null ? <Shell /> : <PopOut view={view} />}
       {view === null && <VideoHost />}
       <WindowHost />
@@ -152,6 +153,10 @@ export async function mount(root: HTMLElement, host?: BrowserHost): Promise<void
       <DialogHost />
       <ToastHost />
       <TooltipHost />
-    </>,
+    </>}</InLanguage>,
   )
+}
+/** Everything there is, made anew once another language is chosen: a text is translated as its element is made (jsx/translate.ts). */
+function InLanguage({ children }: { children(): ReactNode }) {
+  return <Fragment key={useSyncExternalStore(onLanguage, language, language)}>{children()}</Fragment>
 }

@@ -53,6 +53,6 @@ The other tools belong to other documents: firmware, maps, logs, outputs, video.
 ## Not ported
 
 - Clean Drivers: removes installed Windows drivers through SetupAPI as an administrator. The app installs none; Windows' Device Manager removes old ones.
-- Translation Editor: edits TP's .resx files. Ours are the JSON files of `packages/i18n`.
+- Translation Editor: edits TP's .resx files. Ours are in one file, `packages/i18n/src/strings.json`.
 - SITL Stream Combiner: merges TP's separate SITL programs to one port. The SITL screen starts several vehicles on one link with IDs of their own, which is what it was for.
 - Download All Firmware: is in `firmware.md`.

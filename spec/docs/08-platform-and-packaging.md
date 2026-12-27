@@ -65,13 +65,10 @@ Next:
 
 ## Localisation
 
-TP has about 1,200 `.resx` files, holding the base strings and translations into more than fifteen languages (Korean, Ukrainian, Turkish, Kazakh Russian, Portuguese, Simplified and Traditional Chinese, Arabic, Indonesian, Japanese, German, French, Italian, Polish, Spanish, Azerbaijani and others).
+English, Spanish, French and German, with translations of our own: the maintainer's choice of 2026-12-27, in place of carrying over the seventeen languages of TP's `.resx` files (`docs/parity/i18n.md`).
 
-- `tools/resx-to-json` extracts every string keyed by form and control name.
-- Reuse a TP string wherever the new control has the same meaning, so the existing translations apply.
-- New strings are English first and marked untranslated in other languages.
+- A text is written in English where it is shown, and gets its line in `packages/i18n/src/strings.json` before it is committed.
 - Number, date and unit formatting must be locale-safe. TP fixed bugs on Turkish-locale systems (`.BIN` detection, mode changes by name) and locale-dependent NMEA rates; never compare or parse protocol text with locale-sensitive functions.
-- Right-to-left layout for Arabic: TP's support is partial; match it, do not regress it.
 
 ## Security posture
 

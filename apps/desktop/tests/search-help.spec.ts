@@ -53,7 +53,9 @@ test('HELP has the guides and the console, and Search the licenses', async ({ st
   // the guides, with what helps when something is wrong under them, and the keys
   await expect(help.locator('[data-part="card"]')).toHaveCount(2)
   await expect(help.getByRole('list', { name: 'Keyboard Shortcuts' }).getByRole('listitem').first()).toBeVisible()
-  // the first guide is beside the list, and another takes its place when it is chosen
+  // no guide is beside the list until one is chosen, and another takes its place when it is chosen
+  await expect(help.getByRole('group', { name: 'ArduPilot documentation' })).toHaveCount(0)
+  await help.getByRole('button', { name: /^ArduPilot documentation/ }).click()
   await expect(help.getByRole('group', { name: 'ArduPilot documentation' })).toBeVisible()
   await help.getByRole('button', { name: /^Plane/ }).click()
   await expect(help.getByRole('group', { name: 'Plane', exact: true })).toBeVisible()

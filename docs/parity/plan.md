@@ -64,7 +64,7 @@ Everything drawn on a map is in TP's colors. Where they are from, and where they
 
 | What | TP | Here |
 |---|---|---|
-| The mission's lines and markers: yellow 3 px with an arrow, dashed for jumps and takeoff, red for unknown commands, orange from a bookmark, light sky blue for the return path, `#B4FF00` for the landing sequence; a marker's circle white at a quarter | `ExtLibs/Utilities/Mission/MissionStyle.cs` CreateDefault | core `mission/overlay.ts` DEFAULT_STYLE, `map/MissionLayer.tsx` |
+| The mission's lines and markers: yellow 3 px with an arrow (on FLY's map; PLAN's lines are plain, by the maintainer), dashed for jumps and takeoff, red for unknown commands, orange from a bookmark, light sky blue for the return path, `#B4FF00` for the landing sequence; a marker's circle white at a quarter | `ExtLibs/Utilities/Mission/MissionStyle.cs` CreateDefault | core `mission/overlay.ts` DEFAULT_STYLE, `map/MissionLayer.tsx` |
 | The older look (`UseWPOverlay2` off): yellow 4 px, the legs to and from home dashed 2 px; circles white, light blue for a loiter, green for a spline | `ExtLibs/Maps/WPOverlay.cs` | `overlay.ts` LEGACY_STYLE |
 | A marker's fill | the pictures of `ExtLibs/GMap.NET.Drawing/Resources` (green `#00E13C`, red `#FC6355`, orange `#FF9900`, ...) | `overlay.ts` markerColor |
 | The waypoint picked: red behind it | `GMapMarkerWP.cs` | `map/MapView.css` .wpm.picked |

@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { DEG } from '@tgcs/core/mission/geodesy.ts'
-import { readUnits, useSelectedKey, useSetting } from '../../stores/index.ts'
-import { faded, token } from '../../theme/tokens.ts'
+import { fastRef, readField, readUnits, useSelectedKey, useSetting } from '../../stores/index.ts'
+import { faded, token, useTokens } from '../../theme/tokens.ts'
 import { useMap } from '../MapView.tsx'
 import { posesOf } from '../poses.ts'
 import { IconButton } from '../../components/index.ts'
 import { blips, type Blip, nextRange, RADAR_RANGE, ringStep, wheeled } from './blips.ts'
+import { PlaneFacts } from './PlaneFacts.tsx'
 import { spriteShape } from './sprites.ts'
-import { leavingTraffic, radarColors, sprite, threatColor, TRAFFIC_FADE, useTraffic } from './traffic.ts'
+import { factsFrom, leavingTraffic, radarColors, sprite, threatColor, TRAFFIC_FADE, useTraffic } from './traffic.ts'
 import './airspace.css'
 
 /** room for the four points outside the last ring, and a little past them to the edge, in px */
@@ -71,8 +72,9 @@ function tags({ ctx, dot, write }: Pen, all: readonly Blip[], r: number, alt: nu
  * right here. Each is the map's picture of it, small, in the color of the threat it is, the same in every view. On the theme's glass, as the
  * map's buttons, with thin gray lines, which no aircraft is taken for, and nothing that glows or turns. By the maintainer; there with the ADSB tick, while there is an aircraft.
  *
- * A press on it makes it large, over the map's lower right quarter, with a zoom of its own; its x, Esc or a press beside it
- * makes it the small circle again.
+ * A press on it makes it large, over the map's quarter that it is in, with a zoom of its own; its x, Esc or a press beside it
+ * makes it the small circle again. The small one is at the map's top or its foot, by the maintainer: dragged up or down, it goes
+ * to the nearer of the two once it is let go.
  */
 export function Radar() {
   const map = useMap()
@@ -92,6 +94,41 @@ export function Radar() {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
   const [large, setLarge] = useState(false)
   if (!on && large) setLarge(false)
+  const [top, setTop] = useSetting('ADSB_RadarTop', false)
+  /** where the pointer has it, from 0 at the foot to 1 at the top, while it is dragged */
+  const [drag, setDrag] = useState<number>()
+  const pull = useRef<{ y: number; from: number; way: number; at?: number }>(undefined)
+  const grab = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return
+    const el = box.current!, look = getComputedStyle(el), px = (name: string) => parseFloat(look.getPropertyValue(name)) || 0
+    e.currentTarget.setPointerCapture(e.pointerId)
+    pull.current = { y: e.clientY, from: top ? 1 : 0, way: Math.max(1, el.parentElement!.clientHeight - el.offsetHeight - px('--foot') - px('--top')) }
+  }
+  const move = (e: ReactPointerEvent) => {
+    const p = pull.current
+    // less than that is a press
+    if (!p || (p.at === undefined && Math.abs(e.clientY - p.y) <= 4)) return
+    setDrag((p.at = Math.min(1, Math.max(0, p.from + (p.y - e.clientY) / p.way))))
+  }
+  const drop = () => {
+    if (pull.current?.at === undefined) return
+    setDrag(undefined)
+    setTop(pull.current.at > 0.5)
+  }
+  /** a drag ends with a click too, which enlarges nothing */
+  const press = () => {
+    if (pull.current?.at === undefined) setLarge(true)
+    pull.current = undefined
+  }
+  /** where each aircraft was drawn last, in px from the radar's corner, and the one under the pointer of the large one */
+  const drawn = useRef<{ id: string; x: number; y: number }[]>([])
+  const [hover, setHover] = useState<{ id: string; x: number; y: number }>()
+  if (!large && hover) setHover(undefined)
+  const look = (e: ReactPointerEvent) => {
+    const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top
+    const near = drawn.current.map((d) => ({ ...d, by: Math.hypot(d.x - x, d.y - y) })).filter((d) => d.by < 14).sort((a, b) => a.by - b.by)[0]
+    setHover(near && { id: near.id, x, y })
+  }
   // the large one's own range, which it keeps for the next time
   const [range, setRange] = useState(RADAR_RANGE)
   const wanted = useRef({ large, range })
@@ -122,7 +159,9 @@ export function Radar() {
   useEffect(() => {
     if (!there) return
     const el = canvas.current!, ctx = el.getContext('2d', { colorSpace: 'display-p3' })!, poses = posesOf(map)
-    let seen = RADAR_RANGE
+    let seen = RADAR_RANGE, faced = '', facedIn: object | undefined
+    /** its face: the rings, the lines and marks, its four points and how many km the rings are */
+    const face = document.createElement('canvas')
     // As many pixels as the screen has for it, which a rounded width isn't: it would be stretched to them, and blurred
     const room = { width: 0, height: 0 }
     const sizes = new ResizeObserver(([e]) => {
@@ -139,55 +178,69 @@ export function Radar() {
       const range = seen, r = Math.min(w, h) / 2 - RIM * k, up = map.getBearing(), own = poses.get(vehicle)
       const line = token('map.radar.line'), text = token('map.radar.text')
       // its middle is that of a pixel: a line through it is one pixel wide, and not two that are half as bright
-      const x = Math.floor(width / 2) + 0.5, y = Math.floor(height / 2) + 0.5, pen = penOf(ctx, dpr, x, y), { dot, write } = pen
+      const x = Math.floor(width / 2) + 0.5, y = Math.floor(height / 2) + 0.5, pen = penOf(ctx, dpr, x, y), { dot } = pen
+      // the large one has rings and aircraft past its range too, to its corners; the last ring's line is in whole pixels of the screen
+      const end = large ? Math.hypot(w, h) / 2 : r, rim = Math.max(1, Math.round(1.25 * dpr)) * dot
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.clearRect(0, 0, width, height)
-      ctx.setTransform(dpr, 0, 0, dpr, x, y)
       const turned = (deg: number, away: number) => [Math.sin((deg - up) * DEG) * away, -Math.cos((deg - up) * DEG) * away] as const
-      // its face: a faint line every 30 degrees from the first ring out, the rings, and the scale at the last, a mark every 5 degrees
-      const step = ringStep(range), each = (step / range) * r
-      // the large one has rings and aircraft past its range too, to its corners
-      const end = large ? Math.hypot(w, h) / 2 : r
-      Object.assign(ctx, { lineWidth: dot, strokeStyle: faded(line, 0.1) })
-      ctx.beginPath()
-      for (let d = 0; d < 360; d += 30) {
-        ctx.moveTo(...turned(d, each))
-        ctx.lineTo(...turned(d, end))
+      // The face is drawn again only where it changed: its size, its range, the way up, to a tenth of a degree, or the theme. On
+      // a map that keeps north up, and above a vehicle that holds its heading, that is once
+      const key = [width, height, Math.round(range), Math.round(up * 10), large].join(), theme = useTokens.getState().all
+      if (key !== faced || theme !== facedIn) {
+        faced = key
+        facedIn = theme
+        if (face.width !== width || face.height !== height) Object.assign(face, { width, height })
+        const fc = face.getContext('2d', { colorSpace: 'display-p3' })!, pen = penOf(fc, dpr, x, y)
+        fc.setTransform(1, 0, 0, 1, 0, 0)
+        fc.clearRect(0, 0, width, height)
+        fc.setTransform(dpr, 0, 0, dpr, x, y)
+        // its face: a faint line every 30 degrees from the first ring out, the rings, and the scale at the last, a mark every 5 degrees
+        const step = ringStep(range), each = (step / range) * r
+        Object.assign(fc, { lineWidth: pen.dot, strokeStyle: faded(line, 0.1) })
+        fc.beginPath()
+        for (let d = 0; d < 360; d += 30) {
+          fc.moveTo(...turned(d, each))
+          fc.lineTo(...turned(d, end))
+        }
+        fc.stroke()
+        const ring = (away: number, wide: number, strength: number) => {
+          Object.assign(fc, { lineWidth: wide, strokeStyle: faded(line, strength) })
+          fc.beginPath()
+          fc.arc(0, 0, away, 0, 2 * Math.PI)
+          fc.stroke()
+        }
+        for (let away = each; away < end; away += each) if (Math.abs(away - r) > 1) ring(away, pen.dot, away < r ? 0.2 : 0.1)
+        // the last ring's line, in whole pixels of the screen
+        ring(r, rim, 1)
+        Object.assign(fc, { lineWidth: pen.dot, strokeStyle: line })
+        fc.beginPath()
+        for (let d = 0; d < 360; d += 5) {
+          fc.moveTo(...turned(d, r))
+          fc.lineTo(...turned(d, r - (d % 30 ? (d % 10 ? 2 : 3.5) : 6) * k))
+        }
+        fc.stroke()
+        // outside it the four points, and a mark every 30 degrees between them
+        fc.lineWidth = rim
+        fc.beginPath()
+        for (let d = 30; d < 360; d += 30) if (d % 90) {
+          fc.moveTo(...turned(d, r + 6 * k))
+          fc.lineTo(...turned(d, r + 11 * k))
+        }
+        fc.stroke()
+        for (let d = 0; d < 360; d += 90) pen.write('NESW'[d / 90]!, ...turned(d, r + 8.5 * k), { size: 10 * k, weight: 700, color: text })
+        // how many km the rings are, down from the middle, each on its line, which is not seen behind it
+        for (let i = large ? 1 : 2; i * each < r - 6 * k; i++) {
+          const at = i * each, km = String(Number(((i * step) / 1000).toFixed(1)))
+          const wide = km.length * 5 * k + 4
+          fc.clearRect(-wide / 2, at - 4.5 * k, wide, 9 * k)
+          pen.write(km, 0, at, { size: TEXT * k, color: line })
+        }
       }
-      ctx.stroke()
-      const ring = (away: number, wide: number, strength: number) => {
-        Object.assign(ctx, { lineWidth: wide, strokeStyle: faded(line, strength) })
-        ctx.beginPath()
-        ctx.arc(0, 0, away, 0, 2 * Math.PI)
-        ctx.stroke()
-      }
-      for (let away = each; away < end; away += each) if (Math.abs(away - r) > 1) ring(away, dot, away < r ? 0.2 : 0.1)
-      // the last ring's line, in whole pixels of the screen
-      const rim = Math.max(1, Math.round(1.25 * dpr)) * dot
-      ring(r, rim, 1)
-      Object.assign(ctx, { lineWidth: dot, strokeStyle: line })
-      ctx.beginPath()
-      for (let d = 0; d < 360; d += 5) {
-        ctx.moveTo(...turned(d, r))
-        ctx.lineTo(...turned(d, r - (d % 30 ? (d % 10 ? 2 : 3.5) : 6) * k))
-      }
-      ctx.stroke()
-      // outside it the four points, and a mark every 30 degrees between them
-      ctx.lineWidth = rim
-      ctx.beginPath()
-      for (let d = 30; d < 360; d += 30) if (d % 90) {
-        ctx.moveTo(...turned(d, r + 6 * k))
-        ctx.lineTo(...turned(d, r + 11 * k))
-      }
-      ctx.stroke()
-      for (let d = 0; d < 360; d += 90) write('NESW'[d / 90]!, ...turned(d, r + 8.5 * k), { size: 10 * k, weight: 700, color: text })
-      // how many km the rings are, down from the middle, each on its line, which is not seen behind it
-      for (let i = large ? 1 : 2; i * each < r - 6 * k; i++) {
-        const at = i * each, km = String(Number(((i * step) / 1000).toFixed(1)))
-        const wide = km.length * 5 * k + 4
-        ctx.clearRect(-wide / 2, at - 4.5 * k, wide, 9 * k)
-        write(km, 0, at, { size: TEXT * k, color: line })
-      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.drawImage(face, 0, 0)
+      ctx.setTransform(dpr, 0, 0, dpr, x, y)
+      drawn.current = []
       if (!own) return
       // the aircraft, and those that were just turned off for as long as the map has them
       const now = Date.now(), going = leavingTraffic(), colors = radarColors(), reach = (end / r) * range
@@ -205,7 +258,9 @@ export function Radar() {
           ctx.fill(shape)
           ctx.restore()
         }
-      tags(pen, blips(useTraffic.getState().planes, own, up, now, range, reach), r, own.alt, text, large)
+      const shown = blips(useTraffic.getState().planes, own, up, now, range, reach)
+      drawn.current = shown.map((b) => ({ id: b.plane.id, x: x / dpr + b.x * r, y: y / dpr + b.y * r }))
+      tags(pen, shown, r, own.alt, text, large)
       // where the vehicle heads, on the last ring: a dot in the theme's accent, three of that ring's line across (the maintainer's)
       ctx.fillStyle = token('accent.color')
       ctx.beginPath()
@@ -233,11 +288,13 @@ export function Radar() {
   if (!there) return null
   const km = `${Number((range / 1000).toFixed(range < 10_000 ? 1 : 0))} km`
   return (
-    <div ref={box} className={`radar${on ? ' on' : ''}${large ? ' large' : ''}`} data-part="adsb-radar" role="group" aria-label="ADSB radar" style={{ '--fade': `${TRAFFIC_FADE}ms` } as CSSProperties}>
-      <canvas ref={canvas} role="img" aria-label={`Aircraft within ${large ? km : `${RADAR_RANGE / 1000} km`}`} />
+    <div ref={box} className={`radar${on ? ' on' : ''}${large ? ' large' : ''}${top ? ' top' : ''}${drag === undefined ? '' : ' held'}`} data-part="adsb-radar" role="group" aria-label="ADSB radar" style={{ '--fade': `${TRAFFIC_FADE}ms`, '--up': drag ?? (top ? 1 : 0) } as CSSProperties}>
+      <canvas ref={canvas} {...(large && { onPointerMove: look, onPointerLeave: () => setHover(undefined) })} role="img" aria-label={`Aircraft within ${large ? km : `${RADAR_RANGE / 1000} km`}`} />
       {large
         ? (
           <>
+            <span className="name">ADSB</span>
+            {hover && <RadarTip {...hover} vehicle={vehicle} right={hover.x > (box.current?.clientWidth ?? 0) / 2} />}
             <IconButton className="close" icon="x" label="Close the radar" onClick={() => setLarge(false)} />
             <div className="zooms">
               <span className="n s12">{km}</span>
@@ -246,7 +303,24 @@ export function Radar() {
             </div>
           </>
         )
-        : <button type="button" className="open" aria-label="Enlarge the radar" onClick={() => setLarge(true)} />}
+        : <button type="button" className="open" aria-label="Enlarge the radar" onPointerDown={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} onClick={press} />}
+    </div>
+  )
+}
+/** The map's tooltip of an aircraft (AdsbLayer.tsx PlaneTip), beside the pointer on the large radar: on its other side near the right edge. */
+function RadarTip({ id, x, y, vehicle, right }: { id: string; x: number; y: number; vehicle: string | undefined; right: boolean }) {
+  const plane = useTraffic((s) => s.planes.find((p) => p.id === id))
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => { setNow(Date.now()) }, 250)
+    return () => { clearInterval(timer) }
+  }, [])
+  if (!plane) return null
+  const fast = vehicle === undefined ? undefined : fastRef(vehicle).current
+  const facts = factsFrom(plane, readUnits(), now, fast && { lat: fast.lat, lng: fast.lng, altasl: readField('altasl', vehicle) ?? 0 })
+  return (
+    <div className="pill ghost plane-tip" role="tooltip" style={{ top: Math.max(8, y - 30), ...(right ? { right: `calc(100% - ${x - 18}px)` } : { left: x + 18 }) }}>
+      <PlaneFacts facts={facts} />
     </div>
   )
 }

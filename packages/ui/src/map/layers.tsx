@@ -83,7 +83,9 @@ export function MapMarker({ at, children, draggable = false, onDragStart, onDrag
     // At its place to the part of a pixel. MapLibre has a marker on whole pixels but while the map moves, and a map that
     // follows a vehicle is put a part of a pixel on with every frame and has stopped again at once: the markers would step
     // while the ground under them glides
-    marker.current = { el, m: new Marker({ element: el, anchor, subpixelPositioning: true }) }
+    // one at a height is never covered (below), from the first: MapLibre's 0.2 for a covered place, and its fade up from it, made
+    // glass on it look ragged as it came, for a backdrop is not seen through a fading parent (glass.css)
+    marker.current = { el, m: new Marker({ element: el, anchor, subpixelPositioning: true, ...(alt !== undefined && { opacity: '1', opacityWhenCovered: '1' }) }) }
   }
   const { m, el } = marker.current
   const calls = useRef({ onDragStart, onDrag, onDrop })

@@ -4,7 +4,6 @@ import { Icon, type IconName } from '../theme/Icon.tsx'
 import { Tick } from './Checkbox.tsx'
 import { Popover, type Anchor, type Placement } from './Popover.tsx'
 import { cx } from './cx.ts'
-import { useT } from './text.ts'
 
 export interface MenuItem {
   label: string
@@ -39,7 +38,6 @@ export interface MenuProps {
   onHover?: () => void
 }
 export function Menu({ entries, anchor, onClose, label, title, placement, startAtFirst, onChosen = onClose, onHover }: MenuProps) {
-  const t = useT()
   const box = useRef<HTMLDivElement>(null)
   const [sub, setSub] = useState<{ index: number; anchor: Element; byKey: boolean }>()
   const hover = useRef<number>(undefined)
@@ -82,10 +80,10 @@ export function Menu({ entries, anchor, onClose, label, title, placement, startA
   const above = sub && entries[sub.index]
   const submenu = above && isItem(above) ? above.items : undefined
   return (
-    <Popover anchor={anchor} onClose={onClose} role="menu" label={t(label)} title={t(title ?? label)} className="menu" onKeyDown={keys} ref={box} {...(placement ? { placement } : {})}>
+    <Popover anchor={anchor} onClose={onClose} role="menu" label={label} title={title ?? label} className="menu" onKeyDown={keys} ref={box} {...(placement ? { placement } : {})}>
       {entries.map((entry, i) => {
         if (entry === 'divider') return <div key={i} className="ms" role="separator" />
-        if (!isItem(entry)) return <div key={i} className="cap mh" role="presentation">{t(entry.heading)}</div>
+        if (!isItem(entry)) return <div key={i} className="cap mh" role="presentation">{entry.heading}</div>
         const opened = sub?.index === i
         return (
           <button
@@ -112,7 +110,7 @@ export function Menu({ entries, anchor, onClose, label, title, placement, startA
             }}
           >
             {entry.icon && <Icon name={entry.icon} />}
-            <span className="txt">{t(entry.label)}</span>
+            <span className="txt">{entry.label}</span>
             {entry.end !== undefined && <span className="end n s12">{entry.end}</span>}
             {entry.shortcut && <span className="kbd">{entry.shortcut}</span>}
             {entry.checked !== undefined && <Tick on={entry.checked} />}
@@ -146,12 +144,11 @@ export interface MenuButtonProps {
 }
 /** A button that opens a menu. It looks like whatever `className` says ("btn", "ib", "chip"). */
 export function MenuButton({ entries, children, className = 'btn', style, label, placement = 'below', disabled }: MenuButtonProps) {
-  const t = useT()
   const [at, setAt] = useState<{ el: Element; byKey: boolean }>()
   return (
     <>
       <button
-        type="button" className={className} style={style} aria-label={t(label)} data-tip={t(label)} aria-haspopup="menu" aria-expanded={at !== undefined} disabled={disabled}
+        type="button" className={className} style={style} aria-label={label} data-tip={label} aria-haspopup="menu" aria-expanded={at !== undefined} disabled={disabled}
         onClick={(e) => setAt(at ? undefined : { el: e.currentTarget, byKey: e.detail === 0 })}
         onKeyDown={(e) => {
           if (e.key !== 'ArrowDown' || at) return
@@ -159,7 +156,7 @@ export function MenuButton({ entries, children, className = 'btn', style, label,
           setAt({ el: e.currentTarget, byKey: true })
         }}
       >
-        {t(children)}
+        {children}
       </button>
       {at && <Menu entries={typeof entries === 'function' ? entries() : entries} anchor={at.el} label={label} placement={placement} startAtFirst={at.byKey} onClose={() => setAt(undefined)} />}
     </>

@@ -24,7 +24,8 @@
 .map>.over>.fly-top{position:absolute;left:12px;top:12px;right:12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
 .fly-top>*{pointer-events:auto}
 .fly-top>.fly-progress{align-self:stretch;pointer-events:none}
-.fly-view{display:flex;align-items:stretch;gap:8px;max-width:calc(100% - 44px)}
+/* on a map too narrow for the line it goes on under itself, clear of the zoom's bar */
+.fly-view{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;max-width:calc(100% - 44px)}
 /* Every part of the line is as high as the theme has the map's buttons, as round as they are, and of their glass: the views
    and the ticks take all three from them, and what is chosen among the views is as round too. */
 .map>.over .fly-view :is(.seg,.ckl){height:auto;border-radius:var(--r3);background:var(--tk-mapButton-background);box-shadow:var(--line-glass)}
@@ -52,6 +53,10 @@
 .map>.over>.fly-free.over{position:absolute;inset:0;pointer-events:none}
 .map>.over>.fly-free.over.on>*{pointer-events:auto}
 @media (prefers-reduced-motion:reduce){.fly-free>*{transition:none}}
+/* the map's credit goes over to the edge while the zoom's bar is not there, as the radar does (airspace.css) */
+.map:has(>.over>.fly-top) .credit{transition:right var(--normal) var(--ease),bottom var(--normal) var(--ease)}
+.map:has(>.over>.fly-top):not(:has(>.over>.fly-free.over.on)) .credit{right:12px}
+@media (prefers-reduced-motion:reduce){.map:has(>.over>.fly-top) .credit{transition:none}}
 /* the HUD's marks over the view from the vehicle: under the map's controls, and the map has the mouse */
 .fly-hudover{position:absolute;inset:0;z-index:9;pointer-events:none;opacity:0;transition:opacity 0s ease}
 .fly-hudover.on{opacity:1}

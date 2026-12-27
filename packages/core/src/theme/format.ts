@@ -17,8 +17,11 @@ const mode = z.enum(['push', 'overlay'])
 /** `always`: it is there; `hover`: it is hidden until the pointer, the focus or a press asks for it. */
 const reveal = z.enum(['always', 'hover'])
 const rules = <T extends z.ZodRawShape>(shape: T) => z.strictObject({ ...shape, when: z.partialRecord(z.enum(conditions), z.strictObject(shape)).optional() })
-/** How one screen gives way to another: not at all, the new one fading in, or both moving. */
-export const screenTransitions = ['off', 'blink', 'swipe'] as const
+/**
+ * How one screen gives way to another: not at all, the new one fading in, or with a picture of the one that leaves (motion.css):
+ * both moving along the list of screens, a zoom, the two fading over each other, one pushing the other out, or blurring.
+ */
+export const screenTransitions = ['off', 'blink', 'swipe', 'zoom', 'crossfade', 'slide', 'blur'] as const
 export type ScreenTransition = (typeof screenTransitions)[number]
 /**
  * What a theme or the person's setting says of it, as one of the three. `true` and `false` are from before there were three, a

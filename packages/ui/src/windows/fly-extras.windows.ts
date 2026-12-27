@@ -8,10 +8,10 @@ export const windows: AppWindow[] = [
   },
   {
     id: 'checklist', title: 'Preflight Checklist', width: 1100, popOut: { width: 1100, height: 640 }, keywords: 'checks before flight editor preflight',
-    View: lazy(() => import('./checklist/index.tsx')), tool: { group: 'Planner', text: 'The checks of the PreFlight tab' },
+    View: lazy(() => import('./checklist/index.tsx')), tool: { group: 'TitanGCS', text: 'The checks of the PreFlight tab' },
   },
   {
     id: 'warnings', title: 'Warning Manager', width: 960, popOut: { width: 960, height: 520 }, keywords: 'alerts speech custom warning coloring',
-    View: lazy(() => import('./warnings/index.tsx')), tool: { group: 'Planner', text: 'Say something, or color a reading, when it passes a limit' },
+    View: lazy(() => import('./warnings/index.tsx')), tool: { group: 'TitanGCS', text: 'Say something, or color a reading, when it passes a limit' },
   },
 ]

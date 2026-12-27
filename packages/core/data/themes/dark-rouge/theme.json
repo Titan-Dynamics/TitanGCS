@@ -1,0 +1,244 @@
+{
+  "$schema": "../theme.schema.json",
+  "version": 1,
+  "name": "Dark Rouge",
+  "extends": "td",
+  "order": 6,
+  "tokens": {
+    "palette": {
+      "rouge": "#FF2350",
+      "blush": "#FF8FA3",
+      "gold": "#FFC64D",
+      "ember": "#FF7A1F",
+      "wine": "#8E0E2C",
+      "night": "#16050A",
+      "ink": "#2B0008"
+    },
+    "font": {
+      "figures": "'Barlow Semi Condensed', 'Barlow', sans-serif"
+    },
+    "planTool": {
+      "hover": "{palette.rouge / 28%}"
+    },
+    "dashboard": {
+      "radius": "12px",
+      "edge": 0.22,
+      "edgeHover": 0.6,
+      "labelWeight": 600,
+      "numberWeight": 700,
+      "trend": 0.5,
+      "trendTinted": 0.9
+    },
+    "progress": {
+      "flown": "{palette.gold}"
+    },
+    "stats": {
+      "fill": "{palette.rouge}"
+    },
+    "hud": {
+      "target": "{palette.rouge}",
+      "titan": {
+        "trend": "{palette.rouge}"
+      },
+      "recon": {
+        "text": "#FFFFFF",
+        "target": "{palette.rouge}",
+        "casing": "rgba(0,0,0,0.55)",
+        "textCasing": "rgba(0,0,0,0.6)",
+        "caution": "#FFB224",
+        "warning": "{palette.ember}",
+        "skyTop": "#0B0C0D",
+        "skyBottom": "#2A2D30",
+        "groundTop": "#232628",
+        "groundBottom": "#0D0E0F"
+      }
+    },
+    "map": {
+      "imagery": {
+        "saturation": -0.55,
+        "contrast": 0.1,
+        "brightness": 0.8
+      },
+      "ground": "{palette.night}",
+      "halo": "#1A0509",
+      "guided": "{palette.gold}",
+      "compass": "{palette.rouge}",
+      "vehicle": {
+        "numberActive": "{palette.rouge}"
+      },
+      "route": {
+        "line": "{palette.rouge}",
+        "width": 3,
+        "active": "{palette.gold}",
+        "flown": "{palette.gold}",
+        "done": "#C97A89",
+        "casingWidth": 2.5,
+        "casingOpacity": 0.7,
+        "circle": "#FF235055"
+      },
+      "waypoint": {
+        "background": "{palette.rouge}",
+        "text": "#FFFFFF",
+        "border": "{palette.ink}",
+        "active": "{palette.gold}",
+        "done": "#4A1520",
+        "doneText": "#FFFFFF",
+        "picked": "#FFFFFF",
+        "byKind": 0
+      },
+      "corner": {
+        "background": "{palette.rouge}"
+      },
+      "fence": {
+        "inclusion": "{palette.gold}",
+        "inclusionWidth": 1.8,
+        "circle": "{palette.rouge}",
+        "home": "{palette.rouge}"
+      },
+      "polygon": {
+        "line": "{palette.rouge}",
+        "opacity": 1,
+        "casingWidth": 2.5,
+        "fill": 0.1,
+        "drawnFill": 0.14
+      },
+      "area": {
+        "line": "{palette.rouge}",
+        "fill": "{palette.rouge}",
+        "fillOpacity": 0.14,
+        "marked": "{palette.gold}"
+      },
+      "measure": "{palette.gold}",
+      "measureWidth": 3,
+      "poi": "{palette.rouge}",
+      "survey": {
+        "ground": "{palette.rouge}",
+        "line": "{palette.gold}",
+        "lineWidth": 3,
+        "photo": "{palette.blush}",
+        "dot": "{palette.blush}",
+        "casingWidth": 2
+      },
+      "orbit": "{palette.rouge}",
+      "dot3d": "{palette.rouge}",
+      "scene": {
+        "route": "{palette.rouge}",
+        "target": "{palette.gold}",
+        "trail": "#5A1424"
+      }
+    }
+  },
+  "dark": {
+    "surface": {
+      "window": "{palette.night}",
+      "panel": "#230811",
+      "card": "#310C18",
+      "control": "#421220",
+      "strong": "#78243C",
+      "separator": "#3B0F1C",
+      "float": "#2A0A14",
+      "raised": "#3B0F1C",
+      "chart": "#1D0710"
+    },
+    "text": {
+      "primary": "#FFF5F6",
+      "secondary": "#E2BCC3",
+      "tertiary": "#B98F97",
+      "disabled": "#85616A"
+    },
+    "accent": {
+      "color": "{palette.rouge}",
+      "text": "{palette.ink}"
+    },
+    "nav": {
+      "text": "#FBE3E7"
+    },
+    "status": {
+      "warning": "{palette.ember}",
+      "tint": "{palette.rouge}"
+    },
+    "selection": {
+      "background": "{palette.wine}",
+      "text": "#FFFFFF",
+      "secondary": "#F6D3DA",
+      "good": "#70E28D",
+      "accent": "#FFB3C2",
+      "caution": "#FFD426"
+    },
+    "glass": {
+      "dark": "{surface.window / 50%}",
+      "frostDark": "blur(18px) saturate(1.6) brightness(.78)",
+      "deep": "{surface.window / 60%}",
+      "card": "rgba(255,35,80,0.07)",
+      "control": "rgba(255,35,80,0.14)",
+      "strong": "rgba(255,120,150,0.28)"
+    },
+    "outline": {
+      "glass": "inset 0 0 0 1px {palette.rouge / 20%}"
+    },
+    "shadow": {
+      "menu": "0 14px 44px rgba(14,0,4,.7),0 0 26px {palette.rouge / 12%}",
+      "toast": "0 10px 36px rgba(14,0,4,.65),0 0 22px {palette.rouge / 12%}"
+    },
+    "switch": {
+      "knobOn": "{palette.ink}"
+    }
+  },
+  "light": {
+    "surface": {
+      "window": "#F4E2E6",
+      "panel": "#FFFFFF",
+      "card": "#FCEEF1",
+      "control": "#F4DCE2",
+      "strong": "#DCA6B2",
+      "separator": "#EDD0D7",
+      "float": "#FFFFFF",
+      "raised": "#FFFFFF"
+    },
+    "accent": {
+      "color": "#C8102E",
+      "text": "#FFFFFF",
+      "bar": "{palette.rouge}"
+    },
+    "status": {
+      "warning": "#B34700",
+      "tint": "#C8102E"
+    },
+    "selection": {
+      "background": "{palette.wine}",
+      "text": "#FFFFFF",
+      "secondary": "#F6D3DA",
+      "good": "#A8F4BD",
+      "accent": "#FFC2CF",
+      "caution": "#FFE08A"
+    }
+  },
+  "dashboard": {
+    "resetColors": {
+      "default": "{palette.rouge}",
+      "alt": "{palette.rouge}",
+      "groundspeed": "{palette.blush}",
+      "airspeed": "#FFFFFF",
+      "verticalspeed": "{palette.gold}",
+      "yaw": "#8FB8FF",
+      "timeInAir": "#FFE3E8",
+      "DistToHome": "{palette.blush}",
+      "wp_dist": "{palette.gold}",
+      "distTraveled": "#8FB8FF",
+      "mlrs_rssi_down1": "{palette.rouge}",
+      "battery_voltage": "{palette.gold}",
+      "current": "#FF9E80",
+      "watts": "#FF9E80",
+      "battery_usedmah": "#8FB8FF",
+      "battery_whperkm": "{palette.rouge}"
+    }
+  },
+  "panels": {
+    "screens": {
+      "transition": "zoom"
+    }
+  },
+  "hud": {
+    "view": "recon"
+  }
+}

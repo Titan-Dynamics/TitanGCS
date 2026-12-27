@@ -118,7 +118,7 @@ export function HomePill({ bottom }: { bottom: number }) {
     <>
       <button type="button" className="pill abs n s12 plan-home" style={{ right: 60, bottom }} aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? undefined : e.currentTarget)}>
         <Icon name="home" size={14} /><span>Home</span>
-        {home ? <><span className="t2">{home.lat.toFixed(5)}  {home.lng.toFixed(5)}</span><span className="t2">{(home.alt * m).toFixed(0)} {units.alt.name} ASL</span></> : <span className="yl">Not set</span>}
+        {home ? <><span className="t2 at">{home.lat.toFixed(5)}  {home.lng.toFixed(5)}</span><span className="t2">{(home.alt * m).toFixed(0)} {units.alt.name} ASL</span></> : <span className="yl">Not set</span>}
         <Icon name="up" size={14} />
       </button>
       {anchor && <HomeEditor anchor={anchor} onClose={() => setAnchor(undefined)} />}
@@ -191,7 +191,7 @@ export function Estimate({ bottom }: { bottom: number }) {
   const speeds = flightSpeeds(vehicleClass, settings.loiterRadius, (n) => params.get(n)?.value)
   const { meters, seconds, end } = estimateMission(home, rows, speeds)
   return (
-    <div className="pill abs n s12" style={{ left: 12, bottom, height: 30, padding: '0 12px', gap: 10 }} aria-label="Estimate">
+    <div className="pill abs n s12 plan-long" style={{ left: 12, bottom, height: 30, padding: '0 12px', gap: 10 }} aria-label="Estimate">
       <span>{distanceText(meters, units.dist.name === 'ft')}</span>
       <span className="t2" data-tip="By the vehicle's speed and climb rates, without wind">{`${timeText(seconds)} at ${(speeds.speed * units.speed.multiplier).toFixed(0)} ${units.speed.name}${ENDS[end]}`}</span>
       <span className="t2">{rows.length} waypoint{rows.length === 1 ? '' : 's'}</span>

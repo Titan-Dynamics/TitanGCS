@@ -1,56 +1,52 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { convert } from '../../../tools/resx-to-json/resx-to-json.ts'
-import { Dictionary, language, languageOf, languages, onLanguage, setLanguage, t } from '../src/index.ts'
-import { fold, plain } from '../src/text.ts'
+import { write } from '../../../tools/strings/strings.ts'
+import { Dictionary, language, languageOf, onLanguage, setLanguage, t, type Strings } from '../src/index.ts'
 
 afterEach(() => setLanguage('en-US'))
-const generated = join(import.meta.dirname, '../src/generated')
-const read = (code: string) => JSON.parse(readFileSync(join(generated, `${code}.json`), 'utf8')) as { texts: Record<string, string>; keys: Record<string, string> }
+const text = readFileSync(join(import.meta.dirname, '../src/strings.json'), 'utf8'), strings = JSON.parse(text) as Strings
 
-it('finds a text as a screen writes it', () => {
-  const d = new Dictionary({ texts: { 'Full Parameter List': 'Liste', 'Baud:': 'Takt:', Save: 'Sichern' }, keys: { 'Plan.save': 'Plan sichern' } }, { texts: { Save: 'Speichern', Load: 'Laden' }, keys: {} })
-  expect(['Full parameter list', 'Baud', 'Save...', 'Save:', '&Save', 'Load', 'Other'].map((s) => d.get(s))).toEqual(['Liste', 'Takt', 'Sichern...', 'Sichern:', 'Sichern', 'Laden', undefined])
-  expect([d.get('Save', 'Plan.save'), d.get('Save', 'Fly.save')]).toEqual(['Plan sichern', 'Sichern'])
+it('finds a text as a screen writes it, with the space round it, and leaves what it does not know', () => {
+  const d = new Dictionary({ Save: ['Guardar', 'Enregistrer', 'Speichern'], 'Connect to a vehicle, or': ['a', 'b', 'Fahrzeug verbinden oder'], RTL: null }, 2)
+  expect(['Save', ' Save\n', 'Connect to a vehicle, or ', 'RTL', 'save', '', '  '].map((s) => d.get(s))).toEqual(['Speichern', ' Speichern\n', 'Fahrzeug verbinden oder ', 'RTL', 'save', '', '  '])
+  // a text over two lines of the source
+  expect(d.get('Connect to a\n  vehicle, or')).toBe('Fahrzeug verbinden oder')
 })
-it('knows TP’s names of cultures and a system’s', () => {
-  expect(['Fr', 'Pl', 'de-AT', 'zh-CN', 'zh-TW', 'zh-HK', 'uk-UA', 'pt-BR', 'sv-SE', '', 'en-GB'].map(languageOf)).toEqual(['fr', 'pl', 'de-DE', 'zh-Hans', 'zh-TW', 'zh-TW', 'uk', 'pt', 'en-US', 'en-US', 'en-US'])
+it('puts a text’s values where the language has them, a value that is a text too', () => {
+  const d = new Dictionary({
+    '{0} of {1} photos': ['', '', '{0} von {1} Fotos'], '{0} photo': ['', '', '{0} Foto'], 'Write {0} to {1}?': ['', '', '{0} nach {1} schreiben?'], 'the mission': ['', '', 'die Mission'],
+    'Set {0} (1.5 mm)': ['', '', '{0} setzen (1,5 mm)'], '{0} of {1}': ['', '', '{0} von {1}'], 'Then: {0}.{1}': ['', '', 'Dann: {0}.{1}'],
+  }, 2)
+  expect(['3 of 12 photos', '1 photo', 'Write the mission to flight.txt?', 'Set A+B (1.5 mm)', 'Set A (1x5 mm)', 'Then: RTL.'].map((s) => d.get(s))).toEqual(['3 von 12 Fotos', '1 Foto', 'die Mission nach flight.txt schreiben?', 'A+B setzen (1,5 mm)', 'Set A (1x5 mm)', 'Dann: RTL.'])
+  // with hardly a word of its own it is about numbers, or it would be found in any sentence
+  expect([d.get('3 of 7'), d.get('Loss of GPS')]).toEqual(['3 von 7', 'Loss of GPS'])
 })
-it('changes at once, the last choice wins, and English needs no file', async () => {
+it('changes at once, the last choice wins, and English is as it was', async () => {
   let told = 0
   const off = onLanguage(() => told++)
-  await Promise.all([setLanguage('de-DE'), setLanguage('tr')])
-  expect([language(), t('Connect'), told]).toEqual(['tr', read('tr').texts['Connect'], 1])
-  await setLanguage('en-US')
-  expect([t('Connect'), told]).toEqual(['Connect', 2])
+  await Promise.all([setLanguage('de-DE'), setLanguage('fr')])
+  expect([language(), t('Connect'), told]).toEqual(['fr', 'Connecter', 1])
+  await setLanguage('es-ES')
+  expect(t('Connect')).toBe('Conectar')
+  // a system's own name for a language, and one that is none of the four
+  expect([languageOf('de-AT'), languageOf('ko-KR')]).toEqual(['de-DE', 'en-US'])
+  await setLanguage('ja-JP')
+  expect([language(), t('Connect'), told]).toEqual(['en-US', 'Connect', 3])
   off()
 })
-// how many texts of each language there are: fewer means that the converter lost some
-it.each([['ar', 250], ['az-Latn-AZ', 500], ['de-DE', 300], ['es-ES', 95], ['fr', 420], ['id-ID', 240], ['it-IT', 190], ['ja-JP', 490], ['ko-KR', 900], ['pl', 95], ['pt', 520], ['ru-KZ', 620], ['ru-RU', 75], ['tr', 500], ['uk', 880], ['zh-Hans', 550], ['zh-TW', 230]] as const)('%s has at least %i texts', async (code, least) => {
-  const { texts, keys } = read(code)
-  expect(Object.keys(texts).length).toBeGreaterThanOrEqual(least)
-  for (const [en, text] of Object.entries(texts)) {
-    expect((text.match(/\{\d+/g) ?? []).sort(), en).toEqual((en.match(/\{\d+/g) ?? []).sort())
-    expect(text.trim(), en).not.toBe('')
+it('has every text in all three languages, with its values, and in order', () => {
+  const values = (s: string) => (s.match(/\{\d+\}/g) ?? []).sort().join()
+  for (const [english, all] of Object.entries(strings)) {
+    if (!all) continue
+    expect(all.length, english).toBe(3)
+    for (const to of all) expect([to.trim() === '', values(to)], `${english} -> ${to}`).toEqual([false, values(english)])
   }
-  // flight modes keep their names
-  for (const mode of ['Loiter', 'Land', 'RTL', 'Auto', 'Manual', 'Stabilize']) expect(texts[mode]).toBeUndefined()
-  expect(Object.keys(keys).some((k) => k.endsWith('BUT_quickmanual'))).toBe(false)
-  await setLanguage(code)
-  expect(language()).toBe(code)
+  // one line a text, so that two people's changes meet in few places: `corepack pnpm strings --fix`
+  expect(text).toBe(write(strings as Record<string, string[] | null>))
 })
-it('offers every language there is a file of, but the few words of Hungarian and Slovak and what stands behind zh-TW', () => {
-  const files = readdirSync(generated).map((f) => f.replace('.json', ''))
-  expect(files.filter((f) => !languages.some((l) => l.code === f))).toEqual(['hu', 'sk', 'zh-Hant'])
-})
-it('a Turkish computer finds and writes the same', () => {
-  expect([fold('FILE IS'), plain('&Title  I')]).toEqual(['file is', 'Title I'])
-  const d = new Dictionary({ texts: { 'TITLE FILE': 'x' }, keys: {} })
-  expect(d.get('title file')).toBe('x')
-})
-
 it('reads the forms: the most used word, not what belongs to another text, {0} kept', () => {
   const dir = mkdtempSync(join(tmpdir(), 'resx-'))
   const form = (name: string, all: Record<string, string>) => writeFileSync(join(dir, `${name}.resx`), `<root>${Object.entries(all).map(([k, v]) => `<data name="${k}" xml:space="preserve"><value>${v}</value></data>`).join('')}<data name="a.Size" type="System.Drawing.Size, System.Drawing"><value>1, 2</value></data></root>`)

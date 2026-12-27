@@ -2,7 +2,6 @@
 import './BrowserNotice.css'
 import { useState, type ReactNode } from 'react'
 import { Button, Dialog } from '../components/index.ts'
-import { useT } from '../components/text.ts'
 import { can } from '../stores/browser.ts'
 import { Icon } from '../theme/Icon.tsx'
 import { offersDesktop, countDownload, useDesktopDownload } from './DesktopDownload.tsx'
@@ -28,24 +27,23 @@ export function BrowserNotice() {
   }} /> : null
 }
 function Notice({ onClose }: { onClose(): void }) {
-  const t = useT(), download = useDesktopDownload()
+  const download = useDesktopDownload()
   return (
     <Dialog title="Welcome to TitanGCS" width={600} onClose={onClose}>
-      <p className="m0">{t('This is TitanGCS running in your browser. Plug in your vehicle or radio over USB and connect. The browser version has some limitations: no UDP or TCP connections, no SITL and no network video. The desktop app supports all of these.')}</p>
-      {!can.serial && <p className="m0 yl" role="alert">{t('This browser has no Web Serial, so it can’t connect to a vehicle over USB. Open this page in Chrome or Edge.')}</p>}
+      <p className="m0">This is TitanGCS running in your browser. Plug in your vehicle or radio over USB and connect. The browser version has some limitations: no UDP or TCP connections, no SITL and no network video. The desktop app supports all of these.</p>
+      {!can.serial && <p className="m0 yl" role="alert">This browser has no Web Serial, so it can’t connect to a vehicle over USB. Open this page in Chrome or Edge.</p>}
       <div className="bnote">
         <Way title="Browser" points={here}><Button size="large" onClick={onClose}>Continue in Browser</Button></Way>
-        <Way title="Desktop app" points={desktopAdds}><a className="btn pri lg" href={download.href} target="_blank" rel="noopener noreferrer" onClick={() => countDownload('welcome', download.system)}>{t(download.label)}</a></Way>
+        <Way title="Desktop app" points={desktopAdds}><a className="btn pri lg" href={download.href} target="_blank" rel="noopener noreferrer" onClick={() => countDownload('welcome', download.system)}>{download.label}</a></Way>
       </div>
     </Dialog>
   )
 }
 function Way({ title, points, children }: { title: string; points: readonly string[]; children: ReactNode }) {
-  const t = useT()
   return (
-    <section aria-label={t(title)}>
-      <h3>{t(title)}</h3>
-      <ul>{points.map((p) => <li key={p}><Icon name="check" size={16} />{t(p)}</li>)}</ul>
+    <section aria-label={title}>
+      <h3>{title}</h3>
+      <ul>{points.map((p) => <li key={p}><Icon name="check" size={16} />{p}</li>)}</ul>
       {children}
     </section>
   )

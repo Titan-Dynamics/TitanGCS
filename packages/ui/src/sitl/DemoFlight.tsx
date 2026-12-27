@@ -7,7 +7,6 @@ import { track } from '../analytics/track.ts'
 import { ConfirmDialog } from '../components/index.ts'
 import { ask, showError } from '../components/dialogs.tsx'
 import { showLayer } from '../components/layer.ts'
-import { useT } from '../components/text.ts'
 import { navigate } from '../shell/navigation.ts'
 import { link, services } from '../stores/clients.ts'
 import { readField, useField, useSelectedVehicle, useVehicles } from '../stores/vehicles.ts'
@@ -87,7 +86,7 @@ export function ArmHint() {
   return vehicle !== undefined && selected?.key === vehicle ? <Hint key={vehicle} vehicle={vehicle} /> : null
 }
 function Hint({ vehicle }: { vehicle: string }) {
-  const t = useT(), el = useRef<HTMLDivElement>(null)
+  const el = useRef<HTMLDivElement>(null)
   const auto = useField('mode', '', vehicle).toLowerCase() === 'auto', armed = useField('armed', false, vehicle), ready = useField('prearmstatus', false, vehicle)
   useLayoutEffect(() => {
     if (armed) return useDemo.setState({ vehicle: undefined })
@@ -108,5 +107,5 @@ function Hint({ vehicle }: { vehicle: string }) {
   }, [armed])
   if (armed) return null
   // in another mode it would not take off
-  return <div className="coach" role="status" hidden={!auto} popover="manual" ref={el}>{t(ready ? 'Click here to arm and takeoff' : 'Waiting for GPS and the pre-arm checks')}</div>
+  return <div className="coach" role="status" hidden={!auto} popover="manual" ref={el}>{ready ? 'Click here to arm and takeoff' : 'Waiting for GPS and the pre-arm checks'}</div>
 }

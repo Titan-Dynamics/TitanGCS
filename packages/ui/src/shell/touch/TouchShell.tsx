@@ -2,7 +2,6 @@ import './touch-shell.css'
 import { Suspense, useEffect, useRef, type ReactNode } from 'react'
 import { ConnectionPanel } from '../../connection/ConnectionPanel.tsx'
 import { cx, Icon, IconButton, ProgressBar, Slide, type IconName } from '../../components/index.ts'
-import { useT } from '../../components/text.ts'
 import { useParamDownload } from '../../stores/after-connect.ts'
 import { useForm } from '../../stores/form.ts'
 import { writeSetting } from '../../stores/settings.ts'
@@ -54,11 +53,11 @@ export function TouchShell({ children }: { children: ReactNode }) {
 
 /** ArduPilot sends its telemetry at a quarter of the rate meanwhile (GCS_Common.cpp get_reschedule_interval_ms), so the HUD moves in steps. */
 function Downloading() {
-  const t = useT(), now = useParamDownload((s) => s.now)
+  const now = useParamDownload((s) => s.now)
   if (!now) return null
   return (
     <div className="tload" role="status">
-      <span className="el">{t('Getting parameters')}{now.percent >= 0 && ` ${Math.round(now.percent)}%`}</span>
+      <span className="el">Getting parameters{now.percent >= 0 && ` ${Math.round(now.percent)}%`}</span>
       <ProgressBar label="Getting parameters" value={now.percent} />
       <span className="t2 el">Telemetry is slower until done</span>
     </div>
@@ -79,13 +78,12 @@ function Locked() {
 
 /** Five on a phone, and MORE has the rest; all of them on a tablet. */
 function Foot() {
-  const t = useT()
   const phone = useForm((s) => s.form === 'phone')
   const now = useNavigation((s) => s.screen), page = useTouchState((s) => s.page)
   const light = useLook((s) => s.light), other = light ? 'dark' : 'light'
   const more = page === 'more' || (phone && page === undefined && (now === 'help' || now === 'sitl' || now === 'settings'))
   const item = (label: string, icon: IconName, on: boolean, go: () => void, name?: string) => (
-    <button key={label} type="button" className={cx('tnav', on && 'on')} data-part="nav-item" aria-label={name} aria-current={on ? 'page' : undefined} onClick={go}><Icon name={icon} size={22} /><span>{t(label)}</span></button>
+    <button key={label} type="button" className={cx('tnav', on && 'on')} data-part="nav-item" aria-label={name} aria-current={on ? 'page' : undefined} onClick={go}><Icon name={icon} size={22} /><span>{label}</span></button>
   )
   const screen = (s: Screen, icon: IconName = s as IconName) => item(s.toUpperCase(), icon, page === undefined && now === s && !more, () => {
     navigate(s)

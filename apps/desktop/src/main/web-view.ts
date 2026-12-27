@@ -24,12 +24,13 @@ const answers = (url: URL): Promise<boolean> => new Promise((done) => {
   s.once('connect', () => end(true)).once('error', () => end(false))
 })
 
-interface Shown { view: WebContentsView; loaded: boolean; shown: boolean; choosing?: ((id: string | null) => void) | undefined }
+interface Shown { view: WebContentsView; loaded: boolean; /** the load under way, by its number: one that another took over from has no say */ loading?: number | undefined; shown: boolean; choosing?: ((id: string | null) => void) | undefined }
 /** One window's websites. Each has a session of its own, no preload, and leaves its own site only for the person's browser. */
 export class WebViews {
   readonly #win: BrowserWindow
   readonly #emit: Emit
   readonly #views = new Map<WebTool, Shown>()
+  #loads = 0
 
   constructor(win: BrowserWindow, emit: Emit) {
     this.#win = win
@@ -44,7 +45,8 @@ export class WebViews {
       v.view.setBounds({ x: Math.round(bounds.x * zoom), y: Math.round(bounds.y * zoom), width: Math.round(bounds.width * zoom), height: Math.round(bounds.height * zoom) })
       v.shown = true
       v.view.setVisible(v.loaded && !v.choosing)
-      if (!v.loaded) await this.#load(tool)
+      // asked for again as its place on the page changes: the site that is on its way is not begun anew
+      if (!v.loaded && v.loading === undefined) await this.#load(tool)
     },
     'webview.hide': ({ tool }) => {
       const v = this.#views.get(tool)
@@ -88,10 +90,14 @@ export class WebViews {
     return v
   }
   async #load(tool: WebTool): Promise<void> {
-    const v = this.#views.get(tool)!
+    const v = this.#views.get(tool)!, mine = (v.loading = ++this.#loads)
     const url = new URL(urlOf(tool))
     this.#emit('webview', { tool, state: 'loading' })
-    const failed = (error: string) => this.#emit('webview', { tool, state: 'failed', error })
+    const failed = (error: string) => {
+      if (v.loading !== mine) return
+      v.loading = undefined
+      this.#emit('webview', { tool, state: 'failed', error })
+    }
     if (url.protocol === 'http:' && !(await answers(url))) return failed(`No answer from ${url.hostname}.`)
     try {
       await v.view.webContents.loadURL(url.href)
@@ -99,6 +105,8 @@ export class WebViews {
       // the site itself went on to another of its pages
       if ((e as { code?: string }).code !== 'ERR_ABORTED') return failed(`No answer from ${url.hostname}.`)
     }
+    if (v.loading !== mine) return
+    v.loading = undefined
     v.loaded = true
     v.view.setVisible(v.shown && !v.choosing)
     this.#emit('webview', { tool, state: 'loaded' })

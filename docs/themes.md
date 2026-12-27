@@ -4,14 +4,16 @@ A theme says how the interface looks: colors, sizes, corners, times, how the sid
 and which HUD shows. It doesn't move what is on a screen or take anything away. Every theme has a dark and a light side; which one shows
 is the person's (`ui_theme`: dark, light or system).
 
-Six come with the app, in `packages/core/data/themes`: **Titan Dynamics** (`td`, the standard one), **Snipes** (`snipes`), **Recon**
+Seven come with the app, in `packages/core/data/themes`: **Titan Dynamics** (`td`, the standard one), **Snipes** (`snipes`), **Recon**
 (`recon`, `spec/docs/12-recon-theme.md`), **Burnt Kermit** (`burnt-kermit`), which is Mission Planner's own: the colors of its
-`BurntKermit.mpsystheme`, its lime buttons (`MyButton.cs`), the Legacy HUD and a tile as a number under its name; and two that are Titan
+`BurntKermit.mpsystheme`, its lime buttons (`MyButton.cs`), the Legacy HUD and a tile as a number under its name; and three that are Titan
 Dynamics in other colors, with its HUD and its panels: **Glacier**
 (`glacier`), an electric aqua on deep teal with lime for what is being flown, and **Neon Dusk** (`neon-dusk`), magenta, cyan and violet
-with a sky at dusk in the HUD. Both have glows on their dark side (`theme.css`), condensed figures and their own colors for the dashboard's
-Reset. In both, what warns keeps its red, far from the accent round
-the wheel of hues, which a test holds them to. All extend `base`, which has a value for every token and isn't in the list. The app knows no
+with a sky at dusk in the HUD, and **Dark Rouge** (`dark-rouge`), a bright red on burgundy with gold for what is being flown, whose HUD is Recon's, in its grays, and
+whose map pictures are dimmed and greyed as Recon's. All three have
+glows on their dark side (`theme.css`), condensed figures and their own colors for the dashboard's Reset. In Glacier and Neon Dusk, what
+warns keeps its red, far from the accent round the wheel of hues; in Dark Rouge, whose accent is the red, what warns is orange, farther from
+it than Titan Dynamics' red is from its orange. A test holds them to it. All extend `base`, which has a value for every token and isn't in the list. The app knows no
 theme by its name.
 
 ## Adding one
@@ -57,7 +59,7 @@ at once, and the app follows its files as they are saved. One with a mistake in 
 | `order` | its place in the Theme list, the least first. Without it, after those that have one, by its name. The standard theme is always first, and a person's own themes come after the app's |
 | `tokens` | for both sides |
 | `dark`, `light` | for one side, over `tokens`. A theme has both, in itself or from a theme it extends other than `base` |
-| `panels` | `nav`: `mode` and `reveal`; `connection`: `mode`; each with `when`. `screens`: `transition`, how one screen gives way to another while Page transitions is at Theme setting: `off`, `blink`, where the new one fades in, or `swipe`, with both moving. `true` and `false`, from before there were three, read as `swipe` and `blink` |
+| `panels` | `nav`: `mode` and `reveal`; `connection`: `mode`; each with `when`. `screens`: `transition`, how one screen gives way to another while Page transitions is at Theme setting: `off`; `blink`, where the new one fades in; or with a picture of the one that leaves (`motion.css`): `swipe`, both moving along the list, `zoom`, `crossfade`, `slide` or `blur`. `true` and `false`, from before there were three, read as `swipe` and `blink` |
 | `tile` | `align`: `start`, `center`; `unit`: beside the `number` or the `label`; `range`: a tile's `bar`, or `none`; `numbers`: `alike` in all tiles, or each as large as it `fit`s; `level`: past a level the whole `tile` has its color, or the `number` alone; `columns`: the most in a row, 0 for as many as fit best; `trend`: the last minute's line `behind` the number, or a small one `beside` it. Which tiles there are is the person's, the same in every theme |
 | `dashboard` | `resetColors`: the colors the dashboard's Reset gives its tiles, by the tile's value (`wp_dist`), `default` for the rest: a color, a color's token, or `""` for the text's. Without it, the ones the dashboard starts with. No theme changes the color of a tile that is there |
 | `hud` | `view`: `titan`, `snipes`, `recon`, `legacy` |

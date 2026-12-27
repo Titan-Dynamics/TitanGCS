@@ -46,11 +46,11 @@ interface Entry extends Found {
 }
 /** How many of a group show. */
 const MOST: Record<Entry['group'], number> = { 'Do': 5, 'Parameters': 6, 'Go to': 6, 'Tools': 4, 'Help': 3 }
-const screenNames = { fly: 'Flight data', plan: 'Mission, fence and rally points', setup: 'Install, set up and tune the vehicle', sitl: 'Simulation', help: 'Guides and logs', settings: 'The planner’s own settings' }
+const screenNames = { fly: 'Flight data', plan: 'Mission, fence and rally points', setup: 'Install, set up and tune the vehicle', sitl: 'Simulation', help: 'Guides and logs', settings: 'TitanGCS settings' }
 /** what else finds a screen */
 const screenWords: Partial<Record<keyof typeof screenNames, string>> = {
   fly: 'data', sitl: 'simulation simulator', setup: 'config tuning parameters',
-  settings: 'TitanGCS planner preferences units theme language layout profile telemetry rates speech voice severity GCS ID password log folder keyboard shortcuts updates',
+  settings: 'TitanGCS preferences units theme language layout profile telemetry rates speech voice severity GCS ID password log folder keyboard shortcuts updates',
 }
 
 function pageEntry(p: Page, usable: boolean): Entry {
@@ -77,7 +77,7 @@ function useEntries(vehicle: VehicleInfo | undefined, modes: readonly { name: st
     for (const p of setupPages) if (isShown(p, context)) list.push(pageEntry(p, isUsable(p, context)))
     for (const s of plannerSettings) list.push({ id: `setting/${s.name}`, group: 'Go to', kind: 'Setting', icon: 'gear', title: s.name, detail: 'SETTINGS', words: s.words, run: () => navigate('settings') })
     for (const w of appWindows) list.push({ id: `window/${w.id}`, group: 'Tools', kind: w.tool?.group ?? 'Window', icon: 'tools', title: w.title, detail: w.tool?.text ?? '', words: w.keywords, off: w.needsVehicle && !context.connected ? 'Needs a connected vehicle' : undefined, run: () => (w.run ? void w.run() : showWindow(w.id)) })
-    if (tools) list.push({ id: 'tools', group: 'Tools', kind: 'Window', icon: 'tools', title: 'Tools', detail: 'Every tool of the planner', run: tools })
+    if (tools) list.push({ id: 'tools', group: 'Tools', kind: 'Window', icon: 'tools', title: 'Tools', detail: 'Every TitanGCS tool', run: tools })
     for (const l of helpLinks) list.push({ id: `help/${l.name}`, group: 'Help', kind: 'Opens in the browser', icon: 'ext', title: l.name, detail: l.about, words: l.words, run: () => openPage(l.url) })
     for (const s of shortcutList) list.push({ id: `key/${s.where}/${s.keys}`, group: 'Help', kind: 'Keyboard shortcut', icon: 'help', title: s.text, detail: `${keysText(s.keys)}, ${s.where}`, words: 'keyboard shortcut key', run: () => navigate('help') })
     return list

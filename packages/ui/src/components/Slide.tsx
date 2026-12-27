@@ -2,7 +2,6 @@ import './Slide.css'
 import { useRef, useState, type PointerEvent } from 'react'
 import { Icon } from '../theme/Icon.tsx'
 import { cx } from './cx.ts'
-import { useT } from './text.ts'
 
 /** Let go at this much of its way or more, it is sent. */
 export const SENT_AT = 0.9
@@ -24,7 +23,6 @@ export interface SlideProps {
  * back, and a canceled pointer sends nothing. Enter or Space on the knob does the same. spec/docs/13-mobile.md
  */
 export function Slide({ children, onSent, danger, disabled }: SlideProps) {
-  const t = useT()
   const [at, setAt] = useState<number>()
   const start = useRef<{ id: number; x: number; way: number }>(undefined)
   const send = () => {
@@ -35,8 +33,8 @@ export function Slide({ children, onSent, danger, disabled }: SlideProps) {
   const moved = (e: PointerEvent) => { const s = start.current!; return Math.max(0, Math.min(s.way, e.clientX - s.x)) }
   return (
     <div className={cx('slide', danger && 'danger', disabled && 'off')} data-part="slide">
-      <span className="words">{t(children)}</span>
-      <button type="button" className={cx('knob', at === undefined && 'rests')} aria-label={t(children)} disabled={disabled} style={at === undefined ? undefined : { transform: `translateX(${at}px)` }}
+      <span className="words">{children}</span>
+      <button type="button" className={cx('knob', at === undefined && 'rests')} aria-label={children} disabled={disabled} style={at === undefined ? undefined : { transform: `translateX(${at}px)` }}
         onPointerDown={(e) => {
           if (disabled || start.current || e.button !== 0) return
           const track = e.currentTarget.parentElement!

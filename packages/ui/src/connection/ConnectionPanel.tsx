@@ -171,8 +171,9 @@ function VehicleCard({ vehicle, active, onSwitch }: { vehicle: VehicleInfo; acti
           <Tag tone={armed ? 'armed' : undefined} style={{ flex: '0 1 66px', minWidth: 56 }}>{armed ? 'Armed' : 'Disarmed'}</Tag>
           <span className="bb el" style={{ flexShrink: 0.2 }}>{mode}</span>
           <span className="grow" />
-          <span className="s12 t2">Battery</span><span className="n s14">{battery}%</span>
-          <span className="s12 t2" style={{ marginLeft: 6 }}>Link</span><span className={`n s14 ${qualityTone(quality)}`}>{quality}%</span>
+          {/* by their pictures, which take less room than their names */}
+          <span className="fx g4" data-tip="Battery"><Icon name="batt" size={14} label="Battery" className="t2" /><span className="n s14">{battery}%</span></span>
+          <span className="fx g4" data-tip="Link" style={{ marginLeft: 4 }}><Icon name="link" size={14} label="Link" className="t2" /><span className={`n s14 ${qualityTone(quality)}`}>{quality}%</span></span>
         </div>
       )}
       <span className="s12 t2 el">{[vehicle.versionString, vehicle.frameString, on && `on ${on}`].filter(Boolean).join(', ')}</span>

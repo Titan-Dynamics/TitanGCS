@@ -151,7 +151,7 @@ Motion says where something came from and where it went. Times and curves are in
 | Connection panel | pushes the page over as it slides in, and the page follows it out; under 1200 px it goes over the page | 320 ms in, 260 ms out |
 | The pane under FLY's map | pushes the map up as it comes from the strip, and the map follows it down | 320 ms in, 260 ms out |
 | Screens (the rail) | the new one fades in where it is: so much of the window is not to move | 170 ms |
-| Screens, with Page transitions at Swipe (under Theme in Appearance; `Interface_PageTransitions`: Theme setting, which is none, or Off, Blink or Swipe, which stay whichever theme is chosen. `panels.screens.transition` has Recon, Snipes and Burnt Kermit at off, Titan and the base at blink, where the new screen only fades in, and Glacier and Neon Dusk at swipe. By the maintainer, 2026-12-27) | the one that leaves falls back a little and fades, as a picture of itself; the new one rises into its place from the end of the list it stands at, an eighth of its height (`motion.ts` turn). Not under a finger, nor where the browser keeps no picture | 400 ms in, 220 ms out |
+| Screens, with Page transitions at Swipe (under Theme in Appearance; `Interface_PageTransitions`: Theme setting, which is none, or Off, Blink, Swipe, Zoom, Crossfade, Slide or Blur, which stay whichever theme is chosen. `panels.screens.transition` has Recon, Snipes and Burnt Kermit at off, Titan and the base at blink, where the new screen only fades in, Glacier at slide, Neon Dusk at swipe and Dark Rouge at zoom. By the maintainer, 2026-12-27) | the one that leaves falls back a little and fades, as a picture of itself; the new one rises into its place from the end of the list it stands at, an eighth of its height (`motion.ts` turn). Not under a finger, nor where the browser keeps no picture | 400 ms in, 220 ms out |
 | SETUP and CONFIG pages, FLY tabs | the new one fades in from the side it stands at in the list or strip, 14 px | 170 ms |
 | What is chosen (rail, page list, tabs, segmented) | the mark slides to the next one | 220 ms |
 | What changes its place (toasts, cards, tabs, Dashboard tiles) | slides there | 220 ms |
@@ -188,5 +188,5 @@ Vehicle icons on the 2D maps are TP's own pictures at TP's size (`planetracker.p
 
 ## Language
 
-- Use TP's words for features. Strings come from TP's `.resx` files, converted by `tools/resx-to-json` into `packages/i18n`, so the existing translations carry over (see `08`).
+- Use TP's words for features. The translations are ours, in Spanish, French and German (`docs/parity/i18n.md`).
 - New strings are written plainly: say what a control does, in sentence case, no jargon the user did not already know from TP.

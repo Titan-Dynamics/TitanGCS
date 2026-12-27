@@ -2,7 +2,7 @@
 // One drawn anew is drawn for 16 px, where 1.5 units are a pixel: its lines on pixels' centres ((n + 0.5) * 1.5) and a
 // pixel or two clear inside each shape, or it blurs into a blot (net, radio, setup, tools, sun).
 export const shapes = {
-  batt: '<rect x="3" y="8" width="16" height="9" rx="2"/><path d="M21 11v3"/>',
+  batt: '<rect x="7.5" y="5" width="9" height="16" rx="2"/><path d="M10.5 2.5h3"/>',
   // the Bluetooth mark
   bt: '<path d="M5.25 8.25l12 7.5-6 6V2.25l6 6-12 7.5"/>',
   bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',

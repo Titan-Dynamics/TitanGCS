@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Card, Checkbox, cx, Icon, LinkButton, showError } from '../components/index.ts'
+import { Button, Card, Checkbox, cx, EmptyState, Icon, LinkButton, showError } from '../components/index.ts'
 import { inBrowser } from '../stores/browser.ts'
 import { desktop, useSetting } from '../stores/index.ts'
 import { useSelectedVehicle } from '../stores/vehicles.ts'
@@ -7,7 +7,7 @@ import { countDownload, DesktopDownload, offersDesktop, releasePage, systemOf } 
 import { showWindow } from '../windows/WindowHost.tsx'
 import { SiteView } from '../setup/pages/webtools/WebTool.tsx'
 import { ShortcutGrid } from '../shell/ShortcutGrid.tsx'
-import { helpLinks, problemUrl } from './links.ts'
+import { helpLinks, problemUrl, type HelpLink } from './links.ts'
 import { openPage, useAppInfo } from './UpdatesCard.tsx'
 import './help.css'
 
@@ -22,8 +22,8 @@ export default function Help() {
   const info = useAppInfo()
   const vehicle = useSelectedVehicle()
   const [debug, setDebug] = useSetting('debug_log', false)
-  // the guide beside the list: the first until another is chosen
-  const [guide, setGuide] = useState(helpLinks[0]!)
+  // the guide beside the list: none until one is chosen, so nothing is loaded that nobody asked for
+  const [guide, setGuide] = useState<HelpLink>()
   const details = [`TitanGCS ${info?.version ?? ''}`, `${systems[info?.platform ?? ''] ?? info?.platform ?? ''}, ${info?.runtime ?? ''}`, ...(vehicle ? [`Vehicle: ${vehicle.firmware}`] : [])].join('\n')
   return (
     <div className="body">
@@ -55,7 +55,7 @@ export default function Help() {
           <Card title="Keyboard Shortcuts"><ShortcutGrid columns={1} /></Card>
         </div>
       </div>
-      {!inBrowser && <div className="pn grow col help-view"><SiteView key={guide.tool} tool={guide.tool} title={guide.name} /></div>}
+      {!inBrowser && <div className="pn grow col help-view">{guide ? <SiteView key={guide.tool} tool={guide.tool} title={guide.name} /> : <EmptyState icon="help" title="Choose a guide" />}</div>}
     </div>
   )
 }

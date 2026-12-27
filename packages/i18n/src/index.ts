@@ -1,69 +1,74 @@
 /**
- * TP's translations, looked up by its English text: what a screen says in English is also its key, so a text TP has is translated
- * wherever it stands, and one it does not have stays English. TP L10N.cs and the .resx files beside its forms.
+ * The app's texts in the languages it offers. What a screen says in English is its key in strings.json, so a text that is there is
+ * translated wherever it stands, and one that is not stays English. `node tools/strings/strings.ts` says which are missing.
  */
-import { fold, plain } from './text.ts'
 
-interface Texts { texts: Record<string, string>; keys: Record<string, string> }
-const json = { with: { type: 'json' } } as const
-const files: Record<string, () => Promise<{ default: Texts }>> = {
-  'zh-Hans': () => import('./generated/zh-Hans.json', json), 'zh-Hant': () => import('./generated/zh-Hant.json', json), 'zh-TW': () => import('./generated/zh-TW.json', json),
-  'ru-RU': () => import('./generated/ru-RU.json', json), 'ru-KZ': () => import('./generated/ru-KZ.json', json), fr: () => import('./generated/fr.json', json),
-  pl: () => import('./generated/pl.json', json), 'it-IT': () => import('./generated/it-IT.json', json), 'es-ES': () => import('./generated/es-ES.json', json),
-  'de-DE': () => import('./generated/de-DE.json', json), 'ja-JP': () => import('./generated/ja-JP.json', json), 'id-ID': () => import('./generated/id-ID.json', json),
-  'ko-KR': () => import('./generated/ko-KR.json', json), ar: () => import('./generated/ar.json', json), pt: () => import('./generated/pt.json', json),
-  tr: () => import('./generated/tr.json', json), uk: () => import('./generated/uk.json', json), 'az-Latn-AZ': () => import('./generated/az-Latn-AZ.json', json),
-}
-/** Those of TP's list (ConfigPlanner.cs), under their own names, and Azerbaijani, which it has the texts of but does not offer. */
+/** An English text with its Spanish, French and German, or null where it is the same in all of them. `{0}` is where a value goes. */
+export type Strings = Readonly<Record<string, readonly string[] | null>>
 export const languages: readonly { code: string; name: string }[] = [
-  ['en-US', 'English'], ['zh-Hans', '中文（简体）'], ['zh-TW', '中文（台灣）'], ['ru-RU', 'Русский'], ['fr', 'Français'], ['pl', 'Polski'], ['it-IT', 'Italiano'], ['es-ES', 'Español'],
-  ['de-DE', 'Deutsch'], ['ja-JP', '日本語'], ['id-ID', 'Indonesia'], ['ko-KR', '한국어'], ['ar', 'العربية'], ['pt', 'Português'], ['tr', 'Türkçe'], ['ru-KZ', 'Русский (Казахстан)'],
-  ['uk', 'Українська'], ['az-Latn-AZ', 'Azərbaycan'],
-].map(([code, name]) => ({ code: code!, name: name! }))
-/** Where a text is looked for when the language itself does not have it. */
-const behind: Record<string, string> = { 'zh-TW': 'zh-Hant', 'ru-RU': 'ru-KZ', 'ru-KZ': 'ru-RU' }
-
-/** The one of `languages` that a culture name means: TP's setting has "Fr" and "Pl", a system has "de-AT" and "zh-CN". */
+  { code: 'en-US', name: 'English' }, { code: 'es-ES', name: 'Español' }, { code: 'fr', name: 'Français' }, { code: 'de-DE', name: 'Deutsch' },
+]
+/** The one of `languages` that a culture name means: a system has "de-AT", Titan Planner's setting "Fr". English for any other. */
 export function languageOf(tag: string): string {
-  const t = fold(tag)
-  const exact = languages.find((l) => fold(l.code) === t)
-  if (exact) return exact.code
-  if (/^zh\b/.test(t)) return /-(tw|hk|mo|hant)\b/.test(t) ? 'zh-TW' : 'zh-Hans'
-  return languages.find((l) => fold(l.code).split('-')[0] === t.split('-')[0])?.code ?? 'en-US'
+  const main = (s: string) => s.toLowerCase().split('-')[0]
+  return languages.find((l) => main(l.code) === main(tag))?.code ?? 'en-US'
 }
 
+const spaces = (s: string): string => s.replace(/\s+/g, ' ').trim()
+const VALUE = /\{(\d+)\}/
+/** how few letters of its own a text may have for a value in it to be anything: fewer, as in "{0} of {1}", and only numbers will do */
+const FEW = 4
+interface Pattern { test: RegExp; order: readonly number[]; to: string }
+
+/** One language's texts. */
 export class Dictionary {
   readonly #texts = new Map<string, string>()
-  readonly #keys = new Map<string, string>()
-  /** The first has the word. */
-  constructor(...all: Texts[]) {
-    for (const { texts, keys } of all) {
-      for (const [k, v] of Object.entries(texts)) {
-        if (!this.#texts.has(k)) this.#texts.set(k, v)
+  /** those with values in them, by the first word they begin with, or '' */
+  readonly #patterns = new Map<string, Pattern[]>()
+  /** what was asked for: the same texts are drawn again and again */
+  readonly #asked = new Map<string, string>()
+
+  /** `which`: the language's place among a text's translations. */
+  constructor(strings: Strings, which: number) {
+    for (const [english, all] of Object.entries(strings)) {
+      const to = all?.[which]
+      if (!to) continue
+      if (!VALUE.test(english)) {
+        this.#texts.set(english, to)
+        continue
       }
-      for (const [k, v] of Object.entries(keys)) if (!this.#keys.has(k)) this.#keys.set(k, v)
+      const parts = english.split(/\{(\d+)\}/), own = parts.filter((_, i) => i % 2 === 0).join('')
+      const value = (own.match(/\p{L}/gu)?.length ?? 0) < FEW ? '([-+\\d][\\d.,:%°\\s]*)' : '(.*?)'
+      const test = new RegExp(`^${parts.map((p, i) => (i % 2 ? value : p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('')}$`, 's')
+      const first = /^(\S+) /.exec(parts[0]!)?.[1] ?? ''
+      this.#patterns.set(first, [...(this.#patterns.get(first) ?? []), { test, order: parts.filter((_, i) => i % 2 === 1).map(Number), to }])
     }
-    // "Full parameter list" for "Full Parameter List", after every exact one
-    for (const [k, v] of [...this.#texts]) {
-      const f = `\0${fold(k)}`
-      if (!this.#texts.has(f)) this.#texts.set(f, v)
-    }
+    // the one with the most words of its own first
+    for (const list of this.#patterns.values()) list.sort((a, b) => b.test.source.length - a.test.source.length)
   }
-  /** `key`: TP's "Form.Control", where its translation there is another one. */
-  get(english: string, key?: string): string | undefined {
-    const own = key === undefined ? undefined : this.#keys.get(key)
-    if (own !== undefined) return own
-    const find = (s: string) => this.#texts.get(s) ?? this.#texts.get(`\0${fold(s)}`)
-    const text = plain(english)
-    const whole = find(text)
-    if (whole !== undefined) return whole
-    const [, body, end] = /^(.*?)\s*(:|\.{3}|…)$/s.exec(text) ?? [undefined, text, '']
-    const without = find(body!) ?? (end ? undefined : find(`${body}:`)?.replace(/\s*[:：]$/, ''))
-    return without === undefined ? undefined : without + end
+  /** A text as it is in this language, with the space round it; itself where it is not known. */
+  get(text: string): string {
+    const had = this.#asked.get(text)
+    if (had !== undefined) return had
+    const key = spaces(text), to = key && (this.#texts.get(key) ?? this.#filled(key))
+    const said = to ? `${/^\s*/.exec(text)![0]}${to}${/\s*$/.exec(text)![0]}` : text
+    if (this.#asked.size > 5000) this.#asked.clear()
+    this.#asked.set(text, said)
+    return said
+  }
+  #filled(key: string): string | undefined {
+    for (const first of [/^(\S+) /.exec(key)?.[1], '']) {
+      for (const { test, order, to } of (first !== undefined && this.#patterns.get(first)) || []) {
+        const found = test.exec(key)
+        // a value can be a text too
+        if (found) return to.replace(/\{(\d+)\}/g, (_, n) => { const v = found[order.indexOf(Number(n)) + 1] ?? ''; return this.#texts.get(v) ?? v })
+      }
+    }
+    return undefined
   }
 }
 
-let now = 'en-US'
+let now = 'en-US', asked = 0
 let dictionary: Dictionary | undefined
 const listeners = new Set<() => void>()
 export const language = (): string => now
@@ -71,16 +76,14 @@ export const onLanguage = (cb: () => void): (() => void) => {
   listeners.add(cb)
   return () => listeners.delete(cb)
 }
-let asked = 0
 /** Loads a language and tells everyone. The last one asked for wins, whichever is read first. */
 export async function setLanguage(tag: string): Promise<void> {
-  const code = languageOf(tag)
-  const mine = ++asked
-  const read = await Promise.all([code, behind[code]].map(async (c) => (c === undefined ? undefined : (await files[c]?.())?.default)))
+  const code = languageOf(tag), mine = ++asked
+  const which = languages.findIndex((l) => l.code === code) - 1
+  const strings = which < 0 || code === now ? undefined : ((await import('./strings.json', { with: { type: 'json' } })).default as Strings)
   if (mine !== asked || code === now) return
-  const found = read.filter((d) => d !== undefined)
-  dictionary = found.length ? new Dictionary(...found) : undefined
+  dictionary = strings && new Dictionary(strings, which)
   now = code
   for (const cb of [...listeners]) cb()
 }
-export const t = (english: string, key?: string): string => dictionary?.get(english, key) ?? english
+export const t = (english: string): string => dictionary?.get(english) ?? english

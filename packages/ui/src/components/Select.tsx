@@ -1,3 +1,4 @@
+import { t as say } from '@tgcs/i18n'
 import './Menu.css'
 import './Select.css'
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
@@ -5,7 +6,6 @@ import { Icon } from '../theme/Icon.tsx'
 import { fieldClass, type FieldLook } from './Field.tsx'
 import { Popover } from './Popover.tsx'
 import { cx } from './cx.ts'
-import { useT } from './text.ts'
 
 export interface Option<T> {
   value: T
@@ -83,7 +83,6 @@ export interface SelectProps<T> extends FieldLook {
 }
 /** One of a list. Typing goes to the option that starts with it. */
 export function Select<T extends string | number>({ value, options, onChange, label, placeholder = '', disabled, onCard, small, changed, width, style }: SelectProps<T>) {
-  const say = useT()
   const id = useId()
   const button = useRef<HTMLButtonElement>(null)
   const [anchor, setAnchor] = useState<Element>()
@@ -118,7 +117,7 @@ export function Select<T extends string | number>({ value, options, onChange, la
       const t = typed.current
       t.text = e.timeStamp - t.at < 700 ? t.text + e.key.toLowerCase() : e.key.toLowerCase()
       t.at = e.timeStamp
-      const hit = list.findIndex((o) => !o.disabled && o.label.toLowerCase().startsWith(t.text))
+      const hit = list.findIndex((o) => !o.disabled && say(o.label).toLowerCase().startsWith(t.text))
       if (hit >= 0) setActive(hit)
     } else return
     e.preventDefault()
@@ -127,15 +126,15 @@ export function Select<T extends string | number>({ value, options, onChange, la
   return (
     <>
       <button
-        ref={button} type="button" role="combobox" aria-haspopup="listbox" aria-expanded={anchor !== undefined} aria-controls={anchor && id} aria-label={say(label)}
+        ref={button} type="button" role="combobox" aria-haspopup="listbox" aria-expanded={anchor !== undefined} aria-controls={anchor && id} aria-label={label}
         aria-activedescendant={anchor && active >= 0 ? `${id}-${active}` : undefined} disabled={disabled}
         data-part="select" className={fieldClass({ onCard, small, changed }, 'select', anchor !== undefined && 'open')} style={{ width, ...style }}
         onClick={() => (anchor ? setAnchor(undefined) : open())} onKeyDown={keys} onBlur={() => setAnchor(undefined)}
       >
-        <span className={cx('el', chosen >= 0 ? 'v' : 't3')}>{options[chosen]?.label ?? (value === undefined ? say(placeholder) : String(value))}</span>
+        <span className={cx('el', chosen >= 0 ? 'v' : 't3')}>{options[chosen]?.label ?? (value === undefined ? placeholder : String(value))}</span>
         <Icon name="down" size={small ? 13 : 14} />
       </button>
-      {anchor && <Options id={id} anchor={anchor} options={list} active={active} value={value} onActive={setActive} onPick={pick} onClose={() => setAnchor(undefined)} title={say(label ?? placeholder)} empty="Nothing to choose from" />}
+      {anchor && <Options id={id} anchor={anchor} options={list} active={active} value={value} onActive={setActive} onPick={pick} onClose={() => setAnchor(undefined)} title={label ?? placeholder} empty="Nothing to choose from" />}
     </>
   )
 }
@@ -152,7 +151,6 @@ export interface ComboboxProps extends FieldLook {
 }
 /** A list that is searched by typing. What was typed counts on Enter or on leaving, when it is an option or `allow` takes it. */
 export function Combobox({ value, options, onChange, label, placeholder, disabled, allow, onCard, small, changed, width }: ComboboxProps) {
-  const say = useT()
   const id = useId()
   const field = useRef<HTMLSpanElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -162,7 +160,7 @@ export function Combobox({ value, options, onChange, label, placeholder, disable
   const { list, hold, still } = useHeld(options, anchor !== undefined)
   const shown = options.find((o) => o.value === value)?.label ?? value
   const words = draft?.trim().toLowerCase().split(/\s+/) ?? []
-  const found = draft === undefined ? list : list.filter((o) => words.every((w) => `${o.label} ${o.value}`.toLowerCase().includes(w)))
+  const found = draft === undefined ? list : list.filter((o) => words.every((w) => `${o.label} ${say(o.label)} ${o.value}`.toLowerCase().includes(w)))
 
   const open = (text: string | undefined) => {
     if (!anchor) hold()
@@ -177,7 +175,7 @@ export function Combobox({ value, options, onChange, label, placeholder, disable
   }
   const commit = (o: Option<string> | undefined) => {
     const text = draft?.trim()
-    const exact = text === undefined ? undefined : options.find((x) => x.label.toLowerCase() === text.toLowerCase())
+    const exact = text === undefined ? undefined : options.find((x) => [x.label, say(x.label)].some((l) => l.toLowerCase() === text.toLowerCase()))
     if (exact) done(exact.value)
     else if (text && allow?.(text)) done(text)
     else done(still(o)?.value)
@@ -216,7 +214,7 @@ export function Combobox({ value, options, onChange, label, placeholder, disable
       >
         <input
           ref={input}
-          type="text" role="combobox" aria-expanded={anchor !== undefined} aria-controls={anchor && id} aria-autocomplete="list" aria-label={say(label)} placeholder={say(placeholder)}
+          type="text" role="combobox" aria-expanded={anchor !== undefined} aria-controls={anchor && id} aria-autocomplete="list" aria-label={label} placeholder={placeholder}
           aria-activedescendant={anchor && active >= 0 ? `${id}-${active}` : undefined} autoComplete="off" spellCheck={false} disabled={disabled} value={draft ?? shown}
           onChange={(e) => open(e.target.value)} onFocus={(e) => e.target.select()} onKeyDown={keys} onBlur={() => commit(undefined)}
         />

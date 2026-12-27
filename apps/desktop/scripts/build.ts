@@ -6,8 +6,7 @@ import { dirname, join } from 'node:path'
 import type { BuildOptions, Plugin } from 'esbuild'
 import { build } from 'esbuild'
 import { build as viteBuild, type InlineConfig, type Plugin as VitePlugin } from 'vite'
-import react from '@vitejs/plugin-react'
-import { config as web, layers } from '../../web/scripts/vite.ts'
+import { config as web, elements, layers } from '../../web/scripts/vite.ts'
 
 export const root = join(import.meta.dirname, '..')
 /** Where the build goes. scripts/e2e.ts gives each run of the tests one of its own, as a build starts by emptying this. */
@@ -107,7 +106,7 @@ const unwritten: VitePlugin = {
   load: (id) => (id.startsWith('\0unwritten:') ? `export default () => { throw new Error(${JSON.stringify(`${id.slice(11)} is not written yet`)}) }` : null),
 }
 export const renderer: InlineConfig = {
-  configFile: false, root: join(root, 'renderer'), plugins: [layers, react(), ...(process.env['TGCS_DIST'] ? [unwritten] : [])], logLevel: 'warn',
+  configFile: false, root: join(root, 'renderer'), plugins: [layers, elements, ...(process.env['TGCS_DIST'] ? [unwritten] : [])], logLevel: 'warn',
   define: { TGCS_CHANNEL: JSON.stringify(process.env['TGCS_CHANNEL'] ?? '') },
   worker: { format: 'es' },
   // a pre-bundled copy is not the one whose worker packages/ui/src/map/worker.ts names

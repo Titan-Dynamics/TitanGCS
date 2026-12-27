@@ -1,7 +1,7 @@
 /**
  * Looks for a new version, gets it and puts it in place. TP Utilities/Update.cs. The app's own code alone where Electron is still the
  * same (code.ts), else the whole package; TP gets the files that changed (UpdateDownload.cs). The address is that of a releases page as GitHub has it:
- * <address>/latest/download/version.txt, and <address>/download/development-build/version.txt for Dev updates.
+ * <address>/latest/download/version.txt, and <address>/download/development-build/version.txt for Dev (Beta) updates.
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'

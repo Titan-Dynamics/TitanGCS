@@ -21,7 +21,7 @@ import { MapSources, modelUrl } from '../map3d/sources.ts'
 import { defaults, useMap3D } from '../map3d/settings.ts'
 import { useSceneVehicles } from '../map3d/vehicles.ts'
 import { isTouch } from '../stores/form.ts'
-import { desktop, fastRef, readField, readParam, readSetting, useSelectedKey } from '../stores/index.ts'
+import { desktop, fastRef, readField, readParam, readSetting, useSelectedKey, useVehicles } from '../stores/index.ts'
 import { amount, rgbOf, token } from '../theme/tokens.ts'
 import { SIZE, spritePicture, spriteSolid } from './airspace/sprites.ts'
 import { awayColors, leavingTraffic, planeColor, sprite, useTraffic } from './airspace/traffic.ts'
@@ -329,7 +329,13 @@ class Models implements CustomLayerInterface {
       r.render(this.#vehicles, this.#camera)
     } catch { /* no second picture on this computer: the vehicles are not drawn rather than the map not at all */ }
   }
+  #warm = false
   render(gl: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput): void {
+    // the programs of an aircraft's glow and of its solid, the first time, before one is seen from the side and waits for them
+    if (!this.#warm) {
+      this.#warm = true
+      rendererOf(this.#map, gl).compile(Object.assign(new Scene(), { children: [this.#glow(0), this.#sheet(0)] }), this.#camera)
+    }
     const main = Array.from(args.defaultProjectionData.mainMatrix)
     const { drawingBufferWidth: width, drawingBufferHeight: height } = gl
     const shown: Mesh[] = [], vehicles: Mesh[] = []
@@ -360,6 +366,8 @@ class Models implements CustomLayerInterface {
     const shape = this.#shapes.level
     if (shape !== want) this.#map.triggerRepaint()
     const traffic = this.#traffic(), sheets: Mesh[] = []
+    // their lights say how near the vehicle each is: with none connected there are none, by the maintainer
+    const near = Object.keys(useVehicles.getState().vehicles).length > 0
     let glows = 0
     const cornered = amount('map.traffic.corners') > 0, casing = rgbOf('map.casing'), dpr = window.devicePixelRatio
     traffic.forEach((g, i) => {
@@ -379,7 +387,7 @@ class Models implements CustomLayerInterface {
         sheets.push(sheet)
       }
       // its light, in the views from the side
-      if (grown <= 0) return
+      if (grown <= 0 || !near) return
       // Not one beside or behind the camera: there a meter is ever more pixels, and its light would fill the picture from
       // outside it, on and off as the camera turns
       const depth = world[15]!

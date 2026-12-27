@@ -1,12 +1,15 @@
 /** Which entries a search finds, and in what order. */
+import { language, t } from '@tgcs/i18n'
+
 export interface Found { title: string; detail: string; words?: string | undefined }
 
 const plain = (s: string) => s.toLowerCase().replace(/[_-]+/g, ' ')
 /**
  * How well an entry fits, or 0: every word typed has to be in it. The title counts most, from its start, then at a word's
- * start; then what stands beside it, then the words it is also known by.
+ * start; then what stands beside it, then the words it is also known by. By its name in the language chosen as well as in English.
  */
-export function score(e: Found, query: string): number {
+export const score = (e: Found, query: string): number => Math.max(fits(e, query), language() === 'en-US' ? 0 : fits({ ...e, title: t(e.title), detail: t(e.detail) }, query))
+function fits(e: Found, query: string): number {
   const q = plain(query).trim()
   if (!q) return 0
   const title = plain(e.title)

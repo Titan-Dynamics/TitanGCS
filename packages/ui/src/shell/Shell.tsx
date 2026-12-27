@@ -47,13 +47,14 @@ export function Shell() {
   const touch = useTouch(), under = useTouchState((s) => s.page !== undefined)
   // the screen in sight, by Page transitions. Swipe, beside the list of screens: it gives way to the one chosen, both
   // moving (motion.ts turn). Blink: the one chosen is there at once, and fades in. Off: it is there
-  const how = usePageTransitions(), turned = how === 'swipe' && !touch
+  // all but Off and Blink go with a picture of the screen that leaves (motion.ts turn)
+  const how = usePageTransitions(), turned = how !== 'off' && how !== 'blink' && !touch
   const [last, setLast] = useState(now), shown = turned ? last : now
   useLayoutEffect(() => {
     if (last === now) return
-    if (turned) turn(screens.indexOf(now) > screens.indexOf(last) ? 'down' : 'up', () => setLast(useNavigation.getState().screen))
+    if (turned) turn(screens.indexOf(now) > screens.indexOf(last) ? 'down' : 'up', how, () => setLast(useNavigation.getState().screen))
     else setLast(now)
-  }, [turned, last, now])
+  }, [turned, how, last, now])
   const arrive = useArrive(shown, screens.indexOf(shown), 'y', 0)
   useEffect(() => { preload(Object.values(pages)) }, [])
   const [panel, setPanel] = useState(false)

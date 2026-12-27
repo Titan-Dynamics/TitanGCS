@@ -196,8 +196,13 @@ test.describe('main to the page', () => {
     const { app } = await relaunch()
     expect(await bounds(app)).toEqual(left)
   })
-  test('no window is shown while testing', async ({ started: { app } }) => {
-    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.isVisible()))).toEqual([false])
+  test('no window can be seen while testing', async ({ started: { app } }) => {
+    // on Windows it is shown, for it is drawn at full speed only then: outside of every screen (main/windows.ts away)
+    const seen = await app.evaluate(({ BrowserWindow, screen }) => BrowserWindow.getAllWindows().filter((w) => {
+      const b = w.getBounds()
+      return w.isVisible() && screen.getAllDisplays().some(({ bounds: d }) => b.x < d.x + d.width && b.x + b.width > d.x && b.y < d.y + d.height && b.y + b.height > d.y)
+    }).length)
+    expect(seen).toBe(0)
   })
 })
 

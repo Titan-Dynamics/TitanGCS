@@ -6,5 +6,5 @@ export const plannerSettings: readonly { name: string; words: string }[] = [
   { name: 'Params in background', words: 'parameters connect download load' }, { name: 'Reboot board on serial connect (DTR)', words: 'reset USB' }, { name: 'GCS ID', words: 'system id sysid 255 ground station' }, { name: 'Track length', words: 'trail path map' },
   { name: 'Speech', words: 'voice audio call-outs warnings battery mode waypoint' }, { name: 'Message severity', words: 'messages warning error info' }, { name: 'No RC receiver', words: 'radio failsafe' },
   { name: 'Vario', words: 'tone climb beep' }, { name: 'Log folder', words: 'tlog directory path' }, { name: 'Ask before changing mode', words: 'confirm' }, { name: 'Password protect SETUP and CONFIG', words: 'lock' },
-  { name: 'Profile in use', words: 'save reset configuration settings' }, { name: 'Page transitions', words: 'motion screen animations animate main navigation blink swipe theme' }, { name: 'Dev updates', words: 'beta channel version' },
+  { name: 'Profile in use', words: 'save reset configuration settings' }, { name: 'Page transitions', words: 'motion screen animations animate main navigation blink swipe theme' }, { name: 'Dev (Beta) updates', words: 'beta channel version' },
 ]

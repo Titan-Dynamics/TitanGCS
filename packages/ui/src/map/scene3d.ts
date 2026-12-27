@@ -67,7 +67,12 @@ const renderers = new WeakMap<GlMap, WebGLRenderer>()
 /** The one renderer of a map's own graphics context. Made while a layer draws: MapLibre takes the card's state as changed after that. */
 export function rendererOf(map: GlMap, gl: WebGL2RenderingContext | WebGLRenderingContext): WebGLRenderer {
   let r = renderers.get(map)
-  if (!r) renderers.set(map, (r = Object.assign(new WebGLRenderer({ canvas: map.getCanvas(), context: gl as WebGL2RenderingContext, antialias: true }), { autoClear: false })))
+  if (!r) {
+    renderers.set(map, (r = Object.assign(new WebGLRenderer({ canvas: map.getCanvas(), context: gl as WebGL2RenderingContext, antialias: true }), { autoClear: false })))
+    // without asking the driver whether each program came out: the asking waits for it, the first time a kind of thing is
+    // drawn, which stopped the flight into the vehicle for a frame or five. Three.js's own advice where the shaders are known good
+    r.debug.checkShaderErrors = false
+  }
   r.resetState()
   r.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
   return r

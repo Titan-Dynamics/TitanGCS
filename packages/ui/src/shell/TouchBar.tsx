@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import type { TouchBarAction, TouchBarState } from '@tgcs/core/api/desktop.ts'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
-import { useT } from '../components/text.ts'
+import { t } from '@tgcs/i18n'
 import { desktop } from '../stores/clients.ts'
 import { rgbOf, useTokens, type TokenName } from '../theme/tokens.ts'
 import { readField, useField, useSelectedVehicle, useVehicles } from '../stores/vehicles.ts'
@@ -36,7 +36,6 @@ export function TouchBar() {
   return vehicle ? <OfVehicle key={vehicle.key} vehicle={vehicle} /> : <Shows />
 }
 function OfVehicle({ vehicle }: { vehicle: VehicleInfo }) {
-  const t = useT()
   const armed = useField('armed', false, vehicle.key), mode = useField('mode', '', vehicle.key)
   const modes = useModes(vehicle), bar = toolbarModes(useConfiguredModes(vehicle, modes), usePins().pinned, modes)
   return <Shows vehicle={{ key: vehicle.key, armed, armedText: t(armed ? 'Armed' : 'Disarmed'), armText: t(armed ? 'Disarm' : 'Arm'), mode, modes: [...bar.configured, ...bar.own] }} />
@@ -44,7 +43,6 @@ function OfVehicle({ vehicle }: { vehicle: VehicleInfo }) {
 const hex = (name: TokenName) => `#${rgbOf(name).map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`
 /** `vehicle` is on FLY's alone; its modes are asked for on the others too, so that they are there with FLY. */
 function Shows({ vehicle }: Pick<TouchBarState, 'vehicle'>) {
-  const t = useT()
   const screen = useNavigation((s) => s.screen), { buttons } = useTouchBar()
   useTokens((s) => s.all)
   const state: TouchBarState = {

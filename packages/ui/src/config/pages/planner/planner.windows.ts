@@ -7,5 +7,5 @@ const later = (load: () => Promise<{ default: ComponentType }>): ComponentType =
   return () => createElement(View)
 }
 export const windows: AppWindow[] = [
-  { id: 'all-settings', title: 'All Settings', width: 620, keywords: 'advanced config keys values ConfigPlannerAdv', View: later(() => import('./AllSettings.tsx')), tool: { group: 'Planner', text: 'Every setting the planner keeps, by its name' } },
+  { id: 'all-settings', title: 'All Settings', width: 620, keywords: 'advanced config keys values ConfigPlannerAdv', View: later(() => import('./AllSettings.tsx')), tool: { group: 'TitanGCS', text: 'Every setting TitanGCS keeps, by its name' } },
 ]
