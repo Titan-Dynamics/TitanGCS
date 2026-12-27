@@ -4090,6 +4090,7 @@
   "Smooth movement": ["Movimiento suave", "Mouvement fluide", "Weiche Bewegung"],
   "Smooth: averages each reading with those around it, to show the trend under the noise. The readings stay faint behind it.": ["Suavizar: promedia cada lectura con las de alrededor, para mostrar la tendencia bajo el ruido. Las lecturas quedan tenues detrás.", "Lissage : moyenne de chaque mesure avec ses voisines, pour montrer la tendance sous le bruit. Les mesures restent estompées derrière.", "Glätten: mittelt jeden Messwert mit denen um ihn herum und zeigt so den Trend unter dem Rauschen. Die Messwerte bleiben blass dahinter."],
   "Smooth: {0}": ["Suavizar: {0}", "Lissage : {0}", "Glätten: {0}"],
+  "Smoothing": ["Suavizado", "Lissage", "Glättung"],
   "So that nobody else can listen in": ["Para que nadie más pueda escuchar", "Pour que personne d’autre ne puisse écouter", "Damit niemand sonst mithören kann"],
   "Socket operation on non-socket": ["Operación de socket sobre algo que no es un socket", "Opération de socket sur un non-socket", "Socket-Operation auf Nicht-Socket"],
   "Socket type not supported": ["Tipo de socket no admitido", "Type de socket non pris en charge", "Socket-Typ nicht unterstützt"],

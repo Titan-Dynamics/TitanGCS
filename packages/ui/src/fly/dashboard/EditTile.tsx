@@ -5,6 +5,7 @@ import { CLOCK, findUnit, fromBase, toBase, unitsOf, type PlannerUnits } from '@
 import { decimalsIn, hasUnits, isMeasure, unitFor, valueOf } from '@tgcs/core/dashboard/values.ts'
 import { Button, Combobox, Dialog, Field, NumberField, Select, Tick, type Option } from '../../components/index.ts'
 import { valueOptions } from './ValueList.tsx'
+import { smoothChoices } from '../inspector/graph.ts'
 
 const alerts: Option<AlertWhen>[] = [{ value: 'Never', label: 'Never' }, { value: 'Below', label: 'When below' }, { value: 'Above', label: 'When above' }]
 /** What a level or a bar's end can be typed as at most. */
@@ -66,6 +67,8 @@ export function EditTile({ tile, bars, planner, customNames, onChange, onRemove,
         ))}
         {measure && <>
           {tick('Trend', 'trend')}
+          {/* how much the trend is smoothed, as the graphs are (by the maintainer) */}
+          {tile.trend && row('Smoothing', <Select onCard label="Smoothing" value={tile.smooth} onChange={(v) => change({ smooth: v })} options={smoothChoices.map((c, i) => ({ value: i, label: c.name }))} />)}
           {row('Range', (
             <Select
               onCard label="Range" value={range} onChange={(v) => change({ bar: v === 'bar', gauge: v === 'gauge' })}

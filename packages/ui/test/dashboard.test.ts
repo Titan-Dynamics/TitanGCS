@@ -153,14 +153,21 @@ describe('the trend', () => {
     const room = { width: 206, height: 46 }
     const line = trendPoints([{ at: 0, value: 0 }, { at: 30_000, value: 50 }, { at: 60_000, value: 100 }], 60_000, room, 1)
     expect(line.map(([x]) => x)).toEqual([3, 103, 203])
-    expect(line.map(([, y]) => y)).toEqual([43, 23, 3])
+    // its lowest a span and a half above the foot: a ripple on the top, not the whole height
+    expect(line.map(([, y]) => y)).toEqual([19, 11, 3])
     expect(trendPoints([{ at: 0, value: 1 }], 0, room, 1)).toEqual([])
     expect(trendPoints([{ at: 0, value: 1 }, { at: 1, value: 2 }], 1, { width: 6, height: 46 }, 1)).toEqual([])
+  })
+  it('smooths it as the graphs do: each point the mean of the readings up to it', () => {
+    const jitter = Array.from({ length: 20 }, (_, i) => ({ at: i * 1000, value: i % 2 ? 10 : 0 }))
+    const rough = trendPoints(jitter, 19_000, { width: 206, height: 46 }, 1).map(([, y]) => y), smooth = trendPoints(jitter, 19_000, { width: 206, height: 46 }, 1, 4).map(([, y]) => y)
+    const swing = (ys: number[]) => Math.max(...ys.slice(4)) - Math.min(...ys.slice(4))
+    expect(swing(smooth)).toBeLessThan(swing(rough) / 3)
   })
   it('doesn’t draw the last figure’s flicker from the top to the bottom', () => {
     const line = trendPoints([{ at: 0, value: 12.04 }, { at: 60_000, value: 12.06 }], 60_000, { width: 206, height: 46 }, leastSpan(1))
     // a fiftieth of the least span, about the middle
-    expect(line.map(([, y]) => +y.toFixed(1))).toEqual([23.4, 22.6])
+    expect(line.map(([, y]) => +y.toFixed(1))).toEqual([11.2, 10.8])
     expect([leastSpan(0), leastSpan(1), leastSpan(2)]).toEqual([10, 1, 0.1])
     // in the base unit, as feet shown of meters
     expect(leastSpan(0, 3.2808399)).toBeCloseTo(3.048, 3)

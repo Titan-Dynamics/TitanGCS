@@ -12,6 +12,7 @@ import { Arc } from './Arc.tsx'
 import { BASELINE, BESIDE, CLOSE, FOOT, LOW, SIDE, TOP, fitNumber, fitTile, unitGap, unitPx, widthOf, type Sizes } from './arrange.ts'
 import { lookOf, type Theme } from './look.ts'
 import { Trend } from './Trend.tsx'
+import { smoothChoices } from '../inspector/graph.ts'
 import { leastSpan } from './trend-line.ts'
 
 const BAR = 4
@@ -81,12 +82,12 @@ export const Tile = memo(function Tile({ at, tile, left, top, width, height, siz
     >
       {aside && (
         <div className="behind" data-part="tile-trend" style={{ left: 'auto', right: edges.side, width: small.width, height: small.height, top: edges.top + sizes.line + room.height / 2 + px * BASELINE - small.height / 2 }}>
-          <Trend value={reading} of={`${vehicle ?? ''}|${tile.value}`} least={leastSpan(decimalsIn(value, unit), unit?.perBase)} live={live} width={small.width} height={small.height} look={look} />
+          <Trend value={reading} of={`${vehicle ?? ''}|${tile.value}`} window={smoothChoices[tile.smooth]?.window ?? 1} least={leastSpan(decimalsIn(value, unit), unit?.perBase)} live={live} width={small.width} height={small.height} look={look} />
         </div>
       )}
       {line && !aside && (
         <div className="behind" style={{ top: trendTop, bottom: foot }}>
-          <Trend value={reading} of={`${vehicle ?? ''}|${tile.value}`} least={leastSpan(decimalsIn(value, unit), unit?.perBase)} live={live} width={width - 2} height={height - trendTop - foot} look={look} />
+          <Trend value={reading} of={`${vehicle ?? ''}|${tile.value}`} window={smoothChoices[tile.smooth]?.window ?? 1} least={leastSpan(decimalsIn(value, unit), unit?.perBase)} live={live} width={width - 2} height={height - trendTop - foot} look={look} />
         </div>
       )}
       {sizes.labeled ? (

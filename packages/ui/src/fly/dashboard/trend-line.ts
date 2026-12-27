@@ -10,21 +10,33 @@ export function addToTrend(points: TrendPoint[], value: number, at: number): voi
 }
 /** kept off the very edges, for the line's width and the dot */
 const EDGE = 3
-/** Its points in the room, now at the right; none for less than two. A change of less than `least` isn't drawn from the top to the bottom. */
-export function trendPoints(points: readonly TrendPoint[], now: number, room: { width: number; height: number }, least: number): [number, number][] {
+/** below the lowest of the line, this many times as much again as it spans is room: a jitter is a ripple on its top, not the whole height (by the maintainer) */
+const BELOW = 1.5
+/**
+ * Its points in the room, now at the right; none for less than two. Each is the mean of the `window` readings up to it (the
+ * graphs' smoothing: 1 is none). A change of less than `least` isn't drawn from the top to the bottom.
+ */
+export function trendPoints(points: readonly TrendPoint[], now: number, room: { width: number; height: number }, least: number, window = 1): [number, number][] {
   if (points.length < 2 || room.width < 8 || room.height < 6) return []
+  const values: number[] = []
+  let sum = 0
+  for (const [i, { value }] of points.entries()) {
+    sum += value - (i >= window ? points[i - window]!.value : 0)
+    values.push(sum / Math.min(i + 1, window))
+  }
   let low = Infinity, high = -Infinity
-  for (const { value } of points) {
-    low = Math.min(low, value)
-    high = Math.max(high, value)
+  for (const v of values) {
+    low = Math.min(low, v)
+    high = Math.max(high, v)
   }
   if (high - low < least) {
     const middle = (low + high) / 2
     low = middle - least / 2
     high = middle + least / 2
   }
+  low -= (high - low) * BELOW
   const wide = room.width - EDGE * 2, tall = room.height - EDGE * 2
-  return points.map((p) => [room.width - EDGE - ((now - p.at) / TREND_MS) * wide, EDGE + tall - ((p.value - low) / (high - low)) * tall])
+  return points.map((p, i) => [room.width - EDGE - ((now - p.at) / TREND_MS) * wide, EDGE + tall - ((values[i]! - low) / (high - low)) * tall])
 }
 /** Ten of the last figure shown, in the base unit. */
 export const leastSpan = (decimals: number, perBase = 1): number => Math.max(1e-9, 10 ** (1 - decimals) / (perBase || 1))

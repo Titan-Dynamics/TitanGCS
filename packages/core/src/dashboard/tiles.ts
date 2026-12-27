@@ -25,12 +25,14 @@ export interface DashboardTile {
   gauge: boolean
   /** a line of the last minute's readings behind its number */
   trend: boolean
+  /** how much that line is smoothed: Off, Light, Medium or Heavy, 0 to 3, as the graphs have it. Not in TP's file */
+  smooth: number
   alert: AlertWhen
   /** NaN for none */
   caution: number
   warning: number
 }
-const blank: DashboardTile = { value: '', label: '', unit: '', decimals: -1, color: '', bar: false, barFrom: 0, barTo: 100, gauge: false, trend: false, alert: 'Never', caution: 0, warning: 0 }
+const blank: DashboardTile = { value: '', label: '', unit: '', decimals: -1, color: '', bar: false, barFrom: 0, barTo: 100, gauge: false, trend: false, smooth: 1, alert: 'Never', caution: 0, warning: 0 }
 export const tileOf = (value: string, more: Partial<DashboardTile> = {}): DashboardTile => ({ ...blank, value, ...more })
 
 /** How a reading in the base unit stands against the levels. */
@@ -79,10 +81,10 @@ export function readableOn(color: Rgb, back: Rgb, least = 3): Rgb {
 }
 
 /** As Newtonsoft writes TP's class. */
-const names = { value: 'Value', label: 'Label', unit: 'Unit', decimals: 'Decimals', color: 'Color', bar: 'Bar', barFrom: 'BarFrom', barTo: 'BarTo', gauge: 'Gauge', trend: 'Trend', alert: 'Alert', caution: 'Caution', warning: 'Warning' } as const
+const names = { value: 'Value', label: 'Label', unit: 'Unit', decimals: 'Decimals', color: 'Color', bar: 'Bar', barFrom: 'BarFrom', barTo: 'BarTo', gauge: 'Gauge', trend: 'Trend', smooth: 'Smooth', alert: 'Alert', caution: 'Caution', warning: 'Warning' } as const
 type Key = keyof typeof names
 export const writeTiles = (tiles: readonly DashboardTile[]): string =>
-  JSON.stringify(tiles.map((t) => Object.fromEntries((Object.keys(names) as Key[]).filter((k) => k !== 'gauge' || t.gauge).map((k) => [names[k], typeof t[k] === 'number' && !Number.isFinite(t[k]) ? String(t[k]) : t[k]]))))
+  JSON.stringify(tiles.map((t) => Object.fromEntries((Object.keys(names) as Key[]).filter((k) => (k !== 'gauge' || t.gauge) && (k !== 'smooth' || t.smooth !== blank.smooth)).map((k) => [names[k], typeof t[k] === 'number' && !Number.isFinite(t[k]) ? String(t[k]) : t[k]]))))
 const alerts: readonly AlertWhen[] = ['Never', 'Below', 'Above']
 /** The tiles as kept; undefined where there are none kept, or they can't be read. */
 export function readTiles(text: string | undefined): DashboardTile[] | undefined {
@@ -100,10 +102,11 @@ export function readTiles(text: string | undefined): DashboardTile[] | undefined
     const words = (k: 'value' | 'label' | 'unit' | 'color') => { const v = get(k); return typeof v === 'string' ? v : blank[k] }
     const number = (k: 'decimals' | 'barFrom' | 'barTo' | 'caution' | 'warning') => { const v = get(k); return typeof v === 'number' ? v : typeof v === 'string' && v ? Number(v) : blank[k] }
     const flag = (k: 'bar' | 'gauge' | 'trend') => get(k) === true
+    const smooth = get('smooth')
     const alert = get('alert')
     const value = words('value')
     return value ? [{
-      value, label: words('label'), unit: words('unit'), decimals: number('decimals'), color: words('color'), bar: flag('bar'), barFrom: number('barFrom'), barTo: number('barTo'), gauge: flag('gauge'), trend: flag('trend'),
+      value, label: words('label'), unit: words('unit'), decimals: number('decimals'), color: words('color'), bar: flag('bar'), barFrom: number('barFrom'), barTo: number('barTo'), gauge: flag('gauge'), trend: flag('trend'), smooth: typeof smooth === 'number' && Number.isFinite(smooth) ? Math.min(3, Math.max(0, Math.trunc(smooth))) : blank.smooth,
       alert: alerts.find((a, i) => (typeof alert === 'string' ? a.toLowerCase() === alert.toLowerCase() : i === alert)) ?? 'Never', caution: number('caution'), warning: number('warning'),
     }] : []
   })

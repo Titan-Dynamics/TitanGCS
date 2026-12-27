@@ -10,7 +10,7 @@ import { tileUrl } from '../stores/browser.ts'
 import { readSetting, services, useVehicles, writeSetting } from '../stores/index.ts'
 import { useShown } from '../shell/shortcuts.ts'
 import { placeOnReturn } from './place.ts'
-import { blenderControls, deepest, dress, setDeepest, skyOf, viewZoom, zoomBy } from './camera.ts'
+import { blenderControls, deepest, dress, setDeepest, sky, viewZoom, zoomBy } from './camera.ts'
 import { scaleBar } from './scale.ts'
 import { forget } from './terrain.ts'
 import { PointerMark } from './PointerMark.tsx'
@@ -266,7 +266,7 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
 
   useEffect(() => (map ? useTokens.subscribe(() => {
     if (map.getLayer('ground')) map.setPaintProperty('ground', 'background-color', token('map.ground'))
-    if (map.getTerrain()) map.setSky(skyOf(map))
+    if (map.getTerrain()) map.setSky(sky())
     for (const { id } of map.getStyle().layers) if (id.startsWith('base:')) for (const [k, v] of Object.entries(tone())) map.setPaintProperty(id, k as keyof ReturnType<typeof tone>, v)
   }) : undefined), [map])
 

@@ -16,6 +16,7 @@ import { keepAround, type Eye } from './around.ts'
 import { addClouds } from './clouds.ts'
 import { useMap } from './MapView.tsx'
 import { setTerrain } from './terrain.ts'
+import { hookFog, type Air } from './fog.ts'
 import { distanceOf, ease, eyeOf } from './views.ts'
 
 /** from above; from the side, free; behind the vehicle; from the vehicle */
@@ -73,17 +74,26 @@ export const haze = (): number => Math.min(1, Math.max(0, readSetting(HAZE, HAZE
 /** The HUD's sky, half way to white, as the 3D map had it. TP Map3D.SkyColors. */
 const lighter = (name: TokenName): string => `rgb(${rgbOf(name).map((v) => Math.round(v * 0.5 + 127.5)).join(' ')})`
 /**
- * The sky, and the haze over the ground from the middle of the view to the horizon by the Haze setting. Seen from the vehicle
- * (`near`: Chase, FPV) there is none over the ground, only the sky's at the horizon: MapLibre's haze goes from the middle of
- * its view to a far end it takes from the camera's tilt (6.22 mercator_camera_math fogMatrix), so with the nose going up and
- * down it slid over the ground, and hid the far hills and showed them again (by the maintainer).
+ * The sky. The ground has no haze of MapLibre's (fog-ground-blend 1): its air is fog.ts's, by how far and how high, the same in
+ * every view (by the maintainer).
  */
-export const sky = (near = false): SkySpecification => ({
+export const sky = (): SkySpecification => ({
   'sky-color': lighter('map.sky3d.top'), 'horizon-color': lighter('map.sky3d.horizon'), 'fog-color': lighter('map.sky3d.horizon'),
-  'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': near ? 1 : 1 - 0.3 * haze(), 'atmosphere-blend': 0,
+  'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 1, 'atmosphere-blend': 0,
 })
-/** The sky for the map's view now. */
-export const skyOf = (map: GlMap): SkySpecification => sky(rigged(mapMode(map)))
+/** over how many meters up the air thins by e */
+const AIR_HEIGHT = 2500
+/**
+ * The air as it is for the camera now (fog.ts): the horizon's color, as the sky has it, into which the far ground goes; at sea
+ * level through about 50 km of it the far ground is dimmed by e with no Haze, 12.5 km with all of it.
+ */
+function airOf(map: GlMap): Air {
+  const lat = map.getCenter().lat, perMeter = (512 * 2 ** map.getZoom()) / (40075016.686 * Math.cos((lat * Math.PI) / 180))
+  const color = rgbOf('map.sky3d.horizon').map((v) => (v * 0.5 + 127.5) / 255) as unknown as Air['color']
+  // where MapLibre stops drawing the ground, in its own units (6.22 Camera.projectedCamera.farZ, as depthRange reaches its camera)
+  const far = (map as unknown as { _camera?: { projectedCamera?: { farZ?: number } } })._camera?.projectedCamera?.farZ ?? Infinity
+  return { color, metersPerUnit: 1 / perMeter, invReach: 1 / (50_000 * (1 - 0.75 * haze())), invHeight: 1 / AIR_HEIGHT, eye: cameraEye(map).alt, far }
+}
 
 /**
  * From how near to how far the map draws, in MapLibre's own measure, a pixel at the middle of the view; none is MapLibre's own.
@@ -216,15 +226,17 @@ function eyeFor(map: GlMap): Eye | undefined {
 }
 /** A map that can be tilted has its terrain and sky from the start, and its camera's angle follows its tilt. */
 export function dress(map: GlMap): void {
+  // before the ground is first drawn: its shaders are given the air (fog.ts)
+  hookFog(map, () => airOf(map))
   setTerrain(map, true)
   keepAround(map, () => eyeFor(map))
-  map.setSky(skyOf(map))
+  map.setSky(sky())
   addClouds(map)
   // the haze is a setting
   let was = haze()
   const off = onSettings(() => {
     if (was === (was = haze())) return
-    try { map.setSky(skyOf(map)) } catch { /* gone */ }
+    try { map.setSky(sky()) } catch { /* gone */ }
   })
   map.once('remove', off)
   map.on('pitch', () => fit(map))
@@ -253,8 +265,6 @@ export function setMapMode(map: GlMap, mode: MapMode): void {
   const rig = (m: MapMode) => m === 'chase' || m === 'fpv'
   if (!rig(was) && rig(mode)) cameraOf(map).zoom = map.getZoom()
   note(map, mode)
-  // the haze nearer from the vehicle, and back
-  if (rig(was) !== rig(mode) && map.getTerrain()) try { map.setSky(skyOf(map)) } catch { /* gone */ }
   // not while the camera is flown: what flies it takes it to the new view from where it is
   if (!rig(was) && !rig(mode) && !cameraOf(map).driven) settle(map)
 }
