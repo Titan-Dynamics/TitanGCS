@@ -15,7 +15,7 @@ A mock shows one state with sample data. It is the look, not the full feature li
 
 - Left column: HUD above, tabs below. Right: the map, with its own tabs under it. Slim splitters between; positions persist. HUD and map can swap sides (TP has this).
 - Left tabs (in order): Dashboard, Actions, Video, Tuning, Status, Inspector, PreFlight, Scripts, Logs, then "+" which adds the hidden tabs (Gauges, Transponder, Swarm, Help and any plugin tabs). Tab order and visibility are user-editable and persist. Ctrl+1 to Ctrl+0 open the first ten.
-- Under-map tabs: 3D Map, Messages, Params, Live Data, Link Stats; the open one shows in a pane between the tab strip and the bottom edge, and pressing the open tab closes the pane.
+- Under-map tabs: 3D Map, Messages, Params, Live Data, and Link Stats once it is added; the open one shows in a pane between the tab strip and the bottom edge, and pressing the open tab closes the pane.
 - Any tab, the HUD and the map pop out to their own window by double-click or from their menu.
 
 ### HUD

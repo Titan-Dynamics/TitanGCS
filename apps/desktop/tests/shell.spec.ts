@@ -135,7 +135,7 @@ test.describe('the left bar with a vehicle there', () => {
     await panel.getByRole('button', { name: 'Close' }).click()
     await expect(panel).toHaveCount(0)
   })
-  test('the Connection panel stays open while the page is used, until its own button is pressed', async ({ started: { app, page } }) => {
+  test('the Connection panel stays open while the page is used, until its own button is pressed', async ({ started: { page } }) => {
     const panel = page.getByRole('complementary', { name: 'Connection' }), chip = page.locator('.top .chip.conn')
     // the dot and the vehicle's name
     await expect(chip).toHaveText('Quadrotor')
@@ -143,11 +143,12 @@ test.describe('the left bar with a vehicle there', () => {
     await expect(panel).toBeVisible()
     // a swarm is of more than one
     await expect(panel.getByRole('button', { name: 'Swarm' })).toHaveCount(0)
-    // Link Stats opens in a window of its own
-    const opened = app.waitForEvent('window')
+    // Link Stats opens in a window of the page
     await panel.getByRole('button', { name: 'Link Stats', exact: true }).click()
-    await (await opened).close()
-    await expect(page.getByRole('dialog', { name: 'Link Stats' })).toHaveCount(0)
+    const stats = page.getByRole('dialog', { name: 'Link Stats' })
+    await expect(stats).toBeVisible()
+    await stats.getByRole('button', { name: 'Close' }).click()
+    await expect(stats).toHaveCount(0)
     await expect(panel).toBeVisible()
     // its menu, and what that adds
     await panel.getByRole('button', { name: 'Add link' }).click()

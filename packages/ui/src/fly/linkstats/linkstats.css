@@ -1,9 +1,2 @@
-/* where it is wide, as under the map, the graph is beside the readings; elsewhere under them, as in the window */
-.link-stats-tab{container-type:inline-size;flex:1 1 0;min-height:0;overflow:auto;padding:6px}
-@container (min-width:690px){
-.link-stats-tab>.link-stats{flex-direction:row;gap:6px;min-height:100%}
-.link-stats-tab>.link-stats>.pair{flex:5 1 0;min-width:0}
-.link-stats-tab>.link-stats>.graph{flex:3 1 0;min-width:0}
-.link-stats-tab>.link-stats>.pair>.card.down{flex-grow:3.4}
-.link-stats-tab .graph>.room{flex:1 1 0;height:auto;min-height:100px}
-}
+/* the Link Stats window's view, which fills it (windows/status.css) */
+.link-stats-tab{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:6px}

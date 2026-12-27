@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { LinkInfo } from '@tgcs/core/api/link.ts'
 import { byteCount, LinkCounter, shownSeconds } from '../src/windows/link-stats.ts'
+import { counterOf, take } from '../src/windows/link-track.ts'
 import { inView } from '../src/windows/linkstats.tsx'
 import { EKF_LIMITS, ekfEstimates, ekfFaults, level, prearmFailures, prearmSince, VIBRATION_LIMITS } from '../src/windows/thresholds.ts'
 
@@ -90,5 +92,14 @@ describe('Link Stats', () => {
   it('shows 30 s, moving on 5 s before the end', () => {
     expect(shownSeconds(25, 30)).toEqual([0, 30])
     expect(shownSeconds(26, 30)).toEqual([1, 31])
+  })
+  it('has one counter for each link, whatever shows it, and forgets a link that is closed', () => {
+    const link = (id: string, s: number) => ({ id, ...counts(s) }) as unknown as LinkInfo
+    for (let s = 0; s <= 4; s++) take([link('a', s), link('b', s * 2)], s * 1000)
+    expect([counterOf('a').stats.received, counterOf('b').stats.received]).toEqual([8000, 16000])
+    // the same one, asked for again
+    expect(counterOf('a')).toBe(counterOf('a'))
+    take([link('b', 10)], 5000)
+    expect([counterOf('a').stats.received, counterOf('b').stats.received]).toEqual([0, 20000])
   })
 })

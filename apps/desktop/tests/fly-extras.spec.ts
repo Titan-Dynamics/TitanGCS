@@ -41,7 +41,7 @@ test('PreFlight: its checks follow the vehicle, and its editor changes them', as
   expect(await read.count()).toBe(many)
 })
 
-test('Link Stats: a tab under the map, which can be dragged to the other side', async ({ started: { page } }) => {
+test('Link Stats: a tab under the map once it is added, which can be dragged to the other side', async ({ started: { page } }) => {
   await tab(page, 'Link Stats')
   const strip = (name: string) => page.getByRole('tablist', { name }), pane = page.getByRole('tabpanel', { name: 'Link Stats' })
   await expect(strip('Under the map').getByRole('tab', { name: 'Link Stats' })).toBeVisible()

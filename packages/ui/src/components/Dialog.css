@@ -3,6 +3,9 @@
 .win::backdrop{background:var(--scrim);animation:scrim-in var(--normal) var(--ease)}
 .win:focus-visible,.win:not([data-tabbed]) .btn.pri[data-autofocus]:focus-visible{outline:0}
 .win.free{position:fixed;inset:auto;margin:0;z-index:6}
+/* one that is made larger and smaller by its lower right corner: what is in it has all of it */
+.win.free.sized{resize:both;min-width:420px;min-height:300px}
+.win.sized>.wb{flex:1 1 0;min-height:0}
 /* one that is not modal has no scrim, nor has its picture as it leaves */
 .win.free::backdrop{display:none}
 /* straight down into its place, as Search: never from the side */

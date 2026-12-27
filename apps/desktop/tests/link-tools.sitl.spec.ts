@@ -10,9 +10,8 @@ test('messages, the clock, the height offset, what is sent, and tabs in windows 
 
   // the connection panel's Link Stats is TP's ConnectionStats window, graph and all (MainV2.cs ShowConnectionStatsForm)
   await page.getByRole('button', { name: /^Connection/ }).click()
-  const stats = app.waitForEvent('window')
   await page.getByRole('button', { name: 'Link Stats', exact: true }).click()
-  const panelStats = await stats
+  const panelStats = page.getByRole('dialog', { name: 'Link Stats' })
   for (const text of ['Download', 'Upload', 'Bytes/s', 'Packets/s', 'Pkts Lost', 'Quality', 'Total Bytes', 'Max time between packets (ms)']) await expect(panelStats.getByText(text, { exact: true }).first()).toBeVisible()
   await expect(panelStats.getByRole('checkbox', { name: 'MAVLink 2' })).toBeVisible()
   await expect(panelStats.getByRole('img', { name: 'Bytes a second, Download and Upload' })).toBeVisible()
@@ -20,8 +19,10 @@ test('messages, the clock, the height offset, what is sent, and tabs in windows 
   // each line of the graph says its least, most and mean, as TP's
   await expect(panelStats.getByText(/^Download \(Min: /)).toBeVisible({ timeout: 10_000 })
   await page.waitForTimeout(5000)
-  await shot(panelStats, 'link-stats')
-  await expect(page.getByRole('dialog', { name: 'Link Stats' })).toHaveCount(0)
+  await shot(page, 'link-stats')
+  await expect(panelStats.getByRole('checkbox', { name: 'MAVLink 2' })).toBeChecked()
+  await panelStats.getByRole('button', { name: 'Close' }).click()
+  await expect(panelStats).toHaveCount(0)
 
   const mode = await page.getByRole('button', { name: /^Flight mode: / }).boundingBox()
   expect(mode!.width).toBeLessThan(220)
@@ -49,8 +50,4 @@ test('messages, the clock, the height offset, what is sent, and tabs in windows 
   const status = await tab
   await expect.poll(async () => (await status.locator('.popped > *').first().boundingBox())?.width ?? 0).toBeGreaterThan(800)
   await shot(status, 'link-tools-status')
-
-  await expect(panelStats.getByRole('checkbox', { name: 'MAVLink 2' })).toBeChecked()
-  await shot(panelStats, 'link-tools-stats')
-  await panelStats.close()
 })

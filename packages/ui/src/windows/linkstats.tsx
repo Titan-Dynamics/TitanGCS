@@ -1,19 +1,18 @@
 import './status.css'
-import { useEffect, useReducer, useState, type ReactNode } from 'react'
+import { useEffect, useReducer, type ReactNode } from 'react'
 import type { LinkInfo } from '@tgcs/core/api/link.ts'
 import { Card, Checkbox, EmptyState, showError } from '../components/index.ts'
-import { link as rpc, useLinkList, useLinks, useSelectedVehicle } from '../stores/index.ts'
+import { useLinkList, useSelectedVehicle, useSetting } from '../stores/index.ts'
 import { Plot, type PlotLine } from '../fly/inspector/Plot.tsx'
 import { longestGap, protocolOf, setProtocol, type Protocol } from './host.ts'
-import { byteCount, LinkCounter, SHOWN, shownSeconds } from './link-stats.ts'
+import { byteCount, SHOWN, shownSeconds } from './link-stats.ts'
+import { counterOf, PERSIST, watchLinks } from './link-track.ts'
 import { showWindow } from './WindowHost.tsx'
 
 export const showLinkStats = (): void => showWindow('linkstats')
 /** TP ConnectionStats.cs: what was received in the theme's accent, and what was sent in its text's color; the readings as their lines. */
 const lines: PlotLine[] = [{ label: 'Download', color: '--cy', width: 2 }, { label: 'Upload', color: '--t1', width: 2 }]
 const NONE = '–'
-/** TP ConnectionStats.cs: five times a second */
-const EVERY_MS = 200
 
 /** A reading with its name before it. */
 const Cell = ({ name, children }: { name: string; children: ReactNode }) => <div className="cell"><span className="k">{name}</span><span className="v">{children}</span></div>
@@ -34,24 +33,18 @@ export default function LinkStats() {
   return <Stats key={link.id} link={link} />
 }
 
-/** TP BuildPage: Download and Upload as cards side by side, 3 to 2, each reading in a row with a line under it, over the graph. */
+/**
+ * TP BuildPage: Download and Upload as cards side by side, 3 to 2, each reading in a row with a line under it, over the graph.
+ * It fills what it is in, the window or FLY's tab: the graph, always under the two, has what is left of the height.
+ */
 function Stats({ link }: { link: LinkInfo }) {
-  const [counter] = useState(() => new LinkCounter())
+  // counted for every view of it, and with Persist data while there is none (link-track.ts)
   const [, redraw] = useReducer((n: number) => n + 1, 0)
-  const [end, setEnd] = useState(SHOWN)
-  useEffect(() => {
-    const take = (l: LinkInfo | undefined) => {
-      if (!l) return
-      counter.add(performance.now(), l)
-      const t = counter.graph.t.at(-1) ?? 0
-      setEnd((max) => (t === 0 ? SHOWN : shownSeconds(t, max)[1]))
-      redraw()
-    }
-    take(useLinks.getState().links[link.id])
-    // the links' own news comes once a second
-    const timer = setInterval(() => void rpc.call('link.list', {}).then((all) => take(all.find((l) => l.id === link.id)), () => undefined), EVERY_MS)
-    return () => clearInterval(timer)
-  }, [counter, link.id])
+  useEffect(() => watchLinks(redraw), [])
+  const counter = counterOf(link.id)
+  const [persist, setPersist] = useSetting(PERSIST, false)
+  // the seconds in view move on as TP's do; one opened on counts that are older shows their last
+  const end = shownSeconds(counter.graph.t.at(-1) ?? 0, SHOWN)[1]
 
   const s = counter.stats
   const protocol = protocolOf(link)
@@ -62,6 +55,7 @@ function Stats({ link }: { link: LinkInfo }) {
   const top = Math.max(100, ...shown.flat()) * 1.1
   const rate = (v: number | undefined) => (v === undefined ? NONE : byteCount(v))
   return (
+    <div className="link-stats-box">
     <div className="col status-page link-stats">
       <div className="pair">
         <Card title="Download" className="down">
@@ -79,11 +73,16 @@ function Stats({ link }: { link: LinkInfo }) {
       </div>
       <Card className="graph">
         {/* no titles: its legend says what it is, one line under the other */}
-        <div className="legend">{lines.map((l, i) => <span key={l.label} className="fx g6"><i className="plot-key" style={{ background: `var(${l.color})` }} />{l.label}{inView(shown[i]!)}</span>)}</div>
+        <div className="over">
+          <div className="legend">{lines.map((l, i) => <span key={l.label} className="fx g6"><i className="plot-key" style={{ background: `var(${l.color})` }} />{l.label}{inView(shown[i]!)}</span>)}</div>
+          {/* ours: beside the legend, which takes none of the graph's height */}
+          <Checkbox checked={persist} onChange={setPersist} tip="Keep counting while Link Stats is closed">Persist data</Checkbox>
+        </div>
         <div className="room">
           <Plot label="Bytes a second, Download and Upload" lines={lines} data={[[...t], [...rx], [...tx]]} x={[from, Math.max(SHOWN, end)]} y={[0, top]} xText={(x) => `${x.toFixed(0)} s`} yText={(y) => y.toFixed(0)} />
         </div>
       </Card>
+    </div>
     </div>
   )
 }

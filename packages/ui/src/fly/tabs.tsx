@@ -33,7 +33,7 @@ const flags: Partial<Record<string, readonly DisplayFlag[]>> = {
 /** TP FlightData.cs Displayed */
 export const isDisplayed = (id: string, display: Display): boolean => flags[id]?.some((f) => display[f]) ?? true
 export const hudDefaults = ['tabQuick', 'tabActions', 'tabVideo', 'tabTuning', 'tabStatus', 'tabInspector', 'tabPagePreFlight', 'tabScripts', 'tabTLogs']
-export const mapDefaults = ['tabPagemessages', 'tabParams', 'tabLiveData', 'tabLinkStats']
-export const removedDefaults = ['tabGauges', 'tabTransponder', 'tabSwarm']
+export const mapDefaults = ['tabPagemessages', 'tabParams', 'tabLiveData']
+export const removedDefaults = ['tabGauges', 'tabTransponder', 'tabSwarm', 'tabLinkStats']
 /** none: the map has the whole of its side until a tab under it is opened (the maintainer's layout) */
 export const mapOpenDefault = ''

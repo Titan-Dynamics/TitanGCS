@@ -15,6 +15,8 @@ export interface AppWindow {
   title: string
   View: ComponentType
   width?: number | string
+  /** In the page it is first this high, is made larger and smaller by its corner, and its View fills it. */
+  height?: number
   /**
    * The size of its own window. With one it opens there in the desktop app and is never in the page, as TP's are all windows
    * of their own: in the page it lies under the websites HELP and SETUP show, which Electron draws over the page. In a

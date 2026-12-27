@@ -23,6 +23,8 @@ export interface DialogProps {
   /** the buttons: the main one first */
   footer?: ReactNode
   width?: number | string
+  /** For a window that is not modal: how high it first is. With it the window is made larger and smaller by its corner, and what is in it fills it. */
+  height?: number
   /** false: the page behind stays usable, and the window is moved by its title */
   modal?: boolean
   /** where a window that is not modal first stands */
@@ -35,13 +37,15 @@ export interface DialogProps {
  * A window. It is open while it is rendered. The browser's own <dialog> keeps the focus in a modal one, puts it back
  * afterwards and makes the rest inert. A press on the scrim does nothing.
  */
-export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, width = 520, modal = true, at, alert, onKeyDown }: DialogProps) {
+export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, width = 520, height, modal = true, at, alert, onKeyDown }: DialogProps) {
   const t = useT()
   const el = useRef<HTMLDialogElement>(null)
   const name = useId()
   const form = useForm((s) => s.form)
   // on a phone a window that is not modal is a page of its own, left with Back
   const page = !modal && form === 'phone'
+  // a page of its own is the screen's size
+  const sized = !modal && !page && height !== undefined
   const [pos, setPos] = useState(at ?? { x: 120, y: 80 })
   const drag = useRef<{ dx: number; dy: number }>(undefined)
   const close = useRef(onClose)
@@ -98,7 +102,7 @@ export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, w
   }
   return (
     <dialog
-      ref={el} data-part="dialog" className={modal ? 'win' : 'win free'} style={{ width, ...(modal ? {} : { left: pos.x, top: pos.y }) }} tabIndex={-1}
+      ref={el} data-part="dialog" className={modal ? 'win' : sized ? 'win free sized' : 'win free'} style={{ width, ...(sized ? { height } : {}), ...(modal ? {} : { left: pos.x, top: pos.y }) }} tabIndex={-1}
       role={alert ? 'alertdialog' : undefined} aria-labelledby={name}
       onCancel={(e) => {
         if (e.target !== e.currentTarget) return

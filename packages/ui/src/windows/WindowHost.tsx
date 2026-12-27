@@ -43,7 +43,7 @@ export function showWindow(id: string): void {
   else showNode(id, (at) => <Shown w={w} at={at} />)
 }
 const Shown = ({ w, at }: { w: AppWindow; at: { x: number; y: number } }) => (
-  <Dialog title={w.title} width={w.width ?? 520} modal={false} at={at} onClose={() => closeWindow(w.id)}
+  <Dialog title={w.title} width={w.width ?? 520} height={w.height} modal={false} at={at} onClose={() => closeWindow(w.id)}
     onPopOut={w.popOut && (() => {
       popOutWindow(w)
       closeWindow(w.id)
