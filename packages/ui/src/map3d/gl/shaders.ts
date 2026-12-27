@@ -105,7 +105,8 @@ void main() {
   float from = coverage + (0.5 - weather) * 2.0 * weatherStrength;
   float alpha = smoothstep(from, from + softness, density) * opacity * (1.0 - smoothstep(fade.x, fade.y, length(vPosition.xy)));
   if (alpha < 0.004) discard;
-  vec3 cloud = mix(vec3(0.98, 0.98, 0.99), vec3(0.64, 0.67, 0.72), smoothstep(from, 1.0, density));
+  // a little off white, softer over the map (by the maintainer)
+  vec3 cloud = mix(vec3(0.92, 0.93, 0.95), vec3(0.64, 0.67, 0.72), smoothstep(from, 1.0, density));
   color = vec4(mix(cloud, fogColor, smoothstep(fog.x, fog.y, length(vPosition))), alpha);
 }`
 

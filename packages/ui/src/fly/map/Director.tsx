@@ -15,21 +15,18 @@ const NOTCH = 100
 const CLEAR = 0.3
 /** how far the map is drawn, and how far ahead of a camera that looks level the middle of MapLibre's view is, in meters */
 const FAR = 300_000, AHEAD = 600
-/** a change of view takes this long, in ms; the map that follows a vehicle closes a gap to it with this time constant, in s */
 /** how long the camera takes from one view to another, in ms */
 export const FLIGHT = 1100
 /** how long the HUD over the view from the vehicle takes to come and go, in ms: it is there as the camera arrives */
 export const HUD_FADE = 250
 /**
- * Into the vehicle from a view of the map's own, the camera goes behind it first, where Chase is, and is near there early in
- * that flight (early), which the ground's finer heights there come in meanwhile; it waits there for them for at most WAIT, in
- * ms, and then goes in, for INTO. TO: how long the flight to that place is
+ * Into FPV from a view of the map's own by way of Chase's place behind the vehicle, for TO ms, and from there on into it at once,
+ * for INTO; and out of it the same way back. Through that place and not to it: faster and faster to it, and on at that speed,
+ * slowing only at the end. Flown straight in, the camera came down onto the ground at a vehicle on it before the ground there
+ * had come in (by the maintainer).
  */
-const TO = 850, WAIT = 250, INTO = 500
-/** the vehicle's height above the ground under which it is gone into by way of Chase, in meters */
-const SWOOP_UNDER = 10
-/** Slow, fast at a quarter of the way, and a long slowing down after: most of the way is gone at half the time. */
-const early = (k: number): number => 1 - (1 - k) ** 4 * (1 + 4 * k)
+const TO = 850, INTO = 500
+/** the map that follows a vehicle closes a gap to it with this time constant, in s */
 const CLOSES = 0.22
 /** FPV looks at a point this far before the vehicle's nose, in meters: near, so that the way there from behind it is short */
 const NOSE = 2
@@ -116,8 +113,11 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
     /**
      * A flight from a view, begun then; `moving`: it took over from one that was on its way, so it starts at speed and only
      * slows in. `far`: it may have a long way over the ground, and goes out, over and in (views.ts arc), for `ms`.
+     * `straight`: between Chase and FPV, the eye straight there (views.ts straight), from the view of the mode it `leaves`,
+     * which goes on with the vehicle: from where that view was as it left, the camera stood still and sprang after it. `via`:
+     * to that mode's view first (TO, INTO).
      */
-    let was = mapMode(map), flight: { from: View; start: number; moving: boolean; far?: boolean; ms?: number; via?: MapMode; waits?: number; straight?: boolean; fromMode?: MapMode } | undefined
+    let was = mapMode(map), flight: { from: View; start: number; moving: boolean; far?: boolean; ms?: number; straight?: boolean; leaves?: MapMode; via?: MapMode } | undefined
     /** the picture's width in its heights, and the most meters across its height on a long flight: the world twice over */
     const wide = () => map.getContainer().clientWidth / height()
     const most = () => (height() * 40075016.686) / (512 * 2 ** 1.5)
@@ -189,11 +189,13 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
       return { lat: c.lat, lng: c.lng, alt: map.getCenterElevation(), d: distanceOf(map.getZoom(), fov, c.lat, height()), bearing: map.getBearing(), pitch: map.getPitch(), roll: map.getRoll(), fov }
     }
     /**
-     * Puts a view up. The middle of MapLibre's own view, by which it chooses the ground's detail near and far, is as far along
-     * the look whichever way it looks: AHEAD, or thrice the eye's height. Where the look met the ground it was there, nearer as
-     * the nose went down, and the far ground and its hills came and went with the nose (and camera.ts holdDetail). At the
-     * vehicle, a meter away, it drew the far hills now and then, and with MapLibre's own choice for a level look, 10 km on, no
-     * ground at all. How near the picture starts is set apart from that (depthRange).
+     * Puts a view up. The middle of MapLibre's own view is where the look meets the ground, and along a look that is level or
+     * up, or meets it further, AHEAD or thrice the eye's height on: with MapLibre's own choice for a level look, 10 km on, there
+     * was no ground at all. MapLibre loads the ground about that middle first, and lifts a camera it takes to be in its
+     * ground by the heights it has for it (6.22 raiseCameraByPitchAndZoom): with the middle always far along the look, the
+     * ground at a vehicle on it came last, and the camera flown to it stood meters over it until it came. The ground's detail
+     * is by the camera's own height over it, wherever that middle is (camera.ts holdDetail). How near the picture starts is
+     * set apart from that (depthRange).
      */
     const show = (v: View) => {
       const eye = eyeOf(v), slope = v.pitch - 90
@@ -202,7 +204,7 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
       const over = Math.max(1, eye.alt - under), most = Math.max(AHEAD, over * 3)
       // the ground's detail by the camera's own height over it, whichever way it looks (camera.ts holdDetail)
       setOverGround(map, over, eye.lat)
-      const reach = most
+      const reach = slope < -0.5 ? Math.min(most, over / Math.sin(-slope * RAD)) : most
       const to = onMap(away(eye, v.bearing, Math.cos(slope * RAD) * reach))
       // with MapLibre's own start of the picture, not the last view's: see fit() (camera.ts)
       if (Math.abs(map.getVerticalFieldOfView() - v.fov) > 0.005) {
@@ -310,16 +312,15 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
         // Between two free views the map tilts by itself (camera.ts); any other change is flown. One that comes while a flight is
         // on its way starts a new one from where the camera is: the old one's end has changed under it
         if (p && (rigged(m) || rigged(was) || flight)) {
-          // Into the vehicle from a view of the map's own, near the ground: by way of the place behind it, where Chase is (WAIT).
-          // Flown straight in, the camera arrived before the ground's finer heights did, and the ground jumped under it as they
-          // came. Higher, the ground is far below the look and does not, and it is flown straight in (by the maintainer)
-          const low = p.alt - (map.queryTerrainElevation([p.lng, p.lat]) ?? 0) < SWOOP_UNDER
-          const swoop = m === 'fpv' && !rigged(was) && low
-          if (swoop) place = behind()
-          // Chase to FPV and back: the eye goes straight there (views.ts straight), from the view it leaves as it goes on with the
-          // vehicle. From where that view was when it left, the camera stood still as the vehicle flew on, and sprang after it
           const between = rigged(m) && rigged(was)
-          flight = { from: shown ?? viewOf(), start: now, moving: flight !== undefined, ...(swoop && { via: 'chase' as const, ms: TO }), ...(between && { straight: true }), ...(between && !flight && { fromMode: was }) }
+          const into = m === 'fpv' && !rigged(was), out = was === 'fpv' && !rigged(m)
+          if (into || out) place = behind()
+          flight = {
+            from: shown ?? viewOf(), start: now, moving: flight !== undefined, ...(between && { straight: true }), ...(between && !flight && { leaves: was }),
+            ...(into && { via: 'chase' as const, ms: TO }),
+            // back out to Chase's place as Chase to FPV goes, and from there out
+            ...(out && { via: 'chase' as const, ms: INTO, straight: true, ...(!flight && { leaves: was }) }),
+          }
           setInside(map, false)
           drive(true)
         }
@@ -338,24 +339,14 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
         return
       }
       if (flight) {
-        const k = Math.min(1, (now - flight.start) / (flight.ms ?? FLIGHT)), by = flight.moving ? 1 - (1 - k) ** 3 : flight.via ? early(k) : ease(k)
-        // behind the vehicle until the ground there has come in, and then into it
-        if (flight.waits !== undefined) {
-          show(target(flight.via ?? m, p))
-          const waited = now - flight.waits
-          if (waited < WAIT && !map.areTilesLoaded()) return
-          flight = { from: shown ?? viewOf(), start: now, moving: false, ms: INTO, straight: true, fromMode: 'chase' }
-          return
-        }
-        const from = flight.fromMode ? target(flight.fromMode, p) : flight.from, to = target(flight.via ?? m, p, from)
+        const k = Math.min(1, (now - flight.start) / (flight.ms ?? FLIGHT)), by = flight.moving ? 1 - (1 - k) ** 3 : flight.via ? k * k : ease(k)
+        const from = flight.leaves ? target(flight.leaves, p) : flight.from, to = target(flight.via ?? m, p, from)
         const v = flight.far ? arc(from, to, wide(), most()).at(by) : flight.straight ? straight(from, to, by) : blend(from, to, by)
         show(v)
         if (m === 'fpv' && !flight.via) setInside(map, now - flight.start >= (flight.ms ?? FLIGHT) - HUD_FADE)
         if (k < 1) return
-        if (flight.via) {
-          flight = { ...flight, waits: now }
-          return
-        }
+        // behind the vehicle: on into it, or out, at once
+        if (flight.via) return void (flight = { from: v, start: now, moving: true, ms: m === 'fpv' ? INTO : TO, straight: m === 'fpv', leaves: flight.via })
         flight = undefined
         if (!rigged(m)) land(v)
         return

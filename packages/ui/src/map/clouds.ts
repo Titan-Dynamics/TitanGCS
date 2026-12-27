@@ -39,6 +39,8 @@ const wrap = (v: number): number => v - Math.floor(v)
 const HIGHEST = 30_000
 /** how far under a layer the camera is before it is all there, in meters */
 const RISE = 900
+/** how much of TP's opacity each layer has: softer over the map, by the maintainer */
+const SOFT = 0.85
 /** the clouds drift: drawn again this often while they are in sight and nothing else moves the map, in ms */
 const DRIFT_MS = 120
 
@@ -127,7 +129,7 @@ class Clouds implements CustomLayerInterface {
       ;(u['detailOffset']!.value as Vector2).set(...drift(DETAIL_DRIFT, detail))
       ;(u['weatherOffset']!.value as Vector2).set(...drift(WEATHER_DRIFT, WEATHER_SCALE))
       u['coverage']!.value = this.#cover!.values[i]!
-      u['opacity']!.value = l.opacity * under[i]!
+      u['opacity']!.value = l.opacity * SOFT * under[i]!
       ;(u['fade']!.value as Vector2).set(radius * CLOUD_FADE.start, radius * CLOUD_FADE.end)
       ;(u['fog']!.value as Vector2).set(fog.start, fog.end)
       ;(u['fogColor']!.value as Vector3).set(...color)
