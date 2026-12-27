@@ -471,8 +471,8 @@ export function ModelLayer({ hide }: { hide?: string | undefined }) {
     map.addLayer(l)
     return () => {
       layer.current = undefined
-      // the map may have been removed first
-      try { map.removeLayer(l.id) } catch { /* gone */ }
+      // the map may have been removed first, or have lost the layer with its style: asked to remove one it has not, it says so as an error
+      try { if (map.getLayer(l.id)) map.removeLayer(l.id) } catch { /* gone */ }
     }
   }, [map])
   useEffect(() => { posesOf(map).scenes = scenes }, [map, scenes])
