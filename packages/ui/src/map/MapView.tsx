@@ -98,6 +98,41 @@ export interface MapViewProps {
   label?: string
 }
 
+/** a press that goes farther than this, in px, moves the map and is no click: as MapLibre has it (clickTolerance) */
+const STILL = 3
+/**
+ * A click on the map is a press that stays where it is, and a double click is two of them. The system says one after a drag too, and
+ * a double one after two that begin at the same place. MapLibre leaves out the first alone, and only where it was told of the press,
+ * which it isn't while the camera goes round a vehicle (fly/map/Director.tsx).
+ */
+function stillClicks(el: HTMLElement): () => void {
+  let from: { x: number; y: number } | undefined, moved = false, before = false
+  const down = (e: PointerEvent) => {
+    before = moved
+    moved = false
+    from = { x: e.clientX, y: e.clientY }
+  }
+  const move = (e: PointerEvent) => { if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) >= STILL) moved = true }
+  const up = () => { from = undefined }
+  // what is drawn over the map, a marker, has its own ways
+  const click = (e: MouseEvent) => { if ((moved || (e.type === 'dblclick' && before)) && (e.target === el || e.target instanceof HTMLCanvasElement)) e.stopPropagation() }
+  // before MapLibre and the map's own listeners, which are on the same element
+  const capture = { capture: true }
+  el.addEventListener('pointerdown', down, capture)
+  el.addEventListener('pointermove', move, capture)
+  el.addEventListener('pointerup', up, capture)
+  el.addEventListener('pointercancel', up, capture)
+  el.addEventListener('click', click, capture)
+  el.addEventListener('dblclick', click, capture)
+  return () => {
+    el.removeEventListener('pointerdown', down, capture)
+    el.removeEventListener('pointermove', move, capture)
+    el.removeEventListener('pointerup', up, capture)
+    el.removeEventListener('pointercancel', up, capture)
+    el.removeEventListener('click', click, capture)
+    el.removeEventListener('dblclick', click, capture)
+  }
+}
 /** A map of the chosen provider, seen from above until it is tilted. Layers go inside it. */
 export function MapView({ provider = '', remember = 'maplast', tilt = false, onClick, onDoubleClick, onContextMenu, onPointer, children, label = 'Map' }: MapViewProps) {
   const box = useRef<HTMLDivElement>(null)
@@ -131,6 +166,7 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
     m.touchPitch.disable()
     m.keyboard.disableRotation()
     m.on('click', (e) => calls.current.onClick?.(e.lngLat, e))
+    const steady = stillClicks(m.getCanvasContainer())
     m.on('dblclick', (e) => calls.current.onDoubleClick?.(e.lngLat, e))
     m.on('mousemove', (e) => calls.current.onPointer?.(e.lngLat))
     m.on('mouseout', () => calls.current.onPointer?.(undefined))
@@ -171,6 +207,7 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
       clearTimeout(timer)
       setMap(undefined)
       controls?.()
+      steady()
       forget(m)
       m.remove()
     }
