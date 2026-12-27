@@ -29,7 +29,7 @@ test('the radar is over the map in every view, and comes and goes with the ADSB 
     for (const color of ['red', 'yellow', 'green'] as const) await expect.poll(() => share(color), color).toBeGreaterThan(8)
     await shot(page, `radar-${view.toLowerCase()}`)
   }
-  const tick = page.getByRole('checkbox', { name: 'ADSB', exact: true })
+  const tick = page.getByRole('checkbox', { name: 'ADS-B', exact: true })
   await tick.click()
   await expect(radar).toHaveCount(0)
   await tick.click()
@@ -138,7 +138,7 @@ for (const theme of ['td', 'recon', 'glacier', 'neon-dusk'])
 test.describe('with no aircraft', () => {
   test.use({ query: 'fake=1&traffic=none' })
   test('the radar is not there', async ({ started: { page } }) => {
-    await expect(page.getByRole('checkbox', { name: 'ADSB', exact: true })).toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'ADS-B', exact: true })).toBeChecked()
     await page.waitForTimeout(1500)
     await expect(page.getByRole('group', { name: 'ADSB radar' })).toHaveCount(0)
   })

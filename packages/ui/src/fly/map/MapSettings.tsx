@@ -1,4 +1,5 @@
 import { TfrStatus } from '../../map/airspace/Airspace.tsx'
+import { ADSB_MOST, ADSB_MOST_DEFAULT } from '../../map/airspace/traffic.ts'
 import { showWindow } from '../../windows/WindowHost.tsx'
 import { Button, Checkbox, Dialog, NumberField, prompt, Select, showError } from '../../components/index.ts'
 import { lineColors } from '../../map/index.ts'
@@ -50,6 +51,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   const [track, setTrack] = useSetting('NUM_tracklength', 200)
   const [access, setAccess] = useSetting('mapCache', 'ServerAndCache')
   const [traffic, setTraffic] = useSetting('enableadsb', false)
+  const [most, setMost] = useSetting(ADSB_MOST, ADSB_MOST_DEFAULT)
   const saved = useSettingsFrom('mapicondesc_default')['mapicondesc_default'] ?? tooltipDefault
   const tooltip = async (on: boolean) => {
     if (!on) return setTip('')
@@ -96,7 +98,11 @@ export function MapSettings({ onClose }: { onClose(): void }) {
           <Group title="Overlays">
             <Toggle label="Airports" setting="showairports" />
             <Toggle label="No-fly zones" setting="ShowNoFly" />
-            <Checkbox checked={traffic} onChange={(on) => void (on ? askTraffic() : Promise.resolve(true)).then((yes) => yes && setTraffic(on))}>ADS-B traffic</Checkbox>
+            <div className="fx g12" style={{ alignItems: 'center' }}>
+              <Checkbox checked={traffic} onChange={(on) => void (on ? askTraffic() : Promise.resolve(true)).then((yes) => yes && setTraffic(on))}>ADS-B traffic</Checkbox>
+              {/* how many at most, the nearest to the vehicle or to the middle of the map (by the maintainer) */}
+              {traffic && <NumberField small aria-label="Most aircraft" start="Max" data-tip="Most aircraft shown, the nearest" value={most} min={1} max={2000} step={10} decimals={0} width={100} onChange={setMost} />}
+            </div>
             <Toggle label="TFRs (US temporary flight restrictions)" setting="showtfr" />
             <TfrStatus />
           </Group>

@@ -54,7 +54,8 @@ export const defaults: readonly DashboardTile[] = [
   tileOf('DistToHome', { color: 'LimeGreen' }), tileOf('wp_dist', { color: 'Orange' }), tileOf('distTraveled', { color: 'YellowGreen' }),
   // of the radio's own report, by the maintainer, where TP has the receiver's rxrssi. Its levels are near the weakest that TitanLRS hears at 200 Hz, -111 dBm
   tileOf('mlrs_rssi_down1', { label: 'Downlink RSSI', color: 'Aqua', bar: true, barFrom: -110, barTo: -40, alert: 'Below', caution: -95, warning: -105 }), tileOf('battery_voltage', { color: '#FFFF80', trend: true }),
-  tileOf('current', { color: '#FF8080' }), tileOf('watts', { color: '#FF8080' }), tileOf('battery_usedmah', { color: 'Violet' }), tileOf('battery_whperkm', { color: 'CornflowerBlue' }),
+  // the battery's current, power and energy for a distance with their trends, by the maintainer
+  tileOf('current', { color: '#FF8080', trend: true }), tileOf('watts', { color: '#FF8080', trend: true }), tileOf('battery_usedmah', { color: 'Violet' }), tileOf('battery_whperkm', { color: 'CornflowerBlue', trend: true }),
 ]
 /** What Reset gives: the ones it starts with, in the colors a theme has for that, by their values, `default` for the rest. From then on they are the person's. */
 export const resetTiles = (colors: Readonly<Record<string, string>>): DashboardTile[] => defaults.map((t) => ({ ...t, color: colors[t.value] ?? colors['default'] ?? t.color }))

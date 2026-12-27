@@ -201,7 +201,7 @@ function ViewSwitch({ vehicle, children }: { vehicle: boolean; children?: ReactN
         ]} />
       {/* the HUD's tick, before the aircraft's: it comes and goes with the view from the vehicle, making and giving up its room (fly.css) */}
       <span className={mode === 'fpv' ? 'fly-comes on' : 'fly-comes'} inert={mode !== 'fpv'} aria-hidden={mode !== 'fpv' || undefined}><Checkbox checked={hud} onChange={setHud}>HUD</Checkbox></span>
-      <Checkbox checked={traffic} onChange={setTraffic}>ADSB</Checkbox>
+      <Checkbox checked={traffic} onChange={setTraffic}>ADS-B</Checkbox>
     </>
   )
 }

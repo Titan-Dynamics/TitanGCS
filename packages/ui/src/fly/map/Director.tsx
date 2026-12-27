@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { LngLat, type Map as GlMap } from 'maplibre-gl'
 import type { VehicleKey } from '@tgcs/core/api/link.ts'
-import { deepest, depthRange, fit, fovFor, freeZoom, fromWheel, haltGlide, mapMode, rigged, setDriven, setInside, setMapMode, settle, setViewZoom, TILT, TRACKPAD, type MapMode } from '../../map/camera.ts'
+import { deepest, depthRange, fit, fovFor, freeZoom, fromWheel, haltGlide, mapMode, rigged, setDriven, setInside, setMapMode, setOverGround, settle, setViewZoom, TILT, TRACKPAD, type MapMode } from '../../map/camera.ts'
 import { useMap } from '../../map/MapView.tsx'
 import { posesOf, type Pose } from '../../map/poses.ts'
 import { arc, away, blend, distanceOf, ease, eyeOf, onMap, straight, zoomOf, type View } from '../../map/views.ts'
@@ -189,17 +189,20 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
       return { lat: c.lat, lng: c.lng, alt: map.getCenterElevation(), d: distanceOf(map.getZoom(), fov, c.lat, height()), bearing: map.getBearing(), pitch: map.getPitch(), roll: map.getRoll(), fov }
     }
     /**
-     * Puts a view up. The middle of MapLibre's own view, by which it chooses the ground's detail near and far, is where the
-     * look meets the ground, and no further than AHEAD or thrice the eye's height for a look that never does: at the vehicle, a
-     * meter away, it drew the far hills now and then, and with its own choice for a level look, 10 km on, no ground at all. How
-     * near the picture starts is set apart from that (depthRange).
+     * Puts a view up. The middle of MapLibre's own view, by which it chooses the ground's detail near and far, is as far along
+     * the look whichever way it looks: AHEAD, or thrice the eye's height. Where the look met the ground it was there, nearer as
+     * the nose went down, and the far ground and its hills came and went with the nose (and camera.ts holdDetail). At the
+     * vehicle, a meter away, it drew the far hills now and then, and with MapLibre's own choice for a level look, 10 km on, no
+     * ground at all. How near the picture starts is set apart from that (depthRange).
      */
     const show = (v: View) => {
       const eye = eyeOf(v), slope = v.pitch - 90
       const under = map.queryTerrainElevation([eye.lng, eye.lat]) ?? 0
       eye.alt = Math.max(eye.alt, under + CLEAR)
       const over = Math.max(1, eye.alt - under), most = Math.max(AHEAD, over * 3)
-      const reach = slope < -0.5 ? Math.min(most, over / Math.sin(-slope * RAD)) : most
+      // the ground's detail by the camera's own height over it, whichever way it looks (camera.ts holdDetail)
+      setOverGround(map, over, eye.lat)
+      const reach = most
       const to = onMap(away(eye, v.bearing, Math.cos(slope * RAD) * reach))
       // with MapLibre's own start of the picture, not the last view's: see fit() (camera.ts)
       if (Math.abs(map.getVerticalFieldOfView() - v.fov) > 0.005) {

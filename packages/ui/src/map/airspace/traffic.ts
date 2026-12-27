@@ -3,7 +3,7 @@ import { ADSB_EMITTER_TYPE as E } from '@tgcs/core/mavlink/generated/enums.ts'
 import type { TrafficState } from '@tgcs/core/api/traffic.ts'
 import { distanceOf } from '@tgcs/core/mission/geodesy.ts'
 import { categoryName, DEFAULT_SERVER, emitterOf, migrateServer, predict, type Plane } from '@tgcs/core/outputs/adsb/index.ts'
-import { link } from '../../stores/index.ts'
+import { fastRef, link, readSetting, useVehicles } from '../../stores/index.ts'
 import type { DisplayUnits } from '@tgcs/core/util/units.ts'
 import { pure, trafficColor, type TrafficColors } from '@tgcs/core/map3d/traffic.ts'
 import { amount, rgbOf, token, type TokenName } from '../../theme/tokens.ts'
@@ -67,6 +67,19 @@ useTraffic.subscribe(({ planes }) => {
   const here = new Set(planes.map((p) => p.id))
   for (const id of headings.keys()) if (!here.has(id)) headings.delete(id)
 })
+/** The most aircraft the map shows, the nearest (by the maintainer): Max beside its ADSB tick */
+export const ADSB_MOST = 'adsb_max_shown', ADSB_MOST_DEFAULT = 100
+/** Where the nearest are counted from: the active vehicle, or with none the middle of the map's view. */
+export function trafficFrom(middle: { lat: number; lng: number }): { lat: number; lng: number } {
+  const mine = fastRef(useVehicles.getState().selected ?? '').current
+  return mine && (mine.lat !== 0 || mine.lng !== 0) ? { lat: mine.lat, lng: mine.lng } : middle
+}
+/** The nearest of them to a place, as far as Max allows: all of them, where they are fewer. */
+export function nearestTraffic<P extends Plane>(planes: readonly P[], from: { lat: number; lng: number }, now = Date.now()): readonly P[] {
+  const most = Math.max(1, Number(readSetting(ADSB_MOST, ADSB_MOST_DEFAULT)) || ADSB_MOST_DEFAULT)
+  if (planes.length <= most) return planes
+  return planes.map((p) => ({ p, away: distanceOf(from, predict(p, now)) })).sort((a, b) => a.away - b.away).slice(0, most).map((x) => x.p)
+}
 /** The aircraft that are on their way out of sight, and how much of them is still to be seen, 1 to 0; none once they are gone. */
 export function leavingTraffic(now = performance.now()): { planes: readonly Plane[]; seen: number } | undefined {
   if (!leaving) return undefined

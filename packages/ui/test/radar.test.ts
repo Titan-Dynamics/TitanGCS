@@ -2,7 +2,8 @@ import { expect, it } from 'vitest'
 import { newpos } from '@tgcs/core/mission/geodesy.ts'
 import type { Plane } from '@tgcs/core/outputs/adsb/index.ts'
 import { blips, nextRange, ringStep, wheeled } from '../src/map/airspace/blips.ts'
-import { bankOf, shownHeading, threatColor } from '../src/map/airspace/traffic.ts'
+import { ADSB_MOST, bankOf, nearestTraffic, shownHeading, threatColor } from '../src/map/airspace/traffic.ts'
+import { writeSetting } from '../src/stores/index.ts'
 
 const own = { lat: 34, lng: -118 }
 const plane = (bearing: number, meters: number, more: Partial<Plane> = {}) =>
@@ -54,4 +55,12 @@ it('banks an aircraft into its turn as its speed asks, to 30 degrees, and levels
   // the same heading for a while: level again
   for (let t = 6100; t <= 14_000; t += 100) shownHeading('b1', 108, t)
   expect(Math.abs(bankOf('b1', 60))).toBeLessThan(1)
+})
+it('shows as many aircraft as Max, the nearest', () => {
+  const near = (d: number, id: string) => ({ ...plane(0, d), id })
+  const all = [near(9000, 'far'), near(100, 'a'), near(3000, 'c'), near(500, 'b')]
+  writeSetting(ADSB_MOST, 2)
+  expect(nearestTraffic(all, own, 0).map((p) => p.id)).toEqual(['a', 'b'])
+  writeSetting(ADSB_MOST, 10)
+  expect(nearestTraffic(all, own, 0)).toHaveLength(4)
 })

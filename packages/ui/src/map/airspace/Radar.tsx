@@ -8,7 +8,7 @@ import { IconButton } from '../../components/index.ts'
 import { blips, type Blip, nextRange, RADAR_RANGE, ringStep, wheeled } from './blips.ts'
 import { PlaneFacts } from './PlaneFacts.tsx'
 import { spriteShape } from './sprites.ts'
-import { factsFrom, leavingTraffic, radarColors, shownHeading, sprite, threatColor, TRAFFIC_FADE, useTraffic } from './traffic.ts'
+import { factsFrom, leavingTraffic, nearestTraffic, radarColors, shownHeading, sprite, threatColor, TRAFFIC_FADE, useTraffic } from './traffic.ts'
 import './airspace.css'
 
 /** room for the four points outside the last ring, and a little past them to the edge, in px */
@@ -246,7 +246,9 @@ export function Radar() {
       const now = Date.now(), going = leavingTraffic(), colors = radarColors(), reach = (end / r) * range
       // turned as the map has them, over a second to each heading they report
       const eased = (p: { id: string; heading: number }) => shownHeading(p.id, p.heading)
-      for (const { planes, seen: left } of [{ planes: useTraffic.getState().planes, seen: 1 }, ...(going ? [going] : [])])
+      // as many as the map has (Max), the nearest
+      const mostNear = nearestTraffic(useTraffic.getState().planes, own, now)
+      for (const { planes, seen: left } of [{ planes: mostNear, seen: 1 }, ...(going ? [going] : [])])
         for (const b of blips(planes, own, up, now, range, reach, eased)) {
           const color = threatColor(b.plane, b.away, colors)
           const { name, scale } = sprite(b.plane.category), shape = spriteShape(name), size = scale * TINY * k * (b.plane.onGround ? GROUNDED : 1)
@@ -260,7 +262,7 @@ export function Radar() {
           ctx.fill(shape)
           ctx.restore()
         }
-      const shown = blips(useTraffic.getState().planes, own, up, now, range, reach, eased)
+      const shown = blips(mostNear, own, up, now, range, reach, eased)
       drawn.current = shown.map((b) => ({ id: b.plane.id, x: x / dpr + b.x * r, y: y / dpr + b.y * r }))
       tags(pen, shown, r, own.alt, text, large)
       // where the vehicle heads: a faint dotted line from it to the last ring (the maintainer's)

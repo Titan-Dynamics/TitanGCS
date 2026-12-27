@@ -25,7 +25,7 @@ import { desktop, fastRef, readField, readParam, readSetting, useSelectedKey, us
 import { amount, rgbOf, token } from '../theme/tokens.ts'
 import { ABOVE_GROUND, drawnHalf } from './airspace/sprites.ts'
 import { aircraftModel } from './airspace/models.ts'
-import { awayColors, bankOf, leavingTraffic, planeColor, shownHeading, sprite, useTraffic } from './airspace/traffic.ts'
+import { awayColors, bankOf, leavingTraffic, nearestTraffic, planeColor, shownHeading, sprite, trafficFrom, useTraffic } from './airspace/traffic.ts'
 import { cameraEye, mapMode, pixelsPerMeter, rigged } from './camera.ts'
 import { useMap } from './MapView.tsx'
 import { posesOf, type Pose } from './poses.ts'
@@ -298,12 +298,12 @@ class Models implements CustomLayerInterface {
   #traffic(): Glow[] {
     const now = Date.now()
     // how far each is from the selected vehicle, or from the middle of the map without one: what TP's 3D map colors it by
-    const mine = fastRef(this.options.selected ?? '').current, middle = this.#map.getCenter()
-    const from = mine && (mine.lat !== 0 || mine.lng !== 0) ? { lat: mine.lat, lng: mine.lng } : { lat: middle.lat, lng: middle.lng }
+    const middle = this.#map.getCenter(), from = trafficFrom({ lat: middle.lat, lng: middle.lng })
     // those that were turned off go on for a moment, ever fainter (airspace/traffic.ts)
     const going = leavingTraffic(), colors = awayColors()
     if (going) this.#map.triggerRepaint()
-    return [...useTraffic.getState().planes.map((p) => ({ p, seen: 1 })), ...(going?.planes ?? []).map((p) => ({ p, seen: going!.seen }))].filter(({ p }) => p.obstacle === undefined).map(({ p, seen }) => {
+    // as many as Max, the nearest
+    return [...nearestTraffic(useTraffic.getState().planes, from, now).map((p) => ({ p, seen: 1 })), ...(going?.planes ?? []).map((p) => ({ p, seen: going!.seen }))].filter(({ p }) => p.obstacle === undefined).map(({ p, seen }) => {
       const at = predict(p, now), ground = this.#map.queryTerrainElevation([at.lng, at.lat]), away = distanceOf(from, at)
       const { name, scale } = sprite(p.category), tint = planeColor(p)
       return {

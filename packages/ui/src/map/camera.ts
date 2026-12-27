@@ -50,6 +50,8 @@ interface Camera {
   shows?: number | undefined
   /** the camera is in the vehicle, or as near arriving there as the HUD over it takes to fade in (Director.tsx) */
   inside?: boolean
+  /** how high a driven camera is over the ground, in the map's own units (of the world's width), for the ground's detail */
+  overGround?: number | undefined
 }
 const cameras = new WeakMap<GlMap, Camera>()
 const cameraOf = (map: GlMap): Camera => {
@@ -70,10 +72,18 @@ export const HAZE = 'Map_Haze', HAZE_DEFAULT = 50
 export const haze = (): number => Math.min(1, Math.max(0, readSetting(HAZE, HAZE_DEFAULT) / 100))
 /** The HUD's sky, half way to white, as the 3D map had it. TP Map3D.SkyColors. */
 const lighter = (name: TokenName): string => `rgb(${rgbOf(name).map((v) => Math.round(v * 0.5 + 127.5)).join(' ')})`
-export const sky = (): SkySpecification => ({
+/**
+ * The sky, and the haze over the ground from the middle of the view to the horizon by the Haze setting. Seen from the vehicle
+ * (`near`: Chase, FPV) there is none over the ground, only the sky's at the horizon: MapLibre's haze goes from the middle of
+ * its view to a far end it takes from the camera's tilt (6.22 mercator_camera_math fogMatrix), so with the nose going up and
+ * down it slid over the ground, and hid the far hills and showed them again (by the maintainer).
+ */
+export const sky = (near = false): SkySpecification => ({
   'sky-color': lighter('map.sky3d.top'), 'horizon-color': lighter('map.sky3d.horizon'), 'fog-color': lighter('map.sky3d.horizon'),
-  'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 1 - 0.3 * haze(), 'atmosphere-blend': 0,
+  'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': near ? 1 : 1 - 0.3 * haze(), 'atmosphere-blend': 0,
 })
+/** The sky for the map's view now. */
+export const skyOf = (map: GlMap): SkySpecification => sky(rigged(mapMode(map)))
 
 /**
  * From how near to how far the map draws, in MapLibre's own measure, a pixel at the middle of the view; none is MapLibre's own.
@@ -126,7 +136,37 @@ export function inSight(map: GlMap, at: { lat: number; lng: number; alt: number 
 export const setDriven = (map: GlMap, on: boolean): void => {
   const c = cameraOf(map)
   if (on) c.deepest ??= map.getMaxZoom()
+  else c.overGround = undefined
   c.driven = on
+}
+/** How high a driven camera is over the ground at `lat`, in meters: what the ground's detail is chosen by (holdDetail). */
+export const setOverGround = (map: GlMap, meters: number, lat: number): void => {
+  cameraOf(map).overGround = meters / (40075016.686 * Math.cos((lat * Math.PI) / 180))
+}
+type TileZoom = (centerZoom: number, toTile2d: number, toTileUp: number, toCenter3d: number, fov: number) => number
+const held = new WeakSet<object>()
+/**
+ * The ground's detail by how far each piece of it is from the camera, as MapLibre has it (covering_tiles.ts
+ * createCalculateTileZoomFunction, with its own numbers), but with the camera's height over the ground where it has its height
+ * over the middle of its view. That middle is where a driven camera's look meets the ground, and for a look that is level or
+ * up, which never does, at the camera's own height: MapLibre took the camera to be on the ground, and left the far ground out,
+ * so that hills came and went as the nose went up and down. By the maintainer.
+ */
+function holdDetail(map: GlMap): void {
+  // the sources by MapLibre's own list of them (6.22 Style.tileManagers), and not a copy of the whole style each time
+  const sources = (map as unknown as { style?: { tileManagers?: Record<string, unknown> } }).style?.tileManagers ?? {}
+  for (const id of Object.keys(sources)) {
+    const source = map.getSource(id) as unknown as { calculateTileZoom?: TileZoom } | undefined
+    if (!source || held.has(source)) continue
+    held.add(source)
+    // MapLibre's own rule, which a source has only once it is asked for it
+    map.setSourceTileLodParams(9.314, 3, id)
+    const own = source.calculateTileZoom!
+    source.calculateTileZoom = (centerZoom, toTile2d, toTileUp, toCenter3d, fov) => {
+      const over = cameraOf(map).overGround
+      return own(centerZoom, toTile2d, over === undefined ? toTileUp : Math.min(over, toCenter3d * 0.999), toCenter3d, fov)
+    }
+  }
 }
 /**
  * The deepest zoom of the map's own views: its provider's. A driven camera has MapLibre's limit raised for as long as it is
@@ -178,17 +218,20 @@ function eyeFor(map: GlMap): Eye | undefined {
 export function dress(map: GlMap): void {
   setTerrain(map, true)
   keepAround(map, () => eyeFor(map))
-  map.setSky(sky())
+  map.setSky(skyOf(map))
   addClouds(map)
   // the haze is a setting
   let was = haze()
   const off = onSettings(() => {
     if (was === (was = haze())) return
-    try { map.setSky(sky()) } catch { /* gone */ }
+    try { map.setSky(skyOf(map)) } catch { /* gone */ }
   })
   map.once('remove', off)
   map.on('pitch', () => fit(map))
   map.on('resize', () => fit(map))
+  // each source the style has, now and as more come
+  holdDetail(map)
+  map.on('styledata', () => holdDetail(map))
   // zoomed out past the line while tilted, it levels; not on its own way in from there
   map.on('zoom', () => { if (mapMode(map) === '3d' && farOut(map) && !glides.has(map) && !cameraOf(map).driven) setMapMode(map, '2d') })
   fit(map)
@@ -210,6 +253,8 @@ export function setMapMode(map: GlMap, mode: MapMode): void {
   const rig = (m: MapMode) => m === 'chase' || m === 'fpv'
   if (!rig(was) && rig(mode)) cameraOf(map).zoom = map.getZoom()
   note(map, mode)
+  // the haze nearer from the vehicle, and back
+  if (rig(was) !== rig(mode) && map.getTerrain()) try { map.setSky(skyOf(map)) } catch { /* gone */ }
   // not while the camera is flown: what flies it takes it to the new view from where it is
   if (!rig(was) && !rig(mode) && !cameraOf(map).driven) settle(map)
 }

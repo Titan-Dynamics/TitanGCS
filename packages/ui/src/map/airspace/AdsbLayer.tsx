@@ -7,7 +7,7 @@ import { project3 } from '../scene3d.ts'
 import { useMap, type LngLat } from '../MapView.tsx'
 import { IconButton } from '../../components/index.ts'
 import { PlaneFacts } from './PlaneFacts.tsx'
-import { factsFrom, sprite, useTraffic } from './traffic.ts'
+import { factsFrom, nearestTraffic, sprite, trafficFrom, useTraffic } from './traffic.ts'
 import { ABOVE_GROUND, drawnHalf } from './sprites.ts'
 import { mapMode, pixelsPerMeter, rigged } from '../camera.ts'
 import { token } from '../../theme/tokens.ts'
@@ -75,8 +75,9 @@ export function AdsbLayer() {
   useEffect(() => {
     if (!any) return
     const at = (e: { point: { x: number; y: number } }) => {
-      const now = Date.now()
-      return useTraffic.getState().planes.filter((p) => p.obstacle === undefined).map((p) => {
+      const now = Date.now(), middle = map.getCenter()
+      // those the map shows: as many as Max, the nearest
+      return nearestTraffic(useTraffic.getState().planes, trafficFrom({ lat: middle.lat, lng: middle.lng }), now).filter((p) => p.obstacle === undefined).map((p) => {
         // where the map draws it, lifted off the ground as it is (ModelLayer), and on most of its picture: up close that is far
         // wider than the 22 pixels from its middle that are enough from afar
         const at = predict(p, now), ground = map.queryTerrainElevation([at.lng, at.lat]), to = { ...at, alt: Math.max(at.alt, (ground ?? at.alt) + ABOVE_GROUND) }
