@@ -1,0 +1,41 @@
+name: Nightly
+# The whole of the app's tests on development, each night and by hand: close to an hour of them, in four parts. It holds
+# nothing back; it says the next morning what broke. The tests that fly a simulator leave themselves out here.
+on:
+  schedule:
+    - cron: '0 10 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # a schedule runs from the default branch, which is main
+          ref: development
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:e2e --shard=${{ matrix.part }}/4 --workers=2
+      - name: Keep what the failed tests saw
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-results-${{ matrix.part }}
+          path: apps/desktop/test-results
+          retention-days: 7

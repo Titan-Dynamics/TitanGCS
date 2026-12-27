@@ -1,5 +1,6 @@
 name: CI
-# Every push and pull request is packaged for the three systems; nothing is tested here. As in Titan Planner's main.yml, a push to
+# Every push and pull request is checked (types, lint, unit tests), has the smoke set of the app's tests run, and is packaged
+# for the three systems. As in Titan Planner's main.yml, a push to
 # development also publishes the rolling development-build prerelease and a push to main the TitanGCS-<version>
 # release; the in-app updater reads both (apps/desktop/src/main/updater.ts).
 on:
@@ -16,7 +17,49 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Builds only: no checks or tests run here (typecheck, lint, unit, app and SITL tests are run locally, see AGENTS.md).
+  # Types, lint and the unit tests, a few minutes: nothing is published without them
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          # v5 caches the packageManager's store by itself, asking pnpm where it is before corepack has made it
+          package-manager-cache: false
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+
+  # The smoke set of the app's tests (those tagged @smoke, apps/desktop/tests/app.ts): starting, connecting, the safety
+  # questions, writes to the vehicle and each main area once. It holds no build back yet: it is to be seen green here for a
+  # while first. The whole suite runs each night (nightly.yml); SITL and the packaged app are tested before a release
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        # PowerShell, Windows' own, would take @smoke for an array and pass nothing
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          # v5 caches the packageManager's store by itself, asking pnpm where it is before corepack has made it
+          package-manager-cache: false
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:e2e --grep @smoke --workers=2
+      - name: Keep what the failed tests saw
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-results
+          path: apps/desktop/test-results
+          retention-days: 7
+
   # The limits fail a job that hangs instead of letting it run on.
   package:
     strategy:
@@ -61,7 +104,7 @@ jobs:
 
   publish:
     name: Publish release
-    needs: package
+    needs: [package, check]
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/development' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 5

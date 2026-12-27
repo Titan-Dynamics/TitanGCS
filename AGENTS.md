@@ -43,13 +43,18 @@ corepack pnpm dev       # the app from source, reloading the interface as it cha
 
 GitHub Actions, `.github/workflows/ci.yml`, as Titan Planner's `main.yml`:
 
-- **CI builds only: it runs no checks and no tests.** Types, lint, unit tests, the app's tests and SITL are run locally
-  (`corepack pnpm check`, `corepack pnpm test:e2e`, `corepack pnpm test:sitl`) before a push and before a release.
+- **check**, on every push and pull request: types, lint and the unit tests (`pnpm check`), a few minutes. Nothing is
+  published without it.
+- **smoke**, on every push and pull request: the app's tests tagged `@smoke` (`SMOKE` in `apps/desktop/tests/app.ts`):
+  starting, connecting, the safety questions, writes to the vehicle and each main area once. It holds no build back yet.
+- **Nightly** (`.github/workflows/nightly.yml`): the whole of the app's tests on `development`, which holds nothing back
+  either. SITL and the packaged app are tested locally before a release to `main` (`corepack pnpm test:sitl`,
+  `corepack pnpm package`).
 - **package**, on every push and pull request, on macOS, Windows and Linux: the installers for each system
   (`pnpm package <system> --no-tests`, with `TGCS_UPDATE_URL` set), kept as the run's artifacts. Without `--no-tests`,
   as locally, the package for this computer is also started and tested. Each job has a time limit that fails it rather
   than let it hang.
-- **publish**, after package, on pushes to `development` and `main` only: a push to `development` replaces the `development-build` prerelease, and a
+- **publish**, after package and check, on pushes to `development` and `main` only: a push to `development` replaces the `development-build` prerelease, and a
   push to `main` creates the `TitanGCS-<version>` release, marked latest. The in-app updater reads both
   (`<releases>/latest/download/version.txt`, and `<releases>/download/development-build/version.txt` for Dev
   updates), as the app is opened; every build's version ends in CI's run number (`0.5.0.123`), so nobody has to raise
@@ -77,6 +82,13 @@ TGCS_APP=<the packaged program> corepack pnpm --filter @tgcs/desktop exec playwr
   `apps/desktop/test-results/shots`.
 - Titan Planner's tests in `../TitanPlanner/MissionPlannerTests` are ported where they cover a feature.
 - A test must not open a visible window, nor leave a process behind.
+- **What gets a test.** Logic, and every bug that is fixed: a unit test. What a person does that matters (a connection, an
+  arming, a mode, a write to the vehicle, a file read or written, a screen that opens): an app test, with `SMOKE` where it
+  is one of the few that must never break. Where something sits, how large it is and what color it has: no test. They
+  change every day, are seen in the app, and such tests are why the suite was once left to rot.
+- **A change runs the specs of what it touched** (`corepack pnpm test:e2e tests/<file>`, a minute or two), and fixes or
+  deletes the tests it breaks in the same commit. A test that fails is fixed, deleted, or marked `test.fixme` with the
+  reason: none is left red. The whole suite takes close to an hour, and is for the night and for a release.
 
 ## Architecture (the big picture)
 
@@ -147,15 +159,14 @@ docs/                  docs/adr (decisions), docs/parity (proof of each parity a
 | What must it look like? | `spec/design/mocks/html/*.html` and `spec/design/tokens.json` |
 | What is in scope, in what order, and how is it proven? | `spec/docs/07-parity-matrix.md` and `spec/docs/10-plan.md` |
 
-When they disagree: behaviour follows Titan Planner, appearance follows the mocks, and the disagreement is written into
-`spec/docs/11-decisions-needed.md` instead of being resolved silently. When the mock and the code disagree about content
-(a missing button, an extra field), the Titan Planner behaviour wins and the screen gains the control in the mock's style.
+When they disagree: behaviour follows Titan Planner, appearance follows the mocks, and the disagreement is put to the
+maintainer instead of being resolved silently. When the mock and the code disagree about content (a missing button, an
+extra field), the Titan Planner behaviour wins and the screen gains the control in the mock's style.
 
 ### Non-negotiable rules
 
 1. **No regressions.** A feature that works in Titan Planner must work here. If something cannot be ported (a
-   Windows-only API, a C# plugin), stop and record it in `spec/docs/11-decisions-needed.md` with the options. Never drop
-   it quietly.
+   Windows-only API, a C# plugin), stop and put it to the maintainer, with the options. Never drop it quietly.
 2. **Port the tests too.** Where `../TitanPlanner/MissionPlannerTests` covers a feature, port those tests and make them pass.
 3. **A parity item is done only with evidence.** Mark a row in the parity matrix as done only when its listed proof
    passes: a unit test, a SITL test, or a named manual check with a recorded result. "Implemented" is not a status.
@@ -165,15 +176,15 @@ When they disagree: behaviour follows Titan Planner, appearance follows the mock
    always report the vehicle's answer (`docs/parity/safety.md`).
 5. **The interface never blocks on the vehicle.**
 6. **Bugs that come from Titan Planner are fixed here**, with a test, and recorded in the `docs/parity` file of their area.
-7. **Licence.** Titan Planner is GPL v3 (`COPYING.txt`). This port is a derived work unless
-   `spec/docs/11-decisions-needed.md` records a different decision.
+7. **Licence.** Titan Planner is GPL v3 (`COPYING.txt`). This port is a derived work.
 
 ### Working method
 
 - Work one phase of `spec/docs/10-plan.md` at a time. Do not start a phase before the previous one's exit criteria pass.
 - Before a feature: list the Titan Planner files you read. After: list the tests that prove it and update the parity
   matrix row.
-- Keep commits small and named for the parity ID they advance, for example `P-CONN-04: UDP client link`.
+- Keep commits small, with a plain sentence for a subject. One that finishes a row of the parity matrix may start with
+  that row's ID (`P-CONN-04: UDP client link`); nothing else is numbered.
 - **Product identity and data folders.** The app is "TitanGCS", `com.titandynamics.titangcs`
   (`apps/desktop/electron-builder.yml`). Its settings folder is the Electron user data folder named after it (on macOS
   `~/Library/Application Support/TitanGCS`); its data folder (logs, parameters, tiles, SRTM) is
