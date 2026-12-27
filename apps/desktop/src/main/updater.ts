@@ -3,13 +3,14 @@
  * same (code.ts), else the whole package; TP gets the files that changed (UpdateDownload.cs). The address is that of a releases page as GitHub has it:
  * <address>/latest/download/version.txt, and <address>/download/development-build/version.txt for Dev updates.
  */
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createWriteStream, existsSync } from 'node:fs'
 import { access, chmod, constants, copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { setTimeout as sleep } from 'node:timers/promises'
 import type { UpdateCheck, UpdateProgress } from '@tgcs/core/api/platform.ts'
 import { codeFor, compareVersions, isVersion, packageFor, parseChangeLog, parseChecksums } from '@tgcs/core/updates/release.ts'
 import { installCode, type Installed } from './code.ts'
@@ -38,8 +39,16 @@ export interface UpdaterOptions {
   code?: { folder: string; app: Installed; running: string } | undefined
   /** starts the new one when this one is gone */
   restart: (program?: string, by?: 'app' | 'installer') => void
+  /** the app is light: Windows' installer shows a window of its own */
+  light?: () => boolean
+  /** how long Windows' installer has for that window, in ms */
+  patience?: number
+  /** for the tests */
+  start?: (program: string, args: string[]) => ChildProcess
 }
 const quiet = 30_000
+/** beside the installer, as soon as its window is there: resources/installer.nsh */
+const shown = 'installer-shown'
 
 export class Updater {
   readonly #o: UpdaterOptions
@@ -166,7 +175,7 @@ export class Updater {
   }
 
   async install(): Promise<void> {
-    const { installed, platform = process.platform, restart, code } = this.#o
+    const { installed, platform = process.platform, restart, code, light, patience = 15_000, start = (p, args) => spawn(p, args, { detached: true, stdio: 'ignore' }) } = this.#o
     const file = this.#ready?.file
     if (!file || !existsSync(file)) throw new Error('The update has not been downloaded')
     if (this.#ready!.code) {
@@ -176,8 +185,14 @@ export class Updater {
     if (!(await this.#whole()) || installed === undefined) throw new Error(`This copy can't replace itself. Install ${file} by hand.`)
     if (platform === 'win32') {
       // electron-builder's installer: waits for the app to be gone, keeps the folder it is in, and starts it again
-      const child = spawn(file, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' })
+      const sign = join(dirname(file), shown)
+      await rm(sign, { force: true })
+      const child = start(file, ['--updated', '/S', '--force-run', ...(light?.() ? ['--light'] : [])])
+      let ended = false
+      child.once('exit', () => { ended = true })
       await new Promise<void>((done, fail) => child.once('spawn', done).once('error', fail))
+      // this app's window stays until the installer has its own, or there would be none meanwhile
+      for (const until = Date.now() + patience; !existsSync(sign) && Date.now() < until; await sleep(50)) if (ended) throw new Error('The installer ended without installing anything')
       child.unref()
       return restart(undefined, 'installer')
     }

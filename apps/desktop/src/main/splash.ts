@@ -24,7 +24,13 @@ export function openSplash(colors: { ground: string; text: string }): Splash & {
     width: 320, height: 270, frame: false, resizable: false, maximizable: false, fullscreenable: false, center: true, show: false, title: 'TitanGCS', backgroundColor: colors.ground,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, partition: 'splash' },
   })
-  if (!underTest) win.once('ready-to-show', () => win.show())
+  if (!underTest) win.once('ready-to-show', () => {
+    win.show()
+    if (process.platform !== 'win32') return
+    // Windows opens it behind the others when the person has clicked elsewhere since, and it is not seen: to the front, and then as any other
+    win.setAlwaysOnTop(true)
+    win.setAlwaysOnTop(false)
+  })
   // it stays while the new version is put in place, but not in the way of quitting, which is how that ends: a window that can't be closed holds it up
   let installing = false
   app.once('before-quit', () => { installing = false })

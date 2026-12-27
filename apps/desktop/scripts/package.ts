@@ -88,6 +88,8 @@ await run()
 const shell = await markShell()
 const platforms = { mac: Platform.MAC, win: Platform.WINDOWS, linux: Platform.LINUX }
 const problems: string[] = []
+// the Windows installer says what it installs, with the build's number: resources/installer.nsh
+process.env['TGCS_FULL_VERSION'] = version
 for (const system of systems) {
   await copyNative([`${{ mac: 'darwin', win: 'win32', linux: 'linux' }[system]}-${archOf(system)}` as NativeSystem])
   await pack({ projectDir: root, config: 'electron-builder.yml', publish: 'never', targets: platforms[system].createTarget(null, Arch[archOf(system)]) })

@@ -1,5 +1,6 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, type ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { EventEmitter } from 'node:events'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -136,6 +137,44 @@ describe('the updater (TP Update.cs)', () => {
     expect((await u.download(never, () => undefined)).file).toMatch(/\.br$/)
     await u.install()
     expect(by).toEqual(['app'])
+  })
+  /** Windows' installer, which does `then` once it is started. */
+  const windows = async (then: (installer: EventEmitter, shown: string) => void, o: Partial<UpdaterOptions> = {}) => {
+    release('latest/download', '0.3.0.7', { 'a-setup.exe': 'whole' })
+    const did: string[] = []
+    const u = updater({ platform: 'win32', installed: join(dir, 'T.exe'), restart: (_, by) => did.push(`quit for the ${by}`), start: (_p, args) => {
+      did.push(args.join(' '))
+      const installer = Object.assign(new EventEmitter(), { unref: () => undefined })
+      setTimeout(() => {
+        installer.emit('spawn')
+        then(installer, join(dir, 'update', 'installer-shown'))
+      })
+      return installer as unknown as ChildProcess
+    }, ...o })
+    await u.check(false)
+    await u.download(never, () => undefined)
+    return { did, install: () => u.install() }
+  }
+  it('stays on Windows until the installer has a window, which is in the app’s own light or dark', async () => {
+    let show: () => void = () => undefined
+    const w = await windows((_, shown) => { show = () => writeFileSync(shown, '') }, { light: () => true })
+    const done = w.install()
+    await new Promise((later) => setTimeout(later, 200))
+    expect(w.did).toEqual(['--updated /S --force-run --light'])
+    show()
+    await done
+    expect(w.did[1]).toBe('quit for the installer')
+    const dark = await windows((_, shown) => writeFileSync(shown, ''), { light: () => false })
+    await dark.install()
+    expect(dark.did[0]).toBe('--updated /S --force-run')
+  })
+  it('makes way for an installer that shows nothing, and stays when it ends without a word', async () => {
+    const silent = await windows(() => undefined, { patience: 100 })
+    await silent.install()
+    expect(silent.did).toContain('quit for the installer')
+    const refused = await windows((installer) => installer.emit('exit', 0))
+    await expect(refused.install()).rejects.toThrow('ended without installing')
+    expect(refused.did).not.toContain('quit for the installer')
   })
   it('tells a copy that cannot replace itself apart', async () => {
     release('latest/download', '0.3.0', { 'a.AppImage': 'x' })
