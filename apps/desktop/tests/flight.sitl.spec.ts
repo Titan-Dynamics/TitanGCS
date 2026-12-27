@@ -4,11 +4,11 @@ import { shot } from './app.ts'
 
 test.setTimeout(300_000)
 /** The map's readout, its own element: beside the longitude the two would read as one number. */
-const readHeight = async (page: Page) => Number(/^(-?\d+(\.\d+)?) m above home$/.exec(await page.getByText(/m above home$/).last().innerText())?.[1] ?? NaN)
+const readHeight = async (page: Page) => Number(/^(-?\d+(\.\d+)?) m$/.exec(await page.locator('.fly-where button.pill .note').innerText())?.[1] ?? NaN)
 
 test('a copter is armed, takes off, is sent across the map, comes back and lands', async ({ page, sitl }) => {
   await connect(page, sitl)
-  const where = page.getByRole('button', { name: /above home/ })
+  const where = page.locator('.fly-where button.pill:has(.note)')
   await expect(where).toBeVisible({ timeout: 60_000 })
   await chooseMode(page, 'Guided')
   await arm(page)
@@ -25,7 +25,6 @@ test('a copter is armed, takes off, is sent across the map, comes back and lands
   await shot(page, 'sitl-copter-up')
 
   // Fly To Here at an altitude of its own: it climbs and goes there
-  await page.getByRole('button', { name: 'Follow', exact: true }).click()
   const before = await where.textContent()
   await map.dblclick({ position: { x: box.width * 0.7, y: box.height * 0.35 } })
   const alt = page.getByRole('dialog', { name: 'Enter Guided Mode Alt' })

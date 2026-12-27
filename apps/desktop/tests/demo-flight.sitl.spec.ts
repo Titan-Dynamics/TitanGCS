@@ -20,7 +20,7 @@ test('the welcome starts a plane that takes off when it is armed', async ({ star
   // at once: it isn't pointed at before it can be
   await expect(page.getByRole('button', { name: 'Armed', exact: true })).toBeVisible({ timeout: 8000 })
   await expect(hint).toHaveCount(0)
-  const height = async () => Number(/^(-?\d+(\.\d+)?) m above home$/.exec(await page.getByText(/m above home$/).last().innerText())?.[1] ?? NaN)
+  const height = async () => Number(/^(-?\d+(\.\d+)?) m$/.exec(await page.locator('.fly-where button.pill .note').innerText())?.[1] ?? NaN)
   await expect.poll(height, { timeout: 60_000 }).toBeGreaterThan(40)
   await expect.poll(async () => Number(await page.getByRole('progressbar', { name: 'Mission progress' }).getAttribute('aria-valuenow')), { timeout: 60_000 }).toBeGreaterThan(500)
   await shot(page, 'demo-flying')

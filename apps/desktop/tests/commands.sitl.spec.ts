@@ -23,7 +23,7 @@ test('each command of the list, and each of the map\'s menu', async ({ page, sit
   const b = new Bench()
   try {
     await connect(page, sitl)
-    await expect(page.getByRole('button', { name: /above home/ })).toBeVisible({ timeout: 60_000 })
+    await expect(page.locator('.fly-where button.pill:has(.note)')).toBeVisible({ timeout: 60_000 })
     await b.connect(sitl.port + 2)
     const here = () => ({ lat: Number(b.state.lat), lng: Number(b.state.lng), alt: 0 })
     const said = (text: RegExp) => b.until(String(text), async () => (await b.messages()).some((m) => text.test(m)), 15_000)
@@ -46,7 +46,6 @@ test('each command of the list, and each of the map\'s menu', async ({ page, sit
     await type('20')
     await b.until('it is up', () => Number(b.state.alt) > 18, 60_000)
 
-    await page.getByRole('button', { name: 'Follow', exact: true }).click()
     await menu([0.5, 0.5], 'Go to coords')
     await type(`${home.lat + 0.0003};${home.lng};25`)
     await b.until('it is at the coordinates', () => distanceOf(here(), { lat: home.lat + 0.0003, lng: home.lng }) < 3 && Math.abs(Number(b.state.alt) - 25) < 1)

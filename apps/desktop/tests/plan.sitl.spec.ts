@@ -8,7 +8,7 @@ for (const vehicle of ['copter', 'plane'] as const)
     test.use({ vehicle: { vehicle, speedup: 5 }, settings: { plan_cards_open: 'True' } })
     test('what is drawn is what the vehicle has', async ({ page, sitl }) => {
       await connect(page, sitl)
-      await expect(page.getByRole('button', { name: /above home/ })).toBeVisible({ timeout: 60_000 })
+      await expect(page.locator('.fly-where button.pill:has(.note)')).toBeVisible({ timeout: 60_000 })
       await go(page, 'PLAN')
       await expect(page.getByText(/ASL$/).first()).toBeVisible({ timeout: 90_000 })
       await page.getByRole('button', { name: 'Zoom to' }).click()

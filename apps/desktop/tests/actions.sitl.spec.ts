@@ -4,11 +4,11 @@ import { chooseMode, connect, expect, test } from './sitl.ts'
 
 test.setTimeout(300_000)
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click()
-const height = async (page: Page) => Number(/^(-?\d+(\.\d+)?) m above home$/.exec(await page.getByText(/m above home$/).last().innerText())?.[1] ?? NaN)
+const height = async (page: Page) => Number(/^(-?\d+(\.\d+)?) m$/.exec(await page.locator('.fly-where button.pill .note').innerText())?.[1] ?? NaN)
 
 test('a copter is flown from the Actions tab, and its log is played afterwards', async ({ page, sitl }) => {
   await connect(page, sitl)
-  await expect(page.getByRole('button', { name: /above home/ })).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('.fly-where button.pill:has(.note)')).toBeVisible({ timeout: 60_000 })
   await chooseMode(page, 'Guided')
   await tab(page, 'Actions')
   const set = (name: string) => page.getByRole('tabpanel', { name: 'Actions' }).getByRole('button', { name, exact: true })

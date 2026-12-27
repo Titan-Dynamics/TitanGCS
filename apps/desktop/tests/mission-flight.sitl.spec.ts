@@ -7,7 +7,7 @@ test.setTimeout(420_000)
 // an armed copter that stays on the ground disarms after 10 s of its time, 2 s of ours
 test.use({ vehicle: { vehicle: 'copter', speedup: 5, params: { DISARM_DELAY: 0 } } })
 
-const height = async (page: Page) => Number(/^(-?\d+(\.\d+)?) m above home$/.exec(await page.getByText(/m above home$/).last().innerText())?.[1] ?? NaN)
+const height = async (page: Page) => Number(/^(-?\d+(\.\d+)?) m$/.exec(await page.locator('.fly-where button.pill .note').innerText())?.[1] ?? NaN)
 const flown = async (page: Page) => Number(await page.getByRole('progressbar', { name: 'Mission progress' }).getAttribute('aria-valuenow'))
 /** Opens PLAN over home, and gives what clicks and picks from its menu at an offset from the middle. */
 async function openPlan(page: Page) {
@@ -37,7 +37,7 @@ async function openPlan(page: Page) {
 
 test('a copter takes off, flies a drawn mission and comes home by itself', async ({ page, sitl }) => {
   await connect(page, sitl)
-  await expect(page.getByRole('button', { name: /above home/ })).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('.fly-where button.pill:has(.note)')).toBeVisible({ timeout: 60_000 })
   const plan = await openPlan(page)
   await plan.insert('Takeoff')
   await page.getByRole('dialog').getByRole('textbox').fill('25')
@@ -71,7 +71,7 @@ test.describe('plane', () => {
   test.use({ vehicle: { vehicle: 'plane', speedup: 5 } })
   test('a plane flies a drawn mission from takeoff to its last waypoint', async ({ page, sitl }) => {
     await connect(page, sitl)
-    await expect(page.getByRole('button', { name: /above home/ })).toBeVisible({ timeout: 60_000 })
+    await expect(page.locator('.fly-where button.pill:has(.note)')).toBeVisible({ timeout: 60_000 })
     const plan = await openPlan(page)
     await plan.insert('Takeoff')
     for (const value of ['60', '15']) {

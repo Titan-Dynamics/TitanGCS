@@ -6,7 +6,7 @@ test.setTimeout(400_000)
 
 test('a flight’s log is listed, downloaded, opened and graphed, and the logs are erased', async ({ page, sitl }) => {
   await connect(page, sitl)
-  await expect(page.getByRole('button', { name: /above home/ })).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('.fly-where button.pill:has(.note)')).toBeVisible({ timeout: 60_000 })
   await chooseMode(page, 'Guided')
   await arm(page)
   const map = page.getByRole('application', { name: 'Map' })
@@ -16,7 +16,7 @@ test('a flight’s log is listed, downloaded, opened and graphed, and the logs a
   await page.getByRole('menuitem', { name: 'Takeoff', exact: true }).click()
   await page.getByRole('textbox', { name: /Takeoff Alt/ }).fill('20')
   await page.getByRole('button', { name: 'Takeoff', exact: true }).click()
-  const height = async () => Number(/^(-?\d+(\.\d+)?) m above home$/.exec(await page.getByText(/m above home$/).last().innerText())?.[1] ?? NaN)
+  const height = async () => Number(/^(-?\d+(\.\d+)?) m$/.exec(await page.locator('.fly-where button.pill .note').innerText())?.[1] ?? NaN)
   await expect.poll(height, { timeout: 90_000 }).toBeGreaterThan(19)
 
   // in the air its logs are neither listed nor erased

@@ -318,9 +318,8 @@ const files = (app: ElectronApplication, file: string) => app.evaluate(({ dialog
 test.describe('zooming', () => {
   // two points on the ground, to see what a zoom is about
   test.use({ settings: { ...home, 'poi.txt': '-27.7640\t153.3288\tA\r\n-27.7668\t153.3316\tB\r\n' } })
-  test('zooming keeps the vehicle in the middle while it is followed, and the ground under the pointer otherwise', async ({ started: { page } }) => {
-    const map = page.getByRole('application', { name: 'Map' }), follow = page.getByRole('button', { name: 'Follow', exact: true })
-    await expect(follow).toHaveAttribute('aria-pressed', 'true')
+  test('zooming keeps the vehicle in the middle while the map goes with it, and the ground under the pointer once it was moved', async ({ started: { page } }) => {
+    const map = page.getByRole('application', { name: 'Map' })
     await expect(page.getByRole('img', { name: 'POI A' })).toBeVisible()
     await page.waitForTimeout(3000)
     const box = (await map.boundingBox())!, mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 }, at = { x: mid.x + 260, y: mid.y + 180 }
@@ -342,9 +341,11 @@ test.describe('zooming', () => {
     const followed = await wheel()
     expect(followed.by).toBeGreaterThan(1.1)
     expect(Math.hypot(followed.x - mid.x, followed.y - mid.y)).toBeLessThan(110)
-    await follow.click()
-    await expect(follow).toHaveAttribute('aria-pressed', 'false')
-    // about the pointer, as TP's
+    // moved by hand it is the person's for a while (Director.tsx REST): about the pointer, as TP's
+    await page.mouse.move(mid.x, mid.y + 120)
+    await page.mouse.down()
+    await page.mouse.move(mid.x - 60, mid.y + 100, { steps: 5 })
+    await page.mouse.up()
     const free = await wheel()
     expect(free.by).toBeGreaterThan(1.1)
     expect(Math.hypot(free.x - at.x, free.y - at.y)).toBeLessThan(60)
@@ -354,7 +355,7 @@ test.describe('zooming', () => {
 test('the map: it glides with the vehicle until it is dragged, zooms in steps too small to see, and keeps the points marked on it', async ({ started: { app, page, userData } }) => {
   // a window that is not shown is slow to answer, and there is much to do here
   test.setTimeout(300_000)
-  const map = page.getByRole('application', { name: 'Map' }), follow = page.getByRole('button', { name: 'Follow', exact: true })
+  const map = page.getByRole('application', { name: 'Map' })
   await page.waitForTimeout(1500)
   const box = (await map.boundingBox())!, mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   const menu = async (x: number, y: number, ...names: string[]) => {
@@ -404,7 +405,6 @@ test('the map: it glides with the vehicle until it is dragged, zooms in steps to
   const gliding = await path(marker('Tree'), 2500)
   expect(moved(gliding)).toBeGreaterThan(8)
   if (smooth) expect(Math.max(...gliding.slice(1).map((p, i) => Math.hypot(p.x - gliding[i]!.x, p.y - gliding[i]!.y)))).toBeLessThan(6)
-  await expect(follow).toHaveAttribute('aria-pressed', 'true')
 
   // dragging: the ground stays under the pointer
   await page.mouse.move(mid.x - 60, mid.y - 120)
@@ -418,13 +418,9 @@ test('the map: it glides with the vehicle until it is dragged, zooms in steps to
   const held = (await path(marker('Tree'), 1))[0]!
   expect(Math.hypot(held.x - from.x - 110, held.y - from.y - 55)).toBeLessThan(12)
   await page.mouse.up()
-  // let go, it comes back to the vehicle: only the button ends that
-  await expect(follow).toHaveAttribute('aria-pressed', 'true')
+  // let go, it rests where it was left for a moment, and then comes back to the vehicle, which was in sight (F-116)
+  expect(moved(await path(marker('Tree'), 1000))).toBeLessThan(1)
   await expect.poll(async () => { const p = (await path(marker('Tree'), 1))[0]!; return Math.hypot(p.x - held.x, p.y - held.y) }).toBeGreaterThan(60)
-  await follow.click()
-  await expect(follow).toHaveAttribute('aria-pressed', 'false')
-  await page.waitForTimeout(500)
-  expect(moved(await path(marker('Tree'), 1500))).toBeLessThan(1)
 
   // the pills
   await page.getByRole('button', { name: /^GPS: / }).click()
