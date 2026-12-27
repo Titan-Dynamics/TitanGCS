@@ -177,5 +177,5 @@ When they disagree: behaviour follows Titan Planner, appearance follows the mock
 - **Product identity and data folders.** The app is "TitanGCS", `com.titandynamics.titangcs`
   (`apps/desktop/electron-builder.yml`). Its settings folder is the Electron user data folder named after it (on macOS
   `~/Library/Application Support/TitanGCS`); its data folder (logs, parameters, tiles, SRTM) is
-  `Documents/TitanGCS`. It installs beside Titan Planner, whose settings and files it imports. A test keeps the former
+  `Documents/TitanGCS`. It installs beside Titan Planner, and takes nothing of its settings or files over. A test keeps the former
   name out (`apps/desktop/test/name.test.ts`): it was Titan Planner Web until 0.4.0.

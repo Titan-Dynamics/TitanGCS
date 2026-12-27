@@ -95,8 +95,6 @@ The installers are not signed yet, so the system asks the first time:
 - **Windows:** in SmartScreen choose **More info**, then **Run anyway**.
 - **macOS:** open System Settings > **Privacy & Security** and choose **Open Anyway**.
 
-**Coming from [Titan Planner](https://github.com/Titan-Dynamics/TitanPlanner)?** TitanGCS installs beside it. SETTINGS > **Import from Titan Planner** brings its settings and files over. Nothing of Titan Planner's is changed.
-
 ### Where it runs
 
 | | Status | Notes |

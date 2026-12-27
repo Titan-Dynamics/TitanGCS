@@ -40,7 +40,7 @@ it('asks again for the next board, and counts both processes', async () => {
 })
 it('installs no update meanwhile', async () => {
   const f = new Flashing()
-  const install = async () => { await platformHandlers({ get: () => undefined } as unknown as Settings, tmpdir(), f)['update.install']({}, undefined as never) }
+  const install = async () => { await platformHandlers({ get: () => undefined } as unknown as Settings, f)['update.install']({}, undefined as never) }
   f.set('services', true)
   await expect(install()).rejects.toThrow('A board or radio is being flashed. Wait until it is done.')
   f.set('services', false)

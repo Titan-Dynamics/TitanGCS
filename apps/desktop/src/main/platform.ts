@@ -6,7 +6,6 @@ import type { Handlers } from '@tgcs/core/rpc/index.ts'
 import type { platformMethods } from '@tgcs/core/api/platform.ts'
 import { start } from './code.ts'
 import type { Flashing } from './flashing.ts'
-import { Importer } from './import.ts'
 import { clearLogs, logLimit } from './logging.ts'
 import type { Settings } from './settings.ts'
 import { updateAddress, Updater } from './updater.ts'
@@ -47,9 +46,8 @@ export function createUpdater(settings: Settings): Updater {
   })
 }
 
-export function platformHandlers(settings: Settings, dataDir: string, flashing: Flashing): Handlers<typeof platformMethods> {
+export function platformHandlers(settings: Settings, flashing: Flashing): Handlers<typeof platformMethods> {
   const updater = createUpdater(settings)
-  const importer = new Importer(settings, dataDir)
   // TP MainV2.cs: the computer does not sleep while the app is open; here the screen stays on too while a vehicle is armed
   powerSaveBlocker.start('prevent-app-suspension')
   let screen: number | undefined
@@ -60,8 +58,6 @@ export function platformHandlers(settings: Settings, dataDir: string, flashing: 
       flashing.refuse()
       return updater.install()
     },
-    'import.look': ({ folder }) => importer.look(folder),
-    'import.run': ({ folder }, { signal, progress }) => importer.run(folder, signal, progress),
     'app.stayAwake': ({ on }) => {
       if (on) screen ??= powerSaveBlocker.start('prevent-display-sleep')
       else if (screen !== undefined) {

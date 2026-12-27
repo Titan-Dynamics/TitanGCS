@@ -1,5 +1,5 @@
-/** The main window's part of what the desktop app does: the import of TP's settings, the notice of an update, staying awake. */
-import type { ImportOffer, ImportProgress, UpdateCheck } from '@tgcs/core/api/platform.ts'
+/** The main window's part of what the desktop app does: the notice of an update, staying awake. */
+import type { UpdateCheck, UpdateProgress } from '@tgcs/core/api/platform.ts'
 import { create } from 'zustand'
 import { ProgressDialog } from '../components/index.ts'
 import { ask, confirm, showError, showMessage } from '../components/dialogs.tsx'
@@ -11,9 +11,9 @@ import { readSetting, writeSetting } from '../stores/settings.ts'
 import { readField, useLinks, useVehicles } from '../stores/vehicles.ts'
 
 /** Something long, in a window with its Cancel. Undefined when it was canceled; its error is thrown. */
-async function withProgress<T>(title: string, run: (signal: AbortSignal, onProgress: (p: ImportProgress) => void) => Promise<T>): Promise<T | undefined> {
+async function withProgress<T>(title: string, run: (signal: AbortSignal, onProgress: (p: UpdateProgress) => void) => Promise<T>): Promise<T | undefined> {
   const abort = new AbortController()
-  const useProgress = create<ImportProgress>(() => ({ text: title, percent: -1 }))
+  const useProgress = create<UpdateProgress>(() => ({ text: title, percent: -1 }))
   function Shown() {
     return <ProgressDialog title={title} {...useProgress()} onCancel={() => abort.abort()} />
   }
@@ -29,27 +29,6 @@ async function withProgress<T>(title: string, run: (signal: AbortSignal, onProgr
     throw e
   } finally {
     close()
-  }
-}
-
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-const what = (o: ImportOffer) => [count(o.settings, 'setting'), ...(o.profiles.length ? [count(o.profiles.length, 'profile')] : [])].join(' and ')
-async function runImport({ folder }: ImportOffer): Promise<void> {
-  const r = await withProgress('Importing from Titan Planner', (signal, onProgress) => desktop.call('import.run', { folder }, { signal, onProgress }))
-  if (!r) return void toast({ title: 'The import was canceled', text: 'Import again from SETTINGS to go on with it.' })
-  const did = [`${count(r.settings, 'setting')}${r.profiles.length ? `, ${count(r.profiles.length, 'profile')} (${r.profiles.join(', ')})` : ''} and ${count(r.files, 'file')} were imported.`,
-    ...(r.failed ? [`${count(r.failed, 'file')} could not be copied. Import again to try once more.`] : []), 'Some settings count from the next start.']
-  await showMessage('Import from Titan Planner', did.join('\n'))
-}
-/** From SETTINGS alone: by the maintainer a start never asks, where Titan Planner's own does. DataFolderMigration.cs */
-export async function importFromFolder(): Promise<void> {
-  try {
-    const folder = await desktop.call('file.choosePath', { title: "Choose Titan Planner's folder (Documents\\TitanPlanner)", filters: [], directory: true })
-    if (folder === null) return
-    const found = await desktop.call('import.look', { folder })
-    if (await confirm({ title: 'Import from Titan Planner', text: `Import ${what(found)}, and the files in this folder that are not here yet? Settings of the same names are replaced. Titan Planner's own files are not changed.`, action: 'Import' })) await runImport(found)
-  } catch (e) {
-    await showError('Import from Titan Planner', e)
   }
 }
 
@@ -128,6 +107,6 @@ export function startPlatform(): void {
     desktop.call('app.stayAwake', { on: armed }).catch(console.error)
   }
   setInterval(follow, 2000)
-  // the server has the newest version, and the browser no folder of Titan Planner's
+  // the server has the newest version
   if (!inBrowser) void welcome().then(lookOnceADay)
 }

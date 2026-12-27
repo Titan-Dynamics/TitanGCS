@@ -1,6 +1,6 @@
 # The desktop app, its packages and updates
 
-Tests: `I` is `apps/desktop/test/import.test.ts`, `D` is `updater.test.ts` there, `LG` is `logging.test.ts` there, `N` is `packages/core/test/updates/release.test.ts`, `P` is `apps/desktop/tests/platform.spec.ts`, `K` is `packaged.spec.ts` there, `G` is `scripts/package.ts`, which checks what it has made. "Not proven" means that nothing here proves it.
+Tests: `D` is `apps/desktop/test/updater.test.ts`, `LG` is `logging.test.ts` there, `N` is `packages/core/test/updates/release.test.ts`, `P` is `apps/desktop/tests/platform.spec.ts`, `K` is `packaged.spec.ts` there, `G` is `scripts/package.ts`, which checks what it has made. "Not proven" means that nothing here proves it.
 
 | In Titan Planner | Source | Here | Proof |
 |---|---|---|---|
@@ -8,7 +8,7 @@ Tests: `I` is `apps/desktop/test/import.test.ts`, `D` is `updater.test.ts` there
 | P-SYS-02 A new release is looked for once a day, a Dev build at each start with "Dev updates" or on a Dev build | `Update.cs` CheckForUpdate | `updater.ts`, `shell/platform.tsx` | D "offers a newer release ...", "follows the development builds or the releases ...". P "without an address it says so". Once a day: not proven |
 | The five latest changes, this project's first | `UpdateNotice.cs` | `release.ts` parseChangeLog | N, TP's four `UpdateNoticeTests` by name; P "a new version is shown ..." |
 | Progress, checksum, then the swap | `UpdateDownload.cs`, `Updater` | `updater.ts` | D "downloads, checks ...", "keeps nothing ...", "swaps the app ..." (a small signed app on macOS). The app's own code alone (`code.ts`, `start.ts`): D `code.test.ts` and "gets the code alone ...". By hand on macOS, 2026-12-26, two packages: 0.5.0.1 got 9 MB, started as 0.5.0.2 with its signature whole; broken code gave way to the package's own. The Windows installer's silent run: not proven |
-| P-SYS-03 Import of the settings, the profiles and the files, from SETTINGS (F-101: a start does not ask); nothing overwritten; 512 MB kept free; goes on after a stop | `DataFolderMigration.cs`, `Settings.cs` | `main/import.ts`, `shell/platform.tsx` | I, five tests; P "a start does not ask for its settings; SETTINGS imports them" |
+| P-SYS-03 Import of Titan Planner's settings and files | `DataFolderMigration.cs` | None | Removed by the maintainer: F-101 |
 | P-SYS-04, P-FIX-21 Logs and crash dumps are kept to 100 MB of each kind | `MainV2.cs`, `DataCleanup.cs` | `logging.ts`, `main/platform.ts` | LG. Dumps: not proven |
 | P-SYS-06 The window shows once it is painted | `MainV2.cs` | `windows.ts` | Not measured |
 | P-SYS-07 CI builds, tests and packages on three systems | `main.yml` | `.github/workflows/ci.yml` | Not run: there is no repository yet |
@@ -53,4 +53,4 @@ Earlier, the long run failed only on those 404 lines (the test machine has no in
 - An update is installed as the app is opened, before its window, where Titan Planner asks (docs/adr/0006-packages-and-updates.md; `start-update.test.ts`). From SETTINGS it is still asked for.
 - An update isn't installed while a vehicle is armed.
 - The portable Windows zip and the deb can't replace themselves. The download is shown in its folder.
-- The data folder is `Documents/TitanGCS`, beside TP's `Documents/TitanPlanner`: the import copies TP's settings and files, and changes none of TP's. TP's map tiles and elevation in `%ProgramData%\TitanPlanner` aren't.
+- The data folder is `Documents/TitanGCS`, beside TP's `Documents/TitanPlanner`. Nothing of TP's is read or changed.

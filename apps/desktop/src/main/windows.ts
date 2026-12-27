@@ -5,7 +5,7 @@ import type { DesktopEvents } from '@tgcs/core/api/desktop.ts'
 import type { Server } from '@tgcs/core/rpc/index.ts'
 import { portOf } from '../shared/ports.ts'
 import { underTest } from './errors.ts'
-import { folders, serveDesktop } from './desktop.ts'
+import { serveDesktop } from './desktop.ts'
 import type { Host, HostName } from './hosts.ts'
 import type { platformMethods } from '@tgcs/core/api/platform.ts'
 import type { Handlers } from '@tgcs/core/rpc/index.ts'
@@ -61,7 +61,7 @@ export class Windows {
   constructor(settings: Settings, log: AppLog, launches: Launches, flashing: Flashing) {
     this.flashing = flashing
     this.#launches = launches
-    this.#platform = platformHandlers(settings, folders(settings).dataDir, flashing)
+    this.#platform = platformHandlers(settings, flashing)
     launches.onAdd = () => {
       if (this.#main) this.#served.get(this.#main)?.emit('launch', {})
     }

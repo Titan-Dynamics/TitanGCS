@@ -10,7 +10,7 @@ import { access, chmod, constants, copyFile, mkdir, mkdtemp, readdir, readFile, 
 import { dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import type { ImportProgress, UpdateCheck } from '@tgcs/core/api/platform.ts'
+import type { UpdateCheck, UpdateProgress } from '@tgcs/core/api/platform.ts'
 import { codeFor, compareVersions, isVersion, packageFor, parseChangeLog, parseChecksums } from '@tgcs/core/updates/release.ts'
 import { installCode, type Installed } from './code.ts'
 import { repository } from '@tgcs/core/api/webview.ts'
@@ -109,7 +109,7 @@ export class Updater {
     return (this.#pick = { name, sum: sums.get(name)!, code: small !== undefined })
   }
 
-  async download(signal: AbortSignal, onProgress: (p: ImportProgress) => void): Promise<{ install: boolean; file: string }> {
+  async download(signal: AbortSignal, onProgress: (p: UpdateProgress) => void): Promise<{ install: boolean; file: string }> {
     const offer = this.#offer
     if (!offer) throw new Error('Check for updates first')
     const { folder } = this.#o

@@ -6,7 +6,6 @@ import { useT } from '../../../components/text.ts'
 import { AircraftIcon } from '../../../fly/map/MapSettings.tsx'
 import { UpdatesCard, useAppInfo } from '../../../help/UpdatesCard.tsx'
 import { protect } from '../../../shell/password.tsx'
-import { importFromFolder } from '../../../shell/platform.tsx'
 import { inBrowser } from '../../../stores/browser.ts'
 import { layoutNames, parseLayout, presets, useLayout, writeLayout, type LayoutName } from '../../../stores/display.ts'
 import { useDebugMavlink } from '../../../stores/host-config.ts'
@@ -140,7 +139,7 @@ function General() {
       <Checkbox checked={protectedNow} onChange={(on) => void protect(on)}>Password protect SETUP and SETTINGS</Checkbox>
       <Tick setting="analyticsoptout" tip="Which screens and tools are used, under a random id. With this ticked nothing is sent.">Opt out of anonymous statistics</Tick>
       <Checkbox checked={debug} onChange={(on) => useDebugMavlink.setState({ on })} tip="Until the planner is closed">Write every MAVLink message to the Console</Checkbox>
-      <div className="fx g6 wrap"><Button size="small" onClick={() => showWindow('all-settings')}>All Settings</Button>{!inBrowser && <Button size="small" onClick={() => void importFromFolder()}>Import from Titan Planner…</Button>}</div>
+      <div className="fx g6 wrap"><Button size="small" onClick={() => showWindow('all-settings')}>All Settings</Button></div>
     </Card>
   )
 }

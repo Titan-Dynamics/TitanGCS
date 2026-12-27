@@ -105,13 +105,6 @@ export class Settings {
     this.#use(to)
     this.#save()
   }
-  /** One that was made elsewhere, beside the one in use. False when there is one of that name, which stays. */
-  addProfile(name: string, values: Record<string, string>): boolean {
-    mkdirSync(dirname(this.#first), { recursive: true })
-    if (this.profiles().some((p) => p.toLowerCase() === name.toLowerCase())) return false
-    writeFileSync(this.#file(name), JSON.stringify(values, null, 1), { flag: 'wx' })
-    return true
-  }
   /** Goes over to another one. What is set now is in its own file already. */
   load(name: string): void {
     if (!this.profiles().includes(name)) throw new Error(`There is no settings profile ${name}`)
