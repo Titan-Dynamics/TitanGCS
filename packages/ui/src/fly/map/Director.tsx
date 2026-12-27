@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { LngLat, type Map as GlMap } from 'maplibre-gl'
 import type { VehicleKey } from '@tgcs/core/api/link.ts'
-import { deepest, depthRange, fit, fovFor, freeZoom, fromWheel, haltGlide, inSight, mapMode, setDriven, setMapMode, settle, setViewZoom, TILT, TRACKPAD, type MapMode } from '../../map/camera.ts'
+import { deepest, depthRange, fit, fovFor, freeZoom, fromWheel, haltGlide, mapMode, setDriven, setMapMode, settle, setViewZoom, TILT, TRACKPAD, type MapMode } from '../../map/camera.ts'
 import { useMap } from '../../map/MapView.tsx'
 import { posesOf, type Pose } from '../../map/poses.ts'
 import { arc, away, blend, distanceOf, ease, eyeOf, onMap, zoomOf, type View } from '../../map/views.ts'
@@ -35,14 +35,39 @@ interface Place { range: number; angle: number; lift: number }
  * The button that brings the map back to the vehicle puts it at this zoom, as the map's bar has it, one more than MapLibre's,
  * from above and north up: the map's view at rest, as that of a map on a phone.
  */
-const RECENTER = 15
-/** a map that was moved rests where it was left this long before it goes back to the vehicle, in ms */
-const REST = 2000
+export const RECENTER = 15
+/**
+ * A map that goes with its vehicle and is moved by less than this comes back at once when it is let go; moved further it
+ * is the person's, until they move it back to within this and let go, or the button brings it back: the vehicle within a
+ * circle about the map's middle, whose radius is this much of the map's shorter side.
+ */
+const RING = 0.2
 /** how many of the screen's pixels a way over the ground is at a zoom */
 const across = (by: { lat: number; lng: number }, lat: number, zoom: number): number => (Math.hypot(by.lat, by.lng * Math.cos(lat * RAD)) * 111_320 * 512 * 2 ** zoom) / (40075016.686 * Math.cos(lat * RAD))
 const centering = new WeakMap<GlMap, () => void>()
 /** Brings a FLY map back to its vehicle, from above and north up: its view at rest. */
 export const recenter = (map: GlMap): void => centering.get(map)?.()
+/** Whether each map goes with its vehicle, and who is told when that changes: it does until it is moved away. */
+const withVehicle = new WeakMap<GlMap, { on: boolean; heard: Set<() => void> }>()
+const goingWith = (map: GlMap) => {
+  let s = withVehicle.get(map)
+  if (!s) withVehicle.set(map, (s = { on: true, heard: new Set() }))
+  return s
+}
+const tell = (map: GlMap, on: boolean): void => {
+  const s = goingWith(map)
+  if (s.on === on) return
+  s.on = on
+  for (const heard of s.heard) heard()
+}
+/** Whether a FLY map goes with its vehicle: the button that brings it back says so (FlyMap.tsx Recenter). */
+export function useCentered(map: GlMap): boolean {
+  return useSyncExternalStore((heard) => {
+    const s = goingWith(map)
+    s.heard.add(heard)
+    return () => { s.heard.delete(heard) }
+  }, () => goingWith(map).on)
+}
 const rigged = (m: MapMode): boolean => m === 'chase' || m === 'fpv'
 /** an angle as -180 to 180 degrees */
 const signed = (deg: number): number => ((((deg + 180) % 360) + 360) % 360) - 180
@@ -52,10 +77,12 @@ const signed = (deg: number): number => ((((deg + 180) % 360) + 360) % 360) - 18
  * click puts it behind again, and in FPV, rolled and pitched as the vehicle is (TP Scene/VehicleTracker.cs CameraRig,
  * Map3D.Input.cs). By the maintainer Chase starts at the same place behind the vehicle every time, by the model's size: TP
  * keeps the place it was left at in its Camera Dist and Camera Height. Between any of those and the free views it flies, the
- * view going over from the one into the other. And the free views keep the vehicle itself in the middle, at its height: the
- * map can be moved away, and comes back a while after it is let go (REST), unless the vehicle was out of sight then, when the
- * map stays the person's. A button brings it back from anywhere (recenter). By the maintainer (F-116): TP's map follows the
- * vehicle while its Follow button is on, which a drag turns off (FlightData.cs SetFollow, MainMap_MouseMove).
+ * view going over from the one into the other. And the free views keep the vehicle itself in the middle, at its height: a
+ * map moved a little comes back at once when it is let go, and one moved further (RING) is the person's from then, until
+ * they move it back so that the vehicle is as near the middle again, or the button brings it back (recenter), which says
+ * whether the map goes with the vehicle. A zoom changes none of that. By
+ * the maintainer: TP's map follows the vehicle while its Follow button is on, which any drag turns off (FlightData.cs
+ * SetFollow, MainMap_MouseMove).
  * `follow`: the vehicle may move the map now; not while a finger holds a place on it.
  */
 export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined; follow: boolean }) {
@@ -87,11 +114,12 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
     let shown: View | undefined, driven = false
     /** how far the middle of the free view is from the vehicle, which goes to nothing; whether it is held to it; whether a zoom is about the middle */
     let gap = { lat: 0, lng: 0, alt: 0 }, held = false, last = 0, middle = false
-    /**
-     * The person took the map to where the vehicle is out of sight, and has it until they bring it back; until when a map that
-     * was moved rests where it was left; whether the vehicle was in sight when it was last moved, until that is acted on.
-     */
-    let apart = false, resting = 0, seen: boolean | undefined
+    /** the person took the map away from the vehicle, and has it until they bring it back; they were moving it at the last look */
+    let apart = !goingWith(map).on, panning = false
+    const part = (on: boolean) => {
+      apart = on
+      tell(map, !on)
+    }
     /** where the map's middle was at the last look; a move of the person's own since */
     let put: { lat: number; lng: number } | undefined, touched = false
     /** the zoom a flight to a free view lands at, where it is not the one the map had */
@@ -100,7 +128,7 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
     const moved = (e: { originalEvent?: unknown }) => { if (e.originalEvent) touched = true }
     map.on('move', moved)
 
-    /** The wheel and two fingers zoom about the middle, where the vehicle is, while the map is with it (F-60). */
+    /** The wheel and two fingers zoom about the middle, where the vehicle is, while the map is with it. */
     const about = (mid: boolean) => {
       const options = mid ? { around: 'center' as const } : undefined
       // MapLibre's enable() leaves the wheel's as it is while it is enabled
@@ -126,6 +154,9 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
         if (on) h.disable()
         else h.enable()
       }
+      // A finger on the picture is this camera's too: with the map's own ways off MapLibre lets the browser have a touch
+      // again, which takes a swipe for its own scroll after a moment and ends the finger's presses here
+      for (const picture of [el, map.getCanvas()]) picture.style.touchAction = on ? 'none' : ''
       if (on) {
         map.stop()
         haltGlide(map)
@@ -201,10 +232,8 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
       about((middle = held))
       fit(map)
       gap = { lat: 0, lng: 0, alt: 0 }
-      // a flight ends at the vehicle: nothing rests, and the map is with it
-      apart = false
-      seen = undefined
-      resting = 0
+      // a flight ends at the vehicle: the map is with it
+      part(false)
       put = undefined
       lands = undefined
       shown = flight = undefined
@@ -239,9 +268,7 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
      */
     const back = () => {
       const p = poses.get(latest.current.vehicle), m = mapMode(map)
-      apart = false
-      seen = undefined
-      resting = 0
+      part(false)
       put = undefined
       if (!p) {
         if (m !== '2d') setMapMode(map, '2d')
@@ -273,15 +300,15 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
           drive(true)
         }
         if (m === 'chase') place = behind()
+        // behind the vehicle and from it the camera is with it
+        if (p && rigged(m)) part(false)
         was = m
       }
       // the vehicle is gone: the map is left where it is, and is its own. The next one has it again
       if (!p) {
         if (driven) land(undefined)
         else if (!rigged(m)) release()
-        apart = false
-        seen = undefined
-        resting = 0
+        part(false)
         put = undefined
         return
       }
@@ -304,36 +331,36 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
       }
       const c = map.getCenter(), at = { lat: c.lat - p.lat, lng: c.lng - p.lng, alt: map.getCenterElevation() - p.alt }
       // The map goes with the vehicle, which is in its middle, at its height. Moved, by a drag, its glide on, the keys or a
-      // pan, or by something that shows another place, it goes where it is taken, and rests there for a while once it is let go,
-      // the vehicle going on (REST); moved again in that while, or on its way back, it rests anew from then. Then it comes
-      // back, if the vehicle was in sight when it was last moved. If not, the person went to look at another place, and the map
-      // is theirs: until they move it so that the vehicle is in sight again, or press the button that brings it back (back).
-      // A turn or a tilt moves nothing, and neither does a zoom about the vehicle: they start no rest. A zoom while the map is
-      // not at the vehicle is about the pointer, and is a move as any other
-      const zooming = map.isZooming()
+      // pan, or by something that shows another place, it goes where it is taken. While the vehicle is still near the middle
+      // (RING) the map comes back to it as soon as it is let go; once it is further, the person went to look at another place
+      // and the map is theirs, until they move it back so that the vehicle is as near the middle again and let go, or the
+      // button brings it back (back). A turn, a tilt or a zoom moves nothing and changes nothing of that: while the map is
+      // with the vehicle a zoom is about it, and else about the pointer
       const elsewhere = put !== undefined && (Math.abs(c.lat - put.lat) > 1e-9 || Math.abs(c.lng - put.lng) > 1e-9)
       // the middle of a map of its own is on the ground, and shifts with the heights that come in: there only the person's moves count
       const taken = map.dragPan.isActive() || (elsewhere && (held || touched))
       touched = false
-      if (taken || (zooming && (apart || now < resting))) {
-        resting = now + REST
-        seen = inSight(map, p)
-        aim(false)
-      }
-      if (taken || zooming || now < resting) {
-        put = { lat: c.lat, lng: c.lng }
-        if (held) gap = at
-        return
-      }
-      if (seen !== undefined) {
-        apart = !seen
-        seen = undefined
+      // how far from the middle the vehicle is by now, in the screen's pixels: near it or not
+      const near = across(at, p.lat, map.getZoom()) <= RING * Math.min(map.getContainer().clientWidth, height())
+      // a move of the person's that is no zoom has just ended
+      const pans = taken && !map.isZooming(), ended = panning && !taken
+      panning = pans
+      if (taken && !apart) {
+        if (!near) part(true)
+        else {
+          put = { lat: c.lat, lng: c.lng }
+          if (held) gap = at
+          return
+        }
       }
       if (apart) {
-        release()
-        const stays = map.getCenter()
-        put = { lat: stays.lat, lng: stays.lng }
-        return
+        if (ended && near) part(false)
+        else {
+          release()
+          const stays = map.getCenter()
+          put = { lat: stays.lat, lng: stays.lng }
+          return
+        }
       }
       if (!held) {
         held = true
@@ -351,22 +378,36 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
       put = { lat: here.lat, lng: here.lng }
     })
 
-    // Chase: a drag with the left or the middle button goes round the vehicle, the wheel comes closer, a double click goes behind
-    // it again; on a trackpad two fingers go round it and a pinch comes closer, as they turn and zoom the free views
-    let from: { x: number; y: number } | undefined
+    // Chase: a drag with the left or the middle button, or with a finger, goes round the vehicle, the wheel comes closer, a
+    // double click goes behind it again; on a trackpad two fingers go round it and a pinch comes closer, as they turn and zoom
+    // the free views, and so does a pinch of two fingers on a screen
+    const fingers = new Map<number, { x: number; y: number }>()
+    /** how far apart the first two are, in pixels */
+    const spread = (): number => {
+      const [a, b] = [...fingers.values()]
+      return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
+    }
     const chasing = (e: Event) => mapMode(map) === 'chase' && e.target instanceof HTMLCanvasElement
     const down = (e: PointerEvent) => {
       if ((e.button !== 0 && e.button !== 1) || !chasing(e)) return
       e.preventDefault()
       el.setPointerCapture(e.pointerId)
-      from = { x: e.clientX, y: e.clientY }
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     }
     const move = (e: PointerEvent) => {
+      const from = fingers.get(e.pointerId)
       if (!from) return
+      const before = spread()
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      // two of them: nearer as they part, and further as they close
+      if (fingers.size > 1) {
+        const now = spread()
+        if (before > 0 && now > 0) closer(before / now)
+        return
+      }
       turn(e.clientX - from.x, e.clientY - from.y)
-      from = { x: e.clientX, y: e.clientY }
     }
-    const up = () => { from = undefined }
+    const up = (e: PointerEvent) => { fingers.delete(e.pointerId) }
     const wheel = (e: WheelEvent) => {
       if (!chasing(e)) return
       e.preventDefault()

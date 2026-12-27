@@ -10,13 +10,13 @@ import { baseOf, posesOf } from '../../map/poses.ts'
 import { smoothTrack } from '../../map/track-math.ts'
 import { project3, sceneOf } from '../../map/scene3d.ts'
 import { Hold } from '../touch/Hold.tsx'
-import { Director, FLIGHT, recenter } from './Director.tsx'
+import { Director, FLIGHT, RECENTER, recenter, useCentered } from './Director.tsx'
 import { HudPane } from '../hud/HudPane.tsx'
 import { defaults as in3D, keys as keys3D } from '../../map3d/settings.ts'
 import { isShown, toggleOverlay, useVideo } from '../../video/store.ts'
 import { keysText } from '../../shell/shortcut-list.ts'
 import { useShortcut } from '../../shell/shortcuts.ts'
-import { AreaSelect, MapView, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, VehicleLayer, ZoomRail, type LngLat, type MapViewProps } from '../../map/index.ts'
+import { AreaSelect, MapView, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, useZoom, VehicleLayer, ZoomRail, type LngLat, type MapViewProps } from '../../map/index.ts'
 import { desktop, fastRef, readField, selectVehicle, useAllFields, useField, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList } from '../../stores/index.ts'
 import { flyToCoords, flyToHere, flyToHereAlt, jumpToTag, pointCameraAtCoords, pointCameraHere, setHomeHere, setOriginHere, takeoff, triggerCamera, type Point } from './commands.tsx'
 import { coordSystem, coordText, copyText, nextSystem } from './coords.ts'
@@ -42,10 +42,10 @@ import { css, token } from '../../theme/tokens.ts'
 
 recordTracks()
 
-/** The map of the FLY screen: TP's 2D map (FlightData.cs gMapControl1, DataMapOverlay.cs) and its 3D map (Controls/Map3D) in one (F-80). */
+/** The map of the FLY screen: TP's 2D map (FlightData.cs gMapControl1, DataMapOverlay.cs) and its 3D map (Controls/Map3D) in one. */
 export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the map now */ still: boolean; onHold(at: LngLat): void; children: ReactNode } } = {}) {
   const [provider] = useSetting('MapType', '')
-  // the map goes with the vehicle, always (Director.tsx, F-116): not while a finger holds a place on it
+  // the map goes with the vehicle, always (Director.tsx): not while a finger holds a place on it
   const following = !touch?.still
   const [menu, setMenu] = useState<{ at: LngLat; x: number; y: number; quick?: true }>()
   // a press on the bare map opens the few things of its menu that are done most, once it is clear that it is not the first of
@@ -162,13 +162,17 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
 
 /**
  * Back to the vehicle, from above and north up: the map's view at rest (Director.tsx recenter). By the maintainer in place of
- * TP's Follow, which is always on here, and of the compass that turned the map north up (F-116).
+ * TP's Follow and of the compass that turned the map north up: the map goes with the vehicle until it is moved away from it.
  */
 function Recenter({ touch = false }: { touch?: boolean }) {
   const map = useMap()
+  // What it says, by the maintainer. Dark: the map was moved away from the vehicle, at whatever zoom. Its mark in the accent:
+  // the map goes with the vehicle. Lit all over: it goes with it at the zoom this button puts it at, the view at rest
+  const zoom = useZoom(), centered = useCentered(map)
+  const rest = centered && Math.abs(zoom - RECENTER) < 0.1, mark = centered && !rest
   return touch
-    ? <button type="button" className="tmap" onClick={() => recenter(map)}><Icon name="follow" size={22} />Center</button>
-    : <Disc icon="follow" label="Re-center" onClick={() => recenter(map)} />
+    ? <button type="button" className="tmap" aria-pressed={rest} onClick={() => recenter(map)}><Icon name="follow" size={22} className={mark ? 'cy' : undefined} />Center</button>
+    : <Disc icon="follow" label="Re-center" pressed={rest} className={mark ? 'centered' : undefined} onClick={() => recenter(map)} />
 }
 /**
  * From above, from the side, behind the vehicle and from it: the one map's views. The last two go with a vehicle. `children`:
@@ -308,7 +312,7 @@ function Views({ vehicle, following }: { vehicle: string | undefined; following:
  * TP's menu as FlightData.cs ArrangeMapMenu leaves it (at b96e9ae08), item for item and in its words: the fly-to items and the
  * POIs, then the camera with the gimbal's video and Home, and Misc at the bottom for what is seldom wanted in flight. TP hides
  * Flight planner there, and Takeoff, a copter's that it had for every vehicle. Two of Misc are ours, and there only where they
- * are of use (F-69): Takeoff with a copter, and Stacked orbit here, which TP took out with its Swarm tab, while several vehicles
+ * are of use: Takeoff with a copter, and Stacked orbit here, which TP took out with its Swarm tab, while several vehicles
  * are connected. What plugins add comes after, as in TP: Dowding's two while it is enabled, and those of plugins that were
  * turned on. A fresh install has none, as TP's own build.
  */
@@ -317,7 +321,7 @@ const DOUBLE_MS = 250, DOUBLE = 'Double click'
 /** a double press this soon after a press that closed a menu has that press for its first */
 const CLOSED_MS = 700
 /**
- * What a press on the map opens: the three of its menu that are done most. By the maintainer (F-105); TP's map has its menu on
+ * What a press on the map opens: the three of its menu that are done most. By the maintainer; TP's map has its menu on
  * the right button alone, which has all of it here too.
  */
 export const quickMenu = (at: LngLat, from?: Point, keep: (what: Promise<unknown>) => void = (what) => void what): MenuEntry[] => [
