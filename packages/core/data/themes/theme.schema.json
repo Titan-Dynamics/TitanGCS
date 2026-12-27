@@ -2763,13 +2763,6 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "background": {
-                  "type": [
-                    "string",
-                    "number"
-                  ],
-                  "default": "#FFFFFF"
-                },
                 "line": {
                   "type": [
                     "string",

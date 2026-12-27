@@ -411,7 +411,7 @@
           "ground": "#B3B3B3"
         }
       },
-      "radar": { "background": "#000000", "line": "#A0A6AC", "text": "#FFFFFF", "near": "#FF0033", "middle": "#FFB000", "far": "#BFFF00", "ground": "#45494D", "neon": 1 },
+      "radar": { "line": "#A0A6AC", "text": "#FFFFFF", "near": "#FF0033", "middle": "#FFB000", "far": "#BFFF00", "ground": "#45494D", "neon": 1 },
       "range": {
         "edge": "#FFFFFF",
         "limit": "#FF3B30",
@@ -540,7 +540,7 @@
   },
   "light": {
     "map": {
-      "radar": { "background": "#FFFFFF", "line": "#69717A", "text": "#101214", "near": "#D5001C", "middle": "#D45F00", "far": "#0A8A2E", "ground": "#BFC5CB", "neon": 0 }
+      "radar": { "line": "#69717A", "text": "#101214", "near": "#D5001C", "middle": "#D45F00", "far": "#0A8A2E", "ground": "#BFC5CB", "neon": 0 }
     },
     "surface": {
       "window": "#D9DDE1",

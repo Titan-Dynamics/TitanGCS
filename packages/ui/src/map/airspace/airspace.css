@@ -7,9 +7,9 @@
 .plane-facts .who>span,.plane-facts .more{color:var(--t2)}
 .plane-facts .risk{color:var(--yl);font-weight:var(--w7)}
 .plane-facts .risk.bad{color:var(--rd)}
-/* the radar at FLY's bottom right, over the map's credit and beside the zoom's bar: a circle, black in dark and white in light. A press on it makes it large, a
+/* the radar at FLY's bottom right, over the map's credit and beside the zoom's bar: a circle of the map's glass, as its buttons. A press on it makes it large, a
    rectangle over the lower right quarter of the map; the zoom's bar and the credit go up to make room for it */
-.map>.over>.radar{--side:clamp(120px,24cqw,184px);position:absolute;z-index:1;right:72px;bottom:40px;width:var(--side);height:var(--side);overflow:hidden;border-radius:50%;background:var(--tk-map-radar-background);opacity:0;transition:opacity var(--fade) ease,width var(--normal) var(--ease),height var(--normal) var(--ease),right var(--normal) var(--ease),bottom var(--normal) var(--ease),border-radius var(--normal) var(--ease)}
+.map>.over>.radar{--side:clamp(120px,24cqw,184px);position:absolute;z-index:1;right:72px;bottom:40px;width:var(--side);height:var(--side);overflow:hidden;border-radius:50%;background:var(--tk-mapButton-background);box-shadow:var(--line-glass);opacity:0;transition:opacity var(--fade) ease,width var(--normal) var(--ease),height var(--normal) var(--ease),right var(--normal) var(--ease),bottom var(--normal) var(--ease),border-radius var(--normal) var(--ease)}
 .map>.over>.radar.on{opacity:1}
 .map>.over>.radar:not(.on){pointer-events:none}
 @starting-style{.map>.over>.radar.on{opacity:0}}

@@ -10,8 +10,8 @@ import { spriteShape } from './sprites.ts'
 import { leavingTraffic, radarColors, sprite, threatColor, TRAFFIC_FADE, useTraffic } from './traffic.ts'
 import './airspace.css'
 
-/** room for the bearings outside the last ring, in px */
-const RIM = 16
+/** room for the four points outside the last ring, and a little past them to the edge, in px */
+const RIM = 20
 /** an aircraft's picture is this much of its size on the 2D map, and of one on the ground this much of that */
 const TINY = 0.36, GROUNDED = 0.7
 /** How many of the nearest in the air have a tag, and a tag's room, in px */
@@ -68,8 +68,8 @@ function tags({ ctx, dot, write }: Pen, all: readonly Blip[], r: number, alt: nu
 /**
  * The aircraft all round the vehicle, as on a tower's radar, over FLY's map: the views from behind the vehicle and from it show
  * those ahead alone. The vehicle is in the middle, and its top is the map's, so that what is to the right in the view is to the
- * right here. Each is the map's picture of it, small, in the color of the threat it is, the same in every view. Black, or white in light, with
- * thin gray lines, which no aircraft is taken for, the same in every theme, and nothing that glows or turns. By the maintainer; there with the ADSB tick.
+ * right here. Each is the map's picture of it, small, in the color of the threat it is, the same in every view. On the theme's glass, as the
+ * map's buttons, with thin gray lines, which no aircraft is taken for, and nothing that glows or turns. By the maintainer; there with the ADSB tick, while there is an aircraft.
  *
  * A press on it makes it large, over the map's lower right quarter, with a zoom of its own; its x, Esc or a press beside it
  * makes it the small circle again.
@@ -78,7 +78,9 @@ export function Radar() {
   const map = useMap()
   const vehicle = useSelectedKey()
   const [ticked] = useSetting('enableadsb', false)
-  const on = ticked && vehicle !== undefined
+  // none yet, as while the first are asked for, and it is not there: an empty one says nothing
+  const any = useTraffic((s) => s.planes.some((p) => p.obstacle === undefined))
+  const on = ticked && vehicle !== undefined && any
   // it goes as the aircraft on the map do
   const [there, setThere] = useState(on)
   if (on && !there) setThere(true)
@@ -142,7 +144,7 @@ export function Radar() {
       ctx.clearRect(0, 0, width, height)
       ctx.setTransform(dpr, 0, 0, dpr, x, y)
       const turned = (deg: number, away: number) => [Math.sin((deg - up) * DEG) * away, -Math.cos((deg - up) * DEG) * away] as const
-      // its face: a faint line every 30 degrees from the first ring out, the rings, and the scale at the rim, a mark every 5 degrees
+      // its face: a faint line every 30 degrees from the first ring out, the rings, and the scale at the last, a mark every 5 degrees
       const step = ringStep(range), each = (step / range) * r
       // the large one has rings and aircraft past its range too, to its corners
       const end = large ? Math.hypot(w, h) / 2 : r
@@ -160,7 +162,9 @@ export function Radar() {
         ctx.stroke()
       }
       for (let away = each; away < end; away += each) if (Math.abs(away - r) > 1) ring(away, dot, away < r ? 0.2 : 0.1)
-      ring(r, Math.max(1, Math.round(1.25 * dpr)) * dot, 1)
+      // the last ring's line, in whole pixels of the screen
+      const rim = Math.max(1, Math.round(1.25 * dpr)) * dot
+      ring(r, rim, 1)
       Object.assign(ctx, { lineWidth: dot, strokeStyle: line })
       ctx.beginPath()
       for (let d = 0; d < 360; d += 5) {
@@ -168,17 +172,20 @@ export function Radar() {
         ctx.lineTo(...turned(d, r - (d % 30 ? (d % 10 ? 2 : 3.5) : 6) * k))
       }
       ctx.stroke()
-      for (let d = 0; d < 360; d += 30) {
-        const point = d % 90 === 0
-        const [across, down] = turned(d, r + 8.5 * k)
-        write(point ? 'NESW'[d / 90]! : String(d).padStart(3, '0'), across, down, { size: (point ? 10 : TEXT) * k, weight: point ? 700 : 600, color: point ? text : line })
+      // outside it the four points, and a mark every 30 degrees between them
+      ctx.lineWidth = rim
+      ctx.beginPath()
+      for (let d = 30; d < 360; d += 30) if (d % 90) {
+        ctx.moveTo(...turned(d, r + 6 * k))
+        ctx.lineTo(...turned(d, r + 11 * k))
       }
+      ctx.stroke()
+      for (let d = 0; d < 360; d += 90) write('NESW'[d / 90]!, ...turned(d, r + 8.5 * k), { size: 10 * k, weight: 700, color: text })
       // how many km the rings are, down from the middle, each on its line, which is not seen behind it
       for (let i = large ? 1 : 2; i * each < r - 6 * k; i++) {
         const at = i * each, km = String(Number(((i * step) / 1000).toFixed(1)))
         const wide = km.length * 5 * k + 4
-        ctx.fillStyle = token('map.radar.background')
-        ctx.fillRect(-wide / 2, at - 4.5 * k, wide, 9 * k)
+        ctx.clearRect(-wide / 2, at - 4.5 * k, wide, 9 * k)
         write(km, 0, at, { size: TEXT * k, color: line })
       }
       if (!own) return
@@ -199,6 +206,11 @@ export function Radar() {
           ctx.restore()
         }
       tags(pen, blips(useTraffic.getState().planes, own, up, now, range, reach), r, own.alt, text, large)
+      // where the vehicle heads, on the last ring: a dot in the theme's accent, three of that ring's line across (the maintainer's)
+      ctx.fillStyle = token('accent.color')
+      ctx.beginPath()
+      ctx.arc(...turned(own.yaw, r), 1.5 * rim, 0, 2 * Math.PI)
+      ctx.fill()
       // the vehicle
       ctx.save()
       ctx.rotate((own.yaw - up) * DEG)
