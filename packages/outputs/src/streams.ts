@@ -106,7 +106,7 @@ async function microdrones(ctx: HostContext, o: Args<'microdrones'>, tell: () =>
 
 export const cotVehicles = (ctx: HostContext): CotVehicle[] => ctx.links().flatMap((link) => link.visibleVehicles.map((v) => ({
   connection: link.id, sysid: v.sysid, compid: v.compid, autopilot: v.apname, lat: v.state.lat, lng: v.state.lng, altMsl: v.state.altasl, groundspeed: v.state.groundspeed,
-  course: v.state.groundcourse, horizontalAccuracy: v.state.gpsh_acc, verticalAccuracy: v.state.gpsv_acc, lastPacket: v.lastValidPacket, playback: link.playback !== undefined,
+  course: v.state.groundcourse, horizontalAccuracy: v.state.gpsh_acc, verticalAccuracy: v.state.gpsv_acc, lastPacket: v.lastValidPacket, playback: link.playback,
 })))
 
 /** TP CotSender.cs: stopped, the tracks are sent as ended, and half a second later once more. */

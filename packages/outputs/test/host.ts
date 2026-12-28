@@ -19,7 +19,7 @@ export function host(state: Record<string, unknown> = {}) {
   }
   const cleanups: (() => void)[] = []
   const link = {
-    id: 'test', isOpen: true, readOnly: false, playback: undefined, packetsOut: 3, vehicles: new Map([['1/1', v]]), visibleVehicles: [v],
+    id: 'test', isOpen: true, readOnly: false, playback: false, packetsOut: 3, vehicles: new Map([['1/1', v]]), visibleVehicles: [v],
     onRaw: raw.event, onClosed: closed.event, onFrame: () => () => {}, sendRaw: (b: Uint8Array) => { toVehicle.push(Buffer.from(b).toString()) },
     send: (name: string, data: Record<string, unknown>) => { events.push([name, data]) }, clock: Date.now,
   }

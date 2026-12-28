@@ -16,7 +16,7 @@ const signal = new AbortController().signal, rest = { signal, progress: () => {}
 /** A host with a vehicle at a place, or none */
 function host(vehicle?: { lat: number; lng: number }) {
   const events: TrafficState[] = [], sent: [string, Record<string, unknown>][] = []
-  const link = { playback: undefined, readOnly: false, send: (n: string, v: Record<string, unknown>) => { sent.push([n, v]) } }
+  const link = { playback: false, readOnly: false, send: (n: string, v: Record<string, unknown>) => { sent.push([n, v]) } }
   const ctx = { onLink() {}, selected: () => vehicle && [link, { state: vehicle }], emit: (_: string, d: TrafficState) => { events.push(d) } } as unknown as HostContext
   return { ctx, events, sent }
 }

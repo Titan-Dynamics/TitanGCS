@@ -6,7 +6,9 @@ import { defaultCotSettings } from '@tgcs/core/outputs/cot.ts'
 import { sentence } from '@tgcs/core/outputs/nmea.ts'
 import { freeTcpPort, freeUdpPort } from '../../transports/test/util.ts'
 import { mirror } from '../src/mirror.ts'
-import { streams } from '../src/streams.ts'
+import type { HostContext } from '@tgcs/core/host/feature.ts'
+import { openLink } from '../../core/test/link/fake.ts'
+import { cotVehicles, streams } from '../src/streams.ts'
 import { host, rest, until } from './host.ts'
 
 const closers: (() => unknown)[] = []
@@ -103,6 +105,11 @@ describe('outputs', () => {
     await until(() => d.got.join('').includes('#9,'))
   })
   // TP MissionPlannerTests/Controls/CotSenderTests.cs
+  it('takes a link’s vehicle for one that flies, and not for a log that is played', () => {
+    const { link, heartbeat } = openLink()
+    heartbeat()
+    expect(cotVehicles({ links: () => [link] } as unknown as HostContext).map((v) => v.playback)).toEqual([false])
+  })
   it('StopSendsTheEndingsWhenTheTransportIsFine', async () => {
     const h = host(), o = on(h), port = await freeUdpPort(), tak = listen(port)
     await o.call['output.start']({ id: 'cot', to: { kind: 'udpcl', host: '127.0.0.1', port }, settings: { ...defaultCotSettings, rows: [] } }, rest)
