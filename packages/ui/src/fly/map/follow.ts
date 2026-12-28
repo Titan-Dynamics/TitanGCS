@@ -9,15 +9,15 @@ import { DEG } from '@tgcs/core/util/math.ts'
 import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { fit, setViewZoom } from '../../map/camera.ts'
 import type { Pose } from '../../map/poses.ts'
-import { eyeOf, middleAt, offMiddle, onMap, zoomOf, type View } from '../../map/views.ts'
+import { eyeOf, onMap, zoomOf, type View } from '../../map/views.ts'
 import { heightOf, viewOf } from './show.ts'
 
 /** the map that follows a vehicle closes a gap to it with this time constant, in s */
 const CLOSES = 0.22
 /**
  * A map that goes with its vehicle and is moved by less than this comes back at once when it is let go; moved further it
- * is the person's, until they move it back to within this and let go, or the button brings it back: the vehicle seen within a
- * circle about the picture's middle, whose radius is this much of its shorter side.
+ * is the person's, until they move it back to within this and let go, or the button brings it back: the vehicle within a
+ * circle about the map's middle, whose radius is this much of the map's shorter side.
  */
 const RING = 0.2
 /** how many of the screen's pixels a way over the ground is at a zoom */
@@ -62,19 +62,12 @@ function toGround(map: GlMap): void {
   }
 }
 
-/** The other way: the middle of the map's view at a height, where the look comes down to it, the camera staying where it is. */
-function toHeight(map: GlMap, alt: number): void {
-  const v = middleAt(viewOf(map), alt)
-  if (v) map.jumpTo({ center: [v.lng, v.lat], elevation: v.alt, zoom: zoomOf(v.d, v.fov, v.lat, heightOf(map)) })
-}
 /** A FLY map's free views, from frame to frame, while the camera is not driven (Director.tsx). */
 export function followOf(map: GlMap) {
   /** how far the middle of the free view is from the vehicle, which goes to nothing; whether it is held to it; whether a zoom is about the middle */
   let gap: Gap = { lat: 0, lng: 0, alt: 0 }, held = false, middle = false
   /** the person took the map away from the vehicle, and has it until they bring it back; they were moving it at the last look */
   let apart = !goingWith(map).on, panning = false
-  /** the middle was let down to the ground, and goes back up along the look as the map is held to the vehicle again: or each time would leave it a little further off */
-  let lowered = false
   /** where the map's middle was at the last look; a move of the person's own since */
   let put: { lat: number; lng: number } | undefined, touched = false
   const part = (on: boolean) => {
@@ -108,16 +101,9 @@ export function followOf(map: GlMap) {
   const release = () => {
     if (!held) return
     held = false
-    lowered = true
     try { toGround(map) } catch { /* as it is */ }
     map.setCenterClampedToGround(true)
     aim(false)
-  }
-  /** The map goes with the vehicle again, from wherever it is. */
-  const rejoin = () => {
-    part(false)
-    put = undefined
-    lowered = false
   }
   /** The map has its own camera again, as the view is (Director.tsx land): held to the vehicle while it goes with it (`on`). */
   const land = (v: View | undefined, on: boolean) => {
@@ -133,12 +119,15 @@ export function followOf(map: GlMap) {
     fit(map)
     gap = { lat: 0, lng: 0, alt: 0 }
     // a flight ends at the vehicle: the map is with it
-    rejoin()
+    part(false)
+    put = undefined
   }
-  const gapTo = (p: Pose): Gap => {
-    const c = map.getCenter()
-    return { lat: c.lat - p.lat, lng: c.lng - p.lng, alt: map.getCenterElevation() - p.alt }
+  /** The map goes with the vehicle again, from wherever it is. */
+  const rejoin = () => {
+    part(false)
+    put = undefined
   }
+
   /**
    * Whether the map is the person's at this look: moved and still near the vehicle, it is until it is let go; moved further,
    * until they bring it back near and let go. `c`: the map's middle, `at` its gap to the vehicle.
@@ -153,10 +142,7 @@ export function followOf(map: GlMap) {
       }
     }
     if (apart) {
-      if (ended && near) {
-        part(false)
-        lowered = true
-      }
+      if (ended && near) part(false)
       else {
         release()
         const stays = map.getCenter()
@@ -166,16 +152,13 @@ export function followOf(map: GlMap) {
     }
     return false
   }
-  /** The map's middle held to the vehicle, at its height, by what is left of the gap to it, which closes. */
-  const close = (p: Pose, dt: number) => {
+  /** The map's middle held to the vehicle, at its height, by what is left of the gap to it (`at` at this look), which closes. */
+  const close = (p: Pose, at: Gap, dt: number) => {
     if (!held) {
       held = true
       map.setCenterClampedToGround(false)
-      if (lowered) toHeight(map, p.alt)
-      lowered = false
-      gap = gapTo(p)
+      gap = at
     }
-    const at = gapTo(p)
     aim(true)
     const keeps = Math.exp(-dt / CLOSES)
     gap = { lat: gap.lat * keeps, lng: gap.lng * keeps, alt: gap.alt * keeps }
@@ -194,7 +177,7 @@ export function followOf(map: GlMap) {
       put = undefined
       return
     }
-    const c = map.getCenter(), at = gapTo(p)
+    const c = map.getCenter(), at = { lat: c.lat - p.lat, lng: c.lng - p.lng, alt: map.getCenterElevation() - p.alt }
     // The map goes with the vehicle, which is in its middle, at its height. Moved, by a drag, its glide on, the keys or a
     // pan, or by something that shows another place, it goes where it is taken. While the vehicle is still near the middle
     // (RING) the map comes back to it as soon as it is let go; once it is further, the person went to look at another place
@@ -205,14 +188,13 @@ export function followOf(map: GlMap) {
     // the middle of a map of its own is on the ground, and shifts with the heights that come in: there only the person's moves count
     const taken = map.dragPan.isActive() || (elsewhere && (held || touched))
     touched = false
-    // How far from the middle the vehicle is seen by now: near it or not. As it is seen, and not over the ground: tilted, the
-    // middle of a map of its own is on the ground far behind a vehicle in the air that is seen right there
-    const near = offMiddle(viewOf(map), p) * heightOf(map) <= RING * Math.min(map.getContainer().clientWidth, heightOf(map))
+    // how far from the middle the vehicle is by now, in the screen's pixels: near it or not
+    const near = across(at, p.lat, map.getZoom()) <= RING * Math.min(map.getContainer().clientWidth, heightOf(map))
     // a move of the person's that is no zoom has just ended
     const pans = taken && !map.isZooming(), ended = panning && !taken
     panning = pans
     if (theirs(taken, near, ended, c, at)) return
-    close(p, dt)
+    close(p, at, dt)
   }
 
   return {

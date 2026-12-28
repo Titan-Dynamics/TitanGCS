@@ -1,4 +1,4 @@
-/** FLY's camera with a vehicle high over the ground: what a press and a drag do in Chase, and a tilted map that is moved away from it and back. */
+/** Chase: a press on the map is the map's, a drag goes round the vehicle, and the camera is Chase's also where the vehicle says where it is only later. */
 import { createServer, type AddressInfo, type Server, type Socket } from 'node:net'
 import { encodeV2 } from '@tgcs/core/mavlink/frame.ts'
 import type { Page } from '@playwright/test'
@@ -11,7 +11,7 @@ const sockets = new Set<Socket>()
 const say = () => Buffer.concat([
   encodeV2('HEARTBEAT', { type: 1, autopilot: 3, base_mode: 81, custom_mode: 0, system_status: 3, mavlink_version: 3 }, who),
   encodeV2('ATTITUDE', { time_boot_ms: 1, roll: 0, pitch: 0, yaw: 0 }, who),
-  ...(placed ? [encodeV2('GLOBAL_POSITION_INT', { time_boot_ms: 1, lat: -277654000, lon: 1533301000, alt: 312_000, relative_alt: 300_000, hdg: 0 }, who)] : []),
+  ...(placed ? [encodeV2('GLOBAL_POSITION_INT', { time_boot_ms: 1, lat: -277654000, lon: 1533301000, alt: 612_000, relative_alt: 600_000, hdg: 0 }, who)] : []),
 ])
 test.beforeAll(async () => {
   craft = createServer((s) => { sockets.add(s.on('error', () => undefined).on('data', () => undefined)) })
@@ -64,29 +64,4 @@ test('Chase, chosen before the vehicle says where it is: a click opens the mapâ€
   await page.mouse.up()
   await page.waitForTimeout(700)
   await expect(menu).toHaveCount(0)
-})
-
-test('3D: moved away from the vehicle and back to where it is seen in the middle, the map goes with it again', async ({ started: { page } }) => {
-  placed = true
-  await connect(page)
-  const map = mapOf(page), center = page.getByRole('button', { name: 'Re-center', exact: true })
-  const goes = () => center.evaluate((e) => e.classList.contains('centered') || e.getAttribute('aria-pressed') === 'true')
-  await view(page, '3D').click()
-  await page.waitForTimeout(2500)
-  expect(await goes()).toBe(true)
-  const b = (await map.boundingBox())!, y = b.y + b.height * 0.6
-  /** held still before it is let go: the map does not glide on */
-  const drag = async (from: number, to: number) => {
-    await page.mouse.move(from, y)
-    await page.mouse.down()
-    await page.mouse.move(to, y, { steps: 12 })
-    await page.waitForTimeout(400)
-    await page.mouse.up()
-    await page.waitForTimeout(1000)
-  }
-  const mid = b.x + b.width / 2
-  await drag(mid - 150, mid + 150)
-  expect(await goes()).toBe(false)
-  await drag(mid + 125, mid - 125)
-  expect(await goes()).toBe(true)
 })
