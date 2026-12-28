@@ -15,7 +15,7 @@ test.describe('one that will not start', () => {
     await open(page)
     await expect(map(page)).toBeVisible()
     // a tile is picked, and kept; Start alone starts it
-    await expect(tile(page, 'Multirotor')).toBeChecked()
+    await expect(tile(page, 'Plane')).toBeChecked()
     await tile(page, 'Rover').click()
     await expect(tile(page, 'Rover')).toBeChecked()
     await expect(map(page)).toBeVisible()

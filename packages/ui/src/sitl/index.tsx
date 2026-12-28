@@ -5,7 +5,7 @@ import { MapMarker, MapView, Scale, useMap, ZoomRail, type LngLat } from '../map
 import { HomeMark } from '../map/MissionLayer.tsx'
 import { useShortcut } from '../shell/shortcuts.ts'
 import { useTouchBarButtons } from '../shell/touch-bar.ts'
-import { services, useSetting, useUnits } from '../stores/index.ts'
+import { services, useSetting } from '../stores/index.ts'
 import { quadPlanePicture, subPicture } from '../theme/vehicle-pictures.tsx'
 import { cameraAtStart, CameraCard, CameraOptionsCard } from './CameraCard.tsx'
 import { OptionCard } from './OptionCard.tsx'
@@ -18,16 +18,16 @@ import { Terminal } from './Terminal.tsx'
  * `model`: what the tile starts while the Model box is empty; '' is the vehicle's own. `swarm`: several can be started at once:
  * TP's are all but the helicopter (SITL.Layout.cs Swarms), and the two that TP hasn't are started one at a time as they were.
  */
-interface Tile { name: string; about: string; vehicle: SitlVehicle; model: string; swarm?: true; picture: ReactNode }
+interface Tile { /** what the choice of it is kept as (SITL_Vehicle), wherever it is in the list */ id: number; name: string; about: string; vehicle: SitlVehicle; model: string; swarm?: true; picture: ReactNode }
 const arms = [[46.1, 17.9], [46.1, 46.1], [17.9, 46.1], [17.9, 17.9]] as const
 const plane = <path d="M32 8c2 0 3 3 3 6v8l20 11v5l-20-6v10l6 5v4l-9-3-9 3v-4l6-5V32L9 38v-5l20-11v-8c0-3 1-6 3-6z" />
 const tiles: readonly Tile[] = [
-  { name: 'Multirotor', about: 'Quad, hexa, octa', vehicle: 'copter', model: '', swarm: true, picture: <>{arms.map(([x, y]) => <g key={`${x}${y}`} fill="none" stroke="currentColor" strokeWidth="3"><line className="dim" x1="32" y1="32" x2={x} y2={y} /><circle cx={x} cy={y} r="8" /></g>)}<rect x="27" y="27" width="10" height="10" rx="2" /></> },
-  { name: 'Plane', about: 'Fixed wing', vehicle: 'plane', model: '', swarm: true, picture: plane },
-  { name: 'Rover', about: 'Car', vehicle: 'rover', model: '', swarm: true, picture: <><rect x="18" y="14" width="28" height="36" rx="6" />{[[10, 16], [48, 16], [10, 36], [48, 36]].map(([x, y]) => <rect key={`${x}${y}`} className="dim" fill="currentColor" x={x} y={y} width="6" height="12" rx="2" />)}</> },
-  { name: 'Helicopter', about: 'Traditional', vehicle: 'copter', model: 'heli', picture: <><rect x="4" y="18" width="52" height="3" rx="1.5" className="dim" fill="currentColor" /><rect x="28" y="20" width="3" height="8" /><ellipse cx="29" cy="35" rx="15" ry="9" /><path d="M42 32l17-1v4l-17 3z" /><rect x="57" y="25" width="3" height="14" rx="1.5" /></> },
-  { name: 'QuadPlane', about: 'Vertical take-off', vehicle: 'plane', model: 'quadplane', picture: quadPlanePicture },
-  { name: 'Sub', about: 'Underwater', vehicle: 'sub', model: '', picture: subPicture },
+  { id: 1, name: 'Plane', about: 'Fixed wing', vehicle: 'plane', model: '', swarm: true, picture: plane },
+  { id: 0, name: 'Multirotor', about: 'Quad, hexa, octa', vehicle: 'copter', model: '', swarm: true, picture: <>{arms.map(([x, y]) => <g key={`${x}${y}`} fill="none" stroke="currentColor" strokeWidth="3"><line className="dim" x1="32" y1="32" x2={x} y2={y} /><circle cx={x} cy={y} r="8" /></g>)}<rect x="27" y="27" width="10" height="10" rx="2" /></> },
+  { id: 2, name: 'Rover', about: 'Car', vehicle: 'rover', model: '', swarm: true, picture: <><rect x="18" y="14" width="28" height="36" rx="6" />{[[10, 16], [48, 16], [10, 36], [48, 36]].map(([x, y]) => <rect key={`${x}${y}`} className="dim" fill="currentColor" x={x} y={y} width="6" height="12" rx="2" />)}</> },
+  { id: 3, name: 'Helicopter', about: 'Traditional', vehicle: 'copter', model: 'heli', picture: <><rect x="4" y="18" width="52" height="3" rx="1.5" className="dim" fill="currentColor" /><rect x="28" y="20" width="3" height="8" /><ellipse cx="29" cy="35" rx="15" ry="9" /><path d="M42 32l17-1v4l-17 3z" /><rect x="57" y="25" width="3" height="14" rx="1.5" /></> },
+  { id: 4, name: 'QuadPlane', about: 'Vertical take-off', vehicle: 'plane', model: 'quadplane', picture: quadPlanePicture },
+  { id: 5, name: 'Sub', about: 'Underwater', vehicle: 'sub', model: '', picture: subPicture },
 ]
 
 /** The map goes to a place when one is chosen, not when home is put somewhere on it. */
@@ -53,9 +53,9 @@ export default function Sitl() {
   const [extra, setExtra] = useState('')
   const [logging, setLogging] = useSetting('SITL_Logging', true)
   const [speed, setSpeed] = useSetting('SITL_WindSpeed', 0), [direction, setDirection] = useSetting('SITL_WindDirection', 0), [turbulence, setTurbulence] = useSetting('SITL_WindTurbulence', 0)
-  // TP's tiles are the first four, in its order: SITL_Vehicle is the place among them
-  const [vehicle, setVehicle] = useSetting('SITL_Vehicle', 0)
-  const which = tiles[vehicle] ? vehicle : 0, tile = tiles[which]!
+  // the first, the plane, until another is picked
+  const [vehicle, setVehicle] = useSetting('SITL_Vehicle', tiles[0]!.id)
+  const tile = tiles.find((t) => t.id === vehicle) ?? tiles[0]!
   // TP's swarm is a count over 1, which starts at 1 each time (SITL.Layout.cs SwarmCard). By the maintainer a tick has it on, off
   // until it is ticked and kept as the camera's and the radio's are, and it is of two at least
   const [several, setSeveral] = useSetting('SITL_Swarm', false)
@@ -66,7 +66,6 @@ export default function Sitl() {
   const [picked, setPicked] = useState({ run: 0, vehicle: 0 })
   const [models, setModels] = useState<string[]>([])
   const { status, printed, starting } = useSitl()
-  const feet = useUnits().dist.name === 'ft'
   useEffect(() => void services.call('sitl.options', {}).then((o) => setModels(o.models.filter(Boolean)), () => undefined), [])
 
   const release = (releases[version] ?? releases[STABLE])[0]
@@ -162,8 +161,8 @@ export default function Sitl() {
         )}
         <div className={cx('cards', active && 'off')}><fieldset disabled={active}>
           {/* one at a time, kept for the next time: TP SITL.Layout.cs Pick */}
-          <Tiles label="Vehicle" least={170} value={which} onPick={(i: number) => setVehicle(i)} options={tiles.map((t, i) => ({
-            value: i, title: t.name, text: t.about, label: t.name, art: <svg className="sitl-art" width="56" height="56" viewBox="0 0 64 64" fill="currentColor">{t.picture}</svg>,
+          <Tiles label="Vehicle" least={170} value={tile.id} onPick={(id: number) => setVehicle(id)} options={tiles.map((t) => ({
+            value: t.id, title: t.name, text: t.about, label: t.name, art: <svg className="sitl-art" width="56" height="56" viewBox="0 0 64 64" fill="currentColor">{t.picture}</svg>,
           }))} />
           <Card title="Home Location">
             <KeyValue name="Location"><Select label="Location" onCard width={204} value={chosen.Name} onChange={(n) => choose(n)} options={places.map((p) => ({ value: p.Name, label: p.Name, ...(p !== firstPlace && { group: own.includes(p) ? 'Saved' : 'ArduPilot' }) }))} /></KeyValue>
