@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import { MercatorCoordinate } from 'maplibre-gl'
+import { MercatorCoordinate, type Map as GlMap } from 'maplibre-gl'
 import { chaseOf } from '../src/fly/map/chase.ts'
-import { along } from '../src/fly/map/show.ts'
+import { along, cameraEye, modelSeen } from '../src/map/eye.ts'
 
 it('starts as near as makes the model as large in the picture, by its height or by its width where that is less', () => {
   /** how long a model of 2 m is in a picture 1 high, seen from there at 60 degrees */
@@ -50,4 +50,24 @@ it('looks through the vehicle, wherever along the look the middle of the map’s
     expect(off / each).toBeLessThan(0.001)
     expect(Math.hypot(eye.x - middle.x, eye.y - middle.y, eye.z - middle.z) / each).toBeCloseTo(0.6, 3)
   }
+})
+it('knows where the camera is to the millimeter, from a middle of the map far past the vehicle', () => {
+  const v = { lat: 34, lng: -118, alt: 100, d: 0.6, bearing: 77, pitch: 84, roll: 0, fov: 60 }, eye = along(v, -v.d), to = along(v, 600)
+  const [a, b] = [eye, to].map((p) => MercatorCoordinate.fromLngLat([p.lng, p.lat], p.alt)) as [MercatorCoordinate, MercatorCoordinate]
+  const away = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), high = 800
+  const map = {
+    getCenter: () => to, getCenterElevation: () => to.alt, getBearing: () => v.bearing, getPitch: () => v.pitch, getVerticalFieldOfView: () => v.fov,
+    getContainer: () => ({ clientHeight: high }), getZoom: () => Math.log2(high / 2 / (Math.tan(Math.PI / 6) * 512 * away)),
+  } as unknown as GlMap
+  const is = cameraEye(map)
+  expect(Math.hypot((is.lat - eye.lat) * 111_320, (is.lng - eye.lng) * 111_320 * Math.cos(34 * Math.PI / 180), is.alt - eye.alt)).toBeLessThan(0.001)
+})
+it('fades the model out on the way into it, from where the camera set out, and has it gone before its tail', () => {
+  // from Chase's place, over two lengths behind
+  expect([2.2, 1.7, 1.15, 0.6, 0].map((far) => Number(modelSeen(far, 1, 2.2).toFixed(2)))).toEqual([1, 1, 0.5, 0, 0])
+  // from as near as Chase comes: nothing of it goes at once
+  expect(modelSeen(0.8, 1, 0.8)).toBe(1)
+  expect(modelSeen(0.5, 1, 0.8)).toBe(0)
+  // the app opened in the view from it
+  expect(modelSeen(0, 1, 0)).toBe(0)
 })

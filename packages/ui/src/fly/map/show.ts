@@ -1,10 +1,11 @@
 /**
  * The FLY map's camera as a view (map/views.ts): the view it has, and a view put up on it by what drives it (Director.tsx).
  */
-import { LngLat, MercatorCoordinate, type Map as GlMap } from 'maplibre-gl'
+import { LngLat, type Map as GlMap } from 'maplibre-gl'
 import { DEG } from '@tgcs/core/util/math.ts'
 import { depthRange, setOverGround, setViewZoom } from '../../map/camera.ts'
-import { eyeDistance, onMap, zoomOf, type View } from '../../map/views.ts'
+import { along } from '../../map/eye.ts'
+import { eyeDistance, zoomOf, type View } from '../../map/views.ts'
 
 /** how near the ground the camera may come, in meters */
 export const CLEAR = 0.3
@@ -17,14 +18,6 @@ export const heightOf = (map: GlMap): number => map.getContainer().clientHeight 
 export function viewOf(map: GlMap): View {
   const c = map.getCenter(), fov = map.getVerticalFieldOfView()
   return { lat: c.lat, lng: c.lng, alt: map.getCenterElevation(), d: eyeDistance(map.getZoom(), fov, c.lat, heightOf(map)), bearing: map.getBearing(), pitch: map.getPitch(), roll: map.getRoll(), fov }
-}
-/** A place so many meters along a view's look past what it looks at, or before it: less than 0. */
-export function along(v: View, by: number): { lat: number; lng: number; alt: number } {
-  // In the map's own measure, whose meter is a thousandth another than that of the distances here: a point 600 m on worked out
-  // by those had the look pass 7 cm beside the vehicle, a quarter of a small one's length
-  const at = MercatorCoordinate.fromLngLat([v.lng, v.lat], v.alt), each = by * at.meterInMercatorCoordinateUnits(), flat = Math.sin(v.pitch * DEG) * each
-  const there = new MercatorCoordinate(at.x + Math.sin(v.bearing * DEG) * flat, at.y - Math.cos(v.bearing * DEG) * flat, at.z - Math.cos(v.pitch * DEG) * each), { lat, lng } = there.toLngLat()
-  return onMap({ lat, lng, alt: there.toAltitude() })
 }
 /**
  * Puts a view up. The middle of MapLibre's own view is where the look meets the ground, and along a look that is level or

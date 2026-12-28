@@ -15,7 +15,7 @@ import { MapSources, modelUrl, type ModelShapes } from '../../map3d/sources.ts'
 import { isTouch } from '../../stores/form.ts'
 import { desktop, readSetting } from '../../stores/index.ts'
 import { rgbOf, type TokenName } from '../../theme/tokens.ts'
-import { cameraEye } from '../eye.ts'
+import { cameraEye, modelSeen } from '../eye.ts'
 import type { ModelOptions } from '../ModelLayer.tsx'
 import { posesOf, type Pose } from '../poses.ts'
 import { pixels, rot } from './math.ts'
@@ -63,6 +63,9 @@ export class Vehicles {
   #gone = false
 
   /** `over`: a canvas over the map and its markers, as large as the map */
+  /** how far the camera was from the vehicle it is going into, or is in, as it set out */
+  #from: number | undefined
+
   constructor(map: GlMap, over: HTMLCanvasElement) {
     this.#map = map
     this.#over = over
@@ -140,6 +143,7 @@ export class Vehicles {
   #list(options: ModelOptions): Drawn[] {
     const poses = posesOf(this.#map)
     const { scale, selected, hide } = options
+    if (hide === undefined) this.#from = undefined
     const colors = [rgb(options.colors.primary, 'map.vehicle.primary'), rgb(options.colors.secondary, 'map.vehicle.secondary')]
     const out: Drawn[] = []
     // Map Settings, Other Vehicles: as the selected one, or at half opacity
@@ -152,13 +156,13 @@ export class Vehicles {
       const span = (Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z) * scale) / 1000
       poses.spans.set(p.key, span)
       poses.stands.set(p.key, (Math.max(0, -box.min.z) * scale) / 1000)
-      // The one that is looked from would be all around the eye: it goes as the camera comes to it, whole from as near as
-      // Chase comes to it (fly/map/chase.ts), and gone at its tail, and comes back the same way
+      // The one that is looked from would be all around the eye: it goes as the camera comes to it, and comes back the same way
       let seen = 1
       if (p.key === hide) {
         const eye = cameraEye(this.#map)
         const far = Math.hypot((p.lat - eye.lat) * 111_320, (p.lng - eye.lng) * 111_320 * Math.cos(p.lat * RAD), p.alt - eye.alt)
-        seen = Math.min(1, Math.max(0, (far - 0.5 * span) / (0.3 * span)))
+        this.#from ??= far
+        seen = modelSeen(far, span, this.#from)
         if (seen <= 0) continue
       }
       out.push({ lat: p.lat, lng: p.lng, alt: p.alt, turn: turned(p.model), shapes, colors, opacity: (own || others === 'Normal' ? 1 : 0.5) * seen, k: scale / 1000, least: leastNow() })
