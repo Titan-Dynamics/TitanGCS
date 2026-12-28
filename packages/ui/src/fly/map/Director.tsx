@@ -127,18 +127,20 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
     was = to
     flight = flightBack(map, from, () => target(to, p, from), !rigged(m), flight !== undefined)
   }
+  /** The camera is taken from the map, and flown from `from` to the view of `m`. */
+  const take = (from: MapMode, m: MapMode, now: number) => {
+    flight = flightBetween(from, m, shown ?? viewOf(map), now, flight !== undefined)
+    // by way of Chase's place: behind the vehicle, as Chase starts
+    if (flight.via) chase.reset()
+    setInside(map, false)
+    drive(true)
+  }
   /** The map's view was changed to `m` since the last look. */
   const change = (m: MapMode, p: Pose | undefined, now: number) => {
     lands = undefined
     // Between two free views the map tilts by itself (camera.ts); any other change is flown. One that comes while a flight is
     // on its way starts a new one from where the camera is: the old one's end has changed under it
-    if (p && (rigged(m) || rigged(was) || flight)) {
-      flight = flightBetween(was, m, shown ?? viewOf(map), now, flight !== undefined)
-      // by way of Chase's place: behind the vehicle, as Chase starts
-      if (flight.via) chase.reset()
-      setInside(map, false)
-      drive(true)
-    }
+    if (p && (rigged(m) || rigged(was) || flight)) take(was, m, now)
     if (m === 'chase') chase.reset()
     // behind the vehicle and from it the camera is with it
     if (p && rigged(m)) free.part(false)
@@ -166,6 +168,12 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
     last = now
     if (m !== was) change(m, p, now)
     if (!p) return gone(m)
+    // In Chase or FPV and the camera is still the map's: the vehicle was not there as the view was chosen, or it was gone for a
+    // while and is back. The map's own limits, ways of moving it and depth would work against the view that is put up
+    if (rigged(m) && !driven) {
+      take('3d', m, now)
+      free.part(false)
+    }
     if (flight) return fly(now, m, p, flight)
     setInside(map, m === 'fpv')
     if (rigged(m)) return show(target(m, p))

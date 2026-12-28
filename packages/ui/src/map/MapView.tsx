@@ -127,8 +127,7 @@ function keepPlace(map: GlMap, remember: string): void {
 const STILL = 3
 /**
  * A click on the map is a press that stays where it is, and a double click is two of them. The system says one after a drag too, and
- * a double one after two that begin at the same place. MapLibre leaves out the first alone, and only where it was told of the press,
- * which it isn't while the camera goes round a vehicle (fly/map/Director.tsx).
+ * a double one after two that begin at the same place. MapLibre leaves out the first alone.
  */
 function stillClicks(el: HTMLElement): () => void {
   let from: { x: number; y: number } | undefined, moved = false, before = false

@@ -9,8 +9,8 @@ import { mapMode } from '../../map/view-mode.ts'
 import { readSetting } from '../../stores/index.ts'
 import { CLEAR } from './show.ts'
 
-/** The wheel's notch, in pixels */
-const NOTCH = 100
+/** The wheel's notch, in pixels, and how far a press goes that is still a click, as MapLibre has it (clickTolerance) */
+const NOTCH = 100, CLICK = 3
 /**
  * Chase starts behind the vehicle, by the maintainer: so near that the model is this much as long as the picture is high,
  * or this much of its width where that is less, and this many degrees above it. The two to change for nearer or further.
@@ -37,23 +37,25 @@ export interface Place { range: number; angle: number; lift: number }
  * high the picture is for its width.
  */
 export function chaseOf(span: () => number, tall: () => number) {
-  const behind = (): Place => ({ range: chaseRest(span(), tall()), angle: 0, lift: ABOVE })
+  // how far, in the model's lengths: before the model is there its length is a guess, and it is as far behind the real one after
+  const behind = (): Place => ({ range: chaseRest(1, tall()), angle: 0, lift: ABOVE })
   let place = behind(), least = LOWEST
+  const range = () => place.range * span()
   /** as it is shown: over the ground, whatever it was put at */
   const lift = () => Math.max(least, place.lift)
   return {
-    get place(): Place { return { ...place, lift: lift() } },
+    get place(): Place { return { ...place, range: range(), lift: lift() } },
     /**
      * Keeps it over the ground under it, which is so many meters over the vehicle (under it: less than 0): it goes higher round
      * the vehicle, which stays in the middle. As the vehicle climbs it comes back down to where it was put.
      */
-    ground: (over: number): void => { least = Math.max(LOWEST, Math.min(HIGHEST, Math.asin(Math.max(-1, Math.min(1, (over + Math.max(CLEAR, OVER * place.range)) / place.range))) / DEG)) },
+    ground: (over: number): void => { least = Math.max(LOWEST, Math.min(HIGHEST, Math.asin(Math.max(-1, Math.min(1, (over + Math.max(CLEAR, OVER * range())) / range()))) / DEG)) },
     /** Behind the vehicle again, where Chase starts. */
     reset: (): void => { place = behind() },
     /** Round the vehicle and over it, as far as a drag of that many pixels goes. */
     turn: (dx: number, dy: number): void => { place = { ...place, angle: place.angle + dx * ROUND, lift: dy ? Math.max(LOWEST, Math.min(HIGHEST, lift() + dy * UP)) : place.lift } },
     /** Nearer by that much, or further: from NEAREST to FARTHEST of the model's lengths. */
-    closer: (by: number): void => { place = { ...place, range: Math.max(NEAREST * span(), Math.min(FARTHEST * span(), place.range * by)) } },
+    closer: (by: number): void => { place = { ...place, range: Math.max(NEAREST, Math.min(FARTHEST, place.range * by)) } },
   }
 }
 export type Chase = ReturnType<typeof chaseOf>
@@ -61,11 +63,14 @@ export type Chase = ReturnType<typeof chaseOf>
 /**
  * Chase: a drag with the left or the middle button, or with a finger, goes round the vehicle, the wheel comes closer; on a
  * trackpad two fingers go round it and a pinch comes closer, as they turn and zoom the free views, and so does a pinch of two
- * fingers on a screen.
+ * fingers on a screen. A press that is no drag stays the map's: it opens its menu and selects what is under it, as in the
+ * other views.
  */
 export function chaseControls(map: GlMap, chase: Chase): () => void {
   const el = map.getCanvasContainer()
   const fingers = new Map<number, { x: number; y: number }>()
+  /** the press has gone further than a click does */
+  let dragged = false
   /** how far apart the first two are, in pixels */
   const spread = (): number => {
     const [a, b] = [...fingers.values()]
@@ -74,13 +79,22 @@ export function chaseControls(map: GlMap, chase: Chase): () => void {
   const chasing = (e: Event) => mapMode(map) === 'chase' && e.target instanceof HTMLCanvasElement
   const down = (e: PointerEvent) => {
     if ((e.button !== 0 && e.button !== 1) || !chasing(e)) return
-    e.preventDefault()
-    el.setPointerCapture(e.pointerId)
+    // the browser's own scroll with the middle button. Not for the left one: the map would hear of no press, and take none for a click
+    if (e.button === 1) e.preventDefault()
+    // the first of them: none is left of a press whose end was not heard of
+    if (e.isPrimary) {
+      fingers.clear()
+      dragged = false
+    }
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
   }
   const move = (e: PointerEvent) => {
     const from = fingers.get(e.pointerId)
     if (!from) return
+    if (!dragged && fingers.size < 2 && Math.hypot(e.clientX - from.x, e.clientY - from.y) < CLICK) return
+    dragged = true
+    // from here on, and not with the press: a click is then of what holds the pointer, and not of what is under it
+    if (!el.hasPointerCapture(e.pointerId)) el.setPointerCapture(e.pointerId)
     const before = spread()
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     // two of them: nearer as they part, and further as they close
