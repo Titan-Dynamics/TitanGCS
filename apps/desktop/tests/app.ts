@@ -48,7 +48,10 @@ export async function launch(userData: string, query: string, o: { args?: string
     } else await exited
   }
   try {
-    return { app, page: await app.firstWindow(), userData, stop, output: () => all }
+    const page = await app.firstWindow()
+    // CI's computer stands still for half a minute at times: with Playwright's 30 s for each press, a test failed though it had 90
+    if (process.env['CI']) page.setDefaultTimeout(60_000)
+    return { app, page, userData, stop, output: () => all }
   } catch (e) {
     await stop()
     throw e
