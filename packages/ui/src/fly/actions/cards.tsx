@@ -149,7 +149,7 @@ export function Changes({ v, circles }: For & { circles: boolean }) {
   }, [circles, vehicle, name])
   const radiusNow = of(radius, units.dist.name) ?? round((kept ?? LOITER_RADIUS) * units.dist.multiplier, 0)
   return (
-    <Card title="Speed and Altitude">
+    <Card title={circles ? 'Speed, Altitude, Loiter radius' : 'Speed and Altitude'}>
       <Change
         name="Set Speed" tip="Fly at this speed, until the mission or another mode changes it" v={v} value={speedNow} onValue={(value) => setSpeed({ unit: units.speed.name, value })}
         unit={units.speed.name} min={least} max={most} decimals={1}

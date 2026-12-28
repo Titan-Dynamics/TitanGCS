@@ -4120,6 +4120,7 @@
   "Speed and throttle": ["Velocidad y acelerador", "Vitesse et gaz", "Geschwindigkeit und Gas"],
   "Speed of {0}": ["Velocidad de {0}", "Vitesse de {0}", "Baudrate von {0}"],
   "Speed trigger": ["Umbral de velocidad", "Seuil de vitesse", "Warngeschwindigkeit"],
+  "Speed, Altitude, Loiter radius": ["Velocidad, altitud, radio de Loiter", "Vitesse, altitude, rayon de Loiter", "Geschwindigkeit, Höhe, Loiter-Radius"],
   "Spin": ["Girar", "Lancer", "Drehen"],
   "Spin Again": ["Girar otra vez", "Relancer", "Erneut drehen"],
   "Spin All": ["Girar todos", "Tout lancer", "Alle drehen"],

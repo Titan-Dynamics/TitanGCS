@@ -14,14 +14,14 @@ type Tile = 'flight' | 'changes' | 'mission' | 'more' | 'servos' | 'relays' | 'a
 export function ActionTiles({ v, to, shown }: { v: VehicleInfo | undefined; to: VehicleInfo | undefined; shown: ReturnType<typeof shownFor> }) {
   const [open, setOpen] = useState<Tile>()
   const units = useUnits(), alt = useField('alt', 0), speed = useField('groundspeed', 0), wp = useField('wpno', 0), mode = useField('mode', ''), items = useItems(0).length
-  const live = v !== undefined
+  const live = v !== undefined, changes = shown.circles ? 'Speed, Altitude, Loiter radius' : 'Speed and Altitude'
   const tile = (icon: IconName, name: string, about: string, go: () => void, needs = true) => (
     <button key={name} type="button" className={cx('tcard', 'tact')} disabled={needs && !to} onClick={go}><Icon name={icon} size={22} /><span className="col"><span className="b">{name}</span>{about && <span className="t2 el">{about}</span>}</span></button>
   )
   const card = (icon: IconName, id: Tile, name: string, about = '') => tile(icon, name, about, () => setOpen(id))
   const sheets: Record<Tile, [string, () => ReactNode]> = {
     flight: ['Mode and Arming', () => <Flight v={to} />],
-    changes: ['Speed and Altitude', () => <Changes v={to} circles={shown.circles} />],
+    changes: [changes, () => <Changes v={to} circles={shown.circles} />],
     mission: ['Mission', () => <Mission v={to} lands={shown.lands} />],
     more: ['Do Action', () => <More v={to} mount={shown.mount} />],
     servos: ['Servos', () => <Servos v={to} />],
@@ -31,7 +31,7 @@ export function ActionTiles({ v, to, shown }: { v: VehicleInfo | undefined; to: 
   const sheet = open && sheets[open]
   return (
     <div className="tacts">
-      {card('up', 'changes', 'Speed and Altitude', live ? `${unitText(units, 'speed', speed, 1)}, ${unitText(units, 'alt', alt, 1)}` : '')}
+      {card('up', 'changes', changes, live ? `${unitText(units, 'speed', speed, 1)}, ${unitText(units, 'alt', alt, 1)}` : '')}
       {card('tgt', 'mission', 'Mission', live && items > 1 ? `Now flying to ${wp}` : 'Set waypoint, restart, resume')}
       {card('fly', 'flight', 'Mode and Arming', live ? mode : '')}
       {card('bolt', 'more', 'Do Action', shown.mount ? 'Gimbal, message, reboot' : 'Message, reboot')}
