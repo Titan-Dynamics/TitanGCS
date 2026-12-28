@@ -17,7 +17,7 @@ const frameAt = (lat = 40, lng = -105) => {
   f.update(lat, lng)
   return f
 }
-const fix = (o: Partial<Fix> = {}): Fix => ({ position: here, time: 0, velocity: still, roll: 0, pitch: 0, yaw: 0, navBearing: 0, gpsHeading: 0, armed: true, ...o })
+const fix = (o: Partial<Fix> = {}): Fix => ({ position: here, time: 0, velocity: still, roll: 0, pitch: 0, yaw: 0, navBearing: 0, gpsHeading: 0, targetBearing: 0, turn: 0, armed: true, ...o })
 
 describe('VehicleTracker', () => {
   const gap = (armed: boolean, meters: number) => {
@@ -39,6 +39,19 @@ describe('VehicleTracker', () => {
       return t.z
     }
     for (const smooth of [true, false]) expect([at(1690, smooth), at(1700, smooth), at(1705, smooth)]).toEqual([1700.03, 1700.03, 1705])
+  })
+  it('goes over to a new bearing, course and turn as it does to a new heading, and not at once', () => {
+    const f = frameAt(), t = new VehicleTracker(), all = () => [t.yaw, t.navBearing, t.targetBearing, t.gpsHeading, t.turn]
+    const to = (deg: number) => fix({ yaw: deg, navBearing: deg, targetBearing: deg, gpsHeading: deg, turn: deg })
+    t.update(f, to(10), 1600, true, 0)
+    expect(all()).toEqual([10, 10, 10, 10, 10])
+    t.update(f, to(50), 1600, true, 16)
+    for (const v of all()) expect(v).toBeLessThan(40)
+    for (let now = 32; now < 4000; now += 16) t.update(f, to(50), 1600, true, now)
+    for (const v of all()) expect(Math.abs(v - 50)).toBeLessThan(1)
+    // with the movement's smoothing off, as they arrive
+    t.update(f, to(80), 1600, false, 4000)
+    expect(all()).toEqual([80, 80, 80, 80, 80])
   })
   it('moves on by its velocity between two fixes, and not for long after the last', () => {
     const f = frameAt()

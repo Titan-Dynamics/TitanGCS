@@ -69,6 +69,9 @@ export interface Fix {
   navBearing: number
   /** the course over the ground */
   gpsHeading: number
+  targetBearing: number
+  /** the turn it is in: degrees in the next 100 m, right more than 0 */
+  turn: number
   armed: boolean
 }
 /** For a vehicle that is one. `hoverAngle`: 90 and Q_TRIM_PITCH */
@@ -95,6 +98,8 @@ export class VehicleTracker {
   readonly #yaw = new Kalman(0.015, 2.5)
   readonly #navBearing = new Kalman(0.015, 2)
   readonly #gpsHeading = new Kalman(0.015, 2)
+  readonly #targetBearing = new Kalman(0.015, 2)
+  readonly #turn = new Kalman(0.015, 2)
   readonly #modelRoll = new Kalman(0.015, 2)
   readonly #modelPitch = new Kalman(0.015, 2)
   readonly #modelYaw = new Kalman(0.015, 2.5)
@@ -117,6 +122,8 @@ export class VehicleTracker {
   yaw = 0
   navBearing = 0
   gpsHeading = 0
+  targetBearing = 0
+  turn = 0
   /** The model's: it is turned `noseUp` about its wings, then by these. Different from the above for a tailsitter only. */
   model = { roll: 0, pitch: 0, yaw: 0, noseUp: 0 }
 
@@ -133,7 +140,7 @@ export class VehicleTracker {
   update(frame: WorldFrame, fix: Fix, lowest: number, smooth: boolean, now: number, tailsitter?: Tailsitter): void {
     const { roll, pitch, yaw } = fix
     if (!smooth) {
-      Object.assign(this, frame.toLocal(fix.position.lat, fix.position.lng), { roll, pitch, yaw, navBearing: fix.navBearing, gpsHeading: fix.gpsHeading })
+      Object.assign(this, frame.toLocal(fix.position.lat, fix.position.lng), { roll, pitch, yaw, navBearing: fix.navBearing, gpsHeading: fix.gpsHeading, targetBearing: fix.targetBearing, turn: fix.turn })
       this.z = Math.max(fix.position.alt, lowest)
       this.#started = false
       return this.#updateModel(fix, false, now, tailsitter)
@@ -149,6 +156,8 @@ export class VehicleTracker {
       this.#yaw.reset(yaw)
       this.#navBearing.reset(fix.navBearing)
       this.#gpsHeading.reset(fix.gpsHeading)
+      this.#targetBearing.reset(fix.targetBearing)
+      this.#turn.reset(fix.turn)
       this.#started = true
       this.#zoneVersion = frame.zoneVersion
     }
@@ -166,6 +175,8 @@ export class VehicleTracker {
     this.yaw = this.#yaw.updateAngle(yaw, now)
     this.navBearing = this.#navBearing.updateAngle(fix.navBearing, now)
     this.gpsHeading = this.#gpsHeading.updateAngle(fix.gpsHeading, now)
+    this.targetBearing = this.#targetBearing.updateAngle(fix.targetBearing, now)
+    this.turn = this.#turn.update(fix.turn, now)
     this.#updateModel(fix, true, now, tailsitter)
   }
 

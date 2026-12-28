@@ -25,24 +25,39 @@ in float cap;
 uniform mat4 place;
 uniform vec2 size;
 uniform float near;
+uniform vec3 about;
+uniform vec2 clear;
 out vec4 vTint;
+out vec3 vAt;
 void main() {
   vec4 pa = place * vec4(a, 1.0), pb = place * vec4(b, 1.0);
+  vec3 qa = a, qb = b;
   vTint = tint;
   // what is behind the eye is cut off at the nearest that is drawn
   if (pa.w < near && pb.w < near) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
-  if (pa.w < near) pa = mix(pa, pb, (near - pa.w) / (pb.w - pa.w));
-  if (pb.w < near) pb = mix(pb, pa, (near - pb.w) / (pa.w - pb.w));
+  if (pa.w < near) {
+    float cut = (near - pa.w) / (pb.w - pa.w);
+    pa = mix(pa, pb, cut);
+    qa = mix(qa, qb, cut);
+  }
+  if (pb.w < near) {
+    float cut = (near - pb.w) / (pa.w - pb.w);
+    pb = mix(pb, pa, cut);
+    qb = mix(qb, qa, cut);
+  }
+  vAt = corner.x < 0.5 ? qa : qb;
   vec2 along = (pb.xy / pb.w - pa.xy / pa.w) * size;
   float len = length(along);
   vec2 on = len > 0.0 ? along / len : vec2(0.0);
   vec2 across = len > 0.0 ? vec2(-on.y, on.x) : vec2(1.0, 0.0);
   vec4 p = corner.x < 0.5 ? pa : pb;
-  // half its width past each end, where it is capped: two pieces that meet at an angle leave no notch between them
-  p.xy += (across * corner.y * wide + on * (corner.x * 2.0 - 1.0) * wide * 0.5 * cap) / size * p.w;
+  // half its width past each end, where it is capped: two pieces that meet at an angle leave no notch between them. Not where it
+  // fades out, and they would show twice
+  float capped = min(distance(qa, about), distance(qb, about)) < clear.y ? 0.0 : cap;
+  p.xy += (across * corner.y * wide + on * (corner.x * 2.0 - 1.0) * wide * 0.5 * capped) / size * p.w;
   gl_Position = p;
 }`
 const wallVertex = `precision highp float;
@@ -59,6 +74,16 @@ in vec4 vTint;
 out vec4 color;
 void main() {
   color = vTint;
+}`
+
+const lineFragment = `precision highp float;
+in vec4 vTint;
+in vec3 vAt;
+uniform vec3 about;
+uniform vec2 clear;
+out vec4 color;
+void main() {
+  color = clear.y > 0.0 ? vec4(vTint.rgb, vTint.a * smoothstep(clear.x, clear.y, distance(vAt, about))) : vTint;
 }`
 
 const renderers = new WeakMap<GlMap, WebGLRenderer>()
@@ -113,8 +138,8 @@ const kept = (): BufferGeometry => Object.assign(new BufferGeometry(), { boundin
  */
 export class LinePart {
   readonly mesh = still(new Mesh(new BufferGeometry(), new RawShaderMaterial({
-    glslVersion: GLSL3, vertexShader: lineVertex, fragmentShader: fragment, transparent: true, depthWrite: false, side: DoubleSide,
-    uniforms: { place: { value: new Matrix4() }, size: { value: new Vector2(1, 1) }, near: { value: 1 } },
+    glslVersion: GLSL3, vertexShader: lineVertex, fragmentShader: lineFragment, transparent: true, depthWrite: false, side: DoubleSide,
+    uniforms: { place: { value: new Matrix4() }, size: { value: new Vector2(1, 1) }, near: { value: 1 }, about: { value: new Vector3() }, clear: { value: new Vector2() } },
   })))
   #arrays: LineArrays | undefined
   #attributes: Record<keyof typeof LINE_SIZES, BufferAttribute> | undefined
@@ -175,6 +200,8 @@ export class WallPart {
  * they were last given, which they are drawn by.
  */
 interface Group { shapes: Shapes3; asked: Shapes3; dirty: boolean; dpr: number; order: number; anchor: MercatorCoordinate | undefined; lines: LinePart | undefined; walls: WallPart | undefined }
+/** Lines that fade out as they come up to a place: nothing is seen of them within `none` meters of it, and all from `whole` on. */
+export interface Clear { at: Point3; none: number; whole: number }
 /** how many parts of each kind are kept for the next name, once theirs is taken away */
 const SPARE = 8
 /** The walls are drawn before every line, and each kind in the order their shapes were last given: as when each was made anew. */
@@ -187,6 +214,7 @@ export class Scene3D implements CustomLayerInterface {
   readonly #map: GlMap
   readonly #groups = new Map<string, Group>()
   readonly #spare = { lines: [] as LinePart[], walls: [] as WallPart[] }
+  readonly #clear = new Map<string, () => Clear | undefined>()
   #order = 0
   readonly #scene = Object.assign(new Scene(), { matrixWorldAutoUpdate: false })
   readonly #camera = new Camera()
@@ -226,6 +254,11 @@ export class Scene3D implements CustomLayerInterface {
     old.asked = shapes
     repaint(this.#map)
   }
+  /** The lines of a name fade out round a place, which is asked for with each picture, by the camera it is drawn with; none ends that. */
+  clear(id: string, of: (() => Clear | undefined) | undefined): void {
+    if (of) this.#clear.set(id, of)
+    else this.#clear.delete(id)
+  }
   #spareParts(g: Group): void {
     if (g.lines) {
       if (this.#spare.lines.length < SPARE) this.#spare.lines.push(g.lines)
@@ -260,12 +293,20 @@ export class Scene3D implements CustomLayerInterface {
     this.main = Array.from(args.defaultProjectionData.mainMatrix)
     const dpr = window.devicePixelRatio
     const shown: Mesh[] = []
-    for (const g of this.#groups.values()) {
+    for (const [id, g] of this.#groups) {
       if (g.dirty || g.dpr !== dpr) this.#write(g, dpr)
       if (!g.anchor) continue
       const place = multiply(this.main, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, g.anchor.x, g.anchor.y, 0, 1])
       if (g.lines) g.lines.mesh.renderOrder = g.order
       if (g.walls) g.walls.mesh.renderOrder = g.order - WALLS_FIRST
+      if (g.lines) {
+        const u = g.lines.mesh.material.uniforms as { about: { value: Vector3 }; clear: { value: Vector2 } }, c = this.#clear.get(id)?.()
+        if (c) {
+          const about = MercatorCoordinate.fromLngLat([c.at.lng, c.at.lat], c.at.alt), meter = about.meterInMercatorCoordinateUnits()
+          u.about.value.set(about.x - g.anchor.x, about.y - g.anchor.y, about.z)
+          u.clear.value.set(c.none * meter, c.whole * meter)
+        } else u.clear.value.set(0, 0)
+      }
       for (const part of [g.lines, g.walls]) {
         if (!part?.count) continue
         const u = part.mesh.material.uniforms as { place: { value: Matrix4 }; size?: { value: Vector2 }; near?: { value: number } }

@@ -9,6 +9,7 @@ import { WorldFrame } from '@tgcs/core/map3d/frame.ts'
 import { modelFor, type ModelName } from '@tgcs/core/map3d/model.ts'
 import { VehicleTracker } from '@tgcs/core/map3d/tracker.ts'
 import type { LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
+import { clamp, DEG } from '@tgcs/core/util/math.ts'
 import { fastRef, readField, readParam, readSetting } from '../stores/index.ts'
 import { groundOf } from './heights.ts'
 import { frameLoop, mapSight, type FrameLoop } from './sight.ts'
@@ -23,6 +24,12 @@ export interface Pose {
   roll: number
   pitch: number
   yaw: number
+  /** to its waypoint, to its target, and its course over the ground, in degrees, eased as its heading is */
+  bearing: number
+  target: number
+  course: number
+  /** the turn it is in, eased too: degrees in the next 100 m, right more than 0 */
+  turn: number
   /** the model's own turns: other than the above for a tailsitter only */
   model: { roll: number; pitch: number; yaw: number; noseUp: number }
   name: ModelName
@@ -38,6 +45,12 @@ export function baseOf(key: string): number {
   const home = readField<LatLngAlt>('HomeLocation', key)
   const reference = home && (home.lat !== 0 || home.lng !== 0) ? groundOf(home) : undefined
   return reference === undefined ? (f ? f.altasl - f.alt : 0) : reference + (readField('altoffsethome', key) ?? 0)
+}
+
+/** The turn a bank makes at a speed, as degrees in 100 m: how much of a circle, and not its radius, which has no end as the wings are level (core state/current-state.ts radius). */
+export function turnOf(groundspeed: number, roll: number): number {
+  if (groundspeed <= 1) return 0
+  return clamp((100 * 9.80665 * Math.tan(roll * DEG)) / groundspeed ** 2 / DEG, -360, 360)
 }
 
 export class Poses {
@@ -122,11 +135,12 @@ export class Poses {
       const t = view.tracker
       t.update(this.#frame, {
         position: this.#position(key), time: view.at, velocity: { x: readField('vx', key) ?? 0, y: readField('vy', key) ?? 0, z: readField('vz', key) ?? 0 },
-        roll: f.roll, pitch: f.pitch, yaw: f.yaw, navBearing: f.nav_bearing, gpsHeading: f.groundcourse, armed: readField<boolean>('armed', key) === true,
+        roll: f.roll, pitch: f.pitch, yaw: f.yaw, navBearing: f.nav_bearing, gpsHeading: f.groundcourse,
+        targetBearing: f.target_bearing, turn: turnOf(f.groundspeed, f.roll), armed: readField<boolean>('armed', key) === true,
       }, ground + (this.stands.get(key) ?? 0), smooth, now, scene?.tailsitter)
       const at = this.#frame.toLatLng(t.x, t.y)
       view.pose = {
-        key, lat: at.lat, lng: at.lng, alt: t.z, roll: t.roll, pitch: t.pitch, yaw: t.yaw, model: { ...t.model },
+        key, lat: at.lat, lng: at.lng, alt: t.z, roll: t.roll, pitch: t.pitch, yaw: t.yaw, bearing: t.navBearing, target: t.targetBearing, course: t.gpsHeading, turn: t.turn, model: { ...t.model },
         name: scene?.model ?? modelFor(vehicles[key]!.type, readParam('Q_ENABLE', key)?.value === 1),
       }
     }

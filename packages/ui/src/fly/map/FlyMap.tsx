@@ -10,6 +10,11 @@ import { useInside, useMapMode, type MapMode } from '../../map/view-mode.ts'
 import { LEAST, ModelLayer } from '../../map/ModelLayer.tsx'
 import { baseOf, posesOf } from '../../map/poses.ts'
 import { smoothTrack } from '../../map/track-math.ts'
+import { trailFade } from '../../map/trail.ts'
+import { cameraEye } from '../../map/eye.ts'
+import { northEastOf } from '@tgcs/core/mission/geodesy.ts'
+import { DEG } from '@tgcs/core/util/math.ts'
+import { chaseRest } from './chase.ts'
 import { project3, sceneOf } from '../../map/scene3d.ts'
 import { frameLoop, mapSight, useMapShown } from '../../map/sight.ts'
 import { Hold } from '../touch/Hold.tsx'
@@ -352,7 +357,8 @@ export function mapMenu(at: LngLat, overlap: boolean, several: boolean, copter: 
 
 /**
  * The way the selected vehicle came, at the heights it flew: a curve through where it was every third of a second, and from
- * the last of those to the vehicle itself, where it is drawn now. Flight Path in Map Settings turns it off.
+ * the last of those to the vehicle itself, where it is drawn now. It fades out as it comes up to the vehicle (map/trail.ts).
+ * Flight Path in Map Settings turns it off.
  */
 function Track() {
   const map = useMap()
@@ -390,6 +396,19 @@ function Track() {
       scene.set('track-head', undefined)
     }
   }, [map, vehicle, shown])
+  useEffect(() => {
+    if (vehicle === undefined) return
+    const poses = posesOf(map), scene = sceneOf(map)
+    const near = () => {
+      const p = poses.get(vehicle), span = poses.spans.get(vehicle)
+      if (!p || !span) return undefined
+      const { clientWidth, clientHeight } = map.getContainer(), eye = cameraEye(map), { north, east } = northEastOf(p, eye), yaw = p.yaw * DEG
+      const behind = -(north * Math.cos(yaw) + east * Math.sin(yaw)), far = Math.hypot(north, east, eye.alt - p.alt)
+      return { at: p, ...trailFade({ behind, far, span, rest: chaseRest(span, clientHeight / Math.max(1, clientWidth)) }) }
+    }
+    for (const id of ['track', 'track-head']) scene.clear(id, near)
+    return () => { for (const id of ['track', 'track-head']) scene.clear(id, undefined) }
+  }, [map, vehicle])
   return null
 }
 

@@ -2,7 +2,7 @@
 import type { Map as GlMap } from 'maplibre-gl'
 import { offsetFlat } from '@tgcs/core/mission/geodesy.ts'
 import { DEG } from '@tgcs/core/util/math.ts'
-import { fastRef, readField, readParam, readSetting } from '../../stores/index.ts'
+import { fastRef, readParam, readSetting } from '../../stores/index.ts'
 import { token } from '../../theme/tokens.ts'
 import { pixelsPerMeter } from '../eye.ts'
 import type { Pose } from '../poses.ts'
@@ -11,11 +11,13 @@ import { lineColors } from '../VehicleLayer.tsx'
 
 /** TP's setting for how long the vehicle's lines are, in pixels, and what it is until it is changed: by the maintainer 300, where TP has 500 */
 export const LENGTH = 'GMapMarkerBase_length', LINES = 300
+/** a turn of so many degrees in 100 m is none, one of so many is seen whole; its curve has a piece for each degree, whose corners are not seen, and no fewer than these */
+const STRAIGHT = 1, TURNS = 4, PIECES = 48
 
 /**
  * The selected vehicle's lines at its height: where it points, where it steers, where it goes over the ground and to its
- * target, and the turn it is in, by the 2D map's settings and in its colors and length. TP GMapMarkerBase, and Map3D's
- * Overlays for the same in 3D.
+ * target, and the turn it is in, by the 2D map's settings and in its colors and length, each eased as the vehicle itself is
+ * (poses.ts).
  */
 export function vehicleLines(map: GlMap, p: Pose): Line3[] {
   const f = fastRef(p.key).current
@@ -28,14 +30,17 @@ export function vehicleLines(map: GlMap, p: Pose): Line3[] {
     ({ path: [p, { ...offsetFlat(p, deg, reach / 2), alt: p.alt }, { ...offsetFlat(p, deg, reach), alt: p.alt }], color: token(lineColors[name]), width: 2, fade: true })
   const lines: Line3[] = []
   if (on('DisplayHeading')) lines.push(line(p.yaw, 'heading'))
-  if (on('DisplayNavBearing')) lines.push(line(f.nav_bearing, 'bearing'))
-  if (on('DisplayCOG') && f.groundspeed > 0) lines.push(line(f.groundcourse, 'course'))
-  if (on('DisplayTarget')) lines.push(line(f.target_bearing, 'target'))
-  // where the present turn leads over the next 100 m
-  const r = readField('radius', p.key) ?? 0
-  if (on('DisplayRadius') && Math.abs(r) >= 1 && 100 / Math.abs(r) / DEG >= 1) {
-    const side = Math.sign(r), center = offsetFlat(p, f.groundcourse + 90 * side, Math.abs(r)), sweep = Math.min(360, 100 / Math.abs(r) / DEG)
-    lines.push({ path: Array.from({ length: 25 }, (_, i) => ({ ...offsetFlat(center, f.groundcourse - 90 * side + (side * sweep * i) / 24, Math.abs(r)), alt: p.alt })), color: token(lineColors.radius), width: 2 })
+  if (on('DisplayNavBearing')) lines.push(line(p.bearing, 'bearing'))
+  if (on('DisplayCOG') && f.groundspeed > 0) lines.push(line(p.course, 'course'))
+  if (on('DisplayTarget')) lines.push(line(p.target, 'target'))
+  // where the present turn leads over the next 100 m: it comes as the turn begins and goes as it ends, and not at once
+  const sweep = Math.min(360, Math.abs(p.turn))
+  if (on('DisplayRadius') && sweep > STRAIGHT) {
+    const side = Math.sign(p.turn), r = 100 / (sweep * DEG), center = offsetFlat(p, p.course + 90 * side, r), pieces = Math.max(PIECES, Math.ceil(sweep))
+    lines.push({
+      path: Array.from({ length: pieces + 1 }, (_, i) => ({ ...offsetFlat(center, p.course - 90 * side + (side * sweep * i) / pieces, r), alt: p.alt })), color: token(lineColors.radius), width: 2,
+      opacity: Math.min(1, (sweep - STRAIGHT) / (TURNS - STRAIGHT)),
+    })
   }
   return lines
 }

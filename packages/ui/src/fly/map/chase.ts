@@ -27,6 +27,8 @@ const NEAREST = 0.8, FARTHEST = 60, NOTCH_BY = 1.1, ROUND = 0.4, UP = 0.3, FINGE
 const LOWEST = -25, HIGHEST = 85
 /** how high over the ground it stays: show.ts CLEAR, or this much of its distance where that is more */
 const OVER = 0.12
+/** How far from the vehicle Chase starts, in meters. `span`: the model's length; `tall`: how high the picture is for its width. */
+export const chaseRest = (span: number, tall: number): number => (Math.max(1 / OF_HEIGHT, tall / OF_WIDTH) * span) / HIGH
 /** Where the chase camera is from the vehicle: how far, how far round from behind it, and how high, in degrees. */
 export interface Place { range: number; angle: number; lift: number }
 
@@ -35,7 +37,7 @@ export interface Place { range: number; angle: number; lift: number }
  * high the picture is for its width.
  */
 export function chaseOf(span: () => number, tall: () => number) {
-  const behind = (): Place => ({ range: (Math.max(1 / OF_HEIGHT, tall() / OF_WIDTH) * span()) / HIGH, angle: 0, lift: ABOVE })
+  const behind = (): Place => ({ range: chaseRest(span(), tall()), angle: 0, lift: ABOVE })
   let place = behind(), least = LOWEST
   /** as it is shown: over the ground, whatever it was put at */
   const lift = () => Math.max(least, place.lift)

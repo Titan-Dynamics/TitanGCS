@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { missionLegs } from '@tgcs/core/mission/estimate.ts'
 import type { MissionItem } from '@tgcs/core/mission/item.ts'
 import type { LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
@@ -10,10 +10,12 @@ import { FenceLayer, MapMarker, MissionLayer, RallyLayer, useMap } from '../../m
 import { useMapMode } from '../../map/view-mode.ts'
 import { useGround } from '../../map/heights.ts'
 import { missionHeights } from '../../map/MissionLayer.tsx'
+import { glide } from '../../map/glide.ts'
 import { baseOf, posesOf } from '../../map/poses.ts'
-import { sceneOf } from '../../map/scene3d.ts'
+import { keys } from '../../map3d/settings.ts'
+import { sceneOf, type Point3 } from '../../map/scene3d.ts'
 import { legacyOverlay } from '../../map/legacy.ts'
-import { useField, useItems, useParam, useSelectedKey, useSelectedVehicle, useSetting, useUnits } from '../../stores/index.ts'
+import { readSetting, useField, useItems, useParam, useSelectedKey, useSelectedVehicle, useSetting, useUnits } from '../../stores/index.ts'
 import { goToWaypoint } from './commands.tsx'
 import { token } from '../../theme/tokens.ts'
 
@@ -74,23 +76,30 @@ export function MissionOnMap() {
     }
   }, [vehicle, flying, overlay, current, ground, target])
   // Not in the view from the vehicle: they would start at the eye itself, where a line is no line. Given every frame, and drawn
-  // only as they have moved (scene3d.ts set)
+  // only as they have moved (scene3d.ts set). Their ends go over to another place as the vehicle's own lines do: they are read as
+  // they are then, as the lines would be gone for a moment each time they were made again
   const [view] = useMapMode()
+  const ends = useRef(going)
+  useEffect(() => { ends.current = going })
   useEffect(() => {
-    if (!going || vehicle === undefined || view === 'fpv') return
+    if (vehicle === undefined || view === 'fpv') return
     const poses = posesOf(map), scene = sceneOf(map)
-    const off = poses.use(() => {
-      const p = poses.get(vehicle)
-      scene.set('going', p && { lines: [
-        ...(going.waypoint ? [{ path: [p, going.waypoint], color: token('map.route.active'), width: 3 }] : []),
-        ...(going.guided ? [{ path: [p, going.guided], color: token('map.guided'), width: 3 }] : []),
-      ] })
+    let last = 0, waypoint: Point3 | undefined, guided: Point3 | undefined
+    const off = poses.use((now) => {
+      const p = poses.get(vehicle), to = ends.current, ms = readSetting(keys.smooth, true) ? now - last : Infinity
+      last = now
+      waypoint = to?.waypoint && glide(waypoint, to.waypoint, ms)
+      guided = to?.guided && glide(guided, to.guided, ms)
+      scene.set('going', p && (waypoint ?? guided) ? { lines: [
+        ...(waypoint ? [{ path: [p, waypoint], color: token('map.route.active'), width: 3 }] : []),
+        ...(guided ? [{ path: [p, guided], color: token('map.guided'), width: 3 }] : []),
+      ] } : undefined)
     })
     return () => {
       off()
       scene.set('going', undefined)
     }
-  }, [map, vehicle, going, view])
+  }, [map, vehicle, view])
   // Guided's place stands on the ground under it as a waypoint does (MissionLayer.tsx), in every view
   const place = going?.guided
   useEffect(() => {
