@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseApj, readDefaults, writeDefaults } from '../../src/firmware/apj.ts'
-import { crc32 } from '../../src/firmware/crc.ts'
+import { crc32 } from '../../src/util/crc.ts'
 import { ascii, concat, fromBase64, hex, toBase64 } from '../../src/firmware/bytes.ts'
 import { findDescriptor, isIntact } from '../../src/firmware/descriptor.ts'
 import { parseIntelHex } from '../../src/firmware/hex.ts'

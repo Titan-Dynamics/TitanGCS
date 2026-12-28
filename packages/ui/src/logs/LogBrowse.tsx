@@ -5,6 +5,7 @@ import { createStore } from 'zustand'
 import type { OpenLogInfo } from '@tgcs/core/api/services-logs.ts'
 import { instanceNote, type LogEvent, type LogParam } from '@tgcs/core/logs/query.ts'
 import { parseModifier } from '@tgcs/core/logs/series.ts'
+import { significant } from '@tgcs/core/util/number.ts'
 import { Button, Checkbox, EmptyState, Field, IconButton, MenuButton, ProgressBar, prompt, Segmented, Select, showError, showMessage, Splitter, toast, useContextMenu, VirtualTable, type Column, type MenuEntry } from '../components/index.ts'
 import { modeColor } from '../fly/summary/facts.ts'
 import { joinColumns, PlotLegend, plotColor, plotDash, TimePlot, type PlotSeries, type Range } from '../plots/index.ts'
@@ -20,7 +21,7 @@ import { useDocs, useEvents, useLogParams, useModes, useOpenLog, usePlaces, useP
 
 /** where the window of its own finds which log it was popped out with */
 const POPPED = 'LogBrowse_popped'
-const g4 = (v: number) => String(Number(v.toPrecision(5)))
+const g4 = (v: number) => String(significant(v, 5))
 
 export default function LogBrowse({ path: given }: { path?: string }) {
   const [path, setPath] = useState(given)

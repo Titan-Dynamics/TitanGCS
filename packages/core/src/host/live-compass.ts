@@ -2,6 +2,7 @@
 import { CancelledError, writeParam, type Link, type Vehicle } from '../link/index.ts'
 import { MAV_DATA_STREAM } from '../mavlink/generated/enums.ts'
 import { coverage, fitEllipsoid, fitSphere, MagSamples, withoutOutliers, type LiveFit } from '../setup/mag-fit.ts'
+import { sleep } from '../util/time.ts'
 
 /** By compass: what its parameters are called. */
 const AXES = ['X', 'Y', 'Z'] as const
@@ -45,7 +46,7 @@ export class LiveCompass {
         return { compass, samples: data.length, covered: coverage(data, fit), error: fit.error, offsets: fit.offsets }
       })
       while (!until.aborted) {
-        await new Promise<void>((r) => void setTimeout(r, 1000))
+        await sleep(1000)
         if (!link.isOpen) throw new Error('The link closed')
         this.#stream(50)
         progress(last())

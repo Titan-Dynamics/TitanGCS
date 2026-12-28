@@ -12,6 +12,7 @@ import { CotRound, cotXml, type CotSettings, type CotVehicle } from '@tgcs/core/
 import { undulation, type GeoidCoefficients } from '@tgcs/core/outputs/geoid.ts'
 import { microdronesRound } from '@tgcs/core/outputs/microdrones.ts'
 import { LineReader, nmeaRound, readGga, type Fix } from '@tgcs/core/outputs/nmea.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 import { adapters, Endless, nameOf } from './endpoint.ts'
 import { copyLink } from './mirror.ts'
 
@@ -145,10 +146,10 @@ async function cot(ctx: HostContext, o: Args<'cot'>, tell: () => void): Promise<
       const endings = end.up ? rounds.expireAll(Date.now()) : []
       send(endings)
       if (endings.length) {
-        await new Promise((r) => setTimeout(r, 500))
+        await sleep(500)
         send(endings)
         // a UDP socket that is closed right away drops what it was given last
-        await new Promise((r) => setTimeout(r, 50))
+        await sleep(50)
       }
       await end.close()
     },

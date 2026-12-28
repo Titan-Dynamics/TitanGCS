@@ -8,8 +8,6 @@
 .finder .list .cap{padding:10px 14px 4px}
 .finder .hit{width:100%;min-height:34px;padding:0 10px 0 12px;border-radius:var(--r2);display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer}
 .finder .hit svg{flex:none}
-.finder .hit[aria-selected="true"]{background:var(--sel);color:var(--on-sel);--t1:var(--on-sel);--t2:var(--sel-t2);--t3:var(--sel-t2);--cy:var(--on-sel)}
-.finder .hit[aria-selected="true"] .kbd{background:var(--tk-selection-mark);color:var(--on-sel)}
 .finder .all{padding:4px 10px 4px 38px}
 .finder .look{background:var(--p2);padding:18px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
 .finder .foot{height:38px;flex:none;border-top:1px solid var(--p3);display:flex;align-items:center;gap:14px;padding:0 14px}

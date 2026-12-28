@@ -1,6 +1,7 @@
 /** Every message on the bus, by node, with its values and a graph of one. TP Controls/DroneCANInspector.cs. */
 import './dronecan.css'
 import type { CanMessage } from '@tgcs/core/api/dronecan.ts'
+import { roundFloat } from '@tgcs/core/params/param.ts'
 import { useEffect, useState } from 'react'
 import { Button, VirtualTable } from '../../../components/index.ts'
 import { TimePlot } from '../../../plots/index.ts'
@@ -45,7 +46,7 @@ export default function Inspector() {
       <div className="col" style={{ minHeight: 0, overflow: 'auto', background: 'var(--p1)', padding: 12, gap: 4 }}>
         {!one ? <span className="t2">Pick a message to see what is in it.</span> : <>
           <span className="b">{one.type}</span><span className="t2 s12">{`From node ${one.node}, ${one.count} so far. Press a number to graph it.`}</span>
-          {flat(one.data).map(([k, v]) => <div key={k} className="fx g8 s12"><span className="t2 grow">{k}</span>{typeof v === 'number' ? <Button size="small" variant={k === field ? 'accent' : 'ghost'} aria-label={`Graph ${k}`} onClick={() => graph(k === field ? undefined : k)}>{Number.isInteger(v) ? v : Number(v.toPrecision(7))}</Button> : <span>{String(v)}</span>}</div>)}
+          {flat(one.data).map(([k, v]) => <div key={k} className="fx g8 s12"><span className="t2 grow">{k}</span>{typeof v === 'number' ? <Button size="small" variant={k === field ? 'accent' : 'ghost'} aria-label={`Graph ${k}`} onClick={() => graph(k === field ? undefined : k)}>{Number.isInteger(v) ? v : roundFloat(v)}</Button> : <span>{String(v)}</span>}</div>)}
           {field && points.x.length > 1 && <div style={{ height: 180, flex: 'none' }}><TimePlot label={field} series={[{ label: field, color: '--ac' }]} data={[points.x, points.y]} xText={(x) => `${Math.round(x - points.x.at(-1)!)} s`} /></div>}
         </>}
       </div>

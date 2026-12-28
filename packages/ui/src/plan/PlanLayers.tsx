@@ -6,6 +6,7 @@ import { distanceOf, fromUtm, listToUtm, utmZone, type LatLng, type Utm } from '
 import { isCircleEnforced } from '@tgcs/core/mission/fence-check.ts'
 import { missionOverlay } from '@tgcs/core/mission/overlay.ts'
 import { areaText, distanceText, polygonArea } from '@tgcs/core/mission/polygons.ts'
+import { unitText } from '@tgcs/core/util/units.ts'
 import { circlePoints, collection, FenceLayer, GeoLayer, lineFeature, MapMarker, MissionLayer, polygonFeature, RallyLayer, useInView, useMap, useZoom, type LngLat } from '../map/index.ts'
 import { useParams, useSetting, useUnits } from '../stores/index.ts'
 import { legacyOverlay } from '../map/legacy.ts'
@@ -192,7 +193,7 @@ export function RallyPlan({ onMenu }: Handlers) {
   const plan = usePlan()
   const units = useUnits()
   const items = useMemo(() => plan.editor.items(2), [plan])
-  return <RallyLayer items={items} altitude={(i) => `Alt: ${(i.alt * units.alt.multiplier).toFixed(0)} ${units.alt.name}`} {...(plan.type === 2 && {
+  return <RallyLayer items={items} altitude={(i) => `Alt: ${unitText(units, 'alt', i.alt)}`} {...(plan.type === 2 && {
     onDrop: (n: number, at: LngLat) => {
       const key = editor.rows[n]?.key
       if (key !== undefined) void drop([{ key, at: at7(at) }])

@@ -2,6 +2,7 @@
 import type { Endpoint, MirrorLink, MirrorState, outputsMethods } from '@tgcs/core/api/outputs.ts'
 import type { FeatureFactory } from '@tgcs/core/host/feature.ts'
 import { LinkError, type Link } from '@tgcs/core/link/index.ts'
+import { timeOfDay } from '@tgcs/core/util/time.ts'
 import { Endless, nameOf, TcpHost } from './endpoint.ts'
 
 const LOG = 200
@@ -32,7 +33,7 @@ export const mirror: FeatureFactory<Pick<typeof outputsMethods, 'mirror.add' | '
   })
   const tell = () => { ctx.emit('mirror', state()) }
   const say = (text: string) => {
-    log = [...log, `[${new Date().toTimeString().slice(0, 8)}] ${text}`].slice(-LOG)
+    log = [...log, `[${timeOfDay(Date.now())}] ${text}`].slice(-LOG)
     tell()
   }
   const remove = async (m: Mirror, why = '') => {

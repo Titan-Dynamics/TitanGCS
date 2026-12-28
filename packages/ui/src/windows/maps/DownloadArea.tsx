@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { MapArea, MapProvider } from '@tgcs/core/api/services.ts'
-import { Button, Dialog, Field, Labeled, NumberField, showError, showMessage, Slider } from '../../components/index.ts'
+import { Button, Dialog, Field, KeyValue, Labeled, NumberField, showError, showMessage, Slider, withProgress } from '../../components/index.ts'
 import { ask } from '../../components/dialogs.tsx'
 import { missingTerrain, useMapArea, viewArea } from '../../map/area.ts'
 import { pickProvider, useProviders } from '../../map/MapView.tsx'
 import { readSetting, services, useSetting } from '../../stores/index.ts'
-import { withProgress } from './progress.tsx'
 import { areaName, defaultMaxZoom, formatSize, plural, sizeText, spaced } from './text.ts'
 
 interface Choice { name: string; minZoom: number; maxZoom: number; provider: string }
@@ -78,8 +77,8 @@ function Zooms({ p, area, picked, done }: { p: MapProvider; area: MapArea; picke
         <Field value={name} onChange={setName} aria-label="Name" autoFocus onKeyDown={(e) => { if (e.key === 'Enter') go() }} />
       </Labeled>
       {!picked && <p className="s12 t2">Hold Alt and drag on the map to pick an exact area instead.</p>}
-      <div className="kv"><span className="t2 grow">Map</span><span>{p.name}</span></div>
-      <div className="kv"><span className="t2 grow">Size</span><span className="n s14">{sizeText(area)}</span></div>
+      <KeyValue name="Map" value={p.name} />
+      <KeyValue name="Size" value={<span className="s14">{sizeText(area)}</span>} />
       {zoomRow('Lowest zoom', min, setMin, first, max)}
       {zoomRow('Highest zoom', max, setMax, min, last)}
       <div className="zooms n s12" role="list" aria-label="Tiles at each zoom">

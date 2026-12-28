@@ -1,21 +1,21 @@
 /** SETUP, RTK/GPS Inject. TP ConfigSerialInjectGPS.cs and its Layout. */
 import './rtk.css'
 import type { BasePosition, RtkStatus } from '@tgcs/core/api/rtk.ts'
-import type { SerialPortInfo } from '@tgcs/core/api/link.ts'
 import { parseBasePos } from '@tgcs/core/rtcm/positions.ts'
+import { gpsFixText } from '@tgcs/core/state/gps-fix.ts'
+import { clockText } from '@tgcs/core/util/time.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, Card, Checkbox, Field, NumberField, prompt, Select, showError } from '../../../components/index.ts'
+import { Button, Card, Checkbox, Field, KeyValue, NumberField, prompt, Select, showError, Table, Tr } from '../../../components/index.ts'
 import { MapMarker, MapView, useMap, VehicleLayer } from '../../../map/index.ts'
 import { AllowPort } from '../../../connection/AllowPort.tsx'
+import { useSerialPorts } from '../../../connection/ports.ts'
 import { inBrowser } from '../../../stores/browser.ts'
 import { desktop, link, useField, useSelectedVehicle, useSetting } from '../../../stores/index.ts'
-import { Setting, SetupPage, Table, Tr } from '../mandatory/parts.tsx'
+import { SetupPage } from '../mandatory/parts.tsx'
 import { keys, levels, networks, Septentrio, septentrioCorrections, septentrioPosition, setPosition, start, surveyOptions, Ublox, Unicore, useNtrip, useRtkStatus } from './start.ts'
 
 const bauds = [2400, 4800, 9600, 14400, 19200, 28800, 38400, 57600, 115200, 230400, 460800, 500000, 1000000]
 const tell = (title: string, work: Promise<unknown>) => void work.catch((e: unknown) => showError(title, e))
-const fixes = ['No GPS', 'No Fix', '2D Fix', '3D Fix', 'DGPS', 'RTK Float', 'RTK Fixed', 'Static', 'PPP']
-const time = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const Number_ = ({ k, start: first, ...rest }: { k: string; start: number; label: string; unit?: string; min?: number; max?: number; step?: number; decimals?: number; disabled?: boolean }) => {
   const [value, set] = useSetting(k, first)
   const { label, ...others } = rest
@@ -35,14 +35,8 @@ function Source({ status, on }: { status: RtkStatus | undefined; on: boolean }) 
   const tcp = source === 'TCP Client', network = source in networks
   const [host, setHost] = useSetting(tcp ? keys.tcpHost : keys.udpHost, '127.0.0.1')
   const { gga, v1 } = useNtrip()
-  const [ports, setPorts] = useState<SerialPortInfo[]>([])
+  const { ports } = useSerialPorts()
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    const ask = () => link.call('ports.list', {}).then(setPorts, () => undefined)
-    void ask()
-    const t = setInterval(() => void ask(), 3000)
-    return () => clearInterval(t)
-  }, [])
   const options = [...ports.map((p) => ({ value: p.path, label: p.description || p.path })), ...(inBrowser ? [] : Object.entries(networks).map(([value, label]) => ({ value, label })))]
   if (source && !options.some((o) => o.value === source)) options.unshift({ value: source, label: `${source} (not there)` })
   const press = async () => {
@@ -53,19 +47,19 @@ function Source({ status, on }: { status: RtkStatus | undefined; on: boolean }) 
   const state = status?.state ?? 'stopped'
   return (
     <Card title="Where the corrections come from">
-      <Setting name="Source"><Select label="Source" width={220} value={source || undefined} options={options} onChange={setSource} disabled={on} placeholder="Choose one" /></Setting>
-      {inBrowser && !on && <Setting name=""><AllowPort /></Setting>}
+      <KeyValue name="Source"><Select label="Source" width={220} value={source || undefined} options={options} onChange={setSource} disabled={on} placeholder="Choose one" /></KeyValue>
+      {inBrowser && !on && <KeyValue name=""><AllowPort /></KeyValue>}
       {source === 'NTRIP' && <>
-        <Setting name="Address"><Field aria-label="Address" width={220} value={ntrip} onChange={setNtrip} disabled={on} placeholder="http://user:password@host:2101/mount" /></Setting>
-        <Setting name={<Checkbox checked={gga} disabled={on} onChange={(v) => useNtrip.setState({ gga: v })}>Send the vehicle's position</Checkbox>} hint="Sends where the vehicle is (NMEA GGA), or home until its GPS has a fix. A service that makes up a base station near you (VRS) needs it." />
-        <Setting name={<Checkbox checked={v1} disabled={on} onChange={(v) => useNtrip.setState({ v1: v })}>NTRIP version 1.0</Checkbox>} hint="Older services, such as one of RTKLIB, don't know version 2.0." />
+        <KeyValue name="Address"><Field aria-label="Address" width={220} value={ntrip} onChange={setNtrip} disabled={on} placeholder="http://user:password@host:2101/mount" /></KeyValue>
+        <KeyValue name={<Checkbox checked={gga} disabled={on} onChange={(v) => useNtrip.setState({ gga: v })}>Send the vehicle's position</Checkbox>} hint="Sends where the vehicle is (NMEA GGA), or home until its GPS has a fix. A service that makes up a base station near you (VRS) needs it." />
+        <KeyValue name={<Checkbox checked={v1} disabled={on} onChange={(v) => useNtrip.setState({ v1: v })}>NTRIP version 1.0</Checkbox>} hint="Older services, such as one of RTKLIB, don't know version 2.0." />
       </>}
-      {(tcp || source === 'UDP Client') && <Setting name="Address"><Field aria-label="Address" width={220} value={host} onChange={setHost} disabled={on} /></Setting>}
-      {network && source !== 'NTRIP' && <Setting name="Port"><Number_ key={source} k={tcp ? keys.tcpPort : keys.udpPort} start={tcp ? 5760 : 14550} label="Port" min={1} max={65535} decimals={0} disabled={on} /></Setting>}
-      {source && !network && <Setting name="Speed"><Select label="Speed" width={220} value={baud} options={bauds.map((b) => ({ value: b, label: String(b) }))} onChange={setBaud} disabled={on} /></Setting>}
+      {(tcp || source === 'UDP Client') && <KeyValue name="Address"><Field aria-label="Address" width={220} value={host} onChange={setHost} disabled={on} /></KeyValue>}
+      {network && source !== 'NTRIP' && <KeyValue name="Port"><Number_ key={source} k={tcp ? keys.tcpPort : keys.udpPort} start={tcp ? 5760 : 14550} label="Port" min={1} max={65535} decimals={0} disabled={on} /></KeyValue>}
+      {source && !network && <KeyValue name="Speed"><Select label="Speed" width={220} value={baud} options={bauds.map((b) => ({ value: b, label: String(b) }))} onChange={setBaud} disabled={on} /></KeyValue>}
       {source !== 'NTRIP' && <>
-        <Setting name={<Checkbox checked={auto} disabled={on} onChange={setAuto}>Set up the receiver</Checkbox>} hint="Sets up the receiver on this port to send corrections, as it is connected." />
-        {auto && <Setting name="Receiver" indent><Select label="Receiver" width={220} value={type} disabled={on} onChange={setType} options={[{ value: Ublox, label: 'u-blox F9P or M8P' }, { value: Septentrio, label: Septentrio }, { value: Unicore, label: Unicore }]} /></Setting>}
+        <KeyValue name={<Checkbox checked={auto} disabled={on} onChange={setAuto}>Set up the receiver</Checkbox>} hint="Sets up the receiver on this port to send corrections, as it is connected." />
+        {auto && <KeyValue name="Receiver" indent><Select label="Receiver" width={220} value={type} disabled={on} onChange={setType} options={[{ value: Ublox, label: 'u-blox F9P or M8P' }, { value: Septentrio, label: Septentrio }, { value: Unicore, label: Unicore }]} /></KeyValue>}
       </>}
       <div className="fx g8">
         <Button variant={on ? 'default' : 'primary'} disabled={!source && !on} busy={busy && state === 'stopped'} onClick={() => tell('RTK/GPS Inject', press().catch((e: unknown) => { if (!/Canceled/.test(String(e))) throw e }))}>{on ? 'Disconnect' : 'Connect'}</Button>
@@ -86,16 +80,16 @@ function Base({ status, on, onSave }: { status: RtkStatus | undefined; on: boole
   if (type === Septentrio) return (
     <Card title="Base station">
       <p className="t2 s12">Put its antenna where it sees the whole sky, and keep it there.</p>
-      <Setting name={<Tick k={keys.fixed} start={false}>Fixed position</Tick>} hint="Enter a fixed position for the base station antenna instead of letting the receiver determine it automatically. This can improve the precision of the corrections." />
-      <Setting indent name="Latitude"><Number_ k={keys.lat} start={0} label="Latitude" unit="°" min={-90} max={90} decimals={9} disabled={!fixed} /></Setting>
-      <Setting indent name="Longitude"><Number_ k={keys.lng} start={0} label="Longitude" unit="°" min={-180} max={180} decimals={9} disabled={!fixed} /></Setting>
-      <Setting indent name="Altitude"><Number_ k={keys.alt} start={0} label="Altitude" unit="m" min={-1000} max={30000} decimals={4} disabled={!fixed} /><Button disabled={!ready} onClick={() => septentrio({ position: septentrioPosition() })}>Set</Button></Setting>
-      <Setting name="Satellites to send corrections for" hint="Choose what constellations the receiver outputs corrections for. More constellations result in a higher data rate." />
+      <KeyValue name={<Tick k={keys.fixed} start={false}>Fixed position</Tick>} hint="Enter a fixed position for the base station antenna instead of letting the receiver determine it automatically. This can improve the precision of the corrections." />
+      <KeyValue indent name="Latitude"><Number_ k={keys.lat} start={0} label="Latitude" unit="°" min={-90} max={90} decimals={9} disabled={!fixed} /></KeyValue>
+      <KeyValue indent name="Longitude"><Number_ k={keys.lng} start={0} label="Longitude" unit="°" min={-180} max={180} decimals={9} disabled={!fixed} /></KeyValue>
+      <KeyValue indent name="Altitude"><Number_ k={keys.alt} start={0} label="Altitude" unit="m" min={-1000} max={30000} decimals={4} disabled={!fixed} /><Button disabled={!ready} onClick={() => septentrio({ position: septentrioPosition() })}>Set</Button></KeyValue>
+      <KeyValue name="Satellites to send corrections for" hint="Choose what constellations the receiver outputs corrections for. More constellations result in a higher data rate." />
       <div className="fx g16 wrap">
         <Tick k={keys.gps} start onSet={corrections}>GPS</Tick><Tick k={keys.glonass} start onSet={corrections}>GLONASS</Tick><Tick k={keys.galileo} start onSet={corrections}>Galileo</Tick><Tick k={keys.beidou} start onSet={corrections}>BeiDou</Tick>
       </div>
       <Level onSet={corrections} />
-      <Setting name="Sends them every"><Number_ k={keys.interval} start={1} label="Sends them every" unit="s" min={0.1} max={600} /><Button disabled={!ready} onClick={corrections}>Set</Button></Setting>
+      <KeyValue name="Sends them every"><Number_ k={keys.interval} start={1} label="Sends them every" unit="s" min={0.1} max={600} /><Button disabled={!ready} onClick={corrections}>Set</Button></KeyValue>
     </Card>
   )
   const position = parseBasePos(used), survey = status?.survey
@@ -106,14 +100,14 @@ function Base({ status, on, onSave }: { status: RtkStatus | undefined; on: boole
   return (
     <Card title="Base station">
       <p className="t2 s12">The receiver measures its own position first, in a survey. Put its antenna where it sees the whole sky, and keep it there.</p>
-      <Setting name="Position to within" hint="The survey is done once the position is as near as this, and it has gone on for at least the time under it."><Number_ k={keys.accuracy} start={2} label="Position to within" unit="m" min={0.01} max={100} step={0.1} decimals={3} /></Setting>
-      <Setting name="and for at least" indent><Number_ k={keys.seconds} start={60} label="and for at least" unit="s" min={1} max={86400} step={10} decimals={0} /></Setting>
-      <Setting name={<Tick k={keys.newer} start>Newer receivers</Tick>} hint="Has it send the newer messages (MSM7), with more satellites in them. Both receivers have to know them." />
-      {position ? <Setting name="Uses a saved position" hint={`${position.name ? `${position.name}. ` : ''}Only right with the antenna where it was.`} />
-        : !on || !survey ? <Setting name="Survey" hint="Starts once the receiver is connected." />
+      <KeyValue name="Position to within" hint="The survey is done once the position is as near as this, and it has gone on for at least the time under it."><Number_ k={keys.accuracy} start={2} label="Position to within" unit="m" min={0.01} max={100} step={0.1} decimals={3} /></KeyValue>
+      <KeyValue name="and for at least" indent><Number_ k={keys.seconds} start={60} label="and for at least" unit="s" min={1} max={86400} step={10} decimals={0} /></KeyValue>
+      <KeyValue name={<Tick k={keys.newer} start>Newer receivers</Tick>} hint="Has it send the newer messages (MSM7), with more satellites in them. Both receivers have to know them." />
+      {position ? <KeyValue name="Uses a saved position" hint={`${position.name ? `${position.name}. ` : ''}Only right with the antenna where it was.`} />
+        : !on || !survey ? <KeyValue name="Survey" hint="Starts once the receiver is connected." />
           : <div className="fx g16" aria-label="Survey" role="group">
             <div className="col"><span className={`n ${survey.valid ? 'gn' : 'yl'}`} style={{ fontSize: 26 }}>{survey.accuracy.toFixed(2)} <span className="s12 t2">m</span></span><span className="cap">Survey accuracy</span></div>
-            <div className="col"><span className="n" style={{ fontSize: 26 }}>{time(survey.duration)}</span><span className="cap">Surveying for</span></div>
+            <div className="col"><span className="n" style={{ fontSize: 26 }}>{clockText(survey.duration, { hours: 'never', pad: 'minutes' })}</span><span className="cap">Surveying for</span></div>
             <span className="s12 t2" style={{ alignSelf: 'center' }}>{survey.valid ? 'Done' : survey.active ? 'In progress' : 'Not running'}, {survey.observations} observations</span>
           </div>}
       <div className="fx g6">
@@ -125,7 +119,7 @@ function Base({ status, on, onSave }: { status: RtkStatus | undefined; on: boole
 }
 function Level({ onSet }: { onSet: () => void }) {
   const [level, setLevel] = useSetting(keys.level, 1)
-  return <Setting name="Detail" hint="Choose the amount of detail in the RTCM messages. Higher values result in a higher data rate."><Select label="Detail" width={130} value={level} options={levels.map((label, value) => ({ value, label }))} onChange={(v) => { setLevel(v); onSet() }} /></Setting>
+  return <KeyValue name="Detail" hint="Choose the amount of detail in the RTCM messages. Higher values result in a higher data rate."><Select label="Detail" width={130} value={level} options={levels.map((label, value) => ({ value, label }))} onChange={(v) => { setLevel(v); onSet() }} /></KeyValue>
 }
 
 const systems = [['GPS', 'G'], ['GLONASS', 'R'], ['Galileo', 'E'], ['BeiDou', 'B'], ['QZSS', 'Q']] as const
@@ -135,7 +129,7 @@ function Live({ status }: { status: RtkStatus | undefined }) {
   const ago = (ms: number | undefined, within: number) => ms === undefined ? <span className="t3">Not yet</span> : ms <= within * 1000 ? <span>Receiving</span> : <span className="yl">{ms < 120_000 ? `${Math.round(ms / 1000)} s ago` : `${Math.round(ms / 60_000)} min ago`}</span>
   return (
     <Card title="What comes in and goes out">
-      <div className="fx g16 wrap s12"><span className="t2">Received <b className="n">{status?.received ?? 0} B/s</b></span><span className="t2">Sent to the vehicle <b className="n">{status?.sent ?? 0} B/s</b></span><span className="t2">The vehicle's GPS <b>{vehicle ? fixes[fix] ?? fix : 'No vehicle'}</b></span></div>
+      <div className="fx g16 wrap s12"><span className="t2">Received <b className="n">{status?.received ?? 0} B/s</b></span><span className="t2">Sent to the vehicle <b className="n">{status?.sent ?? 0} B/s</b></span><span className="t2">The vehicle's GPS <b>{vehicle ? gpsFixText(fix) : 'No vehicle'}</b></span></div>
       <div className="heard s12" role="group" aria-label="Heard from the base">
         <span className="b">Base</span><span className="n t2">{status?.base ? `${status.base.lat.toFixed(7)}, ${status.base.lng.toFixed(7)}, ${status.base.alt.toFixed(2)} m` : ''}</span>{ago(status?.heard.Base, 20)}
         {systems.map(([name, s]) => {

@@ -1,5 +1,6 @@
 import './missing.ts'
 import { mount } from '@tgcs/ui'
+import { within } from '@tgcs/core/util/time.ts'
 import { catchErrors } from '@tgcs/ui/shell/errors.ts'
 import { startHost } from './host.ts'
 
@@ -12,7 +13,7 @@ async function tiles(): Promise<void> {
   if (workers.controller) return
   const taken = new Promise((resolve) => workers.addEventListener('controllerchange', resolve, { once: true }))
   active?.postMessage('claim')
-  await Promise.race([taken, new Promise((resolve) => setTimeout(resolve, 5000))])
+  await within(taken, 5000)
 }
 
 catchErrors()

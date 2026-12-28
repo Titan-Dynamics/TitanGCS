@@ -1,7 +1,7 @@
-import { Card, NumberField } from '../../components/index.ts'
+import { Card, KeyValue, NumberField } from '../../components/index.ts'
 import { link, useSelectedVehicle, useSetting, useSettingsFrom, useUnits } from '../../stores/index.ts'
 import { GpsText } from './GpsText.tsx'
-import { EndpointRows, endpointOf, hz, OutputBar, RateRow, Row, useOutput } from './parts.tsx'
+import { EndpointRows, endpointOf, hz, OutputBar, RateRow, useOutput } from './parts.tsx'
 import { useState } from 'react'
 
 const prefix = 'FollowMe'
@@ -18,14 +18,14 @@ export default function FollowMe() {
     <div className="col g8">
       <Card title="GPS of this computer">
         <EndpointRows prefix={prefix} name="GPS on" baud={9600} disabled={state.running} />
-        <Row name="GPS position"><GpsText gps={state.gps} /></Row>
+        <KeyValue name="GPS position"><GpsText gps={state.gps} /></KeyValue>
       </Card>
       <Card title="How it follows">
-        <Row name="Height"><NumberField onCard aria-label="Height" width={230} unit={unit.name} value={Number((height * unit.multiplier).toFixed(1))} min={1} max={10000} decimals={1} onChange={(v) => {
+        <KeyValue name="Height"><NumberField onCard aria-label="Height" width={230} unit={unit.name} value={Number((height * unit.multiplier).toFixed(1))} min={1} max={10000} decimals={1} onChange={(v) => {
           const meters = v / unit.multiplier
           setHeight(meters)
           set({ height: meters })
-        }} /></Row>
+        }} /></KeyValue>
         <RateRow value={rate} onChange={(r) => { setRate(r); set({ rate: hz(r) }) }} />
         <p className="s12 yl">The vehicle follows in Guided only. It goes to the GPS at this height above home, whatever is in its way.</p>
       </Card>

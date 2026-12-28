@@ -5,8 +5,8 @@ import { writePolyFile } from '@tgcs/core/mission/polygons.ts'
 import { readShapePolygons } from '@tgcs/core/mission/shp.ts'
 import { readParamFile } from '@tgcs/core/params/files.ts'
 import type { SensorValues } from '@tgcs/core/state/sensors.ts'
-import { confirm, prompt, showMessage } from '../../components/index.ts'
-import { isCancel, withProgress } from '../../params/progress.tsx'
+import { sleep } from '@tgcs/core/util/time.ts'
+import { confirm, isCancel, prompt, showMessage, withProgress } from '../../components/index.ts'
 import { desktop, link, readField, readSetting, services, useVehicles } from '../../stores/index.ts'
 import { asJson, bytesFromHex, bytesFromList, decodePacket } from './decode.ts'
 import { gimbalTarget } from './gimbal.ts'
@@ -74,14 +74,14 @@ export async function restoreParameters(): Promise<void> {
   if (!values.size) throw new Error(`There are no parameters in ${file.name}.`)
   if (!(await confirm({ title: 'Restore Parameters', text: `Write the ${values.size} parameters of ${file.name}?`, action: 'Write Params', danger: true }))) return
   const known = new Map((await link.call('params.list', { vehicle: v.key })).map((p) => [p.name, p.value]))
-  const result = await withProgress('Restore Parameters', (signal, progress) => restoreParams(values, {
+  const result = await withProgress('Restore Parameters', ({ signal, onProgress }) => restoreParams(values, {
     value: (name) => known.get(name),
     read: (name) => link.call('params.read', { vehicle: v.key, name }).then((p) => p.value, () => undefined),
     async write(name, value) {
       const [r] = await link.call('params.write', { vehicle: v.key, values: [{ name, value }] })
       return r?.ok ? undefined : r?.error ?? 'no answer'
     },
-  }, (percent, text) => progress({ percent, text }), signal))
+  }, (percent, text) => onProgress({ percent, text }), signal), { delay: 400 })
   await showMessage('Restore Parameters', restoredText(result))
 }
 
@@ -89,7 +89,7 @@ export async function restoreParameters(): Promise<void> {
 
 const clearTiles = async (title: string, provider: string, olderThanDays: number): Promise<void> => {
   try {
-    const { removed } = await withProgress(title, (signal, onProgress) => services.call('tiles.cacheClear', { provider, olderThanDays }, { signal, onProgress }))
+    const { removed } = await withProgress(title, (w) => services.call('tiles.cacheClear', { provider, olderThanDays }, w), { delay: 400 })
     await showMessage(title, `Removed ${removed} images`)
   } catch (e) {
     if (!isCancel(e)) throw e
@@ -124,7 +124,7 @@ export async function shapefileToPolygon(): Promise<void> {
 
 export async function parameterDescriptions(): Promise<void> {
   try {
-    const { updated, failed } = await withProgress('Parameter Descriptions', (signal, onProgress) => services.call('paramDocs.refresh', {}, { signal, onProgress }))
+    const { updated, failed } = await withProgress('Parameter Descriptions', (w) => services.call('paramDocs.refresh', {}, w), { delay: 400 })
     await showMessage('Parameter Descriptions', [updated.length ? `Updated: ${updated.join(', ')}` : 'None were updated.', failed.length ? `Could not get: ${failed.join(', ')}` : ''].filter(Boolean).join('\n'))
   } catch (e) {
     if (!isCancel(e)) throw e
@@ -147,7 +147,7 @@ export async function fetchThreads(): Promise<void> {
   const path = await prompt({ title: 'Download from the Vehicle', label: "The file's path on the vehicle", value: '@SYS/threads.txt', action: 'Download' })
   if (!path) return
   try {
-    const data = await withProgress('Download from the Vehicle', (signal, onProgress) => link.call('ftp.read', { vehicle: v.key, path }, { signal, onProgress }))
+    const data = await withProgress('Download from the Vehicle', (w) => link.call('ftp.read', { vehicle: v.key, path }, w), { delay: 400 })
     const saved = await desktop.call('file.save', { title: 'Save the file', name: path.split('/').at(-1)!, filters: [{ name: 'All files', extensions: ['*'] }], text: new TextDecoder().decode(data) })
     if (saved) await showMessage('Download from the Vehicle', `Saved as ${saved.path}`)
   } catch (e) {
@@ -189,7 +189,7 @@ export async function armAndTakeoff(): Promise<void> {
   for (const [name, run] of steps) {
     const r = await run()
     if (r.outcome !== 'accepted') return showMessage(title, `${name}: ${answerText(r, '')}\nNothing after it was sent.`)
-    if (name === 'Guided') await new Promise((done) => setTimeout(done, 300))
+    if (name === 'Guided') await sleep(300)
   }
   await showMessage(title, 'It takes off to 10 m.')
 }

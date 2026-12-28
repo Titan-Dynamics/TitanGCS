@@ -1,4 +1,5 @@
 /** Takes a base station's stream apart and says what goes to the vehicles. TP ConfigSerialInjectGPS.cs mainloop, sbp.cs, nmea.cs. */
+import { crc16Ccitt } from '../util/crc.ts'
 import { messageType, Rtcm3Parser } from './rtcm3.ts'
 import { UbxParser, type UbxFrame } from './ubx.ts'
 
@@ -14,12 +15,7 @@ class SbpParser {
     b.push(byte)
     if (b.length < 6 || b.length < b[5]! + 8) return undefined
     this.#b = []
-    let crc = 0
-    for (const v of b.slice(1, -2)) {
-      crc ^= v << 8
-      for (let k = 0; k < 8; k++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff
-    }
-    return crc === (b.at(-2)! | (b.at(-1)! << 8)) ? { type: b[1]! | (b[2]! << 8), data: Uint8Array.from(b) } : undefined
+    return crc16Ccitt(b.slice(1, -2)) === (b.at(-2)! | (b.at(-1)! << 8)) ? { type: b[1]! | (b[2]! << 8), data: Uint8Array.from(b) } : undefined
   }
 }
 class NmeaParser {

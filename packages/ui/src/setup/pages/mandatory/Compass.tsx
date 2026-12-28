@@ -4,20 +4,14 @@ import { MAV_CMD, MAV_PROTOCOL_CAPABILITY } from '@tgcs/core/mavlink/generated/e
 import { barText, hasFailed, isDone, isHeard, isOpen, isRunning, needsReboot, noteOf, rebootText, tell, type CompassCalState } from '@tgcs/core/setup/compass-cal.ts'
 import { compassesOf, compassUseName, moved, orderName, orderWrites, placeName, placeNames, stateOf, USED } from '@tgcs/core/setup/compass-list.ts'
 import { DIRECTIONS, type LiveFit } from '@tgcs/core/setup/mag-fit.ts'
-import { Button, Card, confirm, IconButton, NumberField, ProgressBar, prompt, Select, showError, showMessage } from '../../../components/index.ts'
+import { Button, Card, confirm, IconButton, KeyValue, NumberField, ProgressBar, prompt, Select, showError, showMessage, Table, Tr } from '../../../components/index.ts'
 import { ParamCheck, ParamSelect, useMeta, writeParam } from '../../../params/index.ts'
 import { link, readParam, useParams, useSelectedKey, useSelectedVehicle } from '../../../stores/index.ts'
-import { About, isPlaneFirmware, LinkTo, openUrl, ParamRow, reboot, refusal, Said, Setting, Table, Tr, useArmed, useFirmware, useNow, writeAll } from './parts.tsx'
+import { useHostState } from '../../../stores/follow.ts'
+import { About, isPlaneFirmware, LinkTo, openUrl, ParamRow, reboot, refusal, Said, useArmed, useFirmware, useNow, writeAll } from './parts.tsx'
 
-function useCalibration(key: string): CompassCalState | undefined {
-  const [state, setState] = useState<{ key: string; s: CompassCalState }>()
-  useEffect(() => {
-    const off = link.on('compassCal', (e) => e.key === key && setState({ key, s: e.state }))
-    link.call('compass.state', { vehicle: key }).then((s) => setState({ key, s }), () => undefined)
-    return off
-  }, [key])
-  return state?.key === key ? state.s : undefined
-}
+const useCalibration = (key: string): CompassCalState | undefined =>
+  useHostState<CompassCalState | undefined>(() => link.call('compass.state', { vehicle: key }), (take) => link.on('compassCal', (e) => { if (e.key === key) take(e.state) }), undefined, [key])
 const versionAbove = (text: string, least: number[]) => { const v = /(\d+)\.(\d+)\.(\d+)/.exec(text)?.slice(1).map(Number) ?? [99]; for (let i = 0; i < 3; i++) if (v[i] !== least[i]) return (v[i] ?? 0) > least[i]!; return false }
 
 /** The compasses and their calibration: a part of Sensor Calibration (Sensors.tsx). Its words are few, by the maintainer. */
@@ -122,11 +116,11 @@ function Older() {
     <Card title="Settings">
       {there.includes(1) && <ParamRow title="Primary compass" of="COMPASS_PRIMARY" />}
       <ParamRow title="Automatic declination" of="COMPASS_AUTODEC" tick />
-      {params.has('COMPASS_DEC') && v('COMPASS_AUTODEC') === 0 && <Setting name="Declination">
+      {params.has('COMPASS_DEC') && v('COMPASS_AUTODEC') === 0 && <KeyValue name="Declination">
         <Button aria-pressed={west} onClick={() => { setMinus(!west); if (degrees !== 0) set(d, m, !west) }}>{west ? 'West' : 'East'}</Button>
         <NumberField aria-label="Declination, degrees" value={Math.abs(d)} min={0} max={180} decimals={0} unit="degrees" width={110} onChange={(x) => set(x, m, west)} /><NumberField aria-label="Declination, minutes" value={m} min={0} max={59} decimals={0} unit="minutes" width={110} onChange={(x) => set(d, x, west)} />
         <Button onClick={() => openUrl('http://www.magnetic-declination.com/')}>Look It Up</Button>
-      </Setting>}
+      </KeyValue>}
       {params.has('COMPASS_LEARN') && <ParamCheck name="COMPASS_LEARN">Learn the offsets in flight</ParamCheck>}
     </Card>
   </>

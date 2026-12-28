@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { ascii, concat, u32 } from '../../src/firmware/bytes.ts'
-import { crc32 } from '../../src/firmware/crc.ts'
+import { crc32 } from '../../src/util/crc.ts'
 import { DfuDevice, parseDfu, parseMemory, type DfuPort } from '../../src/firmware/dfu.ts'
 import { noise } from './image.ts'
 

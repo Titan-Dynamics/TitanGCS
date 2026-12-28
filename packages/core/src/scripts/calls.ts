@@ -10,6 +10,7 @@ import * as enums from '../mavlink/generated/enums.ts'
 import { allMessages, messageById, messageByName } from '../mavlink/payload.ts'
 import type { MissionItem } from '../mission/item.ts'
 import { fieldInfo } from '../state/field-info.ts'
+import { sleep } from '../util/time.ts'
 import { unitMultiplier, type DisplayUnits } from '../util/units.ts'
 
 /** A packet for a script that subscribed: `sub` 0 is OnPacketReceived. */
@@ -90,7 +91,7 @@ export class ScriptCalls {
       for (;;) {
         if (this.#messages().some((m) => m.text.includes(String(text)))) return true
         if (Date.now() >= end || signal.aborted) return false
-        await new Promise<void>((r) => { setTimeout(r, 5) })
+        await sleep(5)
       }
     },
     vehicle: () => (this.#at ? { sysid: this.#at[1].sysid, compid: this.#at[1].compid, open: this.#at[0].isOpen } : { sysid: 0, compid: 0, open: false }),
@@ -162,7 +163,7 @@ export class ScriptCalls {
       if (now !== true) return true
       for (let i = 0; i < 2 && !signal.aborted; i++) {
         link.send('RC_CHANNELS_OVERRIDE', { target_system: v.sysid, target_component: v.compid, ...this.#rc }, v)
-        await new Promise<void>((r) => { setTimeout(r, 20) })
+        await sleep(20)
       }
       return true
     },

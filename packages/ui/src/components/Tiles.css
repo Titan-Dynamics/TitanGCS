@@ -1,0 +1,14 @@
+/* Tiles: as many side by side as have --least each; a tile on the cards' ground and outline, the chosen one in the colors of what is chosen (.seld, Row.css) */
+.ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--least)),1fr));gap:8px}
+.ptile{display:flex;align-items:center;gap:12px;min-width:0;min-height:84px;padding:10px 12px;border:0;border-radius:var(--r3);background:var(--p2);box-shadow:var(--line-card);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ptile:hover:not(:disabled,.seld){background:var(--p3)}
+.ptile:disabled{opacity:.5;cursor:default}
+.ptile.seld{--t1:var(--on-sel);--tk-icon-tile:var(--sel-cy)}
+.ptile>.art{flex:none;display:grid;place-items:center;width:56px;height:56px;color:var(--tk-icon-tile)}
+.ptile>.art>svg{max-width:100%;max-height:100%}
+.ptile>.words{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ptile>.words>.b{font-size:14px}
+/* the picture over the words */
+.ptiles.over .ptile{flex-direction:column;justify-content:flex-start;gap:4px;min-height:128px;padding:10px 8px;text-align:center}
+.ptiles.over .ptile>.art{width:100%;height:78px}
+.ptiles.over .ptile>.words{align-items:center}

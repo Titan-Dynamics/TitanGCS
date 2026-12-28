@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { OsdSlot } from '@tgcs/core/api/osd.ts'
 import { ANALOG, osdConfig, pasteLayout, screenGrid, screenInUse, slotOf, type OsdItem, type OsdScreen } from '@tgcs/core/osd/config.ts'
 import { describeOsd, osdStep, osdWithin, showsWhat } from '@tgcs/core/osd/describe.ts'
+import { roundFloat } from '@tgcs/core/params/param.ts'
 import { Button, Checkbox, confirm, cx, Field, NumberField, ProgressDialog, Select, showMessage, Splitter, Tabs, Tick } from '../../../components/index.ts'
 import { link, useField, useSelectedKey, useSetting } from '../../../stores/index.ts'
 import { useShortcut } from '../../../shell/shortcuts.ts'
@@ -21,7 +22,7 @@ function Value({ name, waiting: w, width = '100%', plain = false }: { name: stri
   if (p.kind === 'tick') return plain ? <Checkbox checked={value !== 0} label={p.name} onChange={(c) => set(c ? 1 : 0)} /> : <Checkbox checked={value !== 0} tip={p.about} onChange={(c) => set(c ? 1 : 0)}>{p.name}</Checkbox>
   if (p.kind === 'bits') return <BitsField value={value} type={w.params.get(name)!.type} bits={p.choices} label={p.name} changed={changed} width={width} onChange={set} />
   if (p.kind === 'choice') return <Select label={p.name} value={now} changed={changed} width={width} onChange={set} options={options.some((o) => o.value === now) ? options : [...options, { value: now, label: `${now}`, hint: now }]} />
-  return <NumberField aria-label={p.name} value={Number(value.toPrecision(7))} unit={p.unit || undefined} min={p.min} max={p.max} step={osdStep(p, value)} changed={changed} width={width} onChange={set} />
+  return <NumberField aria-label={p.name} value={roundFloat(value)} unit={p.unit || undefined} min={p.min} max={p.max} step={osdStep(p, value)} changed={changed} width={width} onChange={set} />
 }
 
 /** Setting, value, what it does. TP OsdSettingTable.cs: the third column goes where there is no room for it. */
@@ -179,7 +180,7 @@ function Screen({ screen, waiting: w, slots, copied, onCopy }: { screen: OsdScre
         }}>
           <div className="osd-item hd cap"><span>Shown</span><span>Item</span><span>Place</span></div>
           {found.map((i) => (
-            <div key={i.name} role="option" aria-selected={i === item} className={cx('osd-item', i === item && 'on')} onClick={() => setPicked(i.name)} ref={i === item ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}>
+            <div key={i.name} role="option" aria-selected={i === item} className={cx('osd-item', i === item && 'on seld')} onClick={() => setPicked(i.name)} ref={i === item ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}>
               <button type="button" role="checkbox" aria-checked={shown(i)} aria-label={`Show ${i.name}`} className="ck" onClick={() => w.set([[i.enabled, shown(i) ? 0 : 1]])}><Tick on={shown(i)} /></button>
               <span className="osd-what" data-tip={about(i) || undefined}><b className={cx(i.options.some((n) => w.changes.has(n)) && i !== item && 'gn')}>{i.name}</b><span>{about(i)}</span></span>
               <Place item={i} waiting={w} />

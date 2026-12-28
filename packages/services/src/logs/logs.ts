@@ -1,12 +1,13 @@
 /** Telemetry logs: the list, and sorting them into folders. TP Utilities/LogIndex and ExtLibs/Utilities/LogSort.cs. */
 import type { SortedLogs, TlogEntry } from '@tgcs/core/api/services.ts'
-import { MAV_TYPE, type MavFrame } from '@tgcs/core/mavlink/index.ts'
+import { enumName, MAV_TYPE, type MavFrame } from '@tgcs/core/mavlink/index.ts'
 import { TlogFile } from '@tgcs/core/link/tlog.ts'
 import { TlogLog } from '@tgcs/core/logs/index.ts'
 import type { TlogRecord } from '@tgcs/core/logs/tlog.ts'
 import { mkdir, open, readdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import { basename, dirname, extname, join, parse, resolve } from 'node:path'
 import { forEachLimit, walk } from '../files.ts'
+import { pause } from '../pause.ts'
 import { readFacts } from './dataflash.ts'
 import { FileSource } from './source.ts'
 
@@ -27,8 +28,6 @@ export function parseSystemId(value: string): number {
   if (id < -0x8000_0000 || id > 0xffff_ffff) throw new RangeError(`${value} is not a system id`)
   return id >>> 0
 }
-
-const typeName = (type: number): string => Object.entries(MAV_TYPE).find(([, v]) => v === type)?.[0] ?? String(type)
 
 /** The folder a dataflash log belongs in; undefined when it doesn't say enough. */
 async function dataflashFolder(log: string, text: boolean, signal: AbortSignal): Promise<string[] | undefined> {
@@ -75,7 +74,7 @@ function telemetryFolder(frames: Iterable<MavFrame>): { folder: string[]; enough
   const several = new Set(beats.map((f) => f.sysid * 256 + f.compid)).size > 1
   const vehicle = several ? (beats.findLast((f) => type(f) !== MAV_TYPE.ANTENNA_TRACKER && type(f) !== MAV_TYPE.GCS) ?? last) : last
   return {
-    folder: [...(simulated ? ['SITL'] : []), typeName(type(vehicle)), String(vehicle.sysid), ...(serial ? [String(serial)] : [])],
+    folder: [...(simulated ? ['SITL'] : []), enumName(MAV_TYPE, type(vehicle)) ?? String(type(vehicle)), String(vehicle.sysid), ...(serial ? [String(serial)] : [])],
     enough: beats.length > 100,
   }
 }
@@ -184,7 +183,7 @@ async function folderOf(log: string, size: number, signal: AbortSignal): Promise
   if (start.enough) return start.folder
   const source = await FileSource.open(log)
   try {
-    const all = await TlogLog.open(source, { signal, pause: () => new Promise((r) => void setImmediate(r)) })
+    const all = await TlogLog.open(source, { signal, pause })
     const types = ['HEARTBEAT', 'SIMSTATE', 'HIL_CONTROLS', 'PARAM_VALUE'].filter((t) => all.formats.has(t))
     return telemetryFolder((function* () {
       for (const r of all.of(...types)) yield (r as TlogRecord).frame

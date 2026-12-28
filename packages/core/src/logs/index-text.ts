@@ -1,15 +1,13 @@
 /** Words of the log list, the log download and the Telemetry Logs page. TP Utilities/LogIndexText.cs, LogDownloadText.cs and TelemetryLogIndex.cs. */
+import { enumWords } from '../mavlink/names.ts'
+import { clockText, stampTime } from '../util/time.ts'
 
-export function durationText(seconds: number): string {
-  const whole = seconds > 0 ? Math.floor(seconds + 0.5) : 0
-  return [Math.floor(whole / 3600), Math.floor(whole / 60) % 60, whole % 60].map((n) => String(n).padStart(2, '0')).join(':')
-}
+/** '00:53:16', and 00:00:00 for none */
+export const durationText = (seconds: number): string => clockText(seconds > 0 ? seconds : 0, { round: 'round', hours: 'always', pad: 'all' })
 export function distanceText(meters: number, locale?: string): string {
   const n = (x: number, d: number) => x.toLocaleString(locale, { minimumFractionDigits: d, maximumFractionDigits: d })
   return meters < 10_000 ? `${n(meters, 0)} m` : `${n(meters / 1000, 1)} km`
 }
-export const logDateText = (date: number | null, locale?: string): string =>
-  date === null ? '' : new Date(date).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
 
 /** Breaks a path over lines after its slashes. */
 export function wrapPath(path: string, width: number, measure: (s: string) => number): string[] {
@@ -39,17 +37,7 @@ const LONGEST_RUN = 2 * 86_400_000
 const ACRONYMS = new Set(['VTOL', 'GCS', 'ADSB', 'SITL', 'UAV', 'IMU', 'GPS', 'ODID'])
 
 /** "VTOL_TILTROTOR" to "VTOL Tiltrotor"; a name of the user's own stays. */
-export const typeFolderName = (folder: string): string =>
-  /[a-z]/.test(folder) ? folder : folder.split('_').filter(Boolean).map((w) => (ACRONYMS.has(w) || /\d/.test(w) ? w : w[0]! + w.slice(1).toLowerCase())).join(' ')
-
-/** The time in a name TP gives a log, "2026-12-15 20-00-00"; undefined for another name. In the computer's time zone. */
-export function startFromName(name: string): number | undefined {
-  const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d)-(\d\d)-(\d\d)/.exec(name)
-  if (!m) return undefined
-  const [y, mo, d, h, mi, s] = m.slice(1).map(Number) as [number, number, number, number, number, number]
-  const t = new Date(y, mo - 1, d, h, mi, s)
-  return t.getFullYear() === y && t.getMonth() === mo - 1 && t.getDate() === d && h < 24 && mi < 60 && s < 60 ? t.getTime() : undefined
-}
+export const typeFolderName = (folder: string): string => (/[a-z]/.test(folder) ? folder : enumWords(folder, { keep: ACRONYMS, digits: true }))
 
 /** The telemetry logs by the folder the sorting put them in, newest first. */
 export function groupTlogs<T extends { relativePath: string; size: number; modified: number }>(entries: readonly T[]): TlogGroup<T>[] {
@@ -65,7 +53,7 @@ export function groupTlogs<T extends { relativePath: string; size: number; modif
     const id = key.toLowerCase()
     const group = groups.get(id) ?? { key, name, aside, logs: [] }
     groups.set(id, group)
-    const start = startFromName(file)
+    const start = stampTime(file)
     const run = start === undefined ? 0 : entry.modified - start
     group.logs.push({ system, start: start ?? entry.modified, duration: run > 0 && run <= LONGEST_RUN ? run / 1000 : null, size: entry.size, relativePath: entry.relativePath, entry })
   }

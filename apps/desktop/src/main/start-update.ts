@@ -1,4 +1,5 @@
 /** A new version is put in place before the app opens. Titan Planner asks (its UpdateNotice.cs); by the maintainer, as Discord does. docs/adr/0006-packages-and-updates.md */
+import { idle } from '@tgcs/core/util/time.ts'
 import type { Settings } from './settings.ts'
 import type { Updater } from './updater.ts'
 
@@ -25,10 +26,7 @@ export async function updateAtStart(updater: Pick<Updater, 'check' | 'download' 
     splash.say({ text: 'Checking for updates', percent: -1, skip: true })
     const checking = updater.check(settings.bool('beta_updates', devBuild))
     checking.catch(() => undefined) // it may fail after it was given up
-    const offered = (await Promise.race([checking, new Promise<undefined>((done) => {
-      setTimeout(done, wait)
-      skipped.addEventListener('abort', () => done(undefined), { once: true })
-    })]))?.offered
+    const offered = (await Promise.race([checking, idle(wait, skipped).then(() => undefined)]))?.offered
     if (!offered || skipped.aborted || settings.get('update_tried') === offered.version) return false
     // a whole package is needed, which this copy can't put in place: the notice in the app says so
     if (!(await updater.replaceable())) return false

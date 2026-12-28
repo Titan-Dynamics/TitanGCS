@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Card, Checkbox, cx, EmptyState, Icon, LinkButton, showError } from '../components/index.ts'
+import { Button, Card, Checkbox, cx, EmptyState, Icon, KeyValue, LinkButton, showError } from '../components/index.ts'
 import { inBrowser } from '../stores/browser.ts'
 import { desktop, useSetting } from '../stores/index.ts'
 import { useSelectedVehicle } from '../stores/vehicles.ts'
@@ -50,7 +50,7 @@ export default function Help() {
             <span className="ct">Something wrong?</span>
             <div className="fx g6 wrap">{!inBrowser && <Button disabled={!info} onClick={() => void desktop.call('shell.showItem', { path: info!.appLogDir }).catch((e: unknown) => showError('The log folder was not opened', e))}>Open Log Folder</Button>}
               <Button onClick={() => showWindow('console')}>Show Console</Button></div>
-            {!inBrowser && <div className="kv"><span className="k">Write a debug log</span><Checkbox label="Write a debug log" checked={debug} onChange={setDebug} /></div>}
+            {!inBrowser && <KeyValue name="Write a debug log"><Checkbox label="Write a debug log" checked={debug} onChange={setDebug} /></KeyValue>}
           </Card>
           <Card title="Keyboard Shortcuts"><ShortcutGrid columns={1} /></Card>
         </div>

@@ -1,5 +1,6 @@
 /** ArduPilot's end of MAVFTP, after libraries/GCS_MAVLink/GCS_FTP.cpp (4.7), with a link that can lose things. */
-import { decodeFtp, encodeFtp, FtpErr, FtpOp, ftpCrc32, type FtpPacket } from '../../src/ftp/protocol.ts'
+import { decodeFtp, encodeFtp, FtpErr, FtpOp, type FtpPacket } from '../../src/ftp/protocol.ts'
+import { crc32Small } from '../../src/util/crc.ts'
 import type { FtpPort } from '../../src/ftp/mavftp.ts'
 
 export interface Faults {
@@ -174,7 +175,7 @@ export class FakeFtpServer implements FtpPort {
       case FtpOp.CalcFileCRC32: {
         const f = this.files.get(path)
         if (!f) return nak(FtpErr.FileNotFound)
-        new DataView(size.buffer).setUint32(0, ftpCrc32(0, f), true)
+        new DataView(size.buffer).setUint32(0, crc32Small(f), true)
         return ack({ data: size })
       }
       case FtpOp.ListDirectoryWithTime:

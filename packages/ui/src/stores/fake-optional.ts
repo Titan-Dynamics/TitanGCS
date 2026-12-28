@@ -5,6 +5,7 @@ import { JoystickEngine } from '@tgcs/core/joystick/engine.ts'
 import { functionName } from '@tgcs/core/joystick/functions.ts'
 import type { Param } from '@tgcs/core/params/param.ts'
 import type { Handlers } from '@tgcs/core/rpc/index.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 
 export function optionalParams(plane: boolean): Param[] {
   const values = {
@@ -57,7 +58,7 @@ export function optionalHandlers(emit: <K extends keyof LinkEvents>(event: K, da
     // `&esp=1`: there is one on the second vehicle's telemetry port, and it takes a while
     'esp8266.read': async ({ vehicle }) => {
       if (vehicle !== 'udp:14550/2/1' || !new URLSearchParams(globalThis.location?.search).has('esp')) return null
-      await new Promise((r) => setTimeout(r, 1500))
+      await sleep(1500)
       return { ssid: 'SECOND', password: '', channel: 1, baud: 921600, join: false, ip: '', gateway: '', subnet: '', address: '192.168.4.1', hostPort: 14550, clientPort: 14555, debug: false }
     },
   }

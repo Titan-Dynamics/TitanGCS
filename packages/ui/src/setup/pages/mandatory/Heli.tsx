@@ -1,10 +1,10 @@
 /** TP ConfigTradHeli4.cs, with what ConfigTradHeli.cs has for older firmware. */
 import { useEffect, useRef } from 'react'
 import { isReceived } from '@tgcs/core/setup/channels.ts'
-import { Button, Card, showError } from '../../../components/index.ts'
+import { Button, Card, KeyValue, showError, Table, Tr } from '../../../components/index.ts'
 import { ParamCheck, ParamNumber, ParamSelect, useMeta, writeParam } from '../../../params/index.ts'
 import { link, useParams, useSelectedKey } from '../../../stores/index.ts'
-import { About, ParamRow, PulseBar, Said, Setting, SetupPage, Table, Tr, usePulses, type RowProps } from './parts.tsx'
+import { About, ParamRow, PulseBar, Said, SetupPage, usePulses, type RowProps } from './parts.tsx'
 
 const positions = ['H_SW_H3_SV1_POS', 'H_SW_H3_SV2_POS', 'H_SW_H3_SV3_POS'], autorotation = ['H_RSC_AROT_IDLE', 'H_RSC_AROT_RAMP', 'H_RSC_AROT_RUNUP']
 type Line = [title: string, of: string | string[], more?: Partial<RowProps>]
@@ -44,7 +44,7 @@ export default function Heli() {
       <div className="cards" style={{ '--least': '380px' } as React.CSSProperties}>
         <Card title="Swashplate"><Lines of={swashLines} /></Card>
         <Card title="Collective">
-          {([['Lowest', 'H_COL_MIN', 'H_COL_ANG_MIN'], ['Highest', 'H_COL_MAX', 'H_COL_ANG_MAX']] as const).map(([t, a, b]) => <Setting key={t} name={t}><ParamNumber name={a} label={`${t} collective`} unit="µs" width={100} />{params.has(b) && <ParamNumber name={b} label={`Blade pitch at the ${t.toLowerCase()} collective`} width={100} />}</Setting>)}
+          {([['Lowest', 'H_COL_MIN', 'H_COL_ANG_MIN'], ['Highest', 'H_COL_MAX', 'H_COL_ANG_MAX']] as const).map(([t, a, b]) => <KeyValue key={t} name={t}><ParamNumber name={a} label={`${t} collective`} unit="µs" width={100} />{params.has(b) && <ParamNumber name={b} label={`Blade pitch at the ${t.toLowerCase()} collective`} width={100} />}</KeyValue>)}
           <ParamRow title="Middle" of="H_COL_MID" unit="µs" /><ParamRow title="Pitch without lift" of="H_COL_ZERO_THRST" /><ParamRow title="Least on the ground" of={['H_COL_LAND_MIN', 'H_LAND_COL_MIN']} /><ParamRow title="To hover" of="H_COL_HOVER" /><ParamRow title="Learn it in flight" of="H_HOVER_LEARN" indent />
         </Card>
       </div>

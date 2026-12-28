@@ -1,4 +1,6 @@
 import type { MapArea, MapProvider, PackImport, PackInfo } from '@tgcs/core/api/services.ts'
+import { haversine, MEAN_RADIUS } from '@tgcs/core/mission/geodesy.ts'
+import { dateTimeText } from '@tgcs/core/util/time.ts'
 
 export const spaced = (n: number): string => n.toLocaleString('en-US')
 export const plural = (n: number, one: string, many = `${one}s`): string => `${spaced(n)} ${n === 1 ? one : many}`
@@ -9,11 +11,8 @@ export function formatSize(bytes: number): string {
   if (bytes >= 2 ** 10) return `${(bytes / 2 ** 10).toFixed(0)} KB`
   return `${bytes} B`
 }
-const rad = Math.PI / 180
-function km(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const h = Math.sin(((lat2 - lat1) * rad) / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lng2 - lng1) * rad) / 2) ** 2
-  return 2 * 6371.0088 * Math.asin(Math.min(1, Math.sqrt(h)))
-}
+/** km on the mean earth */
+const km = (lat1: number, lng1: number, lat2: number, lng2: number): number => haversine({ lat: lat1, lng: lng1 }, { lat: lat2, lng: lng2 }, MEAN_RADIUS / 1000)
 /** Through its middle. TP OfflineMapPack.GetSizeKm */
 export function sizeKm(a: MapArea): { width: number; height: number } {
   const lat = (a.north + a.south) / 2
@@ -37,12 +36,7 @@ export const coverage = (s: { tiles: number; expected: number }): number => (s.e
 export const whole = (share: number): boolean => share >= 0.999
 /** 100% only when it is all there */
 export const percent = (share: number): string => `${whole(share) ? 100 : Math.min(99, Math.floor(share * 100))}%`
-const two = (n: number): string => String(n).padStart(2, '0')
-export const day = (ms: number, withTime = false): string => {
-  if (!ms) return ''
-  const d = new Date(ms)
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}${withTime ? ` ${two(d.getHours())}:${two(d.getMinutes())}` : ''}`
-}
+export const day = (ms: number, withTime = false): string => (ms ? dateTimeText(ms, { time: withTime ? 'minutes' : 'none' }) : '')
 
 const LISTED = 12
 const known = (providers: readonly MapProvider[], id: string) => providers.some((p) => p.id === id || p.layers?.includes(id))

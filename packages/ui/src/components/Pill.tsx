@@ -1,6 +1,7 @@
 import './Pill.css'
 import { useMemo, type ComponentProps, type CSSProperties } from 'react'
 import { Icon, type IconName } from '../theme/Icon.tsx'
+import { LINK_STEPS, qualityTone } from '../connection/format.ts'
 import { cx } from './cx.ts'
 
 /** A see-through strip over a map or video. */
@@ -19,16 +20,17 @@ export function Chip({ className, ...rest }: Omit<ComponentProps<'button'>, 'typ
  * A link's quality as three bars, lit past 20, 50 and 80 percent in the color of how it is, the others dim: the Titan HUD's
  * (hud/titan/corners.ts, TP HudPainter.cs DrawSystems). By the maintainer in place of a dot that said a link was open, which
  * says nothing of whether anything comes over it. `flash`: nothing comes over it any more: all three are red at half
- * strength, and go on and off each that many ms by the clock, as the HUD's LINK LOST does, in step with it.
+ * strength, and go on and off each that many ms by the clock, as the HUD's LINK LOST does, in step with it. `large`: 18 px
+ * high, for a touch bar, where the top bar's are 12.
  */
-export function LinkBars({ quality, flash }: { quality: number; flash?: number }) {
+export function LinkBars({ quality, flash, large }: { quality: number; flash?: number | undefined; large?: boolean }) {
   const lost = flash !== undefined
   // where in its on and off the clock is as it starts
   const phase = useMemo(() => (flash === undefined ? 0 : Date.now() % (2 * flash)), [flash])
   return (
-    <svg className={cx('bars', lost ? 'lost' : quality >= 80 ? 'gn' : quality >= 50 ? 'yl' : 'rd')} width="13" height="12" viewBox="0 0 13 12" aria-hidden
+    <svg className={cx('bars', lost ? 'lost' : qualityTone(quality))} width={large ? 19.5 : 13} height={large ? 18 : 12} viewBox="0 0 13 12" aria-hidden
       style={lost ? { '--flash': `${2 * flash}ms`, '--phase': `${-phase}ms` } as CSSProperties : undefined}>
-      {[20, 50, 80].map((past, i) => {
+      {LINK_STEPS.map((past, i) => {
         const height = (0.4 + 0.3 * i) * 12
         return <rect key={past} x={i * 5} y={12 - height} width="3" height={height} className={quality > past ? 'lit' : undefined} />
       })}

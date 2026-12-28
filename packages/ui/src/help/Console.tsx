@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { LogLine } from '@tgcs/core/api/desktop.ts'
-import { Button, Checkbox, Field } from '../components/index.ts'
+import { Button, Checkbox, Field, toClipboard } from '../components/index.ts'
 import { desktop } from '../stores/index.ts'
 
 const KEPT = 2000
@@ -36,7 +36,7 @@ export default function Console() {
   return (
     <div className="col g8" style={{ height: 460, padding: 12 }}>
       <div className="fx g8"><Field aria-label="Find in the console" icon="search" placeholder="Find" value={find} onChange={setFind} /><span className="grow" /><Checkbox checked={follow} onChange={setFollow}>Follow</Checkbox>
-        <Button onClick={() => void desktop.call('clipboard.write', { text: shown.map(lineText).join('\n') })}>Copy</Button><Button onClick={() => setLines([])}>Clear</Button></div>
+        <Button onClick={() => toClipboard(shown.map(lineText).join('\n'))}>Copy</Button><Button onClick={() => setLines([])}>Clear</Button></div>
       <div role="log" aria-label="Console" tabIndex={0} className="card" style={{ flex: '1 1 0', minHeight: 0, overflow: 'auto', display: 'block', userSelect: 'text', font: '11.5px/1.55 ui-monospace,Menlo,Consolas,monospace', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
         {shown.map((l, i) => <div key={i} className={l.level === 'error' ? 'rd' : l.level === 'warning' ? 'yl' : 't2'}>{lineText(l)}</div>)}
         {!shown.length && <div className="t3">Nothing has been written.</div>}

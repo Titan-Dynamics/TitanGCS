@@ -1,9 +1,10 @@
 import './touch-plan.css'
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import { bearing, distance } from '@tgcs/core/state/geo.ts'
+import { bearing, distance } from '@tgcs/core/mission/geodesy.ts'
 import { ALT_MODES } from '@tgcs/core/mission/items.ts'
 import type { MissionProfile } from '@tgcs/core/mission/profile.ts'
+import { unitText } from '@tgcs/core/util/units.ts'
 import { Button, cx, Icon, IconButton, Select } from '../components/index.ts'
 import { useTouchPlan } from './touch-plan.ts'
 import { useMiddle } from './touch-map.ts'
@@ -72,7 +73,7 @@ function Adding({ what, number }: { what: string; number: number }) {
   return (
     <section className="tplan-adding" aria-label={`Add ${what}`}>
       <div className="fx g8">
-        <span className="col grow"><span className="h1">{what} {number}</span><span className="t2 n">{a && b ? `${(distance(a, b) * units.dist.multiplier).toFixed(0)} ${units.dist.name} from ${last ? n : 'home'}, ${Math.round((bearing(a, b) + 360) % 360)}°` : 'Move the map under the mark'}</span></span>
+        <span className="col grow"><span className="h1">{what} {number}</span><span className="t2 n">{a && b ? `${unitText(units, 'dist', distance(a, b))} from ${last ? n : 'home'}, ${Math.round((bearing(a, b) + 360) % 360)}°` : 'Move the map under the mark'}</span></span>
         {type === 0 && <Select label="Command" width={170} value={command} options={optionsFor(editor.commands)} onChange={(c) => useNext.setState({ command: c })} />}
       </div>
       {type !== 1 && <div className="fx g8">

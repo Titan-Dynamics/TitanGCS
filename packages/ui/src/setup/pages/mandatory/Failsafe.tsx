@@ -2,10 +2,10 @@
 import { useState, type ReactNode } from 'react'
 import { channelFunction, isReceived, sticksOf } from '@tgcs/core/setup/channels.ts'
 import { failsafeNames, nameOf, whatHappens, type FailsafeSetting } from '@tgcs/core/setup/failsafe.ts'
-import { Card, cx, Icon } from '../../../components/index.ts'
+import { Card, cx, Icon, Table, Tr } from '../../../components/index.ts'
 import { ParamCheck, ParamNumber, ParamSelect } from '../../../params/index.ts'
 import { useParams } from '../../../stores/index.ts'
-import { About, isRover, LinkTo, PulseBar, SetupPage, Table, Tr, useFirmware, useOptionName, usePulses } from './parts.tsx'
+import { About, isRover, LinkTo, PulseBar, SetupPage, useFirmware, useOptionName, usePulses } from './parts.tsx'
 
 type Lost = 'battery' | 'radio' | 'ground'
 export default function Failsafe() {

@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import type { SitlStatus } from '@tgcs/core/api/services.ts'
 import { cameraUrl, type CameraAtStart } from '@tgcs/core/api/services-camera.ts'
 import type { RadioOptions } from '@tgcs/core/propagation/radio-link.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 import { showMessage } from '../components/dialogs.tsx'
 import { writeParam } from '../params/write.ts'
 import { navigate } from '../shell/navigation.ts'
@@ -85,7 +86,7 @@ async function setWind(wind: Wind): Promise<void> {
   const vehicle = simulated().flatMap((l) => l.vehicles)[0]
   if (vehicle === undefined) return
   const now = (name: string) => readParam(name, vehicle)?.value
-  for (let i = 0; i < 120 && useVehicles.getState().vehicles[vehicle] && now('SIM_WIND_SPD') === undefined; i++) await new Promise((r) => setTimeout(r, 500))
+  for (let i = 0; i < 120 && useVehicles.getState().vehicles[vehicle] && now('SIM_WIND_SPD') === undefined; i++) await sleep(500)
   for (const [name, value] of [['SIM_WIND_SPD', wind.speed], ['SIM_WIND_DIR', wind.direction], ['SIM_WIND_TURB', wind.turbulence]] as const)
     if (now(name) !== undefined && now(name) !== value) await writeParam(name, value, { vehicle, quiet: true })
 }

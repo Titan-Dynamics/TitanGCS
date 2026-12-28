@@ -1,4 +1,5 @@
 /** Fetches and decodes the tiles a camera's map asks for, through the app's own cache of tiles. sitl_video.py TileStore. */
+import { mod } from '@tgcs/core/util/math.ts'
 import { TILE, type Fetched, type TileKey, type Tiles } from './layers.ts'
 
 /** the services' providers.ts has them for this alone */
@@ -56,7 +57,7 @@ export class TileStore implements Tiles {
     if (y < 0 || y >= n) return 'none'
     let r: Response
     try {
-      r = await fetch(`tile://${PROVIDER[kind]}/${z}/${((x % n) + n) % n}/${y}`, { signal: this.#stopping.signal })
+      r = await fetch(`tile://${PROVIDER[kind]}/${z}/${mod(x, n)}/${y}`, { signal: this.#stopping.signal })
       if (!r.ok && r.status !== 404) throw new Error(`Status ${r.status}`)
     } catch (e) {
       this.online = false

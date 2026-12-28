@@ -1,4 +1,6 @@
 /** RTCM 10403 frames and the parts of them the page shows. TP ExtLibs/Utilities/rtcm3.cs. */
+import { WGS84_A, WGS84_F } from '../mission/geodesy.ts'
+import { DEG } from '../util/math.ts'
 
 const PREAMBLE = 0xd3
 /** CRC-24Q: x^24+x^23+x^18+x^17+x^14+x^11+x^10+x^7+x^6+x^5+x^4+x^3+x+1 */
@@ -57,17 +59,16 @@ const signed = (b: Uint8Array, at: number, len: number): number => {
 export const messageType = (frame: Uint8Array): number => (frame.length >= 8 ? bits(frame, 24, 12) : 0)
 
 export interface LatLngAlt { lat: number; lng: number; alt: number }
-const RE = 6378137, FE = 1 / 298.257223563, E2 = FE * (2 - FE)
-const DEG = Math.PI / 180
+const E2 = WGS84_F * (2 - WGS84_F)
 
 /** Meters from the Earth's middle to degrees and meters over the WGS84 ellipsoid. */
 export function ecefToLla([x, y, z0]: readonly [number, number, number]): LatLngAlt {
   const r2 = x * x + y * y
-  let z = z0, zk = 0, v = RE
+  let z = z0, zk = 0, v = WGS84_A
   while (Math.abs(z - zk) >= 1e-4) {
     zk = z
     const s = z / Math.sqrt(r2 + z * z)
-    v = RE / Math.sqrt(1 - E2 * s * s)
+    v = WGS84_A / Math.sqrt(1 - E2 * s * s)
     z = z0 + v * E2 * s
   }
   return {
@@ -76,7 +77,7 @@ export function ecefToLla([x, y, z0]: readonly [number, number, number]): LatLng
   }
 }
 export function llaToEcef({ lat, lng, alt }: LatLngAlt): [number, number, number] {
-  const s = Math.sin(lat * DEG), c = Math.cos(lat * DEG), v = RE / Math.sqrt(1 - E2 * s * s)
+  const s = Math.sin(lat * DEG), c = Math.cos(lat * DEG), v = WGS84_A / Math.sqrt(1 - E2 * s * s)
   return [(v + alt) * c * Math.cos(lng * DEG), (v + alt) * c * Math.sin(lng * DEG), (v * (1 - E2) + alt) * s]
 }
 

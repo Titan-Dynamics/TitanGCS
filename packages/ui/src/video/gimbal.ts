@@ -7,6 +7,7 @@ import type { CameraStream } from '@tgcs/core/camera/camera.ts'
 import { pipelineSource } from '@tgcs/core/camera/stream.ts'
 import { showError, toast } from '../components/index.ts'
 import { link } from '../stores/clients.ts'
+import { followHost } from '../stores/follow.ts'
 import { readSetting, writeSetting } from '../stores/settings.ts'
 import { closeWindow } from '../windows/WindowHost.tsx'
 import { appWindows, popOutWindow } from '../windows/registry.ts'
@@ -14,9 +15,7 @@ import { startVideo, stopVideo } from './store.ts'
 
 export const CONTROLS = 'GimbalControlPreferences', STREAM = 'gimbal_video_stream'
 export const useCameras = create<CameraView>(() => {
-  const take = (v: CameraView): void => { useCameras.setState(v, true) }
-  link.on('camera', take)
-  link.onAttach(() => void link.call('camera.view', {}).then(take, console.error))
+  followHost<CameraView>({ ask: () => link.call('camera.view', {}), listen: (take) => link.on('camera', take), take: (v) => { useCameras.setState(v, true) }, channel: link, failed: console.error })
   return { cameras: [], active: null, gimbal: null, readOnly: true }
 })
 export const readControls = () => parseControls(readSetting(CONTROLS, ''))

@@ -1,6 +1,8 @@
 /** One flight (or drive, or dive) from arming to disarming. TP ExtLibs/ArduPilot/FlightRecord.cs. */
 import { MAV_SEVERITY } from '../mavlink/generated/enums.ts'
-import { alert, duration, gpsFixName, isAircraft, isMissionComplete, round, type VehicleKind } from './flight-info.ts'
+import { ARDUPILOT_METERS_PER_DEGREE, flatDistance } from '../mission/geodesy.ts'
+import { alert, duration, isAircraft, isMissionComplete, round, type VehicleKind } from './flight-info.ts'
+import { gpsFixName } from './gps-fix.ts'
 
 /**
  * A vehicle's state at one moment of a flight, SI. The position is only for the distance from where the flight
@@ -63,7 +65,6 @@ export type FlightProperties = Record<string, number | string | boolean | string
 const MIN_DISTANCE_FOR_RATE = 100
 /** a position this far from the start is a glitch */
 const MAX_HOME_DISTANCE = 500000
-const METERS_PER_DEGREE = 111319.5
 
 /**
  * What a count went up by since its last reading; one that fell has started again from 0, with a new connection, and
@@ -183,9 +184,7 @@ export class FlightRecord {
     if (sample.hasPosition && !(sample.lat === 0 && sample.lng === 0)) {
       if (!this.#origin) this.#origin = { lat: sample.lat, lng: sample.lng }
       else {
-        const north = (sample.lat - this.#origin.lat) * METERS_PER_DEGREE
-        const east = (sample.lng - this.#origin.lng) * METERS_PER_DEGREE * Math.cos((this.#origin.lat * Math.PI) / 180)
-        const away = Math.sqrt(north * north + east * east)
+        const away = flatDistance(this.#origin, sample, ARDUPILOT_METERS_PER_DEGREE)
         if (away < MAX_HOME_DISTANCE) this.#maxHomeDistance = Math.max(this.#maxHomeDistance, away)
       }
     }

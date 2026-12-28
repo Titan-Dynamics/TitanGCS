@@ -2,6 +2,7 @@
  * The serialport package over Web Serial: packages/transports and packages/outputs open ports as they do in the desktop app. The
  * browser has only the ports the person allowed this site to use, and gives them no names.
  */
+import { within } from '@tgcs/core/util/time.ts'
 import { Buffer } from 'buffer'
 import { EventEmitter } from './events.ts'
 
@@ -139,8 +140,8 @@ export class SerialPort extends EventEmitter {
     await this.#reading
     const writer = this.#writer
     // closing waits until all of it is sent; a device that takes nothing must not hold it up
-    const sent = writer?.close().then(() => true, () => true) ?? true
-    if (!(await Promise.race([sent, new Promise<false>((r) => setTimeout(() => r(false), 500))]))) await writer?.abort().catch(() => undefined)
+    const sent = writer?.close().then(() => true, () => true) ?? Promise.resolve(true)
+    if (!(await within(sent, 500, false))) await writer?.abort().catch(() => undefined)
     writer?.releaseLock()
     await port.close().catch(() => undefined)
     return port

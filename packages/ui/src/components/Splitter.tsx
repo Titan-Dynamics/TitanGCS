@@ -1,7 +1,7 @@
 import './Splitter.css'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { useSetting } from '../stores/settings.ts'
-import { usePush } from '../theme/motion.ts'
+import { usePush, useStay } from '../theme/motion.ts'
 import { cx } from './cx.ts'
 
 /** the bar's width, the gap between any two panels: Splitter.css */
@@ -49,9 +49,8 @@ export function Splitter({ id, direction, initial, min = 120, minOther = 120, mo
   const size = Math.min(live ?? (saved || first), largest)
 
   const sizedSide = useRef<HTMLDivElement>(null)
-  const [there, setThere] = useState(open)
-  if (open && !there) setThere(true)
-  usePush(sizedSide, open, () => setThere(false), down ? (sized === 'first' ? 'Top' : 'Bottom') : sized === 'first' ? 'Left' : 'Right')
+  const [there, gone] = useStay(open)
+  usePush(sizedSide, open, gone, down ? (sized === 'first' ? 'Top' : 'Bottom') : sized === 'first' ? 'Left' : 'Right')
 
   const fit = (v: number) => {
     const room = (down ? box.current?.clientHeight : box.current?.clientWidth) ?? Infinity
@@ -74,7 +73,7 @@ export function Splitter({ id, direction, initial, min = 120, minOther = 120, mo
   const side = (first: boolean) => {
     const mine = first === (sized === 'first')
     if (!mine) return <div className="side rest">{children[first ? 0 : 1]}</div>
-    return (open || there) && <div ref={sizedSide} className="side sized" style={style} inert={!open} aria-hidden={!open || undefined}>{children[first ? 0 : 1]}</div>
+    return there && <div ref={sizedSide} className="side sized" style={style} inert={!open} aria-hidden={!open || undefined}>{children[first ? 0 : 1]}</div>
   }
   return (
     <div className={cx('split', down && 'down', !(open && there) && 'shut')} ref={box}>

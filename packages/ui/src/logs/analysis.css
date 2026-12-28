@@ -14,6 +14,3 @@
 .la-facts dd{margin:0}
 .la-test{display:grid;grid-template-columns:110px 190px minmax(0,1fr);gap:12px;padding:8px 4px;border-bottom:1px solid var(--sep)}
 .la-test .msg{white-space:pre-wrap;overflow-wrap:anywhere}
-.la-formats{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
-.la-formats .tile{text-align:left;border:0;color:inherit;font:inherit;cursor:pointer}
-.la-formats .tile.on{outline:2px solid var(--cy)}

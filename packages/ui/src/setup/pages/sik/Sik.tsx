@@ -3,10 +3,9 @@ import './sik.css'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { RadioPair, RadioState, Signal } from '@tgcs/core/sik/radio.ts'
 import { formatSettingsFile, keyDigits, parseSettingsFile, plan, SYNCED, type Setting } from '@tgcs/core/sik/settings.ts'
-import { Button, Card, confirm, Field, NumberField, Select, showError, showMessage, toast } from '../../../components/index.ts'
+import { Button, Card, confirm, Field, NumberField, Select, showError, showMessage, toast, working } from '../../../components/index.ts'
 import { desktop, link, services } from '../../../stores/index.ts'
 import { SetupPage } from '../mandatory/parts.tsx'
-import { working } from '../working.ts'
 import { groups, order } from './names.ts'
 import { usePortWay } from './port.tsx'
 
@@ -109,7 +108,7 @@ export default function Sik() {
       return services.call('firmware.radio', path ? { path } : { board, beta: from === 'beta' }, o)
     })
     if (!got || !(await confirm({ title: 'Firmware', text: `Write ${got.name} to the radio?`, action: 'Write firmware', danger: true }))) return
-    const r = await working('Firmware', (o) => link.call('sik.program', { way: way!, name: got.name, data: got.data }, o).then(() => true), (p) => p.percent >= 0)
+    const r = await working('Firmware', (o) => link.call('sik.program', { way: way!, name: got.name, data: got.data }, o).then(() => true), { sure: (p) => p.percent >= 0 })
     setPair(undefined)
     if (r) await showMessage('Firmware', 'The firmware is written. Load the settings to see that the radio works.')
   }

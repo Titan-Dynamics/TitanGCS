@@ -8,13 +8,13 @@ import { closeSync, openSync, writeSync } from 'node:fs'
 import { mkdir, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
+import { pause } from '../pause.ts'
 import { ZipWriter } from '../zip.ts'
 import { PLANE_MODEL } from './generated/plane-model.ts'
 import { FileSource } from './source.ts'
 
 type Convert = typeof logsServicesMethods['logs.convert']
 type Ctx = { signal: AbortSignal; progress: (p: Progress) => void }
-export const pause = () => new Promise<void>((r) => void setImmediate(r))
 const BUFFER = 1024 * 1024
 
 class FileSink implements Sink {

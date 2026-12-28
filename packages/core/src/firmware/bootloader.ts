@@ -5,7 +5,7 @@
  * A command is its code, its arguments and EOC; the answer is the data asked for, INSYNC, and OK or what was wrong.
  */
 import { hex, concat, u32, view } from './bytes.ts'
-import { crc32Small } from './crc.ts'
+import { crc32Small } from '../util/crc.ts'
 import type { Apj } from './apj.ts'
 import type { BytePort } from './port.ts'
 

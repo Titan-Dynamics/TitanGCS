@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import { encodeV2, FrameParser } from '@tgcs/core/mavlink/frame.ts'
 import { MAV_AUTOPILOT, MAV_TYPE } from '@tgcs/core/mavlink/generated/enums.ts'
+import { within } from '@tgcs/core/util/time.ts'
 import { showError } from '../components/dialogs.tsx'
 import { navigate } from '../shell/navigation.ts'
 import { afterConnect } from '../stores/after-connect.ts'
@@ -54,12 +55,10 @@ export async function findSpeed(host: Pick<NativeHost, 'open'>, usb: NativePort,
     const wake = () => void up.write(encodeV2('HEARTBEAT', { type: MAV_TYPE.GCS, autopilot: MAV_AUTOPILOT.INVALID, mavlink_version: 3 }, { sysid: gcs, compid: 190, seq: seq++ })).catch(() => undefined)
     wake()
     const beat = setInterval(wake, 500)
-    let late: ReturnType<typeof setTimeout> | undefined
     try {
-      if (await Promise.race([answer, new Promise<boolean>((resolve) => { late = setTimeout(() => resolve(false), each) })])) return baud
+      if (await within(answer, each, false)) return baud
     } finally {
       clearInterval(beat)
-      clearTimeout(late)
       await up.close()
     }
   }

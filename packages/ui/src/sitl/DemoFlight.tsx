@@ -3,6 +3,7 @@ import './demo.css'
 import { useLayoutEffect, useRef } from 'react'
 import { create } from 'zustand'
 import { cameraDefaults } from '@tgcs/core/api/services-camera.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 import { track } from '../analytics/track.ts'
 import { ConfirmDialog } from '../components/index.ts'
 import { ask, showError } from '../components/dialogs.tsx'
@@ -19,24 +20,23 @@ const useDemo = create<{ vehicle?: string | undefined }>(() => ({}))
 
 /** ArduPilot makes room for a mission at the end of its start, and refuses one before that as too long (Plane system.cpp, mission.init): its first mode comes after. */
 async function started(vehicle: string): Promise<void> {
-  for (const until = Date.now() + 60_000; Date.now() < until; await wait(250)) {
+  for (const until = Date.now() + 60_000; Date.now() < until; await sleep(250)) {
     if (!useVehicles.getState().vehicles[vehicle]) throw new Error('The simulator was disconnected')
     if (!/^(|unknown|initiali[sz]ing)$/i.test(readField<string>('mode', vehicle) ?? '')) return
   }
   throw new Error('The simulated plane did not finish starting')
 }
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const inAuto = (vehicle: string): boolean => readField<string>('mode', vehicle)?.toLowerCase() === 'auto'
 /** The plane goes by its transmitter's mode switch once, soon after its start, and leaves Auto for it: Auto is set until it stays. */
 async function stayInAuto(vehicle: string): Promise<void> {
   let said = ''
   for (let i = 0; i < 10; i++) {
     said = (await link.call('vehicle.setMode', { vehicle, mode: 'Auto' })).text
-    for (let k = 0; k < 12 && !inAuto(vehicle); k++) await wait(250)
+    for (let k = 0; k < 12 && !inAuto(vehicle); k++) await sleep(250)
     let stays = inAuto(vehicle)
     for (let k = 0; k < 16 && stays; k++) {
-      await wait(250)
+      await sleep(250)
       stays = inAuto(vehicle)
     }
     if (stays) return

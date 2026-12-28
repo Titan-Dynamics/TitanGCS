@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { XMLParser } from 'fast-xml-parser'
+import { crcAccumulate } from '../../packages/core/src/mavlink/crc.ts'
 
 const here = import.meta.dirname
 const defsDir = join(here, 'message_definitions')
@@ -86,11 +87,7 @@ function parseValue(s: string): bigint {
 class Crc {
   value = 0xffff
   add(bytes: Iterable<number>): void {
-    for (const b of bytes) {
-      let t = (b ^ this.value) & 0xff
-      t = (t ^ (t << 4)) & 0xff
-      this.value = ((this.value >> 8) ^ (t << 8) ^ (t << 3) ^ (t >> 4)) & 0xffff
-    }
+    for (const b of bytes) this.value = crcAccumulate(b, this.value)
   }
   str(s: string): void {
     this.add(Buffer.from(s, 'latin1'))

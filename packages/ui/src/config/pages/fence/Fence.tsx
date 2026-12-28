@@ -1,12 +1,11 @@
 import './fence.css'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { isBitSet, toggleBit } from '@tgcs/core/params/choices.ts'
 import { MAV_CMD } from '@tgcs/core/mavlink/generated/enums.ts'
-import { Button, Card, Checkbox, confirm, showMessage } from '../../../components/index.ts'
+import { Button, Card, Checkbox, confirm, KeyValue, showMessage } from '../../../components/index.ts'
 import { ParamBits, ParamCheck, ParamNumber, ParamSelect, useMeta, useParamValue } from '../../../params/index.ts'
 import { link, useField, useItems, useParams, useSelectedKey, useUnits, type KnownItem } from '../../../stores/index.ts'
 
-const Row = ({ label, children }: { label: string; children: ReactNode }) => <div className="fn-row"><span className="grow t2">{label}</span>{children}</div>
 /** Where an altitude is counted from. @Values of FENCE_ALT_MAX_TP, AC_Fence.cpp */
 const FRAMES = ['Above sea level', 'Above home', 'Above origin', 'Above terrain'].map((label, value) => ({ value, label }))
 /** @Bitmask of FENCE_OPTIONS, AC_Fence.cpp, for while its documentation hasn't come. */
@@ -46,11 +45,11 @@ export default function Fence() {
   )
   /** one of the fence's limits: its tick, then how much while that is on */
   const limit = (bit: number, label: string, name: string, unit: { multiplier: number; name: string }, frame?: string) => has(name) && has('FENCE_TYPE') && (
-    <Row label={label}>
+    <KeyValue name={label}>
       {kind(bit, label)}
       {isBitSet(kinds, bit) && frame !== undefined && has(frame) && <ParamSelect name={frame} label={`${label}, counted`} options={FRAMES} width={140} onWritten={wrote(frame)} />}
       {isBitSet(kinds, bit) && <ParamNumber name={name} label={`${label}, limit`} scale={1 / unit.multiplier} unit={unit.name} step={1} width={108} onWritten={wrote(name)} />}
-    </Row>
+    </KeyValue>
   )
   const readBehind = () => {
     for (const name of BEHIND) if (!has(name)) link.call('params.read', { vehicle: vehicle!, name }).catch(() => undefined) // one this firmware doesn't have
@@ -74,20 +73,20 @@ export default function Fence() {
       )}
       <div className="fn">
         <Card title="The fence">
-          <Row label="Use the fence"><ParamCheck name="FENCE_ENABLE" label="Use the fence" look="switch" onWritten={(v) => v !== 0 && readBehind()} /></Row>
+          <KeyValue name="Use the fence"><ParamCheck name="FENCE_ENABLE" label="Use the fence" look="switch" onWritten={(v) => v !== 0 && readBehind()} /></KeyValue>
           {limit(0, 'No higher than', 'FENCE_ALT_MAX', units.alt, 'FENCE_ALT_MAX_TP')}
           {limit(3, 'No lower than', 'FENCE_ALT_MIN', units.alt, 'FENCE_ALT_MIN_TP')}
           {limit(1, 'No farther from home than', 'FENCE_RADIUS', units.dist)}
-          {has('FENCE_TYPE') && <Row label="Areas and circles of your own">{kind(2, 'Areas and circles of your own')}<span>{count}</span></Row>}
-          {has('FENCE_MARGIN') && <Row label="Stop before it by"><ParamNumber name="FENCE_MARGIN" label="Stop before it by" scale={1 / units.dist.multiplier} unit={units.dist.name} step={0.5} width={108} onWritten={wrote('FENCE_MARGIN')} /></Row>}
+          {has('FENCE_TYPE') && <KeyValue name="Areas and circles of your own">{kind(2, 'Areas and circles of your own')}<span>{count}</span></KeyValue>}
+          {has('FENCE_MARGIN') && <KeyValue name="Stop before it by"><ParamNumber name="FENCE_MARGIN" label="Stop before it by" scale={1 / units.dist.multiplier} unit={units.dist.name} step={0.5} width={108} onWritten={wrote('FENCE_MARGIN')} /></KeyValue>}
         </Card>
         <div className="col g6">
           <Card title="When it is crossed">
-            {has('FENCE_ACTION') && <Row label="Do"><ParamSelect name="FENCE_ACTION" label="Do" width={230} onWritten={wrote('FENCE_ACTION')} /></Row>}
+            {has('FENCE_ACTION') && <KeyValue name="Do"><ParamSelect name="FENCE_ACTION" label="Do" width={230} onWritten={wrote('FENCE_ACTION')} /></KeyValue>}
             {(has('RTL_ALT_M') || has('RTL_ALT')) && (
-              <Row label="RTL altitude"><ParamNumber name={['RTL_ALT_M', 'RTL_ALT']} label="RTL altitude" scale={(has('RTL_ALT_M') ? 1 : 100) / units.alt.multiplier} unit={units.alt.name} step={1} width={108} /></Row>
+              <KeyValue name="RTL altitude"><ParamNumber name={['RTL_ALT_M', 'RTL_ALT']} label="RTL altitude" scale={(has('RTL_ALT_M') ? 1 : 100) / units.alt.multiplier} unit={units.alt.name} step={1} width={108} /></KeyValue>
             )}
-            {has('FENCE_AUTOENABLE') && <Row label="Turn it on by itself"><ParamSelect name="FENCE_AUTOENABLE" label="Turn it on by itself" options={AUTO} width={230} onWritten={wrote('FENCE_AUTOENABLE')} /></Row>}
+            {has('FENCE_AUTOENABLE') && <KeyValue name="Turn it on by itself"><ParamSelect name="FENCE_AUTOENABLE" label="Turn it on by itself" options={AUTO} width={230} onWritten={wrote('FENCE_AUTOENABLE')} /></KeyValue>}
           </Card>
           {options.param && (
             <Card title="Options">

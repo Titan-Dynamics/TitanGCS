@@ -1,4 +1,5 @@
 /** Display units. The state is SI; a value is converted where it is shown. TP MainV2.cs ChangeUnits, CurrentState.cs toDistDisplayUnit. */
+import { formatFixed } from '../mission/dotnet.ts'
 
 /** TP's setting values: distunits, altunits, speedunits */
 export type DistanceUnit = 'Meters' | 'Feet'
@@ -66,4 +67,44 @@ export function unitName(u: DisplayUnits, unit: string): string {
     case 'speed/s': return `${u.speed.name}/s`
     default: return unit
   }
+}
+
+export interface Localized {
+  /**
+   * The number is written by toLocaleString with fixed digits, for `locale` (the system's when it isn't given),
+   * not by toFixed. A locale alone does the same.
+   */
+  localized?: boolean
+  locale?: string
+}
+const localNumber = (o: Localized): ((v: number, decimals: number) => string) | undefined =>
+  o.localized === true || o.locale !== undefined
+    ? (v, decimals) => v.toLocaleString(o.locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+    : undefined
+
+export interface UnitTextOptions extends Localized {
+  /** the text for a value that is not finite; without it, toFixed writes 'NaN' */
+  none?: string
+  /** '+' before a value of 0 or more */
+  signed?: boolean
+}
+/** An SI value in the user's unit, by toFixed: '120 ft', '3.5 m/s'. */
+export function unitText(u: DisplayUnits, of: 'dist' | 'alt' | 'speed', si: number, decimals = 0, o: UnitTextOptions = {}): string {
+  if (o.none !== undefined && !Number.isFinite(si)) return o.none
+  const v = si * u[of].multiplier
+  const number = localNumber(o)?.(v, decimals) ?? v.toFixed(decimals)
+  return `${o.signed === true && v >= 0 ? '+' : ''}${number} ${u[of].name}`
+}
+
+/**
+ * A distance in meters or feet as whole numbers, then in km or miles with 2 decimals from 1000 m or 5280 ft. Not
+ * localized, it rounds by formatFixed: a half away from 0, at 15 significant digits.
+ */
+export function distanceText(u: DisplayUnits, meters: number, o: Localized = {}): string {
+  const { name, multiplier } = u.dist
+  const v = meters * multiplier
+  const write = localNumber(o) ?? ((x: number, decimals: number) => formatFixed(x, decimals))
+  if (name === 'ft' && v >= 5280) return `${write(v / 5280, 2)} mi`
+  if (name !== 'ft' && v >= 1000) return `${write(v / 1000, 2)} km`
+  return `${write(v, 0)} ${name}`
 }

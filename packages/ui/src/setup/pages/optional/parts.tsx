@@ -2,10 +2,10 @@
 import './optional.css'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Param } from '@tgcs/core/params/param.ts'
-import { Card, Checkbox, confirm, Select, showError, type Option } from '../../../components/index.ts'
+import { Card, Checkbox, confirm, KeyValue, type Option, Select, showError } from '../../../components/index.ts'
 import { ParamNumber, ParamSelect, useMeta, writeParam } from '../../../params/index.ts'
 import { link, useField, useParams, useSelectedKey, useVehicles } from '../../../stores/index.ts'
-import { RebootCard, Setting, writeAll } from '../mandatory/parts.tsx'
+import { RebootCard, writeAll } from '../mandatory/parts.tsx'
 import { giveWrites, nameOf, numberOf, slotText, which, whole, type Slots } from './slots.ts'
 
 export const useWhole = (name: string | undefined): number => whole(useParams(), name)
@@ -74,9 +74,9 @@ export function Choose({ title, of, words, width = 220, hint, indent, onWritten 
   if (!name) return null
   const label = typeof title === 'string' ? `${title} (${name})` : name, more = onWritten && { onWritten }
   return (
-    <Setting name={title} hint={hint} indent={indent ?? false}>
+    <KeyValue name={title} hint={hint} indent={indent ?? false}>
       {words || meta(name)?.values ? <ParamSelect name={name} label={label} width={width} {...more} {...(words && { options: words })} /> : <ParamNumber name={name} label={label} step={1} {...more} />}
-    </Setting>
+    </KeyValue>
   )
 }
 export const worded = (...words: readonly string[]): Option<number>[] => words.map((label, value) => ({ value, label }))
@@ -106,9 +106,9 @@ export function SlotPick({ title, label, page, slots, what, what2 = 'this', widt
     await writeAll(giveWrites(params, slots, to || undefined, what), vehicle)
   }
   return (
-    <Setting name={title}>
+    <KeyValue name={title}>
       <Select label={label} value={now} width={width} onChange={(v: string) => void give(v)} options={[{ value: '', label: 'None' }, ...slots.names.filter((n) => n === now || !hide(n)).map((n) => ({ value: n, label: slotText(slots, n), ...(n !== now && { hint: usage(n) }) }))]} />
-    </Setting>
+    </KeyValue>
   )
 }
 /** A tick for an output's or a channel's direction: SERVOn_REVERSED is 1 and 0, the older RCn_REV -1 and 1. */
@@ -116,7 +116,7 @@ export function Reversed({ title, name }: { title: string; name: string | undefi
   const params = useParams()
   if (!name) return null
   const older = /_REV$/.test(name), on = whole(params, name) === (older ? -1 : 1)
-  return <Setting name={title}><Checkbox label={`${title} (${name})`} checked={on} onChange={(v) => void writeParam(name, v ? (older ? -1 : 1) : older ? 1 : 0)} /></Setting>
+  return <KeyValue name={title}><Checkbox label={`${title} (${name})`} checked={on} onChange={(v) => void writeParam(name, v ? (older ? -1 : 1) : older ? 1 : 0)} /></KeyValue>
 }
 export const has = (params: ReadonlyMap<string, Param>, ...names: string[]): boolean => names.some((n) => params.has(n))
 export { numberOf }

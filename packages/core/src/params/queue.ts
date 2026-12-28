@@ -2,6 +2,7 @@
  * The vehicles whose parameters are still to be downloaded in the background, in the order they will be, and what became
  * of each. TP Utilities/VehicleParamQueue.cs, and ParamWriteQueue.cs.
  */
+import { clockText } from '../util/time.ts'
 
 /**
  * 'none': not known here; 'failed': the download with the dialog is left to do it; 'needs-manual': it can't be loaded in
@@ -197,6 +198,6 @@ export class ParamLoadProgress {
   static duration(seconds: number): string {
     const s = Math.max(0, seconds)
     if (s < 10) return `${s.toFixed(1)} s`
-    return s < 60 ? `${Math.trunc(s)} s` : `${Math.trunc(s / 60)}:${String(Math.trunc(s % 60)).padStart(2, '0')}`
+    return s < 60 ? `${Math.trunc(s)} s` : clockText(s, { hours: 'never' })
   }
 }

@@ -5,8 +5,8 @@ import { fenceAreas, fenceFrom, fenceState, isLimitEnforced, type Fence } from '
 import { distanceOf } from '../../src/mission/geodesy.ts'
 import type { MissionItem } from '../../src/mission/item.ts'
 import { newItem } from '../../src/mission/items.ts'
-import { axisText, conflictRuns, missionProfile, niceStep, plotRange, profileAt, routeDistanceText, type Ground, type MissionProfile } from '../../src/mission/profile.ts'
-import { displayUnits, SI_UNITS } from '../../src/util/units.ts'
+import { axisText, conflictRuns, missionProfile, niceStep, plotRange, profileAt, type Ground, type MissionProfile } from '../../src/mission/profile.ts'
+import { displayUnits, distanceText, SI_UNITS } from '../../src/util/units.ts'
 
 // home at 1N 1E and 100 m (0,0 means "no position" to a mission); 0.01 degrees of longitude is about 1113 m
 const O = 1
@@ -291,6 +291,6 @@ describe('the profile\'s plot', () => {
     expect([0.13, 0.2, 30, 60, 80, 0, NaN].map(niceStep)).toEqual([0.1, 0.2, 20, 50, 100, 1, 1])
     expect([axisText(150, 50), axisText(0.25, 0.05), axisText(0.5, 0.5)]).toEqual(['150', '0.25', '0.5'])
     const feet = displayUnits({ distunits: 'Feet' })
-    expect([routeDistanceText(950, SI_UNITS), routeDistanceText(1234, SI_UNITS), routeDistanceText(1000, feet), routeDistanceText(1609.344, feet)]).toEqual(['950 m', '1.23 km', '3281 ft', '1.00 mi'])
+    expect([distanceText(SI_UNITS, 950), distanceText(SI_UNITS, 1234), distanceText(feet, 1000), distanceText(feet, 1609.344)]).toEqual(['950 m', '1.23 km', '3281 ft', '1.00 mi'])
   })
 })

@@ -3,6 +3,7 @@
  * DroneCAN.cs PackageMessage, ProcessFrame.
  * https://dronecan.github.io/Specification/4._CAN_bus_transport_layer/
  */
+import { crc16Ccitt } from '../util/crc.ts'
 import type { Event } from '../util/event.ts'
 import { messageById, serviceById, signatureBytes, type DsdlType } from './dsdl.ts'
 
@@ -37,14 +38,8 @@ export const fdLength = (n: number): number => (n <= 8 ? n : FD_LENGTHS.find((l)
 export const dlcToLength = (dlc: number): number => (dlc <= 8 ? dlc : FD_LENGTHS[dlc - 9] ?? 64)
 export const lengthToDlc = (n: number): number => (n <= 8 ? n : 9 + FD_LENGTHS.findIndex((l) => l >= n))
 
-/** CRC-16-CCITT */
-export function crc16(data: Iterable<number>, crc = 0xffff): number {
-  for (const b of data) {
-    crc ^= b << 8
-    for (let i = 0; i < 8; i++) crc = (crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1) & 0xffff
-  }
-  return crc
-}
+/** CRC-16/CCITT-FALSE: from 0xFFFF unless it carries on from an earlier one */
+export const crc16 = (data: Iterable<number>, crc = 0xffff): number => crc16Ccitt(data, crc)
 const transferCrc = (type: DsdlType, payload: Uint8Array): number => crc16(payload, crc16(signatureBytes(type.signature)))
 
 function canId(t: Transfer): number {

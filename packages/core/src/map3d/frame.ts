@@ -2,12 +2,12 @@
  * The scene's coordinates: meters east and north of an origin in one UTM zone, and meters above sea level. Doubles here;
  * what goes to the graphics card is always relative to something near. TP Scene/UtmProjection.cs and WorldFrame.cs.
  */
-const A = 6378137
-const F = 1 / 298.257223563
+import { WGS84_A, WGS84_F } from '../mission/geodesy.ts'
+import { angleDiff, DEG } from '../util/math.ts'
+
 const K0 = 0.9996
-const RAD = Math.PI / 180
-const N = F / (2 - F)
-const RADIUS = K0 * (A / (1 + N)) * (1 + (N * N) / 4 + (N * N * N * N) / 64)
+const N = WGS84_F / (2 - WGS84_F)
+const RADIUS = K0 * (WGS84_A / (1 + N)) * (1 + (N * N) / 4 + (N * N * N * N) / 64)
 const CONFORMAL = (2 * Math.sqrt(N)) / (1 + N)
 const ALPHA = [N / 2 - (2 / 3) * N * N + (5 / 16) * N * N * N, (13 / 48) * N * N - (3 / 5) * N * N * N, (61 / 240) * N * N * N]
 const BETA = [N / 2 - (2 / 3) * N * N + (37 / 96) * N * N * N, (1 / 48) * N * N + (1 / 15) * N * N * N, (17 / 480) * N * N * N]
@@ -25,8 +25,7 @@ export function zoneFor(lat: number, lng: number): number {
 const centralMeridian = (zone: number): number => Math.abs(zone) * 6 - 183
 /** Degrees, across the antimeridian too */
 export function fromCentralMeridian(lng: number, zone: number): number {
-  const delta = (lng - centralMeridian(zone)) % 360
-  return Math.abs(delta > 180 ? delta - 360 : delta < -180 ? delta + 360 : delta)
+  return Math.abs(angleDiff(lng, centralMeridian(zone)))
 }
 
 /**
@@ -34,8 +33,8 @@ export function fromCentralMeridian(lng: number, zone: number): number {
  * rest of the scene.
  */
 export function toUtm(lat: number, lng: number, zone: number): EastNorth {
-  const lambda = (lng - centralMeridian(zone)) * RAD
-  const sin = Math.sin(lat * RAD)
+  const lambda = (lng - centralMeridian(zone)) * DEG
+  const sin = Math.sin(lat * DEG)
   const t = Math.sinh(Math.atanh(sin) - CONFORMAL * Math.atanh(CONFORMAL * sin))
   const xi0 = Math.atan2(t, Math.cos(lambda))
   const eta0 = Math.atanh(Math.sin(lambda) / Math.sqrt(1 + t * t))
@@ -61,7 +60,7 @@ export function fromUtm(e: number, n: number, zone: number): LatLngPoint {
   const chi = Math.asin(Math.sin(xi0) / Math.cosh(eta0))
   let phi = chi
   for (let j = 0; j < 3; j++) phi += DELTA[j]! * Math.sin(2 * (j + 1) * chi)
-  return { lat: phi / RAD, lng: centralMeridian(zone) + Math.atan2(Math.sinh(eta0), Math.cos(xi0)) / RAD }
+  return { lat: phi / DEG, lng: centralMeridian(zone) + Math.atan2(Math.sinh(eta0), Math.cos(xi0)) / DEG }
 }
 
 /** Once the center is this far from the origin, the origin moves to it. */

@@ -1,0 +1,16 @@
+/* Table and Tr: a grid of columns in the lists' outline (.tb, Row.css), the headings on the heading ground, a rule under each row */
+.tb.gt{overflow-x:auto;flex:none}
+.gt [role=row]{display:grid;grid-template-columns:var(--cols);gap:0 12px;align-items:center;min-height:38px;padding:3px 12px;border-bottom:1px solid var(--sep);min-width:var(--least,0)}
+.gt [role=row]:last-child{border-bottom:0}
+.gt .th{min-height:30px;background:var(--p2);color:var(--t3);font-size:11px;font-weight:var(--w6)}
+/* the current row is in the colors of what is chosen (.seld, Row.css), its corners as a field's in it */
+.gt .now{border-radius:var(--r-fit);border-color:transparent}
+.gt .off{color:var(--t3)}
+.gt [role=cell]{min-width:0;display:flex;align-items:center;gap:6px}
+.tb.gt.sticky{overflow-y:auto}
+.gt.sticky>.th{position:sticky;top:0;z-index:1}
+/* dense: lower rows, and the fields in them written without a box round them */
+.gt.dense [role=row]{min-height:32px;padding:2px 12px}
+.gt.dense [role=row]:not(.th) .fld{background:none;box-shadow:none;padding-left:0}
+.gt.dense [role=row]:not(.th) .fld:hover{background:var(--p2)}
+.gt.dense .btn.sm{height:24px}

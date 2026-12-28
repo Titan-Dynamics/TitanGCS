@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cubeid } from '../../src/host/cubeid.ts'
 import type { HostContext } from '../../src/host/feature.ts'
-import { crc32 } from '../../src/firmware/crc.ts'
+import { crc32 } from '../../src/util/crc.ts'
 import { noise } from '../firmware/image.ts'
 import { openLink } from '../link/fake.ts'
 

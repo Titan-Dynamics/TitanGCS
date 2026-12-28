@@ -2,7 +2,7 @@
 import { MAV_PARAM_TYPE } from '../mavlink/generated/enums.ts'
 import type { Choice } from '../params/choices.ts'
 import type { ParamMeta } from '../params/metadata.ts'
-import type { Param } from '../params/param.ts'
+import { roundFloat, type Param } from '../params/param.ts'
 import { namesOf, type TuningCard, type TuningPage, type TuningRow } from './pages.ts'
 
 type Params = ReadonlyMap<string, Param>
@@ -49,10 +49,9 @@ export function kindOf({ row, param, at }: ShownRow, meta: ParamMeta | undefined
   return { kind: 'number' }
 }
 
-const trim = (x: number): number => Number(x.toPrecision(7))
 /** Decimals a number has as it is written. */
 export const decimalsOf = (x: number): number => {
-  const [digits = '', e] = `${trim(Math.abs(x))}`.split('e')
+  const [digits = '', e] = `${roundFloat(Math.abs(x))}`.split('e')
   return Math.max(0, (digits.split('.')[1]?.length ?? 0) - Number(e ?? 0))
 }
 export interface Limits { min?: number; max?: number; step: number; decimals: number }
@@ -61,9 +60,9 @@ export interface Limits { min?: number; max?: number; step: number; decimals: nu
  * The page's step is finer than the documentation's for a gain, and gives way to a documented one of 1 or more.
  */
 export function limitsOf({ row, scale }: ShownRow, meta: ParamMeta | undefined): Limits {
-  const range = meta?.range && meta.range.min !== meta.range.max ? { min: trim(meta.range.min / scale), max: trim(meta.range.max / scale) }
+  const range = meta?.range && meta.range.min !== meta.range.max ? { min: roundFloat(meta.range.min / scale), max: roundFloat(meta.range.max / scale) }
     : row.min !== undefined && row.max !== undefined ? { min: row.min, max: row.max } : undefined
-  const documented = meta?.increment ? trim(meta.increment / scale) : undefined
+  const documented = meta?.increment ? roundFloat(meta.increment / scale) : undefined
   const step = documented !== undefined && (documented >= 1 || row.step === undefined) ? documented
     : row.step ?? (range ? 10 ** Math.floor(Math.log10((range.max - range.min) / 100)) : 0.01)
   return { ...range, step, decimals: decimalsOf(step) }

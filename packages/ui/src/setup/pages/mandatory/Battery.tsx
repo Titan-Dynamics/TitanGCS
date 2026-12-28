@@ -4,10 +4,11 @@ import {
   batteriesOf, batteryNames, calibrated, currentText, hasAmps, hasModule, isDroneCan, isOn, isUnknownCurrent, missesSettings, moduleOf, needsReboot, portOf, powerModules, powerPorts, readsCurrent, readsVoltage, remainingText,
   sendsItself, setMonitor, startNames,
 } from '@tgcs/core/setup/battery.ts'
-import { Button, Card, Checkbox, confirm, NumberField, Select, showError, type Option } from '../../../components/index.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
+import { Button, Card, Checkbox, confirm, KeyValue, NumberField, Select, showError, type Option } from '../../../components/index.ts'
 import { ParamNumber, useMeta, writeParam } from '../../../params/index.ts'
 import { link, readField, useField, useParams, useSelectedKey, useSetting, writeSetting, readSetting } from '../../../stores/index.ts'
-import { About, ParamRow, reboot, Setting, SetupPage, useArmed, writeAll } from './parts.tsx'
+import { About, ParamRow, reboot, SetupPage, useArmed, writeAll } from './parts.tsx'
 
 /** By vehicle: what it started with, as first seen here. What differs now waits for a reboot. */
 const started = new Map<string, Map<string, number>>()
@@ -24,7 +25,7 @@ export default function Battery() {
     started.delete(key)
     setRebooting(true)
     // an autopilot has gone down by then, so one that is heard is back; its parameters are those of the monitor it started with
-    await new Promise((r) => setTimeout(r, 6000))
+    await sleep(6000)
     try { await link.call('params.refresh', { vehicle: key }) } catch (e) { void showError('Error receiving parameters', e) }
     setRebooting(false)
   }
@@ -55,10 +56,10 @@ function BatteryCard({ n, waits, rebooting, onReboot }: { n: number; waits: bool
     return all.some((o) => o.value === now) ? all : [...all, { value: now, label: `${now}` }]
   }
   const pin = (title: string, name: string | undefined, when: boolean) => name && when && (
-    <Setting name={title} indent={n === 1}>
+    <KeyValue name={title} indent={n === 1}>
       <Select label={`Battery ${n} ${title}`} value={Math.round(of(name))} width={130} options={pins(name)} onChange={(x) => void writeParam(name, x)} />
       <NumberField aria-label={`Battery ${n} ${title}, another`} value={Math.round(of(name))} min={-1} max={127} decimals={0} width={64} onChange={(x) => void writeParam(name, x)} />
-    </Setting>
+    </KeyValue>
   )
   const selected = useSelectedKey()
   const digital = on && !v && !c && started.get(selected ?? '')?.get(names.monitor) === monitor
@@ -67,27 +68,27 @@ function BatteryCard({ n, waits, rebooting, onReboot }: { n: number; waits: bool
       {on && <div className="fx g24 wrap" style={{ padding: '2px 0 6px' }}>
         <Reading name="Voltage" value={voltage.toFixed(2)} unit="V" /><Reading name="Current" value={currentText(current, unknown.current)} unit="A" /><Reading name="Remaining" value={remainingText(left, used)} unit="%" />
       </div>}
-      <Setting name="Monitor" hint={sendsItself(monitor) ? 'It sends what it measures: if the voltage is off, calibrate the monitor itself' : undefined}>
+      <KeyValue name="Monitor" hint={sendsItself(monitor) ? 'It sends what it measures: if the voltage is off, calibrate the monitor itself' : undefined}>
         <Select label={`Battery ${n} monitor`} value={monitor} options={kinds.some((k) => k.value === monitor) ? kinds : [...kinds, { value: monitor, label: `${monitor}`, hint: monitor }]} width={230} onChange={(x) => void writeAll(setMonitor(params, n, x))} />
-      </Setting>
-      {(waits || rebooting) && on && <Setting name="Reboot the autopilot to use this" hint={missesSettings(params, n) ? 'Its other settings show then' : undefined}>
+      </KeyValue>
+      {(waits || rebooting) && on && <KeyValue name="Reboot the autopilot to use this" hint={missesSettings(params, n) ? 'Its other settings show then' : undefined}>
         <Button variant="primary" busy={rebooting} disabled={armed} tip={armed ? 'Disarm the vehicle first' : undefined} onClick={onReboot}>{rebooting ? 'Rebooting' : 'Reboot'}</Button>
-      </Setting>}
-      {names.divider && names.amps && hasModule(monitor) && <Setting name="Sensor">
+      </KeyValue>}
+      {names.divider && names.amps && hasModule(monitor) && <KeyValue name="Sensor">
         <Select label={`Battery ${n} sensor`} width={230} value={moduleOf(of(names.divider), of(names.amps))} options={powerModules.map((m, value) => ({ value, label: m.name }))}
           onChange={(i) => { if (i > 0) void writeAll([{ name: names.amps!, value: powerModules[i]!.amps }, { name: names.divider!, value: powerModules[i]!.divider }]) }} />
-      </Setting>}
-      {n === 1 && names.voltagePin && names.currentPin && (v || c) && <Setting name="HW Ver">
+      </KeyValue>}
+      {n === 1 && names.voltagePin && names.currentPin && (v || c) && <KeyValue name="HW Ver">
         <Select label="Autopilot" width={230} value={portOf(of(names.voltagePin), of(names.currentPin), monitor)} options={[{ value: -1, label: 'Other' }, ...powerPorts.map((p, value) => ({ value, label: p.name }))]}
           onChange={(i) => { if (i >= 0) void writeAll([{ name: names.voltagePin!, value: powerPorts[i]!.voltage }, { name: names.currentPin!, value: powerPorts[i]!.current }]) }} />
-      </Setting>}
+      </KeyValue>}
       {pin('Voltage pin', names.voltagePin, v)}
       {pin('Current pin', names.currentPin, c)}
       {digital && <>
         <ParamRow title="I2C bus" of={names.bus ?? ''} min={0} max={3} decimals={0} /><ParamRow title="I2C address" of={names.address ?? ''} min={0} max={127} decimals={0} />
         <ParamRow title="Highest current it measures" of={names.maxAmps ?? ''} unit="A" min={0} max={1000} decimals={1} /><ParamRow title="Shunt resistor" of={names.shunt ?? ''} unit="Ω" min={0} max={1} step={0.0001} decimals={6} />
       </>}
-      {on && names.capacity && <Setting name="Capacity"><ParamNumber name={names.capacity} label={`Battery ${n} capacity`} unit="mAh" min={0} max={10_000_000} step={50} decimals={0} width={120} /></Setting>}
+      {on && names.capacity && <KeyValue name="Capacity"><ParamNumber name={names.capacity} label={`Battery ${n} capacity`} unit="mAh" min={0} max={10_000_000} step={50} decimals={0} width={120} /></KeyValue>}
       {names.divider && v && <><Measured n={n} what="voltage" unit="V" reading={`battery_voltage${at}`} factor={names.divider} unknown={false} /><Factor title="Voltage divider (Calced)" name={names.divider} /></>}
       {names.amps && hasAmps(monitor) && <><Measured n={n} what="current" unit="A" reading={`current${at}`} factor={names.amps} unknown={unknown.current} /><Factor title="Amperes per volt" name={names.amps} unit="A/V" /></>}
       {names.multiplier && isDroneCan(monitor) && <><Measured n={n} what="current" unit="A" reading={`current${at}`} factor={names.multiplier} unknown={unknown.current} /><Factor title="Current multiplier" name={names.multiplier} /></>}
@@ -95,7 +96,7 @@ function BatteryCard({ n, waits, rebooting, onReboot }: { n: number; waits: bool
   )
 }
 const Reading = ({ name, value, unit }: { name: string; value: string; unit: string }) => <div className="col g2"><span className="cap">{name}</span><span className="big">{value} <small className="t2" style={{ fontSize: 13 }}>{value === '–' ? '' : unit}</small></span></div>
-const Factor = ({ title, name, unit }: { title: string; name: string; unit?: string }) => <Setting name={title} indent><ParamNumber name={name} label={title} min={-10_000} max={10_000} step={0.1} decimals={6} width={130} {...(unit && { unit })} /></Setting>
+const Factor = ({ title, name, unit }: { title: string; name: string; unit?: string }) => <KeyValue name={title} indent><ParamNumber name={name} label={title} min={-10_000} max={10_000} step={0.1} decimals={6} width={130} {...(unit && { unit })} /></KeyValue>
 
 /** The factor is set by what a meter reads, and not twice by the same reading: it is by the factor there was. */
 function Measured({ n, what, unit, reading, factor, unknown }: { n: number; what: 'voltage' | 'current'; unit: string; reading: string; factor: string; unknown: boolean }) {
@@ -113,10 +114,10 @@ function Measured({ n, what, unit, reading, factor, unknown }: { n: number; what
     if (!ok) setUsed(undefined)
   }
   return (
-    <Setting name={`Measured ${what}`} hint={hint ?? how}>
+    <KeyValue name={`Measured ${what}`} hint={hint ?? how}>
       <NumberField aria-label={`Battery ${n} measured ${what}`} value={measured} min={0} max={10_000} decimals={2} width={100} unit={unit} onChange={setMeasured} />
       <Button disabled={!reads || now === used} tip={reads ? undefined : what === 'voltage' ? 'Plug the battery in first' : 'No current is flowing'} onClick={() => void calibrate()}>Calibrate</Button>
-    </Setting>
+    </KeyValue>
   )
 }
 /** Whether this computer says when battery 1 is low; what it says is under speech in the Planner settings. */

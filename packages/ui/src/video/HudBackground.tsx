@@ -1,6 +1,6 @@
 import './hud-video.css'
-import { useEffect, useState } from 'react'
 import { groundFade } from '../hud/Hud.tsx'
+import { useLinger } from '../theme/motion.ts'
 import { VideoPicture } from './VideoPicture.tsx'
 import { isShown, useVideo } from './store.ts'
 
@@ -13,18 +13,9 @@ export function HudBackground({ free }: { free: boolean }) {
   const shown = useVideo((s) => isShown(s.hud))
   // it has to be there to receive the first picture, which is what makes it shown
   const on = useVideo((s) => s.hud.source !== null)
-  const [leaving, setLeaving] = useState(false)
-  const [was, setWas] = useState(shown)
-  if (was !== shown) {
-    setWas(shown)
-    setLeaving(was && !shown && groundFade() > 0)
-  }
-  useEffect(() => {
-    if (!leaving) return
-    // a little longer than the ground takes, which starts with the HUD's next picture: never bare between the two
-    const timer = setTimeout(() => setLeaving(false), groundFade() + 120)
-    return () => clearTimeout(timer)
-  }, [leaving])
+  // a little longer than the ground takes, which starts with the HUD's next picture: never bare between the two
+  const fade = groundFade()
+  const leaving = useLinger(shown, fade > 0 ? fade + 120 : 0) && !shown
   if (!on && !leaving) return null
   return <VideoPicture channel="hud" fit={free ? 'cover' : 'fill'} keep className={shown ? 'vid-in' : leaving ? 'vid-out' : undefined} style={{ position: 'absolute', inset: 0, visibility: shown || leaving ? 'visible' : 'hidden' }} />
 }

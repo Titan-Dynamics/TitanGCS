@@ -1,13 +1,12 @@
 /** Reading and writing a camera's settings with PARAM_EXT: what is waited for, what is asked again. TP CameraSettingsSession.cs */
+import { PARAM_ACK } from '../mavlink/generated/enums.ts'
+import { enumName } from '../mavlink/names.ts'
 import type { MavMessageName, MavMessages } from '../mavlink/payload.ts'
 import { formatValue, sameValue, type CameraDefinition, type CameraOption, type CameraValue } from './definition.ts'
 
 const RETRY = 2000
 const EXPIRES = 30_000
-/** PARAM_ACK */
-const ACCEPTED = 0
-const IN_PROGRESS = 3
-const ackName = ['ACCEPTED', 'VALUE_UNSUPPORTED', 'FAILED', 'IN_PROGRESS']
+const { ACCEPTED, IN_PROGRESS } = PARAM_ACK
 
 interface Read { deadline: number; attempts: number }
 interface Write extends Read { value: CameraValue; expires: number; inProgress: boolean }
@@ -103,7 +102,7 @@ export class CameraSettingsSession {
     }
     if (ack !== undefined && ack !== ACCEPTED) {
       if (!pending) return
-      this.#writeFailed(name, `Camera rejected setting: ${ackName[ack] ?? ack}`, now)
+      this.#writeFailed(name, `Camera rejected setting: ${enumName(PARAM_ACK, ack) ?? ack}`, now)
       this.status = `${p.description}: ${this.errors.get(name)}`
       return
     }

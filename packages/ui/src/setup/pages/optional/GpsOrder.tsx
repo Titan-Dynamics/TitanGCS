@@ -1,7 +1,7 @@
 /** TP ConfigGPSOrder.cs and its Layout. */
-import { Card, Select } from '../../../components/index.ts'
+import { Card, KeyValue, Select } from '../../../components/index.ts'
 import { useParams } from '../../../stores/index.ts'
-import { Setting, SetupPage, writeAll } from '../mandatory/parts.tsx'
+import { SetupPage, writeAll } from '../mandatory/parts.tsx'
 import { has, Missing, NeedsReboot } from './parts.tsx'
 import { nameOf, whole } from './slots.ts'
 
@@ -26,9 +26,9 @@ export default function GpsOrder() {
         <div className="cards">
           <Card title="Which GPS is the first">
             {([0, 1] as const).filter((g) => params.has(SET[g])).map((g) => (
-              <Setting key={g} name={`GPS ${g + 1}`} hint={found[g] ? `Node ${found[g]} now.` : 'None has answered.'}>
+              <KeyValue key={g} name={`GPS ${g + 1}`} hint={found[g] ? `Node ${found[g]} now.` : 'None has answered.'}>
                 <Select label={`GPS ${g + 1}`} width={220} value={set[g]!} onChange={(n: number) => pick(g, n)} options={[{ value: 0, label: 'Whichever answers first' }, ...nodes.map((n) => ({ value: n, label: `Node ${n}` }))]} />
-              </Setting>
+              </KeyValue>
             ))}
             {!params.has(SET[1]) && <p className="about">There is only one GPS. A second one shows here once its type is set, in the full parameter list.</p>}
           </Card>

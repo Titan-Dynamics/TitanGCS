@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import type { NewerFirmware } from '@tgcs/core/firmware/newer.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 import { Button, LinkButton } from '../components/Button.tsx'
 import { Checkbox } from '../components/Checkbox.tsx'
 import { Dialog } from '../components/Dialog.tsx'
@@ -25,7 +26,7 @@ export async function checkNewerFirmware(vehicle: VehicleInfo): Promise<void> {
   const end = Date.now() + WAIT
   let v = vehicle
   while (!v.versionString && Date.now() < end) {
-    await new Promise((r) => setTimeout(r, 500))
+    await sleep(500)
     const now = useVehicles.getState().vehicles[vehicle.key]
     if (!now) return
     v = now

@@ -3,18 +3,11 @@
  * tukaani.org/xz/xz-file-format.txt; LZMA2 is the only filter it takes, as xz writes it unless told otherwise. Checked against CRC32
  * where the file has one. TP uses SharpCompress.
  */
+import { crc32 } from '../util/crc.ts'
+
 const bad = (what: string): never => { throw new Error(`Bad XZ file: ${what}`) }
 
 export const isXz = (b: Uint8Array): boolean => [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0].every((v, i) => b[i] === v)
-
-export function crc32(b: Uint8Array): number {
-  let c = ~0
-  for (const x of b) {
-    c ^= x
-    for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1
-  }
-  return ~c >>> 0
-}
 
 /** `limit`: the most it may unpack to */
 export function unxz(data: Uint8Array, limit: number): Uint8Array {

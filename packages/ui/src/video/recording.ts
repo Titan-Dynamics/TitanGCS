@@ -1,6 +1,7 @@
 /** Keeps the HUD with its video as a film in the log folder, and single pictures of it. TP Utilities/AviWriter.cs and HUD.cs wrote an AVI. */
 import { create } from 'zustand'
 import type { VideoChannel } from '@tgcs/core/api/services-video.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 import { showError, toast } from '../components/index.ts'
 import { drawHud } from '../hud/draw.ts'
 import type { HudData, HudOptions } from '../hud/index.ts'
@@ -71,7 +72,7 @@ export async function startRecording(): Promise<void> {
   try {
     if (!type) throw new Error('This system can’t write video')
     // the component gives the HUD's data with its next rendering
-    for (let i = 0; !hudNow.current && i < 250; i++) await new Promise((r) => setTimeout(r, 20))
+    for (let i = 0; !hudNow.current && i < 250; i++) await sleep(20)
     file = await services.call('video.create', { extension: type[0] })
     const { id, path } = file, picture = player('hud').picture, size = filmSize(picture?.width, picture?.height), painter = new HudPainter(size.width, size.height)
     const draw = (): void => { if (hudNow.current) painter.draw(hudNow.current) }

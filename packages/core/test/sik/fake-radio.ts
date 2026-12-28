@@ -1,6 +1,6 @@
 /** A radio on a port, from ArduPilot/SiK's Firmware/radio/at.c and Firmware/bootloader, and TP's SikRadio/RFD900.cs for RFDesign's own bootloader. */
 import { BytePort } from '../../src/sik/port.ts'
-import { crc16 } from '../../src/xmodem/xmodem.ts'
+import { crc16Ccitt } from '../../src/util/crc.ts'
 
 export interface Register { name: string; value: number; range: string; options?: string }
 export const registers = (): Map<string, Register> => new Map(Object.entries({
@@ -132,7 +132,7 @@ export class FakeRadio {
     if (b.length < 133) return
     const data = Uint8Array.from(b.slice(3, 131)), n = this.uploaded.length / 128 + 1
     this.#buffer = []
-    if (b[0] !== 1 || b[1] !== (n & 255) || b[2] !== 255 - (n & 255) || crc16(data) !== ((b[131]! << 8) | b[132]!) || n === this.noise) {
+    if (b[0] !== 1 || b[1] !== (n & 255) || b[2] !== 255 - (n & 255) || crc16Ccitt(data) !== ((b[131]! << 8) | b[132]!) || n === this.noise) {
       this.noise = undefined
       return this.out(Uint8Array.of(21))
     }

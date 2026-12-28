@@ -8,12 +8,12 @@ import {
 } from '@tgcs/core/logs/index.ts'
 import { randomUUID } from 'node:crypto'
 import { basename, resolve } from 'node:path'
+import { pause } from '../pause.ts'
 import { FileSource } from './source.ts'
 
 type Ctx = { signal: AbortSignal; progress: (p: Progress) => void }
 /** of lines read for graphs, over all open logs */
 const CACHE_BYTES = 400 * 1024 * 1024
-const pause = () => new Promise<void>((r) => void setImmediate(r))
 
 interface Open {
   info: OpenLogInfo

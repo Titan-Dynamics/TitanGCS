@@ -1,10 +1,9 @@
 /** The Tools that read map files: TP's Import Map Tiles and Custom GDAL Imagery. */
-import { Button, confirm, Dialog, Labeled, NumberField, showError, showMessage } from '../../components/index.ts'
+import { Button, confirm, Dialog, Labeled, NumberField, showError, showMessage, withProgress } from '../../components/index.ts'
 import { ask } from '../../components/dialogs.tsx'
 import { reloadMap } from '../../map/area.ts'
 import { refreshProviders } from '../../map/MapView.tsx'
 import { desktop, readSetting, services, useSetting, writeSetting } from '../../stores/index.ts'
-import { withProgress } from './progress.tsx'
 import { plural } from './text.ts'
 
 /** Copies a folder of {zoom}/{y}/{x} pictures into the Custom map and shows it. TP FlightPlanner.BUT_InjectCustomMap_Click */

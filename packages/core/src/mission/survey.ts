@@ -2,6 +2,7 @@
  * The lines a survey flies over an area, or along a corridor, or in a spiral, and what its camera sees from them. TP
  * ExtLibs/Utilities/Grid.cs and Grid/GridUI.cs. The lines' angle is from the UTM grid's north, as TP has it.
  */
+import { clockText } from '../util/time.ts'
 import { formatFixed } from './dotnet.ts'
 import { bearingOf, DEG, distanceOf, fromUtm, listToUtm, newpos, toUtm, type LatLng, type LatLngAlt } from './geodesy.ts'
 import { toAsl } from './items.ts'
@@ -429,8 +430,5 @@ export function surveyStats(points: readonly SurveyPoint[], area: Corners, { spe
 export function durationText(seconds: number): string {
   if (!(seconds >= 0) || seconds === Infinity) return '–'
   if (seconds < 60) return `${formatFixed(seconds, 2)} s`
-  const whole = Math.round(seconds)
-  const two = (n: number) => String(n).padStart(2, '0')
-  const [h, m, s] = [Math.trunc(whole / 3600), Math.trunc(whole / 60) % 60, whole % 60]
-  return h > 0 ? `${h}:${two(m)}:${two(s)} h` : `${m}:${two(s)} min`
+  return `${clockText(seconds, { round: 'round' })} ${Math.round(seconds) >= 3600 ? 'h' : 'min'}`
 }

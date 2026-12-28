@@ -1,26 +1,25 @@
 /** Web Mercator tile arithmetic. TP GMap.NET.Projections/MercatorProjection.cs. */
 import type { MapArea } from '@tgcs/core/api/services.ts'
+import { clamp } from '@tgcs/core/util/math.ts'
+import { MAX_LATITUDE, mercatorX, mercatorY } from '@tgcs/core/util/mercator.ts'
 
-const MAX_LAT = 85.05112878
 const TILE = 256
-const clip = (n: number, min: number, max: number): number => Math.min(Math.max(n, min), max)
 
 export interface TileRange { x1: number; y1: number; x2: number; y2: number }
 
 export function latLngToPixel(lat: number, lng: number, zoom: number): { x: number; y: number } {
   const size = TILE * 2 ** zoom
-  const s = Math.sin((clip(lat, -MAX_LAT, MAX_LAT) * Math.PI) / 180)
-  const x = (clip(lng, -180, 180) + 180) / 360
-  const y = 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)
-  return { x: Math.trunc(clip(x * size + 0.5, 0, size - 1)), y: Math.trunc(clip(y * size + 0.5, 0, size - 1)) }
+  const x = mercatorX(clamp(lng, -180, 180))
+  const y = mercatorY(clamp(lat, -MAX_LATITUDE, MAX_LATITUDE))
+  return { x: Math.trunc(clamp(x * size + 0.5, 0, size - 1)), y: Math.trunc(clamp(y * size + 0.5, 0, size - 1)) }
 }
 
 export function pixelToLatLng(x: number, y: number, zoom: number): { lat: number; lng: number } {
   const size = TILE * 2 ** zoom
-  const yy = 0.5 - clip(y, 0, size - 1) / size
+  const yy = 0.5 - clamp(y, 0, size - 1) / size
   return {
     lat: 90 - (360 * Math.atan(Math.exp(-yy * 2 * Math.PI))) / Math.PI,
-    lng: 360 * (clip(x, 0, size - 1) / size - 0.5),
+    lng: 360 * (clamp(x, 0, size - 1) / size - 0.5),
   }
 }
 

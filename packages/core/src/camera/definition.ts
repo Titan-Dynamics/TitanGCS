@@ -1,5 +1,6 @@
 /** A camera's own settings as its definition file describes them. TP CameraDefinition.cs; mavlink.io/en/services/camera_def.html */
 import { XMLParser, XMLValidator } from 'fast-xml-parser'
+import { significant } from '../util/number.ts'
 import { isXz, unxz } from './xz.ts'
 
 export const MAX_DEFINITION = 4 * 1024 * 1024
@@ -167,7 +168,7 @@ export function formatValue(v: CameraValue | undefined, float = false): string {
   if (v === undefined) return ''
   if (v instanceof Uint8Array) return '(binary)'
   if (float && typeof v === 'number') for (let digits = 1; digits <= 9; digits++) {
-    const short = Number(v.toPrecision(digits))
+    const short = significant(v, digits)
     if (Math.fround(short) === v) return String(short)
   }
   return String(v)

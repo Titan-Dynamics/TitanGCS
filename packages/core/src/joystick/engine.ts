@@ -1,4 +1,5 @@
 /** What the vehicle gets from a joystick: TP JoystickBase.cs mainloop, pickchannel, Expo and getButtonState. */
+import { clamp } from '../util/math.ts'
 import { CHANNELS, noChannel, type Axis, type JoyButton, type JoyConfig } from './config.ts'
 
 /** One reading. Axes are 0 to 65535, as DirectInput gives them to TP. */
@@ -16,10 +17,11 @@ export interface Options {
 export type Param = (name: string) => number | undefined
 
 export const MIN_RATE = 25, MAX_RATE = 100, DEFAULT_RATE = 50
-export const clampRate = (hz: number): number => Math.max(MIN_RATE, Math.min(MAX_RATE, Math.round(hz)))
+export const clampRate = (hz: number): number => clamp(Math.round(hz), MIN_RATE, MAX_RATE)
 
 const MAX = 65535
-const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v))
+/** `high` where a channel's RCn_MIN and RCn_MAX are crossed, where clamp gives `low` */
+const limit = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v))
 const map = (x: number, inMin: number, inMax: number, outMin: number, outMax: number) => ((x - inMin) * (outMax - outMin)) / (inMax - inMin) + outMin
 
 /** TP Expo: `input` is -500 to 500. Above 0 it is softer around the middle. */
@@ -88,9 +90,9 @@ export class JoystickEngine {
       : axis === 'Custom2' ? custom(this.#custom[1])
       : r.axes[axis] ?? 32767
     // the trim is where the channel rests, whatever its ends: not bent, and not halfway between them
-    if (axis === 'Pass') return Math.trunc(clamp(trim, min, max))
+    if (axis === 'Pass') return Math.trunc(limit(trim, min, max))
     const moved = Math.trunc(map(Math.trunc(raw), 0, MAX, -500, 500))
-    return Math.trunc(clamp(expo(reverse ? -moved : moved, percent, min, max, trim), min, max))
+    return Math.trunc(limit(expo(reverse ? -moved : moved, percent, min, max, trim), min, max))
   }
 
   /**

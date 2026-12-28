@@ -3,6 +3,7 @@ import type { flyExtrasMethods } from '../api/fly-extras.ts'
 import { doCommand } from '../link/commands.ts'
 import { LinkError, type Vehicle } from '../link/index.ts'
 import { MAV_CMD, UAVIONIX_ADSB_OUT_CONTROL_STATE as STATE } from '../mavlink/generated/enums.ts'
+import { within } from '../util/time.ts'
 import type { FeatureFactory } from './feature.ts'
 
 const STATUS_ID = 10008
@@ -51,7 +52,7 @@ export const transponder: FeatureFactory<Methods> = (ctx) => {
         try {
           const answer = await doCommand(link, v, MAV_CMD.SET_MESSAGE_INTERVAL, [STATUS_ID, 1_000_000], { signal: call.signal })
           if (answer.outcome === 'timeout') return { answer, seen: false }
-          const arrived = await Promise.race([first.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), WAIT))])
+          const arrived = await within(first.then(() => true), WAIT, false)
           return { answer, seen: arrived }
         } finally {
           off()

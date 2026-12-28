@@ -26,13 +26,4 @@ const later = (work: (b: Uint8Array, o: Limit) => Buffer) => (b: Uint8Array, o: 
 export const gunzip = later(gunzipSync)
 export const inflateRaw = later(inflateRawSync)
 
-const table = Uint32Array.from({ length: 256 }, (_, n) => {
-  let c = n
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
-  return c
-})
-export function crc32(b: Uint8Array, start = 0): number {
-  let c = ~start
-  for (const x of b) c = table[(c ^ x) & 0xff]! ^ (c >>> 8)
-  return ~c >>> 0
-}
+export { crc32 } from '@tgcs/core/util/crc.ts'

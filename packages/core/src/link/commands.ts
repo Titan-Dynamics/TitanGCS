@@ -2,16 +2,17 @@
 import type { CommandResult } from '../api/link.ts'
 import { MAV_CMD, MAV_FRAME, MAV_MODE_FLAG, MAV_RESULT } from '../mavlink/generated/enums.ts'
 import type { MavMessages } from '../mavlink/generated/messages.ts'
+import { enumName } from '../mavlink/names.ts'
 import { getModesList } from '../state/modes.ts'
 import { LinkError, TimeoutError, type Link } from './link.ts'
 import { setItem } from './missions.ts'
 import type { Vehicle } from './vehicle.ts'
 
-const resultName = (r: number): string =>
-  Object.entries(MAV_RESULT).find(([, v]) => v === r)?.[0] ?? `result ${r}`
+/** MAV_RESULT's name: 'TEMPORARILY_REJECTED', or 'result 12' */
+export const commandResultName = (r: number): string => enumName(MAV_RESULT, r) ?? `result ${r}`
 
 const answer = (ack: MavMessages['COMMAND_ACK']): CommandResult => ({
-  outcome: ack.result === MAV_RESULT.ACCEPTED ? 'accepted' : 'rejected', result: ack.result, text: resultName(ack.result),
+  outcome: ack.result === MAV_RESULT.ACCEPTED ? 'accepted' : 'rejected', result: ack.result, text: commandResultName(ack.result),
 })
 const SENT: CommandResult = { outcome: 'sent', text: 'Sent' }
 const onTimeout = (e: unknown): CommandResult => {
@@ -150,7 +151,8 @@ function reboot(link: Link, v: Vehicle, p: readonly number[], signal?: AbortSign
   }).catch((e: unknown) => (e instanceof TimeoutError || e instanceof LinkError ? SENT : onTimeout(e)))
 }
 
-export const commandName = (c: number): string => Object.entries(MAV_CMD).find(([, v]) => v === c)?.[0] ?? `command ${c}`
+/** MAV_CMD's name: 'TAKEOFF', or 'command 50000' */
+export const commandName = (c: number): string => enumName(MAV_CMD, c) ?? `command ${c}`
 
 export async function doCommandInt(link: Link, v: Vehicle, c: { command: number; frame: number; params: readonly number[]; x: number; y: number; z: number }, signal?: AbortSignal): Promise<CommandResult> {
   check(link)

@@ -2,12 +2,7 @@
 import { project, type LatLngAlt } from '../mission/geodesy.ts'
 import { fromEuler, pitchedUp, TailsitterFrame, toEuler, type Expect } from './attitude.ts'
 import type { WorldFrame } from './frame.ts'
-
-const turn360 = (a: number): number => ((a % 360) + 360) % 360
-const turn180 = (a: number): number => {
-  const t = turn360(a)
-  return t > 180 ? t - 360 : t
-}
+import { wrap180, wrap360 } from '../util/math.ts'
 
 /** Position and velocity, with less gain the closer the prediction was. */
 export class Kalman {
@@ -56,7 +51,7 @@ export class Kalman {
   }
   /** Degrees, the short way round. Returns 0 to 360. */
   updateAngle(measured: number, now: number): number {
-    return turn360(this.update(this.#x + turn180(measured - this.#x), now))
+    return wrap360(this.update(this.#x + wrap180(measured - this.#x), now))
   }
 }
 
@@ -235,9 +230,9 @@ export class VehicleTracker {
   #turnFrame(step: number): void {
     const [roll, pitch, yaw] = [this.#modelRoll.value, this.#modelPitch.value, this.#modelYaw.value]
     const to = toEuler(pitchedUp(fromEuler(roll, pitch, yaw), -step))
-    this.#modelRoll.shift(turn180(to.roll - roll))
-    this.#modelPitch.shift(turn180(to.pitch - pitch))
-    this.#modelYaw.shift(turn180(to.yaw - yaw))
+    this.#modelRoll.shift(wrap180(to.roll - roll))
+    this.#modelPitch.shift(wrap180(to.pitch - pitch))
+    this.#modelYaw.shift(wrap180(to.yaw - yaw))
     this.#modelFrame += step
     this.#noseUp += step
   }

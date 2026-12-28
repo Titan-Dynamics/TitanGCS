@@ -1,4 +1,6 @@
 /** NMEA 0183: what TP sends of a vehicle (Controls/SerialOutputNMEA.cs), and the one sentence it reads from a GPS. */
+import { significant } from '../util/number.ts'
+
 export interface NmeaState {
   lat: number
   lng: number
@@ -31,7 +33,7 @@ export function padded(v: number, whole: number, places: number): string {
   return v < 0 && Number(s) !== 0 ? `-${n}` : n
 }
 /** A float as .NET prints it without a format: 7 digits at most */
-const plain = (v: number): string => String(Number(v.toPrecision(7)))
+const plain = (v: number): string => String(significant(v, 7))
 
 /** 12.5 degrees as 1230.0: degrees and minutes in one number */
 const degreesMinutes = (deg: number): number => {

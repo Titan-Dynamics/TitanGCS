@@ -1,9 +1,8 @@
 /** Tools that ask and do, with no window of their own. TP temp.cs. */
 import { MAV_CMD } from '@tgcs/core/mavlink/index.ts'
-import { confirm, showError, showMessage } from '../../components/index.ts'
+import { confirm, showError, showMessage, working } from '../../components/index.ts'
 import { updateBootloader } from '../../setup/pages/firmware/bootloader.ts'
 import { useJob } from '../../setup/pages/firmware/job.ts'
-import { working } from '../../setup/pages/working.ts'
 import { desktop, link, services, useVehicles } from '../../stores/index.ts'
 
 const selectedVehicle = () => {

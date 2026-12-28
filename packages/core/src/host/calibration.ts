@@ -1,37 +1,28 @@
 /** Serves core/src/api/calibration.ts. Everything here is sent once, for a press; nothing is sent because a page was opened. */
 import type { CommandResult } from '../api/link.ts'
 import type { calibrationMethods, DriveEnd, Transponder } from '../api/calibration.ts'
-import { CancelledError, LinkError, TimeoutError, writeParam, type Link, type Vehicle } from '../link/index.ts'
+import { CancelledError, commandName, commandResultName, LinkError, TimeoutError, writeParam, type Link, type Vehicle } from '../link/index.ts'
 import { MAV_CMD, MAV_DATA_STREAM, MAV_RESULT } from '../mavlink/generated/enums.ts'
 import { MSG_ID } from '../mavlink/generated/messages.ts'
 import { AccelCalibration, type AccelEnd } from '../setup/accel-cal.ts'
 import { CompassTracker } from '../setup/compass-cal.ts'
 import { functionOf } from '../setup/motors.ts'
 import { pathAt } from '../setup/servo-row.ts'
+import { idle } from '../util/time.ts'
 import type { FeatureFactory, HostContext } from './feature.ts'
 import { LiveCompass } from './live-compass.ts'
-
-const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((done) => {
-  if (signal?.aborted) return done()
-  const t = setTimeout(done, ms)
-  signal?.addEventListener('abort', () => {
-    clearTimeout(t)
-    done()
-  }, { once: true })
-})
-const resultName = (r: number): string => Object.entries(MAV_RESULT).find(([, v]) => v === r)?.[0] ?? `result ${r}`
 
 /** A command sent once, and its answer. `still`: whether it is wanted when its turn comes. */
 async function once(link: Link, v: Vehicle, command: number, p: readonly number[], timeout = 3000, still = () => true): Promise<CommandResult> {
   if (!link.isOpen || link.playback) throw new LinkError('Not connected')
   if (link.readOnly) throw new LinkError('This link is read only')
   return link.exclusive(`${v.key}:cmd:${command}`, () => !still() ? Promise.resolve<CommandResult>({ outcome: 'rejected', text: 'Stopped' }) : link.request<CommandResult>({
-    what: Object.entries(MAV_CMD).find(([, c]) => c === command)?.[0] ?? `command ${command}`, timeout, retries: 0,
+    what: commandName(command), timeout, retries: 0,
     send: () => link.command(v, command, p),
     expect: (done, again) => [link.subscribe('COMMAND_ACK', v, (ack) => {
       if (ack.command !== command) return
       if (ack.result === MAV_RESULT.IN_PROGRESS) again(false, 0)
-      else done({ outcome: ack.result === MAV_RESULT.ACCEPTED ? 'accepted' : 'rejected', result: ack.result, text: resultName(ack.result) })
+      else done({ outcome: ack.result === MAV_RESULT.ACCEPTED ? 'accepted' : 'rejected', result: ack.result, text: commandResultName(ack.result) })
     })],
   })).catch((e: unknown): CommandResult => {
     if (e instanceof TimeoutError) return { outcome: 'timeout', text: e.message }
@@ -45,7 +36,7 @@ async function withReason(link: Link, v: Vehicle, r: Promise<CommandResult>, is:
   try {
     const result = await r
     if (result.outcome !== 'rejected') return result
-    for (let i = 0; i < 10 && said.length === 0; i++) await sleep(100)
+    for (let i = 0; i < 10 && said.length === 0; i++) await idle(100)
     return said.length > 0 ? { ...result, text: said[0]! } : result
   } finally {
     off()
@@ -117,7 +108,7 @@ class Drive {
           o.since += link.clock() - now
         }
         if (!going) break
-        await sleep(STEP, this.abort.signal)
+        await idle(STEP, this.abort.signal)
       }
       if (this.abort.signal.aborted) how = 'stopped'
     } catch (e) {
@@ -157,7 +148,7 @@ export const calibration: FeatureFactory<typeof calibrationMethods> = (ctx: Host
       stops.set(key, (stops.get(key) ?? 0) + 1)
     }
     for (let i = 0; i < 3 && all.length > 0; i++) {
-      if (i > 0) await sleep(50)
+      if (i > 0) await idle(50)
       for (const [, { link, v, motors }] of all) for (let m = 1; m <= motors; m++) link.command(v, MAV_CMD.DO_MOTOR_TEST, [m, 0, 0, 0, 0])
     }
   }
@@ -328,7 +319,7 @@ export const calibration: FeatureFactory<typeof calibrationMethods> = (ctx: Host
           },
           expect: (done) => [link.subscribe('COMMAND_ACK', v, (ack) => {
             if (ack.command === MAV_CMD.DO_MOTOR_TEST && others-- <= 0)
-              done({ outcome: ack.result === MAV_RESULT.ACCEPTED ? 'accepted' : 'rejected', result: ack.result, text: resultName(ack.result) })
+              done({ outcome: ack.result === MAV_RESULT.ACCEPTED ? 'accepted' : 'rejected', result: ack.result, text: commandResultName(ack.result) })
           })],
         })
         return withReason(link, v, first.then((r) => {
@@ -382,9 +373,9 @@ export const calibration: FeatureFactory<typeof calibrationMethods> = (ctx: Host
             for (const name of left) {
               if (signal.aborted) break
               link.send('PARAM_REQUEST_READ', { target_system: v.sysid, target_component: v.compid, param_index: -1, param_id: name }, v)
-              await sleep(20, signal)
+              await idle(20, signal)
             }
-            for (let i = 0; i < 30 && left.size > 0 && !signal.aborted; i++) await sleep(50, signal)
+            for (let i = 0; i < 30 && left.size > 0 && !signal.aborted; i++) await idle(50, signal)
           }
         } finally {
           for (const off of offs) off()
@@ -410,7 +401,7 @@ export const calibration: FeatureFactory<typeof calibrationMethods> = (ctx: Host
         })
         askTransponder(link, v, MSG_ID.UAVIONIX_ADSB_OUT_CFG_FLIGHTID)
         askTransponder(link, v, MSG_ID.UAVIONIX_ADSB_OUT_CFG_REGISTRATION)
-        for (let i = 0; i < 30 && (has.flightId === undefined || has.registration === undefined) && !signal.aborted; i++) await sleep(100, signal)
+        for (let i = 0; i < 30 && (has.flightId === undefined || has.registration === undefined) && !signal.aborted; i++) await idle(100, signal)
         off()
         return has
       },
@@ -424,7 +415,7 @@ export const calibration: FeatureFactory<typeof calibrationMethods> = (ctx: Host
         for (let i = 0; i < 2; i++) {
           if (what === 'flightId') link.send('UAVIONIX_ADSB_OUT_CFG_FLIGHTID', { flight_id: body }, v)
           else link.send('UAVIONIX_ADSB_OUT_CFG_REGISTRATION', { registration: body }, v)
-          await sleep(200, signal)
+          await idle(200, signal)
         }
         const off = link.onFrame(({ frame }) => {
           if (frame.sysid !== v.sysid) return
@@ -432,7 +423,7 @@ export const calibration: FeatureFactory<typeof calibrationMethods> = (ctx: Host
           if (what === 'registration' && frame.is('UAVIONIX_ADSB_OUT_CFG_REGISTRATION')) has = clean(frame.data.registration)
         })
         askTransponder(link, v, what === 'flightId' ? MSG_ID.UAVIONIX_ADSB_OUT_CFG_FLIGHTID : MSG_ID.UAVIONIX_ADSB_OUT_CFG_REGISTRATION)
-        for (let i = 0; i < 30 && has === undefined && !signal.aborted; i++) await sleep(100, signal)
+        for (let i = 0; i < 30 && has === undefined && !signal.aborted; i++) await idle(100, signal)
         off()
         return { has }
       },

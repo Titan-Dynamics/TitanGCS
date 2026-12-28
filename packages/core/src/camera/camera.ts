@@ -3,7 +3,8 @@ import { bearingOf, distanceOf, newpos, type LatLngAlt } from '../mission/geodes
 import { CAMERA_CAP_FLAGS as CAP, CAMERA_MODE, MAV_CMD } from '../mavlink/generated/enums.ts'
 import { MSG_ID, type MavMessages } from '../mavlink/generated/messages.ts'
 import type { MavFrame } from '../mavlink/frame.ts'
-import { fromAxisAngle, RAD, rotate, type Quat, type Vec3 } from './rotation.ts'
+import { DEG } from '../util/math.ts'
+import { fromAxisAngle, rotate, type Quat, type Vec3 } from './rotation.ts'
 import { streamPipeline, streamSource, type VideoSource } from './stream.ts'
 
 export interface CameraStream { id: number; name: string; uri: string; type: number; encoding: number; width: number; height: number; framerate: number; source: VideoSource | undefined; pipeline: string }
@@ -152,16 +153,16 @@ export class Camera {
     if (height < 0) return undefined
     const { hfov, vfov } = this.angles(o)
     // 0 is level, pi/2 straight down
-    const down = Math.max(0.0001, Math.atan2(height, distanceOf(camera, image)) + (y / 2) * vfov * RAD)
+    const down = Math.max(0.0001, Math.atan2(height, distanceOf(camera, image)) + (y / 2) * vfov * DEG)
     const out = Math.min((height * Math.cos(down)) / Math.sin(down), 1e5)
-    const side = Math.hypot(out, height) * Math.tan((x / 2) * hfov * RAD)
+    const side = Math.hypot(out, height) * Math.tan((x / 2) * hfov * DEG)
     const bearing = bearingOf(camera, image)
     return { ...newpos(newpos(camera, bearing, out), bearing + 90, side), alt: image.alt }
   }
   /** Unit vector to a point of the picture in the camera's frame: ahead, right, down. TP leaves points on either axis at the center. */
   pointVector(x: number, y: number, o: FieldOfView): Vec3 {
     const { hfov, vfov } = this.angles(o)
-    const [vy, vz] = [Math.tan((x * hfov * RAD) / 2), Math.tan((y * vfov * RAD) / 2)]
+    const [vy, vz] = [Math.tan((x * hfov * DEG) / 2), Math.tan((y * vfov * DEG) / 2)]
     const n = Math.hypot(1, vy, vz)
     return [1 / n, vy / n, vz / n]
   }

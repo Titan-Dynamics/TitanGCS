@@ -1,4 +1,5 @@
 import { MAV_PARAM_TYPE } from '../mavlink/generated/enums.ts'
+import { significant } from '../util/number.ts'
 
 /** One parameter as the vehicle reported it. TP MAVLinkParam.cs. */
 export interface Param {
@@ -47,7 +48,7 @@ export class ParamList {
  * A float as the decimal the person set: 0.1 rather than 0.10000000149. TP MAVLinkParam.RoundToSignificantDigits.
  * TP also rounds integers that arrived in a float, which spoils those over 10000000; we leave them whole.
  */
-export const roundFloat = (x: number): number => (Number.isFinite(x) ? Number(x.toPrecision(7)) : x)
+export const roundFloat = (x: number): number => significant(x, 7)
 
 /** PARAM_VALUE's float holds the integer's bits when the vehicle is not "PARAM_FLOAT" (TP MAVLinkParam). */
 export function paramFromWire(wire: number, type: number, byteEncoded: boolean): number {

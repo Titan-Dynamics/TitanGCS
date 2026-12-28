@@ -5,6 +5,8 @@
 import type { LogFormatName } from '../api/services-logs.ts'
 import { MAV_CMD } from '../mavlink/generated/enums.ts'
 import { writeParamFile } from '../params/files.ts'
+import { DEG } from '../util/math.ts'
+import { dateTimeText } from '../util/time.ts'
 import { anonymize } from './anonymize.ts'
 import { BinLog } from './bin.ts'
 import { numberText, type DataLog, type LogRecord } from './format.ts'
@@ -25,11 +27,6 @@ export interface ExportOptions { types?: readonly string[] | undefined; pieces?:
 type Steps = Generator<number, void>
 
 const two = (n: number) => String(n).padStart(2, '0')
-/** 2024-05-01T12:34:56.789 where the app is, as TP writes a time. */
-function localTime(ms: number): string {
-  const d = new Date(ms)
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')}`
-}
 const csvCell = (s: string): string => (/[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s)
 const xml = (s: string): string => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
@@ -58,7 +55,7 @@ function* packets(log: DataLog, out: Sink, delimiter: ' ' | ',', types?: readonl
       return [name, delimiter === ',' ? csvCell(s) : s]
     })
     const head = [hex(f.bytes[0]!, 2), hex(f.payloadLength, 2), hex(f.incompatFlags, 2), hex(f.v2 ? f.bytes[3]! : 0, 2), hex(f.seq, 2), hex(f.sysid, 2), hex(f.compid, 2), hex(f.msgid, 6)]
-    out.write([localTime(log.epoch(r.timeMs)), ...head, `mavlink_${r.type.toLowerCase()}_t`, ...values].join(delimiter) + '\r\n')
+    out.write([dateTimeText(log.epoch(r.timeMs), { time: 'millis', between: 'T' }), ...head, `mavlink_${r.type.toLowerCase()}_t`, ...values].join(delimiter) + '\r\n')
   }
 }
 /** Line, time in seconds, type and values, as the table of Log Browse shows them. One type's has its fields' names on top. */
@@ -109,7 +106,7 @@ export function flightPoints(log: DataLog): { points: FlightPoint[]; modes: stri
   const points: FlightPoint[] = []
   for (const p of track) {
     while (!turn.done && turn.value.line <= p.line) {
-      const r: LogRecord = turn.value, k = tlog ? 180 / Math.PI : 1
+      const r: LogRecord = turn.value, k = tlog ? 1 / DEG : 1
       now = { roll: k * r.number(tlog ? 'roll' : 'Roll'), pitch: k * r.number(tlog ? 'pitch' : 'Pitch'), yaw: (k * r.number(tlog ? 'yaw' : 'Yaw') + 360) % 360 }
       turn = turns.next()
     }

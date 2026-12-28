@@ -4,6 +4,7 @@ import { get as getHttps } from 'node:https'
 import { createDecipheriv } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { VideoPacket } from '@tgcs/core/api/services-video.ts'
+import { idle } from '@tgcs/core/util/time.ts'
 import { USER_AGENT } from '../http.ts'
 import { MpegTs } from './mpegts.ts'
 import type { Emit } from './nal.ts'
@@ -74,7 +75,7 @@ async function mjpeg(url: string, emit: Emit, signal: AbortSignal): Promise<void
 export async function playMjpeg(url: string, emit: Emit, signal: AbortSignal, failed: (why: string) => void): Promise<void> {
   while (!signal.aborted) {
     try { await mjpeg(url, emit, signal); failed('The server ended the stream') } catch (e) { if (!signal.aborted) failed(plain(e)) }
-    await sleep(1000, undefined, { signal }).catch(() => {})
+    await idle(1000, signal)
   }
 }
 export const plain = (e: unknown): string => {

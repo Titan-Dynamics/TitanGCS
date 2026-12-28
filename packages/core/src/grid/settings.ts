@@ -3,6 +3,7 @@ import { SURVEY_DEFAULTS, type SurveySettings, type SurveyTrigger } from '../mis
 import { longestSide, START_FROM, type StartFrom } from '../mission/survey.ts'
 import { polygonArea } from '../mission/polygons.ts'
 import type { LatLng } from '../mission/geodesy.ts'
+import { formatSetting, parseSetting } from '../settings/text.ts'
 import type { DisplayUnits } from '../util/units.ts'
 import { FACE_MAP_DEFAULTS, type FaceMapSettings } from './face-map.ts'
 
@@ -18,13 +19,11 @@ function reader(prefix: string, read: Read) {
       const v = Number(text) / per
       return text !== '' && v >= least && v <= most ? v : otherwise
     },
-    bool(key: string, otherwise: boolean): boolean {
-      const text = read(prefix + key).toLowerCase()
-      return text === 'true' ? true : text === 'false' ? false : otherwise
-    },
+    bool: (key: string, otherwise: boolean): boolean => parseSetting(read(prefix + key), otherwise),
   }
 }
-const text = (v: string | number | boolean) => (typeof v === 'boolean' ? (v ? 'True' : 'False') : typeof v === 'number' ? String(Number(v.toFixed(6))) : v)
+/** numbers to 6 decimals, which formatSetting doesn't round */
+const text = (v: string | number | boolean) => (typeof v === 'number' ? String(Number(v.toFixed(6))) : formatSetting(v))
 const written = (prefix: string, o: Record<string, string | number | boolean>): Written => Object.fromEntries(Object.entries(o).map(([k, v]) => [prefix + k, text(v)]))
 
 const trigger = (s: ReturnType<typeof reader>, otherwise: SurveyTrigger): SurveyTrigger =>

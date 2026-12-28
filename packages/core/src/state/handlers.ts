@@ -7,7 +7,9 @@ import {
   EKF_STATUS_FLAGS, ESTIMATOR_STATUS_FLAGS, FENCE_BREACH, GPS_FIX_TYPE, HL_FAILURE_FLAG, MAV_FRAME, MAV_MODE_FLAG,
   MAV_POWER_STATUS, MAV_SENSOR_ORIENTATION, MAV_STATE, MAV_TYPE, MLRS_RADIO_LINK_STATS_FLAGS, PID_TUNING_AXIS,
 } from '../mavlink/generated/enums.ts'
+import { enumName } from '../mavlink/names.ts'
 import type { MavMessageName, MavMessages } from '../mavlink/payload.ts'
+import { DEG } from '../util/math.ts'
 import type { CurrentState } from './current-state.ts'
 import type { StateFields } from './fields.ts'
 import type { Internals } from './internals.ts'
@@ -17,7 +19,6 @@ import type { StateStrings } from './strings.ts'
 
 type Handler<N extends MavMessageName> = (cs: CurrentState, m: MavMessages[N], x: Internals, frame: MavFrame) => void
 
-const rad2deg = 180 / Math.PI
 const INT32_MAX = 2147483647
 const U16_MAX = 65535
 const I16_MAX = 32767
@@ -281,7 +282,7 @@ const handlers: { readonly [N in MavMessageName]?: Handler<N> } = {
     cs.fenceb_status = m.breach_status
     cs.fenceb_count = m.breach_count
     if (m.breach_status !== 0)
-      cs.messageHigh = `Fence Breach ${Object.entries(FENCE_BREACH).find(([, t]) => t === m.breach_type)?.[0] ?? m.breach_type}`
+      cs.messageHigh = `Fence Breach ${enumName(FENCE_BREACH, m.breach_type) ?? m.breach_type}`
   },
   GENERATOR_STATUS(cs, m) {
     cs.gen_status = Number(m.status)
@@ -357,9 +358,9 @@ const handlers: { readonly [N in MavMessageName]?: Handler<N> } = {
   },
   GIMBAL_DEVICE_ATTITUDE_STATUS(cs, m) {
     const [q1, q2, q3, q4] = m.q as [number, number, number, number]
-    cs.campointa = Math.asin(2 * (q1 * q3 - q4 * q2)) * rad2deg
-    cs.campointb = Math.atan2(2 * (q1 * q2 + q3 * q4), 1 - 2 * (q2 * q2 + q3 * q3)) * rad2deg
-    cs.campointc = Math.atan2(2 * (q1 * q4 + q2 * q3), 1 - 2 * (q3 * q3 + q4 * q4)) * rad2deg
+    cs.campointa = Math.asin(2 * (q1 * q3 - q4 * q2)) / DEG
+    cs.campointb = Math.atan2(2 * (q1 * q2 + q3 * q4), 1 - 2 * (q2 * q2 + q3 * q3)) / DEG
+    cs.campointc = Math.atan2(2 * (q1 * q4 + q2 * q3), 1 - 2 * (q3 * q3 + q4 * q4)) / DEG
     if (cs.campointc < 0) cs.campointc += 360
   },
   VIBRATION(cs, m) {
@@ -515,9 +516,9 @@ const handlers: { readonly [N in MavMessageName]?: Handler<N> } = {
     cs.ter_space = m.spacing
   },
   ATTITUDE(cs, m) {
-    cs.roll = m.roll * rad2deg
-    cs.pitch = m.pitch * rad2deg
-    cs.yaw = m.yaw * rad2deg
+    cs.roll = m.roll / DEG
+    cs.pitch = m.pitch / DEG
+    cs.yaw = m.yaw / DEG
   },
   GLOBAL_POSITION_INT(cs, m, x) {
     cs.alt = m.relative_alt / 1000
@@ -725,9 +726,9 @@ const handlers: { readonly [N in MavMessageName]?: Handler<N> } = {
     cs.mcumaxvolt = m.MCU_voltage_max / 1000
   },
   AHRS2(cs, m) {
-    cs.ahrs2_roll = m.roll * rad2deg
-    cs.ahrs2_pitch = m.pitch * rad2deg
-    cs.ahrs2_yaw = m.yaw * rad2deg
+    cs.ahrs2_roll = m.roll / DEG
+    cs.ahrs2_pitch = m.pitch / DEG
+    cs.ahrs2_yaw = m.yaw / DEG
     cs.ahrs2_alt = m.altitude
     cs.ahrs2_lat = m.lat / 1e7
     cs.ahrs2_lng = m.lng / 1e7

@@ -45,6 +45,8 @@ export function find(file: string, source = readFileSync(file, 'utf8')): Found[]
     const named = ts.isJsxAttribute(p) ? p.name.getText() : ts.isPropertyAssignment(p) || ts.isPropertyDeclaration(p) ? p.name.getText().replace(/['"]/g, '') : undefined
     // a row's name is its label, an icon's or a parameter's is none
     if (named === 'name' && ts.isJsxAttribute(p)) return !/^(Icon|input|Param\w*|Vehicle\w*)$/.test((p.parent.parent as ts.JsxOpeningLikeElement).tagName.getText())
+    // a row's value is its reading
+    if (named === 'value' && ts.isJsxAttribute(p) && (p.parent.parent as ts.JsxOpeningLikeElement).tagName.getText() === 'KeyValue') return true
     if (named !== undefined) return shown.has(named) ? true : hidden.has(named) ? false : undefined
     if (ts.isCallExpression(p) || ts.isNewExpression(p)) return quiet.has((p.expression.getText().split('.').pop() ?? '').replace(/\W/g, '')) ? false : undefined
     return ts.isImportDeclaration(p) || ts.isExportDeclaration(p) || ts.isLiteralTypeNode(p) || ts.isElementAccessExpression(p) || ts.isCaseClause(p) || ts.isTemplateSpan(p) ? false : undefined

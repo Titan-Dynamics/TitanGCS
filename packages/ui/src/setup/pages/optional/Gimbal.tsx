@@ -1,9 +1,9 @@
 /** TP ConfigMount.cs and its Layout. Opening it writes nothing: TP once gave an output the camera trigger by itself (P-FIX-03). */
 import { useState } from 'react'
-import { Card, Select, type Option } from '../../../components/index.ts'
+import { Card, KeyValue, type Option, Select } from '../../../components/index.ts'
 import { ParamNumber } from '../../../params/index.ts'
 import { useParams } from '../../../stores/index.ts'
-import { isPlaneFirmware, isRover, LinkTo, ParamRow, Setting, SetupPage, useFirmware } from '../mandatory/parts.tsx'
+import { isPlaneFirmware, isRover, LinkTo, ParamRow, SetupPage, useFirmware } from '../mandatory/parts.tsx'
 import { Choose, hiddenText, Missing, NeedsReboot, Reversed, SlotPick, useHidden, worded } from './parts.tsx'
 import { channelsOf, nameOf, numberOf, ofOutput, outputsOf, relaysOf, which, whole } from './slots.ts'
 
@@ -45,12 +45,12 @@ export default function Gimbal() {
   const old = (name: string, scale: number) => ({ scale: params.has(name) ? 1 : scale })
   const folder = isPlaneFirmware(firmware) ? 'plane' : isRover(firmware) ? 'rover' : 'copter'
   const angles = (title: string, set: string) => (
-    <Setting name={title}>
+    <KeyValue name={title}>
       {([['Tilt', 'Y'], ['Roll', 'X'], ['Pan', 'Z']] as const).map(([axis, letter]) => {
         const name = nameOf(params, `MNT${n}_${set}_${letter}`, `MNT_${set}_${letter}`)
         return name && <ParamNumber key={axis} name={name} label={`${title}, ${axis} (${name})`} unit="°" min={-180} max={180} step={5} decimals={1} width={78} />
       })}
-    </Setting>
+    </KeyValue>
   )
   return (
     <SetupPage title={PAGE} actions={<>
@@ -76,10 +76,10 @@ export default function Gimbal() {
                 {turns && ([[a.least, 'MIN'], [a.most, 'MAX']] as const).map(([to, which]) => {
                   const name = nameOf(params, `MNT${n}_${a.set}_${which}`, `MNT_ANG${which}_${a.older}`), pulse = byServo ? ofOutput(params, outputs, a.outputs[i]!, which) : undefined
                   return (name || pulse) && (
-                    <Setting key={which} name={to}>
+                    <KeyValue key={which} name={to}>
                       {name && <ParamNumber name={name} label={`${to} (${name})`} unit="°" min={-a.end} max={a.end} step={5} decimals={0} width={84} {...old(`MNT${n}_${a.set}_${which}`, 100)} />}
                       <Pulse name={pulse} label={to} />
-                    </Setting>
+                    </KeyValue>
                   )
                 })}
                 {byServo && <Reversed title="Reverse the servo" name={ofOutput(params, outputs, a.outputs[i]!, 'REVERSED', 'REV')} />}
@@ -95,10 +95,10 @@ export default function Gimbal() {
               <Choose title="Fired by" of={['CAM1_TYPE', 'CAM_TRIGG_TYPE']} />
               {hiddenCamera && <p className="about">{hiddenText(hiddenCamera)}</p>}
               {shutter === 1 && <SlotPick title="Servo output" label="Shutter: servo output" page={PAGE} slots={outputs} what={CAMERA_OUTPUT} />}
-              {shutterServo && <Setting name="Servo limits"><Pulse name={ofOutput(params, outputs, CAMERA_OUTPUT, 'MIN')} label="Servo limits, least" /><Pulse name={ofOutput(params, outputs, CAMERA_OUTPUT, 'MAX')} label="Servo limits, most" /></Setting>}
+              {shutterServo && <KeyValue name="Servo limits"><Pulse name={ofOutput(params, outputs, CAMERA_OUTPUT, 'MIN')} label="Servo limits, least" /><Pulse name={ofOutput(params, outputs, CAMERA_OUTPUT, 'MAX')} label="Servo limits, most" /></KeyValue>}
               {shutter === 2 && <SlotPick title="Relay" label="Shutter: relay" page={PAGE} slots={relays} what={CAMERA_RELAY} />}
-              {shutterServo && <Setting name="Pushed"><Pulse name={nameOf(params, 'CAM1_SERVO_ON', 'CAM_SERVO_ON')} label="Pushed" /></Setting>}
-              {shutterServo && <Setting name="Not pushed"><Pulse name={nameOf(params, 'CAM1_SERVO_OFF', 'CAM_SERVO_OFF')} label="Not pushed" /></Setting>}
+              {shutterServo && <KeyValue name="Pushed"><Pulse name={nameOf(params, 'CAM1_SERVO_ON', 'CAM_SERVO_ON')} label="Pushed" /></KeyValue>}
+              {shutterServo && <KeyValue name="Not pushed"><Pulse name={nameOf(params, 'CAM1_SERVO_OFF', 'CAM_SERVO_OFF')} label="Not pushed" /></KeyValue>}
               {shutter === 2 && <Choose title="Pushed" of={['CAM1_RELAY_ON', 'CAM_RELAY_ON']} words={worded('Relay off', 'Relay on')} width={130} />}
               {(shutterServo || shutter === 2) && <ParamRow title="Held for" of={['CAM1_DURATION', 'CAM_DURATION']} unit="s" min={0} max={5} step={0.1} decimals={2} {...old('CAM1_DURATION', 10)} />}
               {shutter !== 0 && <SlotPick title="Radio channel" label="Shutter: radio channel" what={CAMERA_OPTION} {...channel} />}

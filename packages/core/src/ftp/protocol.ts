@@ -92,14 +92,3 @@ export class FtpError extends Error {
 /** The error a NAK carries: data[0] is the code, data[1] the errno. */
 export const nakError = (what: string, r: FtpPacket): FtpError =>
   new FtpError(what, r.data[0]!, r.data[0] === FtpErr.FailErrno ? r.data[1] : undefined)
-
-const CRC32_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
-  let c = n
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
-  return c
-})
-/** The CRC the vehicle calculates: starts at `crc` (0) and is not inverted. TP MAVFtp.cs crc_crc32. */
-export function ftpCrc32(crc: number, data: Uint8Array): number {
-  for (let i = 0; i < data.length; i++) crc = CRC32_TABLE[(crc ^ data[i]!) & 0xff]! ^ (crc >>> 8)
-  return crc >>> 0
-}

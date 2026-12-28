@@ -7,6 +7,7 @@ import { findFlightController, type AutoEntry } from '@tgcs/core/link/auto-list.
 import { FrameParser } from '@tgcs/core/mavlink/frame.ts'
 import { MAV_CMD } from '@tgcs/core/mavlink/generated/enums.ts'
 import { messageByName } from '@tgcs/core/mavlink/payload.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 import { hears } from './listen.ts'
 import { createTransport } from './index.ts'
 import { radios } from './radio.ts'
@@ -138,9 +139,8 @@ class UsbWatch {
   async #arrived({ path, description }: SerialPortInfo): Promise<void> {
     this.#waiting = true
     this.#ctx.emit('usbWaiting', { path, description })
-    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
-    await wait(this.#settle)
-    if (Date.now() - this.rebooted < REBOOT_WINDOW) await wait(this.#after)
+    await sleep(this.#settle)
+    if (Date.now() - this.rebooted < REBOOT_WINDOW) await sleep(this.#after)
     const board = this.#idle() ? findFlightController(await this.#ctx.platform.listSerialPorts().catch((): SerialPortInfo[] => [])) : undefined
     this.#waiting = false
     if (board && this.#idle()) this.#found(board)
@@ -196,7 +196,7 @@ class AutoList {
       void ask.then((yes) => yes && !signal.aborted && !this.#busy() && this.#found(spec, `${e.Protocol === 'Udp' ? 'UDPCl' : 'TCP'} ${e.ConfigString}:${e.Port}`, e))
     } else if (e.Protocol === 'Tcp') this.#found({ kind: 'tcplisten', port: e.Port }, `TCP listening on ${e.Port}`, e)
     else void (async () => {
-      while (!this.#serial() && !signal.aborted) await new Promise((r) => setTimeout(r, 500))
+      while (!this.#serial() && !signal.aborted) await sleep(500)
       if (signal.aborted) return
       await Promise.all((await this.#ctx.platform.listSerialPorts()).map(async ({ path }) => {
         const spec: TransportSpec = { kind: 'serial', path, baud: e.Port }

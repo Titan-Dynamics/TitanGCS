@@ -5,7 +5,9 @@
 import { qualityOf } from '../link/recent-loss.ts'
 import type { MavFrame } from '../mavlink/frame.ts'
 import { MAV_DATA_STREAM, MAV_POWER_STATUS, MAV_SEVERITY } from '../mavlink/generated/enums.ts'
+import { ARDUPILOT_METERS_PER_DEGREE, flatDistance, headingOf } from '../mission/geodesy.ts'
 import { Emitter } from '../util/event.ts'
+import { DEG } from '../util/math.ts'
 import { SI_UNITS, type DisplayUnits } from '../util/units.ts'
 import type { Firmware, VehicleContext } from './context.ts'
 import { geoFenceDistance } from './fence-distance.ts'
@@ -60,8 +62,6 @@ export interface StreamRequest {
   rate: number
 }
 
-const deg2rad = Math.PI / 180
-const METERS_PER_DEGREE = 111319.5
 const MAX_MESSAGES = 1000
 /** the flight is sampled this often for its extremes, and its link is down after this without a packet */
 const FLIGHT_SAMPLE_INTERVAL = 200
@@ -78,13 +78,6 @@ const positive = (degrees: number): number => (degrees < 0 ? degrees + 360 : deg
 const strength = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z)
 /** DateTime.Second */
 const secondOf = (ms: number): number => ((Math.floor(ms / 1000) % 60) + 60) % 60
-
-/** Meters on a flat earth, as TP's DistToHome and DistFromMovingBase. */
-const flatDistance = (from: LatLngAlt, lat: number, lng: number): number => {
-  const north = Math.abs(from.lat - lat) * METERS_PER_DEGREE
-  const east = Math.abs(from.lng - lng) * METERS_PER_DEGREE * Math.cos(Math.abs(from.lat) * deg2rad)
-  return Math.sqrt(north * north + east * east)
-}
 
 /**
  * The height above home, in meters. `alt` is what is shown, which Alt AMSL turns into the height above sea level: what is
@@ -418,10 +411,10 @@ export class CurrentState extends StateFields {
     return this.groundspeed <= 1 ? 0 : (this.roll * 9.80665) / this.groundspeed
   }
   get turng(): number {
-    return 1 / Math.cos(deg2rad * this.roll)
+    return 1 / Math.cos(DEG * this.roll)
   }
   get radius(): number {
-    return this.groundspeed <= 1 ? 0 : (this.groundspeed * this.groundspeed) / (9.80665 * Math.tan(this.roll * deg2rad))
+    return this.groundspeed <= 1 ? 0 : (this.groundspeed * this.groundspeed) / (9.80665 * Math.tan(this.roll * DEG))
   }
 
   // ---- messages
@@ -580,21 +573,21 @@ export class CurrentState extends StateFields {
   get DistToHome(): number {
     const home = this.TrackerLocation
     if ((this.lat === 0 && this.lng === 0) || home.lat === 0) return 0
-    return flatDistance(home, this.lat, this.lng)
+    return flatDistance(home, this, ARDUPILOT_METERS_PER_DEGREE)
   }
   get DistFromMovingBase(): number {
     if (this.lat === 0 && this.lng === 0) return 0
-    return flatDistance(this.Base, this.lat, this.lng)
+    return flatDistance(this.Base, this, ARDUPILOT_METERS_PER_DEGREE)
   }
   get ELToMAV(): number {
     const dist = this.DistToHome
-    return dist === 0 ? 0 : Math.atan((this.altasl - this.TrackerLocation.alt) / dist) / deg2rad
+    return dist === 0 ? 0 : Math.atan((this.altasl - this.TrackerLocation.alt) / dist) / DEG
   }
   get AZToMAV(): number {
     if (this.DistToHome === 0) return 0
     const home = this.TrackerLocation
-    const north = (home.lat - this.lat) / Math.cos(Math.abs(home.lat) * deg2rad)
-    return positive(90 + Math.atan2(north, this.lng - home.lng) / deg2rad)
+    const north = (home.lat - this.lat) / Math.cos(Math.abs(home.lat) * DEG)
+    return positive(90 + Math.atan2(north, this.lng - home.lng) / DEG)
   }
 
   // ---- radio
@@ -777,12 +770,12 @@ export class CurrentState extends StateFields {
     const x = this.#x
     const Kw = 0.01
     if (this.airspeed < 1 || this.groundspeed < 1) return
-    const level = this.airspeed * Math.cos(this.pitch * deg2rad)
-    const heading = this.yaw * deg2rad
-    const course = this.groundcourse * deg2rad
+    const level = this.airspeed * Math.cos(this.pitch * DEG)
+    const heading = this.yaw * DEG
+    const course = this.groundcourse * DEG
     x.windNorth += Kw * (level * Math.cos(heading) - this.groundspeed * Math.cos(course) - x.windNorth)
     x.windEast += Kw * (level * Math.sin(heading) - this.groundspeed * Math.sin(course) - x.windEast)
-    this.wind_dir = (Math.atan2(x.windEast, x.windNorth) / deg2rad + 360) % 360
+    this.wind_dir = headingOf(x.windNorth, x.windEast)
     this.wind_vel = Math.sqrt(x.windEast ** 2 + x.windNorth ** 2)
   }
 

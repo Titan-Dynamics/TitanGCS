@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { eulerOf, RAD } from '../../src/camera/rotation.ts'
+import { eulerOf } from '../../src/camera/rotation.ts'
+import { DEG } from '../../src/util/math.ts'
 import { MAV_CMD } from '../../src/mavlink/index.ts'
 import { bearingOf, distanceOf, gpsOffset, newpos, type LatLngAlt } from '../../src/mission/geodesy.ts'
 import type { MissionItem } from '../../src/mission/item.ts'
@@ -133,9 +134,9 @@ describe('formation', () => {
     expect(pid.next(1, true)).toBeCloseTo(2)
   })
   it('turns roll, pitch and yaw into the quaternion of a 312 rotation', () => {
-    const { roll, yaw } = eulerOf(fromEuler312(20 * RAD, 0, 30 * RAD))
-    expect([roll / RAD, yaw / RAD]).toEqual([expect.closeTo(20), expect.closeTo(30)])
-    expect(eulerOf(fromEuler312(0, 10 * RAD, 0)).pitch / RAD).toBeCloseTo(10)
+    const { roll, yaw } = eulerOf(fromEuler312(20 * DEG, 0, 30 * DEG))
+    expect([roll / DEG, yaw / DEG]).toEqual([expect.closeTo(20), expect.closeTo(30)])
+    expect(eulerOf(fromEuler312(0, 10 * DEG, 0)).pitch / DEG).toBeCloseTo(10)
   })
   describe('a plane', () => {
     const leader = state({ alt: 100, groundspeed: 20, radius: 1e6 })

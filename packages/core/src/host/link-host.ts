@@ -2,10 +2,10 @@
 import { baseMethods, linkMethods, type CommandResult, type FastState, type LinkEvents, type PlaybackInfo, type Progress, type SerialPortInfo, type TransportSpec } from '../api/link.ts'
 import {
   arm, CancelledError, clearMission, defaultLinkConfig, doCommand, doCommandInt, getHome, guidedTo, Link, LinkError, loadParams, readMission, readParam,
-  ftpPort, recordTlog, setAlt, setMode, setWPCurrent, TlogFile, triggerCamera, TlogPlayer, writeMission, writeParam, type Transport, Vehicle,
+  ftpPort, recordTlog, resultName, setAlt, setMode, setWPCurrent, TlogFile, triggerCamera, TlogPlayer, writeMission, writeParam, type Transport, Vehicle,
 } from '../link/index.ts'
 import { MavFtp } from '../ftp/index.ts'
-import { MAV_CMD, MAV_MISSION_RESULT } from '../mavlink/generated/enums.ts'
+import { MAV_CMD } from '../mavlink/generated/enums.ts'
 import { sentKey } from '../api/link-tools.ts'
 import { FrameParser, GCS_COMPONENT, type MavFrame } from '../mavlink/frame.ts'
 import { messageById } from '../mavlink/payload.ts'
@@ -14,6 +14,7 @@ import type { Param } from '../params/param.ts'
 import { serve, type AnyMethods, type Handlers, type Port, type Server } from '../rpc/index.ts'
 import { snapshot } from '../state/current-state.ts'
 import { getVehicleModes } from '../state/modes.ts'
+import { within } from '../util/time.ts'
 import type { Feature, FeatureFactory, HostContext } from './feature.ts'
 import type { LogFiles } from './logs.ts'
 import { features as builtIn } from './features.ts'
@@ -191,10 +192,7 @@ export class LinkHost {
     e.player?.stop()
     if (e.link.isOpen && !e.link.playback) {
       // not waited for for long: the vehicle may be out of reach
-      let timer: TimerHandle | undefined
-      const enough = new Promise<void>((done) => (timer = setTimeout(done, LEAVE_MS)))
-      await Promise.race([Promise.allSettled(this.#features.map((f) => f.leave?.(e.link))), enough])
-      clearTimeout(timer)
+      await within(Promise.allSettled(this.#features.map((f) => f.leave?.(e.link))), LEAVE_MS)
     }
     await e.link.close()
     this.#offs.get(id)?.()
@@ -415,9 +413,7 @@ export class LinkHost {
       const [link, v] = this.#at(vehicle)
       const r = await clearMission(link, v, type as MissionType)
       this.#emit('mission', { key: v.key, type })
-      return {
-        outcome: r === 0 ? 'accepted' : 'rejected', result: r, text: Object.entries(MAV_MISSION_RESULT).find(([, x]) => x === r)?.[0] ?? `${r}`,
-      }
+      return { outcome: r === 0 ? 'accepted' : 'rejected', result: r, text: resultName(r) }
     },
 
     'inspector.rates': ({ vehicle }) => {

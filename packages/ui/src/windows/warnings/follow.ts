@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import type { WarningColor } from '@tgcs/core/warnings/warnings.ts'
 import { link } from '../../stores/clients.ts'
+import { followHost } from '../../stores/follow.ts'
 import { onSettings, readSetting } from '../../stores/settings.ts'
 
 const useColors = create<{ key: string | undefined; colors: Record<string, WarningColor> }>(() => ({ key: undefined, colors: {} }))
@@ -9,9 +10,12 @@ let listening = false
 function listen(): void {
   if (listening) return
   listening = true
-  const set = (c: { key?: string | undefined; colors: Record<string, WarningColor> }) => useColors.setState({ key: c.key, colors: c.colors })
-  link.on('warningColors', set)
-  link.onAttach(() => void link.call('warnings.colors', {}).then(set, () => undefined))
+  followHost<{ key?: string | undefined; colors: Record<string, WarningColor> }>({
+    ask: () => link.call('warnings.colors', {}),
+    listen: (take) => link.on('warningColors', take),
+    take: (c) => useColors.setState({ key: c.key, colors: c.colors }),
+    channel: link,
+  })
 }
 /** The background a warning gives a reading now, as CSS; undefined for none. TP FlightData.cs QuickPanelColoring. */
 export function useWarningColor(field: string | undefined): string | undefined {

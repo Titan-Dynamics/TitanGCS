@@ -4,6 +4,8 @@
  * an expression from a file can do nothing but sums. A value is worked out at each message of a type it names, from the last
  * of the others.
  */
+import { distance } from '../mission/geodesy.ts'
+import { DEG } from '../util/math.ts'
 import type { DataLog, LogRecord } from './format.ts'
 import { DECLINATION, INCLINATION, INTENSITY } from './generated/mag-tables.ts'
 import { paramValues } from './query.ts'
@@ -44,8 +46,8 @@ const f = (r: LogRecord, name: string): number => {
   return x
 }
 const vec = (x: number, y: number, z: number): Vec => ({ x, y, z })
-const rad = (x: number) => (x * Math.PI) / 180
-const deg = (x: number) => (x * 180) / Math.PI
+const rad = (x: number) => x * DEG
+const deg = (x: number) => x / DEG
 
 /** rotmat.py Matrix3.from_euler, in radians */
 function fromEuler(roll: number, pitch: number, yaw: number): Matrix {
@@ -101,14 +103,9 @@ function place(r: LogRecord): [lat: number, lng: number, alt: number] {
   const k = r.has('cog') || Math.abs(f(r, 'lat')) > 180 || Math.abs(f(r, 'lon')) > 180 ? 1e-7 : 1
   return [f(r, 'lat') * k, f(r, 'lon') * k, f(r, 'alt') * 0.001]
 }
-function ground(aLat: number, aLng: number, bLat: number, bLng: number): number {
-  const [la, lb, oa, ob] = [rad(aLat), rad(bLat), rad(aLng), rad(bLng)]
-  const a = Math.sin(0.5 * (lb - la)) ** 2 + Math.sin(0.5 * (ob - oa)) ** 2 * Math.cos(la) * Math.cos(lb)
-  return 6371 * 1000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-}
 function distanceTwo(a: LogRecord, b: LogRecord, horizontal = true): number {
   const [p, q] = [place(a), place(b)]
-  const d = ground(p[0], p[1], q[0], q[1])
+  const d = distance({ lat: p[0], lng: p[1] }, { lat: q[0], lng: q[1] })
   return horizontal ? d : Math.hypot(d, q[2] - p[2])
 }
 function delta(s: State, value: number, key: string, us?: number): number {
@@ -196,7 +193,7 @@ const FUNCTIONS: Readonly<Record<string, Fn>> = {
   distance_two: (_s, [a, b, horizontal], named) => distanceTwo(rec(a!), rec(b!), (horizontal ?? named['horizontal']) !== false),
   distance_from: (_s, [r, lat, lng]) => {
     const [a, b] = place(rec(r!))
-    return ground(a, b, num(lat!), num(lng!))
+    return distance({ lat: a, lng: b }, { lat: num(lat!), lng: num(lng!) })
   },
   distance_home: (s, [v]) => {
     const r = rec(v!)

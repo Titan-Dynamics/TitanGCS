@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { Camera, defaultFov } from '../../src/camera/camera.ts'
 import { GimbalManager, ROI_FRAME } from '../../src/camera/gimbal.ts'
-import { eulerOf, fromEuler, RAD, rotate } from '../../src/camera/rotation.ts'
+import { eulerOf, fromEuler, rotate } from '../../src/camera/rotation.ts'
+import { DEG } from '../../src/util/math.ts'
 import { CAMERA_CAP_FLAGS as CAP, GIMBAL_DEVICE_FLAGS as DEV, GIMBAL_MANAGER_CAP_FLAGS as G } from '../../src/mavlink/generated/enums.ts'
 import { encodeV2, FrameParser } from '../../src/mavlink/index.ts'
 import type { MavMessageName, MavMessages } from '../../src/mavlink/generated/messages.ts'
@@ -44,8 +45,8 @@ describe('camera', () => {
   it('turns toward a point beside the middle, on either axis', () => {
     const c = new Camera()
     const right = eulerOf(c.pointRotation(1, 0, defaultFov)), up = eulerOf(c.pointRotation(0, -1, defaultFov))
-    expect([right.yaw / RAD, right.pitch / RAD].map((v) => Math.round(v) + 0)).toEqual([20, 0])
-    expect([up.yaw / RAD, up.pitch / RAD].map((v) => Math.round(v) + 0)).toEqual([0, 15])
+    expect([right.yaw / DEG, right.pitch / DEG].map((v) => Math.round(v) + 0)).toEqual([20, 0])
+    expect([up.yaw / DEG, up.pitch / DEG].map((v) => Math.round(v) + 0)).toEqual([0, 15])
     expect(rotate(fromEuler(0, 0, Math.PI / 2), [1, 0, 0])[1]).toBeCloseTo(1)
   })
 })
@@ -65,7 +66,7 @@ describe('gimbal manager', () => {
     expect(gimbal(G.HAS_PITCH_AXIS).rates(0, 5, false)).toEqual({ missing: "The gimbal can't pan" })
   })
   it('knows its attitude over the earth whichever frame it tells it in', () => {
-    const g = gimbal(), tell = (flags: number): void => { g.handle(frame('GIMBAL_MANAGER_STATUS', { gimbal_device_id: 2, flags })); g.handle(frame('GIMBAL_DEVICE_ATTITUDE_STATUS', { gimbal_device_id: 2, q: [...fromEuler(0, 0, 30 * RAD)] })) }
+    const g = gimbal(), tell = (flags: number): void => { g.handle(frame('GIMBAL_MANAGER_STATUS', { gimbal_device_id: 2, flags })); g.handle(frame('GIMBAL_DEVICE_ATTITUDE_STATUS', { gimbal_device_id: 2, q: [...fromEuler(0, 0, 30 * DEG)] })) }
     tell(DEV.YAW_IN_VEHICLE_FRAME)
     expect(g.info(90).yaw).toBeCloseTo(120, 3)
     tell(DEV.YAW_IN_EARTH_FRAME)

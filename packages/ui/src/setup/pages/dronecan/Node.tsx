@@ -4,11 +4,10 @@ import type { CanFile } from '@tgcs/core/dronecan/files.ts'
 import type { CanParam } from '@tgcs/core/dronecan/params.ts'
 import { readParamFile } from '@tgcs/core/params/files.ts'
 import { useState } from 'react'
-import { Button, Checkbox, confirm, Field, NumberField, prompt, Segmented, Select, showError, showMessage, VirtualTable } from '../../../components/index.ts'
+import { Button, Checkbox, confirm, Field, NumberField, prompt, Segmented, Select, showError, showMessage, toClipboard, VirtualTable, working } from '../../../components/index.ts'
 import { useMeta } from '../../../params/index.ts'
 import { desktop, link, services } from '../../../stores/index.ts'
 import { firmwareOf, nodeText, SILENT, useCan } from './can.ts'
-import { working } from '../working.ts'
 
 const base = (path: string) => path.split(/[\\/]/).at(-1)!
 type Values = ReadonlyMap<string, number | string>
@@ -161,7 +160,7 @@ function Details({ n }: { n: CanNodeState }) {
     <div className="col g10">
       <div className="can-facts">
         {facts.map(([name, v]) => [<span key={name} className="t2">{name}</span>, <b key={`${name}v`}>{v}</b>])}
-        {i && <><span className="t2">Unique ID</span><span className="s12" style={{ overflowWrap: 'anywhere' }}>{i.uniqueId.toUpperCase()}</span><Button size="small" onClick={() => void desktop.call('clipboard.write', { text: i.uniqueId.toUpperCase() })}>Copy</Button></>}
+        {i && <><span className="t2">Unique ID</span><span className="s12" style={{ overflowWrap: 'anywhere' }}>{i.uniqueId.toUpperCase()}</span><Button size="small" onClick={() => toClipboard(i.uniqueId.toUpperCase())}>Copy</Button></>}
       </div>
       {ports.length === 0 && !n.transfers && <p className="t2 s12">This node doesn't send any statistics. One that runs ArduPilot does once bit 2 of its DEBUG parameter is set.</p>}
       {ports.length > 0 && <table className="can-counts"><thead><tr><th>On the bus</th>{ports.map(([p]) => <th key={p}>{`CAN ${Number(p) + 1}`}</th>)}</tr></thead>

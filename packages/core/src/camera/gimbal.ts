@@ -3,7 +3,8 @@ import { GIMBAL_DEVICE_FLAGS as DEV, GIMBAL_MANAGER_CAP_FLAGS as CAP, GIMBAL_MAN
 import type { MavFrame } from '../mavlink/frame.ts'
 import type { MavMessages } from '../mavlink/generated/messages.ts'
 import type { Command } from './camera.ts'
-import { eulerOf, fromEuler, multiply, RAD, wrap180, type Quat } from './rotation.ts'
+import { DEG, wrap180 } from '../util/math.ts'
+import { eulerOf, fromEuler, multiply, type Quat } from './rotation.ts'
 
 /** a gimbal's command, or what the gimbal has told it can't do */
 export type GimbalCommand = Command | { missing: string }
@@ -37,7 +38,7 @@ export class GimbalManager {
   /** Its attitude over the earth. `vehicleYaw` in degrees. */
   attitudeOf(vehicleYaw: number, id = 0): Quat | undefined {
     const q = this.attitude.get(id)?.q as unknown as Quat | undefined
-    return q && (this.yawInVehicleFrame(id) ? multiply(fromEuler(0, 0, vehicleYaw * RAD), q) : q)
+    return q && (this.yawInVehicleFrame(id) ? multiply(fromEuler(0, 0, vehicleYaw * DEG), q) : q)
   }
   info(vehicleYaw: number): GimbalInfo {
     const q = this.attitudeOf(vehicleYaw)
@@ -45,7 +46,7 @@ export class GimbalManager {
     return {
       found: this.information.size > 0, canRetract: this.can(CAP.HAS_RETRACT), canNeutral: this.can(CAP.HAS_NEUTRAL), canPoint: this.can(CAP.CAN_POINT_LOCATION_LOCAL),
       canPointLocation: this.can(CAP.CAN_POINT_LOCATION_GLOBAL), canLock: this.can(CAP.HAS_YAW_LOCK), canFollow: this.can(CAP.HAS_YAW_FOLLOW),
-      pitch: e ? e.pitch / RAD : null, yaw: e ? ((e.yaw / RAD) + 360) % 360 : null,
+      pitch: e ? e.pitch / DEG : null, yaw: e ? ((e.yaw / DEG) + 360) % 360 : null,
     }
   }
 
@@ -79,7 +80,7 @@ export class GimbalManager {
   /** points it along an attitude over the earth */
   attitudeTo(q: Quat, lock: boolean, vehicleYaw: number, id = 0): GimbalCommand {
     const { pitch, yaw } = eulerOf(q)
-    return this.angles(pitch / RAD, yaw / RAD - (lock ? 0 : vehicleYaw), lock, id)
+    return this.angles(pitch / DEG, yaw / DEG - (lock ? 0 : vehicleYaw), lock, id)
   }
   /** MAV_CMD_DO_SET_ROI_LOCATION, as a COMMAND_INT */
   roi(to: RoiTarget, id = 0): { missing: string } | { command: number; frame: number; params: number[]; x: number; y: number; z: number } {

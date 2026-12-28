@@ -3,7 +3,9 @@
  * what it measures and the unit it comes in. TP Utilities/DashboardValues.cs.
  */
 import { fieldInfo, stringCompareTo } from '../state/field-info.ts'
-import { clockText, CLOCK, findUnit, fromBase, multiplierOf, NONE, numberText, unitsOf, type DashboardUnit, type PlannerUnits, type Quantity } from './units.ts'
+import { GPS_FIX_NAMES } from '../state/gps-fix.ts'
+import { clockText } from '../util/time.ts'
+import { CLOCK, findUnit, fromBase, multiplierOf, NONE, numberText, unitsOf, type DashboardUnit, type PlannerUnits, type Quantity } from './units.ts'
 
 export interface DashboardValue {
   /** the field it is, or "customfield:" and the name the vehicle gives one of its own */
@@ -43,7 +45,6 @@ const groups: readonly (readonly [string, string])[] = [
 ]
 const order = [...new Set(groups.map(([, name]) => name))]
 const groupRank = (g: string) => (order.includes(g) ? order.indexOf(g) : g === VEHICLES ? order.length : g === OTHER ? order.length + 2 : order.length + 1)
-const gpsFix = ['No GPS', 'No Fix', '2D Fix', '3D Fix', 'DGPS', 'RTK Float', 'RTK Fixed', 'Static', 'PPP']
 
 type Known = Omit<DashboardValue, 'group' | 'ownText'>
 const base = { quantity: 'none', symbol: '', scale: 1, unit: '' } as const
@@ -81,8 +82,8 @@ const known: readonly Known[] = [
   fixed('satcount', 'Satellites', '', 0),
   fixed('satcount2', 'GPS2 Satellites', '', 0),
   fixed('satcountB', 'Satellites Blended', '', 0),
-  named('gpsstatus', 'GPS Fix', gpsFix),
-  named('gpsstatus2', 'GPS2 Fix', gpsFix),
+  named('gpsstatus', 'GPS Fix', GPS_FIX_NAMES),
+  named('gpsstatus2', 'GPS2 Fix', GPS_FIX_NAMES),
   measured('gpsh_acc', 'GPS Horizontal Accuracy', 'distance', { decimals: 2 }),
   measured('gpsh_acc2', 'GPS2 Horizontal Accuracy', 'distance', { decimals: 2 }),
   measured('gpsv_acc', 'GPS Vertical Accuracy', 'distance', { decimals: 2 }),

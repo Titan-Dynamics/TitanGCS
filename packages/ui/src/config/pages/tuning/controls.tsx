@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { Choice } from '@tgcs/core/params/choices.ts'
 import { isBitSet, toggleBit } from '@tgcs/core/params/choices.ts'
+import { roundFloat } from '@tgcs/core/params/param.ts'
 import { kindOf, limitsOf, unitOf, type ShownRow } from '@tgcs/core/tuning/changes.ts'
 import { Button, Checkbox, confirm, cx, Icon, NumberField, Popover, Select } from '../../../components/index.ts'
 import { useShortcut } from '../../../shell/shortcuts.ts'
@@ -24,7 +25,6 @@ export function BitsField({ value, type, bits, label, changed, width, onChange }
   )
 }
 
-const trim = (x: number) => Number(x.toPrecision(7))
 /** A row's input: a number, a list, bits or a tick, by what its documentation says. */
 export function RowInput({ shown, waiting: w, locked, label, onFocus, big }: { shown: ShownRow; waiting: Waiting; locked?: boolean; label: string; onFocus?: () => void; big?: boolean }) {
   const { param: { name, type }, scale } = shown
@@ -39,11 +39,11 @@ export function RowInput({ shown, waiting: w, locked, label, onFocus, big }: { s
   }
   const { min, max, step } = limitsOf(shown, meta), unit = unitOf(shown, meta)
   return (
-    <NumberField value={trim(value / scale)} onCard changed={changed} width="100%" unit={unit || undefined} min={min} max={max} step={step} outOfRange="mark" aria-label={label} onFocus={onFocus}
+    <NumberField value={roundFloat(value / scale)} onCard changed={changed} width="100%" unit={unit || undefined} min={min} max={max} step={step} outOfRange="mark" aria-label={label} onFocus={onFocus}
       className={big ? 'bigf' : undefined} steppers={big ?? false} onChange={(v) => void (async () => {
         const out = (min !== undefined && v < min) || (max !== undefined && v > max)
         if (out && !(await confirm({ title: 'Out of range', text: `${name} Value out of range\nDo you want to accept the new value?`, action: 'Yes', cancel: 'No' }))) return
-        set(trim(v * scale))
+        set(roundFloat(v * scale))
       })()} />
   )
 }

@@ -1,6 +1,7 @@
 /** The US temporary flight restrictions, from the FAA. TP ExtLibs/Utilities/nfz/ustfr.cs. */
 import { XMLParser } from 'fast-xml-parser'
 import type { LatLng } from '../mission/geodesy.ts'
+import { shortDateText } from '../util/time.ts'
 
 /** The map server behind tfr.faa.gov's own map: every notice's outlines in one answer. */
 export const AREAS_URL = 'https://tfr.faa.gov/geoserver/TFR/ows?service=WFS&version=1.1.0&request=GetFeature&typeName=TFR:V_TFR_LOC&maxFeatures=1000&outputFormat=application/json&srsname=EPSG:4326'
@@ -48,7 +49,7 @@ export const covers = (lat: number, lng: number): boolean => ([
 
 export function tfrStatus(updated: number | undefined, failed: boolean): string {
   if (updated === undefined) return failed ? 'The FAA can’t be reached, so no TFRs are shown.' : 'TFRs load from the FAA while the map is over the US.'
-  const time = new Date(updated).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
+  const time = shortDateText(updated)
   return failed ? `The FAA can’t be reached: the TFRs shown are from ${time}.` : `TFRs from the FAA at ${time}, refreshed every 15 minutes.`
 }
 

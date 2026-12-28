@@ -1,6 +1,7 @@
 /** Tells of each flight that ended, with what there is to say of it. TP Utilities/FlightTracking.cs. */
 import type { FlightEnded } from '../api/fly-extras.ts'
 import type { Link, Vehicle } from '../link/index.ts'
+import { flatDistance } from '../mission/geodesy.ts'
 import { alert, classify, firmwareName, firmwareVersion } from '../state/flight-info.ts'
 import type { FlightProperties, FlightRecord } from '../state/flight-record.ts'
 import type { FeatureFactory } from './feature.ts'
@@ -9,7 +10,6 @@ const MIN_TIME = 60, MIN_DISTANCE = 100
 /** a vehicle heard on two links ends its flight on each: within this, it is the same flight */
 const SAME_FLIGHT = 10_000
 const MAX_PATH = 1000
-const METERS = 111_320
 
 /** TP WorthShowing */
 export const worthShowing = (p: FlightProperties): boolean => Number(p['armed_time_s'] ?? 0) >= MIN_TIME && Number(p['distance_m'] ?? 0) >= MIN_DISTANCE
@@ -21,7 +21,7 @@ export class Path {
   add(lat: number, lng: number): void {
     if (lat === 0 && lng === 0) return
     const last = this.points.at(-1)
-    if (last && Math.hypot(lat - last.lat, (lng - last.lng) * Math.cos((lat * Math.PI) / 180)) * METERS < this.#apart) return
+    if (last && flatDistance({ lat, lng }, last) < this.#apart) return
     this.points.push({ lat, lng })
     if (this.points.length < MAX_PATH) return
     this.#apart *= 2

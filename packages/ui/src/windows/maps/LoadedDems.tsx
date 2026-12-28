@@ -1,10 +1,9 @@
 import './maps.css'
 import { useCallback, useEffect, useState } from 'react'
 import type { ElevationModel, MapArea } from '@tgcs/core/api/services.ts'
-import { Button, EmptyState, Row, showError } from '../../components/index.ts'
+import { Button, EmptyState, Row, showError, withProgress } from '../../components/index.ts'
 import { reloadMap, showAreaOnMap } from '../../map/area.ts'
 import { desktop, services } from '../../stores/index.ts'
-import { withProgress } from './progress.tsx'
 import { plural } from './text.ts'
 
 const places = (a: MapArea) => `${a.south.toFixed(4)}, ${a.west.toFixed(4)} to ${a.north.toFixed(4)}, ${a.east.toFixed(4)}`

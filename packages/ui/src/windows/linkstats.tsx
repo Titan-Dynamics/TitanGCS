@@ -3,7 +3,8 @@ import { useEffect, useReducer, type ReactNode } from 'react'
 import type { LinkInfo } from '@tgcs/core/api/link.ts'
 import { Card, Checkbox, EmptyState, showError } from '../components/index.ts'
 import { useLinkList, useSelectedVehicle, useSetting } from '../stores/index.ts'
-import { Plot, type PlotLine } from '../fly/inspector/Plot.tsx'
+import { valueSteps } from '../fly/inspector/series-analysis.ts'
+import { PlotKey, TimePlot, type PlotSeries } from '../plots/index.ts'
 import { longestGap, protocolOf, setProtocol, type Protocol } from './host.ts'
 import { byteCount, SHOWN, shownSeconds } from './link-stats.ts'
 import { counterOf, PERSIST, watchLinks } from './link-track.ts'
@@ -11,7 +12,7 @@ import { showWindow } from './WindowHost.tsx'
 
 export const showLinkStats = (): void => showWindow('linkstats')
 /** TP ConnectionStats.cs: what was received in the theme's accent, and what was sent in its text's color; the readings as their lines. */
-const lines: PlotLine[] = [{ label: 'Download', color: '--cy', width: 2 }, { label: 'Upload', color: '--t1', width: 2 }]
+const lines: PlotSeries[] = [{ label: 'Download', color: '--cy', width: 2 }, { label: 'Upload', color: '--t1', width: 2 }]
 const NONE = '–'
 
 /** A reading with its name before it. */
@@ -74,12 +75,13 @@ function Stats({ link }: { link: LinkInfo }) {
       <Card className="graph">
         {/* no titles: its legend says what it is, one line under the other */}
         <div className="over">
-          <div className="legend">{lines.map((l, i) => <span key={l.label} className="fx g6"><i className="plot-key" style={{ background: `var(${l.color})` }} />{l.label}{inView(shown[i]!)}</span>)}</div>
+          <div className="legend">{lines.map((l, i) => <span key={l.label} className="fx g6"><PlotKey color={l.color} />{l.label}{inView(shown[i]!)}</span>)}</div>
           {/* ours: beside the legend, which takes none of the graph's height */}
           <Checkbox checked={persist} onChange={setPersist} tip="Keep counting while Link Stats is closed">Persist data</Checkbox>
         </div>
         <div className="room">
-          <Plot label="Bytes a second, Download and Upload" lines={lines} data={[[...t], [...rx], [...tx]]} x={[from, Math.max(SHOWN, end)]} y={[0, top]} xText={(x) => `${x.toFixed(0)} s`} yText={(y) => y.toFixed(0)} />
+          <TimePlot still ground label="Bytes a second, Download and Upload" series={lines} data={[[...t], [...rx], [...tx]]} all={[from, Math.max(SHOWN, end)]} left={[0, top]} ySteps={valueSteps}
+            xText={(x) => `${x.toFixed(0)} s`} yText={(y) => y.toFixed(0)} />
         </div>
       </Card>
     </div>

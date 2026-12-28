@@ -1,36 +1,14 @@
 /** The main window's part of what the desktop app does: the notice of an update, staying awake. */
 import type { UpdateCheck, UpdateProgress } from '@tgcs/core/api/platform.ts'
 import { create } from 'zustand'
-import { ProgressDialog } from '../components/index.ts'
-import { ask, confirm, showError, showMessage } from '../components/dialogs.tsx'
+import { confirm, showError, showMessage } from '../components/dialogs.tsx'
+import { withProgress, type Work } from '../components/progress.tsx'
 import { toast } from '../components/toasts.ts'
 import { inBrowser } from '../stores/browser.ts'
 import { offerDemo } from '../sitl/DemoFlight.tsx'
 import { desktop, link, services } from '../stores/clients.ts'
 import { readSetting, writeSetting } from '../stores/settings.ts'
 import { readField, useLinks, useVehicles } from '../stores/vehicles.ts'
-
-/** Something long, in a window with its Cancel. Undefined when it was canceled; its error is thrown. */
-async function withProgress<T>(title: string, run: (signal: AbortSignal, onProgress: (p: UpdateProgress) => void) => Promise<T>): Promise<T | undefined> {
-  const abort = new AbortController()
-  const useProgress = create<UpdateProgress>(() => ({ text: title, percent: -1 }))
-  function Shown() {
-    return <ProgressDialog title={title} {...useProgress()} onCancel={() => abort.abort()} />
-  }
-  let close: () => void = () => undefined
-  void ask<void>((done) => {
-    close = () => done()
-    return <Shown />
-  })
-  try {
-    return await run(abort.signal, (p) => useProgress.setState(p))
-  } catch (e) {
-    if (abort.signal.aborted) return undefined
-    throw e
-  } finally {
-    close()
-  }
-}
 
 /** 'release' for a build from main: apps/desktop/scripts/build.ts */
 declare const TGCS_CHANNEL: string | undefined
@@ -54,7 +32,16 @@ export async function update(): Promise<void> {
   if (!offered) return
   const armed = () => Object.keys(useVehicles.getState().vehicles).some((v) => readField<boolean>('armed', v))
   try {
-    const got = await withProgress(`Downloading ${offered.version}`, (signal, onProgress) => desktop.call('update.download', {}, { signal, onProgress }))
+    const title = `Downloading ${offered.version}`
+    let signal: AbortSignal | undefined
+    const got = await withProgress(title, (w: Work<UpdateProgress>) => {
+      signal = w.signal
+      return desktop.call('update.download', {}, w)
+    }, { text: title }).catch((e: unknown) => {
+      // canceled: nothing to say
+      if (signal?.aborted) return undefined
+      throw e
+    })
     if (!got) return
     if (!got.install) {
       await showMessage('Update', `Version ${offered.version} was downloaded. This copy of TitanGCS can't replace itself: close it, and install or unpack the file in its place.\n\n${got.file}`)

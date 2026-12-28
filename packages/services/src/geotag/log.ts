@@ -2,6 +2,7 @@
 import { basename } from 'node:path'
 import { drive, gpsTimeToEpoch, openLog, type DataLog, type LogRecord } from '@tgcs/core/logs/index.ts'
 import type { FlightLog, LogLocation } from '@tgcs/core/geotag/index.ts'
+import { DEG } from '@tgcs/core/util/math.ts'
 import { FileSource } from '../logs/source.ts'
 
 const BATCH = 5000
@@ -48,7 +49,6 @@ function* dataflash(log: DataLog, secondGps: boolean): Generator<number, FlightL
   return out
 }
 
-const DEG = 180 / Math.PI
 function* telemetry(log: DataLog): Generator<number, FlightLog> {
   const out: FlightLog = { positions: [], cam: [], trig: [] }
   let [roll, pitch, yaw, sAlt, fix] = [0, 0, 0, 0, 3]
@@ -64,7 +64,7 @@ function* telemetry(log: DataLog): Generator<number, FlightLog> {
     const time = (log.bootTime ?? 0) + r.timeMs
     if (type === 'GPS_RAW_INT') fix = r.number('fix_type')
     else if (type === 'RANGEFINDER') sAlt = r.number('distance')
-    else if (type === 'ATTITUDE') [roll, pitch, yaw] = [r.number('roll') * DEG, r.number('pitch') * DEG, r.number('yaw') * DEG]
+    else if (type === 'ATTITUDE') [roll, pitch, yaw] = [r.number('roll') / DEG, r.number('pitch') / DEG, r.number('yaw') / DEG]
     else if (type === 'GLOBAL_POSITION_INT') {
       const p: LogLocation = { time, clock: time, lat: r.number('lat') / 1e7, lng: r.number('lon') / 1e7, altAmsl: r.number('alt') / 1000, relAlt: r.number('relative_alt') / 1000, sAlt, roll, pitch, yaw }
       if (fix >= 3 && real(p)) out.positions.push(p)

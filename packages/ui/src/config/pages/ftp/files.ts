@@ -1,4 +1,5 @@
 import type { FtpFile } from '@tgcs/core/api/link.ts'
+import { dateTimeText } from '@tgcs/core/util/time.ts'
 
 /** A place on the vehicle: "/" is the top. Its virtual folders, such as @SYS, have no slash before them. */
 export const joinPath = (folder: string, name: string): string => (folder === '/' ? (name.startsWith('@') ? name : `/${name}`) : `${folder}/${name}`)
@@ -37,11 +38,7 @@ export function sizeText(bytes: number): string {
   const [n, unit] = bytes < 1e6 ? [bytes / 1e3, 'kB'] : bytes < 1e9 ? [bytes / 1e6, 'MB'] : [bytes / 1e9, 'GB']
   return `${n.toFixed(1)} ${unit}`
 }
-export function dateText(ms: number | undefined): string {
-  if (!ms) return ''
-  const t = new Date(ms), two = (n: number) => String(n).padStart(2, '0')
-  return `${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())} ${two(t.getHours())}:${two(t.getMinutes())}`
-}
+export const dateText = (ms: number | undefined): string => (ms ? dateTimeText(ms, { time: 'minutes' }) : '')
 const count = (n: number, of: string) => `${n} ${of}${n === 1 ? '' : 's'}`
 /** "2 folders, 3 files picked, 1.2 MB" */
 export function summary(entries: readonly Entry[], picked: ReadonlySet<string>): string {

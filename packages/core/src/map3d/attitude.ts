@@ -1,28 +1,28 @@
 /** Which way up a tailsitter is. TP Scene/TailsitterFrame.cs. */
+import { DEG } from '../util/math.ts'
 
 /** A body to north-east-down rotation, by row. */
 export type Rotation = readonly number[]
-const RAD = Math.PI / 180
 
 /** From ArduPilot's Euler angles (yaw, then pitch, then roll), in degrees. */
 export function fromEuler(roll: number, pitch: number, yaw: number): Rotation {
-  const cr = Math.cos(roll * RAD), sr = Math.sin(roll * RAD)
-  const cp = Math.cos(pitch * RAD), sp = Math.sin(pitch * RAD)
-  const cy = Math.cos(yaw * RAD), sy = Math.sin(yaw * RAD)
+  const cr = Math.cos(roll * DEG), sr = Math.sin(roll * DEG)
+  const cp = Math.cos(pitch * DEG), sp = Math.sin(pitch * DEG)
+  const cy = Math.cos(yaw * DEG), sy = Math.sin(yaw * DEG)
   return [cp * cy, sr * sp * cy - cr * sy, cr * sp * cy + sr * sy, cp * sy, sr * sp * sy + cr * cy, cr * sp * sy - sr * cy, -sp, sr * cp, cr * cp]
 }
 export function toEuler(m: Rotation): { roll: number; pitch: number; yaw: number } {
-  return { roll: Math.atan2(m[7]!, m[8]!) / RAD, pitch: -Math.asin(Math.max(-1, Math.min(1, m[6]!))) / RAD, yaw: Math.atan2(m[3]!, m[0]!) / RAD }
+  return { roll: Math.atan2(m[7]!, m[8]!) / DEG, pitch: -Math.asin(Math.max(-1, Math.min(1, m[6]!))) / DEG, yaw: Math.atan2(m[3]!, m[0]!) / DEG }
 }
 /** Turned nose up by so many degrees about its own wings. */
 export function pitchedUp(m: Rotation, angle: number): Rotation {
-  const c = Math.cos(angle * RAD), s = Math.sin(angle * RAD)
+  const c = Math.cos(angle * DEG), s = Math.sin(angle * DEG)
   return [0, 3, 6].flatMap((r) => [m[r]! * c - m[r + 2]! * s, m[r + 1]!, m[r]! * s + m[r + 2]! * c])
 }
 /** The degrees of the turn from one to the other. */
 export function between(m: Rotation, n: Rotation): number {
   const trace = m.reduce((sum, v, i) => sum + v * n[i]!, 0)
-  return Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2))) / RAD
+  return Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2))) / DEG
 }
 
 /** The frame a vehicle's state says its attitude is in. `either`: its mode flies both, so the attitude decides. */

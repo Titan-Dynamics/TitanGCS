@@ -1,7 +1,6 @@
 /** The quaternions the gimbal's pointing needs. TP Quaternion.cs. */
 export type Quat = readonly [w: number, x: number, y: number, z: number]
 export type Vec3 = readonly [x: number, y: number, z: number]
-export const RAD = Math.PI / 180
 
 export function fromEuler(roll: number, pitch: number, yaw: number): Quat {
   const [cr, cp, cy] = [Math.cos(roll / 2), Math.cos(pitch / 2), Math.cos(yaw / 2)]
@@ -24,8 +23,4 @@ export const eulerOf = ([w, x, y, z]: Quat): { roll: number; pitch: number; yaw:
 export function rotate(q: Quat, [x, y, z]: Vec3): Vec3 {
   const [, a, b, c] = multiply(multiply(q, [0, x, y, z]), [q[0], -q[1], -q[2], -q[3]])
   return [a, b, c]
-}
-export const wrap180 = (degrees: number): number => {
-  const a = ((degrees % 360) + 360) % 360
-  return a > 180 ? a - 360 : a
 }

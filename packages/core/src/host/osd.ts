@@ -3,6 +3,7 @@ import type { OsdSlot } from '../api/osd.ts'
 import { osdMethods } from '../api/osd.ts'
 import { CancelledError, LinkError, TimeoutError, type Link } from '../link/index.ts'
 import { OSD_PARAM_CONFIG_ERROR } from '../mavlink/generated/enums.ts'
+import { sleep } from '../util/time.ts'
 import type { FeatureFactory } from './feature.ts'
 
 const GAP = 20
@@ -16,7 +17,6 @@ const check = (link: Link) => {
   if (!link.isOpen || link.playback) throw new LinkError('Not connected')
   if (link.readOnly) throw new LinkError('This link is read only')
 }
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 export const osd: FeatureFactory<typeof osdMethods> = (ctx) => ({
   handlers: {

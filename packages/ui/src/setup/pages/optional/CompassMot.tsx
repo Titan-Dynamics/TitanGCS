@@ -1,7 +1,7 @@
 /** TP ConfigCompassMot.cs and its Layout. */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CompassMotStatus } from '@tgcs/core/api/compassmot.ts'
-import { Button, Card, showError } from '../../../components/index.ts'
+import { Button, Card, KeyValue, showError } from '../../../components/index.ts'
 import { TimePlot, type PlotSeries } from '../../../plots/TimePlot.tsx'
 import { link, useMessages, useSelectedKey } from '../../../stores/index.ts'
 import { Said, SetupPage, useArmed } from '../mandatory/parts.tsx'
@@ -66,7 +66,7 @@ export default function CompassMot() {
               <Reading name="Current" unit="A">{one(last?.current)}</Reading>
               <Reading name="Interference" unit="%">{one(last?.interference)}</Reading>
             </Readings>
-            <div className="kv"><span className="t2 grow">Compensation, X, Y and Z</span><span className="n">{last ? [last.x, last.y, last.z].map((v) => v.toFixed(2)).join(', ') : '–'}</span></div>
+            <KeyValue name="Compensation, X, Y and Z" value={last ? [last.x, last.y, last.z].map((v) => v.toFixed(2)).join(', ') : '–'} />
             <span className="cap">The vehicle says</span>
             <div className="says" role="log" aria-label="The vehicle says">{said.length === 0 ? <span className="t3">Nothing yet.</span> : said.map((m, i) => <span key={i}>{m.text}</span>)}</div>
           </Card>

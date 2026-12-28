@@ -4,8 +4,9 @@
  */
 import { MAV_CMD } from '../mavlink/generated/enums.ts'
 import type { VehicleClass } from '../state/current-state.ts'
+import { DEG } from '../util/math.ts'
 import { endsOnGround, hasLocation, isLand, isLeftOnTangent, isTakeoff, locationOf, orbitOf, stopsForSpline, takeoffLocations, type MissionEdge, type MissionGraph, type MissionNode } from './flight.ts'
-import { bearing, DEG, distance, newpos, type LatLngAlt } from './geodesy.ts'
+import { ARDUPILOT_METERS_PER_DEGREE, bearing, distance, EARTH_RADIUS, fromNorthEast, newpos, northEastOf, type LatLngAlt } from './geodesy.ts'
 
 /** What a segment is in the mission; more than one can hold. */
 export const SEGMENT = {
@@ -173,7 +174,7 @@ function arc(edge: MissionEdge, flags: number, from: LatLngAlt, to: LatLngAlt): 
 
   // on flat ground around the start, east and north in meters, so that it ends at its waypoint however wide the circle:
   // half the chord each way from its middle
-  const perDegree = 6371000 * DEG
+  const perDegree = EARTH_RADIUS * DEG
   const perLng = perDegree * Math.max(1e-6, Math.cos(from.lat * DEG))
   const east = ((to.lng - from.lng) * perLng) / 2
   const north = ((to.lat - from.lat) * perDegree) / 2
@@ -248,9 +249,10 @@ const combine = (...terms: [number, Vector][]): Vector => [0, 1, 2].map((i) => t
 
 /** ArduPilot's SplineCurve from one waypoint to the next: the point a share of the way along, as it counts them. */
 export function splineCurve(from: LatLngAlt, to: LatLngAlt, start: SplineEnd, end: SplineEnd): (t: number) => LatLngAlt {
-  const perDegree = 1e7 * 0.01113195
-  const perLng = perDegree * Math.cos(from.lat * DEG)
-  const local = (p: LatLngAlt): Vector => [(p.lat - from.lat) * perDegree, (p.lng - from.lng) * perLng, p.alt - from.alt]
+  const local = (p: LatLngAlt): Vector => {
+    const { north, east } = northEastOf(from, p, ARDUPILOT_METERS_PER_DEGREE)
+    return [north, east, p.alt - from.alt]
+  }
   const span = local(to)
   let a = start.type === 'stop' ? combine([0.1, span]) : start.type === 'straight' ? combine([-1, local(start.neighbor)]) : combine([1, span], [-1, local(start.neighbor)])
   let b = end.type === 'stop' ? combine([0.1, span]) : end.type === 'straight' ? combine([1, local(end.neighbor)], [-1, span]) : local(end.neighbor)
@@ -265,7 +267,7 @@ export function splineCurve(from: LatLngAlt, to: LatLngAlt, start: SplineEnd, en
   const c3 = combine([1, a], [-2, span], [1, b])
   return (t) => {
     const [north, east, up] = combine([t, a], [t * t, c2], [t * t * t, c3])
-    return { lat: from.lat + north / perDegree, lng: from.lng + east / perLng, alt: from.alt + up }
+    return { ...fromNorthEast(from, north, east, ARDUPILOT_METERS_PER_DEGREE), alt: from.alt + up }
   }
 }
 

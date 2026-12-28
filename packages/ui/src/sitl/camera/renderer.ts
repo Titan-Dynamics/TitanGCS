@@ -3,9 +3,10 @@
  * the sensor of an FPV camera and, for the analog one, its radio link. The maintainer's ardupilot-sitl, sitl_video.py Renderer.
  */
 import { cameraPicture, isAnalog, type CameraMode } from '@tgcs/core/api/services-camera.ts'
+import { metersPerWorld } from '@tgcs/core/util/mercator.ts'
 import { Clipmap } from './clipmap.ts'
 import { bindProgram, filter, program, sharpen, target, type GL, type Program, type Target, type Values } from './gl.ts'
-import { EARTH, HEIGHT, IMAGE, mercator, TILE } from './layers.ts'
+import { HEIGHT, IMAGE, mercator, TILE } from './layers.ts'
 import { NOISE, noisePicture } from './noise.ts'
 import * as shaders from './shaders.ts'
 import type { TileStore } from './tiles.ts'
@@ -225,7 +226,7 @@ export class Renderer {
     this.#clock += dt
     const here = mercator(view.lat, view.lng), now = performance.now()
     // to one unit of Mercator, here
-    const meters = EARTH * Math.cos((view.lat * Math.PI) / 180)
+    const meters = metersPerWorld(view.lat)
     // the pictures reach furthest the way the camera faces (pointing straight down, it faces nowhere)
     const axes = cameraAxes(view.roll, view.pitch, view.yaw), [right, up, back] = axes
     const ahead = [-back[0] * AHEAD, back[1] * AHEAD] as const

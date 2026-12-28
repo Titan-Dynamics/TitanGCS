@@ -4,13 +4,13 @@ import './dronecan.css'
 import type { CanWay } from '@tgcs/core/api/dronecan.ts'
 import type { SerialPortInfo } from '@tgcs/core/api/link.ts'
 import { typeNames, typeOf } from '@tgcs/core/dronecan/dsdl.ts'
+import { timeOfDay } from '@tgcs/core/util/time.ts'
 import { useEffect, useRef, useState } from 'react'
-import { Button, Checkbox, confirm, cx, MenuButton, Select, showError, showMessage, useContextMenu, type MenuEntry } from '../../../components/index.ts'
+import { Button, Checkbox, confirm, cx, MenuButton, Select, showError, showMessage, Table, Tr, useContextMenu, working, type MenuEntry } from '../../../components/index.ts'
 import { desktop, link, useSelectedVehicle, useSetting } from '../../../stores/index.ts'
 import { showWindow } from '../../../windows/WindowHost.tsx'
-import { SetupPage, Table, Tr } from '../mandatory/parts.tsx'
+import { SetupPage } from '../mandatory/parts.tsx'
 import { checkForUpdate, elsewhere, health, lasting, mode, useCan, useCanState } from './can.ts'
-import { working } from '../working.ts'
 import { gpsOverTcp, NodePane, restart, update } from './Node.tsx'
 
 const ways = { MAVLinkCAN1: 'MAVLink, CAN 1', MAVLinkCAN2: 'MAVLink, CAN 2', SLCAN: 'SLCAN', MCastCan1: 'Multicast, CAN 1', MCastCan2: 'Multicast, CAN 2' } as const
@@ -142,7 +142,7 @@ export default function DroneCan() {
           </div>}
           {menu.menu}
           {open && <div className="can-log" role="log" aria-label="What the nodes say">{log.length === 0 ? <span className="t3">What the nodes say shows here.</span>
-            : log.map((l, i) => <div key={`${l.at} ${log.length - i}`}><span className="t3 n">{new Date(l.at).toLocaleTimeString('en-GB')}</span><span className="n">{l.node}</span><span className={l.level === 3 ? 'rd' : l.level === 2 ? 'yl' : 't2'}>{levels[l.level] ?? l.level}</span><span className="t2">{l.source}</span><span>{l.text}</span></div>)}</div>}
+            : log.map((l, i) => <div key={`${l.at} ${log.length - i}`}><span className="t3 n">{timeOfDay(l.at)}</span><span className="n">{l.node}</span><span className={l.level === 3 ? 'rd' : l.level === 2 ? 'yl' : 't2'}>{levels[l.level] ?? l.level}</span><span className="t2">{l.source}</span><span>{l.text}</span></div>)}</div>}
         </div>
         {open && node && <NodePane key={node.id} n={node} newer={newer[node.id]} />}
       </div>

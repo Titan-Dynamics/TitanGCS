@@ -14,3 +14,6 @@ export interface MissionItem {
 }
 /** MAV_MISSION_TYPE */
 export type MissionType = 0 | 1 | 2
+/** By MissionType, as a sentence names a plan: "Upload of fence failed". */
+export const MISSION_NOUNS = ['mission', 'fence', 'rally points'] as const
+export const missionNoun = (type: MissionType): string => MISSION_NOUNS[type]

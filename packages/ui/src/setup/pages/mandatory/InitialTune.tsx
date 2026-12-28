@@ -2,18 +2,19 @@
 import { useState } from 'react'
 import { afterTune, batteryTypes, initialTune, tuneDefaults, tuneError, type TuneInput } from '@tgcs/core/setup/initial-tune.ts'
 import type { Write } from '@tgcs/core/setup/types.ts'
-import { Button, Card, Checkbox, NumberField, Select, showMessage } from '../../../components/index.ts'
+import { significant } from '@tgcs/core/util/number.ts'
+import { Button, Card, Checkbox, KeyValue, NumberField, Select, showMessage, Table, Tr } from '../../../components/index.ts'
 import { link, useParams, useSelectedKey, useSelectedVehicle } from '../../../stores/index.ts'
-import { About, isPlaneFirmware, LinkTo, Said, Setting, SetupPage, Table, Tr } from './parts.tsx'
+import { About, isPlaneFirmware, LinkTo, Said, SetupPage } from './parts.tsx'
 
-const show = (v: number) => `${Number(Math.fround(v).toPrecision(6))}`
+const show = (v: number) => `${significant(Math.fround(v), 6)}`
 export default function InitialTune() {
   const key = useSelectedKey() ?? '', vehicle = useSelectedVehicle(), params = useParams(), plane = isPlaneFirmware(vehicle?.firmware)
   const [input, setInput] = useState<TuneInput>(tuneDefaults), [kind, setKind] = useState<keyof typeof batteryTypes>('LiPo')
   const [list, setList] = useState<Write[]>(), [off, setOff] = useState<ReadonlySet<string>>(new Set()), [busy, setBusy] = useState(false), [said, setSaid] = useState<{ ok: boolean; text: string }>(), [asked, setAsked] = useState(0)
   const major = /(\d+)\.\d+/.exec(vehicle?.versionString ?? '')?.[1], v = { plane, major: major === undefined ? undefined : Number(major), params }
   const set = (o: Partial<TuneInput>) => { setInput({ ...input, ...o }); setList(undefined) }
-  const num = (what: 'prop' | 'cells' | 'cellMax' | 'cellMin', name: string, unit: string, step: number, decimals: number) => <Setting name={name}><NumberField aria-label={name} value={input[what]} min={0} max={100} step={step} decimals={decimals} unit={unit} width={110} onChange={(x) => set({ [what]: x })} /></Setting>
+  const num = (what: 'prop' | 'cells' | 'cellMax' | 'cellMin', name: string, unit: string, step: number, decimals: number) => <KeyValue name={name}><NumberField aria-label={name} value={input[what]} min={0} max={100} step={step} decimals={decimals} unit={unit} width={110} onChange={(x) => set({ [what]: x })} /></KeyValue>
   const calculate = () => {
     const wrong = tuneError(input)
     if (wrong) return void showMessage('Initial Tune Params', wrong)
@@ -38,7 +39,7 @@ export default function InitialTune() {
       <div className="cards" style={{ '--least': '330px' } as React.CSSProperties}>
         <div className="col g12">
           <Card title="Props and battery">{num('prop', 'Airscrew size', 'inch', 1, 1)}
-            <Setting name="Battery"><Select label="Battery chemistry" width={110} value={kind} options={(Object.keys(batteryTypes) as (keyof typeof batteryTypes)[]).map((k) => ({ value: k, label: k === 'LiPoHV' ? 'LiPo HV' : k }))} onChange={(k) => { setKind(k); set(batteryTypes[k]) }} /></Setting>
+            <KeyValue name="Battery"><Select label="Battery chemistry" width={110} value={kind} options={(Object.keys(batteryTypes) as (keyof typeof batteryTypes)[]).map((k) => ({ value: k, label: k === 'LiPoHV' ? 'LiPo HV' : k }))} onChange={(k) => { setKind(k); set(batteryTypes[k]) }} /></KeyValue>
             {num('cells', 'Battery cell count', 'cells', 1, 0)}{num('cellMax', 'Battery cell full', 'V', 0.05, 2)}{num('cellMin', 'Battery cell empty', 'V', 0.05, 2)}</Card>
           <Card title="Options"><Checkbox checked={input.tmotor} onChange={(x) => set({ tmotor: x })}>T-Motor Flame ESC</Checkbox>{!plane && v.major === 4 && <Checkbox checked={input.suggested} onChange={(x) => set({ suggested: x })}>Suggested settings (failsafe, fence)</Checkbox>}
             <div><Button variant="primary" onClick={calculate}>Calculate</Button></div></Card>

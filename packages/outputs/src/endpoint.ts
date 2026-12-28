@@ -4,6 +4,7 @@ import { createServer, type Server, type Socket } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import type { Endpoint, Tone } from '@tgcs/core/api/outputs.ts'
 import type { Transport, TransportState } from '@tgcs/core/link/transport.ts'
+import { within } from '@tgcs/core/util/time.ts'
 import { BaseTransport, netError } from '@tgcs/transports/base.ts'
 import { RadioTransport, SerialTransport, TcpTransport, UdpClientTransport, UdpTransport } from '@tgcs/transports/index.ts'
 
@@ -150,7 +151,7 @@ export class Endless {
     const opening = e.transport.open()
     if (waits) {
       // a port that is taken says so at once
-      await Promise.race([opening, new Promise((r) => setTimeout(r, 150))]).catch((x: unknown) => {
+      await within(opening, 150).catch((x: unknown) => {
         if (to.kind === 'tcp') return
         e.#closed = true
         throw x

@@ -1,4 +1,5 @@
 /** Finds a place by its name. TP asks the map's own geocoder, OpenStreetMap's for its default (OpenStreetMapProvider.cs GeocoderUrlFormat). */
+import { sleep } from '@tgcs/core/util/time.ts'
 import { get, type Fetch } from './http.ts'
 
 export interface Place { name: string; lat: number; lng: number }
@@ -10,7 +11,7 @@ let last = 0
 
 export async function geocode(fetch: Fetch, query: string, signal?: AbortSignal): Promise<Place | null> {
   const wait = last + EVERY_MS - Date.now()
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+  if (wait > 0) await sleep(wait)
   signal?.throwIfAborted()
   last = Date.now()
   const url = `${server}/search?${new URLSearchParams({ q: query, format: 'jsonv2', limit: '1' }).toString()}`

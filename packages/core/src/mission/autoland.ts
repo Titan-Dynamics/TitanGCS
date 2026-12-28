@@ -8,8 +8,9 @@
  * survives saving, loading, undo and the way to the vehicle and back. TP Utilities/AutolandPattern.cs.
  */
 import { MAV_CMD } from '../mavlink/generated/enums.ts'
+import { DEG, wrap360 } from '../util/math.ts'
 import { formatFixed } from './dotnet.ts'
-import { bearing, DEG, distanceOf, type LatLng, type LatLngAlt } from './geodesy.ts'
+import { bearing, distanceOf, fromNorthEast, headingOf, northEastOf, WGS84_A, type LatLng, type LatLngAlt } from './geodesy.ts'
 import type { MissionItem } from './item.ts'
 import { newItem } from './items.ts'
 
@@ -103,11 +104,11 @@ export interface AutolandLayout {
 
 // ---- a flat frame about LAND, the same both ways, so a sequence read back and laid out again lands on itself ----
 
-const EARTH = 6378137
+/** meters in a degree of latitude, on a sphere of the equator's radius */
+const PER_DEGREE = WGS84_A * DEG
 /** Meters along a heading from a point, and to the right of it. */
 export function toLocal(origin: LatLng, heading: number, p: LatLng): { along: number; right: number } {
-  const north = (p.lat - origin.lat) * DEG * EARTH
-  const east = (p.lng - origin.lng) * DEG * EARTH * Math.cos(origin.lat * DEG)
+  const { north, east } = northEastOf(origin, p, PER_DEGREE)
   const h = heading * DEG
   return { along: north * Math.cos(h) + east * Math.sin(h), right: -north * Math.sin(h) + east * Math.cos(h) }
 }
@@ -115,9 +116,8 @@ export function fromLocal(origin: LatLng, heading: number, along: number, right:
   const h = heading * DEG
   const north = along * Math.cos(h) - right * Math.sin(h)
   const east = along * Math.sin(h) + right * Math.cos(h)
-  return { lat: origin.lat + north / EARTH / DEG, lng: origin.lng + east / (EARTH * Math.cos(origin.lat * DEG)) / DEG, alt }
+  return { ...fromNorthEast(origin, north, east, PER_DEGREE), alt }
 }
-const wrap360 = (deg: number): number => ((deg % 360) + 360) % 360
 /** To the 0.1 degrees the panel shows: an angle read back from the rows carries a little rounding. */
 const isSteep = (angle: number, limit: number): boolean => Math.round(angle * 10) / 10 > limit
 
@@ -233,7 +233,7 @@ export function recognizeAutoland(items: readonly MissionItem[], start: number, 
   const { along: north, right: east } = toLocal(land, 0, zone)
   const half = Math.hypot(north, east)
   if (half < MIN_BOX_LENGTH / 2 - MATCH_DISTANCE) return undefined
-  const heading = wrap360(Math.atan2(-east, -north) / DEG)
+  const heading = headingOf(-north, -east)
   const offset = toLocal(land, heading, row('DOWNWIND_START')).right
   const radius = offset - toLocal(land, heading, loiter).right
   const baseDistance = -toLocal(land, heading, row('BASE_END')).along
@@ -308,7 +308,7 @@ export function dragAutoland({ land, params }: AutolandLayout, handle: AutolandH
   const { along, right } = toLocal(land, params.heading, to)
   const { along: north, right: east } = toLocal(land, 0, to)
   // too close to LAND there is no direction
-  const towards = Math.hypot(north, east) > 1 ? wrap360(Math.atan2(east, north) / DEG) : undefined
+  const towards = Math.hypot(north, east) > 1 ? headingOf(north, east) : undefined
   switch (handle) {
     case 'move': return { land: { lat: to.lat, lng: to.lng, alt: land.alt }, params }
     case 'rotate': return { land, params: { ...params, heading: towards === undefined ? params.heading : wrap360(towards + 180) } }

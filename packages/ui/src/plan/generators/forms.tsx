@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { canWrite } from '@tgcs/core/grid/circles.ts'
 import type { Unit } from '@tgcs/core/util/units.ts'
-import { Button, Dialog, Field, Labeled, Select, showMessage } from '../../components/index.ts'
+import { Button, Dialog, Field, KeyValue, Labeled, Select, showMessage } from '../../components/index.ts'
 import { ask } from '../../components/dialogs.tsx'
 import { NumberCell } from '../survey/cells.tsx'
 
@@ -40,7 +40,7 @@ function Form({ title, asks, make, words, done }: { title: string; asks: Record<
       {Object.entries(asks).map(([key, a]) => {
         const set = (v: number) => { setValues((all) => ({ ...all, [key]: v })) }
         return a.choices
-          ? <div className="kv" key={key}><span className="k">{a.name}</span><Select label={a.name} value={values[key]} options={a.choices} onChange={set} onCard width={176} /></div>
+          ? <KeyValue key={key} name={a.name}><Select label={a.name} value={values[key]} options={a.choices} onChange={set} onCard width={176} /></KeyValue>
           : <NumberCell key={key} name={a.name} value={values[key] ?? a.value} onChange={set} min={a.min} max={a.max} decimals={a.decimals ?? 0} {...(a.unit !== undefined && { unit: a.unit })} hint={a.hint} />
       })}
     </Dialog>

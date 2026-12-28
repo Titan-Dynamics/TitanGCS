@@ -1,11 +1,11 @@
 import { MAV_GENERATOR_STATUS_FLAG } from '@tgcs/core/mavlink/generated/enums.ts'
+import { enumFlags, enumWords } from '@tgcs/core/mavlink/names.ts'
 import type { Control, Plugin } from '../api.ts'
 
 export interface GeneratorStatus { status: bigint | number; generator_speed: number; load_current: number; bus_voltage: number; runtime: number; time_until_maintenance: number }
 /** GENERATOR_STATUS, https://mavlink.io/en/messages/common.html#GENERATOR_STATUS: NaN, 65535 and INT32_MAX stand for "not known", which TP shows as numbers. */
 export function generatorPanel(g: GeneratorStatus): Control[] {
-  const bits = BigInt(g.status)
-  const flags = Object.entries(MAV_GENERATOR_STATUS_FLAG).filter(([, bit]) => (bits & BigInt(bit)) !== 0n).map(([name]) => name.toLowerCase().replaceAll('_', ' '))
+  const flags = enumFlags(MAV_GENERATOR_STATUS_FLAG, BigInt(g.status)).map((name) => enumWords(name, { case: 'lower' }))
   const number = (v: number, text: (v: number) => string) => (Number.isFinite(v) ? text(v) : '---')
   const two = (n: number) => String(n).padStart(2, '0')
   return [

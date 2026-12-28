@@ -33,8 +33,9 @@ export const identicalItems = (a: readonly MissionItem[], b: readonly MissionIte
 
 /** TP altmode: the frames the planner offers. */
 export type AltMode = 0 | 3 | 10
-export const ALT_MODES: readonly { mode: AltMode; name: string }[] = [
-  { mode: 3, name: 'Relative' }, { mode: 0, name: 'Absolute' }, { mode: 10, name: 'Terrain' },
+/** `touch`: the word of the touch screens and the map's altitude prompt */
+export const ALT_MODES: readonly { mode: AltMode; name: string; touch: string }[] = [
+  { mode: 3, name: 'Relative', touch: 'Above home' }, { mode: 0, name: 'Absolute', touch: 'Absolute' }, { mode: 10, name: 'Terrain', touch: 'Terrain' },
 ]
 /** An item's frame as one of them; undefined for a frame that isn't an altitude's. */
 export function altModeOf(frame: number): AltMode | undefined {

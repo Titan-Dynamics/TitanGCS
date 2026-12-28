@@ -4,6 +4,8 @@ import { BinLog } from '../logs/bin.ts'
 import type { ByteSource } from '../logs/source.ts'
 import { LinkError, type Link, type Vehicle } from '../link/index.ts'
 import { MAV_REMOTE_LOG_DATA_BLOCK_COMMANDS, MAV_REMOTE_LOG_DATA_BLOCK_STATUSES, MAV_TYPE } from '../mavlink/generated/enums.ts'
+import { enumName } from '../mavlink/names.ts'
+import { fileStamp } from '../util/time.ts'
 import type { Feature, HostContext } from './feature.ts'
 
 /** A log being downloaded: a file of its own until it is whole. */
@@ -76,14 +78,8 @@ export class Chunks {
   }
 }
 
-const two = (n: number) => String(n).padStart(2, '0')
-/** "yyyy-MM-dd HH-mm-ss" in the computer's time zone */
-const stamp = (ms: number) => {
-  const d = new Date(ms)
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}`
-}
 const Y1990 = Date.UTC(1990, 0, 1)
-const typeName = (v: Vehicle) => Object.entries(MAV_TYPE).find(([, n]) => n === v.aptype)?.[0] ?? String(v.aptype)
+const typeName = (v: Vehicle) => enumName(MAV_TYPE, v.aptype) ?? String(v.aptype)
 // not its size or time: those of the log being written go on, and change once more as a download closes it
 const partName = (id: number) => `log ${id}`
 
@@ -145,7 +141,7 @@ export function vehicleLogs(ctx: HostContext): Feature<typeof vehicleLogsMethods
           throw e
         }
         const start = await startOf(file.source())
-        const name = start === undefined ? `${id} ${time === null ? 'No date' : stamp(time)}` : stamp(start)
+        const name = start === undefined ? `${id} ${time === null ? 'No date' : fileStamp(time)}` : fileStamp(start)
         return { path: await file.finish(`${name}.bin`, length), size: length, seconds: (link.clock() - began) / 1000 }
       }),
       'dataflash.erase': ({ vehicle }) => only(vehicle, async (link, v) => {
@@ -154,7 +150,7 @@ export function vehicleLogs(ctx: HostContext): Feature<typeof vehicleLogsMethods
         for (let i = 0; i < 2; i++) if (!link.send('LOG_ERASE', to(v), v)) throw new LinkError('The link closed')
       }),
       'dataflash.stream': ({ vehicle }, { signal, progress }) => only(vehicle, async (link, v): Promise<DownloadedLog> => {
-        const name = stamp(link.clock())
+        const name = fileStamp(link.clock())
         const file = await files().open(dirOf(v), name)
         const began = link.clock()
         let size = 0

@@ -2,9 +2,9 @@
 import { useEffect, useState } from 'react'
 import type { DowdingPart } from '@tgcs/core/api/dowding.ts'
 import { keyOf } from '@tgcs/core/outputs/dowding.ts'
-import { Button, Card, Checkbox, Field, prompt, Select, showError, showMessage, toast } from '../../components/index.ts'
+import { Button, Card, Checkbox, Field, KeyValue, prompt, Select, showError, showMessage, toast } from '../../components/index.ts'
 import { link, readSetting, useSetting, useSettingsFrom, useVehicleList, vehicleName, writeSetting } from '../../stores/index.ts'
-import { Bar, EndpointRows, endpointOf, Row } from '../../windows/outputs/parts.tsx'
+import { Bar, EndpointRows, endpointOf } from '../../windows/outputs/parts.tsx'
 import { listen, useDowding } from './store.ts'
 
 const AT = 'Dowding_tracker', COT = 'Dowding_cot'
@@ -64,14 +64,14 @@ export default function Dowding() {
   return (
     <div className="col g8">
       <Card title="Dowding">
-        <Row name="Server"><Field onCard aria-label="Server" width={260} value={server} onChange={setServer} placeholder="host or host:port" disabled={s.running} /></Row>
-        <Row name="Username"><Field onCard aria-label="Username" width={260} value={username} onChange={setUsername} disabled={s.running} /></Row>
-        <Row name="Password" hint="Not kept: Verify keeps the token the service gives"><Field onCard type="password" aria-label="Password" width={260} value={password} onChange={setPassword} disabled={s.running} /></Row>
-        <Row name="">
+        <KeyValue name="Server"><Field onCard aria-label="Server" width={260} value={server} onChange={setServer} placeholder="host or host:port" disabled={s.running} /></KeyValue>
+        <KeyValue name="Username"><Field onCard aria-label="Username" width={260} value={username} onChange={setUsername} disabled={s.running} /></KeyValue>
+        <KeyValue name="Password" hint="Not kept: Verify keeps the token the service gives"><Field onCard type="password" aria-label="Password" width={260} value={password} onChange={setPassword} disabled={s.running} /></KeyValue>
+        <KeyValue name="">
           <Button busy={busy === 'verify'} disabled={!server.trim() || !username || !password} onClick={verify}>Verify</Button>
           <Button onClick={() => void prompt({ title: 'Token', label: 'Enter your token', value: '' }).then((t) => { if (t !== null) { writeSetting('Dowding_token', t.trim()); toast({ title: 'Token', text: 'Token saved' }) } })}>Token</Button>
           <Checkbox label="Enable" tip="Start when the app starts, with the token" checked={enabled} onChange={setEnabled}>Enable</Checkbox>
-        </Row>
+        </KeyValue>
         <PartBar part={s} title="Dowding" stop={() => link.call('dowding.stop', {})} start={() => {
           const token = readSetting('Dowding_token', '')
           if (!server.trim()) return void showMessage('Dowding', 'Dowding invalid settings')
@@ -79,20 +79,20 @@ export default function Dowding() {
         }} />
       </Card>
       <Card title="Track">
-        <Row name="Follow" hint={`${s.ticks.length} contacts heard of`}><Select onCard label="Follow" width={260} value={target} options={targets} onChange={follow} /></Row>
+        <KeyValue name="Follow" hint={`${s.ticks.length} contacts heard of`}><Select onCard label="Follow" width={260} value={target} options={targets} onChange={follow} /></KeyValue>
       </Card>
       <Card title="Antenna tracker">
         <EndpointRows prefix={AT} name="Tracker port" baud={57600} disabled={s.tracker.running} />
-        <Row name="Tracker Lat"><Field onCard aria-label="Tracker Lat" width={260} value={lat} onChange={setLat} /></Row>
-        <Row name="Tracker Long"><Field onCard aria-label="Tracker Long" width={260} value={lng} onChange={setLng} /></Row>
-        <Row name="Tracker HAE"><Field onCard aria-label="Tracker HAE" width={260} value={hae} onChange={setHae} end="m" /></Row>
-        <Row name="">
+        <KeyValue name="Tracker Lat"><Field onCard aria-label="Tracker Lat" width={260} value={lat} onChange={setLat} /></KeyValue>
+        <KeyValue name="Tracker Long"><Field onCard aria-label="Tracker Long" width={260} value={lng} onChange={setLng} /></KeyValue>
+        <KeyValue name="Tracker HAE"><Field onCard aria-label="Tracker HAE" width={260} value={hae} onChange={setHae} end="m" /></KeyValue>
+        <KeyValue name="">
           <Button busy={busy === 'home'} disabled={!s.tracker.running} onClick={() => {
             const h = home()
             if (typeof h === 'string') return void showMessage('ERROR', h)
             run('home', async () => { toast({ title: 'Set as home', text: `The tracker answered ${await link.call('dowding.trackerHome', h)}` }) })
           }}>Set as home</Button>
-        </Row>
+        </KeyValue>
         <PartBar part={s.tracker} title="Antenna tracker" stop={() => link.call('dowding.trackerStop', {})} start={() => {
           const to = endpointOf(AT, 57600), h = home()
           if (!to) return void showMessage('Antenna tracker', 'Choose the tracker port')

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import type { Handlers } from '@tgcs/core/rpc/index.ts'
 import type { videoMethods, VideoChannel, VideoPacket, VideoStatus } from '@tgcs/core/api/services-video.ts'
 import { sourceName, type VideoSource } from '@tgcs/core/camera/stream.ts'
+import { fileStamp, idle, untilAborted } from '@tgcs/core/util/time.ts'
 import type { Fetch } from '../http.ts'
 import { downloadDefinition } from './definition.ts'
 import { plain, playHls, playMjpeg } from './http.ts'
@@ -48,7 +49,6 @@ const udp = (port: number): Promise<Udp> => new Promise((resolve, reject) => {
   s.once('error', (e) => { s.close(); reject(e) })
   s.bind(port, () => { s.removeAllListeners('error'); s.on('error', () => {}); try { s.setRecvBufferSize(4 << 20) } catch { /* the system's limit is lower */ } resolve(s) })
 })
-const until = (signal: AbortSignal): Promise<void> => new Promise((resolve) => { if (signal.aborted) resolve(); else signal.addEventListener('abort', () => { resolve() }, { once: true }) })
 
 export interface VideoOptions { dataDir: string; logDir: string; fetch: Fetch; emit: (event: 'videoStatus', s: VideoStatus) => void }
 
@@ -151,7 +151,7 @@ export class Video {
         // a stream that played is worth waiting for; an address that never worked is not
         try { await playRtsp(s.url, emit, signal); return } catch (e) { if (!played() || signal.aborted) throw e; failed(plain(e)) }
         for (;;) {
-          await Promise.race([until(signal), new Promise((r) => setTimeout(r, AGAIN))])
+          await idle(AGAIN, signal)
           if (signal.aborted) return
           let began = false
           try { await playRtsp(s.url, (p) => { began = true; emit(p) }, signal); return } catch (e) { if (signal.aborted) return; failed(plain(e)); if (began) continue }
@@ -174,7 +174,7 @@ export class Video {
             if (payload && payload.length > 2) { rtp = new RtpReceiver(payload[1] === 1 && !(payload[0]! & 0x81) ? 'H265' : 'H264', emit); rtp.push(d) }
           } else raw.push(d)
         })
-        await until(signal)
+        await untilAborted(signal)
         rtp?.close()
         await new Promise<void>((resolve) => { socket.close(() => { resolve() }) })
         return
@@ -236,7 +236,7 @@ export class Video {
     // all of them: the picture now is made from every one since the key frame
     for (const p of c.kept) { w.behind++; send(p) }
     this.#watchers.set(id, w)
-    await until(signal)
+    await untilAborted(signal)
     if (this.#watchers.get(id) === w) this.#watchers.delete(id)
   }
   #ack(id: string, count: number): void {
@@ -305,8 +305,7 @@ export class Video {
     return f
   }
   async #create(extension: string, name?: string): Promise<{ id: number; path: string }> {
-    const d = new Date(), two = (n: number): string => String(n).padStart(2, '0')
-    const stem = name?.replace(/[\\/:*?"<>|]/g, '_') ?? `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}`
+    const stem = name?.replace(/[\\/:*?"<>|]/g, '_') ?? fileStamp(new Date())
     await mkdir(this.#options.logDir, { recursive: true })
     for (let i = 1; ; i++) {
       const path = join(this.#options.logDir, `${stem}${i > 1 ? ` ${i}` : ''}.${extension}`)

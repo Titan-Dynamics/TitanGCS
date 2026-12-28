@@ -14,6 +14,9 @@ import { outputsHandlers } from './fake-outputs.ts'
 import { recorded, setupHandlers, setupParams, setupState } from './fake-setup.ts'
 import { optionalHandlers, optionalParams } from './fake-optional.ts'
 import { MavlinkSensors } from '@tgcs/core/state/sensors.ts'
+import { fromNorthEast } from '@tgcs/core/mission/geodesy.ts'
+import { DEG } from '@tgcs/core/util/math.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 
 const sensed = (bits: number) => {
   const s = new MavlinkSensors()
@@ -23,7 +26,6 @@ const sensed = (bits: number) => {
 const [homeLat = -27.7654, homeLng = 153.3301, homeAlt = 12] = new URLSearchParams(globalThis.location?.search).get('home')?.split(',').map(Number) ?? []
 /** `?home=46.02,7.75,1620` has them fly elsewhere */
 const home = { lat: homeLat, lng: homeLng, alt: homeAlt }
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 interface Craft {
   info: VehicleInfo
@@ -69,7 +71,10 @@ async function everyParam(plane: boolean): Promise<Param[]> {
   return [...files.get(plane ? 'ArduPlane' : 'ArduCopter2') ?? []].map(([name, m]) => param(name, m.values?.all[0]?.value ?? (Number(m.range?.split(' ')[0]) || 0), m.bitmask ? 6 : m.values ? 2 : 9))
 }
 /** A point that many meters east and north of home. */
-const at = (x: number, y: number) => ({ lat: sent(home.lat + y / 111_320), lng: sent(home.lng + x / (111_320 * Math.cos((home.lat * Math.PI) / 180))) })
+const at = (x: number, y: number) => {
+  const p = fromNorthEast(home, y, x)
+  return { lat: sent(p.lat), lng: sent(p.lng) }
+}
 /** as MAVLink has a coordinate */
 const sent = (degrees: number) => Math.round(degrees * 1e7) / 1e7
 const item = (command: number, x: number, y: number, alt: number, p1 = 0): MissionItem => ({ command, frame: 3, p1, p2: 0, p3: 0, p4: 0, ...at(x, y), alt })
@@ -178,7 +183,7 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
       ctx.signal.throwIfAborted()
       const i = Math.round((count * t) / ticks)
       ctx.progress({ percent: (100 * i) / count, text: `${text}: ${i} of ${count}` })
-      if (t < ticks) await wait(ms / ticks)
+      if (t < ticks) await sleep(ms / ticks)
     }
   }
   const none = { outcome: 'sent', text: 'Sent to the fake' } as const
@@ -198,7 +203,7 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
   const planSteps = async (ctx: { signal: AbortSignal; progress(p: TransferProgress): void }, text: string, total: number, method: TransferMethod) => {
     for (let done = 0; done <= total && !ctx.signal.aborted; done++) {
       ctx.progress({ percent: (100 * done) / Math.max(1, total), text: `${text} ${done} of ${total}`, method, done, total })
-      await wait(150)
+      await sleep(150)
     }
   }
   const handlers = {
@@ -208,7 +213,7 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
     ],
     'link.connect': async ({ transport, readOnly }, ctx) => {
       ctx.progress({ percent: -1, text: 'Waiting for heartbeats' })
-      await wait(700)
+      await sleep(700)
       ctx.signal.throwIfAborted()
       if (transport.kind === 'tcp') throw new Error(`connect ECONNREFUSED ${transport.host}:${transport.port}`)
       await steps(ctx, 'Getting parameters', 1500, 900)
@@ -249,7 +254,7 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
     'vehicle.commandInt': () => none,
     'vehicle.arm': async ({ vehicle, arm }) => {
       const c = find(vehicle)
-      await wait(200)
+      await sleep(200)
       c.armed = arm
       say(c, 5, arm ? 'Arming motors' : 'Disarming motors')
       if (!arm) extras.ended(c.info, fastOf(c))
@@ -257,7 +262,7 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
       return ok
     },
     'vehicle.setMode': async ({ vehicle, mode }) => {
-      await wait(100)
+      await sleep(100)
       find(vehicle).mode = mode
       publish()
       return ok
@@ -289,7 +294,7 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
     'params.writeByName': async ({ vehicle, values }, ctx) => {
       const c = find(vehicle)
       ctx.progress({ percent: -1, text: `Writing ${values.length} parameters the vehicle doesn't list, pass 1` })
-      await wait(300)
+      await sleep(300)
       const has = values.filter((p) => p.name.endsWith('_ENABLE'))
       for (const p of has) c.params.set(p.name, param(p.name, p.value, 2, 0))
       server.emit('params', { key: vehicle, changed: has.flatMap((p) => c.params.get(p.name) ?? []) })
@@ -302,7 +307,7 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
       return [...c.params.values()]
     },
     'ftp.list': async ({ path }) => {
-      await wait(150)
+      await sleep(150)
       const at = path === '/' ? '/' : `${path}/`
       if (path !== '/' && !files.get(path)?.isDirectory) return unavailable(`ftp.list of ${path}`)
       return [...files].filter(([p]) => p.startsWith(at) && !p.slice(at.length).includes('/')).map(([p, f]) => ({ name: p.slice(at.length), fullPath: p, ...f }))
@@ -324,7 +329,7 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
       // a test names those that this vehicle is not to take
       const refused = (globalThis as { fakeRefuses?: string[] }).fakeRefuses ?? []
       for (const [i, { name, value }] of values.entries()) {
-        await wait(60)
+        await sleep(60)
         const p = refused.includes(name) ? undefined : c.params.get(name)
         if (p) c.params.set(name, { ...p, value: Math.fround(value) })
         done.push(p ? { name, ok: true, value: Math.fround(value) } : { name, ok: false, error: 'No such parameter' })
@@ -385,7 +390,7 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
       const keys = p.kind === 'formation' ? p.followers.map((f) => f.vehicle) : p.kind === 'path' ? p.followers : [p.air, ...p.others]
       while (!signal.aborted) {
         progress({ text: 'Following the leader', crafts: keys.map((key, i) => ({ key, distance: 3 + i })) })
-        await wait(500)
+        await sleep(500)
       }
       throw new Error('Canceled')
     },
@@ -410,8 +415,8 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
     for (const { vehicle, names } of watched.values()) {
       const c = crafts.get(vehicle)
       if (!c || !names.includes('ATTITUDE')) continue
-      const f = fastOf(c), rad = Math.PI / 180
-      server.emit('watched', { key: vehicle, time: f.time, msgid: 30, name: 'ATTITUDE', data: { roll: f.roll * rad, pitch: f.pitch * rad, yaw: f.yaw * rad, rollspeed: 0.1 * Math.sin(now()), pitchspeed: 0, yawspeed: 0.05 } } as never)
+      const f = fastOf(c)
+      server.emit('watched', { key: vehicle, time: f.time, msgid: 30, name: 'ATTITUDE', data: { roll: f.roll * DEG, pitch: f.pitch * DEG, yaw: f.yaw * DEG, rollspeed: 0.1 * Math.sin(now()), pitchspeed: 0, yawspeed: 0.05 } } as never)
     }
   }, 40)
   setInterval(publish, 200)

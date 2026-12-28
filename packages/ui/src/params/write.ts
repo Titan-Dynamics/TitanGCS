@@ -1,4 +1,5 @@
 import type { VehicleKey } from '@tgcs/core/api/link.ts'
+import { roundFloat } from '@tgcs/core/params/param.ts'
 import { ParamWriteQueue } from '@tgcs/core/params/queue.ts'
 import { showMessage, toast } from '../components/index.ts'
 import { link } from '../stores/index.ts'
@@ -39,7 +40,7 @@ export async function writeParam(name: string, value: number, { delay = 0, quiet
   }
   const ok = await queue.write(name, value, delay)
   if (ok) {
-    if (!quiet) sayWritten(`${name} = ${Number(Math.fround(value).toPrecision(7))}`)
+    if (!quiet) sayWritten(`${name} = ${roundFloat(Math.fround(value))}`)
   } else {
     const reason = reasons.get(`${key} ${name}`)
     void showMessage('Error', `Set ${name} Failed${reason ? `\n${reason}` : ''}`)

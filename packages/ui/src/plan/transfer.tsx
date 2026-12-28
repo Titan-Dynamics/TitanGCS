@@ -1,14 +1,12 @@
 /** Read and Write. TP FlightPlanner.cs BUT_read_Click, BUT_write_Click, saveWPs; Controls/MissionTransferDialog.cs. */
-import { useEffect, useState } from 'react'
 import type { TransferMethod, TransferProgress } from '@tgcs/core/api/plan.ts'
-import type { MissionItem, MissionType } from '@tgcs/core/mission/item.ts'
+import { missionNoun, type MissionItem, type MissionType } from '@tgcs/core/mission/item.ts'
 import type { PlanProblem } from '@tgcs/core/mission/editor.ts'
-import { confirm, ProgressDialog, showError, showMessage, toast } from '../components/index.ts'
-import { ask } from '../components/dialogs.tsx'
+import { clockText } from '@tgcs/core/util/time.ts'
+import { confirm, showError, showMessage, toast, withProgress, type Work } from '../components/index.ts'
 import { link, readParam, readSetting, useLinks, writeSetting } from '../stores/index.ts'
 import { editor, plan, usePlanScreen } from './context.ts'
 import { setPlanSettings } from './state.ts'
-import { nameOfPlan } from './table-cells.ts'
 
 // ---- the choice ----
 
@@ -23,44 +21,30 @@ export function chooseMethod(method: TransferMethod): void {
 // ---- the window ----
 
 const NOUN = ['Waypoints', 'Fence points', 'Rally points'] as const
-type Run = (options: { signal: AbortSignal; onProgress(p: TransferProgress): void }) => Promise<void>
-function Transfer({ verb, type, linkName, run, onDone }: { verb: 'Write' | 'Read'; type: MissionType; linkName: string; run: Run; onDone(e?: unknown): void }) {
-  const [abort] = useState(() => new AbortController())
-  const [now, setNow] = useState<TransferProgress>()
-  const [canceling, setCanceling] = useState(false)
-  const [seconds, setSeconds] = useState(0)
-  useEffect(() => {
-    const started = performance.now()
-    const timer = setInterval(() => setSeconds((performance.now() - started) / 1000), 250)
-    return () => clearInterval(timer)
-  }, [])
-  useEffect(() => {
-    run({ signal: abort.signal, onProgress: setNow }).then(() => onDone(), (e: unknown) => onDone(abort.signal.aborted ? undefined : e ?? new Error('It failed')))
-    // once: the window is the transfer
-  }, [])  
-  const cancel = () => {
-    setCanceling(true)
-    abort.abort()
-  }
-  return (
-    <ProgressDialog title={verb} subtitle={`${verb === 'Write' ? 'Writing' : 'Reading'} the ${nameOfPlan(type)}`} percent={now?.percent ?? -1} text={canceling ? 'Canceling…' : now?.text ?? ''} onCancel={cancel}
-      facts={[
-        ...(now?.total ? [{ name: NOUN[type], value: `${now.done} / ${now.total}` }] : []),
-        ...(now ? [{ name: 'Method', value: now.method }] : []), { name: 'Link', value: linkName }, { name: 'Time', value: `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` },
-      ]} />
-  )
-}
+type Run = (options: Work<TransferProgress>) => Promise<void>
 /** True when it went through; what the vehicle said against it is shown. */
 async function transfer(verb: 'Write' | 'Read', type: MissionType, run: Run): Promise<boolean> {
   const { vehicle } = plan()
   if (!vehicle) return false
   const linkName = useLinks.getState().links[vehicle.linkId]?.label ?? vehicle.linkId
   let finished = false
-  const error = await ask<unknown>((done) => <Transfer verb={verb} type={type} linkName={linkName} onDone={done} run={async (o) => {
-    await run(o)
-    finished = !o.signal.aborted
-  }} />)
-  if (error) await showError(verb === 'Write' ? `The ${nameOfPlan(type)} could not be written` : `The ${nameOfPlan(type)} could not be read`, error)
+  let signal: AbortSignal | undefined
+  try {
+    await withProgress<void, TransferProgress>(verb, async (o) => {
+      signal = o.signal
+      await run(o)
+      finished = !o.signal.aborted
+    }, {
+      subtitle: `${verb === 'Write' ? 'Writing' : 'Reading'} the ${missionNoun(type)}`,
+      facts: (now, seconds) => [
+        ...(now?.total ? [{ name: NOUN[type], value: `${now.done} / ${now.total}` }] : []),
+        ...(now ? [{ name: 'Method', value: now.method }] : []), { name: 'Link', value: linkName }, { name: 'Time', value: clockText(seconds, { hours: 'never' }) },
+      ],
+    })
+  } catch (e) {
+    // canceled: no error
+    if (!signal?.aborted) await showError(verb === 'Write' ? `The ${missionNoun(type)} could not be written` : `The ${missionNoun(type)} could not be read`, e ?? new Error('It failed'))
+  }
   return finished
 }
 const noVehicle = () => showMessage('Not connected', 'Please connect first')
@@ -150,13 +134,13 @@ export const writePlan = (method?: TransferMethod): Promise<void> => once(async 
     if (values.length) {
       try {
         const failed = (await link.call('params.write', { vehicle: key, values })).filter((r) => !r.ok)
-        if (failed.length) await showMessage('Write', `The ${nameOfPlan(type)} was written, but the vehicle did not take ${failed.map((f) => f.name).join(', ')}.`)
+        if (failed.length) await showMessage('Write', `The ${missionNoun(type)} was written, but the vehicle did not take ${failed.map((f) => f.name).join(', ')}.`)
       } catch (e) {
         await showError('The radii were not set', e)
       }
     }
   }
-  toast({ tone: 'success', title: `The ${nameOfPlan(type)} ${type === 2 ? 'were' : 'was'} written` })
+  toast({ tone: 'success', title: `The ${missionNoun(type)} ${type === 2 ? 'were' : 'was'} written` })
 })()
 
 /** Ctrl+M: the app takes the plan as what the vehicle has, and sends nothing. TP: "what the vehicle holds isn't known". */

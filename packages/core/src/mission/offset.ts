@@ -3,6 +3,7 @@
  * OffsetPoint, DoSquare, DoMiter). The raw outline is the same; Clipper then unites it with a sweep line over whole
  * numbers, and here the pieces of it with the inside on one side only are joined up, which gives the same area.
  */
+import { wrapPi } from '../util/math.ts'
 import { roundAway } from './dotnet.ts'
 
 export interface XY {
@@ -145,10 +146,7 @@ function unite(path: Path): Path[] {
         if (ways.length === 0) break
         // the sharpest turn left, so that parts that only touch stay apart
         const heading = Math.atan2(at.y - prev.y, at.x - prev.x)
-        const turn = (p: XY) => {
-          const t = Math.atan2(p.y - at.y, p.x - at.x) - heading
-          return t - 2 * Math.PI * Math.ceil((t - Math.PI) / (2 * Math.PI))
-        }
+        const turn = (p: XY) => wrapPi(Math.atan2(p.y - at.y, p.x - at.x) - heading)
         let best = 0
         for (let w = 1; w < ways.length; w++) if (turn(ways[w]!) > turn(ways[best]!)) best = w
         prev = at

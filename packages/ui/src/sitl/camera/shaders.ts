@@ -1,4 +1,5 @@
 /** The camera's shaders: the ones of the maintainer's ardupilot-sitl (sitl_video.py), in WebGL 2's language. */
+import { EARTH_RADIUS } from '@tgcs/core/mission/geodesy.ts'
 import { HEIGHT, IMAGE } from './layers.ts'
 
 const head = `#version 300 es
@@ -15,7 +16,7 @@ const scene = `${head}
 #define DEM_ZMAX ${HEIGHT.zoom}
 #define DEM_LEVELS ${HEIGHT.levels}
 #define DEM_N ${HEIGHT.n}.0
-const float EARTH_R = 6371000.0;
+const float EARTH_R = ${EARTH_RADIUS}.0;
 uniform vec3 u_sun;        // towards the sun: east, north, up
 uniform vec3 u_cam;        // the camera: meters east and north of a fixed point, meters above sea level
 uniform vec4 u_cloud;      // cloud base (m above sea level), how much of the sky is cloud, drift so far (m east, north)

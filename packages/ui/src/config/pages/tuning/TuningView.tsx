@@ -1,6 +1,7 @@
 import './tuning.css'
 import { NoVehicle } from '../../../windows/NoVehicle.tsx'
 import { useRef, useState, type ReactNode } from 'react'
+import { roundFloat } from '@tgcs/core/params/param.ts'
 import { newIn47 } from '@tgcs/core/tuning/changes47.ts'
 import { kindOf, limitsOf, lockedTo, shownCards, startsLocked, unitOf, type ShownRow } from '@tgcs/core/tuning/changes.ts'
 import { COPTER, PLANE, ROVER, type TuningPage } from '@tgcs/core/tuning/pages.ts'
@@ -10,8 +11,6 @@ import { Foot, RowInput } from './controls.tsx'
 import { LivePlot, plotFor } from './LivePlot.tsx'
 import { useChanges, type Waiting } from './use-changes.ts'
 
-const trim = (x: number) => Number(x.toPrecision(7))
-
 /** What is picked: what it is, what the vehicle has, and how the vehicle follows while it is tuned. */
 function Side({ shown, card, waiting: w, locked }: { shown: ShownRow; card: string; waiting: Waiting; locked: boolean }) {
   const { param, row, scale } = shown
@@ -20,7 +19,7 @@ function Side({ shown, card, waiting: w, locked }: { shown: ShownRow; card: stri
   const set = (v: number) => w.set([[param.name, v]], locked)
   const say = (v: number) => {
     const k = kindOf(shown, meta)
-    return k.kind === 'options' ? k.all.find((c) => c.value === Math.round(v))?.name ?? `${v}` : `${formatNumber(trim(v / scale))}${unit ? ` ${unit}` : ''}`
+    return k.kind === 'options' ? k.all.find((c) => c.value === Math.round(v))?.name ?? `${v}` : `${formatNumber(roundFloat(v / scale))}${unit ? ` ${unit}` : ''}`
   }
   const plot = plotFor(param.name), other = locked ? lockedTo(param.name) : undefined
   return (
@@ -31,15 +30,15 @@ function Side({ shown, card, waiting: w, locked }: { shown: ShownRow; card: stri
       <RowInput shown={shown} waiting={w} locked={locked} label={`${param.name} value`} big />
       {kind === 'number' && min !== undefined && max !== undefined && (
         <div className="col g4">
-          <Slider label={`${param.name} slider`} value={value / scale} min={Math.min(min, value / scale)} max={Math.max(max, value / scale)} step={step} onChange={(v) => set(trim(v * scale))} />
+          <Slider label={`${param.name} slider`} value={value / scale} min={Math.min(min, value / scale)} max={Math.max(max, value / scale)} step={step} onChange={(v) => set(roundFloat(v * scale))} />
           <div className="fx s12 t2" style={{ justifyContent: 'space-between' }}><span>{min}</span><span>{max}</span></div>
         </div>
       )}
       <div className="col">
-        <KeyValue name="On the vehicle">{say(param.value)}</KeyValue>
-        {param.defaultValue !== undefined && <KeyValue name="Default">{say(param.defaultValue)}</KeyValue>}
-        <KeyValue name="Takes effect">{meta?.rebootRequired ? 'After a restart' : 'Straight away'}</KeyValue>
-        {other !== undefined && w.params.has(other) && <KeyValue name="Goes with">{other}</KeyValue>}
+        <KeyValue name="On the vehicle" value={say(param.value)} />
+        {param.defaultValue !== undefined && <KeyValue name="Default" value={say(param.defaultValue)} />}
+        <KeyValue name="Takes effect" value={meta?.rebootRequired ? 'After a restart' : 'Straight away'} />
+        {other !== undefined && w.params.has(other) && <KeyValue name="Goes with" value={other} />}
       </div>
       <div className="fx g12">
         {w.changes.has(param.name) && <LinkButton onClick={() => set(param.value)}>Back to {say(param.value)}</LinkButton>}
@@ -89,7 +88,7 @@ function Tuning({ title, page, none, compact, buttons, under }: TuningViewProps)
                 {shownRows.map((shown) => {
                   const { name } = shown.param, kind = kindOf(shown, w.meta(name)).kind
                   return (
-                    <div key={shown.row.label} className={cx('tn-row', now?.shown.param.name === name && 'on', w.failed.has(name) && 'failed')} onClick={() => setPicked(name)} onFocus={() => setPicked(name)}>
+                    <div key={shown.row.label} className={cx('tn-row', now?.shown.param.name === name && 'on seld', w.failed.has(name) && 'failed')} onClick={() => setPicked(name)} onFocus={() => setPicked(name)}>
                       <span className="grow el" data-tip={[name, w.meta(name)?.description].filter(Boolean).join('\n')}>{shown.row.label}</span>
                       <span className={cx('tn-in', kind)}><RowInput shown={shown} waiting={w} locked={locked} label={`${card.title} ${shown.row.label}`} /></span>
                     </div>

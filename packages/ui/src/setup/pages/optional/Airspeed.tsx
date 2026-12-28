@@ -1,8 +1,8 @@
 /** TP ConfigHWAirspeed.cs and its Layout. */
 import { useState } from 'react'
-import { Button, Card, confirm, Select, showError, showMessage } from '../../../components/index.ts'
+import { Button, Card, confirm, KeyValue, Select, showError, showMessage } from '../../../components/index.ts'
 import { link, useField, useParams, useSelectedKey, useUnits } from '../../../stores/index.ts'
-import { ParamRow, refusal, Said, Setting, SetupPage, useArmed } from '../mandatory/parts.tsx'
+import { ParamRow, refusal, Said, SetupPage, useArmed } from '../mandatory/parts.tsx'
 import { Choose, has, hiddenText, Missing, NeedsReboot, Reading, Readings, useHidden, useSensorState, useWhole, worded } from './parts.tsx'
 
 const MS4525 = 1, ANALOG = 2
@@ -31,7 +31,7 @@ function Zero() {
       await showError('Airspeed', e)
     }
   }
-  return <Setting name={state === 'done' ? <Said tone="good">The vehicle took it. It needs a moment to settle.</Said> : 'Reset calibration'}><Button disabled={armed || !key} busy={state === 'busy'} tip={armed ? 'Disarm the vehicle first' : undefined} onClick={() => void zero()}>Reset</Button></Setting>
+  return <KeyValue name={state === 'done' ? <Said tone="good">The vehicle took it. It needs a moment to settle.</Said> : 'Reset calibration'}><Button disabled={armed || !key} busy={state === 'busy'} tip={armed ? 'Disarm the vehicle first' : undefined} onClick={() => void zero()}>Reset</Button></KeyValue>
 }
 
 export default function Airspeed() {

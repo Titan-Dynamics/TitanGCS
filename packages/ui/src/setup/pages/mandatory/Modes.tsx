@@ -2,11 +2,11 @@
 import { canBeSimple, isReceived, modeChannel, modeChannelParam, modeParam, modeRanges, parseOptions, positionOf, switchPlace, usualOptions } from '@tgcs/core/setup/channels.ts'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import { useState } from 'react'
-import { Button, Card, Checkbox, Dialog } from '../../../components/index.ts'
+import { Button, Card, Checkbox, Dialog, KeyValue, Table, Tr } from '../../../components/index.ts'
 import { ParamControl, ParamSelect, useMeta, useParamValue } from '../../../params/index.ts'
 import { useParams, useSelectedVehicle, useSetting } from '../../../stores/index.ts'
 import { useModes } from '../../../shell/modes.ts'
-import { About, LinkTo, PulseBar, Setting, SetupPage, Table, Tr, usePulses } from './parts.tsx'
+import { About, LinkTo, PulseBar, SetupPage, usePulses } from './parts.tsx'
 
 export default function Modes() {
   const v = useSelectedVehicle()
@@ -31,10 +31,10 @@ function For({ v }: { v: VehicleInfo }) {
     <SetupPage title="Flight Modes" width={1100}>
       <div className="cards" style={{ '--least': '440px' } as React.CSSProperties}>
         <div className="col g12" style={{ minWidth: 0 }}>
-          {param && <Card><Setting name="Mode channel">
+          {param && <Card><KeyValue name="Mode channel">
             {channel > 0 && <span className="fx g8" style={{ width: 170 }}><PulseBar value={pulse ?? 0} label="Mode channel now" /><span className="n">{isReceived(pulse) ? pulse : 'No signal'}</span></span>}
             <ParamSelect name={param} label="Mode channel" width={130} options={[{ value: 0, label: 'Disabled' }, ...Array.from({ length: 16 }, (_, i) => ({ value: i + 1, label: `Channel ${i + 1}` }))]} />
-          </Setting></Card>}
+          </KeyValue></Card>}
           {modeParam(params, 1) === undefined ? <About>This vehicle has no mode switch.</About> : <Table label="Flight modes" columns={`24px 100px minmax(150px,1fr)${simple ? ' 80px 110px' : ''}`} least={simple ? 520 : 320} heads={heads}>
             {modeRanges.map((range, i) => {
               const name = modeParam(params, i + 1)
@@ -43,10 +43,10 @@ function For({ v }: { v: VehicleInfo }) {
               return <Tr key={range} now={i === position} label={`Flight Mode ${i + 1}`} cells={[i + 1, range, <ParamSelect key="m" name={name} label={`Flight Mode ${i + 1}`} options={list} />, ...(simple ? [<Bit key="s" name="SIMPLE" bit={i} label={`Simple Mode ${i + 1}`} disabled={!canBeSimple(mode)} />, params.has('SUPER_SIMPLE') && <Bit key="u" name="SUPER_SIMPLE" bit={i} label={`Super Simple Mode ${i + 1}`} disabled={!canBeSimple(mode)} />] : [])]} />
             })}
           </Table>}
-          {simple && <Card><Setting name="Simple and Super Simple description"><LinkTo href="https://ardupilot.org/copter/docs/simpleandsuper-simple-modes.html">Read more</LinkTo></Setting></Card>}
+          {simple && <Card><KeyValue name="Simple and Super Simple description"><LinkTo href="https://ardupilot.org/copter/docs/simpleandsuper-simple-modes.html">Read more</LinkTo></KeyValue></Card>}
         </div>
         <div className="col g12" style={{ minWidth: 0 }}>
-          <Card><Setting name="Aux functions"><Button onClick={() => setEditing(options.join('\n'))}>Edit list</Button></Setting></Card>
+          <Card><KeyValue name="Aux functions"><Button onClick={() => setEditing(options.join('\n'))}>Edit list</Button></KeyValue></Card>
           {there.length === 0 ? <About>This vehicle has none of the parameters listed.</About> : <Table label="Aux functions" columns="90px minmax(120px,1fr) minmax(160px,1.6fr)" least={420} heads={['Channel', 'Position', 'Function']}>
             {there.map((o) => {
               const c = Number(/^RC(\d+)_OPTION$/.exec(o)?.[1] ?? 0), now = pulses[c - 1]

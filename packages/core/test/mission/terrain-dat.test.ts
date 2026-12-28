@@ -4,7 +4,8 @@
  */
 import { createHash } from 'node:crypto'
 import { expect, it } from 'vitest'
-import { blockCount, crc16, datName, IO_BLOCK_SIZE, makeBlock, type Ground } from '../../src/mission/terrain-dat.ts'
+import { blockCount, datName, IO_BLOCK_SIZE, makeBlock, type Ground } from '../../src/mission/terrain-dat.ts'
+import { crc16Ccitt } from '../../src/util/crc.ts'
 
 // exact in doubles on any machine, so C# and JavaScript have the same; quarter meters and holes included
 function height(lat: number, lon: number): number {
@@ -28,7 +29,7 @@ it.each([
 
 it('names and checks as TP and ArduPilot', async () => {
   expect([datName(-36, 149), datName(5, -7), datName(47, 8)]).toEqual(['S36E149.DAT', 'N05W007.DAT', 'N47E008.DAT'])
-  expect(crc16(new TextEncoder().encode('123456789'))).toBe(0x31c3)
+  expect(crc16Ccitt(new TextEncoder().encode('123456789'))).toBe(0x31c3)
   const b = await makeBlock(-36, 149, 0, 100, ground)
   expect([b.length, IO_BLOCK_SIZE, b[1820], b[1821]]).toEqual([2048, 2048, 0xdc, 0xff])
 })

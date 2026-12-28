@@ -1,5 +1,6 @@
 /** The user's speech texts with the vehicle's values in them. TP Common.cs speechConversion. */
 import { MAV_SEVERITY } from '../mavlink/generated/enums.ts'
+import { enumName } from '../mavlink/names.ts'
 import { unitMultiplier } from '../util/units.ts'
 import type { CurrentState } from './current-state.ts'
 import { fieldInfo } from './field-info.ts'
@@ -46,7 +47,7 @@ export function speechConversion(cs: CurrentState, input: string): string {
     const v = cs[name as keyof CurrentState] as unknown
     if (info.type === 'float') return fixed(shown(name as keyof CurrentState), 1)
     if (typeof v === 'boolean') return v ? 'True' : 'False'
-    if (name === 'messageHighSeverity') return Object.entries(MAV_SEVERITY).find(([, n]) => n === v)?.[0] ?? String(v)
+    if (name === 'messageHighSeverity') return enumName(MAV_SEVERITY, v as number) ?? String(v)
     if (info.type === 'date' || info.type === 'object') return whole
     return String(v)
   })

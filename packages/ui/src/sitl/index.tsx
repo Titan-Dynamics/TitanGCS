@@ -1,6 +1,6 @@
 import './sitl.css'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Button, Card, Checkbox, Combobox, confirm, cx, Field, NumberField, ProgressBar, prompt, Segmented, Select, showMessage, Tabs } from '../components/index.ts'
+import { Button, Card, Checkbox, Combobox, confirm, cx, Field, KeyValue, NumberField, ProgressBar, prompt, Segmented, Select, showMessage, Tabs, Tiles } from '../components/index.ts'
 import { MapMarker, MapView, Scale, useMap, ZoomRail, type LngLat } from '../map/index.ts'
 import { HomeMark } from '../map/MissionLayer.tsx'
 import { useShortcut } from '../shell/shortcuts.ts'
@@ -36,7 +36,6 @@ function Show({ at }: { at: LngLat }) {
   useEffect(() => void map.jumpTo({ center: [at.lng, at.lat], zoom: 16 }), [map, at])
   return null
 }
-const Line = ({ name, children }: { name: string; children: ReactNode }) => <div className="kv"><span className="k">{name}</span>{children}</div>
 
 /** TP GCSViews/SITL.cs, its SIMULATION screen. */
 export default function Sitl() {
@@ -157,23 +156,18 @@ export default function Sitl() {
         {!starting && seen && (
           <div className="sitl-now">
             <CameraCard key={`${status.run} ${seen.instance}`} instance={seen.instance} camera={seen.camera} alone={printed.length === 1}>
-              {printed.length > 1 && <Line name="Vehicle"><Select label="Vehicle" onCard width={168} value={text!.vehicle} onChange={pick} options={printed.map((p) => ({ value: p.vehicle, label: nameOf(p.vehicle) }))} /></Line>}
+              {printed.length > 1 && <KeyValue name="Vehicle"><Select label="Vehicle" onCard width={168} value={text!.vehicle} onChange={pick} options={printed.map((p) => ({ value: p.vehicle, label: nameOf(p.vehicle) }))} /></KeyValue>}
             </CameraCard>
           </div>
         )}
         <div className={cx('cards', active && 'off')}><fieldset disabled={active}>
           {/* one at a time, kept for the next time: TP SITL.Layout.cs Pick */}
-          <div className="sitl-tiles" role="radiogroup" aria-label="Vehicle">
-            {tiles.map((t, i) => (
-              <button key={t.name} type="button" role="radio" aria-checked={i === which} aria-label={t.name} className={cx('card sitl-tile', i === which && 'on')} onClick={() => setVehicle(i)}>
-                <svg aria-hidden width="56" height="56" viewBox="0 0 64 64" fill="currentColor">{t.picture}</svg>
-                <span className="col grow"><span className="s15" style={{ fontWeight: 700 }}>{t.name}</span><span className="s12 t2">{t.about}</span></span>
-              </button>
-            ))}
-          </div>
+          <Tiles label="Vehicle" least={170} value={which} onPick={(i: number) => setVehicle(i)} options={tiles.map((t, i) => ({
+            value: i, title: t.name, text: t.about, label: t.name, art: <svg className="sitl-art" width="56" height="56" viewBox="0 0 64 64" fill="currentColor">{t.picture}</svg>,
+          }))} />
           <Card title="Home Location">
-            <Line name="Location"><Select label="Location" onCard width={204} value={chosen.Name} onChange={(n) => choose(n)} options={places.map((p) => ({ value: p.Name, label: p.Name, ...(p !== firstPlace && { group: own.includes(p) ? 'Saved' : 'ArduPilot' }) }))} /></Line>
-            <Line name="Heading"><NumberField aria-label="Heading" onCard width={96} unit="°" min={0} max={360} value={heading} onChange={setHeading} /></Line>
+            <KeyValue name="Location"><Select label="Location" onCard width={204} value={chosen.Name} onChange={(n) => choose(n)} options={places.map((p) => ({ value: p.Name, label: p.Name, ...(p !== firstPlace && { group: own.includes(p) ? 'Saved' : 'ArduPilot' }) }))} /></KeyValue>
+            <KeyValue name="Heading"><NumberField aria-label="Heading" onCard width={96} unit="°" min={0} max={360} value={heading} onChange={setHeading} /></KeyValue>
             <div className="fx g4">
               <Button size="small" className="grow" tip="Goes to a place or an address" onClick={() => void find()}>Find</Button>
               <Button size="small" className="grow" tip="Keeps where home is now under a name you give" onClick={() => void add()}>Add</Button>
@@ -181,26 +175,26 @@ export default function Sitl() {
             </div>
           </Card>
           <Card title="Options">
-            <Line name="Version"><Select label="Version" onCard width={168} value={releases[version] ? version : STABLE} onChange={setVersion} options={releases.map(([, label], value) => ({ value, label }))} /></Line>
-            <Line name="Model"><Combobox label="Model" onCard width={168} value={model} onChange={setModel} options={[{ value: '', label: 'Default' }, ...models.map((m) => ({ value: m, label: m }))]} allow={(t) => /^[\w+.:-]*$/.test(t)} /></Line>
-            <Line name="Speed"><NumberField aria-label="Simulation speed" onCard width={96} unit="x" min={1} max={100} value={speedup} onChange={setSpeedup} /></Line>
-            <Line name="Wipe"><Checkbox label="Wipe" tip="Start with default parameters" checked={wipe} onChange={setWipe} /></Line>
-            <Line name="Logging"><Checkbox label="Logging" tip="The vehicle writes DataFlash logs" checked={logging} onChange={setLogging} /></Line>
-            <Line name="Wind speed"><NumberField aria-label="Wind speed" onCard width={96} unit="m/s" min={0} max={40} decimals={0} value={speed} onChange={setSpeed} /></Line>
-            <Line name="Wind direction"><NumberField aria-label="Wind direction" data-tip="The direction it blows from" onCard width={96} unit="°" min={0} max={359} decimals={0} value={direction} onChange={setDirection} /></Line>
-            <Line name="Turbulence"><NumberField aria-label="Turbulence" onCard width={96} unit="m/s" min={0} max={20} decimals={0} value={turbulence} onChange={setTurbulence} /></Line>
-            <Line name="Extra command line"><Field aria-label="Extra command line" onCard width={200} value={extra} onChange={setExtra} placeholder="--defaults my.parm" /></Line>
+            <KeyValue name="Version"><Select label="Version" onCard width={168} value={releases[version] ? version : STABLE} onChange={setVersion} options={releases.map(([, label], value) => ({ value, label }))} /></KeyValue>
+            <KeyValue name="Model"><Combobox label="Model" onCard width={168} value={model} onChange={setModel} options={[{ value: '', label: 'Default' }, ...models.map((m) => ({ value: m, label: m }))]} allow={(t) => /^[\w+.:-]*$/.test(t)} /></KeyValue>
+            <KeyValue name="Speed"><NumberField aria-label="Simulation speed" onCard width={96} unit="x" min={1} max={100} value={speedup} onChange={setSpeedup} /></KeyValue>
+            <KeyValue name="Wipe"><Checkbox label="Wipe" tip="Start with default parameters" checked={wipe} onChange={setWipe} /></KeyValue>
+            <KeyValue name="Logging"><Checkbox label="Logging" tip="The vehicle writes DataFlash logs" checked={logging} onChange={setLogging} /></KeyValue>
+            <KeyValue name="Wind speed"><NumberField aria-label="Wind speed" onCard width={96} unit="m/s" min={0} max={40} decimals={0} value={speed} onChange={setSpeed} /></KeyValue>
+            <KeyValue name="Wind direction"><NumberField aria-label="Wind direction" data-tip="The direction it blows from" onCard width={96} unit="°" min={0} max={359} decimals={0} value={direction} onChange={setDirection} /></KeyValue>
+            <KeyValue name="Turbulence"><NumberField aria-label="Turbulence" onCard width={96} unit="m/s" min={0} max={20} decimals={0} value={turbulence} onChange={setTurbulence} /></KeyValue>
+            <KeyValue name="Extra command line"><Field aria-label="Extra command line" onCard width={200} value={extra} onChange={setExtra} placeholder="--defaults my.parm" /></KeyValue>
           </Card>
           <CameraOptionsCard />
           <RadioOptionsCard />
           {/* how many, how far apart and how they are linked, for Start to start the vehicle picked as a swarm: TP SITL.Layout.cs SwarmCard */}
           <OptionCard title="Swarm" label="Swarm on" on={swarm} onChange={setSeveral} disabled={!tile.swarm}>
-            <Line name="Count"><NumberField aria-label="Count" onCard width={96} min={2} max={100} decimals={0} value={count} onChange={setCount} /></Line>
-            <Line name="Spacing"><NumberField aria-label="Spacing" data-tip="Between vehicles, along the heading" onCard width={96} unit="m" min={1} max={1000} decimals={0} value={spacing} onChange={setSpacing} /></Line>
-            <Line name="Links">
+            <KeyValue name="Count"><NumberField aria-label="Count" onCard width={96} min={2} max={100} decimals={0} value={count} onChange={setCount} /></KeyValue>
+            <KeyValue name="Spacing"><NumberField aria-label="Spacing" data-tip="Between vehicles, along the heading" onCard width={96} unit="m" min={1} max={1000} decimals={0} value={spacing} onChange={setSpacing} /></KeyValue>
+            <KeyValue name="Links">
               <Segmented look="accent" label="Links" value={one ? 'one' : 'each'} onChange={(v) => setOneLink(v === 'one')}
                 options={[{ value: 'one', label: 'One link', disabled: tile.vehicle === 'rover' }, { value: 'each', label: 'Separate' }]} />
-            </Line>
+            </KeyValue>
           </OptionCard>
         </fieldset></div>
         {/* TP SITL.Layout.cs _go: the one way to start and to stop. Under the options, by the maintainer, where TP has it over them; how a start goes is over it */}

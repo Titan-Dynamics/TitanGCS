@@ -1,6 +1,7 @@
 /** The motor diagrams ArduPilot's guide has, which ship with the app, drawn in the app's own colors. */
 import { useEffect, useState } from 'react'
 import { frameFile, parseMotorFrame, PROPELLER, type MotorFrame } from '@tgcs/core/setup/motor-frame.ts'
+import { cx } from '../../../components/cx.ts'
 
 const files = import.meta.glob<string>('../../../../../core/data/MotorFrames/*.svg', { query: '?raw', import: 'default' })
 const read = new Map<string, MotorFrame | undefined>()
@@ -32,7 +33,7 @@ export interface FrameDrawingProps {
 /** A frame to pick: its drawing, its name and a word about it, pressed while it is the vehicle's. One with no drawing has its first letter. */
 export function FramePick({ frame, name, about, on, disabled, onPick }: { frame: MotorFrame | undefined; name: string; about: string; on: boolean; disabled?: boolean; onPick(): void }) {
   return (
-    <button type="button" className="pick" aria-pressed={on} aria-label={`${name}, ${about}`} disabled={disabled} onClick={onPick}>
+    <button type="button" className={cx('pick', on && 'seld')} aria-pressed={on} aria-label={`${name}, ${about}`} disabled={disabled} onClick={onPick}>
       <span className="art" aria-hidden>{frame ? <FrameDrawing frame={frame} label="" /> : <span className="t3" style={{ fontSize: 26 }}>{name[0]}</span>}</span>
       <span className="n">{name}</span><small>{about}</small>
     </button>

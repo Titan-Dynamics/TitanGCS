@@ -1,6 +1,3 @@
-.or { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; min-height: 36px; }
-.or .oc { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
-.or .oh { grid-column: 1 / -1; }
 .obar { display: flex; align-items: center; gap: 10px; min-height: 34px; }
 .obar > .grow { min-width: 0; overflow-wrap: anywhere; }
 .olast { margin: 0; max-height: 190px; overflow: auto; font: 11px/1.5 var(--mono); white-space: pre; color: var(--t2); }

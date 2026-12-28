@@ -2,6 +2,8 @@
  * The EGM96 geoid's height above the WGS 84 ellipsoid, to degree and order 360. TP's ExtLibs/GeoidHeightsDotNet (LGPL 3),
  * which is NIMA's F477 program. The coefficients are handed in: packages/outputs/src/data/egm96.json has them.
  */
+import { WGS84_A } from '../mission/geodesy.ts'
+
 export interface GeoidCoefficients { cc: Float32Array; cs: Float32Array; hc: Float32Array; hs: Float32Array }
 
 const N = 360
@@ -12,7 +14,8 @@ const inverse = Float64Array.from(root, (r) => 1 / r)
 export function undulation({ cc, cs, hc, hs }: GeoidCoefficients, latDeg: number, lngDeg: number): number {
   const lat = (latDeg * Math.PI) / 180, lng = (lngDeg * Math.PI) / 180
   // the point's distance from the center, its geocentric latitude, and normal gravity there
-  const e2 = 0.00669437999013, a = 6378137
+  // F477's e2, rounded as it has it
+  const e2 = 0.00669437999013, a = WGS84_A
   const s2 = Math.sin(lat) ** 2
   const n = a / Math.sqrt(1 - e2 * s2)
   const across = n * Math.cos(lat), up = n * (1 - e2) * Math.sin(lat)

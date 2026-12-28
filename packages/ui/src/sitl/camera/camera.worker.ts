@@ -1,5 +1,6 @@
 /** Draws and encodes the cameras of the simulated vehicles, all on one WebGL context, away from the interface. sitl_video.py Feed. */
 import { isAnalog, type CameraFeed } from '@tgcs/core/api/services-camera.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 import { Encoder } from './encoder.ts'
 import { HEIGHT, mercator, tileHeight, type Fetched } from './layers.ts'
 import { CAMERA_HEIGHT, Renderer, Shared, type Picture, type View } from './renderer.ts'
@@ -89,7 +90,7 @@ class Drawer {
     while (!this.#closed && this.#home === undefined) {
       const tile: Fetched = await this.#store.load({ kind: 'height', z: HEIGHT.zoom, x: Math.floor(tx), y: Math.floor(ty) }).catch(() => null)
       if (tile && tile !== 'none' && 'heights' in tile) this.#home = tileHeight(tile.heights, tx % 1, ty % 1)
-      else await new Promise((r) => { setTimeout(r, 3000) })
+      else await sleep(3000)
     }
   }
   #came(): void {

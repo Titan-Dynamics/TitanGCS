@@ -1,8 +1,9 @@
 /** Ported from MissionPlannerTests/Utilities FlightTotalsTests.cs, LogIndexTextTests.cs and TelemetryLogIndexTests.cs. */
 import { describe, expect, it } from 'vitest'
-import { distanceText, durationText, groupTlogs, logDateText, startFromName, typeFolderName, wrapPath } from '../../src/logs/index-text.ts'
+import { distanceText, durationText, groupTlogs, typeFolderName, wrapPath } from '../../src/logs/index-text.ts'
 import { flightTotals, summarizeLog, type Flight, type Values } from '../../src/logs/summary.ts'
 import { TextLog } from '../../src/logs/text.ts'
+import { shortDateText, stampTime } from '../../src/util/time.ts'
 import { TlogLog } from '../../src/logs/tlog.ts'
 import { logEvents, logModes, logTracks } from '../../src/logs/query.ts'
 import { START, telemetryLog } from './writer.ts'
@@ -83,9 +84,9 @@ describe('LogIndexTextTests', () => {
   })
   it('DatesAreWrittenAsTheSystemWritesThem', () => {
     const d = new Date(2026, 11, 15, 16, 5, 30).getTime()
-    expect(logDateText(d, 'en-US').replaceAll('\u202f', ' ')).toBe('12/15/26, 4:05 PM')
-    expect(logDateText(d, 'de-DE')).toBe('15.12.26, 16:05')
-    expect(logDateText(null)).toBe('')
+    expect(shortDateText(d, 'en-US').replaceAll('\u202f', ' ')).toBe('12/15/26, 4:05 PM')
+    expect(shortDateText(d, 'de-DE')).toBe('15.12.26, 16:05')
+    expect(shortDateText(null)).toBe('')
   })
   it('LongDistancesAreKilometers', () => {
     expect([distanceText(2685.2, 'en-US'), distanceText(143883.8, 'en-US')]).toEqual(['2,685 m', '143.9 km'])
@@ -119,8 +120,8 @@ describe('TelemetryLogIndex', () => {
     expect(groups[2]!.logs[0]!.system).toBe('3 · 99')
   })
   it('reads the start from the name, and leaves a name that is not one', () => {
-    expect(startFromName('2026-12-15 20-00-00-1.tlog')).toBe(new Date(2026, 11, 15, 20).getTime())
-    expect([startFromName('2026-13-15 20-00-00.tlog'), startFromName('flight.tlog')]).toEqual([undefined, undefined])
+    expect(stampTime('2026-12-15 20-00-00-1.tlog')).toBe(new Date(2026, 11, 15, 20).getTime())
+    expect([stampTime('2026-13-15 20-00-00.tlog'), stampTime('flight.tlog')]).toEqual([undefined, undefined])
     expect(['GROUND_ROVER', 'My plane', 'TYPE_2'].map(typeFolderName)).toEqual(['Ground Rover', 'My plane', 'Type 2'])
   })
 })

@@ -2,6 +2,7 @@
 import { flyExtrasMethods, type FlightEnded, type FlyExtrasEvents } from '@tgcs/core/api/fly-extras.ts'
 import type { FastState, VehicleInfo } from '@tgcs/core/api/link.ts'
 import type { Handlers } from '@tgcs/core/rpc/index.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 import { displayUnits, SI_UNITS } from '@tgcs/core/util/units.ts'
 import { parseWarnings, WarningEngine } from '@tgcs/core/warnings/warnings.ts'
 
@@ -40,7 +41,7 @@ export function flyExtras(emit: Emit) {
       },
       'warnings.colors': () => shown,
       'transponder.connect': async ({ vehicle }) => {
-        await new Promise((r) => setTimeout(r, 300))
+        await sleep(300)
         transponders.set(vehicle, {
           xpdr_status_pending: true, xpdr_status_unavail: false, xpdr_mode_A_enabled: true, xpdr_mode_C_enabled: true, xpdr_mode_S_enabled: true, xpdr_es1090_tx_enabled: true, xpdr_mode_A_squawk_code: 1200,
           xpdr_nic: 8, xpdr_nacp: 10, xpdr_board_temperature: 41, xpdr_flight_id: 'TITAN1', xpdr_ident_active: false, xpdr_airborne_status: false,

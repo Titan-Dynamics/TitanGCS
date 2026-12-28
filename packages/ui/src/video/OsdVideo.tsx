@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, TlogFile, TlogPlayer } from '@tgcs/core/link/index.ts'
-import { Button, Checkbox, NumberField, ProgressBar, showError, Slider, toast } from '../components/index.ts'
+import { Button, Checkbox, KeyValue, NumberField, ProgressBar, showError, Slider, toast } from '../components/index.ts'
 import { hudData } from '../fly/hud/data.ts'
 import { css, token } from '../theme/tokens.ts'
 import { defaultHudOptions, type HudOptions } from '../hud/index.ts'
@@ -94,7 +94,7 @@ export default function OsdVideo() {
     <div className="col g8">
       {choose('Browse Video', '.mp4,.webm,.mov,.mkv,.avi,.mpg,.mpeg,.mpe,video/*', film?.name, (f) => { setFilm({ name: f.name, url: URL.createObjectURL(f) }) })}
       {choose('Browse Tlog', '.tlog', log?.name, (f) => void openLog(f))}
-      <div className="kv"><span className="t2 grow">Time offset in seconds: where in the log the film begins</span><NumberField aria-label="Time offset in seconds" width={110} value={offset} decimals={1} step={1} disabled={running} onChange={(v) => { setOffset(v); writeSetting('OSDVideo_offset', v) }} /></div>
+      <KeyValue name="Time offset in seconds: where in the log the film begins"><NumberField aria-label="Time offset in seconds" width={110} value={offset} decimals={1} step={1} disabled={running} onChange={(v) => { setOffset(v); writeSetting('OSDVideo_offset', v) }} /></KeyValue>
       <Checkbox checked={full} disabled={running} onChange={setFull}>Full Res</Checkbox>
       <video ref={video} src={film?.url} muted playsInline preload="auto" style={{ display: 'none' }} onLoadedMetadata={(e) => { setLength(e.currentTarget.duration); e.currentTarget.currentTime = 0.001 }} onSeeked={() => { if (!running) draw() }}
         onError={() => { if (film) void showError('The film can’t be played', new Error('MP4 (H.264, H.265) and WebM films can. Convert an AVI or MPEG film to MP4 first.')) }} />
