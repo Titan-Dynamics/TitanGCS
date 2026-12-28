@@ -43,6 +43,14 @@ describe('tiles', () => {
     put(join(dataDir, kept), notice)
     await expect(host.tile('OpenStreetMap', 3, 7, 4)).rejects.toThrow(/blocks this app/)
   })
+  it("does not show the gray picture Esri's imagery sent for none, which the cache may hold", async () => {
+    const gray = readFileSync(join(import.meta.dirname, 'fixtures/esri-gray.jpg'))
+    const net = fakeFetch(() => new Response('', { status: 404 }))
+    const { host, dataDir } = hostWith(net.fetch)
+    put(join(dataDir, 'tiles/ArcGIS_World_Imagery/19/4/7.jpg'), gray)
+    expect(await host.tile('ArcGIS_World_Imagery', 19, 7, 4)).toBeNull()
+    expect(net.urls).toHaveLength(1)
+  })
   it('gives null for no tile and throws when the service fails', async () => {
     const net = fakeFetch((url) => url.includes('/1/0/0') ? new Response('', { status: 404 }) : url.includes('/1/0/1') ? new Response('<html>blocked</html>') : new Response('', { status: 503 }))
     const { host, dataDir } = hostWith(net.fetch)
@@ -170,7 +178,7 @@ describe('tiles', () => {
   it('lists the maps by name, None first', async () => {
     const { client } = hostWith(noFetch)
     const ids = (await client.call('tiles.providers', {})).map((p) => p.id)
-    expect(ids.slice(0, 4)).toEqual(['None', 'ArcGIS Arctic Bathymetry', 'ArcGIS_World_Physical_Map', 'ArcGIS_World_Shaded_Relief_Map'])
+    expect(ids.slice(0, 4)).toEqual(['None', 'ArcGIS Arctic Bathymetry', 'ArcGIS_World_Imagery', 'ArcGIS_World_Physical_Map'])
     expect(ids.filter((id) => id.startsWith('Japan'))).toEqual(['Japan', 'Japan_1974', 'Japan_1979', 'Japan_1984', 'Japan_1988', 'Japan_Lake', 'Japan_Relief', 'Japan_Sea', 'Japan_Slopezone'])
     expect(ids.slice(-2)).toEqual(['WMS Custom', 'WMTS Custom'])
   })

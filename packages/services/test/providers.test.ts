@@ -6,11 +6,11 @@ import { findProvider, layersOf, providers, wmsTileUrl } from '../src/tiles/prov
 const url = (id: string, z: number, x: number, y: number, version = findProvider(id)?.version?.shipped ?? '') => findProvider(id)?.url?.({ x, y, z, version })
 
 describe('map providers', () => {
-  it('has one entry for each provider TP registers that is kept', () => {
+  it('has one entry for each map that is offered', () => {
     const ids = providers.map((p) => p.id)
     expect(new Set(ids).size).toBe(ids.length)
-    // GMapProviders.List has 66 in this build and Program.cs adds 25 with GDAL's; 48 are taken out by the maintainer
-    expect(ids).toHaveLength(43)
+    // GMapProviders.List has 66 in this build and Program.cs adds 25 with GDAL's; 48 are taken out by the maintainer, who added ArcGIS_World_Imagery
+    expect(ids).toHaveLength(44)
   })
   it('starts with Google Satellite, and marks the maps whose terms restrict their use', () => {
     expect(providers.filter((p) => p.default).map((p) => p.id)).toEqual(['GoogleSatelliteMap'])
@@ -30,6 +30,7 @@ describe('map providers', () => {
     expect(url('GoogleKoreaSatelliteMap', 3, 7, 4)).toBe('http://khm3.google.co.kr/kh/v=130&hl=en&x=7&y=4&z=3&s=G')
     expect(url('BingSatelliteMap', 3, 7, 4)).toBe('http://ecn.t3.tiles.virtualearth.net/tiles/a311.jpeg?g=4810&mkt=en&n=z')
     expect(url('ArcGIS_World_Topo_Map', 3, 7, 4)).toBe('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/3/4/7')
+    expect(url('ArcGIS_World_Imagery', 3, 7, 4)).toBe('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/3/4/7?blankTile=false')
     expect(url('Eniro_Topo', 3, 7, 4)).toBe('http://map.eniro.com/geowebcache/service/tms1.0.0/map/3/7/3.png')
     expect(url('Japan_1974', 9, 7, 4)).toBe('https://cyberjapandata.gsi.go.jp/xyz/std/9/7/4.png')
     expect(url('Japan_1974', 10, 7, 4)).toBe('https://cyberjapandata.gsi.go.jp/xyz/gazo1/10/7/4.jpg')

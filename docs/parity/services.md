@@ -76,7 +76,7 @@ Maps:
 - The default is GoogleSatelliteMap, as TP's is. `terms` is this project's cautious reading: only OpenStreetMap, OpenSeaMap and the Japanese survey's maps are `open`. It is not legal advice.
 - A hybrid is not put together here. `tile()` gives one provider's own layer and `layers` says what to draw, bottom first.
 - The 7 providers on other grids, Lithuania's two and the five polar maps, are turned into Web Mercator tiles (`tiles/grids.ts`, `tiles/image.ts`). 48 of TP's maps are taken out; see `maps.md`.
-- Two more are fetched for the simulated vehicles' cameras alone, and are on no list of maps: Esri's World Imagery (`restricted`, as Esri's others) and the Terrarium heights on AWS (open data).
+- ArcGIS_World_Imagery (`restricted`, as Esri's others) was added by the maintainer: the simulated vehicles' cameras show it too. The Terrarium heights on AWS (open data) are fetched for those cameras alone, and are on no list of maps.
 - OpenStreetMap stops at zoom 19, where its servers do. Its areas download one tile at a time; others four at a time, TP one.
 - ArcGIS is asked over https; TP's http addresses redirect there.
 - Bing's embedded session key is not looked up, only the user-independent addresses are used.

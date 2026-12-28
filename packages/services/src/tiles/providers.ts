@@ -75,9 +75,9 @@ const google = (
 })
 
 // http in TP, which redirects
-const arcgis = (id: string, service: string): ProviderDef => ({
+const arcgis = (id: string, service: string, query = ''): ProviderDef => ({
   id, attribution: `©${year} ESRI - Map data ©${year} ArcGIS`, maxZoom: NO_LIMIT, terms: 'restricted',
-  url: (t) => `https://server.arcgisonline.com/ArcGIS/rest/services/${service}/MapServer/tile/${t.z}/${t.y}/${t.x}`,
+  url: (t) => `https://server.arcgisonline.com/ArcGIS/rest/services/${service}/MapServer/tile/${t.z}/${t.y}/${t.x}${query}`,
 })
 const gsi = (id: string, kind?: string, from = 0, to = 0, ext = 'png'): ProviderDef => ({
   id, attribution: '©Geospatial Information Authority of Japan.', minZoom: 2, maxZoom: 22, terms: 'open',
@@ -128,6 +128,9 @@ export const providers: readonly ProviderDef[] = [
   google('GoogleKoreaSatelliteMap', 'k', '130', (t) => `http://khm${server(t, 4)}.google.co.kr/kh`),
   baltic('LithuaniaMap', 'mapslt'),
   baltic('LithuaniaOrtoFotoMapOld', 'mapslt_ortofoto_2005', 'jpg'),
+  // The simulated vehicles' cameras show it too (packages/ui/src/sitl/camera). It goes to zoom 23 in some places and ends
+  // sooner in others: there it is to say so (blankTile), and not send a gray picture with a text on it. The credit is the service's own
+  { ...arcgis('ArcGIS_World_Imagery', 'World_Imagery', '?blankTile=false'), maxZoom: 23, attribution: 'Esri, Vantor, Earthstar Geographics, and the GIS User Community' },
   arcgis('ArcGIS_World_Physical_Map', 'World_Physical_Map'),
   arcgis('ArcGIS_World_Shaded_Relief_Map', 'World_Shaded_Relief'),
   arcgis('ArcGIS_World_Street_Map', 'World_Street_Map'),
@@ -162,9 +165,8 @@ export const providers: readonly ProviderDef[] = [
   { id: 'GDAL Custom', attribution: '', maxZoom: NO_LIMIT, terms: 'restricted', needs: 'imagery', local: true, layers: ['GoogleSatelliteMap', 'GDAL Custom'] },
 ]
 
-/** What a simulated vehicle's camera shows (packages/ui/src/sitl/camera), and no map offers: Esri's imagery, and Mapzen's heights as colors, open data on AWS. */
+/** What a simulated vehicle's camera needs (packages/ui/src/sitl/camera), and no map offers: Mapzen's heights as colors, open data on AWS. */
 const cameraProviders: readonly ProviderDef[] = [
-  { ...arcgis('ArcGIS_World_Imagery', 'World_Imagery'), maxZoom: 19 },
   { id: 'Terrarium', attribution: 'Mapzen, AWS Terrain Tiles', maxZoom: 15, terms: 'open', url: (t) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${t.z}/${t.x}/${t.y}.png` },
 ]
 const byId = new Map([...providers, ...cameraProviders].map((p) => [p.id, p]))

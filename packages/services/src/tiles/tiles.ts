@@ -97,7 +97,11 @@ const byName = (a: ProviderDef, b: ProviderDef): number =>
 const blockedText = (id: string) => `${id} blocks this app for not following its tile usage policy: osm.wiki/Blocked`
 /** The picture OpenStreetMap's servers answer with, as a good tile, when they block an app. https://wiki.openstreetmap.org/wiki/Blocked_tiles */
 const BLOCKED = 'ed65ab236c17a3d866bd5e097c7a79b433b8bba2d590c8e5d3ff1649437c7ff1'
-const isBlocked = (data: Uint8Array): boolean => createHash('sha256').update(data).digest('hex') === BLOCKED
+const sha256 = (data: Uint8Array): string => createHash('sha256').update(data).digest('hex')
+const isBlocked = (data: Uint8Array): boolean => sha256(data) === BLOCKED
+/** The gray picture Esri's imagery sent, as a good tile, for where it has none, before it was asked not to: the cache may hold some. */
+const GRAY = { size: 2521, sha256: '9eafd300d61393184a4abc1d458564cfd1cd9b6f9c4e9c74687045c0a0e5b858' }
+const isGray = (data: Uint8Array): boolean => data.length === GRAY.size && sha256(data) === GRAY.sha256
 
 export class TileService {
   /** the providers that turned this app away: they aren't asked again until it restarts */
@@ -205,7 +209,7 @@ export class TileService {
     const keep = this.settings.mapCache !== 'ServerOnly' || this.settings.offline
     if (keep) {
       const cached = await this.cache.get(p.id, z, x, y)
-      if (cached && !(p.id === 'OpenStreetMap' && isBlocked(cached.data))) return cached
+      if (cached && !(p.id === 'OpenStreetMap' && isBlocked(cached.data)) && !(p.id === 'ArcGIS_World_Imagery' && isGray(cached.data))) return cached
     }
     if (this.cacheOnly) return null
     if (this.#blocked.has(p.id)) throw new Error(blockedText(p.id))

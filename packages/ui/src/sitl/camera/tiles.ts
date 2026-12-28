@@ -2,15 +2,12 @@
 import { mod } from '@tgcs/core/util/math.ts'
 import { TILE, type Fetched, type TileKey, type Tiles } from './layers.ts'
 
-/** the services' providers.ts has them for this alone */
+/** of the services' providers.ts */
 const PROVIDER = { image: 'ArcGIS_World_Imagery', height: 'Terrarium' } as const
 /** The services fetch eight at once for all the maps. */
 const AT_ONCE = 6
-/** Esri's picture that says there is none: its size, and the FNV-1a hash of it */
-const NO_PICTURE = { size: 2521, hash: 0x92d9118f }
 
 const same = (a: TileKey, b: TileKey) => a.kind === b.kind && a.z === b.z && a.x === b.x && a.y === b.y
-const hash = (b: Uint8Array) => b.reduce((h, v) => Math.imul(h ^ v, 0x01000193) >>> 0, 0x811c9dc5)
 
 export class TileStore implements Tiles {
   /** fetched, and not taken yet */
@@ -66,7 +63,6 @@ export class TileStore implements Tiles {
     this.online = true
     if (r.status === 404) return 'none'
     const data = new Uint8Array(await r.arrayBuffer())
-    if (kind === 'image' && data.length === NO_PICTURE.size && hash(data) === NO_PICTURE.hash) return 'none'
     return decode(kind, data)
   }
 }
