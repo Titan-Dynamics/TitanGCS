@@ -80,10 +80,10 @@ async function lookOnceADay(): Promise<void> {
   })
 }
 
-/** On the first start alone, which is before the window's place was ever kept; and not over a vehicle that is there already. */
+/** Once, until it has been seen: a reset of the settings shows it again. Not under test, nor over a vehicle that is there already. */
 async function welcome(): Promise<void> {
   const asked = new URLSearchParams(location.search).has('welcome')
-  if (!asked && (readSetting('welcomed', false) || readSetting('MainWidth', 0) > 0 || (await desktop.call('app.info', {})).test)) return
+  if (!asked && (readSetting('welcomed', false) || (await desktop.call('app.info', {})).test)) return
   if (Object.keys(useLinks.getState().links).length > 0) return
   writeSetting('welcomed', true)
   // what it starts goes on by itself
