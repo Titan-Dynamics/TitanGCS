@@ -32,15 +32,18 @@ export function trustedHost(host: string | undefined): boolean {
   const own = hostname().toLowerCase()
   return loopbackName(name) || /^\d+(\.\d+){3}$/.test(name) || name.startsWith('[') || [own, `${own}.local`, own.replace(/\.local$/, '')].includes(name.toLowerCase())
 }
-/** A request that may move the vehicle: from this computer, and not from some site's page. */
+/** A page this server gave, and not one of another site or of another program's server on this computer. */
+const ownPage = (from: string, host = ''): boolean => URL.canParse(from) && new URL(from).protocol === 'http:' && new URL(from).host === host.toLowerCase()
+/**
+ * A request that may move the vehicle: from a program of this computer, or a page of this server's own. A browser says which page asks, in
+ * Origin or Referer, or, where that page keeps both out (a picture on it, with no referrer), in Sec-Fetch-Site: "none" is an address that was
+ * typed in. A program sends none of the three.
+ */
 export function mayControl(q: Pick<IncomingMessage, 'socket' | 'headers'>): boolean {
-  if (!isLoopback(q.socket.remoteAddress) || !loopbackName(nameIn(q.headers.host ?? ''))) return false
-  return [q.headers.origin, q.headers.referer].every((v) => {
-    if (v === undefined) return true
-    try {
-      return loopbackName(new URL(v).hostname)
-    } catch { return false }
-  })
+  const { host, origin, referer } = q.headers, site = q.headers['sec-fetch-site']
+  if (!isLoopback(q.socket.remoteAddress) || !loopbackName(nameIn(host ?? ''))) return false
+  if (site !== undefined && site !== 'same-origin' && site !== 'none') return false
+  return [origin, referer].every((v) => v === undefined || ownPage(v, host))
 }
 
 /** The picture a path asks for, only a .jpg right in the folder. TP ResolveGeoRefImagePath. */

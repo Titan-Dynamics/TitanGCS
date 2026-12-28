@@ -92,6 +92,17 @@ describe('the web server', () => {
     const q = (remoteAddress: string, hostName = '127.0.0.1:1') => mayControl({ socket: { remoteAddress } as never, headers: { host: hostName } })
     expect([q('127.0.0.1'), q('::ffff:127.0.0.1'), q('::1'), q('192.168.1.5'), q('::ffff:10.0.0.1'), q('127.0.0.1', 'name')]).toEqual([true, true, true, false, false, false])
   })
+  it('takes no command from a page of another site, or of another program here, that keeps back where it is from', async () => {
+    const n = h.events.length
+    const picture = { 'Sec-Fetch-Mode': 'no-cors', 'Sec-Fetch-Dest': 'image' }
+    for (const headers of [{ 'Sec-Fetch-Site': 'cross-site', ...picture }, { 'Sec-Fetch-Site': 'same-site', ...picture }, { Referer: 'http://127.0.0.1:3000/' }, { Origin: 'http://localhost:3000' }]) {
+      expect((await get('/guided?lat=1&lng=1&alt=1', { headers })).status).toBe(403)
+    }
+    expect(h.events).toHaveLength(n)
+    // typed in, and from a page of its own
+    expect(await (await get('/guided?lat=-35.3&lng=149.1&alt=20', { headers: { 'Sec-Fetch-Site': 'none' } })).text()).toBe('Sent Guide Mode Wp')
+    expect(await (await get('/guide', { method: 'POST', body: '{"lat":-35.4,"lon":149.2,"alt":30}', headers: { 'Sec-Fetch-Site': 'same-origin', Origin: `http://127.0.0.1:${port}` } })).text()).toBe('Sent Guide Mode Wp')
+  })
   it('talks over WebSockets, and not to another site’s page', async () => {
     const open = (path: string, origin?: string) => new Promise<WebSocket>((resolve, reject) => {
       const s = new WebSocket(`ws://127.0.0.1:${port}${path}`, ['binary'], origin ? { origin } : {})

@@ -43,6 +43,7 @@ A key is the SHA-256 of the passphrase, as in TP, so TP and this app reach the s
 
 - `Controls/SerialOutputPass.cs`: what the other end sent was read only when the vehicle sent something; a second TCP client took the place of the first.
 - `Controls/SerialOutputNMEA.cs`: the HOM sentence had plain degrees, speeds were in the display's unit, numbers had the system's decimal comma, and 59.99999 minutes became 60.
+- The web server: a picture on another site's page, or a page of another program's server on this computer, could send the vehicle to a point by `/guided`. Only this server's own pages and programs of this computer may command (U).
 - `Utilities/httpserver.cs`: on for every network adapter; SYS_STATUS was overwritten by META_LINKQUALITY; WebSocket frames over 64 kB were broken; WebSocket writes were taken from any computer; "Sent" was answered though it failed; `/hud.html` loaded scripts from other sites.
 - `ExtLibs/Utilities/adsb.cs`: Beast escapes and short reads, AVR with fewer than four `*`, velocities one knot off, Gillham altitudes, receivers that waited for the web service, the altitude difference taken from the height above home, and one plane as two where addresses were written differently.
 - `MAVLinkInterface.cs` 5265: the time of the vehicle's signed messages is worked out and not used. A computer whose clock is over a minute behind was refused by the vehicle. Ours goes on from the vehicle's time (S, U).
