@@ -167,17 +167,24 @@ describe('tiles', () => {
       expect((await Promise.all(hung)).every((h) => /timeout|aborted/i.test(h))).toBe(true)
     }, 15_000)
   })
+  it('lists the maps by name, None first', async () => {
+    const { client } = hostWith(noFetch)
+    const ids = (await client.call('tiles.providers', {})).map((p) => p.id)
+    expect(ids.slice(0, 4)).toEqual(['None', 'ArcGIS Arctic Bathymetry', 'ArcGIS_World_Physical_Map', 'ArcGIS_World_Shaded_Relief_Map'])
+    expect(ids.filter((id) => id.startsWith('Japan'))).toEqual(['Japan', 'Japan_1974', 'Japan_1979', 'Japan_1984', 'Japan_1988', 'Japan_Lake', 'Japan_Relief', 'Japan_Sea', 'Japan_Slopezone'])
+    expect(ids.slice(-2)).toEqual(['WMS Custom', 'WMTS Custom'])
+  })
   it("uses the user's own servers and keys", async () => {
     const net = fakeFetch(() => new Response(png()))
     const { host, client } = hostWith(net.fetch)
     const configured = async () => (await client.call('tiles.providers', {})).filter((p) => p.configured === false).map((p) => p.id)
-    expect(await configured()).toEqual(['WMS Custom', 'WMTS Custom', 'Custom', 'MapBox Satellite', 'MapBox User', 'GDAL Custom'])
+    expect(await configured()).toEqual(['Custom', 'GDAL Custom', 'MapBox Satellite', 'MapBox User', 'WMS Custom', 'WMTS Custom'])
     expect(await host.tile('MapBox Satellite', 1, 0, 0)).toBeNull()
     await client.call('services.configure', {
       customUrl: 'http://h/{z}/{x}/{-y}?q={q}', wmsUrl: 'http://w/', wmsLayer: 'l', mapboxKey: 'pk.1',
       mapboxStyleUrl: 'https://api.mapbox.com/styles/v1/me/abc.html?title=view&access_token=pk.2#4/1/2',
     })
-    expect(await configured()).toEqual(['WMTS Custom', 'GDAL Custom'])
+    expect(await configured()).toEqual(['GDAL Custom', 'WMTS Custom'])
     for (const id of ['Custom', 'WMS Custom', 'MapBox Satellite', 'MapBox User']) await host.tile(id, 2, 1, 0)
     expect(net.urls[0]).toBe('http://h/2/1/3?q=01')
     expect(net.urls[1]).toContain('http://w/?VERSION=1.1.1&REQUEST=GetMap&SERVICE=WMS&layers=l&')

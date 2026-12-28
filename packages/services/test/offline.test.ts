@@ -98,11 +98,11 @@ describe('.mappack', () => {
     expect(readdirSync(join(dataDir, 'tiles/BingMap/1/0'))).toEqual(['1.jpg'])
   })
   it('finds what a pack without a manifest covers, and names providers it lacks', async () => {
-    const file = await pack([['tiles/OviMap/4/2/3.jpg', png()], ['tiles/OviMap/5/6/7.jpg', png()], ['tiles/OviMap/5/5/6.jpg', png()], ['tiles/Moon/1/0/0.jpg', png()]], 'north field.mappack')
+    const file = await pack([['tiles/BingSatelliteMap/4/2/3.jpg', png()], ['tiles/BingSatelliteMap/5/6/7.jpg', png()], ['tiles/BingSatelliteMap/5/5/6.jpg', png()], ['tiles/Moon/1/0/0.jpg', png()]], 'north field.mappack')
     const { client } = hostWith(noFetch)
     const r = await client.call('offline.import', { file, overwrite: false })
     expect(r.unknownProviders).toEqual(['Moon'])
-    expect(r.areas).toMatchObject([{ name: 'north field', provider: 'OviMap', minZoom: 4, maxZoom: 5 }])
+    expect(r.areas).toMatchObject([{ name: 'north field', provider: 'BingSatelliteMap', minZoom: 4, maxZoom: 5 }])
     expect(await client.call('offline.stats', { id: r.areas[0]!.id })).toMatchObject({ tiles: 3 })
   })
   it('leaves nothing behind when an export is canceled', async () => {

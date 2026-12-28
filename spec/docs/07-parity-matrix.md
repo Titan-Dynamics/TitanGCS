@@ -199,7 +199,7 @@ Spec in `06-screens.md`, section 1.
 
 | ID | Feature | TP source | Mock | Module | Proof | Phase | Status | Proven by |
 |---|---|---|---|---|---|---|---|---|
-| P-MAP-01 | Every TP map provider, plus custom, WMS, WMTS | `ExtLibs/Maps/`, `ExtLibs/GMap.NET.Core/` | `Main` | `services/tiles, ui/map` | E: a tile from each | 2 |<!--s--> in progress: E missing | maps.spec with a local server; a tile from each of the 90 was not fetched |
+| P-MAP-01 | Every TP map provider that is kept (48 taken out by the maintainer), plus custom, WMS, WMTS | `ExtLibs/Maps/`, `ExtLibs/GMap.NET.Core/` | `Main` | `services/tiles, ui/map` | E: a tile from each | 2 |<!--s--> in progress: E missing | maps.spec with a local server; a tile of each of the 43 kept fetched from its server outside the app |
 | P-MAP-02 | Shared disk tile cache; prefetch; map cache window (Ctrl+X) | `ExtLibs/GMap.NET.Core/` | `WinOffline` | `services/tiles` | U; E | 2 |<!--s--> done | services/test/tiles, maps.spec |
 | P-MAP-03 | Vehicle icon and lines; legend and toggles in 2D Map Settings | `GCSViews/FlightData.cs` | `Main` | `ui/map` | V; S | 2 |<!--s--> in progress: V missing | ui/test/fly-map, flight.sitl.spec; looked at |
 | P-MAP-04 | Follow that glides; drag stops it; smooth drag; animated zoom | `GCSViews/FlightData.cs` | `Main` | `ui/map` | E | 2 |<!--s--> done | fly-screen.spec |

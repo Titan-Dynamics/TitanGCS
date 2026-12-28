@@ -425,7 +425,7 @@
 ],
 "P-MAP-01": [
 "open: E",
-"maps.spec with a local server; a tile from each of the 90 was not fetched"
+"maps.spec with a local server; a tile of each of the 43 kept fetched from its server outside the app"
 ],
 "P-MAP-02": [
 "done",
