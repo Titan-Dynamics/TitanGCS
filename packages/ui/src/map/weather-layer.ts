@@ -55,7 +55,7 @@ export function weatherLayer(map: GlMap, { grid, rows }: Field, layers: Layers):
     place: { value: new Matrix4() }, screen: { value: new Vector2() }, seconds: { value: 0 }, grid: { value: new Vector3() },
     ground: { value: ground.image }, flow: { value: flow.image }, rainMap: { value: rain.image }, noiseMap: { value: noise },
     anchor: { value: new Vector2() }, drift: { value: new Vector2() }, parallax: { value: new Vector2() }, lift: { value: 0 }, tilt: { value: 0 },
-    enabled: { value: new Vector4(+wind, +clouds, +wet, +layers.temperature) },
+    enabled: { value: new Vector4(1, +clouds, +wet, +layers.temperature) },
   }
   const meshes: Mesh<PlaneGeometry | InstancedBufferGeometry, RawShaderMaterial>[] = []
   function add(geometry: PlaneGeometry | InstancedBufferGeometry, sheet = false, drops = false) {
@@ -100,6 +100,10 @@ export function weatherLayer(map: GlMap, { grid, rows }: Field, layers: Layers):
       u.tilt.value = Math.sin(map.getPitch() * Math.PI / 180)
       const bearing = map.getBearing() * Math.PI / 180
       u.parallax.value.set(-Math.sin(bearing), Math.cos(bearing)).multiplyScalar(.041 * u.tilt.value)
+      // Fade the overview into the sky as the horizon appears. In chase
+      // and FPV the ground should only receive the cloud shadows.
+      const horizon = map.getPitch() + map.getVerticalFieldOfView() / 2 - 90
+      u.enabled.value.x = Math.max(0, Math.min(1, (.25 * map.getVerticalFieldOfView() - horizon) / 20))
       u.lift.value = .001 + .003 * u.tilt.value
       u.seconds.value = faded.matches ? 0 : now / 1000
       u.drift.value.set(centre.x, centre.y).multiplyScalar(.00065 * u.seconds.value)

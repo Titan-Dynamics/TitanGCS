@@ -64,3 +64,9 @@ export function parseField(grid: Grid, raw: unknown, now = Date.now()): Field | 
   }
   return { grid, rows }
 }
+
+// Only the cloud control can hand the sky over to a forecast. Missing data
+// leaves the manual Cloud Density in charge. A measured zero is clear sky.
+export function skyReading(clouds: boolean, field: Field | null | undefined): Reading | undefined {
+  return clouds && field ? field.rows[Math.floor(field.rows.length / 2)] : undefined
+}

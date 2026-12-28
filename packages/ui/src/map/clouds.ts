@@ -1,7 +1,7 @@
 /**
  * The clouds over the map: TP's three layers (Scene/CloudField.cs, Rendering/Shaders.cs), a sheet of each round the camera
- * with the same texture, drift and cover, thinning out towards its edge and into the haze. They are above the vehicle, and
- * there while the camera is under them: from above, as the map is in 2D, there are none. Cloud Density in Map Settings, 0 for none.
+ * with weather shading, thinning out towards its edge and into the haze. They are above the vehicle, and
+ * there while the camera is under them: from above, as the map is in 2D, there are none. Cloud Density applies unless a forecast overrides it.
  */
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as GlMap } from 'maplibre-gl'
 import {
@@ -9,12 +9,12 @@ import {
   UnsignedByteType, Vector2, Vector3,
 } from 'three'
 import {
-  CLOUD_FADE, CLOUD_LAYERS, CLOUD_SEED, CLOUD_TEXTURE, cloudBase, cloudCoverages, cloudTexture, DEFAULT_DENSITY, DETAIL_DRIFT, DETAIL_WEIGHT, WEATHER_DRIFT, WEATHER_SCALE, WEATHER_STRENGTH,
+  CLOUD_FADE, CLOUD_LAYERS, CLOUD_SEED, CLOUD_TEXTURE, cloudBase, cloudTexture, DEFAULT_DENSITY,
 } from '@tgcs/core/map3d/clouds.ts'
 import { toUtm, zoneFor } from '@tgcs/core/map3d/frame.ts'
 import { multiply } from '@tgcs/core/map3d/matrix.ts'
 import { fogRange, viewRadius } from '@tgcs/core/map3d/tiles.ts'
-import { cloudFragment } from '../map3d/gl/shaders.ts'
+import { skyCloudFragment } from './weather-shaders.ts'
 import { fastRef, readSetting } from '../stores/index.ts'
 import { useVehicles } from '../stores/vehicles.ts'
 import { rgbOf } from '../theme/tokens.ts'
@@ -45,9 +45,8 @@ const SOFT = 0.85
 /** the clouds drift: drawn again this often while they are in sight and nothing else moves the map, in ms */
 const DRIFT_MS = 120
 
-// Undefined leaves TP's decorative sky alone. Null suppresses it while waiting
-// for data, or when the person has switched off clouds in the weather layer.
-export const weatherSky = new WeakMap<GlMap, Reading | null>()
+// Only populated while a live cloud forecast is selected.
+export const weatherSky = new WeakMap<GlMap, Reading>()
 
 class Clouds implements CustomLayerInterface {
   readonly id = 'clouds'
@@ -57,8 +56,7 @@ class Clouds implements CustomLayerInterface {
   readonly #scene = Object.assign(new Scene(), { matrixWorldAutoUpdate: false })
   readonly #camera = new Camera()
   #sheets: Mesh<BufferGeometry, RawShaderMaterial>[] | undefined
-  #density: Float32Array | undefined
-  #cover: { density: number; values: number[] } | undefined
+  readonly #drift = CLOUD_LAYERS.map(() => new Vector2())
   #base = NaN
   #at = 0
   #timer: ReturnType<typeof setTimeout> | undefined
@@ -69,32 +67,31 @@ class Clouds implements CustomLayerInterface {
   onRemove(): void {
     clearTimeout(this.#timer)
     for (const m of this.#sheets ?? []) {
-      m.material.uniforms['map']?.value?.dispose?.()
+      m.material.uniforms['noiseMap']?.value?.dispose?.()
       m.material.dispose()
     }
     this.#sheets?.[0]?.geometry.dispose()
   }
   #make(): Mesh<BufferGeometry, RawShaderMaterial>[] {
-    this.#density = cloudTexture(CLOUD_TEXTURE, CLOUD_SEED)
-    const map = Object.assign(new DataTexture(Uint8Array.from(this.#density, (v) => Math.round(v * 255)), CLOUD_TEXTURE, CLOUD_TEXTURE, RedFormat, UnsignedByteType), {
+    const texture = cloudTexture(CLOUD_TEXTURE, CLOUD_SEED)
+    const map = Object.assign(new DataTexture(Uint8Array.from(texture, (v) => Math.round(v * 255)), CLOUD_TEXTURE, CLOUD_TEXTURE, RedFormat, UnsignedByteType), {
       wrapS: RepeatWrapping, wrapT: RepeatWrapping, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, anisotropy: 4, needsUpdate: true,
     })
     const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3))
     geometry.setIndex([0, 1, 2, 2, 1, 3])
     return CLOUD_LAYERS.map((l) => Object.assign(new Mesh(geometry, new RawShaderMaterial({
       // seen from under it
-      glslVersion: GLSL3, vertexShader: vertex, fragmentShader: cloudFragment, transparent: true, depthWrite: false, side: DoubleSide,
+      glslVersion: GLSL3, vertexShader: vertex, fragmentShader: skyCloudFragment, forceSinglePass: true, transparent: true, depthWrite: false, side: DoubleSide,
       uniforms: {
-        place: { value: new Matrix4() }, halfSize: { value: 1 }, z: { value: 0 }, eyeZ: { value: 0 }, map: { value: map },
-        scale: { value: new Vector2(1 / l.scaleX, 1 / l.scaleY) }, offset: { value: new Vector2() }, detailFactor: { value: 1 / l.detail }, detailOffset: { value: new Vector2() },
-        detailWeight: { value: DETAIL_WEIGHT }, weatherFactor: { value: WEATHER_SCALE }, weatherOffset: { value: new Vector2() }, weatherStrength: { value: WEATHER_STRENGTH },
-        coverage: { value: 0 }, softness: { value: l.softness }, opacity: { value: l.opacity }, fade: { value: new Vector2() }, fog: { value: new Vector2() }, fogColor: { value: new Vector3() },
+        place: { value: new Matrix4() }, halfSize: { value: 1 }, z: { value: 0 }, eyeZ: { value: 0 }, noiseMap: { value: map },
+        scale: { value: new Vector2(1 / l.scaleX, 1 / l.scaleY) }, offset: { value: new Vector2() },
+        cover: { value: 0 }, opacity: { value: l.opacity }, fade: { value: new Vector2() }, fog: { value: new Vector2() }, fogColor: { value: new Vector3() },
       },
     })), { matrixAutoUpdate: false, frustumCulled: false }))
   }
   render(gl: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput): void {
     const forecast = weatherSky.get(this.#map)
-    const density = forecast === undefined ? readSetting('map3d_cloud_density', DEFAULT_DENSITY) : forecast?.cloud ?? 0
+    const density = forecast?.cloud ?? readSetting('map3d_cloud_density', DEFAULT_DENSITY)
     const wind = forecast && vector(forecast)
     if (!(density > 0)) return
     const map = this.#map, eye = cameraEye(map)
@@ -113,29 +110,29 @@ class Clouds implements CustomLayerInterface {
     const over = under.map((u) => u > 0)
     if (!over.some(Boolean)) return
     this.#sheets ??= this.#make()
-    if (this.#cover?.density !== density) this.#cover = { density, values: cloudCoverages(this.#density!, CLOUD_TEXTURE, density) }
     // the haze the clouds go into starts and ends further off as there is less of it
     const radius = viewRadius(Math.max(1, eye.alt - ground)), far = 1 / Math.max(0.1, haze()), fog = { start: fogRange(radius).start * far, end: fogRange(radius).end * far }
     const at = MercatorCoordinate.fromLngLat([eye.lng, eye.lat], 0), meter = at.meterInMercatorCoordinateUnits()
     const place = multiply(Array.from(args.defaultProjectionData.mainMatrix), [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, at.x, at.y, 0, 1])
     // the eye's place in meters, which the texture is laid out by: the clouds stay over the ground as the camera goes
     const { e, n } = toUtm(eye.lat, eye.lng, zoneFor(eye.lat, eye.lng))
-    const time = Date.now() / 1000
     // the HUD's horizon, half way to white, as the sky's is
     const color = rgbOf('map.sky3d.horizon').map((v) => (v * 0.5 + 127.5) / 255) as [number, number, number]
     const shown: Mesh[] = []
     this.#sheets.forEach((mesh, i) => {
       if (!over[i]) return
-      const l = CLOUD_LAYERS[i]!, u = mesh.material.uniforms, detail = 1 / l.detail
-      const drift = (by: number, k: number): [number, number] => [wrap(((e - (wind ? wind.x : l.windX) * time * by) / l.scaleX) * k), wrap(((n - (wind ? -wind.y : l.windY) * time * by) / l.scaleY) * k)]
+      const l = CLOUD_LAYERS[i]!, u = mesh.material.uniforms
+      // Integrate displacement so changing wind or falling back to manual
+      // cloud density never teleports the sky on a forecast refresh.
+      const drift = this.#drift[i]!
+      drift.x += (wind ? wind.x : l.windX) * dt
+      drift.y += (wind ? -wind.y : l.windY) * dt
       ;(u['place']!.value as Matrix4).fromArray(place)
       u['halfSize']!.value = radius * CLOUD_FADE.end
       u['z']!.value = this.#base + l.height
       u['eyeZ']!.value = eye.alt
-      ;(u['offset']!.value as Vector2).set(...drift(1, 1))
-      ;(u['detailOffset']!.value as Vector2).set(...drift(DETAIL_DRIFT, detail))
-      ;(u['weatherOffset']!.value as Vector2).set(...drift(WEATHER_DRIFT, WEATHER_SCALE))
-      u['coverage']!.value = this.#cover!.values[i]!
+      ;(u['offset']!.value as Vector2).set(wrap((e - drift.x) / l.scaleX), wrap((n - drift.y) / l.scaleY))
+      u['cover']!.value = Math.min(1, density / 100)
       u['opacity']!.value = l.opacity * SOFT * under[i]!
       ;(u['fade']!.value as Vector2).set(radius * CLOUD_FADE.start, radius * CLOUD_FADE.end)
       ;(u['fog']!.value as Vector2).set(fog.start, fog.end)

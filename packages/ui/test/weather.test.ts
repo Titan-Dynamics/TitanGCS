@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { parseField, reading, vector, weatherGrid, weatherUrl } from '../src/map/weather.ts'
+import { parseField, reading, skyReading, vector, weatherGrid, weatherUrl } from '../src/map/weather.ts'
 
 const current = { time: 1700000000, interval: 900, wind_speed_10m: 0, wind_direction_10m: 0, cloud_cover: 0, rain: 0, temperature_2m: -3 }
 const now = current.time * 1000
@@ -48,4 +48,16 @@ it('rejects incomplete grids and mixed forecast intervals', () => {
   expect(parseField(grid, rows.slice(1), now)).toBeUndefined()
   rows[0] = { current: { ...current, time: current.time - 900 } }
   expect(parseField(grid, rows, now)).toBeUndefined()
+})
+
+it('keeps the manual sky until cloud cover has a forecast and honours a clear forecast', () => {
+  const grid = weatherGrid(.5, .5, .00001)
+  const rows = grid.points.map(() => ({ current: { ...current, cloud_cover: 74 } }))
+  const field = parseField(grid, rows, now)
+  expect(skyReading(true, undefined)).toBeUndefined()
+  expect(skyReading(true, null)).toBeUndefined()
+  expect(skyReading(false, field)).toBeUndefined()
+  expect(skyReading(true, field)?.cloud).toBe(74)
+  rows[4]!.current.cloud_cover = 0
+  expect(skyReading(true, parseField(grid, rows, now))?.cloud).toBe(0)
 })

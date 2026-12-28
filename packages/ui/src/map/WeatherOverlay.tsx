@@ -2,7 +2,7 @@ import { MercatorCoordinate } from 'maplibre-gl'
 import { useEffect, useState } from 'react'
 import { useSetting } from '../stores/index.ts'
 import { useMap } from './MapView.tsx'
-import { parseField, weatherGrid, weatherUrl, type Field } from './weather.ts'
+import { parseField, skyReading, weatherGrid, weatherUrl, type Field } from './weather.ts'
 import { weatherLayer } from './weather-layer.ts'
 import { ramps } from './weather-shaders.ts'
 import { weatherSky } from './clouds.ts'
@@ -19,9 +19,10 @@ function Conditions() {
   const [clouds] = useSetting('Weather_Clouds', true)
   const [temperature] = useSetting('Weather_Temperature', false)
   const [field, set] = useState<Field | null>()
+  const sky = skyReading(clouds, field)
   const active = wind || rain || clouds || temperature
   useEffect(() => {
-    if (!active) return
+    if (!active) { set(undefined); return }
     let request: AbortController | undefined
     let last = '', next = 0
     const refresh = async () => {
@@ -80,16 +81,21 @@ function Conditions() {
   }, [map, active])
 
   useEffect(() => {
-    if (!active) return
-    const centre = field?.rows[Math.floor(field.rows.length / 2)]
-    weatherSky.set(map, clouds && centre ? centre : null)
-    if (field) {
-      const layer = weatherLayer(map, field, { wind, rain, clouds, temperature })
-      map.addLayer(layer, map.getLayer('clouds') ? 'clouds' : undefined)
-    }
+    if (!sky) return
+    weatherSky.set(map, sky)
     map.triggerRepaint()
     return () => {
       weatherSky.delete(map)
+      map.triggerRepaint()
+    }
+  }, [map, sky])
+
+  useEffect(() => {
+    if (!active || !field) return
+    const layer = weatherLayer(map, field, { wind, rain, clouds, temperature })
+    map.addLayer(layer, map.getLayer('clouds') ? 'clouds' : undefined)
+    map.triggerRepaint()
+    return () => {
       if (map.getLayer('weather')) map.removeLayer('weather')
     }
   }, [map, active, field, clouds, wind, rain, temperature])
@@ -97,6 +103,7 @@ function Conditions() {
   if (!active) return null
   return <span className="weather n s12 col" role="status">
     {field ? <>
+      {sky && <span><span>Cloud cover</span> {sky.cloud}%</span>}
       {temperature && <Scale kind="temperature" unit="°C" />}
       {wind && <Scale kind="wind" unit="m/s" />}
       {rain && field.rows.some(r => r.rain > 0) && <Scale kind="rain" unit="mm/h" />}

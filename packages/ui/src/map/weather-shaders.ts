@@ -22,7 +22,7 @@ uniform sampler2D flow, rainMap, ground;
 uniform vec3 grid;
 uniform vec2 anchor, screen;
 uniform float seconds, tilt, lift;
-uniform vec4 enabled;
+uniform vec4 enabled; // overview amount, cloud, rain, temperature
 vec2 uvAt(vec2 p) { return p * grid.z + grid.xy; }
 float edge(vec2 p) {
   vec2 d = abs(p);
@@ -39,16 +39,59 @@ void main() {
   gl_Position = place * vec4(local, surface(local) + lift, 1.0);
 }`
 
+// The same shaded volume seen from the map and from below in the 3D sky.
+// Shape and detail are generated from the same TP noise texture.
+const cloudVolume = `
+uniform sampler2D noiseMap;
+float threshold(float cover) {
+  return .5 + .225 * (sqrt(1.-cover) - sqrt(cover));
+}
+float cloud(vec2 p) {
+  return texture(noiseMap,p).r * .74 + texture(noiseMap,3.0*p).r * .19 + texture(noiseMap,9.0*p).r * .07;
+}
+vec4 volume(vec2 p, vec2 parallax, float limit) {
+  // Integrate through a shallow cloud volume, from its dark base toward
+  // the sunlit caps. Only a tilted camera sees the sides of each column.
+  float body = 0., lightSum = 0.;
+  for (int i=0; i<5; i++) {
+    float h = float(i)*.25;
+    vec2 q = p + parallax*(.6+h);
+    float n = texture(noiseMap,q).r*.76 + texture(noiseMap,3.*q+.035*h).r*.24;
+    float d = smoothstep(limit-.07,limit+.08,n-.14*h*h);
+    float a = .53*d;
+    lightSum = mix(lightSum,.25+.75*h,a);
+    body += (1.-body)*a;
+  }
+  vec2 top = p + parallax*1.25;
+  float sun = clamp(lightSum + (cloud(top)-cloud(top-vec2(.013,.017)))*2.4,0.,1.);
+  vec3 light = mix(vec3(.29,.38,.55),vec3(1.,.995,.96),sun);
+  return vec4(light,body);
+}
+`
+
+export const skyCloudFragment = `precision highp float;
+uniform vec2 scale, offset, fade, fog;
+uniform float cover, opacity;
+uniform vec3 fogColor;
+in vec3 vPosition;
+out vec4 color;
+${cloudVolume}
+void main() {
+  vec2 p = vPosition.xy * scale + offset;
+  vec2 slope = normalize(vPosition).xy * .055;
+  vec4 puff = volume(p, slope, threshold(cover));
+  float alpha = puff.a * opacity * (1.-smoothstep(fade.x,fade.y,length(vPosition.xy)));
+  if (alpha < .004) discard;
+  color = vec4(mix(puff.rgb, fogColor, smoothstep(fog.x,fog.y,length(vPosition))), alpha);
+}`
+
 export const sheetFragment = common + `
 in vec2 local;
-uniform sampler2D noiseMap;
 uniform vec2 drift, parallax;
 out vec4 color;
 ${palette('heat', ramps.temperature)}
 ${palette('precipitation', ramps.rain)}
-float cloud(vec2 p) {
-  return texture(noiseMap,p).r * .74 + texture(noiseMap,3.0*p).r * .19 + texture(noiseMap,9.0*p).r * .07;
-}
+${cloudVolume}
 void main() {
   vec2 uv = uvAt(local);
   vec4 field = texture(flow,uv);
@@ -62,28 +105,14 @@ void main() {
   vec3 rgb = heat(t) * alpha;
   if (enabled.y > .5 && field.z > .001) {
     vec2 p = (local + anchor) * 2. - drift;
-    float limit = .72 - .44 * field.z;
+    float limit = threshold(field.z);
     float shadow = smoothstep(limit,limit+.1,cloud(p-vec2(.025,.035)));
     float shade = .17*shadow;
     rgb = mix(rgb,vec3(.035,.08,.16),shade);
     alpha += shade*(1.-alpha);
-    // Integrate through a shallow cloud volume, from its dark base toward
-    // the sunlit caps. Only a tilted camera sees the sides of each column.
-    float body = 0., lightSum = 0.;
-    for (int i=0; i<5; i++) {
-      float h = float(i)*.25;
-      vec2 q = p + parallax*(.6+h);
-      float n = texture(noiseMap,q).r*.76 + texture(noiseMap,3.*q+.035*h).r*.24;
-      float d = smoothstep(limit-.07,limit+.08,n-.14*h*h);
-      float a = .53*d;
-      lightSum = mix(lightSum,.25+.75*h,a);
-      body += (1.-body)*a;
-    }
-    vec2 top = p + parallax*1.25;
-    float sun = clamp(lightSum + (cloud(top)-cloud(top-vec2(.013,.017)))*2.4,0.,1.);
-    vec3 light = mix(vec3(.29,.38,.55),vec3(1.,.995,.96),sun);
-    float a = body*(.29+.23*sun)*smoothstep(0.,.1,field.z);
-    rgb = mix(rgb,light,a);
+    vec4 puff = volume(p, parallax, limit);
+    float a = enabled.x * puff.a * (.35+.21*puff.g) * smoothstep(0.,.025,field.z);
+    rgb = mix(rgb,puff.rgb,a);
     alpha += a*(1.-alpha);
   }
   if (rain > .0) {
@@ -139,6 +168,10 @@ void main() {
   tint = vec4(mix(hue,vec3(1.),.6*smoothstep(.87,1.,tip)),opacity);
 #endif
   tint.a *= tip*edge(p)*edge(start);
+#ifndef RAIN
+  // At a grazing angle many rows of trails project onto the same horizon.
+  tint.a *= mix(.22,1.,enabled.x);
+#endif
   vec4 a = place * vec4(p, surface(p)+height, 1.);
   vec4 b = a + place * vec4(dir*.0001,0.);
   vec2 tangent = (b.xy*a.w-a.xy*b.w)*screen;
