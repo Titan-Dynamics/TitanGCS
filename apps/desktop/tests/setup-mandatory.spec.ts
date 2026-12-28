@@ -15,7 +15,7 @@ const disarm = async (page: Page) => {
   await expect(page.getByRole('button', { name: 'Disarmed', exact: true })).toBeVisible()
 }
 // Hardware's, and those the maintainer put under Software (Flight Modes) and Optional (ESC Calibration, HW ID, ADSB)
-const common = ['Sensor Calibration', 'Radio Calibration', 'Motor Setup', 'Servo Output', 'Serial Ports', 'Battery Monitor', 'FailSafe', 'Flight Modes', 'ESC Calibration', 'HW ID', 'ADSB']
+const common = ['Sensor Calibration', 'Radio Calibration', 'Motor Setup', 'Servo Output', 'Serial Ports', 'Battery Monitor', 'FailSafe', 'Flight Modes', 'ESC Calibration', 'HW ID', 'ADS-B']
 /** what asks and changes nothing: each is named, so that a new one has to be put here on purpose */
 const reads = new Set(['params.list', 'params.read', 'params.readNames', 'ftp.read', 'compass.state', 'inspector.watch', 'inspector.last', 'host.configure'])
 const calls = (page: Page) => page.evaluate(() => (globalThis as unknown as { fakeCalls: string[] }).fakeCalls)
