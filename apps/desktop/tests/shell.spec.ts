@@ -194,7 +194,11 @@ test.describe('main to the page', () => {
     await started.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setBounds({ x: 60, y: 80, width: 1000, height: 700 }))
     const left = await bounds(started.app)
     const { app } = await relaunch()
-    expect(await bounds(app)).toEqual(left)
+    const kept = JSON.parse(await readFile(join(started.userData, 'settings.json'), 'utf8')) as Record<string, string>
+    expect({ x: Number(kept['MainLocX']), y: Number(kept['MainLocY']) }).toEqual({ x: left.x, y: left.y })
+    const back = await bounds(app)
+    // on Windows a test's window is outside of every screen, wherever it was left (main/windows.ts away)
+    expect(back).toEqual(process.platform === 'win32' ? { ...left, x: back.x, y: back.y } : left)
   })
   test('no window can be seen while testing', async ({ started: { app } }) => {
     // on Windows it is shown, for it is drawn at full speed only then: outside of every screen (main/windows.ts away)
@@ -293,7 +297,7 @@ test.describe('services', () => {
   test('they have the settings, and get them again when one changes', async ({ started: { page } }) => {
     const providers = () => page.evaluate(call, ['services', 'tiles.providers', {}] as const) as Promise<{ id: string; configured?: boolean }[]>
     const custom = async () => (await providers()).find((p) => p.id === 'Custom')?.configured
-    expect((await providers()).length).toBeGreaterThan(50)
+    expect((await providers()).map((p) => p.id)).toContain('OpenStreetMap')
     expect(await custom()).toBe(false)
     await page.evaluate(call, ['desktop', 'settings.set', { values: { map_custom_url: 'http://127.0.0.1:1/{z}/{x}/{y}.png' } }] as const)
     await expect.poll(custom).toBe(true)
