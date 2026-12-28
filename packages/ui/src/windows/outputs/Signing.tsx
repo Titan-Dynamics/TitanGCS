@@ -45,7 +45,7 @@ export default function Signing() {
     if (await confirm({ title, text: `Delete the key ${k}? A vehicle that has it can then only be reached over USB, or with the same passphrase again.`, action: 'Delete', danger: true })) setState(await link.call('signing.remove', { name: k }))
   })
   const importKeys = () => run('import', async () => {
-    const file = await desktop.call('file.choosePath', { title: 'Titan Planner’s keys', directory: false, filters: [{ name: 'authkeys.xml', extensions: ['xml', 'v1'] }] })
+    const file = await desktop.call('file.choosePath', { title: 'Keys', directory: false, filters: [{ name: 'authkeys.xml', extensions: ['xml', 'v1'] }] })
     if (!file) return
     const { added, ...rest } = await link.call('signing.import', { path: file })
     setState(rest)
@@ -68,7 +68,7 @@ export default function Signing() {
       <Card title="New key">
         <Row name="Name"><Field onCard aria-label="Name" width={260} value={name} onChange={setName} /></Row>
         <Row name="Passphrase" hint={<span className={hint.tone}>{hint.text}</span>}><Field onCard type="password" aria-label="Passphrase" width={260} value={phrase} onChange={setPhrase} onKeyDown={(e) => { if (e.key === 'Enter') void add() }} /></Row>
-        <div className="fx g8"><span className="grow" /><Button busy={busy === 'import'} disabled={!!state.problem} onClick={() => void importKeys()}>Import from Titan Planner</Button><Button variant="primary" busy={busy === 'add'} disabled={!!state.problem} onClick={() => void add()}>Add</Button></div>
+        <div className="fx g8"><span className="grow" /><Button busy={busy === 'import'} disabled={!!state.problem} onClick={() => void importKeys()}>Import</Button><Button variant="primary" busy={busy === 'add'} disabled={!!state.problem} onClick={() => void add()}>Add</Button></div>
       </Card>
       <Card title="Keys">
         {state.problem ? <div className="fx g8"><p className="grow s12 rd" role="alert">{state.problem}</p><Button onClick={() => void setAside()}>Start again</Button></div>

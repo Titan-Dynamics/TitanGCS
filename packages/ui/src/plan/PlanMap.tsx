@@ -24,7 +24,7 @@ import { Ghost } from './Ghost.tsx'
 import { loadKml, loadPlan, loadShape, savePlan, takeFiles } from './files.ts'
 import { KmlLayer } from './kml-overlay.tsx'
 import { mapEntries, partEntries, polygonEntries, zoomEntries } from './map-menu.ts'
-import { injectCustomMap, Measure, offlineMaps } from './map-tools.tsx'
+import { injectCustomMap, Measure } from './map-tools.tsx'
 import { Boxes, corner, Drawn, FencePlan, finishDrawing, Grid, MarkedArea, Mission, outlines, Polygons, RallyPlan, type Target } from './PlanLayers.tsx'
 import { usePointer } from './state.ts'
 import type { MissionProfile } from '@tgcs/core/mission/profile.ts'
@@ -108,7 +108,7 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
     { label: 'Zoom to', items: zoomEntries() }, { label: 'Find Location', onSelect: () => void findLocation() },
     ...(plan().map ? [{ label: '3D', checked: mapMode(plan().map!) !== '2d', onSelect: () => setMapMode(plan().map!, mapMode(plan().map!) === '2d' ? '3d' : '2d') }] : []),
     { label: 'Terrain Profile', checked: terrain, onSelect: () => setTerrain(!terrain) }, { label: 'Grid', checked: grid, onSelect: () => setGrid(!grid) }, 'divider',
-    { label: 'Offline Maps', onSelect: offlineMaps }, { label: 'Inject Custom Map', onSelect: () => void injectCustomMap() },
+    { label: 'Inject Custom Map', onSelect: () => void injectCustomMap() },
   ]
   return (
     <div className={`plan-map${drawing || pick ? ' aiming' : ''}`} style={{ '--foot': `${foot}px` } as CSSProperties} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }} onDrop={(e) => {
@@ -162,7 +162,6 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
               <Tool icon="folder" label="Load File" look="pri" onClick={show('Load File', loadEntries)} />
               <Tool icon="save" label="Save File" look="pri" onClick={() => void savePlan()} />
               <Tool icon="search" label="Find Location" onClick={() => void findLocation()} />
-              <Tool icon="layers" label="Offline Maps" onClick={offlineMaps} />
             </Pill>
             <Pill className="plan-tools">
               <IconButton icon="undo" label="Undo" disabled={!editor.canUndo} onClick={() => editor.undo()} />

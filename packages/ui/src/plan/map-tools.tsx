@@ -9,8 +9,6 @@ import { ask } from '../components/dialogs.tsx'
 import { collection, GeoLayer, lineFeature, MapMarker } from '../map/index.ts'
 import { pickProvider, useProviders } from '../map/MapView.tsx'
 import { desktop, readSetting, readUnits, services, useUnits, writeSetting } from '../stores/index.ts'
-import { appWindows } from '../windows/registry.ts'
-import { showWindow } from '../windows/WindowHost.tsx'
 import { plan } from './context.ts'
 import { useDrawing } from './drawing.ts'
 import { placesOf } from './view.ts'
@@ -56,12 +54,6 @@ export async function rotateMap(): Promise<void> {
 const areaOf = (points: readonly LatLng[]): MapArea => ({
   west: Math.min(...points.map((p) => p.lng)), east: Math.max(...points.map((p) => p.lng)), south: Math.min(...points.map((p) => p.lat)), north: Math.max(...points.map((p) => p.lat)),
 })
-/** The window of the offline maps, where the app has one. */
-export function offlineMaps(): void {
-  const w = appWindows.find((a) => /offline/i.test(a.id))
-  if (w) showWindow(w.id)
-  else prefetch()
-}
 /** The marked rectangle, or what is on the screen. */
 export function prefetch(): void {
   const { map } = plan()

@@ -199,7 +199,7 @@ test.describe('on this network', () => {
     try {
       there.publish({ name: 'tgcs-test quad', type: 'mavlink', protocol: 'udp', port: craft.address().port })
       there.publish({ name: 'tgcs-test camera', type: 'rtsp', protocol: 'udp', port: (camera.address() as AddressInfo).port, txt: { path: 'main.264' } })
-      const ask = page.getByRole('dialog').or(page.getByRole('alertdialog')).filter({ hasText: 'A Mavlink stream has been detected, tgcs-test quad' })
+      const ask = page.getByRole('dialog').or(page.getByRole('alertdialog')).filter({ hasText: 'Found: tgcs-test quad' })
       await expect(ask).toBeVisible({ timeout: 40_000 })
       // it is not connected to by itself
       expect(heard.udp).toBe(0)

@@ -18,7 +18,7 @@ Tests. **U** `packages/services/test/video`, `packages/core/test/camera`, `packa
 | P-VID-11 | Announced RTSP servers under Others | not proven |
 | P-VID-12 | Gimbal video: on the map large or small, swapped, popped out; keys, mouse, menu, shortcuts | U, E. Pop out: not proven |
 | P-VID-12 | Custom Settings from the camera's definition | U: TP's CameraSettingsTests under their names, and the host. The window, and a download by MAVFTP: not proven |
-| P-VID-13 | What only the old paths reached: OSD Video, VLC Stream | E (OSD Video). VLC Stream's prompt: not proven |
+| P-VID-13 | What only the old paths reached: OSD Video | E |
 | P-VID-20, 21 | Video behind the HUD; marks off and on by Alt+H and the tick | E |
 | P-VID-22 | OSD color, TP's `hudcolor` | looked at (default only) |
 | P-VID-23 | Record the HUD, Open Folder | E: the film read back with ffprobe. Open Folder's press: not proven |
@@ -70,6 +70,6 @@ controls without being run where it was written.
 - GStreamer's download: it can't be verified. An installed one is found, or its path typed.
 - AVI recordings: MP4 or WebM.
 - OSD Video reads what Chromium plays (MP4, WebM), not AVI or MPEG, which it says; it runs at the film's speed, without sound, and writes to the log folder.
-- VLC itself: its tool plays behind the HUD.
+- VLC Stream of the Tools window: taken out by the maintainer. A stream's address is typed in the video's own settings.
 - The size buttons of `Controls/Video.cs` for MJPEG over announced RTSP: the server's default size is used.
 - The dot on the map for the mouse in the picture shows only while the video is on the map, not from the popped out window.

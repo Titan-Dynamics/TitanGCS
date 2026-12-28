@@ -92,8 +92,11 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <Line label="Type"><ProviderPicker /></Line>
             <Line label="Track Length"><NumberField value={track} onChange={setTrack} min={100} max={200000} step={100} width={110} aria-label="Track Length" /></Line>
             <Line label="Map Access"><Select label="Map Access" value={access} onChange={setAccess} width={150} options={['ServerAndCache', 'ServerOnly', 'CacheOnly'].map((v) => ({ value: v, label: v }))} /></Line>
-            <Line label=""><Button size="small" onClick={() => void openCache()}>Open Map Cache Folder</Button></Line>
-            <Line label=""><Button size="small" onClick={() => { onClose(); showWindow('propagation') }}>Propagation Settings</Button></Line>
+            <div className="fx g8">
+              <Button className="grow" onClick={() => void openCache()}>Cache Folder</Button>
+              <Button className="grow" onClick={() => { onClose(); showWindow('offline-maps') }}>Offline Maps</Button>
+              <Button className="grow" onClick={() => { onClose(); showWindow('propagation') }}>Propagation</Button>
+            </div>
           </Group>
           <Group title="Overlays">
             <Toggle label="Airports" setting="showairports" />

@@ -104,19 +104,6 @@ test('says what is wrong with an address, and plays MJPEG', async ({ started: _ 
   await expect.poll(() => colorAt(0.25, 0.3)).toBe('red')
   await page.getByRole('button', { name: 'Stop', exact: true }).click()
   await expect(status).toHaveText('No video started')
-
-  // the Tools window's VLC Stream, by an address typed there
-  const other = await freePort()
-  send('640x480', ...h264, '-f', 'rtp', `rtp://127.0.0.1:${other}`)
-  await page.keyboard.press('ControlOrMeta+f')
-  await page.getByRole('dialog', { name: 'Tools' }).getByRole('button', { name: /: VLC Stream$/ }).click()
-  const ask = page.getByRole('dialog', { name: 'VLC Stream' })
-  await ask.getByRole('textbox').fill(`udp://:${other}`)
-  await ask.getByRole('button', { name: 'Play' }).click()
-  await expect(ask).toHaveCount(0)
-  await page.getByRole('dialog', { name: 'Tools' }).getByRole('button', { name: 'Close' }).click()
-  await expect(status).toContainText('640 × 480', { timeout: 15_000 })
-  await expect.poll(() => colorAt(0.25, 0.3)).toBe('red')
 })
 
 // each picture has the time it was made in its top left corner, as 24 squares, black for 0 and white for 1

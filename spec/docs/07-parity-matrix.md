@@ -371,7 +371,7 @@ Every tool in TP's Ctrl+F window. The mock lists 41; the source is authoritative
 | P-TOOL-05 | Maps & Terrain: Custom GDAL Imagery, Import Map Tiles, Loaded DEMs, 3D Map Window | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | maps.spec, tools.spec |
 | P-TOOL-06 | Outputs & Links: MAVLink Mirror, NMEA, Cursor on Target, Follow Me, Moving Base | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | outputs.spec, outputs.sitl.test |
 | P-TOOL-07 | Swarm: Formation, Follow the Leader, Follow Swarm | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | tools-use.spec, tools.spec (Formation), swarm.sitl.test |
-| P-TOOL-08 | Video: OSD Video, VLC Stream | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | video.spec |
+| P-TOOL-08 | Video: OSD Video (VLC Stream taken out by the maintainer) | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | video.spec |
 | P-TOOL-09 | Planner: Warning Manager, Mission Command List, Parameter Descriptions | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | tools.spec, fly-extras.spec |
 | P-TOOL-10 | Developer: MAVLink Inspector, Decode Hex Packet, FFT | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | tools.spec, logs.spec |
 
