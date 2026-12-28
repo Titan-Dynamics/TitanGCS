@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
+import { nextUnit, plannerUnits } from '@tgcs/core/dashboard/units.ts'
+import { displayUnits } from '@tgcs/core/util/units.ts'
 import { outOfPlace } from '../src/map/clouds.ts'
-import { filesFor, half, heightFor, HEIGHTS, pictureOf, pieceOf, timeFor } from '../src/map/wind.ts'
+import { filesFor, half, heightFor, HEIGHTS, pictureOf, pieceOf, timeFor, windIn } from '../src/map/wind.ts'
 
 const at = (setting: string, bar: number, vehicle = 0, was?: number) => HEIGHTS[heightFor(setting, bar, vehicle, was)]!.height
 
@@ -49,4 +51,22 @@ it('keeps the wind at the places the model has it for, as east and south', () =>
 
 it('has numbers as half floats', () => {
   expect([0, 1, -2, 0.5, 45.5, 1e9].map(half)).toEqual([0, 0x3c00, 0xc000, 0x3800, 0x51b0, 0x7bff])
+})
+
+it('reads the wind at a place as the particles have it, also over the seam of the map', () => {
+  // four columns from 0° east and three rows: from the west at 10 m/s, and in the last column from the north
+  const pixels = new Uint16Array(4 * 3 * 2)
+  for (let i = 0; i < 12; i++) pixels[i * 2 + (i % 4 === 3 ? 1 : 0)] = half(10)
+  const wind = { width: 4, height: 3, west: 0, pixels }
+  expect(windIn(wind, 0, 90)).toEqual({ speed: 10, from: 270 })
+  expect(windIn(wind, -90, -90)).toEqual({ speed: 10, from: 0 })
+  const seam = windIn(wind, 45, -45)
+  expect(seam.speed).toBeCloseTo(Math.SQRT1_2 * 10)
+  expect(seam.from).toBeCloseTo(315)
+})
+
+it('goes through the units of a dashboard, from the planner\'s on', () => {
+  const knots = plannerUnits(displayUnits({ speedunits: 'knots' })), seen = ['']
+  for (let i = 0; i < 6; i++) seen.push(nextUnit('speed', seen.at(-1)!, knots)!.key)
+  expect(seen.slice(1)).toEqual(['ft/s', 'm/s', 'km/h', 'mph', 'kn', 'ft/s'])
 })

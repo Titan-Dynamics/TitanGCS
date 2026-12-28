@@ -18,6 +18,8 @@ import { css } from '../../theme/tokens.ts'
  * unticking one hides the other's line (GMapMarkerPlane.cs draws DisplayNavBearing green and DisplayTarget orange).
  */
 /** the setting that draws the way the vehicle came: on until turned off */
+/** the unit of the wind's dial, by its key in a dashboard's; the planner's while it is empty */
+export const WIND_UNIT = 'Map2D_WindUnit'
 export const TRACK = 'Map_ShowTrack'
 const lines = [
   ['Flight Path', TRACK, 'map.track'], ['Current Heading', 'GMapMarkerBase_DisplayHeading', lineColors.heading], ['Direction to WP', 'GMapMarkerBase_DisplayTarget', lineColors.target],
@@ -27,7 +29,7 @@ const lines = [
 const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{satcount} HDOP:{gpshdop} Volts:{battery_voltage}'
 const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
-  'Map2D_ShowWind', 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'mapCache',
+  'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'mapCache',
   'Map_Weather', 'Weather_Wind', WIND_HEIGHT, 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', 'showtfr', 'enableadsb',
   keys3D.fov, keys3D.clouds, HAZE, keys3D.scale, keys3D.stlPath, keys3D.smooth, COLOR, TRACKPAD,
 ]

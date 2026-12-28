@@ -66,7 +66,7 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
     await page.getByRole('dialog', { name: 'Map Settings' }).getByText('Weather', { exact: true }).click()
     await page.keyboard.press('Escape')
   }
-  // what the weather on the map is from; of it only the height of the wind is written there
+  // what the weather on the map is from; of it only the height of the wind is written there, in the wind's dial
   const map = page.getByRole('application', { name: 'Map', exact: true }).locator('[data-weather]')
   const all = 'wind forecast satellites radar'
   await expect(map).toHaveCount(0)
@@ -75,7 +75,13 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
   await toggle()
   await expect(map).toHaveAttribute('data-weather', all)
   // the vehicle is up
-  await expect(height).toHaveText(/100 m$/)
+  await expect(height).toHaveText('100 m')
+  // the dial has the map's wind in place of the vehicle's, and a press shows the next unit
+  const dial = page.getByRole('button', { name: /^Wind .* degrees$/ })
+  await expect(dial).toHaveAccessibleName('Wind 9.9 m/s from 315 degrees')
+  await dial.click()
+  await expect(dial).toHaveAccessibleName('Wind 36 km/h from 315 degrees')
+  await expect(dial).not.toBeFocused()
   console.log('2D page frames/s', await framesPerSecond(page))
   await shot(page, 'weather-flat')
   // zooming asks for a few areas once, takes nothing away meanwhile, and on the way back asks for nothing
@@ -91,7 +97,7 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
   asked = 0
   await zoom(page, 480, 26)
   await shot(page, 'weather-wide')
-  await expect(height).toHaveText(/12000 mAMSL/)
+  await expect(height).toHaveText('12000 m')
   expect(asked).toBeLessThanOrEqual(8)
   const out = asked
   await zoom(page, -480, 26)
@@ -124,6 +130,7 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
   await toggle()
   await expect(map).toHaveCount(0)
   await expect(height).toHaveCount(0)
+  await expect(dial).toHaveAccessibleName('Wind 22 km/h from 48 degrees')
   offline = true
   await toggle()
   // what was fetched is kept, also with the overlay turned off and on

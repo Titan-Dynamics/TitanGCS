@@ -80,3 +80,17 @@ export function pictureOf(east: GribField, north: GribField): WindMap {
   }
   return { width, height, west, pixels }
 }
+
+/** What `half` made of a number. */
+const whole = (h: number): number => (h & 0x7fff ? (h & 0x8000 ? -1 : 1) * (1 + (h & 1023) / 1024) * 2 ** (((h >> 10) & 31) - 15) : 0)
+/** The wind at a place, between the model's own four around it as the particles have it: in m/s, and the degrees it comes from. */
+export function windIn({ width, height, west, pixels }: WindMap, lat: number, lng: number): { speed: number; from: number } {
+  const x = ((((lng - west) % 360) + 360) % 360) / 360 * width, y = (90 - Math.max(-90, Math.min(90, lat))) / 180 * (height - 1)
+  const left = Math.floor(x), top = Math.min(height - 2, Math.floor(y)), a = x - left, b = y - top
+  const mix = (part: number) => {
+    const at = (i: number, j: number) => whole(pixels[((top + j) * width + (left + i) % width) * 2 + part]!)
+    return (at(0, 0) * (1 - a) + at(1, 0) * a) * (1 - b) + (at(0, 1) * (1 - a) + at(1, 1) * a) * b
+  }
+  const east = mix(0), south = mix(1)
+  return { speed: Math.hypot(east, south), from: (Math.atan2(-east, south) * 180 / Math.PI + 360) % 360 }
+}

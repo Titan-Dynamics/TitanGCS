@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { DowdingLayer, dowdingMenu } from '../dowding/index.tsx'
 import { speechConversion } from '@tgcs/core/state/speech.ts'
+import { findUnit, fromBase, nextUnit, plannerUnits } from '@tgcs/core/dashboard/units.ts'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import type { CurrentState } from '@tgcs/core/state/current-state.ts'
 import { Checkbox, Disc, Icon, Menu, Segmented, type MenuEntry } from '../../components/index.ts'
@@ -17,12 +18,12 @@ import { isShown, toggleOverlay, useVideo } from '../../video/store.ts'
 import { keysText } from '../../shell/shortcut-list.ts'
 import { useShortcut } from '../../shell/shortcuts.ts'
 import { AreaSelect, MapView, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, useZoom, VehicleLayer, ZoomRail, type LngLat, type MapViewProps } from '../../map/index.ts'
-import { HEIGHTS } from '../../map/wind.ts'
+import { HEIGHTS, windIn } from '../../map/wind.ts'
 import { useShownWind } from '../../map/use-wind.ts'
 import { desktop, fastRef, readField, selectVehicle, useAllFields, useField, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList } from '../../stores/index.ts'
 import { flyToCoords, flyToHere, flyToHereAlt, jumpToTag, pointCameraAtCoords, pointCameraHere, setHomeHere, setOriginHere, takeoff, triggerCamera, type Point } from './commands.tsx'
 import { coordSystem, coordText, copyText, nextSystem } from './coords.ts'
-import { MapSettings, TRACK } from './MapSettings.tsx'
+import { MapSettings, TRACK, WIND_UNIT } from './MapSettings.tsx'
 import { RemoteIdStatus } from '../../windows/outputs/RemoteIdStatus.tsx'
 import { MapPictures } from '../../windows/outputs/web-images.ts'
 import { Airspace } from '../../map/airspace/Airspace.tsx'
@@ -472,50 +473,49 @@ function TipText({ vehicle, template }: { vehicle: VehicleInfo; template: string
 /**
  * The wind: its speed, and a mark on the rim where it blows to, larger the stronger it is. None when it is calm. TP
  * DataMapOverlay.DrawWind. By the maintainer with the sign for wind at its top left, under its rim, which says what the dial
- * is of.
+ * is of; and while the map shows the forecast's wind it is that one, at the middle of the map, with the height it is at under
+ * it, and not the vehicle's own. A press shows the next of the units that a dashboard's wind has.
  */
 function Wind() {
-  const from = useField('wind_dir', 0), speed = useField('wind_vel', 0)
-  const unit = useUnits().speed
-  const map = useMap()
-  const [turned, setTurned] = useState(() => map.getBearing())
+  const map = useMap(), units = useUnits(), shown = useShownWind((s) => s.of.get(map))
+  const own = { from: useField('wind_dir', 0), speed: useField('wind_vel', 0) }
+  const [key, setKey] = useSetting(WIND_UNIT, '')
+  const planner = plannerUnits(units), unit = findUnit('speed', key, planner)!
+  const [view, setView] = useState({ turned: 0, speed: 0, from: 0 })
   useEffect(() => {
-    const turn = () => { setTurned(map.getBearing()) }
-    map.on('rotate', turn)
-    return () => { map.off('rotate', turn) }
-  }, [map])
-  const shown = speed * unit.multiplier
-  const size = 6 + 4 * Math.min(1, speed / 10)
-  const text = shown.toFixed(shown < 10 ? 1 : 0)
+    // no more often than what is read of it changes: a map that follows a vehicle moves in every frame
+    const look = () => {
+      const { lat, lng } = map.getCenter(), at = shown && windIn(shown.wind, lat, lng)
+      const now = { turned: Math.round(map.getBearing()), speed: Math.round((at?.speed ?? 0) * 20) / 20, from: Math.round(at?.from ?? 0) }
+      setView((was) => (was.turned === now.turned && was.speed === now.speed && was.from === now.from ? was : now))
+    }
+    look()
+    map.on('move', look)
+    return () => { map.off('move', look) }
+  }, [map, shown])
+  const { from, speed } = shown ? view : own, level = shown && HEIGHTS[shown.height]
+  const value = fromBase(unit, speed), text = value.toFixed(value < 10 ? 1 : 0), size = 6 + 4 * Math.min(1, speed / 10)
+  const rim = level ? 36 : 27, high = level && `${Math.round(level.height * units.alt.multiplier)} ${units.alt.name}`
   return (
-    <div className="fly-wind-box">
-    <Icon name="wind" size={20} stroke={2.4} className="fly-wind-sign" style={{ color: css('map.label') }} />
-    <svg className="fly-wind" viewBox="-27 -27 54 54" role="img" aria-label={`Wind ${text} ${unit.name} from ${from.toFixed(0)} degrees`}>
-      <circle r="22" style={{ fill: 'none', stroke: css('map.compassRing') }} strokeDasharray="1 3" />
-      {speed >= 0.5 && (
-        <g transform={`rotate(${from + 180 - turned})`} style={{ fill: css('map.compass') }}>
-          <path d={`M0 -25L${size * 0.8} ${-25 + size * 1.1}H${-size * 0.8}Z`} />
-          <circle cy="22" r="2.5" opacity=".65" />
-        </g>
-      )}
-      <text textAnchor="middle" y="3" style={{ fill: css('map.label') }} fontSize="14" fontWeight="600">{text}</text>
-      <text textAnchor="middle" y="13" style={{ fill: css('map.compassUnit') }} fontSize="9" fontWeight="600">{unit.name}</text>
-    </svg>
-    </div>
-  )
-}
-
-/** How high the wind is that the weather layer shows, at the end of the position's box (by the maintainer): over the ground, or over sea level, which is said. */
-function WindHeight() {
-  const map = useMap(), at = useShownWind((s) => s.of.get(map)), unit = useUnits().alt
-  if (at === undefined) return null
-  const { height, sea } = HEIGHTS[at]!
-  return (
-    <span className="fly-wind-height">
-      <span className="cy">WIND</span>
-      <span>{`${Math.round(height * unit.multiplier)} ${unit.name}`}</span>
-      {sea && <span className="t2 note">AMSL</span>}
-    </span>
+    <button type="button" className={level ? 'fly-wind-box high' : 'fly-wind-box'} aria-label={`Wind ${text} ${unit.symbol} from ${from.toFixed(0)} degrees`}
+      data-tip={!level ? "The vehicle's wind: press for the next unit" : level.sea ? `Forecast wind ${high} above sea level: press for the next unit` : `Forecast wind ${high} above ground: press for the next unit`}
+      // a press by the mouse leaves no focus on it, whose ring would show with the next key; Tab still does
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => setKey(nextUnit('speed', key, planner)!.key)}>
+      <Icon name="wind" size={20} stroke={2.4} className="fly-wind-sign" style={{ color: css('map.label') }} />
+      <svg className="fly-wind" viewBox={`${-rim} ${-rim} ${rim * 2} ${rim * 2}`} aria-hidden>
+        <circle r={rim - 5} style={{ fill: 'none', stroke: css('map.compassRing') }} strokeDasharray="1 3" />
+        {speed >= 0.5 && (
+          <g transform={`rotate(${from + 180 - view.turned})`} style={{ fill: css('map.compass') }}>
+            <path d={`M0 ${2 - rim}L${size * 0.8} ${2 - rim + size * 1.1}H${-size * 0.8}Z`} />
+            <circle cy={rim - 5} r="2.5" opacity=".65" />
+          </g>
+        )}
+        <text textAnchor="middle" y={level ? -7 : 3} style={{ fill: css('map.label') }} fontSize={level ? 16 : 14} fontWeight="600">{text}</text>
+        <text textAnchor="middle" y={level ? 2 : 13} style={{ fill: css('map.compassUnit') }} fontSize="9" fontWeight="600">{unit.symbol}</text>
+        {level && <text className="fly-wind-height" textAnchor="middle" y="14" style={{ fill: 'var(--cy)' }} fontSize="9" fontWeight="600">{high}</text>}
+      </svg>
+    </button>
   )
 }
 
@@ -544,7 +544,6 @@ function Where() {
         <span className="cy">{system}</span>
         <span>{place}</span>
         {fix && <span className="t2 note">{height}{amsl ? ' AMSL' : ''}</span>}
-        <WindHeight />
       </button>
       {menu && (
         <Menu anchor={menu} label="Position" onClose={() => setMenu(undefined)} entries={[

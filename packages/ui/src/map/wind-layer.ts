@@ -36,7 +36,7 @@ export function windLayer(map: GlMap, id: string): WindLayer {
   const u = {
     place: { value: new Matrix4() }, before: { value: none }, now: { value: none }, ground: { value: relief }, blend: { value: 1 },
     middle: { value: new Vector2() }, cells: { value: new Vector3(1, 1, 0) }, anchor: { value: new Vector2() }, screen: { value: new Vector2() }, scale: { value: 1 }, pixel: { value: 1 }, pace: { value: 1 },
-    seconds: { value: 0 }, few: { value: 1 }, far: { value: 1 }, over: { value: new Vector2() }, sea: { value: new Vector2(-1, -1) },
+    seconds: { value: 0 }, few: { value: 1 }, near: { value: 0 }, far: { value: 1 }, over: { value: new Vector2() }, sea: { value: new Vector2(-1, -1) },
   }
   const strip = new PlaneGeometry(1, 1, PARTS, 1), geometry = new InstancedBufferGeometry()
   geometry.setIndex(strip.index)
@@ -79,8 +79,9 @@ export function windLayer(map: GlMap, id: string): WindLayer {
       u.pixel.value = 1 / (world * scale)
       // far out their way would be across half an ocean
       u.pace.value = Math.min(1, Math.max(0.3, map.getZoom() / 8))
-      // as many to a piece of the screen at every zoom, and half of that close in, where they all go the same way and would look like rain
-      u.few.value = (world * scale / (4 * size)) ** 2 * (1 - 0.5 * Math.min(1, Math.max(0, (map.getZoom() - 9) / 3)))
+      // as many to a piece of the screen at every zoom, and fewer close in, where they all go the same way and would look like rain
+      const near = u.near.value = Math.min(1, Math.max(0, (map.getZoom() - 9) / 3))
+      u.few.value = (world * scale / (4 * size)) ** 2 * (1 - 0.5 * near)
       const horizon = map.getPitch() + map.getVerticalFieldOfView() / 2 - 90
       u.far.value = Math.max(0, Math.min(1, (0.25 * map.getVerticalFieldOfView() - horizon) / 20))
       u.seconds.value = still.matches ? 0 : now / 1000 % 3600

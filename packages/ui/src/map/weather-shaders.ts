@@ -431,7 +431,7 @@ uniform mat4 place;
 uniform sampler2D before, now, ground;
 uniform vec2 middle, anchor, screen, over, sea; // over, sea: how high it is, before and now
 uniform vec3 cells; // how many places the wind is of, across and down, and the first one's longitude
-uniform float blend, scale, pixel, pace, seconds, few, far;
+uniform float blend, scale, pixel, pace, seconds, few, near, far;
 in vec3 position;
 in vec4 seed;
 out vec4 tint;
@@ -463,8 +463,12 @@ void main() {
   vec4 a = place*vec4(p,high,1.);
   if (a.w <= 0. || max(abs(a.x),abs(a.y)) > a.w*1.6) return;
   // its head's way so far, and its tail that comes out of where it began
-  float way = max(0.,phase-(1.-tip)*.5);
+  float way = max(0.,phase-(1.-tip)*.25);
   vec2 v = windAt(p);
+  // close in there are fewer, and in light wind the fewest: by where it began, so that none comes or goes on its way
+  float share = mix(1.,mix(.16,.5,smoothstep(4.,30.,length(v))),near);
+  some = smoothstep(0.,.08,few-seed.w*.92/share);
+  if (some <= 0.) return;
   // the same steps for all of its points, or each would be on a way of its own where the wind turns
   for (int i = 0; i < 24; i++) {
     float hop = min(1./24.,way-float(i)/24.)*pixel*pace;

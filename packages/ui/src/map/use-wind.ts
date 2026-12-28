@@ -6,19 +6,20 @@ import { useSetting, useUnits } from '../stores/index.ts'
 import { metersPerPixel } from './MapView.tsx'
 import { scaleBar } from './scale.ts'
 import { OVER } from './clouds.ts'
-import { heightFor, HEIGHTS } from './wind.ts'
+import { heightFor, HEIGHTS, type WindMap } from './wind.ts'
 import { windLayer } from './wind-layer.ts'
 import { windAt } from './wind-source.ts'
 
 /** its setting: Auto, or one of HEIGHTS in meters */
 export const WIND_HEIGHT = 'Weather_WindHeight'
 
-/** Which of HEIGHTS each map shows now, for the ones that show any. */
-export const useShownWind = create<{ of: ReadonlyMap<GlMap, number> }>(() => ({ of: new Map() }))
-function shows(map: GlMap, height?: number): void {
+/** The wind each map shows now, and which of HEIGHTS it is at, for the ones that show any. */
+export interface ShownWind { height: number; wind: WindMap }
+export const useShownWind = create<{ of: ReadonlyMap<GlMap, ShownWind> }>(() => ({ of: new Map() }))
+function shows(map: GlMap, shown?: ShownWind): void {
   const of = new Map(useShownWind.getState().of)
-  if (height === undefined) of.delete(map)
-  else of.set(map, height)
+  if (shown) of.set(map, shown)
+  else of.delete(map)
   useShownWind.setState({ of })
 }
 
@@ -40,7 +41,7 @@ export function useWind(map: GlMap, on: boolean): boolean {
         if (over || height !== wanted || !wind || has === wind) return
         has = wind
         layer.show(wind, wanted)
-        shows(map, wanted)
+        shows(map, { height: wanted, wind })
         // the next one up is there by the time the map is zoomed out
         if (setting === 'Auto' && wanted + 1 < HEIGHTS.length) void windAt(wanted + 1)
       })

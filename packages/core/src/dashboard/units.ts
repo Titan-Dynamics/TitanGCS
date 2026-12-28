@@ -68,6 +68,12 @@ export function defaultUnit(q: Quantity, planner: PlannerUnits, longWay = false)
 export const findUnit = (q: Quantity, key: string, planner: PlannerUnits, longWay = false): DashboardUnit | undefined =>
   (key && unitsOf(q).find((u) => u.key === key)) || defaultUnit(q, planner, longWay)
 
+/** The one after it, and the first after the last. */
+export function nextUnit(q: Quantity, key: string, planner: PlannerUnits): DashboardUnit | undefined {
+  const all = unitsOf(q), now = findUnit(q, key, planner)
+  return all[(all.findIndex((u) => u === now) + 1) % all.length]
+}
+
 /** Its thousands parted; "-0" is "0". */
 export function numberText(value: number, decimals: number): string {
   if (!Number.isFinite(value)) return NONE
