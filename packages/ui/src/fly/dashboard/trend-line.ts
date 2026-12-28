@@ -40,3 +40,31 @@ export function trendPoints(points: readonly TrendPoint[], now: number, room: { 
 }
 /** Ten of the last figure shown, in the base unit. */
 export const leastSpan = (decimals: number, perBase = 1): number => Math.max(1e-9, 10 ** (1 - decimals) / (perBase || 1))
+
+/** The trend as it is drawn, to a tenth of a pixel: its line, the area under it down to the foot, and the dot at its end. */
+export interface TrendDrawn { line: string; area: string; dot: readonly [number, number] }
+const tenth = (v: number): string => v.toFixed(1)
+/** None for less than two points. Two trends with the same `area` look the same. */
+export function trendDrawn(points: readonly (readonly [number, number])[], height: number): TrendDrawn | undefined {
+  const first = points[0], last = points.at(-1)
+  if (!first || !last || points.length < 2) return undefined
+  const line = points.map(([x, y]) => `${tenth(x)},${tenth(y)}`).join(' ')
+  return { line, area: `${line} ${tenth(last[0])},${height} ${tenth(first[0])},${height}`, dot: [Number(tenth(last[0])), Number(tenth(last[1]))] }
+}
+
+const away = new Set<() => unknown>()
+let taking: ReturnType<typeof setInterval> | undefined
+/**
+ * Takes a trend's readings while it is out of sight, with one timer for all of them and nothing drawn, so that its minute is
+ * whole when it is back. Returns what stops it; the timer stops with the last of them.
+ */
+export function whileAway(take: () => unknown): () => void {
+  away.add(take)
+  taking ??= setInterval(() => { for (const t of away) t() }, TREND_STEP_MS)
+  return () => {
+    away.delete(take)
+    if (away.size > 0 || taking === undefined) return
+    clearInterval(taking)
+    taking = undefined
+  }
+}

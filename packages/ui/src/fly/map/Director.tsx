@@ -196,6 +196,7 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
     const director = direct(map, latest)
     map.on('move', director.moved)
     centering.set(map, director.back)
+    // every frame while the map is in sight, and not while it is out of it; as it is back, at once, where the vehicle is then (poses.ts)
     const off = posesOf(map).use(director.frame)
     const controls = chaseControls(map, director.chase)
     return () => {

@@ -39,6 +39,12 @@ export class HudEase {
   #placed = false
   #of: string | undefined
 
+  /** Starts again where the next report is, not on the way from the last one drawn: for a HUD that comes back in sight. */
+  reset(): void {
+    this.#going.clear()
+    this.#placed = false
+  }
+
   /**
    * The data as it is drawn at `now`, in ms, and whether that is still on its way to what was reported. `of`: whose data it
    * is; another vehicle's starts where it is, not where the last one was.

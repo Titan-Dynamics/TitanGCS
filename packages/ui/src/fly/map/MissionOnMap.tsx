@@ -72,7 +72,8 @@ export function MissionOnMap() {
       guided: target && { lat: target.lat, lng: target.lng, alt: baseOf(vehicle) + target.alt },
     }
   }, [vehicle, flying, overlay, current, ground, target])
-  // Not in the view from the vehicle: they would start at the eye itself, where a line is no line
+  // Not in the view from the vehicle: they would start at the eye itself, where a line is no line. Given every frame, and drawn
+  // only as they have moved (scene3d.ts set)
   const [view] = useMapMode()
   useEffect(() => {
     if (!going || vehicle === undefined || view === 'fpv') return

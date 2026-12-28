@@ -19,7 +19,9 @@ import { Aircraft } from './models/aircraft.ts'
 import { avoidRings, vehicleLines } from './models/lines.ts'
 import { Vehicles } from './models/vehicles.ts'
 import { posesOf } from './poses.ts'
-import { rendererOf, sceneOf } from './scene3d.ts'
+import { sameShapes } from './lines3d.ts'
+import { rendererOf, sceneOf, type Shapes3 } from './scene3d.ts'
+import { frameLoop, mapSight, repaint } from './sight.ts'
 
 export { LENGTH, LINES } from './models/lines.ts'
 export { LEAST, leastNow } from './models/vehicles.ts'
@@ -88,48 +90,40 @@ export function ModelLayer({ hide, traffic = true }: { hide?: string | undefined
   }, [map])
   useEffect(() => { posesOf(map).scenes = scenes }, [map, scenes])
   // While ADSB is on and has aircraft, the map is drawn every frame where it is seen, so that they fly on smoothly between
-  // its words, as they do with a vehicle that moves: with none, nothing else draws it again (by the maintainer)
+  // its words, as they do with a vehicle that moves: with none, nothing else draws it again (by the maintainer). Not while
+  // its screen is out of sight (sight.ts), nor while the map is hidden on it
   useEffect(() => {
     if (!traffic) return
-    let frame = 0
-    const tick = () => {
-      frame = requestAnimationFrame(tick)
-      if (map.getContainer().checkVisibility()) map.triggerRepaint()
-    }
-    const keep = (t: { on: boolean; planes: readonly unknown[] }) => {
-      const want = t.on && t.planes.length > 0
-      if (want === (frame !== 0)) return
-      if (want) frame = requestAnimationFrame(tick)
-      else {
-        cancelAnimationFrame(frame)
-        frame = 0
-      }
-    }
-    keep(useTraffic.getState())
-    const off = useTraffic.subscribe(keep)
+    const loop = frameLoop(mapSight(map), () => {
+      if (map.getContainer().checkVisibility({ visibilityProperty: true })) map.triggerRepaint()
+    }, () => {
+      const t = useTraffic.getState()
+      return t.on && t.planes.length > 0
+    })
+    const off = useTraffic.subscribe(loop.wake)
     return () => {
       off()
-      cancelAnimationFrame(frame)
+      loop.stop()
     }
   }, [map, traffic])
   useEffect(() => {
     if (layer.current) layer.current.options = { scale, color, stlPath, selected, hide, traffic }
-    map.triggerRepaint()
+    repaint(map)
   }, [map, scale, color, stlPath, selected, hide, traffic])
-  // Their lines, with every frame as they move: the selected one's, and the others' where they are drawn as it is (TP's
-  // InactiveDisplayStyle Normal); not of the one looked from, whose view they would cross
+  // Their lines, with every frame as they move: the selected one's, and the others' where they are drawn as it is
+  // (InactiveDisplayStyle Normal); not of the one looked from, whose view they would cross
   useEffect(() => {
     const poses = posesOf(map), scene = sceneOf(map)
-    let was = ''
+    let was: Shapes3 | undefined
     const off = poses.use(() => {
       const others = readSetting('GMapMarkerBase_InactiveStyle', 'Transparent')
       const lines = poses.all().filter((p) => p.key !== hide && (p.key === selected || others !== 'Hidden'))
         .flatMap((p) => [...(p.key === selected || others === 'Normal' ? vehicleLines(map, p) : []), ...avoidRings(map, p)])
-      // what has not moved is not made again
-      const now = JSON.stringify(lines)
-      if (now === was) return
+      // what has not moved is not given again
+      const now = lines.length ? { lines } : undefined
+      if (sameShapes(now, was)) return
       was = now
-      scene.set('vehicle-lines', lines.length ? { lines } : undefined)
+      scene.set('vehicle-lines', now)
     })
     return () => {
       off()

@@ -16,11 +16,14 @@ import { multiply } from '@tgcs/core/map3d/matrix.ts'
 import { fogRange, viewRadius } from '@tgcs/core/map3d/tiles.ts'
 import { cloudFragment } from '../map3d/gl/shaders.ts'
 import { fastRef, readSetting } from '../stores/index.ts'
+import { onSettings } from '../stores/settings.ts'
 import { useVehicles } from '../stores/vehicles.ts'
 import { rgbOf } from '../theme/tokens.ts'
+import { driftDelay } from './drift.ts'
 import { cameraEye } from './eye.ts'
 import { baseOf } from './poses.ts'
 import { rendererOf } from './scene3d.ts'
+import { mapSight, repaint } from './sight.ts'
 import { haze } from './sky.ts'
 
 /** a sheet in meters east and north of the eye's place, at a height above sea level */
@@ -42,8 +45,10 @@ const HIGHEST = 30_000
 const RISE = 900
 /** how much of TP's opacity each layer has: softer over the map, by the maintainer */
 const SOFT = 0.85
-/** the clouds drift: drawn again this often while they are in sight and nothing else moves the map, in ms */
+/** drawn again at least this often while their height still eases to the vehicle's, in ms */
 const DRIFT_MS = 120
+/** each layer's patterns drift with its wind, the fastest by this much of it */
+const FASTEST = Math.max(1, DETAIL_DRIFT, WEATHER_DRIFT)
 
 class Clouds implements CustomLayerInterface {
   readonly id = 'clouds'
@@ -139,8 +144,14 @@ class Clouds implements CustomLayerInterface {
     // the highest first: each is seen through the ones under it
     this.#scene.children = shown.reverse()
     rendererOf(map, gl).render(this.#scene, this.#camera)
+    // They drift: drawn again as the nearest that can be seen has moved by half a pixel, where nothing else has drawn the map
+    // first, as a camera that moves does. Not while the map is out of sight, which is drawn as it is back
     clearTimeout(this.#timer)
-    this.#timer = setTimeout(() => { try { map.triggerRepaint() } catch { /* gone */ } }, DRIFT_MS)
+    this.#timer = undefined
+    const sheets = CLOUD_LAYERS.flatMap((l, i) => (over[i] ? [{ above: this.#base + l.height - eye.alt, speed: Math.hypot(l.windX, l.windY) * FASTEST }] : []))
+    let wait = driftDelay(sheets, { pitch: map.getPitch(), roll: map.getRoll(), fov: map.getVerticalFieldOfView(), width: gl.drawingBufferWidth, height: gl.drawingBufferHeight })
+    if (Math.abs(base - this.#base) > 1) wait = Math.min(wait, DRIFT_MS)
+    if (Number.isFinite(wait) && mapSight(map).shown()) this.#timer = setTimeout(() => { try { repaint(map) } catch { /* gone */ } }, wait)
   }
 }
 
@@ -170,4 +181,11 @@ export function addClouds(map: GlMap): void {
   place()
   // other layers come and go with the screen's parts
   map.on('styledata', place)
+  // as many as Map Settings has, at once: nothing else may draw the map for a while
+  let density = readSetting('map3d_cloud_density', DEFAULT_DENSITY)
+  const off = onSettings(() => {
+    if (density === (density = readSetting('map3d_cloud_density', DEFAULT_DENSITY))) return
+    try { repaint(map) } catch { /* gone */ }
+  })
+  map.once('remove', off)
 }

@@ -9,6 +9,7 @@ import { LEAST, ModelLayer } from '../../map/ModelLayer.tsx'
 import { baseOf, posesOf } from '../../map/poses.ts'
 import { smoothTrack } from '../../map/track-math.ts'
 import { project3, sceneOf } from '../../map/scene3d.ts'
+import { frameLoop, mapSight, useMapShown } from '../../map/sight.ts'
 import { Hold } from '../touch/Hold.tsx'
 import { Director, HUD_FADE, RECENTER, recenter, useCentered } from './Director.tsx'
 import { HudPane } from '../hud/HudPane.tsx'
@@ -369,7 +370,8 @@ export function mapMenu(at: LngLat, overlap: boolean, several: boolean, copter: 
 function Track() {
   const map = useMap()
   const vehicle = useSelectedKey()
-  const points = useTrack(vehicle)
+  // not made again as it grows while the map is out of sight: as it is back, or a picture is taken of it, as it is then
+  const points = useTrack(vehicle, useMapShown(map))
   const [shown] = useSetting(TRACK, true)
   const end = useRef<{ lat: number; lng: number; alt: number }>(undefined)
   useEffect(() => {
@@ -433,20 +435,20 @@ function Vehicles() {
   if (!vehicle || !template) return null
   return <VehicleTip key={vehicle.key} vehicle={vehicle.key}><TipText vehicle={vehicle} template={template} /></VehicleTip>
 }
-/** Where the vehicle is drawn, as it moves: the state's own position comes a few times a second. */
+/** Where the vehicle is drawn, as it moves: the state's own position comes a few times a second. Looked at while the map is in sight. */
 function usePlace(vehicle: string): (LngLat & { alt: number }) | undefined {
+  const map = useMap()
   const [at, setAt] = useState<LngLat & { alt: number }>()
   useEffect(() => {
-    let frame = 0
     const look = () => {
-      frame = requestAnimationFrame(look)
       const f = fastRef(vehicle).current
       const next = f && (f.lat !== 0 || f.lng !== 0) ? { lat: f.lat, lng: f.lng, alt: Math.round(baseOf(vehicle) + f.alt) } : undefined
       setAt((was) => (was?.lat === next?.lat && was?.lng === next?.lng && was?.alt === next?.alt ? was : next))
     }
     look()
-    return () => cancelAnimationFrame(frame)
-  }, [vehicle])
+    const loop = frameLoop(mapSight(map), look)
+    return () => loop.stop()
+  }, [map, vehicle])
   return at
 }
 /** Always beside the selected vehicle, at its height: the person's own text. */

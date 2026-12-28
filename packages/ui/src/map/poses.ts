@@ -11,6 +11,7 @@ import { VehicleTracker } from '@tgcs/core/map3d/tracker.ts'
 import type { LatLngAlt } from '@tgcs/core/state/geo.ts'
 import { fastRef, readField, readParam, readSetting } from '../stores/index.ts'
 import { groundOf } from './heights.ts'
+import { frameLoop, mapSight, type FrameLoop } from './sight.ts'
 import { useLinks, useVehicles } from '../stores/vehicles.ts'
 
 export interface Pose {
@@ -46,7 +47,7 @@ export class Poses {
   readonly #heard = new Set<(now: number) => void>()
   #users = 0
   #drawn = ''
-  #raf = 0
+  #loop: FrameLoop | undefined
   scenes: readonly SceneVehicle[] = []
   /** how long each vehicle's model is at its longest, in meters, once it is drawn: the chase camera's distance is by it */
   readonly spans = new Map<string, number>()
@@ -60,18 +61,26 @@ export class Poses {
   all(): Pose[] {
     return [...this.#views.values()].flatMap((v) => (v.pose ? [v.pose] : []))
   }
-  /** Runs while someone uses it. `each`: called every frame once the places are worked out. */
+  /**
+   * Runs while someone uses it, and its map is on the screen (sight.ts): out of sight nothing of it is worked out, nor is
+   * anything that goes with it moved or drawn. `each`: called every frame once the places are worked out.
+   */
   use(each?: (now: number) => void): () => void {
     if (each) this.#heard.add(each)
-    if (this.#users++ === 0) this.#raf = requestAnimationFrame(this.#tick)
+    if (this.#users++ === 0) this.#loop = frameLoop(mapSight(this.#map), this.#tick)
     return () => {
       if (each) this.#heard.delete(each)
-      if (--this.#users === 0) cancelAnimationFrame(this.#raf)
+      if (--this.#users === 0) {
+        this.#loop?.stop()
+        this.#loop = undefined
+      }
     }
   }
-  #tick = (): void => {
-    this.#raf = requestAnimationFrame(this.#tick)
+  #tick = (_frame: number, back: boolean): void => {
     const now = performance.now()
+    // Back in sight: each vehicle is where it is now, and not eased there from where it was when its screen was left, with the
+    // camera that goes with it
+    if (back) for (const view of this.#views.values()) view.tracker.reset()
     this.#update(now)
     for (const each of this.#heard) each(now)
     // the models are in the map's own picture, which is drawn again as one of them has moved

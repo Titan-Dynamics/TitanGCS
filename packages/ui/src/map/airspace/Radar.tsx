@@ -4,6 +4,7 @@ import { fastRef, readField, readUnits, useSelectedKey, useSetting } from '../..
 import { faded, token, useTokens } from '../../theme/tokens.ts'
 import { useMap } from '../MapView.tsx'
 import { posesOf } from '../poses.ts'
+import { useScreenShown } from '../../shell/shown.ts'
 import { IconButton } from '../../components/index.ts'
 import { blips, type Blip, nextRange, RADAR_RANGE, ringStep, wheeled } from './blips.ts'
 import { PlaneFacts } from './PlaneFacts.tsx'
@@ -318,11 +319,16 @@ export function Radar() {
 /** The map's tooltip of an aircraft (AdsbLayer.tsx PlaneTip), beside the pointer on the large radar: on its other side near the right edge. */
 function RadarTip({ id, x, y, vehicle, right }: { id: string; x: number; y: number; vehicle: string | undefined; right: boolean }) {
   const plane = useTraffic((s) => s.planes.find((p) => p.id === id))
+  // while its screen is in sight, and as it is now when that is back
+  const shown = useScreenShown()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const timer = setInterval(() => { setNow(Date.now()) }, 250)
+    if (!shown) return
+    const tick = () => { setNow(Date.now()) }
+    tick()
+    const timer = setInterval(tick, 250)
     return () => { clearInterval(timer) }
-  }, [])
+  }, [shown])
   if (!plane) return null
   const fast = vehicle === undefined ? undefined : fastRef(vehicle).current
   const facts = factsFrom(plane, readUnits(), now, fast && { lat: fast.lat, lng: fast.lng, altasl: readField('altasl', vehicle) ?? 0 })

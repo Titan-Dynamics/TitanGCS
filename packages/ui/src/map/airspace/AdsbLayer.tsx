@@ -11,6 +11,8 @@ import { factsFrom, nearestTraffic, sprite, trafficFrom, useTraffic } from './tr
 import { ABOVE_GROUND, drawnHalf } from './sprites.ts'
 import { pixelsPerMeter } from '../eye.ts'
 import { mapMode, rigged } from '../view-mode.ts'
+import { frameLoop, mapSight } from '../sight.ts'
+import { useScreenShown } from '../../shell/shown.ts'
 import { token } from '../../theme/tokens.ts'
 
 const RAD = Math.PI / 180
@@ -39,7 +41,7 @@ export function AdsbLayer() {
 
   useEffect(() => {
     const el = canvas.current!, ctx = el.getContext('2d')!
-    let frame = 0, drawn = false
+    let drawn = false
     const paint = () => {
       const { planes } = useTraffic.getState()
       if (!planes.length && !drawn) return
@@ -60,15 +62,14 @@ export function AdsbLayer() {
         ctx.stroke()
       }
     }
-    const loop = () => {
-      frame = requestAnimationFrame(loop)
-      paint()
-    }
-    frame = requestAnimationFrame(loop)
+    // every frame while there are aircraft, or their circles are still to be wiped, and the map is in sight (sight.ts)
+    const loop = frameLoop(mapSight(map), paint, () => drawn || useTraffic.getState().planes.length > 0)
+    const off = useTraffic.subscribe(loop.wake)
     // with the map as it is drawn, so that a drag does not leave them a frame behind the ground: as VehicleLayer
     map.on('render', paint)
     return () => {
-      cancelAnimationFrame(frame)
+      off()
+      loop.stop()
       map.off('render', paint)
     }
   }, [map])
@@ -97,8 +98,9 @@ export function AdsbLayer() {
       mouse = undefined
       look()
     }
-    // the planes fly out from under a mouse that rests, and in
-    const timer = setInterval(look, 250)
+    // the planes fly out from under a mouse that rests, and in: while the map is in sight
+    const sight = mapSight(map)
+    const timer = setInterval(() => { if (sight.shown()) look() }, 250)
     const click = (e: { point: { x: number; y: number }; originalEvent: Event }) => {
       const id = at(e)
       // on an aircraft, or one that closes the cards that are open: not a press on the bare map (clicks.ts)
@@ -149,11 +151,16 @@ const closes = (close: () => void) => (el: HTMLElement | null) => {
 function PlaneTip({ id, onClose }: { id: string; onClose?: () => void }) {
   const plane = useTraffic((s) => s.planes.find((p) => p.id === id))
   const vehicle = useSelectedKey()
+  // with the plane as it flies, while its screen is in sight, and from where it is as that is back
+  const shown = useScreenShown()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const timer = setInterval(() => { setNow(Date.now()) }, 100)
+    if (!shown) return
+    const tick = () => { setNow(Date.now()) }
+    tick()
+    const timer = setInterval(tick, 100)
     return () => { clearInterval(timer) }
-  }, [])
+  }, [shown])
   if (!plane) return null
   const fast = vehicle === undefined ? undefined : fastRef(vehicle).current
   const own = fast && { lat: fast.lat, lng: fast.lng, altasl: readField('altasl', vehicle) ?? 0 }

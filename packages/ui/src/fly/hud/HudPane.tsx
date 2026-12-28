@@ -1,14 +1,18 @@
 import { useForm } from '../../stores/form.ts'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import type { VehicleKey } from '@tgcs/core/api/link.ts'
 import { fieldInfo, itemList } from '@tgcs/core/state/field-info.ts'
 import { unitMultiplier } from '@tgcs/core/util/units.ts'
 import { Checkbox, Dialog, Field, Menu, prompt, type MenuEntry } from '../../components/index.ts'
 import { defaultHudOptions, type HudOptions } from '../../hud/index.ts'
+import { hudKey, useDrawn, type Listen } from '../../hud/drawn.ts'
 import { vignetteShade } from '../../hud/recon/index.ts'
 import { targetShown } from '../../hud/titan/rules.ts'
 import { useLook } from '../../theme/theme.ts'
 import { useTokens } from '../../theme/tokens.ts'
-import { desktop, fastRef, useAllFields, useLinks, useParams, useSelectedKey, useSelectedVehicle, useSetting, useSettingsFrom, useUnits, writeSetting } from '../../stores/index.ts'
+import { desktop, fastRef, useField, useLinks, useParams, useSelectedKey, useSelectedVehicle, useSetting, useSettingsFrom, useUnits, writeSetting } from '../../stores/index.ts'
+import { onFields, readFields } from '../../stores/vehicles.ts'
+import { useScreenShown } from '../../shell/shown.ts'
 import { HudBackground, useHudVideo } from '../../video/HudBackground.tsx'
 import { OVERLAY } from '../../video/store.ts'
 import { pluginMenu, usePluginHud } from '../../plugins/parts.tsx'
@@ -20,34 +24,44 @@ import { hudView, hudViews, isAltGround, STYLE, TEXT, textSizes, VIGNETTE, type 
 
 const ITEM = 'hud1_useritem_'
 const ALT = 'groundColorToolStripMenuItem'
-/** A number that changes each time the vehicle's fast state does, at most once a frame. */
-function useFast(key: string | undefined) {
-  const [now, setNow] = useState(() => (key === undefined ? undefined : fastRef(key).current))
-  useEffect(() => {
-    if (key === undefined) return
-    let frame = requestAnimationFrame(function look() {
-      frame = requestAnimationFrame(look)
-      setNow(fastRef(key).current)
-    })
-    return () => { cancelAnimationFrame(frame) }
-  }, [key])
-  return key === undefined ? undefined : now
+/**
+ * Tells of each change of the vehicles' state, and of each new fast state of this one, which is looked for once a frame: the
+ * same as the HUD rendered for before, when it did so for each of them.
+ */
+const changesOf = (vehicle: VehicleKey | undefined): Listen => (changed) => {
+  const off = onFields(changed)
+  if (vehicle === undefined) return off
+  const fast = fastRef(vehicle)
+  let seen = fast.current
+  let frame = requestAnimationFrame(function look() {
+    frame = requestAnimationFrame(look)
+    if (fast.current === seen) return
+    seen = fast.current
+    changed()
+  })
+  return () => {
+    off()
+    cancelAnimationFrame(frame)
+  }
 }
+const noFields: Readonly<Record<string, unknown>> = {}
 
 /** What the HUD shows now, with the settings that go into it. `clear`: without the horizon, for over a picture. */
 /** The setting for the HUD's easing between reports, in every style: on until it is turned off. Ours */
 export const SMOOTH = 'HUD_SmoothMovement'
-/** `clear`: with nothing of its own behind the marks: a video's picture or the map shows through. */
-export function useHud(clear = false) {
+/**
+ * `clear`: with nothing of its own behind the marks: a video's picture or the map shows through. `live`: it is in sight, and
+ * follows the vehicle; it renders again only for a change that is drawn (hudKey). Out of sight it waits, and is current again
+ * with the render that brings it back.
+ */
+export function useHud(clear = false, live = true) {
   const vehicle = useSelectedVehicle()
-  const link = useLinks((s) => (vehicle ? s.links[vehicle.linkId] : undefined))
-  const connected = link?.state === 'open' || link?.state === 'playback'
+  const linkState = useLinks((s) => (vehicle ? s.links[vehicle.linkId]?.state : undefined))
+  const connected = linkState === 'open' || linkState === 'playback'
   // TP keeps the state of a vehicle whose port closed, and its HUD goes on drawing it (CurrentState.connected false)
-  const lost = link?.state === 'closed'
-  const state = useAllFields()
+  const lost = linkState === 'closed'
   const params = useParams()
   const units = useUnits()
-  const fast = useFast(vehicle?.key)
   const aspect = useAspect()
   // a phone has both right beside it
   const phone = useForm((s) => s.form === 'phone')
@@ -70,8 +84,8 @@ export function useHud(clear = false) {
   const [titanWind] = useSetting(TITAN_WIND, false)
   const parts = useMemo(() => hudItems(view, hiddenItems, titanWind), [view, hiddenItems, titanWind])
 
-  // ARMED shows for 8 s from when this window saw it arm
-  const armed = state['armed'] === true
+  // ARMED shows for 8 s from when this window saw it arm, in sight or not
+  const armed = useField<unknown>('armed') === true
   const armedAt = useRef<number>(undefined)
   const wasArmed = useRef(armed)
   if (wasArmed.current !== armed) {
@@ -80,10 +94,15 @@ export function useHud(clear = false) {
   }
 
   const chosen = useMemo(() => Object.entries(items).map(([k, label]) => ({ name: k.slice(ITEM.length), label })), [items])
-  const data = useMemo(() => hudData(state, fast, params, units, {
-    warnVolts, warnPercent, cells: showCells ? cellCount : 0, plane: vehicle?.firmware === 'ArduPlane',
-    items: chosen.map(({ name, label }) => ({ name, label, value: itemText(name, state[name], unitMultiplier(units, fieldInfo[name]?.unit ?? '')) })),
-  }, connected || lost, armedAt.current), [state, fast, params, units, warnVolts, warnPercent, showCells, cellCount, vehicle?.firmware, chosen, connected, lost])
+  const key = vehicle?.key, at = armedAt.current
+  const listen = useMemo(() => changesOf(key), [key])
+  const data = useDrawn(() => {
+    const state = key === undefined ? noFields : readFields(key), fast = key === undefined ? undefined : fastRef(key).current
+    return hudData(state, fast, params, units, {
+      warnVolts, warnPercent, cells: showCells ? cellCount : 0, plane: vehicle?.firmware === 'ArduPlane',
+      items: chosen.map(({ name, label }) => ({ name, label, value: itemText(name, state[name], unitMultiplier(units, fieldInfo[name]?.unit ?? '')) })),
+    }, connected || lost, at)
+  }, hudKey, listen, live)
   // gone about at the target, and back only clear of it
   const target = useRef(true)
   target.current = targetShown(target.current, data.wpDist / units.dist.multiplier, data.wpRadius)
@@ -97,10 +116,14 @@ export function useHud(clear = false) {
   return { data: shown, options, aspect, showCells, view, choices, itemsMenu: parts.menu }
 }
 
-/** The HUD of the selected vehicle with TP's right-click menu; a double click opens it in a window of its own. `onSwap` is left out where there is no map to swap it with. `overlay`: the marks alone, over the 3D map. */
+/**
+ * The HUD of the selected vehicle with its right-click menu; a double click opens it in a window of its own. `onSwap` is left
+ * out where there is no map to swap it with. `overlay`: the marks alone, over the 3D map. It rests while its screen is not in sight.
+ */
 export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: () => void; popOut?: boolean; overlay?: boolean }) {
+  const live = useScreenShown()
   const video = useHudVideo() && !overlay
-  const { data, options, aspect, showCells, view, choices, itemsMenu } = useHud(overlay || video)
+  const { data, options, aspect, showCells, view, choices, itemsMenu } = useHud(overlay || video, live)
   const [marks] = useSetting(OVERLAY, true)
   // ours: the HUD eased between the vehicle's reports, as its model on the map is, until it is turned off
   const [smooth] = useSetting(SMOOTH, true)
@@ -116,7 +139,7 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
   if (overlay) return (
     <>
       {plugins.options.vignette && <div className="hud-shade" style={{ background: vignetteShade() }} />}
-      <View data={data} options={plugins.options.vignette ? { ...plugins.options, vignette: false } : plugins.options} onPaint={plugins.onPaint} smooth={smooth} of={vehicle} />
+      <View data={data} options={plugins.options.vignette ? { ...plugins.options, vignette: false } : plugins.options} onPaint={plugins.onPaint} smooth={smooth} of={vehicle} paused={!live} />
     </>
   )
 
@@ -136,7 +159,7 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
   return (
     <>
       <HudBackground free={aspect === 'free'} />
-      <View data={data} options={plugins.options} onPaint={plugins.onPaint} hidden={video && !marks} smooth={smooth} of={vehicle}
+      <View data={data} options={plugins.options} onPaint={plugins.onPaint} hidden={video && !marks} smooth={smooth} of={vehicle} paused={!live}
         onZone={(zone, at) => {
           if (plugins.onZone(zone)) return
           // Snipes' GPS marks say what each receiver has
