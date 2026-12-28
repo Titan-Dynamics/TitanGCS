@@ -1,7 +1,7 @@
 import './propagation.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ExpressionSpecification, Map as GlMap } from 'maplibre-gl'
-import { clearanceColors, heightColors, heightRange, rainbowGradient, type ColorAt } from '@tgcs/core/propagation/index.ts'
+import { clearanceColors, heightColors, heightRange, NO_COLORS, rainbowGradient } from '@tgcs/core/propagation/index.ts'
 import { readField, services, useField, useSelectedKey, useSetting, useUnits } from '../stores/index.ts'
 import { nearArea } from './area.ts'
 import { circlePoints, collection, GeoLayer, lineFeature } from './layers.tsx'
@@ -139,7 +139,7 @@ function TerrainColors({ mode }: { mode: 'clearance' | 'height' }) {
   )
 }
 /** The colors as MapLibre takes them; none before the heights are known. */
-const ramp = (colors: readonly ColorAt[] = [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0)']]): ExpressionSpecification =>
+const ramp = (colors = NO_COLORS): ExpressionSpecification =>
   ['interpolate', ['linear'], ['elevation'], ...colors.flat()] as ExpressionSpecification
 
 const rfLayers = [{ id: 'rf-line', type: 'line' as const, paint: { 'line-color': slot('map.range.edge'), 'line-width': 3, 'line-dasharray': [3, 2] }, layout: { 'line-join': 'round' as const } }]

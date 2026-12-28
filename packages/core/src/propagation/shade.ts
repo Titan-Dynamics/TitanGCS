@@ -12,6 +12,8 @@ const EDGE = 0.02
 
 /** A height in meters above sea level and its color. Between two it is mixed, and past the last it is the last one's. */
 export type ColorAt = readonly [height: number, color: string]
+/** no ground has a color */
+export const NO_COLORS: readonly ColorAt[] = [[0, CLEAR], [1, CLEAR]]
 const rainbow = (low: number, high: number): ColorAt[] =>
   RAINBOW.map(([r, g, b], i) => [low + (Math.max(high - low, 10 * EDGE) * i) / (RAINBOW.length - 1), `rgba(${r},${g},${b},${OPACITY})`])
 
