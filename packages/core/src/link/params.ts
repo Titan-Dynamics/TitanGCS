@@ -19,6 +19,16 @@ export const ftpPort = (link: Link, v: Vehicle): FtpPort => ({
   }),
 })
 
+const clients = new WeakMap<Vehicle, MavFtp>()
+/** The one MAVFTP client of a vehicle. All use its session 0, which each job closes as it starts: only through one client do they take turns. */
+export function ftpOf(link: Link, v: Vehicle): MavFtp {
+  let ftp = clients.get(v)
+  if (!ftp) clients.set(v, (ftp = new MavFtp(ftpPort(link, v))))
+  return ftp
+}
+/** how long the parameters wait for another transfer, as a log's, before they are asked for by message */
+const FTP_TURN_MS = 5000
+
 /** TP getParamListMavftpAsync: the banner, then the packed file, then the messages if that didn't work. */
 export async function loadParams(link: Link, v: Vehicle, signal?: AbortSignal, onProgress?: OnProgress, onLoaded?: (by: 'mavftp' | 'messages') => void): Promise<Param[]> {
   const off = readBanner(link, v)
@@ -26,10 +36,17 @@ export async function loadParams(link: Link, v: Vehicle, signal?: AbortSignal, o
     link.command(v, MAV_CMD.DO_SEND_BANNER)
     if (v.hasCapability(MAV_PROTOCOL_CAPABILITY.FTP) && link.config.useMavFtpParams) {
       onProgress?.({ percent: -1, text: 'Checking for Param MAVFTP' })
+      // ended by the caller, or where its turn doesn't come
+      const ended = new AbortController(), end = () => ended.abort(), turn = setTimeout(end, FTP_TURN_MS)
+      if (signal?.aborted) end()
+      signal?.addEventListener('abort', end, { once: true })
       try {
-        const ftp = new MavFtp(ftpPort(link, v))
-        const file = await ftp.getFile('@PARAM/param.pck?withdefaults=1', {
-          signal, burst: true, readSize: 110, onProgress: (text: string, percent: number) => onProgress?.({ percent, text: `Getting Param MAVFTP: ${text}` }),
+        const file = await ftpOf(link, v).getFile('@PARAM/param.pck?withdefaults=1', {
+          signal: ended.signal, burst: true, readSize: 110,
+          onProgress: (text: string, percent: number) => {
+            clearTimeout(turn)
+            onProgress?.({ percent, text: `Getting Param MAVFTP: ${text}` })
+          },
         })
         const list = file && unpackParams(file)
         if (list?.length) {
@@ -42,6 +59,9 @@ export async function loadParams(link: Link, v: Vehicle, signal?: AbortSignal, o
         if (signal?.aborted) throw new CancelledError()
         if (e instanceof LinkError) throw e
         onProgress?.({ percent: -1, text: 'MAVFTP did not work, asking for the list' })
+      } finally {
+        clearTimeout(turn)
+        signal?.removeEventListener('abort', end)
       }
       if (signal?.aborted) throw new CancelledError()
     }

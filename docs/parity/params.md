@@ -24,6 +24,7 @@ Tests are in `packages/core/test/params/`. Those named after a TP test class are
 | `ConfigRawParams.cs` 1257 | A search that isn't a valid expression throws | Searched for as it is written |
 | `ParameterMetaDataRepository.cs` 79, 111, `ParamChoices.cs` 31 | Choices are cut at commas inside their names | pdef choices keep them |
 | `ExtLibs/ArduPilot/parampck.cs` 125 | A `param.pck` with more parameters than its header counts, as a vehicle that adds some after it began the file sends (ArduPlane 4.6 SITL: 1409 and 1419), is refused, and every parameter is asked for by message | Read whole (`parampck.test.ts`) |
+| The parameters' own MAVFTP client | A download of them closes the log or file that another transfer has open: that one fails, or is cut or wrong | One client for each vehicle, whose transfers take turns; where that takes over 5 s the parameters come by message (`ftp-turns.test.ts`) |
 
 ## Differences from TP
 

@@ -2,9 +2,9 @@
 import { baseMethods, linkMethods, type CommandResult, type FastState, type LinkEvents, type PlaybackInfo, type Progress, type SerialPortInfo, type TransportSpec } from '../api/link.ts'
 import {
   arm, CancelledError, clearMission, defaultLinkConfig, doCommand, doCommandInt, getHome, guidedTo, Link, LinkError, loadParams, readMission, readParam,
-  ftpPort, recordTlog, resultName, setAlt, setMode, setWPCurrent, TlogFile, triggerCamera, TlogPlayer, writeMission, writeParam, type Transport, Vehicle,
+  ftpOf, recordTlog, resultName, setAlt, setMode, setWPCurrent, TlogFile, triggerCamera, TlogPlayer, writeMission, writeParam, type Transport, Vehicle,
 } from '../link/index.ts'
-import { MavFtp } from '../ftp/index.ts'
+import type { MavFtp } from '../ftp/index.ts'
 import { MAV_CMD } from '../mavlink/generated/enums.ts'
 import { sentKey } from '../api/link-tools.ts'
 import { FrameParser, GCS_COMPONENT, type MavFrame } from '../mavlink/frame.ts'
@@ -62,7 +62,6 @@ export class LinkHost {
   readonly #paramDirty = new Map<Vehicle, Set<string> | 'all'>()
   readonly #missionDirty = new Map<string, { key: string; type: number }>()
   readonly #offs = new Map<string, () => void>()
-  readonly #ftp = new WeakMap<Vehicle, MavFtp>()
   /** watcher -> what it watches */
   readonly #watches = new Map<string, { key: string; names: Set<string>; every: number; last: Map<string, number> }>()
   #nextId = 1
@@ -125,10 +124,7 @@ export class LinkHost {
     return [v.link, v]
   }
   #ftpOf(key: string): MavFtp {
-    const [link, v] = this.#at(key)
-    let ftp = this.#ftp.get(v)
-    if (!ftp) this.#ftp.set(v, (ftp = new MavFtp(ftpPort(link, v))))
-    return ftp
+    return ftpOf(...this.#at(key))
   }
   #info(e: Entry) {
     return { ...e.link.info, bytesInPerSecond: e.rate.inPerSecond, bytesOutPerSecond: e.rate.outPerSecond, tlog: e.file ?? e.log?.path }
