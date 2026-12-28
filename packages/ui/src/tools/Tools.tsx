@@ -1,11 +1,11 @@
 import './Tools.css'
 import { useEffect, useState } from 'react'
 import type { SensorValues } from '@tgcs/core/state/sensors.ts'
-import { Button, cx, EmptyState, Field, Icon, showError } from '../components/index.ts'
+import { Button, cx, EmptyState, Field, Icon } from '../components/index.ts'
 import { isTouch, useTouch } from '../stores/form.ts'
 import { useField, useSelectedKey } from '../stores/index.ts'
 import { appWindows, inOwnWindow } from '../windows/registry.ts'
-import { closeWindow, showWindow } from '../windows/WindowHost.tsx'
+import { closeWindow, runTool, showWindow } from '../windows/WindowHost.tsx'
 import { toolList, type ToolRow } from './list.ts'
 import { focusSearch, SEARCH_ID } from './open.ts'
 import { sensorRows } from './sensors.ts'
@@ -57,16 +57,10 @@ const NOT_ARMED = new Set(['reboot-vehicle', 'safety-switch', 'force-accel', 'fo
 function Tool({ row, connected }: { row: ToolRow; connected: boolean }) {
   const [busy, setBusy] = useState(false)
   const press = async () => {
-    const { run } = row.window
-    if (!run) return showWindow(row.id)
+    if (!row.window.run) return showWindow(row.id)
     setBusy(true)
-    try {
-      await run()
-    } catch (e) {
-      await showError(row.title, e)
-    } finally {
-      setBusy(false)
-    }
+    await runTool(row.window)
+    setBusy(false)
   }
   // a finger comes down on what was not meant: what stops an aircraft in the air is off while it is armed
   const armed = useField('armed', false), inFlight = isTouch() && armed && NOT_ARMED.has(row.id)

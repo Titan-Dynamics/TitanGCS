@@ -1,6 +1,8 @@
 import { Suspense, type ReactNode } from 'react'
 import { create } from 'zustand'
 import { Dialog, RAISE } from '../components/Dialog.tsx'
+import { isCancel } from '../components/progress.tsx'
+import { toastError } from '../components/toasts.ts'
 import { idOf, named } from '../analytics/events.ts'
 import { track } from '../analytics/track.ts'
 import { inBrowser } from '../stores/browser.ts'
@@ -29,12 +31,20 @@ export function showNode(id: string, node: (step: number) => ReactNode): void {
 export const closeWindow = (id: string): void => useOpen.setState((s) => ({ open: s.open.filter((o) => o.id !== id), order: s.order.filter((o) => o !== id) }))
 export const isWindowOpen = (id: string): boolean => useOpen.getState().open.some((o) => o.id === id)
 
+/** Runs a tool that has no window. What it fails with is said, wherever it was asked for. */
+export async function runTool(w: AppWindow): Promise<void> {
+  try {
+    await w.run?.()
+  } catch (e) {
+    if (!isCancel(e)) toastError(w.title, e)
+  }
+}
 /** Opens one of the app's windows (windows/registry.ts), or runs the tool that has none. */
 export function showWindow(id: string): void {
   const w = appWindows.find((a) => a.id === id)
   if (!w) throw new Error(`There is no window ${id}`)
   track(named(idOf(id), 'tool_opened'))
-  if (w.run) void w.run()
+  if (w.run) void runTool(w)
   // asked for from a window of its own, as from the Tools window once it was moved out: in the app's, not over what asked for it
   else if (inOwnWindow && !inBrowser) desktop.call('window.inMain', { id }).catch(console.error)
   else showNode(id, (step) => <Shown w={w} step={step} />)

@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { encodeV2, MAV_FRAME } from '@tgcs/core/mavlink/index.ts'
 import { newpos, distanceOf } from '@tgcs/core/mission/geodesy.ts'
+import { useToasts } from '../src/components/toasts.ts'
+import { useVehicles } from '../src/stores/vehicles.ts'
 import { toolList } from '../src/tools/list.ts'
 import { sensorRows } from '../src/tools/sensors.ts'
 import type { AppWindow } from '../src/windows/registry.ts'
+import { runTool, showWindow } from '../src/windows/WindowHost.tsx'
 import { asJson, bytesFromHex, bytesFromList, decodePacket } from '../src/windows/tools/decode.ts'
 import { gimbalTarget } from '../src/windows/tools/gimbal.ts'
 import { newCommand, readCommands, writeCommands } from '../src/windows/tools/mission-commands.ts'
@@ -29,6 +32,22 @@ describe('the Tools window', () => {
     const rows = sensorRows(0b1001, 0b1011, 0b0001)
     expect(rows.slice(0, 4).map((r) => [r.name, r.state])).toEqual([['Gyro', 'ok'], ['Accelerometer', 'off'], ['Barometer', 'bad'], ['Compass', 'absent']])
     expect(rows.some((r) => /extension/i.test(r.name))).toBe(false)
+  })
+})
+
+describe('a tool with no window', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    useToasts.setState({ toasts: [] })
+  })
+  it('says why it failed, wherever it was opened from', async () => {
+    useVehicles.setState({ selected: undefined, vehicles: {} })
+    showWindow('safety-switch')
+    await vi.waitFor(() => { expect(useToasts.getState().toasts).toMatchObject([{ tone: 'error', title: 'Toggle Safety Switch', text: 'Connect to the vehicle first.' }]) }, 5000)
+  })
+  it('says nothing of one that was canceled', async () => {
+    await runTool({ ...w('d', 'Canceled'), run: () => Promise.reject(Object.assign(new Error('Canceled'), { name: 'AbortError' })) })
+    expect(useToasts.getState().toasts).toEqual([])
   })
 })
 

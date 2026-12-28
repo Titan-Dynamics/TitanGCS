@@ -2,7 +2,7 @@ import { isTouch } from '../../stores/form.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import { MAV_CMD } from '@tgcs/core/mavlink/generated/enums.ts'
-import { Button, Card, confirm, NumberField, prompt, Select, showMessage, type ButtonProps } from '../../components/index.ts'
+import { Button, Card, confirm, NumberField, prompt, Select, showMessage, toastError, type ButtonProps } from '../../components/index.ts'
 import { clearTrack } from '../../map/index.ts'
 import { armOrDisarm, setMode } from '../../shell/commands.ts'
 import { useModes } from '../../shell/modes.ts'
@@ -28,7 +28,7 @@ export function Do({ run, why, tip, variant = 'accent', ...rest }: Omit<ButtonPr
   const [busy, setBusy] = useState(false)
   const button = <Button size="small" variant={variant} {...rest} tip={why ? undefined : tip} disabled={rest.disabled || busy || why !== undefined} onClick={() => {
     setBusy(true)
-    void run().finally(() => setBusy(false))
+    run().catch((e: unknown) => toastError(typeof rest.children === 'string' ? rest.children : 'Failed', e)).finally(() => setBusy(false))
   }} />
   // one that is off takes no pointer, so what is around it says why
   return why ? <span className="why" data-tip={why} aria-description={why}>{button}</span> : button

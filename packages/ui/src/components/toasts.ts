@@ -25,3 +25,8 @@ export function toast(options: ToastOptions): () => void {
   setTimeout(() => dismissToast(id), options.duration ?? (options.tone === 'caution' || options.tone === 'error' ? 8000 : 4000))
   return () => dismissToast(id)
 }
+/** Why something failed that has no window of its own to say it in. */
+export function toastError(title: string, error: unknown): void {
+  console.error(title, error)
+  toast({ tone: 'error', title, text: error instanceof Error ? error.message : String(error) })
+}
