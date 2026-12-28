@@ -331,7 +331,7 @@
   },
   "panels": {
     "screens": {
-      "transition": "off"
+      "transition": "slide"
     },
     "nav": {
       "mode": "push",

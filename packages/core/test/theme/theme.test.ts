@@ -192,7 +192,7 @@ describe('the parts', () => {
   })
   it('how one screen gives way to another: each theme’s own, and what a tick said before there were three', () => {
     const of = (id: string) => screenTransition(resolveTheme(id, new Map(builtin.map((s) => [s.id, s]))).panels.screens?.transition)
-    expect(['recon', 'snipes', 'td', 'burnt-kermit', 'glacier', 'neon-dusk', 'dark-rouge'].map(of)).toEqual(['off', 'off', 'blink', 'off', 'slide', 'swipe', 'zoom'])
+    expect(['recon', 'snipes', 'td', 'burnt-kermit', 'glacier', 'neon-dusk', 'dark-rouge'].map(of)).toEqual(['slide', 'off', 'blink', 'off', 'slide', 'swipe', 'zoom'])
     expect([screenTransition('Swipe'), screenTransition('off'), screenTransition(true), screenTransition('false'), screenTransition(''), screenTransition(undefined, 'swipe'), screenTransition('sideways', 'off')])
       .toEqual(['swipe', 'off', 'swipe', 'blink', 'blink', 'swipe', 'off'])
     // a theme written before there were three still reads
