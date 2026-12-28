@@ -144,7 +144,8 @@ export class Aircraft {
     const near = Object.keys(useVehicles.getState().vehicles).length > 0
     const traffic = this.#traffic(options, near), sheets: Mesh[] = [], near3 = rigged(mapMode(this.#map))
     // drawn again while it changes: the map is while there are aircraft (ModelLayer.tsx)
-    const { lights, models } = (this.#swap = swapped(this.#swap, near3 && near, readSetting(ADSB_MODELS, false), performance.now()))
+    this.#swap = swapped(this.#swap, near3 && near, readSetting(ADSB_MODELS, false), performance.now())
+    const { lights } = this.#swap, models = 1 - lights
     const edgeColor = (readColor(token('map.casing')) ?? [0, 0, 0]).map((v) => v / 255)
     let discs = 0
     let glows = 0
