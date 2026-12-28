@@ -1,28 +1,34 @@
 /**
  * The clouds over the map: TP's three layers (Scene/CloudField.cs, Rendering/Shaders.cs), a sheet of each round the camera
- * with the same texture, drift and cover, thinning out towards its edge and into the haze. They are above the vehicle, and
- * there while the camera is under them: from above, as the map is in 2D, there are none. Cloud Density in Map Settings, 0 for none.
+ * with weather shading, thinning out towards its edge and into the haze. They are above the vehicle, and
+ * there while the camera is under them: from above, as the map is in 2D, there are none. The weather's own clouds take their place while it is shown (#renderDeck).
  */
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as GlMap } from 'maplibre-gl'
 import {
-  BufferAttribute, BufferGeometry, Camera, DataTexture, DoubleSide, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, RawShaderMaterial, RedFormat, RepeatWrapping, Scene,
-  UnsignedByteType, Vector2, Vector3,
+  BufferAttribute, BufferGeometry, Camera, DataTexture, DoubleSide, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoBlending, PlaneGeometry, RawShaderMaterial, RedFormat, RepeatWrapping, Scene,
+  UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from 'three'
 import {
-  CLOUD_FADE, CLOUD_LAYERS, CLOUD_SEED, CLOUD_TEXTURE, cloudBase, cloudCoverages, cloudTexture, DEFAULT_DENSITY, DETAIL_DRIFT, DETAIL_WEIGHT, WEATHER_DRIFT, WEATHER_SCALE, WEATHER_STRENGTH,
+  CLOUD_FADE, CLOUD_LAYERS, CLOUD_SEED, CLOUD_TEXTURE, cloudBase, cloudTexture, DEFAULT_DENSITY,
 } from '@tgcs/core/map3d/clouds.ts'
 import { toUtm, zoneFor } from '@tgcs/core/map3d/frame.ts'
 import { multiply } from '@tgcs/core/map3d/matrix.ts'
 import { fogRange, viewRadius } from '@tgcs/core/map3d/tiles.ts'
-import { cloudFragment } from '../map3d/gl/shaders.ts'
+import { deckFragment, deckVertex, overFragment, overVertex, skyCloudFragment } from './weather-shaders.ts'
 import { fastRef, readSetting } from '../stores/index.ts'
 import { onSettings } from '../stores/settings.ts'
 import { useVehicles } from '../stores/vehicles.ts'
 import { rgbOf } from '../theme/tokens.ts'
+import { viewHeight } from './camera.ts'
 import { driftDelay } from './drift.ts'
 import { cameraEye } from './eye.ts'
 import { baseOf } from './poses.ts'
-import { rendererOf } from './scene3d.ts'
+import { CloudMap } from './cloud-map.ts'
+import { Lightning } from './lightning.ts'
+import { weatherRain, RainMap } from './rain-map.ts'
+import { Relief } from './relief.ts'
+import type { Reading } from './weather.ts'
+import { isReady, rendererOf } from './scene3d.ts'
 import { mapSight, repaint } from './sight.ts'
 import { haze } from './sky.ts'
 
@@ -47,8 +53,17 @@ const RISE = 900
 const SOFT = 0.85
 /** drawn again at least this often while their height still eases to the vehicle's, in ms */
 const DRIFT_MS = 120
-/** each layer's patterns drift with its wind, the fastest by this much of it */
-const FASTEST = Math.max(1, DETAIL_DRIFT, WEATHER_DRIFT)
+
+// Only populated while a live cloud forecast is selected.
+/** the weather's clouds: how much of them is over the middle of the map, where they lie, and how high, over the ground and the sea */
+export interface WeatherSky {
+  reading: Reading; clouds: CloudMap; low: number; base: number
+  /** whether rain is shown: its colors are on the clouds */
+  rain: boolean
+  /** how much of the clouds, and so of the rain on them, was seen from over them in the last picture, 0..1 */
+  over: number
+}
+export const weatherSky = new WeakMap<GlMap, WeatherSky>()
 
 class Clouds implements CustomLayerInterface {
   readonly id = 'clouds'
@@ -58,42 +73,49 @@ class Clouds implements CustomLayerInterface {
   readonly #scene = Object.assign(new Scene(), { matrixWorldAutoUpdate: false })
   readonly #camera = new Camera()
   #sheets: Mesh<BufferGeometry, RawShaderMaterial>[] | undefined
-  #density: Float32Array | undefined
-  #cover: { density: number; values: number[] } | undefined
   #base = NaN
+  #deck: ReturnType<typeof deckOf> | undefined
+  #height = NaN
+  readonly #lightning = new Lightning()
+  readonly #relief: Relief
+  readonly #still = matchMedia('(prefers-reduced-motion: reduce)')
   #at = 0
   #timer: ReturnType<typeof setTimeout> | undefined
 
   constructor(map: GlMap) {
     this.#map = map
+    this.#relief = new Relief(map)
   }
   onRemove(): void {
     clearTimeout(this.#timer)
+    this.#relief.dispose()
+    this.#deck?.dispose()
     for (const m of this.#sheets ?? []) {
-      m.material.uniforms['map']?.value?.dispose?.()
+      m.material.uniforms['noiseMap']?.value?.dispose?.()
       m.material.dispose()
     }
     this.#sheets?.[0]?.geometry.dispose()
   }
   #make(): Mesh<BufferGeometry, RawShaderMaterial>[] {
-    this.#density = cloudTexture(CLOUD_TEXTURE, CLOUD_SEED)
-    const map = Object.assign(new DataTexture(Uint8Array.from(this.#density, (v) => Math.round(v * 255)), CLOUD_TEXTURE, CLOUD_TEXTURE, RedFormat, UnsignedByteType), {
+    const texture = cloudTexture(CLOUD_TEXTURE, CLOUD_SEED)
+    const map = Object.assign(new DataTexture(Uint8Array.from(texture, (v) => Math.round(v * 255)), CLOUD_TEXTURE, CLOUD_TEXTURE, RedFormat, UnsignedByteType), {
       wrapS: RepeatWrapping, wrapT: RepeatWrapping, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, anisotropy: 4, needsUpdate: true,
     })
     const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3))
     geometry.setIndex([0, 1, 2, 2, 1, 3])
     return CLOUD_LAYERS.map((l) => Object.assign(new Mesh(geometry, new RawShaderMaterial({
       // seen from under it
-      glslVersion: GLSL3, vertexShader: vertex, fragmentShader: cloudFragment, transparent: true, depthWrite: false, side: DoubleSide,
+      glslVersion: GLSL3, vertexShader: vertex, fragmentShader: skyCloudFragment, forceSinglePass: true, transparent: true, depthWrite: false, side: DoubleSide,
       uniforms: {
-        place: { value: new Matrix4() }, halfSize: { value: 1 }, z: { value: 0 }, eyeZ: { value: 0 }, map: { value: map },
-        scale: { value: new Vector2(1 / l.scaleX, 1 / l.scaleY) }, offset: { value: new Vector2() }, detailFactor: { value: 1 / l.detail }, detailOffset: { value: new Vector2() },
-        detailWeight: { value: DETAIL_WEIGHT }, weatherFactor: { value: WEATHER_SCALE }, weatherOffset: { value: new Vector2() }, weatherStrength: { value: WEATHER_STRENGTH },
-        coverage: { value: 0 }, softness: { value: l.softness }, opacity: { value: l.opacity }, fade: { value: new Vector2() }, fog: { value: new Vector2() }, fogColor: { value: new Vector3() },
+        place: { value: new Matrix4() }, halfSize: { value: 1 }, z: { value: 0 }, eyeZ: { value: 0 }, noiseMap: { value: map },
+        scale: { value: new Vector2(1 / l.scaleX, 1 / l.scaleY) }, offset: { value: new Vector2() },
+        cover: { value: 0 }, opacity: { value: l.opacity }, fade: { value: new Vector2() }, fog: { value: new Vector2() }, fogColor: { value: new Vector3() },
       },
     })), { matrixAutoUpdate: false, frustumCulled: false }))
   }
   render(gl: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput): void {
+    const weather = weatherSky.get(this.#map)
+    if (weather) return this.#renderDeck(gl, args, weather)
     const density = readSetting('map3d_cloud_density', DEFAULT_DENSITY)
     if (!(density > 0)) return
     const map = this.#map, eye = cameraEye(map)
@@ -112,7 +134,6 @@ class Clouds implements CustomLayerInterface {
     const over = under.map((u) => u > 0)
     if (!over.some(Boolean)) return
     this.#sheets ??= this.#make()
-    if (this.#cover?.density !== density) this.#cover = { density, values: cloudCoverages(this.#density!, CLOUD_TEXTURE, density) }
     // the haze the clouds go into starts and ends further off as there is less of it
     const radius = viewRadius(Math.max(1, eye.alt - ground)), far = 1 / Math.max(0.1, haze()), fog = { start: fogRange(radius).start * far, end: fogRange(radius).end * far }
     const at = MercatorCoordinate.fromLngLat([eye.lng, eye.lat], 0), meter = at.meterInMercatorCoordinateUnits()
@@ -125,16 +146,13 @@ class Clouds implements CustomLayerInterface {
     const shown: Mesh[] = []
     this.#sheets.forEach((mesh, i) => {
       if (!over[i]) return
-      const l = CLOUD_LAYERS[i]!, u = mesh.material.uniforms, detail = 1 / l.detail
-      const drift = (by: number, k: number): [number, number] => [wrap(((e - l.windX * time * by) / l.scaleX) * k), wrap(((n - l.windY * time * by) / l.scaleY) * k)]
+      const l = CLOUD_LAYERS[i]!, u = mesh.material.uniforms
       ;(u['place']!.value as Matrix4).fromArray(place)
       u['halfSize']!.value = radius * CLOUD_FADE.end
       u['z']!.value = this.#base + l.height
       u['eyeZ']!.value = eye.alt
-      ;(u['offset']!.value as Vector2).set(...drift(1, 1))
-      ;(u['detailOffset']!.value as Vector2).set(...drift(DETAIL_DRIFT, detail))
-      ;(u['weatherOffset']!.value as Vector2).set(...drift(WEATHER_DRIFT, WEATHER_SCALE))
-      u['coverage']!.value = this.#cover!.values[i]!
+      ;(u['offset']!.value as Vector2).set(wrap((e - l.windX * time) / l.scaleX), wrap((n - l.windY * time) / l.scaleY))
+      u['cover']!.value = Math.min(1, density / 100)
       u['opacity']!.value = l.opacity * SOFT * under[i]!
       ;(u['fade']!.value as Vector2).set(radius * CLOUD_FADE.start, radius * CLOUD_FADE.end)
       ;(u['fog']!.value as Vector2).set(fog.start, fog.end)
@@ -148,20 +166,131 @@ class Clouds implements CustomLayerInterface {
     // first, as a camera that moves does. Not while the map is out of sight, which is drawn as it is back
     clearTimeout(this.#timer)
     this.#timer = undefined
-    const sheets = CLOUD_LAYERS.flatMap((l, i) => (over[i] ? [{ above: this.#base + l.height - eye.alt, speed: Math.hypot(l.windX, l.windY) * FASTEST }] : []))
+    const sheets = CLOUD_LAYERS.flatMap((l, i) => (over[i] ? [{ above: this.#base + l.height - eye.alt, speed: Math.hypot(l.windX, l.windY) }] : []))
     let wait = driftDelay(sheets, { pitch: map.getPitch(), roll: map.getRoll(), fov: map.getVerticalFieldOfView(), width: gl.drawingBufferWidth, height: gl.drawingBufferHeight })
     if (Math.abs(base - this.#base) > 1) wait = Math.min(wait, DRIFT_MS)
     if (Number.isFinite(wait) && mapSight(map).shown()) this.#timer = setTimeout(() => { try { repaint(map) } catch { /* gone */ } }, wait)
   }
+
+  /**
+   * The weather's clouds: one deck at its height above the sea, that the map goes down through. It is the same from over and
+   * under it (cloud-map.ts), and thins out as the view comes to its height, from where it would be a wall.
+   */
+  #renderDeck(gl: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput, sky: WeatherSky): void {
+    const { clouds, low, base } = sky
+    const map = this.#map, eye = cameraEye(map), now = performance.now()
+    // a newer height is come to by and by
+    this.#height = Number.isNaN(this.#height) || Math.abs(base - this.#height) < 1 ? base : this.#height + (base - this.#height) * (1 - Math.exp(-Math.min(1000, now - this.#at) / 700))
+    this.#at = now
+    const settling = this.#height !== base
+    const c = MercatorCoordinate.fromLngLat(map.getCenter(), 0), meter = c.meterInMercatorCoordinateUnits(), e = MercatorCoordinate.fromLngLat([eye.lng, eye.lat], 0)
+    const wide = Math.max(map.getContainer().clientWidth, map.getContainer().clientHeight) / (512 * 2 ** map.getZoom())
+    // over hills the clouds are as high as those make them, and the view goes through them there
+    const clear = Math.min(CLEAR, low), looking = this.#relief.update(c.x, c.y, Math.max(wide, HORIZON * meter), meter)
+    const lifted = (x: number, y: number) => { const ground = this.#relief.over(x, y); return ground < 1 ? this.#height : Math.max(this.#height, ground + clear) }
+    const seen = map.getCenterElevation() + viewHeight(map) - lifted(c.x, c.y), under = lifted(e.x, e.y) - eye.alt
+    const strength = under > 0 ? under / Math.min(RISE, low * 0.6) : seen / Math.max(250, low * 0.7)
+    const s = Math.min(1, Math.max(0, strength)), shown = s * s * (3 - 2 * s)
+    sky.over = under > 0 ? 0 : shown
+    // the ice far over them is only seen in the sky
+    const veiled = Math.min(1, Math.max(0, under / RISE))
+    if (strength > 0 || veiled > 0) {
+      const deck = this.#deck ??= deckOf(), u = deck.material.uniforms
+      const tilted = Math.min(1, map.getPitch() / 25)
+      // all of the view from above, and as far as the ground is drawn from the side
+      const radius = viewRadius(Math.max(1, eye.alt - map.getCenterElevation()))
+      const reach = Math.max(1.6 * wide, tilted < 1 ? 0 : (under > 0 ? Math.max(radius, HORIZON) : radius * CLOUD_FADE.end) * meter)
+      // in units of its reach, as the graphics card's numbers are short
+      u.place.value.fromArray(multiply(Array.from(args.defaultProjectionData.mainMatrix), [reach, 0, 0, 0, 0, reach, 0, 0, 0, 0, reach, 0, c.x, c.y, 0, 1]))
+      u.reach.value = 1
+      u.height.value = this.#height * meter / reach
+      u.meter.value = meter / reach
+      u.clear.value = clear
+      u.relief.value = this.#relief.texture
+      u.reliefAt.value.set(...this.#relief.place(c.x, c.y, reach))
+      u.eye.value.set((e.x - Math.round(e.x - c.x) - c.x) / reach, (e.y - c.y) / reach, eye.alt * meter / reach)
+      u.high.value = Math.max(VEIL, this.#height + 1500) * meter / reach
+      u.veiled.value = veiled
+      u.strength.value = shown
+      const range = fogRange(radius), far = 1 / Math.max(0.1, haze())
+      // From high over them the look goes through thin air: what is under the view is clear from any height, and the haze is far off.
+      const above = Math.max(0, -under)
+      u.fog.value.set(Math.max(range.start * far, 3 * above) * meter / reach, Math.max(range.end * far, 9 * above) * meter / reach, tilted)
+      u.fogColor.value.set(...(rgbOf('map.sky3d.horizon').map((v) => (v * 0.5 + 127.5) / 255) as [number, number, number]))
+      clouds.lay(u, c.x, c.y, reach, now)
+      const rain = weatherRain.get(map)
+      if (rain) rain.lay(u, c.x, c.y, reach)
+      else u.heard.value.set(0, 0, 0)
+      u.raining.value = sky.rain ? 1 : 0
+      const { flash, again } = this.#still.matches ? {} : this.#lightning.at(clouds.pictures(), c.x, c.y, reach * 0.8, now, rain?.storms())
+      // some 25 km of cloud light up, and never too little to be seen
+      if (flash) u.flash.value.set((flash.x - c.x - Math.round(flash.x - c.x)) / reach, (flash.y - c.y) / reach, Math.max(25_000 * meter / reach, 0.05), flash.light)
+      else u.flash.value.w = 0
+      clearTimeout(this.#timer)
+      if (again !== undefined) this.#timer = setTimeout(() => { try { repaint(map) } catch { /* gone */ } }, again)
+      const renderer = rendererOf(map, gl)
+      deck.picture.setSize(Math.ceil(gl.drawingBufferWidth / COARSE), Math.ceil(gl.drawingBufferHeight / COARSE))
+      renderer.setRenderTarget(deck.picture)
+      if (!isReady(map, renderer, deck.scene, this.#camera)) {
+        sky.over = 0
+        return renderer.setRenderTarget(null)
+      }
+      renderer.setClearColor(0, 0)
+      renderer.clear()
+      renderer.render(deck.scene, this.#camera)
+      renderer.setRenderTarget(null)
+      // From under them they are behind all of the ground, also past where the map ends its picture, and from over them before all
+      // of it: a hill whose height isn't known would cut them off along a line.
+      deck.depth.value = under > 0 ? 0.999999 : -0.99
+      renderer.render(deck.over, this.#camera)
+    }
+    // it stands still: drawn again only while something of it changes
+    if (settling || looking || clouds.coming(now)) repaint(map)
+  }
+}
+
+/** how many of the screen's pixels each way are one of the clouds' */
+const COARSE = 2
+/** how far the clouds go from under them, in meters: nearly down to the horizon */
+const HORIZON = 70_000
+/** how far over hills the clouds stay, in meters */
+const CLEAR = 350
+/** where the ice high over the clouds is, in meters */
+const VEIL = 8000
+function deckOf() {
+  const uniforms = {
+    place: { value: new Matrix4() }, reach: { value: 1 }, height: { value: 0 }, meter: { value: 0 }, clear: { value: 0 }, relief: { value: null as DataTexture | null }, reliefAt: { value: new Vector3() }, eye: { value: new Vector3() }, strength: { value: 0 }, high: { value: 0 }, veiled: { value: 0 }, flash: { value: new Vector4() },
+    fog: { value: new Vector3() }, fogColor: { value: new Vector3() }, ...CloudMap.uniforms(), ...RainMap.uniforms(), raining: { value: 0 }, grain: { value: 1 / COARSE },
+  }
+  const material = Object.assign(new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: deckVertex, fragmentShader: deckFragment, forceSinglePass: true, blending: NoBlending, depthTest: false, depthWrite: false, side: DoubleSide }), { uniforms })
+  const geometry = new PlaneGeometry(2, 2, 96, 96)
+  const mesh = Object.assign(new Mesh(geometry, material), { frustumCulled: false })
+  const scene = new Scene()
+  scene.add(mesh)
+  const picture = new WebGLRenderTarget(1, 1, { depthBuffer: false }), depth = { value: 0 }
+  const laid = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: overVertex, fragmentShader: overFragment, uniforms: { picture: { value: picture.texture }, depth }, transparent: true, premultipliedAlpha: true, depthWrite: false })
+  const sheet = new PlaneGeometry(2, 2), over = new Scene()
+  over.add(Object.assign(new Mesh(sheet, laid), { frustumCulled: false }))
+  return { scene, material, picture, over, depth, dispose: () => { for (const d of [material, geometry, picture, laid, sheet]) d.dispose() } }
 }
 
 const layers = new WeakMap<GlMap, Clouds>()
 /** what else is drawn at a height, in MapLibre's own picture: seen before the clouds, so drawn after them */
-const OVER = ['vehicle-models', 'scene-3d']
+export const OVER = ['vehicle-models', 'scene-3d']
 /**
- * The map's clouds. Their layer is kept over everything that lies on the ground and under what else is drawn at a height:
- * MapLibre draws its haze over all that comes before the last layer on the ground, the clouds with it, and what is nearer
- * than the clouds is drawn after them.
+ * What is to be moved so that the weather lies in its order right under the first of OVER, or last of all: the shadows and the
+ * rain on the ground, the clouds, and the wind over them. Imagery that is loaded or exchanged goes on top of them otherwise.
+ */
+export function outOfPlace(order: readonly string[]): { ids: string[]; before: string | undefined } | undefined {
+  const before = order.find((id) => OVER.includes(id)), has = (id: string) => order.filter((o) => o === id)
+  const ids = [...order.filter((id) => id.startsWith('weather-')), ...has('clouds'), ...has('wind')]
+  const end = before === undefined ? order.length : order.indexOf(before)
+  return ids.every((id, i) => order[end - ids.length + i] === id) ? undefined : { ids, before }
+}
+/**
+ * The map's clouds. The weather's layers are kept over everything that lies on the ground and under what else is drawn at a
+ * height: MapLibre draws its haze over all that comes before the last layer on the ground, the clouds with it, and what is
+ * nearer than the clouds is drawn after them.
  */
 export function addClouds(map: GlMap): void {
   if (layers.has(map)) return
@@ -169,13 +298,9 @@ export function addClouds(map: GlMap): void {
   layers.set(map, clouds)
   const place = () => {
     try {
-      const order = map.getLayersOrder(), at = order.indexOf(clouds.id)
-      if (at < 0) return void map.addLayer(clouds, order.find((id) => OVER.includes(id)))
-      // right under the first of those, or last of all
-      const first = order.findIndex((id) => OVER.includes(id)), wanted = first < 0 ? order.length - 1 : first - 1
-      if (at === wanted || (first >= 0 && at === first - 1)) return
-      if (first < 0) map.moveLayer(clouds.id)
-      else if (at > first || at < first - 1) map.moveLayer(clouds.id, order[first]!)
+      if (!map.getLayer(clouds.id)) map.addLayer(clouds)
+      const wrong = outOfPlace(map.getLayersOrder())
+      for (const id of wrong?.ids ?? []) map.moveLayer(id, wrong!.before)
     } catch { /* the map is gone, or between two styles */ }
   }
   place()

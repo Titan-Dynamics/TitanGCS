@@ -6,6 +6,8 @@ import { lineColors } from '../../map/index.ts'
 import { LENGTH, LINES } from '../../map/ModelLayer.tsx'
 import { ProviderPicker } from '../../map/ProviderPicker.tsx'
 import { desktop, readSetting, useSetting, useSettingsFrom, writeSetting } from '../../stores/index.ts'
+import { HEIGHTS } from '../../map/wind.ts'
+import { WIND_HEIGHT } from '../../map/use-wind.ts'
 import { TRACKPAD } from '../../map/camera.ts'
 import { HAZE, HAZE_DEFAULT } from '../../map/sky.ts'
 import { COLOR, COLOR2, defaults as in3D, hasOwnColors, keys as keys3D, toArgb, useMap3D } from '../../map3d/settings.ts'
@@ -17,6 +19,8 @@ import { css } from '../../theme/tokens.ts'
  * unticking one hides the other's line (GMapMarkerPlane.cs draws DisplayNavBearing green and DisplayTarget orange).
  */
 /** the setting that draws the way the vehicle came: on until turned off */
+/** the unit of the wind's dial, by its key in a dashboard's; the planner's while it is empty */
+export const WIND_UNIT = 'Map2D_WindUnit'
 export const TRACK = 'Map_ShowTrack'
 const lines = [
   ['Flight Path', TRACK, 'map.track'], ['Current Heading', 'GMapMarkerBase_DisplayHeading', lineColors.heading], ['Direction to WP', 'GMapMarkerBase_DisplayTarget', lineColors.target],
@@ -26,8 +30,8 @@ const lines = [
 const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{satcount} HDOP:{gpshdop} Volts:{battery_voltage}'
 const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
-  'Map2D_ShowWind', 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'mapCache',
-  'showairports', 'ShowNoFly', 'showtfr', 'enableadsb', ADSB_MODELS,
+  'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'mapCache',
+  'Map_Weather', 'Weather_Wind', WIND_HEIGHT, 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', 'showtfr', 'enableadsb', ADSB_MODELS,
   keys3D.fov, keys3D.clouds, HAZE, keys3D.scale, keys3D.stlPath, keys3D.smooth, COLOR, COLOR2, TRACKPAD,
 ]
 /**
@@ -51,6 +55,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   const [system, setSystem] = useSetting('Map2D_CoordinateSystem', 'GEO')
   const [track, setTrack] = useSetting('NUM_tracklength', 200)
   const [access, setAccess] = useSetting('mapCache', 'ServerAndCache')
+  const [weather] = useSetting('Map_Weather', false), [wind] = useSetting('Weather_Wind', true), [windHeight, setWindHeight] = useSetting(WIND_HEIGHT, 'Auto')
   const [traffic, setTraffic] = useSetting('enableadsb', false)
   const [most, setMost] = useSetting(ADSB_MOST, ADSB_MOST_DEFAULT)
   const saved = useSettingsFrom('mapicondesc_default')['mapicondesc_default'] ?? tooltipDefault
@@ -99,6 +104,14 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             </div>
           </Group>
           <Group title="Overlays">
+            <Toggle label="Weather" setting="Map_Weather" off />
+            {weather && <div className="fx g12" style={{ flexWrap: 'wrap' }}>
+              <Toggle label="Wind" setting="Weather_Wind" />
+              <Toggle label="Cloud cover" setting="Weather_Clouds" />
+              <Toggle label="Rain" setting="Weather_Rain" />
+            </div>}
+            {weather && wind && <Line label="Wind Height"><Select label="Wind Height" value={windHeight} onChange={setWindHeight} width={150} options={['Auto', ...HEIGHTS.map((h) => String(h.height))].map((v) => ({ value: v, label: v === 'Auto' ? v : `${v} m` }))} /></Line>}
+            <p className="s12 t3">Sends map locations to Open-Meteo and RainViewer (both non-commercial use only) and NASA or EUMETSAT. Clouds are from satellites, up to an hour old, and rain from radars, up to 45 minutes old, or a forecast where there are none. Lightning is not measured. Wind is NOAA's forecast: on Auto it is higher the further out the map is.</p>
             <Toggle label="Airports" setting="showairports" />
             <Toggle label="No-fly zones" setting="ShowNoFly" />
             <div className="fx g12" style={{ alignItems: 'center' }}>

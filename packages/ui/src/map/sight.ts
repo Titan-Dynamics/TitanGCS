@@ -66,7 +66,17 @@ export function useMapShown(map: GlMap): boolean {
   const subscribe = useCallback((changed: () => void) => sight.onChange(changed), [sight])
   return useSyncExternalStore(subscribe, sight.shown, sight.shown)
 }
-/** Draws the map again, if it is in sight: one out of sight is drawn as it is back (MapView.tsx). */
+/**
+ * Has nothing draw the map while it is out of sight, MapLibre itself included, which asks for a frame for each line that is
+ * changed and each tile that comes. As it is back it is drawn once, with all that changed meanwhile. MapView.tsx has it so as it
+ * makes the map; what it returns ends the drawing as it is back.
+ */
+export function drawInSight(map: GlMap): () => void {
+  const draw = map.triggerRepaint.bind(map), sight = mapSight(map)
+  map.triggerRepaint = () => { if (sight.shown()) draw() }
+  return sight.onChange((on) => { if (on) draw() })
+}
+/** Draws the map again, if it is in sight: one out of sight is drawn as it is back (drawInSight). */
 export function repaint(map: GlMap): void {
   if (mapSight(map).shown()) map.triggerRepaint()
 }

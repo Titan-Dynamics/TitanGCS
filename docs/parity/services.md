@@ -53,7 +53,7 @@ TP paths are in the Titan Planner source; "Where" is under `packages/services/sr
 | Arguments, a folder for each model, HOME, wipe, extra arguments | `sitl/sitl.ts` | S "arguments", "running"; SITL "starts a copter ..." |
 | Swarm on one link or a port each | startSwarm | S "chain a swarm ..."; SITL "puts a swarm ...", "gives each vehicle ...", "a swarm of planes / rovers / subs on one link" |
 | Model list, default home | `sitl.options` | SITL "model ...": each of the 34 starts, and its heartbeat has the right vehicle type |
-| (not in TP) A camera in each vehicle's nose, as an RTSP stream | `sitl/camera.ts`, `sitl/flightgear.ts` (where the vehicle is), `video/rtsp-server.ts`; drawn in `packages/ui/src/sitl/camera` | S `sitl-camera.test.ts`, `video/rtsp-server.test.ts`: from the simulator's packets to the app's own RTSP player. ffmpeg and VLC: not tried |
+| (not in TP) A camera in each vehicle's nose, as an RTSP stream | `sitl/camera.ts`, `sitl/flightgear.ts` (where the vehicle is), `video/rtsp-server.ts`; drawn in `packages/ui/src/sitl/camera`. While the map's Weather shows clouds, the camera has the same ones (`sitl/camera/clouds.ts`), else a sky of its own | U `sitl-camera/clouds.test.ts` (each cloud where the map has it); S `sitl-camera.test.ts`, `video/rtsp-server.test.ts`: from the simulator's packets to the app's own RTSP player. ffmpeg and VLC: not tried |
 | (not in TP) macOS simulators that come with the app, nothing fetched | `sitl/images.ts`, `apps/desktop/resources/sitl/SOURCE.md` | S "runs what comes with the app ..."; SITL "the simulators that come with the app", with a network that fails |
 
 ## Logs: `ExtLibs/Utilities/LogSort.cs`, `Utilities/LogIndex`

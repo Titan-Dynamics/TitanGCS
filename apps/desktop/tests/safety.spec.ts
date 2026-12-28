@@ -26,7 +26,7 @@ test.describe('three vehicles', () => {
   const active = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.vcard')].findIndex((c) => c.textContent?.includes('Active')))
   /** As a script or another window would: the question that is open keeps the mouse from it. */
   const choose = async (page: Page, nth: number) => {
-    await page.evaluate((n) => [...document.querySelectorAll('.vcard')][n]!.querySelector('button')!.click(), nth)
+    await page.evaluate((n) => [...document.querySelectorAll<HTMLElement>('.vcard')][n]!.click(), nth)
     await expect.poll(() => active(page)).toBe(nth)
   }
   test.beforeEach(async ({ started: { page } }) => {
@@ -95,7 +95,7 @@ test.describe('three vehicles', () => {
 test.describe('a Wi-Fi module on one of three vehicles', () => {
   test.use({ query: 'fake=3&quads=1&esp=1' })
   test('its settings are not offered for the vehicle that is selected while they are read', async ({ started: { page } }) => {
-    const card = (n: number) => page.evaluate((i) => [...document.querySelectorAll('.vcard')][i]!.querySelector('button')!.click(), n)
+    const card = (n: number) => page.evaluate((i) => [...document.querySelectorAll<HTMLElement>('.vcard')][i]!.click(), n)
     await go(page, 'SETUP')
     await page.getByRole('button', { name: /^Connection:/ }).click()
     await card(2)

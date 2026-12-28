@@ -53,3 +53,4 @@ input.poi-color::-webkit-color-swatch{border:0;border-radius:var(--r2)}
 /* the compass: its needle is turned to north */
 .disc.north>svg{rotate:var(--turn)}
 .map .blocked{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:11}
+

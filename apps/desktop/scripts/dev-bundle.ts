@@ -9,8 +9,8 @@ const stock = require('electron') as unknown as string
 
 /**
  * macOS names the app menu, the Dock and Cmd+Tab after the bundle, which nothing at run time changes: from the source
- * that is Electron.app's "Electron". A copy of it with the packaged app's name and icon, made once for each Electron
- * version, in .builds. The packages get theirs from electron-builder (productName).
+ * that is Electron.app's "Electron". A copy of it with the packaged app's name and icon, made once for each name and
+ * Electron version, in .builds. The packages get theirs from electron-builder (productName).
  */
 export async function ownBundle(): Promise<string> {
   if (process.platform !== 'darwin') return stock
@@ -19,7 +19,8 @@ export async function ownBundle(): Promise<string> {
   const app = join(root, '.builds', 'dev', `${productName}.app`)
   const program = join(app, 'Contents', 'MacOS', 'Electron')
   const made = join(root, '.builds', 'dev', 'made-from')
-  if ((await readFile(made, 'utf8').catch(() => '')) === `${version}\n`) return program
+  const from = `${productName} ${version}\n`
+  if ((await readFile(made, 'utf8').catch(() => '')) === from) return program
   await rm(join(root, '.builds', 'dev'), { recursive: true, force: true })
   await cp(join(stock, '..', '..', '..'), app, { recursive: true, verbatimSymlinks: true })
   const plist = join(app, 'Contents', 'Info.plist')
@@ -27,6 +28,6 @@ export async function ownBundle(): Promise<string> {
   await cp(join(root, 'resources', 'icon.icns'), join(app, 'Contents', 'Resources', 'electron.icns'))
   // the changed bundle is signed again, as for this computer only; Apple silicon runs nothing unsigned
   execFileSync('codesign', ['--force', '--deep', '--sign', '-', app], { stdio: 'ignore' })
-  await writeFile(made, `${version}\n`)
+  await writeFile(made, from)
   return program
 }

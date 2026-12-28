@@ -26,6 +26,8 @@ const internals: [string, RegExp][] = [
   // tiledSourceOf
   ['Source.calculateTileZoom as Map.setSourceTileLodParams gives it', /\bsetSourceTileLodParams\(\w+,\w+,\w+\)\{[\s\S]{0,300}?\.calculateTileZoom=/],
   ['Source.calculateTileZoom as its tile manager reads it', /\bcalculateTileZoom:this\._source\.calculateTileZoom\b/],
+  // sight.ts drawInSight: what MapLibre changes itself is drawn by the method that is put in place of its own
+  ['Map._update asks for its frame by triggerRepaint', /\bthis\._sourcesDirty=!0,this\.triggerRepaint\(\)/],
   // tileIdClassOf
   [
     'new OverscaledTileID(overscaledZ, wrap, z, x, y)',

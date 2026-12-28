@@ -2,7 +2,9 @@
 import { create } from 'zustand'
 import type { CameraOptions, SitlCamera } from '@tgcs/core/api/services-camera.ts'
 import { showError } from '../../components/dialogs.tsx'
+import { useShownSky, type ShownSky } from '../../map/shown-sky.ts'
 import { services } from '../../stores/clients.ts'
+import { onSettings, readSetting } from '../../stores/settings.ts'
 import { readField, useVehicles } from '../../stores/vehicles.ts'
 import { leaveHud } from '../hud-video.ts'
 import { simulated, useSitl } from '../run.ts'
@@ -53,7 +55,10 @@ function open(instance: number): void {
   const abort = new AbortController()
   feeds.set(instance, abort)
   clearTimeout(idle)
-  worker ??= start()
+  if (!worker) {
+    worker = start()
+    tell({ t: 'sky', sky })
+  }
   tell({ t: 'open', instance })
   tell({ t: 'armed', instance, armed: isArmed(instance) })
   tell({ t: 'preview', instance, on: previews.has(instance) })
@@ -80,9 +85,20 @@ function isArmed(instance: number): boolean {
   return simulated().some((l) => l.vehicles.some((v) => vehicles[v]?.sysid === sysid && vehicles[v]?.compid === 1 && readField<boolean>('armed', v) === true))
 }
 
+/** The map's clouds, while its weather and their part of it are on: also with the map away, as on the SITL screen. */
+let sky: ShownSky | undefined
+function followSky(): void {
+  const next = readSetting('Map_Weather', false) && readSetting('Weather_Clouds', true) ? useShownSky.getState().sky : undefined
+  if (next === sky) return
+  sky = next
+  tell({ t: 'sky', sky })
+}
+
 /** The main window alone. */
 export function followCameras(): void {
   useSitl.subscribe(sync)
+  useShownSky.subscribe(followSky)
+  onSettings(followSky)
   sync()
   setInterval(() => { for (const instance of feeds.keys()) tell({ t: 'armed', instance, armed: isArmed(instance) }) }, 1000)
   // what the Video tab had before a simulator that ended with the app

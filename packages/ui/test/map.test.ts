@@ -21,12 +21,15 @@ test('the track has no line from where a vehicle without a fix says it is', () =
   expect(addPoint(t, { lat: 34.171, lng: -118.48 }, 5)).toHaveLength(2)
 })
 test('the scale bar has a round length that fits', () => {
-  expect(scaleBar(1, false)).toEqual({ width: 100, text: '100 m' })
-  expect(scaleBar(5, false)).toEqual({ width: 100, text: '500 m' })
+  expect(scaleBar(1, false)).toMatchObject({ width: 100, text: '100 m' })
+  expect(scaleBar(5, false)).toMatchObject({ width: 100, text: '500 m' })
   expect(scaleBar(30, false)).toMatchObject({ text: '2 km' })
   expect(scaleBar(1, true)).toMatchObject({ text: '200 ft' })
   expect(scaleBar(100, true)).toMatchObject({ text: '5 mi' })
   expect(scaleBar(0.005, false)).toMatchObject({ text: '0.5 m' })
+  // in meters, whatever it is said in
+  expect(scaleBar(1, false).meters).toBe(100)
+  expect(scaleBar(100, true).meters).toBeCloseTo(5 * 1609.344, 0)
 })
 
 test('a leg up to where the vehicle is along it', () => {

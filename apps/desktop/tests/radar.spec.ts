@@ -53,7 +53,8 @@ test('the radar is dragged to the map’s top or its foot, whichever is nearer, 
   await drag(map.y + map.height * 0.6)
   await expect.poll(async () => (await at()).y).toBe(foot.y)
   await drag(map.y + map.height * 0.3)
-  await expect.poll(async () => (await at()).y - map.y).toBeLessThan(80)
+  // once it has glided there: under the mission's strip
+  await expect.poll(async () => Math.round((await at()).y - map.y)).toBe(56)
   // the large one is where the small one was
   await open.click()
   await expect(radar.getByRole('button', { name: 'Close the radar' })).toBeVisible()

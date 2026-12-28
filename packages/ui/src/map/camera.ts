@@ -4,7 +4,7 @@
  * Blender the view from above is all but without perspective, so that what is high up is over its place on the ground there.
  */
 import type { Map as GlMap } from 'maplibre-gl'
-import { easeInOutCubic } from '@tgcs/core/util/math.ts'
+import { DEG, easeInOutCubic } from '@tgcs/core/util/math.ts'
 import { metersPerPixel, metersPerWorld } from '@tgcs/core/util/mercator.ts'
 import { readSetting } from '../stores/index.ts'
 import { isTouch } from '../stores/form.ts'
@@ -12,6 +12,7 @@ import { onSettings } from '../stores/settings.ts'
 import { keepAround, type Eye } from './around.ts'
 import { addClouds } from './clouds.ts'
 import { setTerrain } from './terrain.ts'
+import { cameraEye } from './eye.ts'
 import { hookFog } from './fog.ts'
 import { glCameraOf, tiledSourceOf, tileManagersOf } from './internals.ts'
 import { airOf, haze, sky } from './sky.ts'
@@ -55,6 +56,14 @@ export function depthRange(map: GlMap, range: { near: number; far: number } | un
   depthPixels(map, range && { near: range.near * each, far: range.far * each })
 }
 
+/**
+ * How high over the ground the view is, in meters. From above the camera is all but without perspective, and so many times
+ * further off than it looks: there it is as high as one with the usual angle of view would be for the same picture.
+ */
+export function viewHeight(map: GlMap): number {
+  if (!free(map)) return cameraEye(map).alt - map.getCenterElevation()
+  return eyeDistance(map.getZoom(), FOV, map.getCenter().lat, map.getContainer().clientHeight || 1) * Math.cos(map.getPitch() * DEG)
+}
 /** While a camera is driven its angle of view and depth are the driver's, and it may come nearer than the map's own views do. */
 export const setDriven = (map: GlMap, on: boolean): void => {
   const c = cameraOf(map)
