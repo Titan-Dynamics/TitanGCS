@@ -2,7 +2,7 @@
  * A camera as what it looks at, from how far and from which side, and how one such view goes over into another: what the map's
  * changes of view are worked out with. Nothing here knows of the map.
  */
-import { flatDistance, offsetFlat } from '@tgcs/core/mission/geodesy.ts'
+import { flatDistance, northEastOf, offsetFlat } from '@tgcs/core/mission/geodesy.ts'
 import { DEG } from '@tgcs/core/util/math.ts'
 import { metersPerWorld } from '@tgcs/core/util/mercator.ts'
 
@@ -27,6 +27,20 @@ export const onMap = <P extends { lat: number; lng: number }>(p: P): P =>
 /** Where the eye is. From far out and at a tilt that is past the map's edge: it is kept on it. */
 export function eyeOf(v: View): { lat: number; lng: number; alt: number } {
   return onMap({ ...offsetFlat(v, v.bearing + 180, v.d * Math.sin(v.pitch * DEG)), alt: v.alt + v.d * Math.cos(v.pitch * DEG) })
+}
+/** How far from the middle of the picture a place is seen, in the picture's heights; Infinity where it is behind the eye. */
+export function offMiddle(v: View, at: { lat: number; lng: number; alt: number }): number {
+  const eye = eyeOf(v), { north, east } = northEastOf(eye, at), up = at.alt - eye.alt
+  const sin = Math.sin(v.pitch * DEG), cos = Math.cos(v.pitch * DEG), turn = v.bearing * DEG
+  const on = north * Math.cos(turn) + east * Math.sin(turn), right = east * Math.cos(turn) - north * Math.sin(turn)
+  const deep = on * sin - up * cos, high = on * cos + up * sin
+  return deep > 0 ? Math.hypot(right, high) / deep / 2 / Math.tan((v.fov * DEG) / 2) : Infinity
+}
+/** The same view from the same eye, whose middle is where the look comes down to a height; none where it hardly does. */
+export function middleAt(v: View, alt: number): View | undefined {
+  const eye = eyeOf(v), down = eye.alt - alt
+  if (v.pitch >= 85 || down <= 1) return undefined
+  return { ...v, ...onMap(offsetFlat(eye, v.bearing, down * Math.tan(v.pitch * DEG))), alt, d: down / Math.cos(v.pitch * DEG) }
 }
 /** MapLibre's zoom for an eye that far from the middle of a view `height` pixels high, and the distance for a zoom. */
 export const zoomOf = (d: number, fov: number, lat: number, height: number): number => Math.log2((metersPerWorld(lat) * height) / 2 / (Math.tan((fov * DEG) / 2) * 512 * d))
