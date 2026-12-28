@@ -41,6 +41,17 @@ describe('work on logs', () => {
     expect((await call<SpectrogramResult>('logs.spectrogram', { id, source: source!.id, axis: 2, size: 256 })).freq).toHaveLength(128)
     expect((await call<LogAnalysis>('logs.analyze', { id })).text).toContain('Test Results:')
   })
+  it('closes the logs of a window that is gone', async () => {
+    const window = new AbortController()
+    const open = () => Promise.resolve(service.handlers['logs.open']({ path: FLIGHT }, { signal: new AbortController().signal, closed: window.signal, progress })) as Promise<OpenLogInfo>
+    const { id } = await open(), mine = await call<OpenLogInfo>('logs.open', { path: FLIGHT })
+    window.abort()
+    await expect(call('logs.modes', { id })).rejects.toThrow('not open')
+    await expect(call('logs.modes', { id: mine.id })).resolves.toBeDefined()
+    // one that went while it was read
+    const late = await open()
+    await expect(call('logs.modes', { id: late.id })).rejects.toThrow('not open')
+  })
   it('converts logs one after another, and says which could not be', async () => {
     const tlog = join(dir, 'logs', 'b.tlog'), out = join(dir, 'out')
     writeFileSync(tlog, telemetryLog())

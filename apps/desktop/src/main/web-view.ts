@@ -1,5 +1,5 @@
 import { connect } from 'node:net'
-import { WebContentsView, session, shell, type BrowserWindow, type Session, type WebContents } from 'electron'
+import { WebContentsView, session, shell, webContents, type BrowserWindow, type Session, type WebContents } from 'electron'
 import type { DesktopEvents } from '@tgcs/core/api/desktop.ts'
 import { isGuide, webTools, type WebDevice, type WebTool, type webviewMethods } from '@tgcs/core/api/webview.ts'
 import type { Handlers } from '@tgcs/core/rpc/index.ts'
@@ -24,18 +24,33 @@ const answers = (url: URL): Promise<boolean> => new Promise((done) => {
   s.once('connect', () => end(true)).once('error', () => end(false))
 })
 
-interface Shown { view: WebContentsView; loaded: boolean; /** the load under way, by its number: one that another took over from has no say */ loading?: number | undefined; shown: boolean; choosing?: ((id: string | null) => void) | undefined }
-/** One window's websites. Each has a session of its own, no preload, and leaves its own site only for the person's browser. */
+interface Shown { view: WebContentsView; loaded: boolean; /** the load under way, by its number: one that another took over from has no say */ loading?: number | undefined; shown: boolean; choosing?: ((id: string | null) => void) | undefined; /** ends what its session tells of */ off?: () => void }
+/** One window's websites, whichever page it has: they are closed as it is loaded again. Each has a session of its own, no preload, and leaves its own site only for the person's browser. */
 export class WebViews {
   readonly #win: BrowserWindow
-  readonly #emit: Emit
+  #emit: Emit = () => undefined
   readonly #views = new Map<WebTool, Shown>()
   #loads = 0
 
-  constructor(win: BrowserWindow, emit: Emit) {
+  constructor(win: BrowserWindow) {
     this.#win = win
+    win.on('closed', () => this.close())
+  }
+  /** The window's page was loaded, or loaded again: it is told from now on, and knows of none that is open. */
+  page(emit: Emit): void {
+    this.close()
     this.#emit = emit
-    win.on('closed', () => this.#views.clear())
+  }
+  /** Electron ends none by itself: each would stay over the page, and keep the port it has open. */
+  close(): void {
+    for (const v of this.#views.values()) {
+      v.loading = undefined
+      v.choosing?.(null)
+      v.off?.()
+      if (!this.#win.isDestroyed()) this.#win.contentView.removeChildView(v.view)
+      if (!v.view.webContents.isDestroyed()) v.view.webContents.close()
+    }
+    this.#views.clear()
   }
 
   readonly handlers: Handlers<typeof webviewMethods> = {
@@ -66,9 +81,9 @@ export class WebViews {
 
   #create(tool: WebTool) {
     const s = session.fromPartition(`persist:web-${tool}`)
-    this.#rules(tool, s)
     const view = new WebContentsView({ webPreferences: { session: s, sandbox: true, contextIsolation: true, nodeIntegration: false } })
     const v: Shown = { view, loaded: false, shown: true }
+    v.off = this.#rules(tool, s, v)
     this.#views.set(tool, v)
     view.setVisible(false)
     this.#win.contentView.addChildView(view)
@@ -113,7 +128,7 @@ export class WebViews {
   }
 
   /** What the site may have: the kinds of device named for it, one at a time, each picked by the person. */
-  #rules(tool: WebTool, s: Session): void {
+  #rules(tool: WebTool, s: Session, v: Shown): () => void {
     const site = new URL(urlOf(tool)).origin
     const kinds: readonly string[] = webTools[tool].devices
     const may = (permission: string, origin: string) => new URL(origin).origin === site
@@ -121,8 +136,7 @@ export class WebViews {
     s.setPermissionRequestHandler((_c, permission, done, d) => done(may(permission, d.requestingUrl ?? 'null:')))
     s.setPermissionCheckHandler((_c, permission, origin) => origin !== '' && may(permission, origin))
     const ask = <T>(kind: Kind, first: T[], name: (d: T) => WebDevice, answer: (id: string) => void, added: (cb: (d: T, there: boolean) => void) => () => void) => {
-      const v = this.#views.get(tool)
-      if (!v || !kinds.includes(kind)) return answer('')
+      if (!kinds.includes(kind)) return answer('')
       v.choosing?.(null)
       const found = new Map(first.map((d) => [name(d).id, name(d)]))
       const tell = (done: boolean) => this.#emit('webviewDevices', { tool, kind, devices: [...found.values()], done })
@@ -142,29 +156,37 @@ export class WebViews {
       v.view.setVisible(false)
       tell(false)
     }
-    s.on('select-serial-port', (e, ports, _c, answer) => {
+    // the session is that of every window that shows the site: each answers its own
+    const mine = (c: WebContents | undefined) => c === undefined || c === v.view.webContents
+    const by = (frame: Electron.WebFrameMain | null) => mine((frame && webContents.fromFrame(frame)) ?? undefined)
+    const onSerial = (e: Electron.Event, ports: Electron.SerialPort[], c: WebContents, answer: (id: string) => void) => {
+      if (!mine(c)) return
       e.preventDefault()
       ask('serial', ports, (p) => ({ id: p.portId, name: p.displayName ? `${p.displayName} (${p.portName})` : p.portName }), answer, (cb) => {
         const [on, off] = [(_e: unknown, p: Electron.SerialPort, _c: WebContents) => cb(p, true), (_e: unknown, p: Electron.SerialPort, _c: WebContents) => cb(p, false)]
         s.on('serial-port-added', on).on('serial-port-removed', off)
         return () => void s.off('serial-port-added', on).off('serial-port-removed', off)
       })
-    })
-    s.on('select-usb-device', (e, { deviceList }, answer) => {
+    }
+    const onUsb = (e: Electron.Event, { deviceList, frame }: Electron.SelectUsbDeviceDetails, answer: (id?: string) => void) => {
+      if (!by(frame)) return
       e.preventDefault()
       ask('usb', deviceList, (d) => ({ id: d.deviceId, name: d.productName || `USB device ${d.vendorId.toString(16)}:${d.productId.toString(16)}` }), (id) => answer(id || undefined), (cb) => {
         const [on, off] = [(_e: unknown, d: Electron.USBDevice) => cb(d, true), (_e: unknown, d: Electron.USBDevice) => cb(d, false)]
         s.on('usb-device-added', on).on('usb-device-removed', off)
         return () => void s.off('usb-device-added', on).off('usb-device-removed', off)
       })
-    })
-    s.on('select-hid-device', (e, { deviceList }, answer) => {
+    }
+    const onHid = (e: Electron.Event, { deviceList, frame }: Electron.SelectHidDeviceDetails, answer: (id?: string | null) => void) => {
+      if (!by(frame)) return
       e.preventDefault()
       ask('hid', deviceList, (d) => ({ id: d.deviceId, name: d.name }), (id) => answer(id || undefined), (cb) => {
         const [on, off] = [(_e: unknown, { device }: { device: Electron.HIDDevice }) => cb(device, true), (_e: unknown, { device }: { device: Electron.HIDDevice }) => cb(device, false)]
         s.on('hid-device-added', on).on('hid-device-removed', off)
         return () => void s.off('hid-device-added', on).off('hid-device-removed', off)
       })
-    })
+    }
+    s.on('select-serial-port', onSerial).on('select-usb-device', onUsb).on('select-hid-device', onHid)
+    return () => void s.off('select-serial-port', onSerial).off('select-usb-device', onUsb).off('select-hid-device', onHid)
   }
 }

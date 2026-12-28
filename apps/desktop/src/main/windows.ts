@@ -16,6 +16,7 @@ import type { AppLog } from './logging.ts'
 import { origin } from './protocols.ts'
 import type { Settings } from './settings.ts'
 import { title } from './version.ts'
+import { WebViews } from './web-view.ts'
 
 const onScreen = (x: number, y: number): boolean => screen.getAllDisplays().some(({ workArea: a }) => x >= a.x && y >= a.y && x < a.x + a.width && y < a.y + a.height)
 
@@ -62,6 +63,7 @@ export class Windows {
   readonly #hosts = new Map<HostName, Host>()
   /** the windows whose page has asked for its ports, with what main serves each */
   readonly #served = new Map<BrowserWindow, Server<DesktopEvents>>()
+  readonly #web = new Map<BrowserWindow, WebViews>()
   readonly #popOuts = new Map<string, BrowserWindow>()
   #main: BrowserWindow | undefined
 
@@ -102,7 +104,7 @@ export class Windows {
   #connect(win: BrowserWindow): void {
     this.#served.get(win)?.close()
     const { port1, port2 } = new MessageChannelMain()
-    this.#served.set(win, serveDesktop(portOf(port2), win, this.#settings, this, this.#log, this.#launches, this.#platform))
+    this.#served.set(win, serveDesktop(portOf(port2), win, this.#web.get(win)!, this.#settings, this, this.#log, this.#launches, this.#platform))
     win.webContents.postMessage('tgcs:port', { name: 'desktop' }, [port1])
     for (const name of this.#hosts.keys()) this.#connectHost(win, name, false)
   }
@@ -131,7 +133,11 @@ export class Windows {
     // the main one is there from the start (openMain)
     if (!underTest && query['view']) win.once('ready-to-show', () => win.show())
     else if (away) win.once('ready-to-show', () => win.showInactive())
+    const web = new WebViews(win)
+    this.#web.set(win, web)
     win.on('closed', () => {
+      web.close()
+      this.#web.delete(win)
       this.#served.get(win)?.close()
       this.#served.delete(win)
     })

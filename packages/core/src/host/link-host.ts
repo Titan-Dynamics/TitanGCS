@@ -64,6 +64,8 @@ export class LinkHost {
   readonly #offs = new Map<string, () => void>()
   /** watcher -> what it watches */
   readonly #watches = new Map<string, { key: string; names: Set<string>; every: number; last: Map<string, number> }>()
+  /** the watchers of each window */
+  readonly #watchers = new WeakMap<AbortSignal, Set<string>>()
   #nextId = 1
   /** An id is never used twice: a dialog that is still open after this process was started again must not reach another vehicle. */
   readonly #run = Date.now().toString(36)
@@ -422,7 +424,13 @@ export class LinkHost {
         return { msgid, name: messageById(msgid)?.name ?? `UNKNOWN_${msgid}`, hz, bps: hz * (r.bytes / r.count), count: r.count }
       })
     },
-    'inspector.watch': ({ vehicle, names, hz, watcher }) => {
+    'inspector.watch': ({ vehicle, names, hz, watcher }, { closed }) => {
+      // a page that crashed, or a phone that was dropped, asks for no end
+      if (closed) {
+        const all = this.#watchers.get(closed) ?? new Set()
+        if (!this.#watchers.has(closed)) closed.addEventListener('abort', () => { for (const w of all) this.#watches.delete(w) }, { once: true })
+        this.#watchers.set(closed, all.add(watcher))
+      }
       if (names.length) this.#watches.set(watcher, { key: vehicle, names: new Set(names), every: 1000 / hz - 1, last: new Map() })
       else this.#watches.delete(watcher)
     },

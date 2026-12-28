@@ -13,7 +13,7 @@ import type { Settings } from './settings.ts'
 import { onThemes, prepareThemes, readOwnThemes, watchThemes } from './themes.ts'
 import { showTouchBar } from './touch-bar.ts'
 import { version } from './version.ts'
-import { WebViews } from './web-view.ts'
+import type { WebViews } from './web-view.ts'
 import type { Windows } from './windows.ts'
 
 /** The folders TP has (Settings.GetUserDataDirectory, GetDefaultLogDir), under this app's own name. */
@@ -25,9 +25,8 @@ export function folders(settings: Settings): { dataDir: string; logDir: string }
 /** A file that comes with a build of the app, beside it. */
 export const besideApp = (name: string): string => join(dirname(app.getPath('exe')), name)
 
-/** What main does for one window. */
-export function serveDesktop(port: Port, win: BrowserWindow, settings: Settings, windows: Windows, log: AppLog, launches: Launches, platform: Handlers<typeof platformMethods>): Server<DesktopEvents> {
-  const web = new WebViews(win, (event, data) => server.emit(event, data))
+/** What main does for one window's page, until it is closed or loaded again. */
+export function serveDesktop(port: Port, win: BrowserWindow, web: WebViews, settings: Settings, windows: Windows, log: AppLog, launches: Launches, platform: Handlers<typeof platformMethods>): Server<DesktopEvents> {
   let chooseRadio: ((id: string) => void) | undefined
   // Electron tells of the list as it grows, each time with a new way to answer
   const onRadios = (e: Electron.Event, devices: Electron.BluetoothDevice[], answer: (id: string) => void) => {
@@ -107,6 +106,13 @@ export function serveDesktop(port: Port, win: BrowserWindow, settings: Settings,
     },
     'clipboard.write': ({ text }) => clipboard.writeText(text),
   })
-  win.once('closed', onThemes(() => server.emit('themes', {})))
-  return server
+  web.page((event, data) => server.emit(event, data))
+  const off = onThemes(() => server.emit('themes', {}))
+  return {
+    ...server,
+    close: () => {
+      off()
+      server.close()
+    },
+  }
 }

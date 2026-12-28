@@ -34,7 +34,13 @@ export function logService(p: LogServicePlatform): { handlers: Handlers<typeof l
   return {
     stop: () => logs.closeAll(),
     handlers: {
-      'logs.open': ({ path }, ctx) => logs.open(path, ctx),
+      'logs.open': async ({ path }, ctx) => {
+        const info = await logs.open(path, ctx), close = () => void logs.close(info.id)
+        // a window that is closed, or crashed, closes no log: Windows would keep the file from being moved until the app ends
+        if (ctx.closed?.aborted) close()
+        else ctx.closed?.addEventListener('abort', close, { once: true })
+        return info
+      },
       'logs.close': ({ id }) => logs.close(id),
       'logs.series': async (q, ctx) => ({ series: await logs.drawn(q, ctx) }),
       'logs.rows': (q) => logs.rows(q),

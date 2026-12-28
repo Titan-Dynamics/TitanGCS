@@ -58,6 +58,19 @@ function host(sysids: Vehicles = { 1: {} }, o: { readOnly?: boolean; mute?: numb
 }
 const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms)
 
+it('a window that is gone, though it said nothing, is sent nothing it watched', async () => {
+  const s = host(), c = await s.connect(), [a, b] = ports(), heard: string[] = []
+  s.h.attach(a)
+  createClient<typeof linkMethods, LinkEvents>(b).on('watched', (w) => heard.push(w.name))
+  await s.client.call('inspector.watch', { vehicle: c.key(1), names: ['HEARTBEAT'], hz: 50, watcher: 'inspector:1' })
+  await settle(2000)
+  expect(heard.length).toBeGreaterThan(0)
+  s.detach()
+  heard.length = 0
+  await settle(2000)
+  expect(heard).toEqual([])
+})
+
 describe('a link that is let go while it connects', () => {
   it.each([['waits for a vehicle', {}, false], ['reads the parameters', { 1: {} }, true]] as const)('is called off, not failed, while it %s', async (_, sysids, getParams) => {
     const s = host(sysids as Vehicles)
