@@ -1849,6 +1849,20 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
+                "primary": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": "{accent.color}"
+                },
+                "secondary": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": "#000000"
+                },
                 "heading": {
                   "type": [
                     "string",

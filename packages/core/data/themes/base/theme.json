@@ -262,6 +262,8 @@
       "compassRing": "#8B9199",
       "compassUnit": "#B2B8BF",
       "vehicle": {
+        "primary": "{accent.color}",
+        "secondary": "#000000",
         "heading": "#FF0000",
         "bearing": "#008000",
         "course": "#000000",

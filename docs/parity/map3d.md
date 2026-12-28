@@ -16,7 +16,7 @@ Tests: **U** `packages/core/test/map3d/{terrain,scene,overlays}.test.ts` (TP's T
 | P-3D-04 | A model for each type; a quadplane by `Q_ENABLE` too | `Map3D.Vehicles.cs` | U; plane and copter L. Quadplane, helicopter, rover, boat and sub not looked at |
 | P-3D-04 | Tailsitter attitude, through both transitions | `Scene/TailsitterModel.cs` | U. Not flown in SITL |
 | P-3D-04 | Other vehicles, half transparent, with rings | `Map3D.Vehicles.cs` | U (rings) went with the old engine, which the maintainer took out: MapLibre draws the 3D map; L, from afar only |
-| P-3D-04 | Own STL file | `Rendering/STLModelLoader.cs` | U (reading). Choosing one in the dialog: not proven |
+| P-3D-04 | Own STL or GLB file | `Rendering/STLModelLoader.cs` | U (reading). Choosing one in the dialog: not proven |
 | P-3D-05 | Chase, FPV, Alt+F; drag, wheel | `Map3D.Input.cs` | U went with the old engine, which the maintainer took out: MapLibre draws the 3D map; E |
 | P-3D-05 | The camera's place kept when the map closes | `Map3D.cs` | not proven |
 | P-3D-06, P-FIX-10 | Trail, its length, its end at the vehicle | `Overlays/` | U went with the old engine, which the maintainer took out: MapLibre draws the 3D map; L |

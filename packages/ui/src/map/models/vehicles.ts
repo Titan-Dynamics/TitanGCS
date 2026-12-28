@@ -1,22 +1,25 @@
 /**
  * The vehicles as models at their height (ModelLayer.tsx), in a picture of their own over the map's markers: a model for each
- * type or the person's own STL file, the selected vehicle in the chosen color, the others half transparent. TP
- * Map3D.Vehicles.cs, VehicleOverlay.DrawModel.
+ * type or the person's own file, the selected vehicle in the chosen two colors (a GLB file of their own in the file's), the
+ * others half transparent, and the see-through discs where a helicopter's rotors turn. TP Map3D.Vehicles.cs, VehicleOverlay.DrawModel.
  */
 import { MercatorCoordinate, type Map as GlMap } from 'maplibre-gl'
-import { Mesh, Scene, WebGLRenderer, type BufferGeometry, type Camera, type Matrix3, type Matrix4, type RawShaderMaterial, type Vector4 } from 'three'
+import { Mesh, Scene, WebGLRenderer, type Box3, type BufferGeometry, type Camera, type Matrix3, type Matrix4, type RawShaderMaterial, type Vector3, type Vector4 } from 'three'
 import { multiply, type Mat4 } from '@tgcs/core/map3d/matrix.ts'
 import type { ModelName } from '@tgcs/core/map3d/model.ts'
 import { readColor } from '@tgcs/core/theme/color.ts'
 import { toast } from '../../components/index.ts'
-import { MapSources, modelUrl } from '../../map3d/sources.ts'
+import { ownModel } from '../../map3d/own-model.ts'
+import { hasOwnColors } from '../../map3d/settings.ts'
+import { MapSources, modelUrl, type ModelShapes } from '../../map3d/sources.ts'
 import { isTouch } from '../../stores/form.ts'
 import { desktop, readSetting } from '../../stores/index.ts'
+import { rgbOf, type TokenName } from '../../theme/tokens.ts'
 import { cameraEye } from '../eye.ts'
 import type { ModelOptions } from '../ModelLayer.tsx'
 import { posesOf, type Pose } from '../poses.ts'
 import { pixels, rot } from './math.ts'
-import { vehicleDepthMaterial, vehicleMaterial } from './shaders.ts'
+import { discMaterial, ownDepthMaterial, ownMaterial, ownPlace, vehicleDepthMaterial, vehicleMaterial, type OwnPlace } from './shaders.ts'
 
 const RAD = Math.PI / 180
 /** the least a vehicle's model is on the screen, in pixels: what it is from above and from far, its own size taking over near it */
@@ -28,7 +31,20 @@ const turned = ({ roll, pitch, yaw, noseUp }: Pose['model']): Mat4 => [rot('z', 
 
 let sources: MapSources | undefined
 
-interface Drawn { lat: number; lng: number; alt: number; turn: Mat4; geometry: BufferGeometry; color: readonly number[]; opacity: number; /** to a meter of the model's own, and the least it is on the screen */ k: number; least: number }
+/** a model, and the box round all of it, its discs too */
+interface Shapes extends ModelShapes { box: Box3 }
+interface Drawn {
+  lat: number; lng: number; alt: number; turn: Mat4; shapes: Shapes
+  /** its two colors, 0 to 1 */
+  colors: readonly (readonly number[])[]
+  opacity: number
+  /** to a meter of the model's own, and the least it is on the screen */
+  k: number; least: number
+}
+/** A vehicle drawn from a person's own GLB file: its mesh with a material for each of the file's, and its depth for when it is faded */
+interface Own { of: Shapes; at: OwnPlace; mesh: Mesh<BufferGeometry, RawShaderMaterial[]>; depth: Mesh<BufferGeometry, RawShaderMaterial> }
+/** A color of the settings', 0 to 1; one that can't be read is the theme's. */
+const rgb = (text: string, or: TokenName): readonly number[] => (readColor(text) ?? rgbOf(or)).map((v) => v / 255)
 
 /** The vehicles' models, in a picture of their own over the map's markers. */
 export class Vehicles {
@@ -40,7 +56,10 @@ export class Vehicles {
   readonly #pool: Mesh<BufferGeometry, RawShaderMaterial>[] = []
   /** the depth of each faded one, drawn first with no color: only its nearest surface is then faded, and not every face inside it */
   readonly #depths: Mesh<BufferGeometry, RawShaderMaterial>[] = []
-  readonly #geometries = new Map<string, BufferGeometry | 'loading'>()
+  /** the discs of those that have them, drawn after the rest */
+  readonly #discs: Mesh<BufferGeometry, RawShaderMaterial>[] = []
+  readonly #own: Own[] = []
+  readonly #geometries = new Map<string, Shapes | 'loading'>()
   #gone = false
 
   /** `over`: a canvas over the map and its markers, as large as the map */
@@ -52,10 +71,11 @@ export class Vehicles {
     this.#gone = true
     this.#above?.dispose()
     this.#above?.forceContextLoss()
-    for (const g of new Set(this.#geometries.values())) if (g !== 'loading') g.dispose()
-    for (const m of this.#pool) m.material.dispose()
+    for (const g of new Set(this.#geometries.values())) if (g !== 'loading') for (const x of [g.body, g.discs, ...(g.looks ?? []).map((l) => l.map)]) x?.dispose()
+    for (const m of [...this.#pool, ...this.#discs]) m.material.dispose()
+    for (const o of this.#own) for (const m of [...o.mesh.material, o.depth.material]) m.dispose()
   }
-  #geometry(name: ModelName, options: ModelOptions): BufferGeometry | undefined {
+  #geometry(name: ModelName, options: ModelOptions): Shapes | undefined {
     const { stlPath } = options
     const key = stlPath ? `file:${stlPath}` : name
     const have = this.#geometries.get(key)
@@ -63,11 +83,20 @@ export class Vehicles {
     this.#geometries.set(key, 'loading')
     sources ??= new MapSources()
     const from = sources
-    const load = stlPath ? desktop.call('file.read', { path: stlPath }).then(({ data }) => from.model({ data })) : from.model({ url: modelUrl(name) })
-    const keep = (g: BufferGeometry) => {
-      if (this.#gone) return g.dispose()
-      g.computeBoundingBox()
-      this.#geometries.set(key, g)
+    const load = stlPath ? desktop.call('file.read', { path: stlPath }).then(({ data }) => (hasOwnColors(stlPath) ? ownModel(data) : from.model({ data }))) : from.model({ url: modelUrl(name) })
+    const keep = ({ body, discs, looks }: ModelShapes) => {
+      if (this.#gone) {
+        for (const x of [body, discs, ...(looks ?? []).map((l) => l.map)]) x?.dispose()
+        return
+      }
+      // its size is that of all of it: a helicopter's is from the tip of one rotor to the other's
+      body.computeBoundingBox()
+      const box = body.boundingBox!.clone()
+      if (discs) {
+        discs.computeBoundingBox()
+        box.union(discs.boundingBox!)
+      }
+      this.#geometries.set(key, { body, discs, box, ...(looks && { looks }) })
       this.#map.triggerRepaint()
     }
     load.then(keep, (e: unknown) => {
@@ -94,33 +123,45 @@ export class Vehicles {
     }
     return m
   }
+  #disc(i: number): Mesh<BufferGeometry, RawShaderMaterial> {
+    // after the bodies, which they are seen through to
+    return (this.#discs[i] ??= Object.assign(new Mesh<BufferGeometry, RawShaderMaterial>(undefined, discMaterial()), { matrixAutoUpdate: false, frustumCulled: false, renderOrder: 1 }))
+  }
+  #owned(i: number, of: Shapes): Own {
+    const have = this.#own[i]
+    if (have?.of === of) return have
+    if (have) for (const m of [...have.mesh.material, have.depth.material]) m.dispose()
+    const at = ownPlace(), fixed = { matrixAutoUpdate: false, frustumCulled: false }
+    return (this.#own[i] = {
+      of, at, mesh: Object.assign(new Mesh(of.body, of.looks!.map((l) => ownMaterial(at, l))), fixed), depth: Object.assign(new Mesh(of.body, ownDepthMaterial(at)), fixed),
+    })
+  }
   /** The vehicles, the selected one last and so over the others, then the aircraft around. */
   #list(options: ModelOptions): Drawn[] {
     const poses = posesOf(this.#map)
     const { scale, selected, hide } = options
-    const color = (readColor(options.color) ?? [255, 0, 0]).map((v) => v / 255)
+    const colors = [rgb(options.colors.primary, 'map.vehicle.primary'), rgb(options.colors.secondary, 'map.vehicle.secondary')]
     const out: Drawn[] = []
     // TP's InactiveDisplayStyle: the others as the selected one, at half opacity, or not there
     const others = readSetting('GMapMarkerBase_InactiveStyle', 'Transparent')
     for (const p of poses.all().sort((a, b) => Number(a.key === selected) - Number(b.key === selected))) {
       const own = p.key === selected
       if (!own && others === 'Hidden') continue
-      const geometry = this.#geometry(p.name, options)
-      if (!geometry) continue
-      const box = geometry.boundingBox!
+      const shapes = this.#geometry(p.name, options)
+      if (!shapes) continue
+      const { box } = shapes
       const span = (Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z) * scale) / 1000
       poses.spans.set(p.key, span)
-      // The one that is looked from would be all around the eye: it goes as the camera comes to it, whole from three of its
-      // lengths away and gone within one, and comes back the same way. By the maintainer twice as far as it was: it was
-      // still there with the camera at its tail
+      // The one that is looked from would be all around the eye: it goes as the camera comes to it, whole from where Chase starts
+      // behind it (fly/map/chase.ts), nine tenths of its length away, and gone at its tail, and comes back the same way
       let seen = 1
       if (p.key === hide) {
         const eye = cameraEye(this.#map)
         const far = Math.hypot((p.lat - eye.lat) * 111_320, (p.lng - eye.lng) * 111_320 * Math.cos(p.lat * RAD), p.alt - eye.alt)
-        seen = Math.min(1, Math.max(0, (far - span) / (2 * span)))
+        seen = Math.min(1, Math.max(0, (far - 0.5 * span) / (0.4 * span)))
         if (seen <= 0) continue
       }
-      out.push({ lat: p.lat, lng: p.lng, alt: p.alt, turn: turned(p.model), geometry, color, opacity: (own || others === 'Normal' ? 1 : 0.5) * seen, k: scale / 1000, least: leastNow() })
+      out.push({ lat: p.lat, lng: p.lng, alt: p.alt, turn: turned(p.model), shapes, colors, opacity: (own || others === 'Normal' ? 1 : 0.5) * seen, k: scale / 1000, least: leastNow() })
     }
     return out
   }
@@ -137,7 +178,7 @@ export class Vehicles {
   }
   /** Each vehicle's model at its place in this frame of the map's, then their picture. `main`: the map's matrix; `width`, `height`: its picture's, in pixels. */
   draw(options: ModelOptions, main: Mat4, width: number, height: number, camera: Camera): void {
-    const vehicles: Mesh[] = [], depths: Mesh[] = []
+    const vehicles: Mesh[] = [], depths: Mesh[] = [], discs: Mesh[] = []
     for (const d of this.#list(options)) {
       const at = MercatorCoordinate.fromLngLat([d.lng, d.lat], d.alt)
       const meter = at.meterInMercatorCoordinateUnits()
@@ -145,24 +186,46 @@ export class Vehicles {
       const world = multiply(main, [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, at.x, at.y, at.z, 1])
       const each = pixels(world, 1, width, height) / window.devicePixelRatio
       if (!(each > 0)) continue
-      const box = d.geometry.boundingBox!, span = Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z)
+      const box = d.shapes.box, span = Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z)
       const k = Math.max(d.k, d.least / (each * span))
+      const at3 = multiply(world, multiply(d.turn, [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1])), t = d.turn
+      const turned3 = [t[0]!, t[4]!, t[8]!, t[1]!, t[5]!, t[9]!, t[2]!, t[6]!, t[10]!] as const
+      if (d.shapes.looks) {
+        const { at: to, mesh, depth } = this.#owned(vehicles.length, d.shapes)
+        to.place.value.fromArray(at3)
+        to.turn.value.set(...turned3)
+        to.seen.value = d.opacity
+        d.shapes.looks.forEach((l, i) => { mesh.material[i]!.transparent = l.clear || d.opacity < 1 })
+        if (d.opacity < 1) depths.push(depth)
+        vehicles.push(mesh)
+        continue
+      }
       const mesh = this.#mesh(vehicles.length)
-      const { place, turn, base } = mesh.material.uniforms as { place: { value: Matrix4 }; turn: { value: Matrix3 }; base: { value: Vector4 } }
-      place.value.fromArray(multiply(world, multiply(d.turn, [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1])))
-      turn.value.set(d.turn[0]!, d.turn[4]!, d.turn[8]!, d.turn[1]!, d.turn[5]!, d.turn[9]!, d.turn[2]!, d.turn[6]!, d.turn[10]!)
-      base.value.set(d.color[0]!, d.color[1]!, d.color[2]!, d.opacity)
+      const { place, turn, base, second } = mesh.material.uniforms as { place: { value: Matrix4 }; turn: { value: Matrix3 }; base: { value: Vector4 }; second: { value: Vector3 } }
+      const [one, two] = d.colors as [readonly number[], readonly number[]]
+      place.value.fromArray(at3)
+      turn.value.set(...turned3)
+      base.value.set(one[0]!, one[1]!, one[2]!, d.opacity)
+      second.value.set(two[0]!, two[1]!, two[2]!)
       mesh.material.transparent = d.opacity < 1
-      mesh.geometry = d.geometry
+      mesh.geometry = d.shapes.body
       if (d.opacity < 1) {
         const depth = this.#depth(vehicles.length, mesh)
-        depth.geometry = d.geometry
+        depth.geometry = d.shapes.body
         depths.push(depth)
+      }
+      if (d.shapes.discs) {
+        // as an aircraft's around are: its first color made lighter, a little of it seen
+        const disc = this.#disc(discs.length), u = disc.material.uniforms as { place: { value: Matrix4 }; base: { value: Vector4 } }
+        u.place.value.copy(place.value)
+        u.base.value.set(0.5 + one[0]! / 2, 0.5 + one[1]! / 2, 0.5 + one[2]! / 2, 0.3 * d.opacity)
+        disc.geometry = d.shapes.discs
+        discs.push(disc)
       }
       vehicles.push(mesh)
     }
-    // the depths are opaque, and so drawn before the faded colors
-    this.#drawOver([...depths, ...vehicles], width, height, camera)
+    // the depths are opaque, and so drawn before the faded colors; the discs are seen through to all of them
+    this.#drawOver([...depths, ...vehicles, ...discs], width, height, camera)
   }
 }
 /** The picture over the map's markers has no ground in it: nothing is in front of a vehicle but another. */

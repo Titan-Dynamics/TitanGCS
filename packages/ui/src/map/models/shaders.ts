@@ -1,18 +1,22 @@
 /** What the vehicles' models and the aircraft around are drawn with (ModelLayer.tsx): their shaders, and the materials made of them. */
-import { BackSide, DoubleSide, GLSL3, Matrix3, Matrix4, RawShaderMaterial, Vector2, Vector3, Vector4 } from 'three'
+import { BackSide, DoubleSide, GLSL3, Matrix3, Matrix4, RawShaderMaterial, Vector2, Vector3, Vector4, type IUniform } from 'three'
+import type { Look } from '../../map3d/sources.ts'
 
+// A vehicle's model: each corner's part (0 or 1) says which of its two colors it has, `base` the first with the opacity, `second` the other
 const vertex = `precision highp float;
 in vec3 position;
 in vec3 normal;
+in float part;
 uniform mat4 place;
 uniform mat3 turn;
 uniform vec4 base;
+uniform vec3 second;
 out vec4 vColor;
 // TP Rendering/Shaders.cs: lit in the world's directions, so that the shading stays put as it turns
 const vec3 light = vec3(0.39801, 0.597022, 0.696526);
 void main() {
   vec3 n = normalize(turn * normal);
-  vColor = vec4(base.rgb * min(1.0, 0.3 + 0.7 * max(dot(n, light), 0.0)), base.a);
+  vColor = vec4(mix(base.rgb, second, part) * min(1.0, 0.3 + 0.7 * max(dot(n, light), 0.0)), base.a);
   gl_Position = place * vec4(position, 1.0);
 }`
 const fragment = `precision highp float;
@@ -114,9 +118,60 @@ void main() {
   color = base;
 }`
 
-/** A vehicle's model, in its color. */
+// A person's own GLB file: each corner's place on the material's picture and its own color. Colors are light (linear) until they are written
+const ownVertex = `precision highp float;
+in vec3 position;
+in vec3 normal;
+in vec2 uv;
+in vec4 tint;
+uniform mat4 place;
+uniform mat3 turn;
+out vec2 vUv;
+out vec4 vTint;
+out float vLit;
+// as the app's own models are lit
+const vec3 light = vec3(0.39801, 0.597022, 0.696526);
+void main() {
+  vUv = uv;
+  vTint = tint;
+  vLit = min(1.0, 0.3 + 0.7 * max(dot(normalize(turn * normal), light), 0.0));
+  gl_Position = place * vec4(position, 1.0);
+}`
+const ownFragment = `precision highp float;
+in vec2 vUv;
+in vec4 vTint;
+in float vLit;
+uniform vec4 base;
+uniform sampler2D map;
+uniform bool mapped;
+uniform float cutoff;
+uniform bool clear;
+uniform float seen;
+out vec4 color;
+void main() {
+  vec4 c = base * vTint;
+  if (mapped) c *= texture(map, vUv);
+  if (c.a < cutoff) discard;
+  vec3 s = mix(c.rgb * 12.92, 1.055 * pow(max(c.rgb, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c.rgb));
+  color = vec4(clamp(s, 0.0, 1.0) * vLit, (clear ? c.a : 1.0) * seen);
+}`
+
+/** What all the materials of one vehicle's own GLB file share: where it is, how it is turned and how much of it is seen. */
+export interface OwnPlace { place: IUniform<Matrix4>; turn: IUniform<Matrix3>; seen: IUniform<number>; [name: string]: IUniform }
+export const ownPlace = (): OwnPlace => ({ place: { value: new Matrix4() }, turn: { value: new Matrix3() }, seen: { value: 1 } })
+/** A material of a person's own GLB file, as the file has it. */
+export const ownMaterial = (at: OwnPlace, look: Look): RawShaderMaterial =>
+  new RawShaderMaterial({
+    glslVersion: GLSL3, vertexShader: ownVertex, fragmentShader: ownFragment, side: DoubleSide, transparent: look.clear, depthWrite: !look.clear,
+    uniforms: { ...at, base: { value: new Vector4(...look.color, look.opacity) }, map: { value: look.map ?? null }, mapped: { value: look.map !== undefined }, cutoff: { value: look.cutoff }, clear: { value: look.clear } },
+  })
+/** Its depth alone, for a faded one: the same program, so the same depths, to the bit. */
+export const ownDepthMaterial = (at: OwnPlace): RawShaderMaterial =>
+  Object.assign(ownMaterial(at, { color: [1, 1, 1], opacity: 1, map: undefined, cutoff: 0, clear: false }), { colorWrite: false })
+
+/** A vehicle's model, in its two colors. */
 export const vehicleMaterial = (): RawShaderMaterial =>
-  new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: vertex, fragmentShader: fragment, side: DoubleSide, uniforms: { place: { value: new Matrix4() }, turn: { value: new Matrix3() }, base: { value: new Vector4() } } })
+  new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: vertex, fragmentShader: fragment, side: DoubleSide, uniforms: { place: { value: new Matrix4() }, turn: { value: new Matrix3() }, base: { value: new Vector4() }, second: { value: new Vector3() } } })
 /** the same program and uniforms as its color's: the same depths, to the bit */
 export const vehicleDepthMaterial = (of: RawShaderMaterial): RawShaderMaterial =>
   new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: vertex, fragmentShader: fragment, side: DoubleSide, colorWrite: false, uniforms: of.uniforms })

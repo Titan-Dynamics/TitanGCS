@@ -1,14 +1,14 @@
 import { TfrStatus } from '../../map/airspace/Airspace.tsx'
 import { ADSB_MOST, ADSB_MOST_DEFAULT } from '../../map/airspace/traffic.ts'
 import { showWindow } from '../../windows/WindowHost.tsx'
-import { Button, Checkbox, Dialog, NumberField, prompt, Select, showError } from '../../components/index.ts'
+import { Button, Checkbox, ColorField, Dialog, NumberField, prompt, Select, showError } from '../../components/index.ts'
 import { lineColors } from '../../map/index.ts'
 import { LENGTH, LINES } from '../../map/ModelLayer.tsx'
 import { ProviderPicker } from '../../map/ProviderPicker.tsx'
 import { desktop, readSetting, useSetting, useSettingsFrom, writeSetting } from '../../stores/index.ts'
 import { TRACKPAD } from '../../map/camera.ts'
 import { HAZE, HAZE_DEFAULT } from '../../map/sky.ts'
-import { COLOR, defaults as in3D, fromArgb, keys as keys3D, toArgb } from '../../map3d/settings.ts'
+import { COLOR, COLOR2, defaults as in3D, hasOwnColors, keys as keys3D, toArgb, useMap3D } from '../../map3d/settings.ts'
 import { COORD_SYSTEMS, coordSystem } from './coords.ts'
 import { css } from '../../theme/tokens.ts'
 
@@ -28,7 +28,7 @@ const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
   'Map2D_ShowWind', 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'mapCache',
   'showairports', 'ShowNoFly', 'showtfr', 'enableadsb',
-  keys3D.fov, keys3D.clouds, HAZE, keys3D.scale, keys3D.stlPath, keys3D.smooth, COLOR, TRACKPAD,
+  keys3D.fov, keys3D.clouds, HAZE, keys3D.scale, keys3D.stlPath, keys3D.smooth, COLOR, COLOR2, TRACKPAD,
 ]
 /**
  * TP Map3DSettingsDialog.cs: what the map takes of the 3D map's settings, under TP's keys. Not its Camera Dist and Camera
@@ -82,8 +82,8 @@ export function MapSettings({ onClose }: { onClose(): void }) {
           </Group>
           <Group title="3D">
             {amounts.map(([label, key, first, o]) => <Amount key={key} label={label} setting={key} first={first} {...o} />)}
-            <Line label="Model Color"><ModelColor /></Line>
-            <Line label="STL File"><ModelFile /></Line>
+            <ModelColors />
+            <Line label="Model File"><ModelFile /></Line>
             <Toggle label="Smooth movement" setting={keys3D.smooth} />
             <Toggle label="Trackpad controls" setting={TRACKPAD} />
           </Group>
@@ -148,16 +148,21 @@ function Amount({ label, setting, first, ...o }: { label: string; setting: strin
   const [value, set] = useSetting(setting, first)
   return <Line label={label}><NumberField value={value} onChange={set} {...o} width={110} steppers aria-label={label} /></Line>
 }
-/** .NET's Color.ToArgb, as TP keeps it */
-function ModelColor() {
-  const [argb, set] = useSetting(COLOR, toArgb(in3D.color))
-  return <input type="color" value={fromArgb(argb).toLowerCase()} aria-label="Model Color" onChange={(e) => set(toArgb(e.target.value.toUpperCase()))} />
+/**
+ * The vehicles' two colors, kept as .NET's Color.ToArgb writes them; the theme's until one is picked, and again when a theme is
+ * chosen. A person's own GLB file has its own.
+ */
+function ModelColors() {
+  const { primary, secondary, stlPath } = useMap3D(), off = hasOwnColors(stlPath)
+  return ([['Primary Color', primary, COLOR], ['Secondary Color', secondary, COLOR2]] as const).map(([label, value, key]) => (
+    <Line key={key} label={label}><ColorField aria-label={label} width={110} value={value} disabled={off} onChange={(c) => writeSetting(key, toArgb(c))} /></Line>
+  ))
 }
-/** TP: the person's own STL file in place of the model of the vehicle's type */
+/** The person's own file in place of the model of the vehicle's type: an STL in the primary color, a GLB in its own */
 function ModelFile() {
   const [path, set] = useSetting(keys3D.stlPath, '')
   const pick = async () => {
-    const chosen = await desktop.call('file.choosePath', { title: 'Select Plane STL File', filters: [{ name: 'STL Files', extensions: ['stl'] }], directory: false })
+    const chosen = await desktop.call('file.choosePath', { title: 'Select Model File', filters: [{ name: '3D Models', extensions: ['glb', 'stl'] }], directory: false })
     if (chosen) set(chosen)
   }
   return (

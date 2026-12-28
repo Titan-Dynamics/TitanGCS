@@ -1,7 +1,7 @@
 /**
  * The vehicles as models at their height, from whatever side the map is looked at, and the aircraft around in the views from
  * the side. TP Map3D.Vehicles.cs, VehicleOverlay.DrawModel and Overlays/AdsbOverlay.cs: a model for each type or the person's
- * own STL file, the selected vehicle in the chosen color, the others half transparent; an aircraft red near the vehicle,
+ * own file, the selected vehicle in the chosen two colors, the others half transparent; an aircraft red near the vehicle,
  * then yellow, then green, and gray on the ground. The aircraft are drawn by MapLibre in its own picture, so the ground hides
  * what is behind it. The vehicles are drawn with the same camera in a picture of their own over the map's markers, which
  * are over MapLibre's: a vehicle is never under a waypoint, nor behind a hill. From afar a model is as large as the 2D map's
@@ -10,7 +10,7 @@
 import { useEffect, useRef } from 'react'
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as GlMap } from 'maplibre-gl'
 import { Camera, Scene } from 'three'
-import { defaults, useMap3D } from '../map3d/settings.ts'
+import { defaults, modelColors, useMap3D, type ModelColors } from '../map3d/settings.ts'
 import { useSceneVehicles } from '../map3d/vehicles.ts'
 import { readSetting, useSelectedKey } from '../stores/index.ts'
 import { useTraffic } from './airspace/traffic.ts'
@@ -26,7 +26,7 @@ import { frameLoop, mapSight, repaint } from './sight.ts'
 export { LENGTH, LINES } from './models/lines.ts'
 export { LEAST, leastNow } from './models/vehicles.ts'
 
-export interface ModelOptions { scale: number; color: string; stlPath: string; selected: string | undefined; hide: string | undefined; /** the aircraft around are drawn */ traffic: boolean }
+export interface ModelOptions { scale: number; colors: ModelColors; stlPath: string; selected: string | undefined; hide: string | undefined; /** the aircraft around are drawn */ traffic: boolean }
 
 class Models implements CustomLayerInterface {
   readonly id = 'vehicle-models'
@@ -39,7 +39,7 @@ class Models implements CustomLayerInterface {
   readonly #vehicles: Vehicles
   /** the aircraft around, in the map's own (models/aircraft.ts) */
   readonly #aircraft: Aircraft
-  options: ModelOptions = { scale: defaults.scale, color: defaults.color, stlPath: '', selected: undefined, hide: undefined, traffic: true }
+  options: ModelOptions = { scale: defaults.scale, colors: modelColors(), stlPath: '', selected: undefined, hide: undefined, traffic: true }
 
   /** `over`: a canvas over the map and its markers, as large as the map */
   constructor(map: GlMap, over: HTMLCanvasElement) {
@@ -75,7 +75,7 @@ export function ModelLayer({ hide, traffic = true }: { hide?: string | undefined
   const map = useMap()
   const over = useRef<HTMLCanvasElement>(null)
   const scenes = useSceneVehicles()
-  const { scale, color, stlPath } = useMap3D()
+  const { scale, primary, secondary, stlPath } = useMap3D()
   const selected = useSelectedKey()
   const layer = useRef<Models>(undefined)
   useEffect(() => {
@@ -107,9 +107,9 @@ export function ModelLayer({ hide, traffic = true }: { hide?: string | undefined
     }
   }, [map, traffic])
   useEffect(() => {
-    if (layer.current) layer.current.options = { scale, color, stlPath, selected, hide, traffic }
+    if (layer.current) layer.current.options = { scale, colors: { primary, secondary }, stlPath, selected, hide, traffic }
     repaint(map)
-  }, [map, scale, color, stlPath, selected, hide, traffic])
+  }, [map, scale, primary, secondary, stlPath, selected, hide, traffic])
   // Their lines, with every frame as they move: the selected one's, and the others' where they are drawn as it is
   // (InactiveDisplayStyle Normal); not of the one looked from, whose view they would cross
   useEffect(() => {

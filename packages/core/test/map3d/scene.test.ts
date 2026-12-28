@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { between, expectedFrame, fromEuler, pitchedUp, SETTLE_MS, TailsitterFrame, toEuler, type Expect } from '../../src/map3d/attitude.ts'
 import { CLOUD_LAYERS, CLOUD_SEED, CLOUD_TEXTURE, cloudBase, cloudCover, cloudCoverages, cloudTexture, DEFAULT_DENSITY, MAX_DENSITY } from '../../src/map3d/clouds.ts'
 import { WorldFrame } from '../../src/map3d/frame.ts'
-import { flatNormals, modelFor, packModel, parseStl, unpackModel } from '../../src/map3d/model.ts'
+import { flatNormals, glbModel, MODEL_NAMES, modelFor, parseStl, PRIMARY, SECONDARY, stlModel } from '../../src/map3d/model.ts'
 import { FRESH_MS, HIGH_LATENCY_FRESH_MS, positionKnown } from '../../src/map3d/place.ts'
 import { VehicleTracker, type Fix } from '../../src/map3d/tracker.ts'
 import { pure, trafficColor } from '../../src/map3d/traffic.ts'
@@ -262,12 +262,37 @@ describe('aircraft', () => {
 
 describe('models', () => {
   const text = 'solid a\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 10 0 0\nvertex 0 10 0\nendloop\nendfacet\nendsolid'
-  it('each type has its own, a quadplane by Q_ENABLE too', () => {
-    expect([MAV_TYPE.FIXED_WING, MAV_TYPE.HEXAROTOR, MAV_TYPE.VTOL_TILTROTOR, MAV_TYPE.HELICOPTER, MAV_TYPE.GROUND_ROVER, MAV_TYPE.SURFACE_BOAT, MAV_TYPE.SUBMARINE, MAV_TYPE.AIRSHIP].map((t) => modelFor(t, false)))
-      .toEqual(['plane', 'copter', 'quadplane', 'helicopter', 'rover', 'boat', 'sub', 'plane'])
-    expect(modelFor(MAV_TYPE.FIXED_WING, true)).toBe('quadplane')
+  it('each type has its own, each multirotor too, a quadplane by Q_ENABLE too', () => {
+    const T = MAV_TYPE
+    const of = (types: readonly number[]) => types.map((t) => modelFor(t, false))
+    expect(of([T.FIXED_WING, T.VTOL_TILTROTOR, T.VTOL_TAILSITTER_QUADROTOR, T.HELICOPTER, T.GROUND_ROVER, T.SURFACE_BOAT, T.SUBMARINE, T.AIRSHIP, T.GENERIC]))
+      .toEqual(['plane', 'quadplane', 'quadplane', 'helicopter', 'rover', 'boat', 'sub', 'plane', 'plane'])
+    expect(of([T.QUADROTOR, T.HEXAROTOR, T.OCTOROTOR, T.TRICOPTER, T.COAXIAL, T.DODECAROTOR])).toEqual(['quadrotor', 'hexarotor', 'octorotor', 'tricopter', 'coaxial', 'dodecarotor'])
+    // the multirotors there is no model of
+    expect(of([T.DECAROTOR, T.GENERIC_MULTIROTOR])).toEqual(['copter', 'copter'])
+    expect(modelFor(T.FIXED_WING, true)).toBe('quadplane')
+    expect(modelFor(T.QUADROTOR, true)).toBe('quadrotor')
+    // every one there is, is had by a type
+    expect(new Set(Object.values(T).map((t) => modelFor(t, false)))).toEqual(new Set(MODEL_NAMES))
   })
-  it('reads text and binary STL alike, turned as TP does, and packs it', () => {
+  it('a GLB model in the map\'s axes, in millimeters: the nose along +y, right +x, up +z; its parts by their material', () => {
+    // a triangle in each: glTF has the nose to +z, x to the left and +y up, in meters
+    const mesh = (material: string, position: number[]) => ({ material, position: Float32Array.from(position), index: Uint32Array.from([0, 1, 2]) })
+    const m = glbModel([
+      mesh('primary', [0, 0, 1, -0.5, 0, 0, 0, 0.25, 0]),
+      mesh('secondary', [0.5, 0, 0, 0, 0, -1, 0, 0.1, 0]),
+      mesh('disc', [0, 0.3, 0, 1, 0.3, 0, 0, 0.3, 1]),
+    ])
+    expect([...m.points].map((v) => v + 0)).toEqual([0, 1000, 0, 500, 0, 0, 0, 0, 250, -500, 0, 0, 0, -1000, 0, 0, 0, 100])
+    expect([...m.parts]).toEqual([PRIMARY, PRIMARY, PRIMARY, SECONDARY, SECONDARY, SECONDARY])
+    expect([...m.discs].map((v) => v + 0)).toEqual([0, 0, 300, -1000, 0, 300, 0, 1000, 300])
+    // turned, not mirrored: a face that was seen from outside still is
+    const up = glbModel([mesh('primary', [0, 0, 0, -1, 0, 0, 0, 0, 1])])
+    expect([...flatNormals(up.points).subarray(0, 3)].map((v) => v + 0)).toEqual([0, 0, 1])
+    // a corner that is not there
+    expect(() => glbModel([{ material: 'primary', position: new Float32Array(9), index: Uint32Array.from([0, 1, 5]) }])).toThrow('not there')
+  })
+  it('reads text and binary STL alike, turned by -90° about the vertical, all of it in the first color', () => {
     const t = parseStl(new TextEncoder().encode(text))
     expect([...t].map((v) => v + 0)).toEqual([0, 0, 0, 0, -10, 0, 10, 0, 0])
     const b = new DataView(new ArrayBuffer(134))
@@ -275,8 +300,8 @@ describe('models', () => {
     ;[0, 0, 1, 0, 0, 0, 10, 0, 0, 0, 10, 0].forEach((v, i) => b.setFloat32(84 + i * 4, v, true))
     expect(parseStl(new Uint8Array(b.buffer))).toEqual(t)
     expect([...flatNormals(t).subarray(0, 3)].map((v) => v + 0)).toEqual([0, 0, 1])
-    const back = unpackModel(packModel(t).buffer as ArrayBuffer)
-    back.forEach((v, i) => expect(v).toBeCloseTo(t[i]!, 3))
+    const own = stlModel(new TextEncoder().encode(text))
+    expect([[...own.parts], own.discs.length]).toEqual([[PRIMARY, PRIMARY, PRIMARY], 0])
   })
   it('says what is wrong with another file', () => {
     expect(() => parseStl(new TextEncoder().encode('hello'))).toThrow('This is not an STL file')

@@ -61,6 +61,8 @@
       "guided": "{palette.gold}",
       "compass": "{palette.rouge}",
       "vehicle": {
+        "primary": "#FF0000",
+        "secondary": "#780000",
         "numberActive": "{palette.rouge}"
       },
       "route": {

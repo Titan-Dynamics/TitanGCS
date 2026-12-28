@@ -1,10 +1,27 @@
-/** Where the vehicles' models come from: TP's for each type, or the person's own STL file, read in workers. */
-import { BufferAttribute, BufferGeometry } from 'three'
+/** Where the vehicles' models come from: the one for each type (core/data/models), or the person's own STL file, read in workers. */
+import { BufferAttribute, BufferGeometry, type Texture } from 'three'
 import type { ModelName } from '@tgcs/core/map3d/model.ts'
 import type { Answer, Job, Model } from './model.worker.ts'
 
-const files = import.meta.glob<string>('./assets/*.bin', { eager: true, query: '?url', import: 'default' })
-export const modelUrl = (name: ModelName): string => files[`./assets/${name}.bin`]!
+const files = import.meta.glob<string>('../../../core/data/models/*.glb', { eager: true, query: '?url', import: 'default' })
+export const modelUrl = (name: ModelName): string => files[`../../../core/data/models/${name}.glb`]!
+
+/** How a material of a person's own GLB file looks: its color as light (linear, 0 to 1), and its picture. */
+export interface Look {
+  color: readonly [number, number, number]
+  opacity: number
+  map: Texture | undefined
+  /** where less of it than this is seen, there is none */
+  cutoff: number
+  /** it is seen through */
+  clear: boolean
+}
+/**
+ * A model to draw: its body, lit by its faces, with the part of each corner (`part`, 0 for the first color and 1 for the
+ * second), and the see-through discs where its rotors turn, where it has them. A person's own GLB file has `looks` instead of
+ * parts: one for each of its body's groups (own-model.ts).
+ */
+export interface ModelShapes { body: BufferGeometry; discs: BufferGeometry | undefined; looks?: readonly Look[] }
 
 export class MapSources {
   /** made when the first model is asked for: an STL file can be large, and is read away from the interface. Up to four, taken in turn, so that one large file doesn't hold up the others' models. */
@@ -29,13 +46,14 @@ export class MapSources {
     }
     return w
   }
-  async model(from: { url: string } | { data: Uint8Array }): Promise<BufferGeometry> {
+  async model(from: { url: string } | { data: Uint8Array }): Promise<ModelShapes> {
     const job: Job = 'url' in from ? { kind: 'model', url: new URL(from.url, location.href).href } : { kind: 'stl', data: from.data }
     const workers = (this.#workers ??= this.#start()), id = this.#next++, worker = workers[id % workers.length]!
-    const { points, normals } = await new Promise<Model>((done, fail) => {
+    const { points, normals, parts, discs } = await new Promise<Model>((done, fail) => {
       this.#waiting.set(id, { done, fail })
       worker.postMessage({ ...job, id })
     })
-    return new BufferGeometry().setAttribute('position', new BufferAttribute(points, 3)).setAttribute('normal', new BufferAttribute(normals, 3))
+    const body = new BufferGeometry().setAttribute('position', new BufferAttribute(points, 3)).setAttribute('normal', new BufferAttribute(normals, 3)).setAttribute('part', new BufferAttribute(parts, 1))
+    return { body, discs: discs.length ? new BufferGeometry().setAttribute('position', new BufferAttribute(discs, 3)) : undefined }
   }
 }

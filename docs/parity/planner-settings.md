@@ -59,7 +59,7 @@ Version, Copy the Details, updates (a slot: version, channel, releases), guides,
 |---|---|---|
 | Theme editor, TP's themes by name | no row asks for it | Dark, Light, the system's; HUD colors in the HUD's menu |
 | Layouts Basic, Advanced and Custom, a `custom.displayview` beside the app (`DisplayView.cs`) | the maintainer's choice, 2026-12-27 | Every page and tab is there, as TP's Advanced has them; SITL and the Scripts tab not in a browser. What only a layout of one's own could show is gone with it: the Commit Params button (Ctrl+Y stays), the tick for saving after a write, and the lock on the dashboard |
-| Aircraft icon: a picture of one's own for the vehicles (`custom_aircraft_icon`) | the maintainer's choice, 2026-12-27 | A vehicle is a model in the map, of the STL file that Map Settings names where there is one |
+| Aircraft icon: a picture of one's own for the vehicles (`custom_aircraft_icon`) | the maintainer's choice, 2026-12-27 | A vehicle is a model in the map, or the STL or GLB file that Map Settings names where there is one |
 | `SlowMachine` | it only stops the parameter table from filling by itself on a slow computer | the table draws only what is in sight |
 | `CHK_GDIPlus`, `autoHideMenuForce` | WinForms drawing, and a menu that hides | none needed |
 | crash reports | none are sent; `analyticsoptout` is there, for the statistics (0019) | none needed |

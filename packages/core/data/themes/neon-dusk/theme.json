@@ -86,6 +86,8 @@
       "guided": "{palette.pink}",
       "compass": "{palette.cyan}",
       "vehicle": {
+        "primary": "{palette.pink}",
+        "secondary": "{palette.cyan}",
         "heading": "{palette.pink}",
         "bearing": "{palette.mint}",
         "course": "#FFFFFF",
