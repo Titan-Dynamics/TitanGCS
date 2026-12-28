@@ -3,13 +3,16 @@
  * which MapLibre drapes everything it draws over. The same heights as the profile's and the old 3D map's.
  */
 import { addProtocol, type Map as GlMap, type RasterDEMSourceSpecification, type RasterDEMTileSource } from 'maplibre-gl'
+import type { ElevationSource } from '@tgcs/core/api/services.ts'
+import { ELEVATION_SOURCE, elevationSource } from '@tgcs/core/api/services-config.ts'
 import { tileBounds } from '@tgcs/core/util/mercator.ts'
 import { sleep, within } from '@tgcs/core/util/time.ts'
-import { services } from '../stores/index.ts'
+import { readSetting, services } from '../stores/index.ts'
 
 export const DEM = 'dem'
-/** a tile's side in heights: a tile of zoom 13 has one every 38 m at the equator, as fine as SRTM's */
+/** a tile's side in heights: a tile of zoom 13 has one every 38 m at the equator, as fine as SRTM's, and one of zoom 15 every 10 m, as Mapzen's are read (elevation/mapzen.ts) */
 const SIDE = 128
+const FINEST: Record<ElevationSource, number> = { SRTM: 13, Mapzen: 15 }
 /** cells that were on their way are asked for again after this long */
 const AGAIN_MS = 4000
 /** a finer tile comes this long after the coarsest one of its ground, and no longer waits for one than the second number */
@@ -27,7 +30,8 @@ let version = 0, again: ReturnType<typeof setTimeout> | undefined
  */
 export const LOWEST = 9
 const tiles = (): string[] => [`dem://${version}/{z}/{x}/{y}`]
-export const demSource = (): RasterDEMSourceSpecification => ({ type: 'raster-dem', tiles: tiles(), tileSize: 256, encoding: 'terrarium', minzoom: LOWEST, maxzoom: 13 })
+export const demSource = (from = elevationSource(readSetting(ELEVATION_SOURCE, ''))): RasterDEMSourceSpecification =>
+  ({ type: 'raster-dem', tiles: tiles(), tileSize: 256, encoding: 'terrarium', minzoom: LOWEST, maxzoom: FINEST[from] })
 
 /** Heights as Terrarium has them: red and green the whole meters above -32768, blue the 256ths. Sea and what isn't known are 0 m. */
 export function terrarium(heights: Float32Array): Uint8ClampedArray<ArrayBuffer> {
@@ -107,12 +111,28 @@ async function heights(z: number, x: number, y: number): Promise<ImageBitmap | n
   return createImageBitmap(new ImageData(bytes, SIDE, SIDE))
 }
 
+/** The heights come from another source: the ground of every map is made anew, as fine as that one has it. */
+function changed(from: ElevationSource): void {
+  whole.clear()
+  coming.clear()
+  version++
+  for (const m of maps) {
+    try {
+      m.setTerrain(null)
+      m.removeSource(DEM)
+      m.addSource(DEM, demSource(from))
+      m.setTerrain({ source: DEM, exaggeration: 1 })
+    } catch { /* gone */ }
+  }
+}
+
 /** MapLibre's answer for a tile that has nothing: it draws the ground there with the coarser tile's heights (RasterDEMTileSource.loadTile) */
 const NONE = new ArrayBuffer(0)
 let registered = false
 function register(): void {
   if (registered) return
   registered = true
+  services.on('elevation', changed)
   addProtocol(DEM, async ({ url }) => {
     const [z, x, y] = url.split('/').slice(-3).map(Number) as [number, number, number]
     if (z <= LOWEST) {

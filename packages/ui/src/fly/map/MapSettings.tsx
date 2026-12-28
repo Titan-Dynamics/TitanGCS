@@ -1,3 +1,5 @@
+import { ELEVATION_SOURCES } from '@tgcs/core/api/services.ts'
+import { ELEVATION_SOURCE, elevationSource } from '@tgcs/core/api/services-config.ts'
 import { TfrStatus } from '../../map/airspace/Airspace.tsx'
 import { ADSB_MOST, ADSB_MOST_DEFAULT, ADSB_MODELS } from '../../map/airspace/traffic.ts'
 import { showWindow } from '../../windows/WindowHost.tsx'
@@ -30,7 +32,7 @@ const lines = [
 const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{satcount} HDOP:{gpshdop} Volts:{battery_voltage}'
 const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
-  'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'mapCache',
+  'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', ELEVATION_SOURCE, 'mapCache',
   'Weather_Wind', WIND_HEIGHT, 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', 'showtfr', 'enableadsb', ADSB_MODELS,
   keys3D.fov, keys3D.clouds, HAZE, keys3D.scale, keys3D.stlPath, keys3D.smooth, COLOR, COLOR2, TRACKPAD,
 ]
@@ -54,6 +56,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   const [tip, setTip] = useSetting('mapicondesc', '')
   const [system, setSystem] = useSetting('Map2D_CoordinateSystem', 'GEO')
   const [track, setTrack] = useSetting('NUM_tracklength', 200)
+  const [elevation, setElevation] = useSetting(ELEVATION_SOURCE, 'SRTM')
   const [access, setAccess] = useSetting('mapCache', 'ServerAndCache')
   const [wind] = useSetting('Weather_Wind', false), [windHeight, setWindHeight] = useSetting(WIND_HEIGHT, 'Auto')
   const [traffic, setTraffic] = useSetting('enableadsb', false)
@@ -95,6 +98,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
         <div className="col g16">
           <Group title="Map">
             <Line label="Type"><ProviderPicker /></Line>
+            <Line label="Elevation" info="For the map and PLAN, not the terrain sent to vehicles."><Select label="Elevation" value={elevationSource(elevation)} onChange={setElevation} width={150} options={ELEVATION_SOURCES.map((v) => ({ value: v, label: v }))} /></Line>
             <Line label="Track Length"><NumberField value={track} onChange={setTrack} min={100} max={200000} step={100} width={110} aria-label="Track Length" /></Line>
             <Line label="Map Access"><Select label="Map Access" value={access} onChange={setAccess} width={150} options={['ServerAndCache', 'ServerOnly', 'CacheOnly'].map((v) => ({ value: v, label: v }))} /></Line>
             <div className="fx g8">
@@ -189,7 +193,9 @@ function Toggle({ label, setting, off = false }: { label: string; setting: strin
   return <Checkbox checked={on} onChange={set}>{label}</Checkbox>
 }
 const Group = ({ title, info, children }: { title: string; info?: string; children: React.ReactNode }) => <section className="col g8"><div className="fx g6"><h3 className="h3">{title}</h3>{info && <Info text={info} />}</div>{children}</section>
-const Line = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="fx g10"><span className="grow">{label}</span>{children}</div>
+const Line = ({ label, info, children }: { label: string; info?: string; children: React.ReactNode }) => (
+  <div className="fx g10"><span className="grow fx g6">{label}{info && <Info text={info} />}</span>{children}</div>
+)
 /** What belongs to the checkbox above it, with a line down from that one's middle that bends to it, as round as the theme's corners. */
 const Under = ({ children }: { children: React.ReactNode }) => (
   <div className="fx g8" style={{ position: 'relative', paddingLeft: 24 }}>

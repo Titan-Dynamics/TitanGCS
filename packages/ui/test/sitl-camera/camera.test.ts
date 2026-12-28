@@ -87,11 +87,11 @@ describe('the map', () => {
   it('reads heights and colors as they are written', () => {
     const rgba = new Uint8ClampedArray(TILE * TILE * 4)
     for (let i = 0; i < TILE * TILE; i++) rgba.set([128, i % TILE, 128, 255], i * 4) // 0.5 m, and one more to the east with each
-    const h = toHeights(rgba)
+    const h = toHeights(rgba, 14)
     expect([h[0], h[10]]).toEqual([0.5, 10.5])
     expect(tileHeight(h, 0.5, 0.5)).toBeCloseTo(128, 5)
     // the sea is level
-    expect(toHeights(new Uint8ClampedArray(TILE * TILE * 4))[0]).toBe(0)
+    expect(toHeights(new Uint8ClampedArray(TILE * TILE * 4), 14)[0]).toBe(0)
     const { luma, chroma } = toYcc(new Uint8ClampedArray(TILE * TILE * 4).map((_, i) => [255, 0, 0, 255][i % 4]!))
     expect([luma[7], chroma[0], chroma[1]]).toEqual([76, 85, 255])
   })

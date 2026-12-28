@@ -39,6 +39,9 @@ export interface MapProvider {
   /** the zooms an area is downloaded at, when the service's tiles are cut on a grid of its own and those are not the map's */
   downloadZooms?: { minZoom: number; maxZoom: number }
 }
+/** Where the ground's heights come from that no file of the person's own has. The vehicles are sent SRTM's whichever it is. */
+export const ELEVATION_SOURCES = ['SRTM', 'Mapzen'] as const
+export type ElevationSource = (typeof ELEVATION_SOURCES)[number]
 export interface MapArea { west: number; south: number; east: number; north: number }
 /** A GeoTIFF file in use: heights, or imagery for the GDAL Custom map. */
 export interface ElevationModel {
@@ -167,6 +170,7 @@ export const servicesMethods = {
     imageryFolder: z.string().optional(), imageryOpacity: z.number().min(0).max(1).optional(),
     /** more folders to look for DTED and GeoTIFF files in */
     elevationFolders: z.array(z.string()).optional(),
+    elevation: z.enum(ELEVATION_SOURCES).optional(),
     /** a SITL program, a folder of them, or an ArduPilot source tree that has been built; before any download */
     sitlDir: z.string().optional(),
   })).returns<void>(),
@@ -222,4 +226,6 @@ export interface ServicesEvents extends VideoServicesEvents, ParamsServicesEvent
   sitl: SitlStatus
   /** the list of offline areas changed */
   offlineAreas: OfflineArea[]
+  /** the ground's heights come from another source from here on */
+  elevation: ElevationSource
 }

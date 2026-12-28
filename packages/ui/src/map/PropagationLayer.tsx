@@ -81,9 +81,11 @@ function TerrainColors({ mode }: { mode: 'clearance' | 'height' }) {
     load()
     map.on('moveend', soon)
     map.on('resize', soon)
+    const off = services.on('elevation', soon)
     return () => {
       map.off('moveend', soon)
       map.off('resize', soon)
+      off()
       clearTimeout(timer)
       abort?.abort()
     }

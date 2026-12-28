@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { encode } from 'fast-png'
 import { describe, expect, it } from 'vitest'
 import { Elevation } from '../src/elevation/elevation.ts'
 import { sight, terrainGrid } from '../src/elevation/grid.ts'
@@ -221,5 +222,84 @@ describe('propagation', () => {
     expect(r.outline).toHaveLength(361)
     expect(r.missing).toBe(false)
     expect(performance.now() - start).toBeLessThan(5000)
+  })
+})
+
+describe('Mapzen’s tiles', () => {
+  /** a tile as they are, `height(column, row)` in meters */
+  const tile = (height: (x: number, y: number) => number): Uint8Array => {
+    const data = new Uint8Array(256 * 256 * 3)
+    for (let i = 0; i < 256 * 256; i++) {
+      const v = height(i % 256, Math.floor(i / 256)) + 32_768
+      data.set([Math.floor(v / 256), Math.floor(v) % 256, Math.floor((v % 1) * 256)], i * 3)
+    }
+    return encode({ width: 256, height: 256, data, channels: 3, depth: 8 })
+  }
+  const mapzen = (dir: string, get: (z: number, x: number, y: number) => Uint8Array | null) => {
+    const asked: string[] = []
+    const e = service(dir, noFetch, { tile: (z: number, x: number, y: number) => {
+      asked.push(`${z}/${x}/${y}`)
+      return Promise.resolve().then(() => get(z, x, y))
+    } })
+    e.source = 'Mapzen'
+    return { e, asked }
+  }
+  it('are read where a place is in them, between the nearest four', async () => {
+    const { e, asked } = mapzen(tempDir(), () => tile((x, y) => 100 + x * 2 + y / 4))
+    // the middle of the tile north-west of 0, 0: 128 pixels from its edges, so between the 128th and the 129th
+    const side = 360 / 2 ** 14
+    expect((await e.at([{ lat: side / 2, lng: -side / 2 }]))[0]).toBeCloseTo(100 + 127.5 * 2 + 127.5 / 4, 1)
+    expect(asked).toEqual(['14/8191/8191'])
+  })
+  it('come after the person’s own files, and not at all where SRTM is asked for', async () => {
+    const dir = tempDir(), { e, asked } = mapzen(dir, () => tile(() => 500))
+    put(join(dir, 'N10E020.hgt'), hgt(() => 50))
+    const at = [{ lat: 10.5, lng: 20.5 }]
+    expect(await e.at(at)).toEqual([500])
+    asked.length = 0
+    expect(await e.at(at, 'SRTM')).toEqual([50])
+    e.source = 'SRTM'
+    expect(await e.at(at)).toEqual([50])
+    expect(asked).toEqual([])
+  })
+  it('have the sea where SRTM has no land that lies lower, whatever heights it has there, and SRTM stands in for a tile that can’t be had', async () => {
+    const dir = tempDir()
+    // land that lies low, where the tiles might as well have the sea's floor
+    put(join(dir, 'N10E020.hgt'), hgt(() => -80))
+    expect(await mapzen(dir, () => tile(() => -83)).e.at([{ lat: 10.5, lng: 20.5 }])).toEqual([-80])
+    // false peaks by the shore
+    put(join(dir, 'N11E020.hgt'), hgt(() => 60))
+    expect(await mapzen(dir, () => tile(() => -3)).e.at([{ lat: 11.5, lng: 20.5 }])).toEqual([0])
+    expect(await mapzen(dir, () => null).e.at([{ lat: 10.5, lng: 20.5 }])).toEqual([-80])
+    expect(await mapzen(dir, () => { throw new Error('no network') }).e.at([{ lat: 10.5, lng: 20.5 }])).toEqual([-80])
+  })
+  it('are as fine as a grid is, there at once, and asked for again where one failed', async () => {
+    const dir = tempDir(), area = { west: 0, east: 360 / 2 ** 12, south: 0, north: 0.0878 }, stop = new AbortController().signal
+    put(join(dir, 'N00E000.hgt'), hgt(() => 7))
+    const good = mapzen(dir, () => tile((x) => x))
+    const g = await terrainGrid(good.e, area, 128, 128, stop)
+    expect(good.asked).toEqual(['11/1024/1023'])
+    expect(g.loading).toBe(false)
+    // a map's tile has a height for each pixel of a quarter of one of these
+    expect([...g.heights.slice(0, 3)].map(Math.round)).toEqual([0, 1, 2])
+    const down = await terrainGrid(mapzen(dir, () => { throw new Error('no network') }).e, area, 128, 128, stop)
+    expect(down.loading).toBe(true)
+    expect(down.heights[0]).toBe(7)
+  })
+  it('are fewer and coarser for places far apart', async () => {
+    const { e, asked } = mapzen(tempDir(), () => tile(() => 1))
+    expect(new Set(await e.at(Array.from({ length: 2000 }, (_, i) => ({ lat: 10 + i / 100, lng: 20 + i / 100 }))))).toEqual(new Set([1]))
+    expect(asked.length).toBeGreaterThan(10)
+    expect(asked.length).toBeLessThanOrEqual(64)
+  })
+  it('are chosen by the settings, and every window hears of it', async () => {
+    const dir = tempDir(), { client } = hostWith(fakeFetch((url) => new Response(url.includes('/terrarium/') ? new Uint8Array(tile(() => 321)) : '')).fetch, dir)
+    const heard: string[] = []
+    client.on('elevation', (from) => heard.push(from))
+    await client.call('services.configure', { elevation: 'SRTM' })
+    await client.call('services.configure', { elevation: 'Mapzen' })
+    await client.call('services.configure', { elevation: 'Mapzen' })
+    expect(await client.call('elevation.at', { points: [{ lat: 10.5, lng: 20.5 }] })).toEqual([321])
+    expect(heard).toEqual(['Mapzen'])
   })
 })

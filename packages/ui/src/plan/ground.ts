@@ -37,6 +37,12 @@ export function groundCache(lookup: Lookup, wait = 2000) {
     }
     return points.map(known)
   }
+  /** Nothing is known any more: the heights come from another source. */
+  const clear = () => {
+    heights.clear()
+    tries.clear()
+    changed()
+  }
   const run = async () => {
     timer = undefined
     const batch = [...due]
@@ -71,6 +77,7 @@ export function groundCache(lookup: Lookup, wait = 2000) {
     },
     /** The same, asking for nothing */
     known,
+    clear,
     /** Whether some of it is still on its way */
     get waiting() { return due.size > 0 || asking.size > 0 || timer !== undefined },
     fetch,
@@ -99,8 +106,17 @@ export function groundFollower(cache: Pick<ReturnType<typeof groundCache>, 'at' 
     return near && cache.known(near.p)
   }
 }
-export const ground = groundCache((points) => services.call('elevation.at', { points }))
+let listening = false
+const ask: Lookup = (points) => {
+  if (!listening) services.on('elevation', () => {
+    ground.clear()
+    pointerGround.clear()
+  })
+  listening = true
+  return services.call('elevation.at', { points })
+}
+export const ground = groundCache(ask)
 /** The pointer's own: it asks all the time, and the plan's columns and profile are not worked out again for that. */
-export const pointerGround = groundCache((points) => services.call('elevation.at', { points }))
+export const pointerGround = groundCache(ask)
 /** Renders again as more of the ground is known; the number is another each time. */
 export const useGround = (of = ground): number => useSyncExternalStore(of.subscribe, of.version)

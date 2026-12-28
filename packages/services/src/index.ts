@@ -50,7 +50,9 @@ export class ServicesHost {
     const { dataDir, logDir, resourcesDir } = platform
     const tiles = (this.#tiles = new TileService(join(dataDir, 'tiles'), fetch, this.#stopping.signal))
     const offline = new OfflineMaps(tiles.cache, join(dataDir, 'offlinemaps.json'), (areas) => this.#emit('offlineAreas', areas))
-    const elevation = new Elevation(join(dataDir, 'srtm'), fetch, this.#stopping.signal, { ...(platform.gridMemory && { memory: platform.gridMemory }) })
+    const elevation = new Elevation(join(dataDir, 'srtm'), fetch, this.#stopping.signal, {
+      tile: async (z, x, y) => (await tiles.tile('Terrarium', z, x, y))?.data ?? null, ...(platform.gridMemory && { memory: platform.gridMemory }),
+    })
     tiles.imagery = async () => (await elevation.geotiffs()).files
     const extra = { folders: [] as string[], imagery: '' }
     const sitl = (this.#sitl = new Sitl(join(dataDir, 'sitl'), fetch, (lat, lng) => homeAltitude(elevation, lat, lng), (s) => this.#emit('sitl', s),
@@ -78,6 +80,10 @@ export class ServicesHost {
         if (s.imageryOpacity !== undefined) tiles.settings.imageryOpacity = s.imageryOpacity
         // TP's CacheOnly stops SRTM downloads too
         elevation.cacheOnly = tiles.cacheOnly
+        if (s.elevation && s.elevation !== elevation.source) {
+          elevation.source = s.elevation
+          this.#emit('elevation', s.elevation)
+        }
         if (s.elevationFolders || s.imageryFolder !== undefined) {
           if (s.elevationFolders) extra.folders = s.elevationFolders
           if (s.imageryFolder !== undefined) extra.imagery = s.imageryFolder
@@ -129,7 +135,7 @@ export class ServicesHost {
       'paramDocs.get': (p) => paramFiles.get(p.firmware, p.version),
       'paramDocs.refresh': (_p, ctx) => paramFiles.refresh(ctx.signal, ctx.progress),
       'elevation.at': (p) => elevation.at(p.points),
-      'terrain.makeDat': (p, ctx) => writeDat(join(dataDir, 'TerrainData'), p.lat, p.lon, p.spacing, (points) => elevation.at(points), ctx.signal, ctx.progress),
+      'terrain.makeDat': (p, ctx) => writeDat(join(dataDir, 'TerrainData'), p.lat, p.lon, p.spacing, (points) => elevation.at(points, 'SRTM'), ctx.signal, ctx.progress),
       'geocode.search': (p, ctx) => {
         if (tiles.settings.offline) throw new Error('The app is set to work offline')
         return geocode(fetch, p.query, ctx.signal)

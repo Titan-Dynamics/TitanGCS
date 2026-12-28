@@ -10,7 +10,8 @@ import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { sleep } from '@tgcs/core/util/time.ts'
 import { IconButton, Pill } from '../components/index.ts'
 import { tileUrl } from '../stores/browser.ts'
-import { readSetting, services, useUnits, useVehicles, writeSetting } from '../stores/index.ts'
+import { ELEVATION_SOURCE } from '@tgcs/core/api/services-config.ts'
+import { readSetting, services, useSetting, useUnits, useVehicles, writeSetting } from '../stores/index.ts'
 import { useShown } from '../shell/shortcuts.ts'
 import { useSight } from '../shell/shown.ts'
 import { cameraEye } from './eye.ts'
@@ -162,6 +163,7 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, clo
   const box = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<GlMap>()
   const [blocked, setBlocked] = useState(false)
+  const [heights] = useSetting(ELEVATION_SOURCE, 'SRTM')
   // WebGL, which the map is drawn with, refused: the screen around it goes on without it
   const [failed, setFailed] = useState(false)
   const calls = useRef({ onClick, onDoubleClick, onPointer })
@@ -305,7 +307,7 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, clo
       {map && <Context value={map}>{tilt && shown && <Weather cloudless={cloudless} />}{children}{tilt && <PointerMark />}</Context>}
       {blocked && <span className="pill ghost s12 blocked" role="status">{chosen?.name} blocks this app. Choose another map in Map Type.</span>}
       {failed && <span className="pill ghost s12 blocked" role="status">No map: WebGL could not be started on this computer.</span>}
-      <span className="credit">{chosen?.attribution}</span>
+      <span className="credit">{[chosen?.attribution, tilt && heights === 'Mapzen' && heights].filter(Boolean).join(', ')}</span>
     </div>
   )
 }

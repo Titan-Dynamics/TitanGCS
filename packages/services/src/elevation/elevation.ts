@@ -1,12 +1,14 @@
-/** Ground height at a point: GeoTIFF, DTED, then SRTM, downloading the cells it lacks. TP srtm.getAltitude. */
+/** Ground height at a point: GeoTIFF, DTED, then SRTM or Mapzen's tiles, as is chosen, downloading what it lacks. */
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { stat } from 'node:fs/promises'
-import type { MapArea } from '@tgcs/core/api/services.ts'
+import type { ElevationSource, MapArea } from '@tgcs/core/api/services.ts'
+import { MAX_LATITUDE } from '@tgcs/core/util/mercator.ts'
 import { forEachLimit, walk } from '../files.ts'
 import { BLOCK, openGeoTiff, readBlock, type GeoFile } from '../geotiff.ts'
 import type { Fetch } from '../http.ts'
 import { covers, findDted, readDted, sampleDted, type DtedFile, type DtedGrid } from './dted.ts'
+import { FINEST, heightAt, readHeights, spotAt, type HeightTile } from './mapzen.ts'
 import { ascName, bilinear, cellName, parseAsc, parseHgt, sampleAsc, sampleGrid, SrtmDownloads, type AscGrid, type Grid } from './srtm.ts'
 
 /** A 1 arc second cell is 26 MB */
@@ -16,8 +18,10 @@ const CELLS_AT_ONCE = 4
 const RETRY_MS = 30_000
 /** a cell that isn't on disk is not looked for again this long */
 const ABSENT_MS = 2000
+/** points far apart are read from coarser tiles of Mapzen's, so that no more than these are fetched for them */
+const MOST_TILES = 64
 
-export interface Altitude { alt: number; source: 'SRTM' | 'ASCII' | 'DTED' | 'GeoTIFF' | 'Ocean' }
+export interface Altitude { alt: number; source: 'SRTM' | 'ASCII' | 'DTED' | 'GeoTIFF' | 'Ocean' | 'Mapzen' }
 type Sized = { data: { byteLength: number } }
 
 /** Loaded grids, the least recently used dropped once they pass the limit. Loads of the same one are shared. */
@@ -48,6 +52,10 @@ class Grids {
     }, () => this.#held.delete(key))
     return entry.load as Promise<T | undefined>
   }
+  /** It is here, and not on its way. */
+  has(key: string): boolean {
+    return (this.#held.get(key)?.bytes ?? 0) > 0
+  }
   drop(key: string): void {
     this.#held.delete(key)
   }
@@ -59,6 +67,8 @@ class Grids {
 export class Elevation {
   /** nothing is downloaded */
   cacheOnly = false
+  /** where the heights come from that no file of the person's own has */
+  source: ElevationSource = 'SRTM'
   readonly grids: Grids
   readonly #dir: string
   readonly #downloads: SrtmDownloads
@@ -66,12 +76,16 @@ export class Elevation {
   readonly #failed = new Map<string, number>()
   /** until when a cell is known not to be on disk. A grid over one asks for thousands of points: two files looked for at each took seconds a tile. */
   readonly #absent = new Map<string, number>()
+  /** a tile of Mapzen's, as a PNG; and those on their way */
+  readonly #tile: ((z: number, x: number, y: number) => Promise<Uint8Array | null>) | undefined
+  readonly #coming = new Set<string>()
   #folders: string[] = []
   #dted: Promise<DtedFile[]> | undefined
   #tiffs: Promise<{ files: GeoFile[]; skipped: { path: string; why: string }[] }> | undefined
 
-  constructor(dir: string, fetch: Fetch, signal: AbortSignal, o: { gap?: number; memory?: number } = {}) {
+  constructor(dir: string, fetch: Fetch, signal: AbortSignal, o: { gap?: number; memory?: number; tile?: (z: number, x: number, y: number) => Promise<Uint8Array | null> } = {}) {
     this.#dir = dir
+    this.#tile = o.tile
     this.grids = new Grids(o.memory ?? MEMORY)
     this.#downloads = new SrtmDownloads(dir, fetch, signal, o.gap)
   }
@@ -159,8 +173,10 @@ export class Elevation {
   }
 
   /** A few cells at a time: a long route has more of them than fit in memory, and another call's download waits for no more than those. */
-  async at(points: { lat: number; lng: number }[]): Promise<(number | null)[]> {
+  async at(points: { lat: number; lng: number }[], from = this.source): Promise<(number | null)[]> {
     const heights = points.map((): number | null => null)
+    let zoom = FINEST
+    if (from === 'Mapzen') while (zoom > 0 && tilesUnder(points, zoom) > MOST_TILES) zoom--
     const cells = new Map<string | undefined, number[]>()
     points.forEach((p, i) => {
       const name = cellName(p.lat, p.lng), cell = cells.get(name)
@@ -168,18 +184,78 @@ export class Elevation {
       else cells.set(name, [i])
     })
     await forEachLimit(cells.values(), CELLS_AT_ONCE, async (cell) => {
-      await Promise.all(cell.map(async (i) => { heights[i] = (await this.altitude(points[i]!.lat, points[i]!.lng))?.alt ?? null }))
+      await Promise.all(cell.map(async (i) => { heights[i] = (await this.altitude(points[i]!.lat, points[i]!.lng, 'now', { zoom, from }))?.alt ?? null }))
     })
     return heights
   }
 
   /** whether cells are being downloaded, or will be tried again */
   get fetching(): boolean {
-    return !this.cacheOnly && this.#getting.size + this.#failed.size > 0
+    return !this.cacheOnly && this.#getting.size + this.#failed.size + this.#coming.size > 0
   }
 
-  /** `fetch` is about a cell that isn't here: wait for its download, let it come while the answer is null, or leave it. */
-  async altitude(lat: number, lng: number, fetch: 'now' | 'later' | 'never' = 'now'): Promise<Altitude | null> {
+  /**
+   * Mapzen's tiles of an area at a zoom, all at once: `altitude` has them then. False where one could not be fetched, which is
+   * tried again after a while.
+   */
+  async prepare(area: MapArea, zoom: number): Promise<boolean> {
+    if (this.source !== 'Mapzen' || !this.#tile) return true
+    const n = 2 ** zoom, limit = (lat: number) => Math.min(Math.max(lat, -MAX_LATITUDE), MAX_LATITUDE)
+    const from = spotAt(limit(area.north), area.west, zoom), to = spotAt(limit(area.south), area.east, zoom)
+    const wide = area.east - area.west >= 360 ? n : ((to.x - from.x + n) % n) + 1, coming: Promise<unknown>[] = [], keys: string[] = []
+    for (let y = from.y; y <= to.y; y++) {
+      for (let i = 0; i < wide; i++) {
+        const x = (from.x + i) % n, key = tileKey(zoom, x, y)
+        keys.push(key)
+        if (!this.#gone(key)) coming.push(this.#heights(zoom, x, y))
+      }
+    }
+    await Promise.all(coming)
+    return this.cacheOnly || !keys.some((key) => this.#failed.has(key))
+  }
+  /** Whether a tile of Mapzen's is known not to be had for now. */
+  #gone(key: string): boolean {
+    return Math.max(this.#failed.get(key) ?? 0, this.#absent.get(key) ?? 0) > Date.now()
+  }
+  #heights(zoom: number, x: number, y: number): Promise<HeightTile | undefined> {
+    const key = tileKey(zoom, x, y)
+    return this.grids.get<HeightTile>(key, async () => {
+      this.#coming.add(key)
+      try {
+        const png = await this.#tile!(zoom, x, y), tile = png ? readHeights(png, zoom) : undefined
+        this.#failed.delete(key)
+        if (!tile) this.#absent.set(key, Date.now() + ABSENT_MS)
+        return tile
+      } catch {
+        this.#failed.set(key, Date.now() + RETRY_MS)
+        return undefined
+      } finally {
+        this.#coming.delete(key)
+      }
+    }).then((tile) => {
+      if (!tile) this.grids.drop(key)
+      return tile
+    })
+  }
+  /** What Mapzen's tiles have, the sea with its floor; null while that is on its way, and undefined where it isn't to be had. */
+  async #mapzen(lat: number, lng: number, fetch: 'now' | 'later' | 'never', zoom: number): Promise<number | null | undefined> {
+    if (!this.#tile || Math.abs(lat) > MAX_LATITUDE) return undefined
+    const { x, y, px, py } = spotAt(lat, lng, zoom), key = tileKey(zoom, x, y)
+    if (this.#gone(key)) return undefined
+    if (fetch !== 'now' && !this.grids.has(key)) {
+      if (fetch === 'never') return undefined
+      void this.#heights(zoom, x, y)
+      return null
+    }
+    const tile = await this.#heights(zoom, x, y), alt = tile && heightAt(tile, px, py)
+    return Number.isNaN(alt) ? undefined : alt
+  }
+
+  /**
+   * `fetch` is about a cell that isn't here: wait for its download, let it come while the answer is null, or leave it. `zoom`:
+   * of the tile to read, where the heights are Mapzen's. `from`: another source than the one chosen.
+   */
+  async altitude(lat: number, lng: number, fetch: 'now' | 'later' | 'never' = 'now', { zoom = FINEST, from = this.source }: { zoom?: number; from?: ElevationSource } = {}): Promise<Altitude | null> {
     const name = cellName(lat, lng)
     if (!name) return null
     const fine = await this.#geotiff(lat, lng)
@@ -189,6 +265,16 @@ export class Elevation {
       const grid = await this.grids.get<DtedGrid>(file.path, () => readDted(file).catch(() => undefined))
       const alt = grid && sampleDted(grid, lat, lng)
       if (alt !== null && alt !== undefined) return { alt, source: 'DTED' }
+    }
+    if (from === 'Mapzen') {
+      const alt = await this.#mapzen(lat, lng, fetch, zoom)
+      if (alt === null) return null
+      if (alt !== undefined) {
+        if (alt >= 0) return { alt, source: 'Mapzen' }
+        // The sea, or land that lies lower, which SRTM tells apart: its own heights by the shore, some of them false, are not taken
+        const low = await this.altitude(lat, lng, fetch, { from: 'SRTM' })
+        return low && { alt: low.alt < 0 ? Math.max(alt, low.alt) : 0, source: low.alt < 0 ? 'Mapzen' : 'Ocean' }
+      }
     }
     if (this.#downloads.isOcean(name)) return { alt: 0, source: 'Ocean' }
     if (!((this.#absent.get(name) ?? 0) > Date.now())) {
@@ -244,4 +330,14 @@ export class Elevation {
   }
 }
 
+const tileKey = (zoom: number, x: number, y: number): string => `mapzen/${zoom}/${x}/${y}`
+function tilesUnder(points: { lat: number; lng: number }[], zoom: number): number {
+  const seen = new Set<string>()
+  for (const p of points) {
+    const { x, y } = spotAt(p.lat, p.lng, zoom)
+    seen.add(tileKey(zoom, x, y))
+    if (seen.size > MOST_TILES) break
+  }
+  return seen.size
+}
 const found = (alt: number | null, source: Altitude['source']): Altitude | null => (alt === null ? null : { alt, source })

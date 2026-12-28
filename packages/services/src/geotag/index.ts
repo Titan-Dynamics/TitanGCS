@@ -105,13 +105,13 @@ export function geotagHandlers({ elevation, open: openWith = openFile }: GeotagF
         : matchByTime(files, p.camPositions ? flight.cam : flight.positions, p.offset, say)
       if (!found?.length) return fail('No photo was matched with the log.')
 
-      // the ground of home stands in where the elevation isn't known
-      await elevation.altitude(found[0]!.lat, found[0]!.lng).catch(() => null)
+      // The ground of home stands in where the elevation isn't known. SRTM's: the first photo's cell has the others too
+      await elevation.altitude(found[0]!.lat, found[0]!.lng, 'now', { from: 'SRTM' }).catch(() => null)
       const photos: ReportPhoto[] = []
       for (const photo of found) {
         signal.throwIfAborted()
         const home = photo.altAmsl - (photo.relAlt ?? 0)
-        const ground = async (lat: number, lng: number) => (await elevation.altitude(lat, lng, 'later').catch(() => null))?.alt ?? home
+        const ground = async (lat: number, lng: number) => (await elevation.altitude(lat, lng, 'later', { from: 'SRTM' }).catch(() => null))?.alt ?? home
         photos.push({ ...photo, footprint: await footprint(photo, p.camera, ground) })
         if (photos.length % 20 === 0) progress({ percent: 80 + Math.round((photos.length / found.length) * 18), text: `Working out footprints: ${photos.length} of ${found.length}` })
       }

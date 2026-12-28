@@ -1,8 +1,11 @@
 import type { ParamsOf } from '../rpc/index.ts'
 import { parseSetting } from '../settings/text.ts'
-import type { servicesMethods } from './services.ts'
+import { ELEVATION_SOURCES, type ElevationSource, type servicesMethods } from './services.ts'
 
 export type ServicesConfig = ParamsOf<(typeof servicesMethods)['services.configure']>
+/** The setting that says where the ground's heights come from. */
+export const ELEVATION_SOURCE = 'elevation_source'
+export const elevationSource = (text: string | undefined): ElevationSource => ELEVATION_SOURCES.find((s) => s === text) ?? 'SRTM'
 const opacity = (text: string): number => (text.trim() && Number(text) >= 0 && Number(text) <= 1 ? Number(text) : 1)
 
 /**
@@ -19,7 +22,7 @@ export function servicesConfig(settings: { get(key: string): string | undefined 
     wmsUrl: text('WMSserver'), wmsLayer: text('WMSLayer'), wmtsUrl: text('WMSTserver'), wmtsLayer: text('wmts_layer_id'),
     mapboxKey: text('MapBoxAPIKey'), mapboxStyleUrl: text('MapBoxURL'),
     imageryFolder: text('GDALImageDir'), imageryOpacity: opacity(text('gdal_opacity')),
-    elevationFolders: text('elevation_folders').split('\n').filter(Boolean),
+    elevationFolders: text('elevation_folders').split('\n').filter(Boolean), elevation: elevationSource(settings.get(ELEVATION_SOURCE)),
     sitlDir: text('sitl_dir'),
   }
 }

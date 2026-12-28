@@ -165,7 +165,7 @@ export const providers: readonly ProviderDef[] = [
   { id: 'GDAL Custom', attribution: '', maxZoom: NO_LIMIT, terms: 'restricted', needs: 'imagery', local: true, layers: ['GoogleSatelliteMap', 'GDAL Custom'] },
 ]
 
-/** What a simulated vehicle's camera needs (packages/ui/src/sitl/camera), and no map offers: Mapzen's heights as colors, open data on AWS. */
+/** What a simulated vehicle's camera needs (packages/ui/src/sitl/camera), and the ground's heights where they are chosen to be Mapzen's (elevation/mapzen.ts), and no map offers: those heights as colors, open data on AWS. */
 const cameraProviders: readonly ProviderDef[] = [
   { id: 'Terrarium', attribution: 'Mapzen, AWS Terrain Tiles', maxZoom: 15, terms: 'open', url: (t) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${t.z}/${t.x}/${t.y}.png` },
 ]

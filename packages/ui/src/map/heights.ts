@@ -13,7 +13,18 @@ const heard = new Set<() => void>()
 let timer: ReturnType<typeof setTimeout> | undefined, version = 0
 const name = (p: Place): string => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`
 
+const tell = (): void => {
+  version++
+  for (const h of heard) h()
+}
+let listening = false
 function ask(): void {
+  // from another source they are others
+  if (!listening) services.on('elevation', () => {
+    known.clear()
+    tell()
+  })
+  listening = true
   timer = undefined
   const points = [...waiting.entries()]
   waiting.clear()
@@ -21,10 +32,7 @@ function ask(): void {
     points.forEach(([key], i) => known.set(key, heights[i] ?? null))
   }, () => {
     // asked again the next time it is wanted
-  }).finally(() => {
-    version++
-    for (const h of heard) h()
-  })
+  }).finally(tell)
 }
 /** Meters above sea level; undefined until it is known, and where it isn't. Asks for what it doesn't have. */
 export function groundOf(p: Place): number | undefined {

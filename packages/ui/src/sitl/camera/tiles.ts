@@ -1,5 +1,6 @@
 /** Fetches and decodes the tiles a camera's map asks for, through the app's own cache of tiles. sitl_video.py TileStore. */
 import { mod } from '@tgcs/core/util/math.ts'
+import { terrariumHeights } from '@tgcs/core/util/terrarium.ts'
 import { TILE, type Fetched, type TileKey, type Tiles } from './layers.ts'
 
 /** of the services' providers.ts */
@@ -63,19 +64,19 @@ export class TileStore implements Tiles {
     this.online = true
     if (r.status === 404) return 'none'
     const data = new Uint8Array(await r.arrayBuffer())
-    return decode(kind, data)
+    return decode(kind, data, z)
   }
 }
 
 let canvas: OffscreenCanvasRenderingContext2D | undefined
-async function decode(kind: TileKey['kind'], data: Uint8Array<ArrayBuffer>): Promise<Fetched> {
+async function decode(kind: TileKey['kind'], data: Uint8Array<ArrayBuffer>, z: number): Promise<Fetched> {
   // the colors as they are in the file: heights are written in them
   const image = await createImageBitmap(new Blob([data]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
   canvas ??= new OffscreenCanvas(TILE, TILE).getContext('2d', { willReadFrequently: true })!
   canvas.drawImage(image, 0, 0, TILE, TILE)
   image.close()
   const rgba = canvas.getImageData(0, 0, TILE, TILE).data
-  return kind === 'image' ? toYcc(rgba) : { heights: toHeights(rgba) }
+  return kind === 'image' ? toYcc(rgba) : { heights: toHeights(rgba, z) }
 }
 /** As a JPEG has it (BT.601, full range): brightness, and color at half the size. */
 export function toYcc(rgba: Uint8ClampedArray): { luma: Uint8Array; chroma: Uint8Array } {
@@ -90,9 +91,7 @@ export function toYcc(rgba: Uint8ClampedArray): { luma: Uint8Array; chroma: Uint
   }
   return { luma, chroma }
 }
-/** Terrarium: red × 256 + green + blue / 256 − 32768 m. The tiles have the sea floor too, and the sea is level. */
-export function toHeights(rgba: Uint8ClampedArray): Float32Array {
-  const out = new Float32Array(TILE * TILE)
-  for (let i = 0, p = 0; i < out.length; i++, p += 4) out[i] = Math.max(rgba[p]! * 256 + rgba[p + 1]! + rgba[p + 2]! / 256 - 32_768, 0)
-  return out
+/** The heights of a tile of that zoom, the same as the map's where those are Mapzen's too. They have the sea floor, and the sea is level. */
+export function toHeights(rgba: Uint8ClampedArray, zoom: number): Float32Array {
+  return terrariumHeights(rgba, 4, zoom).map((h) => (h > 0 ? h : 0))
 }
