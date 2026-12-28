@@ -2,28 +2,32 @@
 import { BackSide, DoubleSide, GLSL3, Matrix3, Matrix4, RawShaderMaterial, Vector2, Vector3, Vector4, type IUniform } from 'three'
 import type { Look } from '../../map3d/sources.ts'
 
-// A vehicle's model: each corner's part (0 or 1) says which of its two colors it has, `base` the first with the opacity, `second` the other
+// A vehicle's model: each corner's part says which color it has: 0 `base`, the first, with the opacity; 1 `second`; 2 its `own`, as the file has it
 const vertex = `precision highp float;
 in vec3 position;
 in vec3 normal;
 in float part;
+in vec3 own;
 uniform mat4 place;
 uniform mat3 turn;
 uniform vec4 base;
 uniform vec3 second;
 out vec4 vColor;
-// TP Rendering/Shaders.cs: lit in the world's directions, so that the shading stays put as it turns
-const vec3 light = vec3(0.39801, 0.597022, 0.696526);
+out vec3 vNormal;
 void main() {
-  vec3 n = normalize(turn * normal);
-  vColor = vec4(mix(base.rgb, second, part) * min(1.0, 0.3 + 0.7 * max(dot(n, light), 0.0)), base.a);
+  vNormal = turn * normal;
+  vColor = vec4(part < 0.5 ? base.rgb : part < 1.5 ? second : own, base.a);
   gl_Position = place * vec4(position, 1.0);
 }`
+// at each pixel, so that a rounded side is round
 const fragment = `precision highp float;
 in vec4 vColor;
+in vec3 vNormal;
 out vec4 color;
+// in the world's directions, so that the shading stays put as it turns
+const vec3 light = vec3(0.39801, 0.597022, 0.696526);
 void main() {
-  color = vColor;
+  color = vec4(vColor.rgb * min(1.0, 0.3 + 0.7 * max(dot(normalize(vNormal), light), 0.0)), vColor.a);
 }`
 
 /**
@@ -82,15 +86,21 @@ in vec3 position;
 in vec3 normal;
 uniform mat4 place;
 uniform mat3 turn;
+out vec3 vNormal;
+void main() {
+  vNormal = turn * normal;
+  gl_Position = place * vec4(position, 1.0);
+}`
+const bodyFragment = `precision highp float;
+in vec3 vNormal;
 uniform vec4 base;
-out vec4 vColor;
+out vec4 color;
 // lit from above, and a little from one side: what faces up is its color, what faces the side of the light a little darker,
 // the other side darker still, and below the darkest, so that from the side it has a shape and from above it is as it was
 const vec2 side = vec2(0.6, 0.8);
 void main() {
-  vec3 n = normalize(turn * normal);
-  vColor = vec4(base.rgb * clamp(0.75 + 0.25 * n.z + 0.12 * dot(n.xy, side), 0.0, 1.0), base.a);
-  gl_Position = place * vec4(position, 1.0);
+  vec3 n = normalize(vNormal);
+  color = vec4(base.rgb * clamp(0.75 + 0.25 * n.z + 0.12 * dot(n.xy, side), 0.0, 1.0), base.a);
 }`
 const edgeVertex = `precision highp float;
 in vec3 position;
@@ -128,19 +138,17 @@ uniform mat4 place;
 uniform mat3 turn;
 out vec2 vUv;
 out vec4 vTint;
-out float vLit;
-// as the app's own models are lit
-const vec3 light = vec3(0.39801, 0.597022, 0.696526);
+out vec3 vNormal;
 void main() {
   vUv = uv;
   vTint = tint;
-  vLit = min(1.0, 0.3 + 0.7 * max(dot(normalize(turn * normal), light), 0.0));
+  vNormal = turn * normal;
   gl_Position = place * vec4(position, 1.0);
 }`
 const ownFragment = `precision highp float;
 in vec2 vUv;
 in vec4 vTint;
-in float vLit;
+in vec3 vNormal;
 uniform vec4 base;
 uniform sampler2D map;
 uniform bool mapped;
@@ -148,12 +156,14 @@ uniform float cutoff;
 uniform bool clear;
 uniform float seen;
 out vec4 color;
+// as the app's own models are lit
+const vec3 light = vec3(0.39801, 0.597022, 0.696526);
 void main() {
   vec4 c = base * vTint;
   if (mapped) c *= texture(map, vUv);
   if (c.a < cutoff) discard;
   vec3 s = mix(c.rgb * 12.92, 1.055 * pow(max(c.rgb, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c.rgb));
-  color = vec4(clamp(s, 0.0, 1.0) * vLit, (clear ? c.a : 1.0) * seen);
+  color = vec4(clamp(s, 0.0, 1.0) * min(1.0, 0.3 + 0.7 * max(dot(normalize(vNormal), light), 0.0)), (clear ? c.a : 1.0) * seen);
 }`
 
 /** What all the materials of one vehicle's own GLB file share: where it is, how it is turned and how much of it is seen. */
@@ -177,7 +187,7 @@ export const vehicleDepthMaterial = (of: RawShaderMaterial): RawShaderMaterial =
   new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: vertex, fragmentShader: fragment, side: DoubleSide, colorWrite: false, uniforms: of.uniforms })
 /** An aircraft's body. */
 export const bodyMaterial = (): RawShaderMaterial =>
-  new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: bodyVertex, fragmentShader: fragment, transparent: true, uniforms: { place: { value: new Matrix4() }, turn: { value: new Matrix3() }, base: { value: new Vector4() } } })
+  new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: bodyVertex, fragmentShader: bodyFragment, transparent: true, uniforms: { place: { value: new Matrix4() }, turn: { value: new Matrix3() }, base: { value: new Vector4() } } })
 /** The dark edge round an aircraft: its body's back faces, pushed out. */
 export const edgeMaterial = (): RawShaderMaterial =>
   new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: edgeVertex, fragmentShader: plainFragment, transparent: true, side: BackSide,
@@ -187,7 +197,7 @@ export const edgeMaterial = (): RawShaderMaterial =>
     uniforms: { place: { value: new Matrix4() }, size: { value: new Vector2() }, edge: { value: 1 }, base: { value: new Vector4() } } })
 /** the same program and uniforms as its body's: the same depths, to the bit */
 export const bodyDepthMaterial = (of: RawShaderMaterial): RawShaderMaterial =>
-  new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: bodyVertex, fragmentShader: fragment, colorWrite: false, uniforms: of.uniforms })
+  new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: bodyVertex, fragmentShader: bodyFragment, colorWrite: false, uniforms: of.uniforms })
 /** A propeller's or a rotor's disc. */
 export const discMaterial = (): RawShaderMaterial =>
   new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: plainVertex, fragmentShader: plainFragment, transparent: true, depthWrite: false, side: DoubleSide, uniforms: { place: { value: new Matrix4() }, base: { value: new Vector4() } } })

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, Texture } from 'three'
 import { desktopMethods } from '@tgcs/core/api/desktop.ts'
-import { glbModel, MODEL_NAMES, SECONDARY } from '@tgcs/core/map3d/model.ts'
+import { glbModel, MODEL_NAMES, OWN, PRIMARY, SECONDARY } from '@tgcs/core/map3d/model.ts'
 import { resolveTheme } from '@tgcs/core/theme/index.ts'
 import { typedColor } from '../src/components/ColorField.tsx'
 import { readGlb } from '../src/map/airspace/glb.ts'
@@ -27,13 +27,18 @@ const spans = (points: ArrayLike<number>) => [0, 1, 2].map((axis) => {
 })
 
 describe("the app's models", () => {
-  it('there is one for each name, with parts in both colors', () => {
+  it('there is one for each name, with parts in both colors, and a logo that keeps its own', () => {
     for (const name of MODEL_NAMES) {
       const m = glbModel(readGlb(file(name)))
       expect(m.parts.length, name).toBe(m.points.length / 3)
-      const second = m.parts.reduce((n, p) => n + Number(p === SECONDARY), 0)
-      expect(second > 0 && second < m.parts.length, name).toBe(true)
+      expect(new Set(m.parts), name).toEqual(new Set([PRIMARY, SECONDARY, OWN]))
+      const own = new Set<number>()
+      m.parts.forEach((p, i) => { if (p === OWN) own.add(m.colors[i * 3]!) })
+      // the logo's light gray, and the near black of the camera of those that have one
+      expect([...own].sort((a, b) => b - a), name).toEqual(['helicopter', 'rover', 'boat', 'sub'].includes(name) ? [0xee] : [0xee, 0x11])
       expect(m.discs.length > 0, name).toBe(name === 'helicopter')
+      // its rotors are gray and seen through, in every theme
+      if (m.discs.length) expect(m.disc.map((v, i) => (i < 3 ? Math.round(v * 255) : v))).toEqual([128, 128, 128, 0.25])
     }
   })
 })
@@ -43,8 +48,8 @@ describe("a person's own GLB file", () => {
     const own = await ownModel(file('plane')), read = glbModel(readGlb(file('plane')))
     const a = spans(own.body.getAttribute('position').array), b = spans(read.points)
     a.forEach((s, axis) => s.forEach((v, i) => expect(v).toBeCloseTo(b[axis]![i]!, 1)))
-    expect(own.looks!.map((l) => l.color)).toEqual([[1, 1, 1], [0, 0, 0]])
-    expect(own.body.groups.map((g) => g.materialIndex)).toEqual([0, 1])
+    expect(own.looks!.slice(0, 2).map((l) => l.color)).toEqual([[1, 1, 1], [0, 0, 0]])
+    expect(own.body.groups.map((g) => g.materialIndex)).toEqual([0, 1, 2, 3])
     expect(own.body.groups.reduce((n, g) => n + g.count, 0)).toBe(read.points.length / 3)
   })
   it('keeps its parts where they are, its pictures and what is seen through', () => {

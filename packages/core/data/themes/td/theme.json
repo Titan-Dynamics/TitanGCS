@@ -14,7 +14,7 @@
     "map": {
       "vehicle": {
         "primary": "#FF0000",
-        "secondary": "#750000"
+        "secondary": "#000000"
       },
       "corner": {
         "background": "{accent.color}"

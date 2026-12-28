@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { between, expectedFrame, fromEuler, pitchedUp, SETTLE_MS, TailsitterFrame, toEuler, type Expect } from '../../src/map3d/attitude.ts'
 import { CLOUD_LAYERS, CLOUD_SEED, CLOUD_TEXTURE, cloudBase, cloudCover, cloudCoverages, cloudTexture, DEFAULT_DENSITY, MAX_DENSITY } from '../../src/map3d/clouds.ts'
 import { WorldFrame } from '../../src/map3d/frame.ts'
-import { flatNormals, glbModel, MODEL_NAMES, modelFor, parseStl, PRIMARY, SECONDARY, stlModel } from '../../src/map3d/model.ts'
+import { glbModel, MODEL_NAMES, modelFor, OWN, parseStl, PRIMARY, SECONDARY, flatNormals, stlModel } from '../../src/map3d/model.ts'
 import { FRESH_MS, HIGH_LATENCY_FRESH_MS, positionKnown } from '../../src/map3d/place.ts'
 import { VehicleTracker, type Fix } from '../../src/map3d/tracker.ts'
 import { pure, trafficColor } from '../../src/map3d/traffic.ts'
@@ -275,9 +275,9 @@ describe('models', () => {
     // every one there is, is had by a type
     expect(new Set(Object.values(T).map((t) => modelFor(t, false)))).toEqual(new Set(MODEL_NAMES))
   })
-  it('a GLB model in the map\'s axes, in millimeters: the nose along +y, right +x, up +z; its parts by their material', () => {
+  it('a GLB model in the map\'s axes, in millimeters: the nose along +y, right +x, up +z; its parts by their color', () => {
     // a triangle in each: glTF has the nose to +z, x to the left and +y up, in meters
-    const mesh = (material: string, position: number[]) => ({ material, position: Float32Array.from(position), index: Uint32Array.from([0, 1, 2]) })
+    const mesh = (material: string, position: number[], color = material === 'secondary' ? [0, 0, 0] : [1, 1, 1]) => ({ material, color, position: Float32Array.from(position), index: Uint32Array.from([0, 1, 2]) })
     const m = glbModel([
       mesh('primary', [0, 0, 1, -0.5, 0, 0, 0, 0.25, 0]),
       mesh('secondary', [0.5, 0, 0, 0, 0, -1, 0, 0.1, 0]),
@@ -289,8 +289,12 @@ describe('models', () => {
     // turned, not mirrored: a face that was seen from outside still is
     const up = glbModel([mesh('primary', [0, 0, 0, -1, 0, 0, 0, 0, 1])])
     expect([...flatNormals(up.points).subarray(0, 3)].map((v) => v + 0)).toEqual([0, 0, 1])
+    // white and black alone are the app's to change: a logo and a lens near to them keep what they have
+    const kept = glbModel([mesh('titan', [0, 0, 0, 1, 0, 0, 0, 1, 0], [0.854992608, 0.854992608, 0.854992608]), mesh('lens', [0, 0, 0, 1, 0, 0, 0, 1, 0], [0.005605392, 0.005605392, 0.005605392])])
+    expect([...kept.parts]).toEqual(Array(6).fill(OWN))
+    expect([...kept.colors]).toEqual([...Array(9).fill(0xee), ...Array(9).fill(0x11)])
     // a corner that is not there
-    expect(() => glbModel([{ material: 'primary', position: new Float32Array(9), index: Uint32Array.from([0, 1, 5]) }])).toThrow('not there')
+    expect(() => glbModel([{ material: 'primary', color: [1, 1, 1], position: new Float32Array(9), index: Uint32Array.from([0, 1, 5]) }])).toThrow('not there')
   })
   it('reads text and binary STL alike, turned by -90° about the vertical, all of it in the first color', () => {
     const t = parseStl(new TextEncoder().encode(text))
@@ -302,6 +306,12 @@ describe('models', () => {
     expect([...flatNormals(t).subarray(0, 3)].map((v) => v + 0)).toEqual([0, 0, 1])
     const own = stlModel(new TextEncoder().encode(text))
     expect([[...own.parts], own.discs.length]).toEqual([[PRIMARY, PRIMARY, PRIMARY], 0])
+  })
+  it('is lit the way its corners face where the file says, turned as they are, and face by face where it does not', () => {
+    const face = { material: 'primary', color: [1, 1, 1], position: Float32Array.from([0, 0, 0, -1, 0, 0, 0, 0, 1]), index: Uint32Array.from([0, 1, 2]) }
+    // glTF's left, up and ahead
+    expect([...glbModel([{ ...face, normal: Float32Array.from([1, 0, 0, 0, 1, 0, 0, 0, 1]) }]).normals].map((v) => v + 0)).toEqual([-1, 0, 0, 0, 0, 1, 0, 1, 0])
+    expect([...glbModel([face]).normals].map((v) => v + 0)).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 1])
   })
   it('says what is wrong with another file', () => {
     expect(() => parseStl(new TextEncoder().encode('hello'))).toThrow('This is not an STL file')

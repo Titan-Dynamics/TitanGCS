@@ -17,11 +17,11 @@ export interface Look {
   clear: boolean
 }
 /**
- * A model to draw: its body, lit by its faces, with the part of each corner (`part`, 0 for the first color and 1 for the
- * second), and the see-through discs where its rotors turn, where it has them. A person's own GLB file has `looks` instead of
+ * A model to draw: its body, with the part of each corner (`part`, 0 for the first color, 1 for the second and
+ * 2 for the file's own, which is `own`), and the see-through discs where its rotors turn, where it has them. A person's own GLB file has `looks` instead of
  * parts: one for each of its body's groups (own-model.ts).
  */
-export interface ModelShapes { body: BufferGeometry; discs: BufferGeometry | undefined; looks?: readonly Look[] }
+export interface ModelShapes { body: BufferGeometry; discs: BufferGeometry | undefined; /** the discs' color and how solid they are, 0 to 1, as the file has them */ disc?: readonly number[]; looks?: readonly Look[] }
 
 export class MapSources {
   /** made when the first model is asked for: an STL file can be large, and is read away from the interface. Up to four, taken in turn, so that one large file doesn't hold up the others' models. */
@@ -49,11 +49,12 @@ export class MapSources {
   async model(from: { url: string } | { data: Uint8Array }): Promise<ModelShapes> {
     const job: Job = 'url' in from ? { kind: 'model', url: new URL(from.url, location.href).href } : { kind: 'stl', data: from.data }
     const workers = (this.#workers ??= this.#start()), id = this.#next++, worker = workers[id % workers.length]!
-    const { points, normals, parts, discs } = await new Promise<Model>((done, fail) => {
+    const { points, normals, parts, colors, discs, disc } = await new Promise<Model>((done, fail) => {
       this.#waiting.set(id, { done, fail })
       worker.postMessage({ ...job, id })
     })
-    const body = new BufferGeometry().setAttribute('position', new BufferAttribute(points, 3)).setAttribute('normal', new BufferAttribute(normals, 3)).setAttribute('part', new BufferAttribute(parts, 1))
-    return { body, discs: discs.length ? new BufferGeometry().setAttribute('position', new BufferAttribute(discs, 3)) : undefined }
+    const body = new BufferGeometry().setAttribute('position', new BufferAttribute(points, 3)).setAttribute('normal', new BufferAttribute(normals, 3))
+      .setAttribute('part', new BufferAttribute(parts, 1)).setAttribute('own', new BufferAttribute(colors, 3, true))
+    return { body, disc, discs: discs.length ? new BufferGeometry().setAttribute('position', new BufferAttribute(discs, 3)) : undefined }
   }
 }

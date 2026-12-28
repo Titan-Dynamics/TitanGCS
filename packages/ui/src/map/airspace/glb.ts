@@ -1,17 +1,17 @@
 /**
- * The meshes of a GLB file (glTF 2.0, binary): each one's name, its material's, the corners of its triangles and their order.
+ * The meshes of a GLB file (glTF 2.0, binary): each one's name, its material's name and color, the corners of its triangles and their order.
  * Only what the app's models have is read: lists of triangles, float corners, indices of 8, 16 or 32 bits, in the file's own
  * buffer, and no node's move or turn. The glTF 2.0 specification, "GLB File Format Specification", "Accessors" and "Materials".
  */
-export interface GlbMesh { name: string; /** its material's name, empty without one */ material: string; position: Float32Array; index: Uint32Array }
+export interface GlbMesh { name: string; /** its material's name, empty without one */ material: string; /** its material's, as light (linear, 0 to 1), and how solid it is: white without one */ color: readonly number[]; position: Float32Array; /** the way each corner faces, where the file says */ normal: Float32Array | undefined; index: Uint32Array }
 
 const JSON_CHUNK = 0x4e4f534a, BIN_CHUNK = 0x004e4942
 const FLOAT = 5126, SIZES: Readonly<Record<number, number>> = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }
 interface Accessor { bufferView: number; byteOffset?: number; componentType: number; count: number; type: string }
 interface View { byteOffset?: number; byteLength: number; byteStride?: number }
 interface Gltf {
-  meshes?: { name?: string; primitives: { attributes: { POSITION: number }; indices?: number; mode?: number; material?: number }[] }[]
-  materials?: { name?: string }[]
+  meshes?: { name?: string; primitives: { attributes: { POSITION: number; NORMAL?: number }; indices?: number; mode?: number; material?: number }[] }[]
+  materials?: { name?: string; pbrMetallicRoughness?: { baseColorFactor?: number[] } }[]
   accessors: Accessor[]
   bufferViews: View[]
 }
@@ -44,6 +44,7 @@ export function readGlb(bytes: Uint8Array): GlbMesh[] {
   return (gltf.meshes ?? []).flatMap((m) => m.primitives.filter((p) => (p.mode ?? 4) === 4).map((p) => {
     const position = Float32Array.from(values(p.attributes.POSITION, 3))
     const index = p.indices === undefined ? Uint32Array.from({ length: position.length / 3 }, (_, i) => i) : Uint32Array.from(values(p.indices, 1))
-    return { name: m.name ?? '', material: (p.material === undefined ? undefined : materials[p.material]?.name) ?? '', position, index }
+    const made = p.material === undefined ? undefined : materials[p.material]
+    return { name: m.name ?? '', material: made?.name ?? '', color: made?.pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1, 1], position, normal: p.attributes.NORMAL === undefined ? undefined : Float32Array.from(values(p.attributes.NORMAL, 3)), index }
   }))
 }

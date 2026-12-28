@@ -58,6 +58,8 @@
       "guided": "{palette.lime}",
       "compass": "{palette.aqua}",
       "vehicle": {
+        "primary": "{palette.aqua}",
+        "secondary": "#00558F",
         "numberActive": "{palette.aqua}"
       },
       "route": {

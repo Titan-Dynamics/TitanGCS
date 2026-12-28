@@ -84,7 +84,7 @@ export class Vehicles {
     sources ??= new MapSources()
     const from = sources
     const load = stlPath ? desktop.call('file.read', { path: stlPath }).then(({ data }) => (hasOwnColors(stlPath) ? ownModel(data) : from.model({ data }))) : from.model({ url: modelUrl(name) })
-    const keep = ({ body, discs, looks }: ModelShapes) => {
+    const keep = ({ body, discs, disc, looks }: ModelShapes) => {
       if (this.#gone) {
         for (const x of [body, discs, ...(looks ?? []).map((l) => l.map)]) x?.dispose()
         return
@@ -96,7 +96,7 @@ export class Vehicles {
         discs.computeBoundingBox()
         box.union(discs.boundingBox!)
       }
-      this.#geometries.set(key, { body, discs, box, ...(looks && { looks }) })
+      this.#geometries.set(key, { body, discs, box, ...(disc && { disc }), ...(looks && { looks }) })
       this.#map.triggerRepaint()
     }
     load.then(keep, (e: unknown) => {
@@ -215,10 +215,10 @@ export class Vehicles {
         depths.push(depth)
       }
       if (d.shapes.discs) {
-        // as an aircraft's around are: its first color made lighter, a little of it seen
         const disc = this.#disc(discs.length), u = disc.material.uniforms as { place: { value: Matrix4 }; base: { value: Vector4 } }
         u.place.value.copy(place.value)
-        u.base.value.set(0.5 + one[0]! / 2, 0.5 + one[1]! / 2, 0.5 + one[2]! / 2, 0.3 * d.opacity)
+        const [r, g, b, solid] = d.shapes.disc ?? [1, 1, 1, 0.25]
+        u.base.value.set(r!, g!, b!, solid! * d.opacity)
         disc.geometry = d.shapes.discs
         discs.push(disc)
       }

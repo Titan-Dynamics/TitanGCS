@@ -48,7 +48,6 @@ export function shapesOf(scene: Object3D): ModelShapes {
         if (tint) tints.set([tint.getX(i), tint.getY(i), tint.getZ(i), tint.itemSize > 3 ? tint.getW(i) : 1], at * 4)
         if (on) uv.set(on.getX(i), on.getY(i)).applyMatrix3(look.map!.matrix).toArray(uvs, at * 2)
       }
-      // without its own, each face is lit flat
       if (!normal) normals.set(flatNormals(points.subarray(start * 3, at * 3)), start * 3)
     }
     body.addGroup(first, at - first, looks.push(look) - 1)

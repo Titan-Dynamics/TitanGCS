@@ -28,47 +28,59 @@ export function modelFor(type: number, quadEnabled: boolean): ModelName {
 /** x, y, z of three corners for each triangle, in millimeters; the nose along +y, right +x, up +z */
 export type Triangles = Float32Array
 
-/** What a corner's part is drawn in: the first of the model's two colors, or the second. */
-export const PRIMARY = 0, SECONDARY = 1
+/** What a corner's part is drawn in: the first of the model's two colors, the second, or its own, which nothing changes. */
+export const PRIMARY = 0, SECONDARY = 1, OWN = 2
 /**
- * A model as it is drawn: its triangles, the part of each of their corners (PRIMARY or SECONDARY), and the triangles of the
- * see-through discs where its rotors turn.
+ * A model as it is drawn: its triangles, the way each of their corners faces, the part of each (PRIMARY, SECONDARY or OWN)
+ * with the color the file gives it (red, green and blue of 0 to 255), and the triangles of the
+ * see-through discs where its rotors turn, with their color and how solid they are (0 to 1), as the file has them.
  */
-export interface VehicleModel { points: Triangles; parts: Uint8Array; discs: Triangles }
-/** A list of triangles by its corners and their order, and its material's name: a part of a GLB file (map/airspace/glb.ts). */
-export interface ModelMesh { material: string; position: Float32Array; index: Uint32Array }
+export interface VehicleModel { points: Triangles; normals: Float32Array; parts: Uint8Array; colors: Uint8Array; discs: Triangles; disc: readonly number[] }
+/** A list of triangles by its corners and their order, with its material's name and color, as light (linear, 0 to 1), and how solid it is: a part of a GLB file (map/airspace/glb.ts). */
+export interface ModelMesh { material: string; color: readonly number[]; position: Float32Array; /** the way each corner faces, where the file says */ normal?: Float32Array | undefined; index: Uint32Array }
+
+/** a part of light, 0 to 1, as a screen's 0 to 255 */
+const screen = (v: number): number => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055))
+/** White is the model's first color and black its second. Any other, a logo's or a camera's however near to those, stays as the file has it. */
+const partOf = (rgb: readonly number[]): number => (rgb.every((v) => v === 255) ? PRIMARY : rgb.every((v) => v === 0) ? SECONDARY : OWN)
 
 /**
  * A model of a GLB file, made in glTF's axes (+y up, the nose to +z, x to the left) and in meters, in the map's: millimeters,
- * the nose along +y, right +x and up +z. Its parts by their material: "secondary" in the second color, "disc" a see-through
- * disc, and any other in the first. Throws where a corner is not there or not a number.
+ * the nose along +y, right +x and up +z. Its parts by their material's color (partOf), but for "disc", a see-through disc.
+ * Throws where a corner is not there or not a number.
  */
 export function glbModel(meshes: readonly ModelMesh[]): VehicleModel {
   const isDisc = (m: ModelMesh) => m.material === 'disc'
   const solid = meshes.filter((m) => !isDisc(m)), discs = meshes.filter(isDisc)
   const corners = (list: readonly ModelMesh[]) => list.reduce((n, m) => n + m.index.length, 0)
-  const parts = new Uint8Array(corners(solid))
-  /** each corner of each triangle in turn, turned, and its part */
-  const put = (list: readonly ModelMesh[], out: Float32Array, part?: Uint8Array) => {
+  const parts = new Uint8Array(corners(solid)), colors = new Uint8Array(parts.length * 3)
+  const facing = new Float32Array(parts.length * 3), faced = solid.every((m) => m.normal)
+  /** each corner of each triangle in turn, turned, and the body's with its part and the way it faces */
+  const put = (list: readonly ModelMesh[], out: Float32Array, body: boolean) => {
     let at = 0
     for (const m of list) {
-      const p = m.position, kind = m.material === 'secondary' ? SECONDARY : PRIMARY
+      const p = m.position, rgb = m.color.slice(0, 3).map(screen), part = partOf(rgb)
       for (const i of m.index) {
         out[at * 3] = -p[i * 3]! * 1000
         out[at * 3 + 1] = p[i * 3 + 2]! * 1000
         out[at * 3 + 2] = p[i * 3 + 1]! * 1000
-        if (part) part[at] = kind
+        if (body) {
+          parts[at] = part
+          colors.set(rgb, at * 3)
+          if (m.normal) facing.set([-m.normal[i * 3]!, m.normal[i * 3 + 2]!, m.normal[i * 3 + 1]!], at * 3)
+        }
         at++
       }
     }
     return checked(out, 'This model has corners that are not there')
   }
-  return { points: put(solid, new Float32Array(parts.length * 3), parts), parts, discs: put(discs, new Float32Array(corners(discs) * 3)) }
+  const points = put(solid, new Float32Array(parts.length * 3), true)
+  return { points, normals: faced ? facing : flatNormals(points), parts, colors, discs: put(discs, new Float32Array(corners(discs) * 3), false), disc: [...(discs[0]?.color.slice(0, 3) ?? [1, 1, 1]).map((v) => screen(v) / 255), discs[0]?.color[3] ?? 1] }
 }
 /** A person's own STL file as a model: all of it in the first color, with no discs. */
 export function stlModel(bytes: Uint8Array): VehicleModel {
   const points = parseStl(bytes)
-  return { points, parts: new Uint8Array(points.length / 3), discs: new Float32Array(0) }
+  return { points, normals: flatNormals(points), parts: new Uint8Array(points.length / 3), colors: new Uint8Array(points.length), discs: new Float32Array(0), disc: [1, 1, 1, 1] }
 }
 
 /** An STL file, text or binary, turned by -90° about the vertical. Throws when it is none. */
@@ -104,7 +116,7 @@ function checked(t: Float32Array, why: string): Float32Array {
   return t
 }
 
-/** A normal for each corner, its triangle's: each face is lit flat */
+/** A normal for each corner of a model that comes without its own: its triangle's, so that each face is lit flat. */
 export function flatNormals(t: Triangles): Float32Array {
   const out = new Float32Array(t.length)
   for (let i = 0; i + 8 < t.length; i += 9) {

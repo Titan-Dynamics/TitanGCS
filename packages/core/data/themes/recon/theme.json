@@ -126,6 +126,8 @@
       "guided": "{palette.signal}",
       "compass": "#FFFFFF",
       "vehicle": {
+        "primary": "#FFFFFF",
+        "secondary": "#000000",
         "heading": "#FFFFFF",
         "bearing": "{palette.signal}",
         "course": "{palette.mist}",

@@ -4,6 +4,7 @@
  */
 import { MercatorCoordinate, type Map as GlMap } from 'maplibre-gl'
 import { BufferAttribute, BufferGeometry, Mesh, type Matrix3, type Matrix4, type RawShaderMaterial, type Vector2, type Vector3, type Vector4 } from 'three'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { multiply, type Mat4 } from '@tgcs/core/map3d/matrix.ts'
 import { trafficColor } from '@tgcs/core/map3d/traffic.ts'
 import { distanceOf } from '@tgcs/core/mission/geodesy.ts'
@@ -109,11 +110,10 @@ export class Aircraft {
     const m = aircraftModel(name, () => this.#map.triggerRepaint())
     if (!m) return undefined
     const of = (mesh: { position: Float32Array; index: Uint32Array }) => new BufferGeometry().setAttribute('position', new BufferAttribute(mesh.position, 3)).setIndex(new BufferAttribute(mesh.index, 1))
-    // lit by its faces, as it was made: each face its own corners
-    const lit = of(m.body).toNonIndexed()
-    lit.computeVertexNormals()
-    // its edge by its corners' own outward ways, which its faces share
-    const edge = of(m.body)
+    // lit the way its corners face, as each of the files says
+    const lit = of(m.body).setAttribute('normal', new BufferAttribute(m.body.normal!, 3))
+    // its edge goes out from its corners, one to a place: a file has one for each way a place faces, which would come apart
+    const edge = mergeVertices(of(m.body))
     edge.computeVertexNormals()
     // how far below its middle it reaches, as a share of its half: it is lifted by that off the ground
     let low = 0

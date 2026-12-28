@@ -15,10 +15,14 @@ it('reads every model: a body, closed and within two across, and discs only wher
     expect(body.index.length % 3, name).toBe(0)
     expect(Math.max(...body.index), name).toBeLessThan(body.position.length / 3)
     expect(Math.max(...body.position.map(Math.abs)), name).toBeLessThanOrEqual(1.0001)
+    // the way each corner faces, which it is lit by
+    expect(body.normal?.length, name).toBe(body.position.length)
+    expect(body.normal!.every((_, i, n) => i % 3 !== 0 || Math.abs(Math.hypot(n[i]!, n[i + 1]!, n[i + 2]!) - 1) < 0.01), name).toBe(true)
     // closed: each edge is had by two faces, once each way
-    const edges = new Map<string, number>()
+    const edges = new Map<string, number>(), places = new Map<string, number>()
+    const placeOf = (i: number) => { const key = [0, 1, 2].map((k) => body.position[i * 3 + k]! + 0).join(' '); if (!places.has(key)) places.set(key, places.size); return places.get(key)! }
     for (let i = 0; i < body.index.length; i += 3) for (let k = 0; k < 3; k++) {
-      const a = body.index[i + k]!, b = body.index[i + ((k + 1) % 3)]!, key = a < b ? `${a} ${b}` : `${b} ${a}`
+      const a = placeOf(body.index[i + k]!), b = placeOf(body.index[i + ((k + 1) % 3)]!), key = a < b ? `${a} ${b}` : `${b} ${a}`
       edges.set(key, (edges.get(key) ?? 0) + (a < b ? 1 : -1))
     }
     expect([...edges.values()].every((n) => n === 0), name).toBe(true)
