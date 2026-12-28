@@ -3,31 +3,30 @@
 #splash{display:none}
 #splash:target{display:block;position:fixed;inset:0;z-index:2147483647;overflow:hidden;animation:splash-end 0s 15s forwards}
 #splash i{position:absolute;inset:0}
-#splash .ground{background:#000}
-/* the picture, in the logo and three layers of parts: it comes into focus, and goes on growing slowly for as long as it is there */
-#splash img{position:absolute;inset:25%;width:50%;height:50%;object-fit:contain;animation:splash-in 1s cubic-bezier(.2,.7,.2,1) both,splash-drift 6s linear both}
+#splash .ground{background:#000;will-change:opacity}
+/* the picture, in the logo and three layers of parts: it comes into focus, and goes on growing slowly for as long as it is there. will-change: drawn once, not anew and larger as it flies off */
+#splash img{position:absolute;inset:25%;width:50%;height:50%;object-fit:contain;animation:splash-in 1s cubic-bezier(.2,.7,.2,1) both,splash-drift 15s linear both;will-change:transform,scale,filter,opacity}
 /* a light that passes over it once: what is black stays black, and the gray parts light up */
 #splash .light{mix-blend-mode:color-dodge;background:linear-gradient(105deg,#0000 40%,#ddd 50%,#0000 60%);animation:splash-light 1.9s .9s cubic-bezier(.35,.2,.65,.8) both}
-/* the page is black from its first picture on */
-html:not(:has(#root > *)),html:not(:has(#root > *)) body{background:#000!important}
 /* the browser has these over everything: they come once it has gone */
 html:has(#splash:target) :is(dialog,[popover]){visibility:hidden!important}
 
-/* The end, as long as LEAVES in splash.ts: the logo and the parts fly off, each at a speed of its own, as the interface comes into focus. */
-#splash.leaves{pointer-events:none;--time:1.6s}
+/* The end, as long as LEAVES in splash.ts: the logo and the parts fly off, each at a speed of its own, and then the black goes and the interface comes into focus. All by one
+   curve, an exponential one that starts from standing still, so that it goes on from the slow growing without a jolt. */
+#splash.leaves{pointer-events:none;--time:.8s;--late:.25s;--away:cubic-bezier(.55,0,.8,.15)}
 #splash.leaves .light{display:none}
-#splash.leaves .lens{animation:splash-lens var(--time) ease-in-out both}
-#splash.leaves .ground{animation:splash-fade var(--time) cubic-bezier(.45,0,.55,1) both}
-#splash.leaves img{--far:1.9;animation:splash-drift 6s linear both,splash-off var(--time) cubic-bezier(.55,0,.75,.55) both}
+#splash.leaves .lens{animation:splash-lens calc(var(--time) - var(--late)) var(--late) var(--away) both}
+#splash.leaves .ground{animation:splash-fade calc(var(--time) - var(--late)) var(--late) var(--away) both}
+#splash.leaves img{--far:1.9;animation:splash-drift 15s linear both,splash-off var(--time) var(--away) both}
 #splash.leaves img:nth-of-type(1){--far:2.8}
 #splash.leaves img:nth-of-type(2){--far:4}
 #splash.leaves img:nth-of-type(3){--far:5.6}
 
 @keyframes splash-in{from{opacity:0;filter:blur(24px);transform:scale(.88)}}
-@keyframes splash-drift{to{scale:1.08}}
+@keyframes splash-drift{to{scale:1.2}}
 @keyframes splash-light{from{transform:translateX(-45%)}to{transform:translateX(45%)}}
 @keyframes splash-lens{from{backdrop-filter:blur(24px)}to{backdrop-filter:blur(0)}}
-@keyframes splash-fade{85%,to{opacity:0}}
+@keyframes splash-fade{to{opacity:0}}
 @keyframes splash-off{to{transform:scale(var(--far));filter:blur(14px);opacity:0}}
 /* where the interface never came to take it away */
 @keyframes splash-end{to{visibility:hidden}}

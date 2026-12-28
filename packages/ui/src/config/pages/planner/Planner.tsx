@@ -85,6 +85,7 @@ function Appearance() {
       <KeyValue name="HUD"><Select label="HUD shape" onCard width={170} value={aspect} onChange={setAspect} options={[{ value: '16:9', label: '16:9' }, { value: '4:3', label: '4:3' }, { value: 'free', label: 'Fill the space' }]} /></KeyValue>
       <Checkbox checked={autoHide} onChange={setAutoHide} tip="A press on the logo shows it. Choosing a theme sets it to the theme's.">Auto hide left panel when connected</Checkbox>
       <SettingCheck setting="always_fullscreen" first>Always start full screen</SettingCheck>
+      {!inBrowser && <SettingCheck setting="show_splash" first>Show splash screen</SettingCheck>}
     </Card>
   )
 }

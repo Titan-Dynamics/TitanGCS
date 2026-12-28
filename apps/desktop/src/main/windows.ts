@@ -129,7 +129,7 @@ export class Windows {
     win.webContents.on('console-message', ({ level, message, sourceId, lineNumber }) =>
       this.#log.write(query['view'] ?? 'window', level === 'error' || level === 'warning' ? level : 'info', `${message}${level === 'error' && sourceId ? ` (${sourceId}:${lineNumber})` : ''}`))
     // the main one is there from the start (openMain)
-    if (!underTest && !splash) win.once('ready-to-show', () => win.show())
+    if (!underTest && query['view']) win.once('ready-to-show', () => win.show())
     else if (away) win.once('ready-to-show', () => win.showInactive())
     win.on('closed', () => {
       this.#served.get(win)?.close()
@@ -144,13 +144,13 @@ export class Windows {
     void win.loadURL(page.href)
   }
 
-  /** TP MainV2.cs, which has "(dev build)" on one that isn't a release, where this has its number, and maximized unless `always_fullscreen` is off, then where it was left, if a screen still shows that. It is there at once, black, and its page comes with what this returns. */
+  /** TP MainV2.cs, which has "(dev build)" on one that isn't a release, where this has its number, and maximized unless `always_fullscreen` is off, then where it was left, if a screen still shows that. It is there at once, and its page comes with what this returns. */
   openMain(query: Record<string, string>): () => void {
     const s = this.#settings
     const [x, y] = [s.int('MainLocX'), s.int('MainLocY')]
     const [width, height] = [s.int('MainWidth') ?? 1440, s.int('MainHeight') ?? 900]
     // all black while the splash screen is there (renderer/splash.ts), its buttons too; the theme's as the page leaves #splash
-    let splash = !underTest
+    let splash = s.bool('show_splash', !underTest)
     const win = this.#create(query, { width, height, ...(x !== undefined && y !== undefined && onScreen(x, y) ? { x, y } : {}) }, title(), ownTitleBar ? { titleBarStyle: 'hidden', titleBarOverlay: { ...buttons(s), ...(splash && { symbolColor: BLACK }) } } : {}, splash)
     const dress = () => {
       if (ownTitleBar) win.setTitleBarOverlay(buttons(s))

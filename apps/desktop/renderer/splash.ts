@@ -1,7 +1,7 @@
 import { sleep } from '@tgcs/core/util/time.ts'
 
 /** How long the splash screen stays, from its first picture on, and how long it takes to go (splash.css), in ms; and how much faster by a press. */
-const STAYS = 3500, LEAVES = 1600, HURRY = 3
+const STAYS = 3500, LEAVES = 800, HURRY = 3
 
 /** Takes the splash screen away into the interface, once it has stayed its time and that is there (`ready`); a press does at once. */
 export async function endSplash(ready: Promise<unknown>): Promise<void> {
