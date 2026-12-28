@@ -19,10 +19,12 @@ async function draw(width: number, height: number, style = '', box = { x: 0, y: 
   await page.setContent(`<style>body{margin:0;overflow:hidden}svg{position:absolute;overflow:visible;left:${box.x}px;top:${box.y}px;width:${box.size}px;height:${box.size}px}${style}</style>${picture}`)
   return page.screenshot({ omitBackground: true })
 }
+/** Letters thinner than a pixel come out gray: in the small ones, as the taskbar has, they are thicker, and white. */
+const letters = (size: number) => (size <= 64 ? `#word{stroke-width:${size <= 48 ? 28 : 22}px}` : '')
 /** Whole, as it is drawn, at every size. */
-const square = (size: number) => draw(size, size)
+const square = (size: number) => draw(size, size, letters(size))
 /** As macOS has its own: 824 of 1024 px, with a shadow round it. */
-const mac = (size: number) => draw(size, size, `svg{filter:drop-shadow(0 ${size * 0.012}px ${size * 0.012}px #0006)}`, { x: size * 0.0977, y: size * 0.0977, size: size * 0.8047 })
+const mac = (size: number) => draw(size, size, `svg{filter:drop-shadow(0 ${size * 0.012}px ${size * 0.012}px #0006)}${letters(size)}`, { x: size * 0.0977, y: size * 0.0977, size: size * 0.8047 })
 
 /** ICO: a folder of PNGs, which Windows reads at every size since Vista. */
 function ico(pictures: { size: number; png: Buffer }[]): Buffer {
