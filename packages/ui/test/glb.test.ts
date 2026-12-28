@@ -6,7 +6,9 @@ import { readGlb } from '../src/map/airspace/glb.ts'
 const dir = new URL('../src/map/airspace/models/', import.meta.url)
 it('reads every model: a body, closed and within two across, and discs only where something turns', () => {
   const names = readdirSync(dir).filter((n) => n.endsWith('.glb')).map((n) => n.slice(0, -4)).sort()
-  expect(names).toEqual(['balloon', 'emergency_surface', 'heavy', 'highly_manuv', 'large', 'light', 'parachute', 'rotocraft', 'service_surface', 'small', 'uav', 'unknown'])
+  expect(names).toEqual(['airship', 'balloon', 'business_jet', 'chinook', 'cluster_obstacle', 'emergency_surface', 'glider', 'hang_glider', 'heavy', 'high_vortex_large',
+    'highly_manuv', 'large', 'light', 'line_obstacle', 'military_transport', 'parachute', 'point_obstacle', 'powered_parachute', 'regional_turboprop', 'rotocraft',
+    'service_surface', 'small', 'space', 'twin_piston', 'twin_turboprop', 'uav', 'ultralight', 'unknown', 'widebody_twin'])
   for (const name of names) {
     const meshes = readGlb(new Uint8Array(readFileSync(new URL(`${name}.glb`, dir))))
     const body = meshes.find((m) => m.name === 'body')!
@@ -20,7 +22,7 @@ it('reads every model: a body, closed and within two across, and discs only wher
       edges.set(key, (edges.get(key) ?? 0) + (a < b ? 1 : -1))
     }
     expect([...edges.values()].every((n) => n === 0), name).toBe(true)
-    expect(meshes.filter((m) => m.name === 'disc').length, name).toBe({ light: 1, small: 1, uav: 1, rotocraft: 2 }[name] ?? 0)
+    expect(meshes.filter((m) => m.name === 'disc').length, name).toBe({ light: 1, small: 1, uav: 1, rotocraft: 2, chinook: 2, military_transport: 4, powered_parachute: 1, regional_turboprop: 2, twin_piston: 2, twin_turboprop: 2, ultralight: 1 }[name] ?? 0)
   }
 })
 it('refuses what is not a GLB', () => {

@@ -251,7 +251,7 @@ export function Radar() {
       for (const { planes, seen: left } of [{ planes: mostNear, seen: 1 }, ...(going ? [going] : [])])
         for (const b of blips(planes, own, up, now, range, reach, eased)) {
           const color = threatColor(b.plane, b.away, colors)
-          const { name, scale } = sprite(b.plane.category), shape = spriteShape(name), size = scale * TINY * k * (b.plane.onGround ? GROUNDED : 1)
+          const { name, scale } = sprite(b.plane.category, b.plane.type), shape = spriteShape(name), size = scale * TINY * k * (b.plane.onGround ? GROUNDED : 1)
           if (!shape) continue
           ctx.save()
           ctx.globalAlpha = left

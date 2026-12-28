@@ -30,7 +30,10 @@ const AIRCRAFT_EDGE = 1.6
 /** an aircraft's circle is TP's ADSB Size across, a fifth of it on the ground, and no smaller than this on the screen, in pixels */
 const ADSB_SIZE = 500, LEAST_GLOW = 26
 /** the aircraft that have wings to bank with */
-const WINGED = new Set(['light', 'small', 'large', 'heavy', 'highly_manuv', 'uav', 'unknown'])
+const WINGED = new Set([
+  'light', 'small', 'large', 'heavy', 'highly_manuv', 'uav', 'unknown', 'glider', 'business_jet', 'widebody_twin', 'regional_turboprop', 'twin_turboprop',
+  'twin_piston', 'military_transport', 'high_vortex_large', 'space', 'hang_glider', 'ultralight',
+])
 /** and no larger than this share of the picture's height */
 const MOST_GLOW = 0.11
 /** the corners in place of that circle are this much of its size, by the maintainer: small, and larger and smaller as it is */
@@ -73,7 +76,7 @@ export class Aircraft {
     // as many as Max, the nearest
     return [...nearestTraffic(useTraffic.getState().planes, from, now).map((p) => ({ p, seen: 1 })), ...(going?.planes ?? []).map((p) => ({ p, seen: going!.seen }))].filter(({ p }) => p.obstacle === undefined).map(({ p, seen }) => {
       const at = predict(p, now), ground = this.#map.queryTerrainElevation([at.lng, at.lat]), away = distanceOf(from, at)
-      const { name, scale } = sprite(p.category), tint = planeColor(p)
+      const { name, scale } = sprite(p.category, p.type), tint = planeColor(p)
       return {
         lat: at.lat, lng: at.lng, alt: Math.max(at.alt, (ground ?? at.alt) + ABOVE_GROUND), color: trafficColor(away, p.onGround, colors), radius: ADSB_SIZE / 2 / (p.onGround ? 5 : 1), away,
         ...solidColor(tint), ground: ground ?? at.alt, name, heading: p.trackKnown ? shownHeading(p.id, p.heading) : 0, scale, seen,

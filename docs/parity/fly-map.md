@@ -29,7 +29,7 @@ Sources read: `GCSViews/FlightData.cs`, `Controls/{DataMapOverlay,Map2DSettingsD
 - The takeoff altitude is in meters, as in TP, and the box says so. Fly To Coords checks its coordinates. The EKF origin can be set over the sea (TP refuses where it has no ground height).
 - Points of interest are kept in the setting `poi.txt`, in the format of TP's file. Import and Export use that format.
 - TP's picture of one's own for the vehicles (Choose Image, `custom_aircraft_icon`, `GMapMarkerCustom`) is not here, by the maintainer: a vehicle is a model in the map, of the STL file that Map Settings names where there is one.
-- ADSB's aircraft are not TP's pictures (`GMapMarkerADSBPlane`'s 72 px sprites, colored where they were white), by the maintainer: a low-poly model for each of the same categories (`map/airspace/models/*.glb`, read by `glb.ts`), in the aircraft's color with the map's dark edge round it, see-through discs where a propeller or a rotor turns, banked into its turns. The radar draws their outlines (`aircraft.ts`).
+- ADSB's aircraft are not TP's pictures (`GMapMarkerADSBPlane`'s 72 px sprites, colored where they were white), by the maintainer: a low-poly model for each aircraft type it knows (193 ICAO types) and else for each category, 29 in all (`map/airspace/models/*.glb`, chosen in `trafficModels.ts`, read by `glb.ts`), in the aircraft's color with the map's dark edge round it, see-through discs where a propeller or a rotor turns, banked into its turns. The radar draws their outlines (`aircraft.ts`, `radarShapes.ts`).
 - With several vehicles each has its number under it. TP writes it on copters only.
 
 ## The right-click menu (P-DEV-08)

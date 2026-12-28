@@ -1,8 +1,7 @@
 import { create } from 'zustand'
-import { ADSB_EMITTER_TYPE as E } from '@tgcs/core/mavlink/generated/enums.ts'
 import type { TrafficState } from '@tgcs/core/api/traffic.ts'
 import { distanceOf } from '@tgcs/core/mission/geodesy.ts'
-import { categoryName, DEFAULT_SERVER, emitterOf, migrateServer, predict, type Plane } from '@tgcs/core/outputs/adsb/index.ts'
+import { categoryName, DEFAULT_SERVER, migrateServer, predict, type Plane } from '@tgcs/core/outputs/adsb/index.ts'
 import { fastRef, link, readSetting, useVehicles } from '../../stores/index.ts'
 import type { DisplayUnits } from '@tgcs/core/util/units.ts'
 import { pure, trafficColor, type TrafficColors } from '@tgcs/core/map3d/traffic.ts'
@@ -97,16 +96,7 @@ export function trafficConfig(read: (key: string, fallback: string) => string): 
   }
 }
 
-/** TP GMapMarkerADSBPlane: the picture for each kind, and its scale */
-export function sprite(category: string): { name: string; scale: number } {
-  const pictures: Record<number, [string, number?]> = {
-    [E.LIGHT]: ['light'], [E.SMALL]: ['small'], [E.LARGE]: ['large', 1.25], [E.HIGH_VORTEX_LARGE]: ['heavy', 1.5], [E.HEAVY]: ['heavy', 1.5], [E.HIGHLY_MANUV]: ['highly_manuv'],
-    [E.ROTOCRAFT]: ['rotocraft'], [E.GLIDER]: ['balloon'], [E.LIGHTER_AIR]: ['balloon'], [E.PARACHUTE]: ['parachute'], [E.ULTRA_LIGHT]: ['balloon'], [E.UAV]: ['uav'],
-    [E.EMERGENCY_SURFACE]: ['emergency_surface'], [E.SERVICE_SURFACE]: ['service_surface'], [E.POINT_OBSTACLE]: ['balloon'],
-  }
-  const [name, scale = 1] = pictures[emitterOf(category)] ?? ['unknown']
-  return { name, scale: scale * 0.5 }
-}
+export { sprite } from './trafficModels.ts'
 export const planeColor = (p: Pick<Plane, 'onGround' | 'threat'>): string => (p.onGround ? token('map.traffic.grounded') : p.threat === 2 ? token('map.traffic.danger') : token('map.traffic.plane'))
 const colorsOf = (part: 'traffic.away' | 'radar'): TrafficColors => {
   const of = (which: keyof TrafficColors) => rgbOf(`map.${part}.${which}` satisfies TokenName).map((c) => c / 255) as unknown as TrafficColors['near']
