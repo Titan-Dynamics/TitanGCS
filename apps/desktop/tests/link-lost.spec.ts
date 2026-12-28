@@ -43,8 +43,9 @@ test('a lost link shows as lost, and its vehicle’s link quality falls to 0', S
     await expect(card.getByText('Link lost')).toBeVisible()
     await expect(chip.locator('.bars')).toHaveClass(/\blost\b/)
     // falling: below what it was within 2 s, and 0 once 10 s have passed
-    await expect(card).not.toContainText('Link100%', { timeout: 3_000 })
-    await expect(card).toContainText('Link0%', { timeout: 15_000 })
+    const quality = card.locator('[data-tip="Link"]')
+    await expect(quality).not.toHaveText('100%', { timeout: 3_000 })
+    await expect(quality).toHaveText('0%', { timeout: 15_000 })
     // the last of what came is kept, dimmed, as TP's (QuickView.IsConnected, HUD connected)
     await expect(height).toContainText('42')
     await expect(height).toHaveClass(/\bdim\b/)
