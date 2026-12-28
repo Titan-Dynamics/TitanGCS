@@ -119,6 +119,7 @@ export const webWith = (o: WebOptions = {}): FeatureFactory<Pick<typeof outputsM
   async function guided(lat: number, lng: number, alt: number): Promise<string> {
     const at = ctx.selected()
     if (!at) return 'Failed Guide Mode Wp: no vehicle is connected'
+    if (ctx.control.device !== undefined) return `Failed Guide Mode Wp: ${ctx.control.device} has control`
     if (![lat, lng, alt].every(Number.isFinite)) return 'Failed Guide Mode Wp: a number is missing'
     try {
       await guidedTo(at[0], at[1], { lat, lng, alt, frame: MAV_FRAME.GLOBAL_RELATIVE_ALT })
@@ -237,7 +238,7 @@ export const webWith = (o: WebOptions = {}): FeatureFactory<Pick<typeof outputsM
     const control = mayControl(q)
     const offs = ctx.links().map((l) => l.onRaw((b) => { if (s.bufferedAmount < 1 << 20) s.send(b) }))
     s.on('message', (d, binary) => {
-      if (control && binary) ctx.selected()?.[0].sendRaw(d instanceof ArrayBuffer ? new Uint8Array(d) : Array.isArray(d) ? Buffer.concat(d) : d)
+      if (control && binary && ctx.control.device === undefined) ctx.selected()?.[0].sendRaw(d instanceof ArrayBuffer ? new Uint8Array(d) : Array.isArray(d) ? Buffer.concat(d) : d)
     })
     s.on('close', () => { for (const off of offs) off() })
   }

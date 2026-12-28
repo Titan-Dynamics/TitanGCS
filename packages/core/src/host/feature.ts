@@ -24,6 +24,8 @@ export interface HostContext {
   emit<K extends keyof LinkEvents & string>(event: K, data: LinkEvents[K]): void
   /** For every link, now and later. What it returns is called when that link goes. */
   onLink(cb: (link: Link) => void | (() => void)): void
+  /** the joined device that has control: no other way in, as a page of the web server, commands an aircraft meanwhile */
+  readonly control: { device?: string | undefined }
 }
 export interface Feature<M extends AnyMethods> {
   handlers: Handlers<M>

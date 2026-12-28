@@ -1375,6 +1375,7 @@
   "FAIL: no attitude data": ["FALLO: sin datos de actitud", "ÉCHEC : pas de données d’attitude", "FEHLER: keine Lagedaten"],
   "Failed Guide Mode Wp: a number is missing": ["Falló el WP en modo Guided: falta un número", "Échec du WP en mode Guided : il manque un nombre", "Guided-WP fehlgeschlagen: eine Zahl fehlt"],
   "Failed Guide Mode Wp: no vehicle is connected": ["Falló el WP en modo Guided: no hay ningún vehículo conectado", "Échec du WP en mode Guided : aucun véhicule connecté", "Guided-WP fehlgeschlagen: kein Fahrzeug verbunden"],
+  "Failed Guide Mode Wp: {0} has control": ["Falló el WP en modo Guided: {0} tiene el control", "Échec du WP en mode Guided : {0} a le contrôle", "Guided-WP fehlgeschlagen: {0} hat die Steuerung"],
   "Failed to arm/disarm": ["No se pudo armar/desarmar", "Échec de l’armement/désarmement", "Scharfschalten/Entschärfen fehlgeschlagen"],
   "Failed to connect and send the reboot command": ["No se pudo conectar y enviar el comando de reinicio", "Échec de la connexion et de l’envoi de la commande de redémarrage", "Verbinden und Senden des Neustartbefehls fehlgeschlagen"],
   "Failed to connect and send the reboot command. Plug the board in first.": ["No se pudo conectar y enviar el comando de reinicio. Enchufar antes la placa.", "Échec de la connexion et de l’envoi de la commande de redémarrage. Brancher d’abord la carte.", "Verbinden und Senden des Neustartbefehls fehlgeschlagen. Zuerst das Board anschließen."],

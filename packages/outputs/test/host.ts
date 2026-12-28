@@ -25,6 +25,7 @@ export function host(state: Record<string, unknown> = {}) {
   }
   const ctx = {
     config: { authKeys: [] }, links: () => [link], selected: () => [link, v], at: () => [link, v], logDir: () => undefined, emit: (e: string, d: unknown) => { events.push([e, d]) },
+    control: {} as HostContext['control'],
     onLink: (cb: (l: unknown) => void | (() => void)) => { const c = cb(link); if (c) cleanups.push(c) },
   } as unknown as HostContext
   return {

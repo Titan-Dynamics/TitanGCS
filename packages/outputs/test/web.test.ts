@@ -92,6 +92,14 @@ describe('the web server', () => {
     const q = (remoteAddress: string, hostName = '127.0.0.1:1') => mayControl({ socket: { remoteAddress } as never, headers: { host: hostName } })
     expect([q('127.0.0.1'), q('::ffff:127.0.0.1'), q('::1'), q('192.168.1.5'), q('::ffff:10.0.0.1'), q('127.0.0.1', 'name')]).toEqual([true, true, true, false, false, false])
   })
+  it('commands nothing while a joined device has control', async () => {
+    const n = h.events.length
+    h.ctx.control.device = 'pixel'
+    expect(await (await get('/guided?lat=-35.3&lng=149.1&alt=20')).text()).toBe('Failed Guide Mode Wp: pixel has control')
+    expect(h.events).toHaveLength(n)
+    h.ctx.control.device = undefined
+    expect(await (await get('/guided?lat=-35.3&lng=149.1&alt=20')).text()).toBe('Sent Guide Mode Wp')
+  })
   it('takes no command from a page of another site, or of another program here, that keeps back where it is from', async () => {
     const n = h.events.length
     const picture = { 'Sec-Fetch-Mode': 'no-cors', 'Sec-Fetch-Dest': 'image' }

@@ -89,6 +89,7 @@ export class LinkHost {
       ftp: (key) => this.#ftpOf(key),
       emit: (e, d) => this.#emit(e, d),
       onLink: (cb) => void this.#onLink.push(cb),
+      control: {},
     }
     this.#features = Object.values({ ...builtIn, ...extra }).map((make) => make(ctx))
     this.#all = Object.assign({}, this.#handlers, ...this.#features.map((f) => f.handlers)) as Handlers<typeof linkMethods>

@@ -8,7 +8,7 @@ import { dirname } from 'node:path'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { z } from 'zod'
 import type { SharedDevice, ShareState, shareMethods } from '@tgcs/core/api/share.ts'
-import type { FeatureFactory } from '@tgcs/core/host/feature.ts'
+import type { FeatureFactory, HostContext } from '@tgcs/core/host/feature.ts'
 import type { Port } from '@tgcs/core/rpc/index.ts'
 import { fromWire, toWire } from '@tgcs/core/rpc/wire.ts'
 import { forDevice, forLaptop, watchRuns, type Running } from '@tgcs/core/share/access.ts'
@@ -49,6 +49,7 @@ export function shareWith(o: ShareOptions): { feature: FeatureFactory<typeof sha
   let web: Server | undefined, page: RequestListener | undefined
   let server: WebSocketServer | undefined, name = 'Laptop', code: { token: Uint8Array; until: number } | undefined, controller: string | undefined, dashboard: string | undefined
   let changed = (): void => undefined
+  let inControl: HostContext['control'] = {}
   let timer: ReturnType<typeof setInterval> | undefined
 
   const load = async (): Promise<Known[]> => (known ??= o.file ? await readFile(o.file, 'utf8').then((t) => z.array(z.object({ id: z.string(), name: z.string(), key: z.string() })).parse(JSON.parse(t)), () => []) : [])
@@ -66,6 +67,7 @@ export function shareWith(o: ShareOptions): { feature: FeatureFactory<typeof sha
   /** One at a time; undefined gives it back to the laptop. */
   const control = (id: string | undefined) => {
     controller = id
+    inControl.device = nameOf(id)
     for (const [k, j] of joined) {
       j.role = k === id ? 'control' : 'view'
       if (k === id) j.asks = false
@@ -210,6 +212,7 @@ export function shareWith(o: ShareOptions): { feature: FeatureFactory<typeof sha
     local: (port) => watchRuns(forLaptop(port, () => nameOf(controller)), running),
     feature: (ctx) => {
       changed = () => ctx.emit('share', state())
+      inControl = ctx.control
       return {
         handlers: {
           'share.state': async () => {

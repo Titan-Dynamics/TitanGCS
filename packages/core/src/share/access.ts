@@ -57,12 +57,30 @@ export function gated(port: Port, ask: (method: string, params: unknown) => Answ
   }
 }
 export const forDevice = (port: Port, state: () => { role: Role; controller: string }): Port => gated(port, (m, p) => answerTo(state().role, state().controller, m, p), EVENTS)
-/** What else the laptop sends to an aircraft. Stopping is always let through. */
+/**
+ * What the laptop's own windows may still ask while a device has control: what stops something, what reads, what an aircraft goes by and is no
+ * order (corrections, traffic, the time, who flies it), and what never leaves the laptop. Anything else waits, also a method that is added and
+ * not listed here.
+ */
 const LAPTOP: ReadonlySet<string> = new Set<Name>([
-  'vehicle.sendMessage', 'vehicle.setAltOffset', 'joystick.run', 'swarm.run', 'swarm.goTo', 'scripts.run', 'passthrough.run', 'motor.test', 'outputs.drive', 'accel.calibrate', 'accel.confirm', 'compass.calibrate', 'compass.live',
-  'compassmot.run', 'px4flow.focus', 'dataflash.erase', 'ftp.write', 'ftp.remove', 'ftp.rename', 'ftp.createDirectory', 'ftp.upload', 'transponder.connect', 'transponder.control', 'transponder.save', 'camera.setting',
-  'signing.vehicle', 'signing.use', 'esp8266.write', 'esp8266.reset', 'terminal.write', 'repl.write', 'dowding.track', 'dowding.pointAt', 'params.readNames', 'output.start',
+  ...['link.list', 'link.connect', 'link.disconnect', 'link.setProtocol', 'ports.list', 'connect.configure', 'connect.scan', 'connect.network', 'radio.open', 'radio.data', 'radio.closed', 'host.configure', 'debug.mavlink'] as const,
+  ...['vehicle.list', 'vehicle.state', 'vehicle.messages', 'vehicle.modes', 'vehicle.select', 'vehicle.sendSystemTime', 'state.customFields', 'map3d.vehicles', 'ais.vessels', 'inspector.rates', 'inspector.watch', 'inspector.last'] as const,
+  ...['share.state', 'share.start', 'share.stop', 'share.remove', 'share.handOver', 'share.refuse', 'share.dashboard', 'share.takeBack', 'web.configure', 'web.state', 'web.image', 'web.plan', 'web.georef'] as const,
+  // what stops, and what a running one is told: none runs while a device has control
+  ...['motor.stop', 'outputs.stop', 'compassmot.finish', 'scripts.abort', 'rtk.stop', 'output.stop', 'mirror.remove', 'dronecan.disconnect', 'dronecan.gpsStop', 'joystick.change', 'joystick.reading', 'output.set'] as const,
+  // reads
+  ...['params.list', 'params.counts', 'mission.items', 'plan.take', 'plan.places', 'ftp.list', 'ftp.read', 'ftp.download', 'ftp.crc', 'dataflash.list', 'dataflash.download', 'dataflash.stream', 'compass.state', 'transponder.ask'] as const,
+  ...['sik.load', 'sik.identify', 'sik.signal', 'terminal.open', 'esp8266.read', 'osd.slots', 'camera.view', 'camera.about', 'camera.definition', 'camera.settings', 'dronecan.status', 'dronecan.adapters', 'dronecan.params', 'dronecan.files', 'dronecan.readFile', 'dronecan.inspect'] as const,
+  // what it goes by. An emergency is told at once, whoever has control
+  ...['rc.rate', 'rtk.status', 'rtk.start', 'rtk.survey', 'rtk.usePosition', 'rtk.septentrio', 'rtk.clearMessages', 'rtk.positions', 'rtk.savePositions', 'traffic.configure', 'traffic.center', 'traffic.state'] as const,
+  ...['remoteid.identity', 'remoteid.gps', 'remoteid.emergency', 'remoteid.state', 'remoteid.lines'] as const,
+  // the laptop's own
+  ...['playback.open', 'playback.set', 'speech.configure', 'speech.preview', 'speech.traffic', 'warnings.configure', 'warnings.colors', 'scripts.state', 'scripts.read', 'scripts.save', 'bluetooth.program', 'tfr.notices', 'nofly.zones', 'airports.near'] as const,
+  ...['mirror.add', 'mirror.state', 'mirror.clearLog', 'output.states', 'output.adapters', 'signing.load', 'signing.add', 'signing.remove', 'signing.setAside', 'signing.import', 'tracker.start', 'tracker.trim', 'tracker.find', 'tracker.stop', 'tracker.state'] as const,
+  ...['dowding.verify', 'dowding.start', 'dowding.stop', 'dowding.state', 'dowding.trackerConnect', 'dowding.trackerStop', 'dowding.trackerHome', 'dowding.cotStart', 'dowding.cotStop'] as const,
 ])
+/** Whether it may command an aircraft, or write to one. A Mirror that only listens does not. */
+export const commands = (method: string, params: unknown): boolean => !LAPTOP.has(method) || (method === 'mirror.add' && (params as { write?: unknown } | undefined)?.write === true)
 /** Those that go on flying the aircraft until they are ended: it isn't handed over meanwhile. */
 const RUNS: Readonly<Record<string, string>> = {
   'joystick.run': 'the joystick', 'swarm.run': 'the swarm', 'scripts.run': 'the script', 'passthrough.run': 'the passthrough', 'outputs.drive': 'the output test', 'accel.calibrate': 'the calibration', 'compassmot.run': 'the CompassMot test',
@@ -97,7 +115,7 @@ export function watchRuns(port: Port, running: Running): Port {
   }
 }
 /** The laptop's own windows, while a device has control: what would command the aircraft waits until it is taken back. */
-export const forLaptop = (port: Port, controller: () => string | undefined): Port => gated(port, (m) => {
+export const forLaptop = (port: Port, controller: () => string | undefined): Port => gated(port, (m, p) => {
   const who = controller()
-  return who !== undefined && (CONTROL.has(m) || LAPTOP.has(m)) ? { refuse: `${who} has control. Take it back in Connection first.` } : { pass: true }
+  return who !== undefined && commands(m, p) ? { refuse: `${who} has control. Take it back in Connection first.` } : { pass: true }
 })
