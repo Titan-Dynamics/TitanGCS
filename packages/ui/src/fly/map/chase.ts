@@ -3,6 +3,7 @@
  * CameraRig, Map3D.Input.cs).
  */
 import type { Map as GlMap } from 'maplibre-gl'
+import { DEG } from '@tgcs/core/util/math.ts'
 import { fromWheel, TRACKPAD } from '../../map/camera.ts'
 import { mapMode } from '../../map/view-mode.ts'
 import { readSetting } from '../../stores/index.ts'
@@ -10,19 +11,28 @@ import { readSetting } from '../../stores/index.ts'
 /** The wheel's notch, in pixels */
 const NOTCH = 100
 /**
- * Chase starts this many of the model's lengths behind the vehicle and this many degrees above it, so that the model is a
- * quarter of the picture's height; the wheel brings it as near and takes it as far as these, a tenth of the way with each
- * notch. A drag turns the camera about the vehicle by these degrees for a pixel, round it and up; two fingers by theirs.
+ * Chase starts close behind the vehicle, by the maintainer: so near that the model is this much as long as the picture is high,
+ * or this much of its width where that is less, and this many degrees above it. The two to change for nearer or further.
  */
-const BEHIND = 3.4, ABOVE = 5.7, NEAREST = 0.9, FARTHEST = 60, NOTCH_BY = 1.1, ROUND = 0.4, UP = 0.3, FINGERS = 0.7
+const OF_HEIGHT = 0.9, OF_WIDTH = 0.73, ABOVE = 5.7
+/** how high the picture is at a camera 1 away, which sees 60 degrees */
+const HIGH = 2 * Math.tan(30 * DEG)
+/**
+ * The wheel brings the camera as near and takes it as far as these, in the model's lengths, a tenth of the way with each notch.
+ * A drag turns it about the vehicle by these degrees for a pixel, round it and up; two fingers by theirs.
+ */
+const NEAREST = 0.7, FARTHEST = 60, NOTCH_BY = 1.1, ROUND = 0.4, UP = 0.3, FINGERS = 0.7
 /** how low under the vehicle and how high over it the chase camera goes, in degrees */
 const LOWEST = -25, HIGHEST = 85
 /** Where the chase camera is from the vehicle: how far, how far round from behind it, and how high, in degrees. */
 export interface Place { range: number; angle: number; lift: number }
 
-/** Chase's place, which starts behind the vehicle. `span`: the model's length, in meters, which its distances are by. */
-export function chaseOf(span: () => number) {
-  const behind = (): Place => ({ range: BEHIND * span(), angle: 0, lift: ABOVE })
+/**
+ * Chase's place, which starts behind the vehicle. `span`: the model's length, in meters, which its distances are by; `tall`: how
+ * high the picture is for its width.
+ */
+export function chaseOf(span: () => number, tall: () => number) {
+  const behind = (): Place => ({ range: (Math.max(1 / OF_HEIGHT, tall() / OF_WIDTH) * span()) / HIGH, angle: 0, lift: ABOVE })
   let place = behind()
   return {
     get place(): Place { return place },

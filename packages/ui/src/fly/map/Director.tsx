@@ -38,7 +38,7 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
   const rest = { maxPitch: map.getMaxPitch() }
   /** the model's length, in meters; before it is drawn, TP's models at their scale */
   const span = () => poses.spans.get(latest.current.vehicle ?? '') ?? latest.current.settings.scale * 1.4
-  const chase = chaseOf(span)
+  const chase = chaseOf(span, () => el.clientHeight / Math.max(1, el.clientWidth))
   /** the free views, which go with the vehicle until the map is moved away */
   const free = followOf(map)
   /** the map's view (2D, 3D, Chase or FPV) at the last look, and the flight on its way, if one is (flight.ts) */
