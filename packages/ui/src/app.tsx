@@ -13,7 +13,8 @@ import { ToastHost } from './components/Toast.tsx'
 import { toast } from './components/toasts.ts'
 import { TooltipHost } from './components/Tooltip.tsx'
 import { startJoysticks } from './joystick/session.ts'
-import './search/register.ts'
+import { preload } from './components/lazy.ts'
+import { Search } from './search/register.ts'
 import { PopOut, Shell } from './shell/Shell.tsx'
 import { followAutoConnect } from './connection/auto-connect.ts'
 import { ArmHint } from './sitl/DemoFlight.tsx'
@@ -155,6 +156,8 @@ export async function mount(root: HTMLElement, host?: BrowserHost): Promise<void
       <TooltipHost />
     </>}</InLanguage>,
   )
+  // what is typed right after Ctrl+K is lost for as long as its code is still on the way
+  if (view === null) preload([Search])
 }
 /** Everything there is, made anew once another language is chosen: a text is translated as its element is made (jsx/translate.ts). */
 function InLanguage({ children }: { children(): ReactNode }) {

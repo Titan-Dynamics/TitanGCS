@@ -3,7 +3,7 @@ import { lazy } from '../components/lazy.ts'
 import { ask } from '../components/dialogs.tsx'
 import { registerShellAction } from '../shell/actions.ts'
 
-const Search = lazy(() => import('./Search.tsx'))
+export const Search = lazy(() => import('./Search.tsx'))
 let open = false
 registerShellAction('search', () => {
   if (open) return
