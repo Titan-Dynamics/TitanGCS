@@ -41,7 +41,7 @@ export default function Gimbal() {
   if (!exists && !newer && !older) return <SetupPage title={PAGE}><Missing>This vehicle's firmware has no camera gimbal.</Missing></SetupPage>
   const modeChannel = whole(params, nameOf(params, 'FLTMODE_CH', 'MODE_CH'))
   /** the sticks are not for this, and the mode switch has no option to show it by */
-  const channel = { page: PAGE, slots: channels, hide: (c: string) => numberOf(c) <= 4, useOf: (c: string) => (numberOf(c) === modeChannel ? 'Flight mode' : undefined) }
+  const channel = { page: PAGE, slots: channels, hide: (c: string) => numberOf(c) <= 4, usedFor: (c: string) => (numberOf(c) === modeChannel ? 'Flight mode' : undefined) }
   const old = (name: string, scale: number) => ({ scale: params.has(name) ? 1 : scale })
   const folder = isPlaneFirmware(firmware) ? 'plane' : isRover(firmware) ? 'rover' : 'copter'
   const angles = (title: string, set: string) => (

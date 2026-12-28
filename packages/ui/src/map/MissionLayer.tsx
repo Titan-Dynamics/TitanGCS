@@ -18,7 +18,7 @@ import { css, slot, token, useAmount, useTokens } from '../theme/tokens.ts'
 
 /**
  * The height above sea level each of a mission's markers is drawn at, by its number: home on the ground, the others where their
- * frame puts them, relative ones from the ground at home. TP Map3D Overlays/MissionOverlay.cs, core map3d/mission.ts drawHeight.
+ * frame puts them, relative ones from the ground at home. TP Map3D Overlays/MissionOverlay.cs.
  */
 export function missionHeights(overlay: MissionOverlay, ground: (p: LngLat) => number | undefined): Map<number, number> {
   const home = overlay.markers.find((m) => m.number === 0)

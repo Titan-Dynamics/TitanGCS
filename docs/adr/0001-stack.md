@@ -23,8 +23,16 @@ The spec names the stack; this records the versions and what was checked (npm re
 | fflate | 0.8 | MIT | Zip |
 | fast-xml-parser | 5.12 | MIT | XML |
 | vitest, @playwright/test | 5.1, 1.66 | MIT, Apache-2.0 | Tests |
+| eslint-plugin-react-hooks | 7.1.1 | MIT | Lint: the rules of hooks |
 | electron-builder | 26.18 | MIT | Installers |
 
 All are compatible with GPL-3.0.
 
 Node 24 runs `.ts` files itself, so the build scripts and generators have no build step. That is why `erasableSyntaxOnly` is on.
+
+## Lint
+
+Added 2026-12-27.
+
+- `eslint-plugin-react-hooks` 7.1.1, React's own (facebook/react, last published 2026-12-22), pinned. Only `react-hooks/rules-of-hooks` is on, as an error, in `packages/ui` and `apps/*/src`. `exhaustive-deps` is off: many effects list what they react to on purpose; the React Compiler rules are off too. A function that is not a hook does not start with `use`.
+- typescript-eslint's `no-floating-promises`, which needs the types (`projectService`), in `packages/ui/src`, `packages/core/src`, `apps/desktop/src` and `apps/web/src` only. A promise left to run on purpose is marked `void`. Over the whole repository with the types, `eslint .` ran out of memory (4 GB) after 54 s; with these four folders it takes 33 s, against 11 s before.

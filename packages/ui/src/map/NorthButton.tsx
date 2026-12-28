@@ -1,7 +1,8 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Disc } from '../components/index.ts'
-import { faceNorth, useMapMode } from './camera.ts'
+import { faceNorth } from './camera.ts'
 import { useMap } from './MapView.tsx'
+import { useMapMode } from './view-mode.ts'
 
 /**
  * A compass whose needle points north as the map is turned; a press turns the map north up again, at the tilt it has. Not

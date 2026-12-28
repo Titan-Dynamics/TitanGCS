@@ -58,7 +58,7 @@ function open(instance: number): void {
   tell({ t: 'armed', instance, armed: isArmed(instance) })
   tell({ t: 'preview', instance, on: previews.has(instance) })
   const mine = () => feeds.get(instance) === abort
-  services.call('sitl.cameraFeed', { instance }, { signal: abort.signal, onProgress: (feed) => { if (mine()) tell({ t: 'feed', instance, feed }) } })
+  void services.call('sitl.cameraFeed', { instance }, { signal: abort.signal, onProgress: (feed) => { if (mine()) tell({ t: 'feed', instance, feed }) } })
     .catch(() => undefined).then(() => {
       if (!mine()) return
       feeds.delete(instance)

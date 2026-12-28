@@ -60,7 +60,8 @@ function BatteryCard({ n, waits, rebooting, onReboot }: { n: number; waits: bool
       <NumberField aria-label={`Battery ${n} ${title}, another`} value={Math.round(of(name))} min={-1} max={127} decimals={0} width={64} onChange={(x) => void writeParam(name, x)} />
     </Setting>
   )
-  const digital = on && !v && !c && started.get(useSelectedKey() ?? '')?.get(names.monitor) === monitor
+  const selected = useSelectedKey()
+  const digital = on && !v && !c && started.get(selected ?? '')?.get(names.monitor) === monitor
   return (
     <Card title={`Battery ${n}`} aria-label={`Battery ${n}`}>
       {on && <div className="fx g24 wrap" style={{ padding: '2px 0 6px' }}>

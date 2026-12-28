@@ -1,5 +1,6 @@
 import './missing.ts'
 import { mount } from '@tgcs/ui'
+import { catchErrors } from '@tgcs/ui/shell/errors.ts'
 import { startHost } from './host.ts'
 
 /** Map tiles come by the service worker: the interface waits until it has this page. One that came by http has none, and its server answers. */
@@ -14,6 +15,7 @@ async function tiles(): Promise<void> {
   await Promise.race([taken, new Promise((resolve) => setTimeout(resolve, 5000))])
 }
 
+catchErrors()
 const host = startHost()
 await tiles().catch((e: unknown) => console.error('Map tiles are not available', e))
 await mount(document.getElementById('root')!, host)

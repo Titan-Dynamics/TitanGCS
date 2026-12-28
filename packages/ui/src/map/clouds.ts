@@ -18,9 +18,10 @@ import { cloudFragment } from '../map3d/gl/shaders.ts'
 import { fastRef, readSetting } from '../stores/index.ts'
 import { useVehicles } from '../stores/vehicles.ts'
 import { rgbOf } from '../theme/tokens.ts'
-import { cameraEye, haze } from './camera.ts'
+import { cameraEye } from './eye.ts'
 import { baseOf } from './poses.ts'
 import { rendererOf } from './scene3d.ts'
+import { haze } from './sky.ts'
 
 /** a sheet in meters east and north of the eye's place, at a height above sea level */
 const vertex = `precision highp float;

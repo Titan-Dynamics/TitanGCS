@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
-import { fogFragment, fogVertex, TERRAIN } from '../src/map/fog.ts'
+import { fogFragment, fogVertex } from '../src/map/fog.ts'
+import { TERRAIN } from '../src/map/internals.ts'
 
 it('finds the lines it goes in after in the MapLibre the app has: with another one the ground would have no haze', () => {
   const bundle = readFileSync(fileURLToPath(import.meta.resolve('maplibre-gl')), 'utf8')

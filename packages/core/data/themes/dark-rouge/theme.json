@@ -32,9 +32,6 @@
     "progress": {
       "flown": "{palette.gold}"
     },
-    "stats": {
-      "fill": "{palette.rouge}"
-    },
     "hud": {
       "target": "{palette.rouge}",
       "titan": {
@@ -122,15 +119,9 @@
       "orbit": "{palette.rouge}",
       "sky3d": {
         "top": "#3A0814",
-        "horizon": "#FF3B4E",
-        "blank": "#FFC2CA"
+        "horizon": "#FF3B4E"
       },
-      "dot3d": "{palette.rouge}",
-      "scene": {
-        "route": "{palette.rouge}",
-        "target": "{palette.gold}",
-        "trail": "#5A1424"
-      }
+      "dot3d": "{palette.rouge}"
     }
   },
   "dark": {

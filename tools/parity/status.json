@@ -488,16 +488,16 @@
 "core/test/grid"
 ],
 "P-3D-01": [
-"open: V",
-"core/test/map3d; 144 fps on an M4; looked at"
+"open: U, V, performance budget",
+"the old engine, its tests and its frame rate went when the maintainer took it out: MapLibre draws the 3D map; looked at"
 ],
 "P-3D-02": [
 "done",
 "the one map: looked at"
 ],
 "P-3D-03": [
-"done",
-"core/test/map3d"
+"open: U",
+"the old engine and its tests went when the maintainer took it out: MapLibre draws the 3D map"
 ],
 "P-3D-04": [
 "open: V, S",

@@ -79,7 +79,7 @@ async function work<T>(title: string, run: (o: { signal: AbortSignal; onProgress
     if (stopped?.aborted) say('Cancelled')
     else {
       say(`Error ${e instanceof Error ? e.message : String(e)}`)
-      showError(title, e)
+      void showError(title, e)
     }
     return undefined
   }

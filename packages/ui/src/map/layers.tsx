@@ -49,10 +49,10 @@ export function GeoLayer({ id, data, layers, before }: { id: string; data: GeoJS
   }, [map, id, before])
   useEffect(() => {
     latest.current = data
-    map.getSource<GeoJSONSource>(id)?.setData(colored(data))
+    void map.getSource<GeoJSONSource>(id)?.setData(colored(data))
   }, [map, id, data])
   useEffect(() => useTokens.subscribe(() => {
-    map.getSource<GeoJSONSource>(id)?.setData(colored(latest.current))
+    void map.getSource<GeoJSONSource>(id)?.setData(colored(latest.current))
     for (const l of spec.current) {
       if (!map.getLayer(l.id)) continue
       const { paint = {} } = themed(l) as { paint?: Record<string, unknown> }

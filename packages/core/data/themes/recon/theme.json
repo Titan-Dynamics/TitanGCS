@@ -98,9 +98,6 @@
     "progress": {
       "flown": "{palette.signal}"
     },
-    "stats": {
-      "fill": "#FFFFFF"
-    },
     "hud": {
       "target": "{palette.signal}",
       "recon": {
@@ -201,13 +198,7 @@
       },
       "sky3d": {
         "top": "#32436B",
-        "horizon": "#5E789A",
-        "blank": "#AEBBCC"
-      },
-      "scene": {
-        "route": "#FFFFFF",
-        "target": "{palette.signal}",
-        "trail": "{palette.mist}"
+        "horizon": "#5E789A"
       }
     }
   },

@@ -13,19 +13,13 @@
  * nothing else changes (fog.test.ts holds the text).
  */
 import type { Map as GlMap } from 'maplibre-gl'
+import { TERRAIN } from './internals.ts'
 
 /** The air as it is now: its color 0 to 1, meters in one of the map's own units, 1 / meters through which sea level's air dims by e, 1 / meters over which it thins by e, and the eye's height, meters above sea level. */
 export interface Air { color: readonly [number, number, number]; metersPerUnit: number; invReach: number; invHeight: number; eye: number; /** where the map stops drawing the ground, in its own units: the air is whole there, and its edge not seen */ far: number }
 /** the share of the way to the ground's far edge from which the ground goes into the air's color, whole at the edge */
 const EDGE_FROM = 0.55, EDGE_TO = 0.97
 
-/** The lines it is put in after, as MapLibre 6.22 has them; and what they become. */
-export const TERRAIN = {
-  vertexOut: 'out vec2 v_texture_pos;',
-  vertexEnd: 'gl_Position=projectTileFor3D(a_pos3d.xy,ele-ele_delta);}',
-  fragmentIn: 'in vec2 v_texture_pos;void main() {',
-  fragmentEnd: 'fragColor=texture(u_texture,vec2(v_texture_pos.x,1.0-v_texture_pos.y));}',
-} as const
 /** A vertex shader of the ground's with the eye's distance (the clip's w, in the map's own units) and the height of each point, in meters. */
 export const fogVertex = (source: string): string | undefined =>
   source.includes(TERRAIN.vertexOut) && source.includes(TERRAIN.vertexEnd)
@@ -63,7 +57,7 @@ export function hookFog(map: GlMap, airNow: () => Air | undefined): void {
   hooked.add(gl)
   const ours = new WeakSet<WebGLShader>(), attached = new WeakMap<WebGLProgram, WebGLShader[]>()
   const places = new WeakMap<WebGLProgram, { fog: WebGLUniformLocation | null; color: WebGLUniformLocation | null; edge: WebGLUniformLocation | null }>()
-  const shaderSource = gl.shaderSource.bind(gl), attachShader = gl.attachShader.bind(gl), linkProgram = gl.linkProgram.bind(gl), useProgram = gl.useProgram.bind(gl)
+  const shaderSource = gl.shaderSource.bind(gl), attachShader = gl.attachShader.bind(gl), linkProgram = gl.linkProgram.bind(gl), glUseProgram = gl.useProgram.bind(gl)
   let air: Air | undefined, read = -Infinity
   gl.shaderSource = (shader, source) => {
     const fragment = fogFragment(source)
@@ -79,7 +73,7 @@ export function hookFog(map: GlMap, airNow: () => Air | undefined): void {
     if ((attached.get(program) ?? []).some((s) => ours.has(s))) places.set(program, { fog: gl.getUniformLocation(program, 'u_tgcs_fog'), color: gl.getUniformLocation(program, 'u_tgcs_fog_color'), edge: gl.getUniformLocation(program, 'u_tgcs_edge') })
   }
   gl.useProgram = (program) => {
-    useProgram(program)
+    glUseProgram(program)
     const at = program && places.get(program)
     if (!at) return
     const now = performance.now()

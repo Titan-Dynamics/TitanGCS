@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import type { MapMouseEvent } from 'maplibre-gl'
 import { Button, Disc, Icon, IconButton, Menu, Pill, type IconName, type MenuEntry } from '../components/index.ts'
-import { mapMode, setMapMode } from '../map/camera.ts'
+import { mapMode, setMapMode } from '../map/view-mode.ts'
 import { ModelLayer } from '../map/ModelLayer.tsx'
 import { NorthButton } from '../map/NorthButton.tsx'
 import { TiltButton } from '../map/TiltButton.tsx'

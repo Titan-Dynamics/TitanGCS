@@ -29,7 +29,7 @@ export function program(gl: GL, vertex: string, fragment: string, input: string)
 }
 export type Values = Record<string, number | readonly number[] | Float32Array>
 /** Uses it, with these values; ones the compiler found unused are left out. */
-export function use(gl: GL, { program: p, uniforms }: Program, values: Values): void {
+export function bindProgram(gl: GL, { program: p, uniforms }: Program, values: Values): void {
   gl.useProgram(p)
   for (const [name, v] of Object.entries(values)) {
     const u = uniforms.get(name)

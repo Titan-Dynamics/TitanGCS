@@ -333,7 +333,7 @@ test.describe('zooming', () => {
     const followed = await wheel()
     expect(followed.by).toBeGreaterThan(1.1)
     expect(Math.hypot(followed.x - mid.x, followed.y - mid.y)).toBeLessThan(110)
-    // moved away by hand, further than it comes back from (Director.tsx RING), it is the person's: about the pointer, as TP's
+    // moved away by hand, further than it comes back from (follow.ts RING), it is the person's: about the pointer, as TP's
     await page.mouse.move(mid.x + 150, mid.y + 120)
     await page.mouse.down()
     await page.mouse.move(mid.x, mid.y + 100, { steps: 5 })

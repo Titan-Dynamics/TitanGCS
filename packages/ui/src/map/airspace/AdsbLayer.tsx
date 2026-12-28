@@ -9,7 +9,8 @@ import { IconButton } from '../../components/index.ts'
 import { PlaneFacts } from './PlaneFacts.tsx'
 import { factsFrom, nearestTraffic, sprite, trafficFrom, useTraffic } from './traffic.ts'
 import { ABOVE_GROUND, drawnHalf } from './sprites.ts'
-import { mapMode, pixelsPerMeter, rigged } from '../camera.ts'
+import { pixelsPerMeter } from '../eye.ts'
+import { mapMode, rigged } from '../view-mode.ts'
 import { token } from '../../theme/tokens.ts'
 
 const RAD = Math.PI / 180

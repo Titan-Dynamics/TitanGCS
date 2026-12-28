@@ -9,6 +9,7 @@
  * a view are still on their way, as it does with any coarser tile it has. With another MapLibre the map is as it was.
  */
 import type { Map as GlMap } from 'maplibre-gl'
+import { tileIdClassOf, tileManagersOf, type TileId, type TileIdClass, type TileManager } from './internals.ts'
 
 /** A camera for what it needs of the ground: where it is, and how large it sees. */
 export interface Eye {
@@ -65,15 +66,6 @@ export function around(eye: Eye, source: { min: number; max: number; size: numbe
   return out
 }
 
-/** What of MapLibre's own is used here: a tile's name, and the manager of a source's tiles. */
-interface Id { key: string; canonical: { z: number }; scaledTo(z: number): Id }
-type IdClass = new (overscaledZ: number, wrap: number, z: number, x: number, y: number) => Id
-interface Manager {
-  _updateRetainedTiles?: (ideal: Id[], zoom: number) => unknown
-  _source?: { type?: string; minzoom?: number; maxzoom?: number; tileSize?: number; hasTile?: (id: Id) => boolean }
-  used?: boolean
-  usedForTerrain?: boolean
-}
 const taken = new WeakSet<object>()
 
 /** The eye has not moved enough for other tiles: a tenth of its height, and no less than five meters. */
@@ -89,19 +81,19 @@ const same = (a: Eye, b: Eye): boolean => {
  */
 export function keepAround(map: GlMap, eye: () => Eye | undefined): void {
   const take = (): void => {
-    const managers = (map as unknown as { style?: { tileManagers?: Record<string, Manager> } }).style?.tileManagers
+    const managers = tileManagersOf(map)
     for (const manager of Object.values(managers ?? {})) {
       const own = manager._updateRetainedTiles, type = manager._source?.type
       if (typeof own !== 'function' || taken.has(manager) || (type !== 'raster' && type !== 'raster-dem')) continue
       taken.add(manager)
-      let last: { eye: Eye; ids: Id[]; roots: Id[] } | undefined, Tile: IdClass | undefined
-      const kept = (ideal: Id[]): Id[] => {
+      let last: { eye: Eye; ids: TileId[]; roots: TileId[] } | undefined, Tile: TileIdClass | undefined
+      const kept = (ideal: TileId[]): TileId[] => {
         const source = manager._source, at = (manager.used || manager.usedForTerrain) ? eye() : undefined
-        Tile ??= ideal[0] && (ideal[0].constructor as IdClass)
+        Tile ??= ideal[0] && tileIdClassOf(ideal[0])
         if (!at || !Tile || !source) return ideal
         const min = source.minzoom ?? 0, root = Math.max(min, ROOT)
         if (!last || !same(last.eye, at)) {
-          const ids: Id[] = []
+          const ids: TileId[] = []
           for (const t of around(at, { min, max: source.maxzoom ?? 22, size: source.tileSize ?? 256 })) {
             const n = 2 ** t.z, id = new Tile(t.z, Math.floor(t.x / n), t.z, ((t.x % n) + n) % n, t.y)
             if (!source.hasTile || source.hasTile(id)) ids.push(id)
@@ -111,8 +103,8 @@ export function keepAround(map: GlMap, eye: () => Eye | undefined): void {
           last = { eye: at, ids, roots: manager.usedForTerrain ? ids.map((id) => (id.canonical.z > root ? id.scaledTo(root) : id)) : [] }
         }
         // each tile once, and of one that is in view MapLibre's own name of it
-        const have = new Set<string>(), all: Id[] = []
-        const add = (id: Id): void => {
+        const have = new Set<string>(), all: TileId[] = []
+        const add = (id: TileId): void => {
           if (have.has(id.key)) return
           have.add(id.key)
           all.push(id)
@@ -127,7 +119,7 @@ export function keepAround(map: GlMap, eye: () => Eye | undefined): void {
         for (const id of last.ids) add(id)
         return all
       }
-      manager._updateRetainedTiles = function (this: Manager, ideal: Id[], zoom: number): unknown {
+      manager._updateRetainedTiles = function (this: TileManager, ideal: TileId[], zoom: number): unknown {
         let all = ideal
         try { all = kept(ideal) } catch { /* another MapLibre: what is in view alone */ }
         return own.call(this, all, zoom)

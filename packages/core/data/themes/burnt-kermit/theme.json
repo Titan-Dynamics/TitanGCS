@@ -30,9 +30,6 @@
       "gap": "4px",
       "numberWeight": 700
     },
-    "stats": {
-      "fill": "{palette.kermit}"
-    },
     "hud": {
       "text": "#D3D3D3",
       "target": "{palette.kermit}",

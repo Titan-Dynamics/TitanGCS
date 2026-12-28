@@ -128,6 +128,7 @@ export function useNow(every: number, on = true): number {
 export function usePulses(way: 'in' | 'out', count: number): number[] {
   const all: number[] = []
   // a fixed count for a page: the hooks' order is the same each time
+  // eslint-disable-next-line react-hooks/rules-of-hooks
   for (let i = 1; i <= count; i++) all.push(useField(`ch${i}${way}`, 0))
   return all
 }

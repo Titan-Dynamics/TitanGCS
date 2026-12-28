@@ -226,9 +226,9 @@ TP_CHANGES "3D Map (Map3D)" is the specification.
 
 | ID | Feature | TP source | Mock | Module | Proof | Phase | Status | Proven by |
 |---|---|---|---|---|---|---|---|---|
-| P-3D-01 | Terrain streaming: quadtree, level of detail, ordering, no holes, grid floor, off the UI thread | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | U: tile selection; V; performance budget | 7 |<!--s--> in progress: V missing | core/test/map3d; 144 fps on an M4; looked at |
+| P-3D-01 | Terrain streaming: quadtree, level of detail, ordering, no holes, grid floor, off the UI thread | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | U: tile selection; V; performance budget | 7 |<!--s--> in progress: U, V, performance budget missing | the old engine, its tests and its frame rate went when the maintainer took it out: MapLibre draws the 3D map; looked at |
 | P-3D-02 | Imagery through the shared tile cache; offline from `.mappack` | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | E offline | 7 |<!--s--> done | the one map: looked at |
-| P-3D-03 | Elevation always arrives; tiles re-meshed | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | U | 7 |<!--s--> done | core/test/map3d |
+| P-3D-03 | Elevation always arrives; tiles re-meshed | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | U | 7 |<!--s--> in progress: U missing | the old engine and its tests went when the maintainer took it out: MapLibre draws the 3D map |
 | P-3D-04 | Vehicle models per MAV type; tailsitter attitude; other vehicles | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | V; S | 7 |<!--s--> in progress: V, S missing | core/test/map3d; plane and quad looked at |
 | P-3D-05 | Chase and FPV (Alt+F) cameras; camera saved on close | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | E | 7 |<!--s--> done | the one map: looked at |
 | P-3D-06 | Trail, heading and nav-bearing lines, waypoints at frame height, marker fade | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | V; S | 7 |<!--s--> in progress: V missing | looked at |

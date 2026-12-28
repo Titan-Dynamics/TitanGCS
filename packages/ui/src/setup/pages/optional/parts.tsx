@@ -82,7 +82,7 @@ export function Choose({ title, of, words, width = 220, hint, indent, onWritten 
 export const worded = (...words: readonly string[]): Option<number>[] => words.map((label, value) => ({ value, label }))
 
 /** Which output, channel or relay has a function. Another's is taken only after asking. */
-export function SlotPick({ title, label, page, slots, what, what2 = 'this', width = 200, free = () => false, hide = () => false, useOf }: {
+export function SlotPick({ title, label, page, slots, what, what2 = 'this', width = 200, free = () => false, hide = () => false, usedFor }: {
   title: string; label: string; page: string; slots: Slots; what: number
   /** "Use it for ... instead?" */
   what2?: string
@@ -90,24 +90,24 @@ export function SlotPick({ title, label, page, slots, what, what2 = 'this', widt
   /** a function that is as good as none */
   free?: (now: number) => boolean
   hide?: (name: string) => boolean
-  useOf?: (name: string) => string | undefined
+  usedFor?: (name: string) => string | undefined
 }) {
   const vehicle = useSelectedKey(), params = useParams(), meta = useMeta()
   if (slots.names.length === 0) return null
   const now = which(params, slots, what) ?? ''
-  const use = (name: string): string | undefined => {
+  const usage = (name: string): string | undefined => {
     const v = whole(params, name)
-    return useOf?.(name) ?? (v === 0 ? undefined : (meta(name) ?? meta(slots.names[0]!))?.values?.all.find((c) => c.value === v)?.name ?? `${v}`)
+    return usedFor?.(name) ?? (v === 0 ? undefined : (meta(name) ?? meta(slots.names[0]!))?.values?.all.find((c) => c.value === v)?.name ?? `${v}`)
   }
   const give = async (to: string) => {
     if (to === now) return
-    const taken = to && !free(whole(params, to)) ? use(to) : undefined
+    const taken = to && !free(whole(params, to)) ? usage(to) : undefined
     if (taken && !(await confirm({ title: page, text: `${slotText(slots, to)} is set to ${taken}. Use it for ${what2} instead?`, action: 'Use It' }))) return
     await writeAll(giveWrites(params, slots, to || undefined, what), vehicle)
   }
   return (
     <Setting name={title}>
-      <Select label={label} value={now} width={width} onChange={(v: string) => void give(v)} options={[{ value: '', label: 'None' }, ...slots.names.filter((n) => n === now || !hide(n)).map((n) => ({ value: n, label: slotText(slots, n), ...(n !== now && { hint: use(n) }) }))]} />
+      <Select label={label} value={now} width={width} onChange={(v: string) => void give(v)} options={[{ value: '', label: 'None' }, ...slots.names.filter((n) => n === now || !hide(n)).map((n) => ({ value: n, label: slotText(slots, n), ...(n !== now && { hint: usage(n) }) }))]} />
     </Setting>
   )
 }

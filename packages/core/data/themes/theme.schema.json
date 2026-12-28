@@ -1038,75 +1038,6 @@
             }
           }
         },
-        "stats": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "text": {
-              "type": [
-                "string",
-                "number"
-              ],
-              "default": "#FFFFFF"
-            },
-            "label": {
-              "type": [
-                "string",
-                "number"
-              ],
-              "default": "#B2B8BF"
-            },
-            "heading": {
-              "type": [
-                "string",
-                "number"
-              ],
-              "default": "#8B9199"
-            },
-            "track": {
-              "type": [
-                "string",
-                "number"
-              ],
-              "default": "#3B4046"
-            },
-            "fill": {
-              "type": [
-                "string",
-                "number"
-              ],
-              "default": "#3CC8FF"
-            },
-            "good": {
-              "type": [
-                "string",
-                "number"
-              ],
-              "default": "#32D65C"
-            },
-            "slow": {
-              "type": [
-                "string",
-                "number"
-              ],
-              "default": "#FFD426"
-            },
-            "bad": {
-              "type": [
-                "string",
-                "number"
-              ],
-              "default": "#FF4B3E"
-            },
-            "line": {
-              "type": [
-                "string",
-                "number"
-              ],
-              "default": "rgba(255,255,255,0.35)"
-            }
-          }
-        },
         "chartLine": {
           "type": "object",
           "additionalProperties": false,
@@ -2984,13 +2915,6 @@
                     "number"
                   ],
                   "default": "#4A93F2"
-                },
-                "blank": {
-                  "type": [
-                    "string",
-                    "number"
-                  ],
-                  "default": "#A4C9F8"
                 }
               }
             },
@@ -3000,33 +2924,6 @@
                 "number"
               ],
               "default": "#FFFF00"
-            },
-            "scene": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "route": {
-                  "type": [
-                    "string",
-                    "number"
-                  ],
-                  "default": "#FFFF00"
-                },
-                "target": {
-                  "type": [
-                    "string",
-                    "number"
-                  ],
-                  "default": "#FF8000"
-                },
-                "trail": {
-                  "type": [
-                    "string",
-                    "number"
-                  ],
-                  "default": "#191970"
-                }
-              }
             }
           }
         },

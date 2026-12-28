@@ -1,6 +1,8 @@
+import { logRejections } from '../shared/errors.ts'
 import { portOf, type FlashingMessage, type ServicesPort } from '../shared/ports.ts'
 import { own, servicesFlash, startLinkHost, stopLinkHost, videoFrom } from './host.ts'
 
+logRejections('link')
 own.onFlashing = (flashing) => process.parentPort.postMessage({ flashing } satisfies FlashingMessage)
 process.parentPort.on('message', ({ data, ports: [port] }) => {
   if (data && 'flashing' in (data as object)) return servicesFlash((data as FlashingMessage).flashing)

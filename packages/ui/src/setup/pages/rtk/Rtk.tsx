@@ -185,9 +185,9 @@ export default function Rtk() {
     if (name == null) return
     const p = { ...at, name }
     change([...saved, p])
-    use(p)
+    adopt(p)
   }
-  const use = (p: BasePosition) => {
+  const adopt = (p: BasePosition) => {
     setPosition(p)
     if (status?.state === 'connected' && type === Ublox && auto) tell('Use', link.call('rtk.usePosition', p))
   }
@@ -220,7 +220,7 @@ export default function Rtk() {
                   <NumberField small aria-label="Latitude" value={p.lat} min={-90} max={90} decimals={9} onChange={(lat) => edit(i, { lat })} />,
                   <NumberField small aria-label="Longitude" value={p.lng} min={-180} max={180} decimals={9} onChange={(lng) => edit(i, { lng })} />,
                   <NumberField small aria-label="Altitude" value={p.alt} min={-1000} max={30000} decimals={3} onChange={(alt) => edit(i, { alt })} />,
-                  <span className="fx g6"><Button size="small" disabled={inUse(p)} onClick={() => use(p)}>{inUse(p) ? 'In use' : 'Use'}</Button><Button size="small" variant="danger-text" onClick={() => {
+                  <span className="fx g6"><Button size="small" disabled={inUse(p)} onClick={() => adopt(p)}>{inUse(p) ? 'In use' : 'Use'}</Button><Button size="small" variant="danger-text" onClick={() => {
                     if (inUse(p)) setPosition(undefined)
                     change(saved.filter((_, n) => n !== i))
                   }}>Delete</Button></span>]} />)}

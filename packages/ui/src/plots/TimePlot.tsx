@@ -88,13 +88,14 @@ export function TimePlot(props: TimePlotProps) {
     shown.current = view
     bounds.current = all
   })
-  const go = useEffectEvent((next: Range | undefined) => {
+  const moveTo = (next: Range | undefined) => {
     const to = next && clampView(next, bounds.current)
     // the next wheel step can come before React has rendered this one
     shown.current = to
     if (props.onView) props.onView(to)
     else setOwn(to)
-  })
+  }
+  const go = useEffectEvent(moveTo)
   const point = useEffectEvent((x: number | undefined) => props.onCursor?.(x))
   const pick = useEffectEvent((x: number) => props.onPick?.(x))
   const inView = () => shown.current ?? bounds.current
@@ -218,7 +219,7 @@ export function TimePlot(props: TimePlotProps) {
     const next = { ArrowLeft: () => pan([from, to], -width / 10, all), ArrowRight: () => pan([from, to], width / 10, all), '+': () => zoomAt([from, to], middle, 1.5, all), '=': () => zoomAt([from, to], middle, 1.5, all), '-': () => zoomAt([from, to], middle, 1 / 1.5, all), 0: () => undefined, Home: () => undefined }[e.key]
     if (!next || e.ctrlKey || e.metaKey || e.altKey) return
     e.preventDefault()
-    go(next())
+    moveTo(next())
   }
   const xs = data[0] ?? []
   const x = at && xs[at.index]

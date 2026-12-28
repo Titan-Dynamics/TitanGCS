@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { MAV_CMD, MAV_PROTOCOL_CAPABILITY } from '@tgcs/core/mavlink/generated/enums.ts'
 import { barText, hasFailed, isDone, isHeard, isOpen, isRunning, needsReboot, noteOf, rebootText, tell, type CompassCalState } from '@tgcs/core/setup/compass-cal.ts'
-import { compassesOf, moved, orderName, orderWrites, placeName, placeNames, stateOf, useName, USED } from '@tgcs/core/setup/compass-list.ts'
+import { compassesOf, compassUseName, moved, orderName, orderWrites, placeName, placeNames, stateOf, USED } from '@tgcs/core/setup/compass-list.ts'
 import { DIRECTIONS, type LiveFit } from '@tgcs/core/setup/mag-fit.ts'
 import { Button, Card, confirm, IconButton, NumberField, ProgressBar, prompt, Select, showError, showMessage } from '../../../components/index.ts'
 import { ParamCheck, ParamSelect, useMeta, writeParam } from '../../../params/index.ts'
@@ -82,7 +82,7 @@ function Newer({ changed, list }: { changed: boolean; list: ReturnType<typeof co
     {list.length === 0 ? <About>No compass found. Check its wiring and reboot.</About> : (
       <Table label="Compasses" columns="24px 34px minmax(110px,2fr) minmax(110px,2fr) 72px 90px minmax(150px,2fr) 60px" least={740} heads={['#', 'Use', 'Compass', 'Connection', 'Mounted', 'State', 'Orientation', '']}>
         {list.map((c, i) => {
-          const use = i < USED ? useName(params, i) : undefined, state = stateOf(c, i)
+          const use = i < USED ? compassUseName(params, i) : undefined, state = stateOf(c, i)
           return <Tr key={`${c.id}${c.missing}`} label={c.name} off={i >= USED} cells={[i + 1, use && <ParamCheck name={use} label={`Use compass ${i + 1}`} />, <span className="n" key="n" data-tip={`ID ${c.id}`}>{c.name}</span>, c.connection, c.external === undefined ? '' : c.external ? 'External' : 'Built in',
             <span key="s" className={c.missing ? 'rd' : state === 'Not calibrated' ? 'yl' : ''} data-tip={i >= USED ? 'Only the first three are used. Move it up to use it.' : undefined}>{state}</span>,
             c.external && c.orient ? <OrientSelect name={c.orient} label={`Orientation of compass ${i + 1}`} options={orientations} disabled={busy} onPick={(to) => void turn(c.id, to)} /> : c.external === false ? <span className="t2" key="o" data-tip="A built-in compass is turned as the autopilot is (AHRS_ORIENTATION)">As the board</span> : '',
