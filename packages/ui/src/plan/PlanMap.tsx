@@ -9,7 +9,7 @@ import { AreaSelect, MapView, PropagationLayer, Scale, useMap, VehicleLayer, Zoo
 import { pickProvider, useProviders } from '../map/MapView.tsx'
 import { PoiLayer } from '../map/poi/PoiLayer.tsx'
 import { Airspace } from '../map/airspace/Airspace.tsx'
-import { useSetting, useUnits } from '../stores/index.ts'
+import { useSetting } from '../stores/index.ts'
 import { mac } from '../shell/shortcuts.ts'
 import { isTouch, useForm, useTouch } from '../stores/form.ts'
 import { Hold } from '../fly/touch/Hold.tsx'
@@ -187,7 +187,7 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
           {card !== undefined && type === 0 && editor.row(card) && <WaypointCard key={card} rowKey={card} onClose={() => setCard(undefined)} />}
           {(pick ?? drawing) && <div className="pill plan-prompt s14">{pick ? pick.prompt : touch ? 'Tap to place each corner' : 'Click to place each corner'}
             {pick ? <Button size="small" onClick={() => pick.done(undefined)}>Cancel</Button> : <><Button size="small" variant="primary" onClick={finishDrawing}>Done</Button></>}</div>}
-          {!touch && <div className="plan-scale" style={{ bottom: foot + 72 }}><MapScale /></div>}
+          {!touch && <div className="plan-scale" style={{ bottom: foot + 72 }}><Scale /></div>}
           {!touch && <PointerCard bottom={foot + 36} />}
           {!adding && <Estimate bottom={foot} />}
           {!phone && <HomePill bottom={foot} />}
@@ -231,9 +231,6 @@ function Tool({ icon, label, look, worded, disabled, onClick }: { icon: IconName
 function Parts() {
   usePlan()
   return partEntries('map', centerOf()).map((e) => (e !== 'divider' && 'label' in e ? <Disc key={e.label} icon={e.icon ?? 'plan'} label={e.label} disabled={e.disabled} onClick={e.onSelect} /> : null))
-}
-function MapScale() {
-  return <Scale feet={useUnits().dist.name === 'ft'} />
 }
 /** TP comboBoxMapType: the map under the plan, which the FLY map shares. */
 function MapType() {

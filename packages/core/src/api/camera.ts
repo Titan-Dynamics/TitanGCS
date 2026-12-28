@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { CameraInfo } from '../camera/camera.ts'
 import type { GimbalInfo } from '../camera/gimbal.ts'
 import type { CameraSettingsView } from '../camera/session.ts'
-import type { LatLngAlt } from '../state/geo.ts'
+import type { LatLngAlt } from '../mission/geodesy.ts'
 import { method } from '../rpc/index.ts'
 import type { CommandResult } from './link.ts'
 

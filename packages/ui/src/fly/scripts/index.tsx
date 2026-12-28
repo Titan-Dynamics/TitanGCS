@@ -1,6 +1,6 @@
 import './scripts.css'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Button, Checkbox, Dot, Field, useContextMenu } from '../../components/index.ts'
+import { Button, Checkbox, Dot, Field, toClipboard, useContextMenu } from '../../components/index.ts'
 import { showError } from '../../components/dialogs.tsx'
 import { desktop, link, useSelectedKey, useSetting } from '../../stores/index.ts'
 import { Editor } from './Editor.tsx'
@@ -32,7 +32,7 @@ export default function Scripts() {
     if (box.current && atEnd.current) box.current.scrollTop = box.current.scrollHeight
   }, [shown])
   const { onContextMenu, menu } = useContextMenu(() => [
-    { label: 'Copy All', disabled: shown === '', onSelect: () => void desktop.call('clipboard.write', { text: shown }).catch(console.error) },
+    { label: 'Copy All', disabled: shown === '', onSelect: () => toClipboard(shown) },
     { label: 'Clear', disabled: shown === '', onSelect: () => useScripts.setState({ output: '' }) },
   ], 'Output')
 

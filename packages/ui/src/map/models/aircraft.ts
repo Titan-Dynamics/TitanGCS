@@ -7,6 +7,7 @@ import { BufferAttribute, BufferGeometry, Mesh, type Matrix3, type Matrix4, type
 import { multiply, type Mat4 } from '@tgcs/core/map3d/matrix.ts'
 import { trafficColor } from '@tgcs/core/map3d/traffic.ts'
 import { distanceOf } from '@tgcs/core/mission/geodesy.ts'
+import { smoothstep } from '@tgcs/core/util/math.ts'
 import { predict } from '@tgcs/core/outputs/adsb/index.ts'
 import { parseColor, readColor } from '@tgcs/core/theme/color.ts'
 import { useVehicles } from '../../stores/index.ts'
@@ -141,7 +142,7 @@ export class Aircraft {
   draw(options: ModelOptions, main: Mat4, width: number, height: number, nearZ: number): Mesh[] {
     const shown: Mesh[] = []
     // 0 from above to 1 at a tilt, slow at both ends
-    const tilt = Math.min(1, Math.max(0, this.#map.getPitch() / GLOW_FROM)), grown = tilt * tilt * (3 - 2 * tilt)
+    const grown = smoothstep(0, GLOW_FROM, this.#map.getPitch())
     const traffic = this.#traffic(options), sheets: Mesh[] = [], near3 = rigged(mapMode(this.#map))
     const edgeColor = (readColor(token('map.casing')) ?? [0, 0, 0]).map((v) => v / 255)
     let discs = 0

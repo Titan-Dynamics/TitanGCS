@@ -1,6 +1,8 @@
 import { MAV_COMPONENT } from '@tgcs/core/mavlink/generated/enums.ts'
+import { enumName } from '@tgcs/core/mavlink/names.ts'
 import { messageById, type FieldDef, type MessageDef } from '@tgcs/core/mavlink/payload.ts'
-import { formatG } from '@tgcs/core/mission/dotnet.ts'
+import { formatFloat, formatG } from '@tgcs/core/mission/dotnet.ts'
+import { dateTimeText } from '@tgcs/core/util/time.ts'
 
 /** A longer array, a payload, isn't graphed; each element of a shorter one is a line. */
 export const MAX_SERIES = 32
@@ -17,15 +19,11 @@ export function fieldsOf(def: MessageDef): readonly FieldDef[] {
 export const isText = (f: FieldDef): boolean => f.type === 'char'
 export const isGraphable = (f: FieldDef): boolean => !isText(f) && f.array <= MAX_SERIES
 
-const pad = (n: number, width = 2) => String(n).padStart(width, '0')
 /** "2023-11-14 22:13:20.000", in UTC or where the computer is */
-export function dateText(ms: number, utc: boolean): string {
-  const d = new Date(utc ? ms : ms - new Date(ms).getTimezoneOffset() * 60_000)
-  return `${pad(d.getUTCFullYear(), 4)}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}.${pad(d.getUTCMilliseconds(), 3)}`
-}
+export const dateText = (ms: number, utc: boolean): string => dateTimeText(ms, { time: 'millis', utc })
 function numberText(f: FieldDef, value: unknown): string {
   if (typeof value !== 'number') return String(value)
-  return f.type === 'float' ? formatG(value, 7) : f.type === 'double' ? formatG(value, 10) : String(value)
+  return f.type === 'float' ? formatFloat(value) : f.type === 'double' ? formatG(value, 10) : String(value)
 }
 /** The field's value as text; "" when there is none. */
 export function formatField(f: FieldDef, data: Readonly<Record<string, unknown>> | undefined): string {
@@ -51,9 +49,8 @@ export function fieldValues(f: FieldDef, data: Readonly<Record<string, unknown>>
   return typeof value === 'number' || typeof value === 'bigint' ? [Number(value)] : undefined
 }
 
-const components = new Map<number, string>(Object.entries(MAV_COMPONENT).map(([name, id]) => [id, name]))
 /** "AUTOPILOT1" for MAV_COMP_ID_AUTOPILOT1; "" for one MAVLink doesn't name. */
-export const componentName = (compid: number): string => components.get(compid)?.replace(/^(MAV_)?COMP_ID_/, '') ?? ''
+export const componentName = (compid: number): string => enumName(MAV_COMPONENT, compid)?.replace(/^(MAV_)?COMP_ID_/, '') ?? ''
 
 /** One field of one message from one component: what a graph follows. */
 export interface FieldKey { vehicle: string; sysid: number; compid: number; msgid: number; message: string; field: string }

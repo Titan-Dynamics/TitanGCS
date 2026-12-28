@@ -1,5 +1,6 @@
+import { angleDiff, DEG } from '@tgcs/core/util/math.ts'
 import type { HudData, HudOptions } from '../data.ts'
-import { GRID_STEPS, angleDiff, groundGrid } from '../geometry.ts'
+import { GRID_STEPS, groundGrid } from '../geometry.ts'
 import { token } from '../../theme/tokens.ts'
 import type { Zone } from '../look.ts'
 import { TAPE, BAND, HEADING_PX, distance, geometry, headingX, indicators, ladderBars, tapeMarks, tapeScale, wpLabel, type HudGeometry, type Level } from './geometry.ts'
@@ -33,7 +34,6 @@ const c = {
 const levels: Record<Level, () => string> = { good: () => c.good, plain: () => c.text, caution: () => c.yellow, bad: () => c.red, off: () => c.off }
 const family = '"Open Sans", system-ui, sans-serif'
 const compass = ['N', '', '', '', '', '', '', '', '', 'E', '', '', '', '', '', '', '', '', 'S', '', '', '', '', '', '', '', '', 'W']
-const rad = Math.PI / 180
 /** how large the wings in the middle are, to the mocks' */
 const WINGS = 0.75
 
@@ -157,7 +157,7 @@ class Painter {
     const { ctx, g } = this
     ctx.save()
     ctx.translate(g.cx, g.cy)
-    ctx.rotate(deg * rad)
+    ctx.rotate(deg * DEG)
     draw()
     ctx.restore()
   }
@@ -237,11 +237,11 @@ function attitude(p: Painter, d: HudData) {
 
   const { cx, cy, R } = g
   p.lines((path) => {
-    path.arc(cx, cy, R, -150 * rad, -30 * rad)
+    path.arc(cx, cy, R, -150 * DEG, -30 * DEG)
     for (const a of [10, 20, 30, 45, 60]) {
       const len = a % 30 === 0 ? 12 : 7
       for (const side of [-a, a]) {
-        const sin = Math.sin(side * rad), cos = Math.cos(side * rad)
+        const sin = Math.sin(side * DEG), cos = Math.cos(side * DEG)
         line(path, cx + R * sin, cy - R * cos, cx + (R + len) * sin, cy - (R + len) * cos)
       }
     }
@@ -533,7 +533,7 @@ function arrow(p: Painter, x: number, y: number, direction: number, heading: num
   const { ctx } = p
   ctx.save()
   ctx.translate(x, y)
-  ctx.rotate(angleDiff(direction, heading) * rad)
+  ctx.rotate(angleDiff(direction, heading) * DEG)
   ctx.strokeStyle = color
   ctx.lineWidth = 1.8
   ctx.lineJoin = 'round'

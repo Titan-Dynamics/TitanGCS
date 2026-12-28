@@ -2,8 +2,6 @@ import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, re
 import { dirname, join } from 'node:path'
 import { firstProfile, SettingsStore, type SettingsFiles } from '@tgcs/core/settings/store.ts'
 
-export { parseConfigXml as parseTpConfig } from '@tgcs/core/settings/config-xml.ts'
-
 /** Each profile a file of its own beside the first one, settings_<name>.json, and profile.txt naming the one in use. */
 class Files implements SettingsFiles {
   readonly #first: string

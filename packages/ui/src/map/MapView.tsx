@@ -5,9 +5,11 @@ import { create } from 'zustand'
 import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { AJAXError, config, Map as GlMap, type MapMouseEvent, type StyleSpecification } from 'maplibre-gl'
 import type { MapProvider } from '@tgcs/core/api/services.ts'
+import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 import { IconButton, Pill } from '../components/index.ts'
 import { tileUrl } from '../stores/browser.ts'
-import { readSetting, services, useVehicles, writeSetting } from '../stores/index.ts'
+import { readSetting, services, useUnits, useVehicles, writeSetting } from '../stores/index.ts'
 import { useShown } from '../shell/shortcuts.ts'
 import { useSight } from '../shell/shown.ts'
 import { placeOnReturn } from './place.ts'
@@ -49,7 +51,7 @@ export async function refreshProviders(until: (list: MapProvider[]) => boolean =
   for (let i = 0; i < 20; i++) {
     providers = undefined
     if (until(await loadProviders())) return
-    await new Promise((r) => setTimeout(r, 100))
+    await sleep(100)
   }
 }
 export const pickProvider = (list: MapProvider[], id: string): MapProvider | undefined =>
@@ -352,11 +354,11 @@ export function ZoomRail() {
   )
 }
 
-export function Scale({ feet = false }: { feet?: boolean }) {
+/** The map's scale bar, in feet and miles where distances are in feet. */
+export function Scale() {
   const map = useMap()
   const zoom = useZoom() - 1
-  const { lat } = map.getCenter()
-  const mpp = (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom)
-  const { width, text } = scaleBar(mpp, feet)
+  const feet = useUnits().dist.name === 'ft'
+  const { width, text } = scaleBar(metersPerPixel(map.getCenter().lat, zoom), feet)
   return <div className="scale"><i style={{ width }} /><span className="n">{text}</span></div>
 }

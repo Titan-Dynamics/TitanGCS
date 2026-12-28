@@ -1,3 +1,4 @@
+import { newpos } from '@tgcs/core/mission/geodesy.ts'
 import { spawn } from 'node:child_process'
 import { chmodSync, existsSync, readFileSync, statSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
@@ -6,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { downloadFiles, isCurrent } from '../src/http.ts'
 import { end } from '../src/sitl/end.ts'
 import { copyAircraft, defaultParams, kindOf, percentOf, programFor, progressText, simulatorImage, sizeText, type ImageOptions } from '../src/sitl/images.ts'
-import { defaultFiles, identity, newPos, sitlArgs, splitArgs, swarmArgs } from '../src/sitl/sitl.ts'
+import { defaultFiles, identity, sitlArgs, splitArgs, swarmArgs } from '../src/sitl/sitl.ts'
 import { defaultParamFiles, parseVehicleInfo } from '../src/sitl/vehicle-info.ts'
 import { fakeFetch, hostWith, localServer, noFetch, put, tempDir } from './helpers.ts'
 
@@ -201,7 +202,7 @@ describe('arguments', () => {
     expect(identity(7)).toContain('SYSID_THISMAV=7\nMAV_SYSID=7\nSIM_TERRAIN=0\n')
   })
   it('set a swarm out along the heading', () => {
-    const p = newPos(10, 20, 90, 111_319.49)
+    const p = newpos({ lat: 10, lng: 20 }, 90, 111_319.49)
     expect(p.lat).toBeCloseTo(10, 2)
     expect(p.lng).toBeCloseTo(20 + 1 / Math.cos((10 * Math.PI) / 180), 2)
   })

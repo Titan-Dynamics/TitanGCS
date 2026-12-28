@@ -1,6 +1,7 @@
 /** The script that runs, as every window sees it. */
 import { create } from 'zustand'
 import type { ScriptRun } from '@tgcs/core/api/scripts.ts'
+import { clockText } from '@tgcs/core/util/time.ts'
 import { say, hush } from '../../speech/speaker.ts'
 import { link } from '../../stores/clients.ts'
 import { readSetting } from '../../stores/settings.ts'
@@ -18,11 +19,7 @@ export const statusOf = (run: ScriptRun | null): { text: string; tone: 'good' | 
       : run.outcome === 'error' ? { text: 'Stopped by an error', tone: 'bad' }
         : { text: run.outcome === 'aborted' ? 'Aborted' : 'Finished', tone: undefined }
 /** 00:42, 1:00:42 */
-export function elapsed(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000))
-  const two = (n: number) => String(n).padStart(2, '0')
-  return `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`
-}
+export const elapsed = (ms: number): string => clockText(Math.max(0, ms / 1000), { pad: 'minutes' })
 
 let follows = false
 export function followScripts(): void {

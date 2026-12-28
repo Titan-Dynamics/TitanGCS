@@ -2,7 +2,8 @@
  * How long the clouds over the map (clouds.ts) may stay as they were drawn: until the nearest of them that can be seen has
  * drifted by about half a pixel. A camera that moves draws them again anyway.
  */
-const RAD = Math.PI / 180
+import { DEG } from '@tgcs/core/util/math.ts'
+
 /** how far a cloud drifts before it is drawn again, in the picture's pixels */
 export const DRIFT_PX = 0.5
 
@@ -20,13 +21,13 @@ export interface Lens { pitch: number; roll: number; fov: number; width: number;
  * picture has no look up, which never meets a sheet over the eye.
  */
 export function pixelsOnSheet(above: number, lens: Lens): number {
-  const v = Math.tan((lens.fov * RAD) / 2), h = (v * lens.width) / Math.max(1, lens.height), roll = lens.roll * RAD
+  const v = Math.tan((lens.fov * DEG) / 2), h = (v * lens.width) / Math.max(1, lens.height), roll = lens.roll * DEG
   // the highest look: the top of the picture, or a corner of it as it is rolled
-  const up = Math.atan(v * Math.abs(Math.cos(roll)) + h * Math.abs(Math.sin(roll))), top = lens.pitch - 90 + up / RAD
+  const up = Math.atan(v * Math.abs(Math.cos(roll)) + h * Math.abs(Math.sin(roll))), top = lens.pitch - 90 + up / DEG
   if (!(top > 0)) return 0
   // towards the corners a turn of the look is more pixels, by one over the square of the angle's cosine
   const corner = Math.atan(Math.hypot(v, h)), focal = lens.height / 2 / v
-  return (focal * Math.sin(Math.min(90, top) * RAD)) / (Math.max(1, above) * Math.cos(corner) ** 2)
+  return (focal * Math.sin(Math.min(90, top) * DEG)) / (Math.max(1, above) * Math.cos(corner) ** 2)
 }
 
 /** How long until the first of `sheets` has drifted by DRIFT_PX in the picture, in ms; Infinity where none can be seen to. */

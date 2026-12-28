@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 import { Card, cx, NumberField, prompt, Select, useContextMenu } from '../../components/index.ts'
 import { readSetting, useField, useSetting, writeSetting } from '../../stores/index.ts'
 import { auxChoices } from './aux-functions.ts'
@@ -19,7 +20,7 @@ function useSteps(v: VehicleInfo | undefined, title: string) {
     busy.current = true
     try {
       for (const [i, s] of steps.entries()) {
-        if (i > 0) await new Promise((r) => setTimeout(r, TOGGLE_PAUSE))
+        if (i > 0) await sleep(TOGGLE_PAUSE)
         if (!(await report(title, () => commandLong(v.key, s.command, s.params)))) break
         setLast(s.position)
       }

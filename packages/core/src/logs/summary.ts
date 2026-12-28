@@ -1,7 +1,7 @@
 /** What a log says of its flight: time in the air, distance, farthest from home. TP Utilities/LogSummary.cs and FlightTotals.cs, as the UAV Log Viewer counts them. */
 import { MAV_TYPE } from '../mavlink/generated/enums.ts'
 import { enumName } from '../mavlink/names.ts'
-import { haversine, MEAN_RADIUS, type LatLng } from '../mission/geodesy.ts'
+import { haversine, MEAN_RADIUS } from '../mission/geodesy.ts'
 import { SeriesBuilder } from './series.ts'
 import type { DataLog } from './format.ts'
 import { logModes, logPhotos, thin } from './query.ts'
@@ -30,8 +30,6 @@ export interface Flight {
 /** seconds and meters; null where the log doesn't have what it takes */
 export interface FlightTotals { airTime: number | null; distance: number | null; mostAway: number | null }
 
-/** Meters on the mean radius, as the UAV Log Viewer measures. */
-export const groundDistance = (a: LatLng, b: LatLng): number => haversine(a, b, MEAN_RADIUS)
 function reader(s: Values): (time: number) => number {
   let at = -1
   return (time) => {
@@ -83,7 +81,8 @@ export function flightTotals(f: Flight): FlightTotals {
         last = now
         home = p
       }
-      const away = groundDistance(home, p)
+      // meters on the mean radius, as the UAV Log Viewer measures
+      const away = haversine(home, p, MEAN_RADIUS)
       if (away < MOST_FROM_HOME) most = Math.max(most, away)
     }
     out.mostAway = most

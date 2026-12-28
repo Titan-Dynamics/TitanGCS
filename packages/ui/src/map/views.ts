@@ -2,6 +2,10 @@
  * A camera as what it looks at, from how far and from which side, and how one such view goes over into another: what the map's
  * changes of view are worked out with. Nothing here knows of the map.
  */
+import { flatDistance, offsetFlat } from '@tgcs/core/mission/geodesy.ts'
+import { DEG } from '@tgcs/core/util/math.ts'
+import { metersPerWorld } from '@tgcs/core/util/mercator.ts'
+
 export interface View {
   /** what is looked at; meters above sea level */
   lat: number
@@ -16,30 +20,24 @@ export interface View {
   /** the camera's angle of view, top to bottom, in degrees */
   fov: number
 }
-const RAD = Math.PI / 180, AROUND = 40075016.686
 
-export const away = (from: { lat: number; lng: number }, bearing: number, meters: number): { lat: number; lng: number } =>
-  ({ lat: from.lat + (Math.cos(bearing * RAD) * meters) / 111_320, lng: from.lng + (Math.sin(bearing * RAD) * meters) / (111_320 * Math.cos(from.lat * RAD)) })
 /** A place as the map can have it: within its latitudes, and once round. What is worked out by distances can be past either. */
 export const onMap = <P extends { lat: number; lng: number }>(p: P): P =>
   ({ ...p, lat: Math.max(-85, Math.min(85, Number.isFinite(p.lat) ? p.lat : 0)), lng: Number.isFinite(p.lng) ? ((((p.lng + 180) % 360) + 360) % 360) - 180 : 0 })
 /** Where the eye is. From far out and at a tilt that is past the map's edge: it is kept on it. */
 export function eyeOf(v: View): { lat: number; lng: number; alt: number } {
-  return onMap({ ...away(v, v.bearing + 180, v.d * Math.sin(v.pitch * RAD)), alt: v.alt + v.d * Math.cos(v.pitch * RAD) })
+  return onMap({ ...offsetFlat(v, v.bearing + 180, v.d * Math.sin(v.pitch * DEG)), alt: v.alt + v.d * Math.cos(v.pitch * DEG) })
 }
 /** MapLibre's zoom for an eye that far from the middle of a view `height` pixels high, and the distance for a zoom. */
-export const zoomOf = (d: number, fov: number, lat: number, height: number): number => Math.log2((AROUND * Math.cos(lat * RAD) * height) / 2 / (Math.tan((fov * RAD) / 2) * 512 * d))
-export const distanceOf = (zoom: number, fov: number, lat: number, height: number): number => (AROUND * Math.cos(lat * RAD) * height) / 2 / (Math.tan((fov * RAD) / 2) * 512 * 2 ** zoom)
-
-/** Slow, fast, slow. */
-export const ease = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
+export const zoomOf = (d: number, fov: number, lat: number, height: number): number => Math.log2((metersPerWorld(lat) * height) / 2 / (Math.tan((fov * DEG) / 2) * 512 * d))
+export const eyeDistance = (zoom: number, fov: number, lat: number, height: number): number => (metersPerWorld(lat) * height) / 2 / (Math.tan((fov * DEG) / 2) * 512 * 2 ** zoom)
 /**
  * The view `k` of the way from one to another, 0 to 1. The size things are drawn at goes evenly through its doublings, whatever
  * the two angles of view; the place looked at moves as fast across the screen all the way, so mostly while the view is wide,
  * and the turn takes the short way round.
  */
 export function blend(a: View, b: View, k: number): View {
-  const fov = a.fov + (b.fov - a.fov) * k, half = (f: number) => Math.tan((f * RAD) / 2)
+  const fov = a.fov + (b.fov - a.fov) * k, half = (f: number) => Math.tan((f * DEG) / 2)
   const from = 1 / (a.d * half(a.fov)), grows = 1 / (b.d * half(b.fov)) / from
   const u = Math.abs(Math.log(grows)) < 1e-3 ? k : (1 - grows ** -k) / (1 - 1 / grows)
   const turn = ((((b.bearing - a.bearing) % 360) + 540) % 360) - 180
@@ -58,7 +56,7 @@ export function straight(a: View, b: View, k: number): View {
   const bearing = a.bearing + turn * k, pitch = a.pitch + (b.pitch - a.pitch) * k, d = a.d + (b.d - a.d) * k
   const eye = { lat: ea.lat + (eb.lat - ea.lat) * k, lng: ea.lng + (eb.lng - ea.lng) * k, alt: ea.alt + (eb.alt - ea.alt) * k }
   // what it looks at: as far ahead of the eye, along its look
-  return { ...onMap(away(eye, bearing, d * Math.sin(pitch * RAD))), alt: eye.alt - d * Math.cos(pitch * RAD), d, bearing, pitch, roll: a.roll + (b.roll - a.roll) * k, fov: a.fov + (b.fov - a.fov) * k }
+  return { ...onMap(offsetFlat(eye, bearing, d * Math.sin(pitch * DEG))), alt: eye.alt - d * Math.cos(pitch * DEG), d, bearing, pitch, roll: a.roll + (b.roll - a.roll) * k, fov: a.fov + (b.fov - a.fov) * k }
 }
 /**
  * The way from one view to another that is far from it: out, over the ground and in again, so that the ground goes by no faster
@@ -68,10 +66,10 @@ export function straight(a: View, b: View, k: number): View {
  * `long`: how long the way is: a doubling of the scale alone is a half.
  */
 export function arc(a: View, b: View, wide = 1, most = Infinity): { at(k: number): View; long: number } {
-  const half = (f: number) => Math.tan((f * RAD) / 2), side = Math.max(1, wide), rho = 1.42, rho2 = rho * rho
+  const half = (f: number) => Math.tan((f * DEG) / 2), side = Math.max(1, wide), rho = 1.42, rho2 = rho * rho
   // meters across the picture at either end, and between what the two look at
   const w0 = 2 * a.d * half(a.fov) * side, w1 = 2 * b.d * half(b.fov) * side
-  const u1 = Math.hypot((b.lat - a.lat) * 111_320, (b.lng - a.lng) * 111_320 * Math.cos(a.lat * RAD))
+  const u1 = flatDistance(a, b)
   if (u1 < 1e-3 * Math.min(w0, w1)) return { at: (k) => blend(a, b, k), long: Math.abs(Math.log(w1 / w0)) / rho }
   const r = (end: boolean) => -Math.asinh((w1 * w1 - w0 * w0 + (end ? -1 : 1) * rho2 * rho2 * u1 * u1) / (2 * (end ? w1 : w0) * rho2 * u1))
   const r0 = r(false), long = (r(true) - r0) / rho

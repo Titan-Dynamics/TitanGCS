@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { CanvasSource } from 'maplibre-gl'
 import type { MapArea, TerrainGrid } from '@tgcs/core/api/services.ts'
 import { heightRange, rainbow, shadeClearance, shadeHeight } from '@tgcs/core/propagation/index.ts'
+import { mercatorY } from '@tgcs/core/util/mercator.ts'
 import { readField, services, useField, useSelectedKey, useSetting, useUnits } from '../stores/index.ts'
 import { circlePoints, collection, GeoLayer, lineFeature } from './layers.tsx'
 import { useMap, type LngLat } from './MapView.tsx'
@@ -65,9 +66,8 @@ function TerrainColors({ mode }: { mode: 'clearance' | 'height' }) {
       }
       const size = Math.max(1, cell)
       const pixels = 512 * 2 ** map.getZoom()
-      const y = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI)
       const columns = Math.min(2000, Math.max(1, Math.round((((area.east - area.west) / 360) * pixels) / size)))
-      const rows = Math.min(2000, Math.max(1, Math.round(((y(area.north) - y(area.south)) * pixels) / size)))
+      const rows = Math.min(2000, Math.max(1, Math.round(((mercatorY(area.south) - mercatorY(area.north)) * pixels) / size)))
       services.call('elevation.grid', { area, columns, rows }, { signal: a.signal }).then((g) => {
         if (a.signal.aborted) return
         setGrid({ ...g, area, columns, rows })

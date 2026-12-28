@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import type { CommandResult, VehicleInfo, VehicleKey } from '@tgcs/core/api/link.ts'
 import { MAV_CMD } from '@tgcs/core/mavlink/generated/enums.ts'
 import { isQuadPlane } from '@tgcs/core/state/modes.ts'
+import { idle } from '@tgcs/core/util/time.ts'
 import { link, readAboveHome, readField, readParam, readSetting, vehicleName } from '../../stores/index.ts'
 
 export interface Said { text: string; state: 'sending' | 'ok' | 'bad' }
@@ -69,15 +70,9 @@ export async function each(vehicles: readonly VehicleInfo[], name: string, steps
   const done = Promise.all(vehicles.map(async (v, i) => {
     if (gap > 0 && i > 0) {
       say(v.key, `${name} in ${Math.round(gap * i)} s`, 'sending')
-      let mine: () => void = () => undefined
-      await new Promise<void>((end) => {
-        const timer = setTimeout(end, gap * i * 1000)
-        mine = () => {
-          clearTimeout(timer)
-          end()
-        }
-        waits(v.key, mine)
-      })
+      const stop = new AbortController(), mine = () => stop.abort()
+      waits(v.key, mine)
+      await idle(gap * i * 1000, stop.signal)
       if (useWaiting.getState().waiting.get(v.key) === mine) waits(v.key, undefined)
       if (latest.get(v.key) !== round) return undefined
     }

@@ -14,7 +14,8 @@ import { createUpdater, keepCrashes } from './platform.ts'
 import { registerSchemes, serveApp, serveTiles } from './protocols.ts'
 import { lockDown } from './security.ts'
 import { servicesConfig } from '@tgcs/core/api/services-config.ts'
-import { parseTpConfig, Settings } from './settings.ts'
+import { parseConfigXml } from '@tgcs/core/settings/config-xml.ts'
+import { Settings } from './settings.ts'
 import { openSplash } from './splash.ts'
 import { updateAtStart } from './start-update.ts'
 import { devBuild, version } from './version.ts'
@@ -32,7 +33,7 @@ if (userData) {
 /** Settings a build comes with: TP's custom.config.xml beside the app. */
 function builtIn(): Record<string, string> {
   try {
-    return parseTpConfig(readFileSync(besideApp('custom.config.xml'), 'utf8'))
+    return parseConfigXml(readFileSync(besideApp('custom.config.xml'), 'utf8'))
   } catch {
     return {}
   }

@@ -2,6 +2,7 @@ import './gauges.css'
 import '../dashboard/dashboard.css'
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { fieldInfo, itemList } from '@tgcs/core/state/field-info.ts'
+import { significant } from '@tgcs/core/util/number.ts'
 import { Button, Combobox, Dialog, EmptyState, IconButton, Menu, NumberField, prompt, type MenuEntry } from '../../components/index.ts'
 import { every, useDrawn } from '../../hud/drawn.ts'
 import { useScreenShown } from '../../shell/shown.ts'
@@ -23,7 +24,7 @@ const R = 100
 const at = (deg: number, r: number) => `${(Math.sin((deg * Math.PI) / 180) * r).toFixed(1)} ${(-Math.cos((deg * Math.PI) / 180) * r).toFixed(1)}`
 const compass: Record<number, string> = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }
 
-function Dial({ at: place, name, scale, hands, text, unit, mark = (v) => String(Number(v.toPrecision(4))), tip, onDoubleClick }: { /** its place among the gauges */ at: number; name: string; scale: Scale; hands: readonly Hand[]; text: string; unit: string; mark?: (v: number) => string; tip?: string; onDoubleClick?: () => void }) {
+function Dial({ at: place, name, scale, hands, text, unit, mark = (v) => String(significant(v, 4)), tip, onDoubleClick }: { /** its place among the gauges */ at: number; name: string; scale: Scale; hands: readonly Hand[]; text: string; unit: string; mark?: (v: number) => string; tip?: string; onDoubleClick?: () => void }) {
   const round = scale.sweep === 360, count = Math.floor((scale.max - scale.min) / scale.major + 1e-6)
   const marks: ReactNode[] = []
   for (let i = 0; i <= count - (round ? 1 : 0); i++) {

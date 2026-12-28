@@ -1,6 +1,8 @@
 import { formatDouble, formatFloat } from '@tgcs/core/mission/dotnet.ts'
 import { fieldInfo, itemList, nameAndUnit } from '@tgcs/core/state/field-info.ts'
 import { MIN_DATE } from '@tgcs/core/state/fields.ts'
+import { significant } from '@tgcs/core/util/number.ts'
+import { dateTimeText } from '@tgcs/core/util/time.ts'
 import { unitMultiplier, type DisplayUnits } from '@tgcs/core/util/units.ts'
 
 /** Every field, in TP's order. TP StatusControl.cs BuildItemList. */
@@ -14,12 +16,7 @@ export function search(text: string, units: DisplayUnits): readonly string[] {
 
 // TP has these as 64-bit numbers for their last digits; most others are 32-bit, and 7 digits are what there is to show
 const isPlace = (name: string) => /(^|_)(lat|lng)\d?$/.test(name)
-const two = (n: number) => String(n).padStart(2, '0')
-function date(ms: number): string {
-  if (ms === MIN_DATE) return ''
-  const d = new Date(ms)
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
-}
+const date = (ms: number): string => (ms === MIN_DATE ? '' : dateTimeText(ms))
 
 /** A field as text, in the display's units. As .NET's ToString, but for places and dates, which read better written out. */
 export function valueText(name: string, value: unknown, units: DisplayUnits): string {
@@ -46,7 +43,7 @@ export function shownText(name: string, value: unknown, units: DisplayUnits): st
   const text = valueText(name, value, units)
   if (typeof value !== 'number' || isPlace(name) || fieldInfo[name]?.type === 'date' || !/^-?\d+\.\d{4,}$|E-/.test(text)) return text
   const x = Number(text)
-  return String(Number(Math.abs(x) < 0.01 ? x.toPrecision(2) : x.toFixed(3)))
+  return String(Math.abs(x) < 0.01 ? significant(x, 2) : Number(x.toFixed(3)))
 }
 /** Nothing to look at: not there, zero or off. */
 export const isNothing = (text: string): boolean => ['', '0', '-0', 'False', 'NaN', '0, 0, 0'].includes(text)

@@ -1,4 +1,4 @@
-import { angleDiff } from '../geometry.ts'
+import { angleDiff } from '@tgcs/core/util/math.ts'
 
 /**
  * Snipes, the HUD of the mocks, which was the only one until Titan Planner's two came (titan/, legacy/).

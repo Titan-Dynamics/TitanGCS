@@ -1,5 +1,6 @@
 /** The sky over the map, the air between its camera and the ground (fog.ts), and the Haze setting. */
 import type { Map as GlMap, SkySpecification } from 'maplibre-gl'
+import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { readSetting } from '../stores/index.ts'
 import { rgbOf, type TokenName } from '../theme/tokens.ts'
 import { cameraEye } from './eye.ts'
@@ -31,9 +32,8 @@ const AIR_HEIGHT = 2500
  * level through about 50 km of it the far ground is dimmed by e with no Haze, 12.5 km with all of it.
  */
 export function airOf(map: GlMap): Air {
-  const lat = map.getCenter().lat, perMeter = (512 * 2 ** map.getZoom()) / (40075016.686 * Math.cos((lat * Math.PI) / 180))
   const color = rgbOf('map.sky3d.horizon').map((v) => (v * 0.5 + 127.5) / 255) as unknown as Air['color']
   // where MapLibre stops drawing the ground, in its own units (6.22 Camera.projectedCamera.farZ, as camera.ts depthRange reaches its camera)
   const far = glCameraOf(map)?.projectedCamera?.farZ ?? Infinity
-  return { color, metersPerUnit: 1 / perMeter, invReach: 1 / (50_000 * (1 - 0.75 * haze())), invHeight: 1 / AIR_HEIGHT, eye: cameraEye(map).alt, far }
+  return { color, metersPerUnit: metersPerPixel(map.getCenter().lat, map.getZoom()), invReach: 1 / (50_000 * (1 - 0.75 * haze())), invHeight: 1 / AIR_HEIGHT, eye: cameraEye(map).alt, far }
 }

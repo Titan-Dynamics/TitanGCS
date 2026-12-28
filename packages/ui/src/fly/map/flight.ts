@@ -3,14 +3,16 @@
  * another, into FPV and out of it by way of Chase's place behind the vehicle.
  */
 import type { Map as GlMap } from 'maplibre-gl'
+import { offsetFlat } from '@tgcs/core/mission/geodesy.ts'
+import { DEG, easeInOutCubic, easeInQuad, easeOutCubic } from '@tgcs/core/util/math.ts'
+import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { fovFor, TILT } from '../../map/camera.ts'
 import type { Pose } from '../../map/poses.ts'
 import { freeZoom, rigged, type MapMode } from '../../map/view-mode.ts'
-import { arc, away, blend, distanceOf, ease, straight, type View } from '../../map/views.ts'
+import { arc, blend, eyeDistance, straight, type View } from '../../map/views.ts'
 import type { Place } from './chase.ts'
 import { heightOf } from './show.ts'
 
-const RAD = Math.PI / 180
 /** how long the camera takes from one view to another, in ms */
 export const FLIGHT = 1100
 /** how long the HUD over the view from the vehicle takes to come and go, in ms: it is there as the camera arrives */
@@ -34,7 +36,7 @@ export const chaseView = (p: Pose, place: Place, fov: number): View =>
 export function fpvView(p: Pose, fov: number): View {
   // a nose a little down is said as 355 degrees
   const nose = signed(p.pitch)
-  return { ...away(p, p.yaw, Math.cos(nose * RAD) * NOSE), alt: p.alt + Math.sin(nose * RAD) * NOSE, d: NOSE, bearing: p.yaw, pitch: 90 + nose, roll: signed(p.roll), fov }
+  return { ...offsetFlat(p, p.yaw, Math.cos(nose * DEG) * NOSE), alt: p.alt + Math.sin(nose * DEG) * NOSE, d: NOSE, bearing: p.yaw, pitch: 90 + nose, roll: signed(p.roll), fov }
 }
 /**
  * The free views': over the vehicle, at the zoom the map had or the one it is brought back to (`lands`): at its height while
@@ -44,7 +46,7 @@ export function fpvView(p: Pose, fov: number): View {
 export function freeView(map: GlMap, m: MapMode, p: Pose, follow: boolean, lands: number | undefined, from?: View): View {
   const pitch = m === '2d' ? 0 : TILT, fov = fovFor(pitch)
   const alt = follow ? p.alt : map.queryTerrainElevation([p.lng, p.lat]) ?? 0
-  return { lat: p.lat, lng: p.lng, alt, d: distanceOf(lands ?? freeZoom(map) ?? map.getZoom(), fov, p.lat, heightOf(map)), bearing: m === '2d' ? 0 : from?.bearing ?? map.getBearing(), pitch, roll: 0, fov }
+  return { lat: p.lat, lng: p.lng, alt, d: eyeDistance(lands ?? freeZoom(map) ?? map.getZoom(), fov, p.lat, heightOf(map)), bearing: m === '2d' ? 0 : from?.bearing ?? map.getBearing(), pitch, roll: 0, fov }
 }
 
 /**
@@ -58,7 +60,7 @@ export interface Flight { from: View; start: number; moving: boolean; far?: bool
 
 /** the picture's width in its heights, and the most meters across its height on a long flight: the world twice over */
 const wide = (map: GlMap) => map.getContainer().clientWidth / heightOf(map)
-const most = (map: GlMap) => (heightOf(map) * 40075016.686) / (512 * 2 ** 1.5)
+const most = (map: GlMap) => heightOf(map) * metersPerPixel(0, 1.5)
 /** The way from one view to another far from it, out, over the ground and in again (views.ts arc), for the map's picture. */
 const over = (map: GlMap, a: View, b: View) => arc(a, b, wide(map), most(map))
 
@@ -89,7 +91,7 @@ export function flightBack(map: GlMap, from: View, to: () => View, far: boolean,
  * the mode it went by way of, and then none.
  */
 export function step(map: GlMap, f: Flight, now: number, m: MapMode, target: (m: MapMode, from?: View) => View): { view: View; inside: boolean | undefined; next: Flight | undefined } {
-  const k = Math.min(1, (now - f.start) / (f.ms ?? FLIGHT)), by = f.moving ? 1 - (1 - k) ** 3 : f.via ? k * k : ease(k)
+  const k = Math.min(1, (now - f.start) / (f.ms ?? FLIGHT)), by = f.moving ? easeOutCubic(k) : f.via ? easeInQuad(k) : easeInOutCubic(k)
   const from = f.leaves ? target(f.leaves) : f.from, to = target(f.via ?? m, from)
   const view = f.far ? over(map, from, to).at(by) : f.straight ? straight(from, to, by) : blend(from, to, by)
   const inside = m === 'fpv' && !f.via ? now - f.start >= (f.ms ?? FLIGHT) - HUD_FADE : undefined

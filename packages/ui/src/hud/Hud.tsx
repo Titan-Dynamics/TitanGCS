@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { easeInOutCubic } from '@tgcs/core/util/math.ts'
 import { defaultHudOptions, type HudData, type HudOptions } from './data.ts'
 import { drawHud } from './draw.ts'
 import { Frames } from './frames.ts'
@@ -39,8 +40,6 @@ const FADE = `opacity ${FADE_MS}ms ease`
  * long (video/HudBackground.tsx).
  */
 export const groundFade = (): number => amount('motion.long') * 2000
-/** Slow, fast, slow. */
-const eased = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 /**
  * What of its own sky and ground the HUD draws for how much of them there is, 0 to 1: all, none, or both, the one under the
  * other. By how much there is and not by what is asked for: as they start to go they are all there still, and as they start to
@@ -99,7 +98,7 @@ export function Hud({ data, options = defaultHudOptions, onZone, onContextMenu, 
       if (want !== (going?.to ?? ground)) going = took > 0 ? { from: ground, to: want, start: performance.now() } : undefined
       if (going) {
         const t = (performance.now() - going.start) / took
-        ground = t >= 1 ? going.to : going.from + (going.to - going.from) * eased(t)
+        ground = t >= 1 ? going.to : going.from + (going.to - going.from) * easeInOutCubic(t)
         if (t >= 1) going = undefined
       } else ground = want
       let next: Zone[]

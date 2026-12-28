@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { CommandResult, VehicleInfo } from '@tgcs/core/api/link.ts'
 import { MAV_CMD, MAV_FRAME } from '@tgcs/core/mavlink/generated/enums.ts'
+import { ALT_MODES } from '@tgcs/core/mission/items.ts'
 import { Button, confirm, Dialog, Field, Pad, prompt, Segmented, Select, showError, showMessage, Slide } from '../../components/index.ts'
 import { Popover } from '../../components/Popover.tsx'
 import { ask } from '../../components/dialogs.tsx'
@@ -83,7 +84,7 @@ function AltDialog({ value, frame, unit, at, onAnswer }: { value: string; frame:
   )
 }
 
-const altFrames = [{ value: REL as number, label: 'Above home' }, { value: MAV_FRAME.GLOBAL as number, label: 'Absolute' }, { value: MAV_FRAME.GLOBAL_TERRAIN_ALT as number, label: 'Terrain' }]
+const altFrames = ALT_MODES.map(({ mode, touch }) => ({ value: mode as number, label: touch }))
 /** The same on touch: number keys, and a slide. */
 function AltPad({ value, frame, unit, onAnswer }: Parameters<typeof AltDialog>[0]) {
   const [alt, setAlt] = useState(value), [f, setFrame] = useState(frame), [fresh, setFresh] = useState(true)

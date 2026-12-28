@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { gatherPhotos, MOST_ROLL, OVERLAP_COLORS, overlapCounts, tiltedFootprint, type PhotoOnMap } from '@tgcs/core/grid/photos.ts'
 import { covers, groundOn, latticeOver, postsOf, type Lattice } from '@tgcs/core/grid/terrain.ts'
+import { unitText } from '@tgcs/core/util/units.ts'
 import { collection, GeoLayer, polygonFeature, useMap } from '../../map/index.ts'
 import { readParam, services, useSelectedVehicle, useSetting, useUnits } from '../../stores/index.ts'
 import { recordPhotos, systemOf, usePhotos } from './photos.ts'
@@ -20,7 +21,7 @@ export function PhotoLayer() {
   // degrees, from Survey's camera. TP's names: h across the photo, v along it
   const [across] = useSetting('camera_fovh', 63)
   const [along] = useSetting('camera_fovv', 43)
-  const alt = useUnits().alt
+  const units = useUnits()
   const [hovered, setHovered] = useState<{ photo: PhotoOnMap; x: number; y: number }>()
   const photos = useMemo(() => gatherPhotos(shots, vehicle?.compid ?? 1, (vehicle ? readParam('CAM_MIN_INTERVAL', vehicle.key)?.value ?? 0 : 0) / 1000), [shots, vehicle])
   const ground = useLattice(photos)
@@ -53,7 +54,7 @@ export function PhotoLayer() {
       <GeoLayer id="photos" data={points} layers={[{ id: 'photos-c', type: 'circle', paint: { 'circle-radius': 5, 'circle-color': ['case', ['get', 'early'], slot('map.photo.early'), slot('map.photo.mark')] as never, 'circle-stroke-color': slot('map.casing'), 'circle-stroke-width': 1.5 } }]} />
       {hovered && (
         <div className="pill s12" style={{ position: 'absolute', left: hovered.x + 14, top: hovered.y + 10, height: 'auto', padding: '6px 10px', whiteSpace: 'pre', pointerEvents: 'none', zIndex: 10 }}>
-          {`Photo\nAlt: ${(hovered.photo.alt * alt.multiplier).toFixed(0)} ${alt.name}\nNo: ${hovered.photo.image}\nRoll: ${hovered.photo.roll.toFixed(1)}°${hovered.photo.early ? '\nToo soon after the last' : ''}`}
+          {`Photo\nAlt: ${unitText(units, 'alt', hovered.photo.alt)}\nNo: ${hovered.photo.image}\nRoll: ${hovered.photo.roll.toFixed(1)}°${hovered.photo.early ? '\nToo soon after the last' : ''}`}
         </div>
       )}
       {overlap && (

@@ -3,7 +3,7 @@ import type { TrafficState } from '@tgcs/core/api/traffic.ts'
 import { distanceOf } from '@tgcs/core/mission/geodesy.ts'
 import { categoryName, DEFAULT_SERVER, migrateServer, predict, type Plane } from '@tgcs/core/outputs/adsb/index.ts'
 import { fastRef, link, readSetting, useVehicles } from '../../stores/index.ts'
-import type { DisplayUnits } from '@tgcs/core/util/units.ts'
+import { unitText, type DisplayUnits } from '@tgcs/core/util/units.ts'
 import { pure, trafficColor, type TrafficColors } from '@tgcs/core/map3d/traffic.ts'
 import { amount, rgbOf, token, type TokenName } from '../../theme/tokens.ts'
 
@@ -122,17 +122,17 @@ export interface PlaneFacts { away?: string; above?: string; name: string; kind:
  * What TP's tooltip says of a plane (FlightData.cs, Map3D AdsbOverlay.cs), how far it is and how much higher than the vehicle
  * first, by the maintainer. `own`: from the vehicle; left out where that isn't known.
  */
-export function planeFacts(p: Plane, { alt, speed, dist }: DisplayUnits, own?: { away: number; altasl: number }): PlaneFacts {
-  const signed = (n: number, digits = 0) => `${n >= 0 ? '+' : ''}${n.toFixed(digits)}`
+export function planeFacts(p: Plane, units: DisplayUnits, own?: { away: number; altasl: number }): PlaneFacts {
+  const { alt } = units, signed = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(0)}`
   return {
     ...(own && {
-      away: own.away >= 1000 ? `${Number((own.away / 1000).toFixed(1))} km` : `${(own.away * dist.multiplier).toFixed(0)} ${dist.name}`,
+      away: own.away >= 1000 ? `${Number((own.away / 1000).toFixed(1))} km` : unitText(units, 'dist', own.away),
       ...(!p.onGround && { above: `${signed(Math.round((p.alt - own.altasl) * alt.multiplier))} ${alt.name}` }),
     }),
     name: p.callsign || p.id, kind: [p.type, categoryName(p.category)].filter(Boolean).join(' / '),
     lines: [
-      `${p.onGround ? 'On ground' : `Alt ${(p.alt * alt.multiplier).toFixed(0)} ${alt.name}`}, ${(p.speed * speed.multiplier).toFixed(0)} ${speed.name}, ${p.trackKnown ? `${p.heading.toFixed(0)}°` : 'heading unknown'}`,
-      ...(p.onGround ? [] : [`Climb ${signed(p.verticalSpeed * speed.multiplier, 1)} ${speed.name}`]),
+      `${p.onGround ? 'On ground' : `Alt ${unitText(units, 'alt', p.alt)}`}, ${unitText(units, 'speed', p.speed)}, ${p.trackKnown ? `${p.heading.toFixed(0)}°` : 'heading unknown'}`,
+      ...(p.onGround ? [] : [`Climb ${unitText(units, 'speed', p.verticalSpeed, 1, { signed: true })}`]),
       `Squawk ${String(p.squawk).padStart(4, '0')}, ICAO ${p.id}`,
     ],
     ...(p.threat && { risk: p.threat === 1 ? 'Warning' as const : 'Danger' as const }),

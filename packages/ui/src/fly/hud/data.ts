@@ -1,5 +1,7 @@
 import type { FastState } from '@tgcs/core/api/link.ts'
+import { ARDUPILOT_METERS_PER_DEGREE, northEastOf } from '@tgcs/core/mission/geodesy.ts'
 import type { Param } from '@tgcs/core/params/param.ts'
+import { clockText } from '@tgcs/core/util/time.ts'
 import type { DisplayUnits } from '@tgcs/core/util/units.ts'
 import { emptyHud, type HudData } from '../../hud/data.ts'
 
@@ -37,15 +39,13 @@ export function waypointRadius(params: Params, plane: boolean, mode: string): nu
   return plane ? Math.max(radius, (mode.toUpperCase() === 'RTL' && p('RTL_RADIUS')) || loiter) : radius || loiter
 }
 
-/** as core's current-state.ts */
-const METERS_PER_DEGREE = 111_319.5
 /**
  * The vehicle's place from home in meters, on a flat earth as TP's DistToHome; nowhere until home is set. HUD.Titan.cs FillTitanFrame.
  * `around`: the same, and from the nearest whole degrees until home is set, so that Snipes' grid is always there and still slides by.
  */
 function onGround(home: { lat: number; lng: number } | undefined, lat: number, lng: number): Pick<HudData, 'north' | 'east' | 'around'> {
   const set = home !== undefined && (home.lat !== 0 || home.lng !== 0)
-  const away = (from: { lat: number; lng: number }) => ({ north: (lat - from.lat) * METERS_PER_DEGREE, east: (lng - from.lng) * METERS_PER_DEGREE * Math.cos((from.lat * Math.PI) / 180) })
+  const away = (from: { lat: number; lng: number }) => northEastOf(from, { lat, lng }, ARDUPILOT_METERS_PER_DEGREE)
   if (lat === 0 && lng === 0) return { north: NaN, east: NaN, around: { north: 0, east: 0 } }
   const around = away(set ? home : { lat: Math.round(lat), lng: Math.round(lng) })
   return set ? { ...around, around } : { north: NaN, east: NaN, around }
@@ -92,6 +92,6 @@ export function itemText(name: string, value: unknown, multiplier = 1): string {
   const v = Number(value ?? 0) * multiplier
   if (name.includes('lat') || name.includes('lng')) return String(Number(v.toFixed(7)))
   if (name === 'battery_usedmah') return v.toFixed(0)
-  if (name === 'timeInAir') return [v / 3600, (v / 60) % 60, v % 60].map((x) => String(Math.trunc(x)).padStart(2, '0')).join(':')
+  if (name === 'timeInAir') return clockText(v, { hours: 'always', pad: 'all' })
   return String(Number(v.toFixed(2)))
 }

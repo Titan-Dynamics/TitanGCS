@@ -4,6 +4,8 @@
  * Blender the view from above is all but without perspective, so that what is high up is over its place on the ground there.
  */
 import type { Map as GlMap } from 'maplibre-gl'
+import { easeInOutCubic } from '@tgcs/core/util/math.ts'
+import { metersPerPixel, metersPerWorld } from '@tgcs/core/util/mercator.ts'
 import { readSetting } from '../stores/index.ts'
 import { isTouch } from '../stores/form.ts'
 import { onSettings } from '../stores/settings.ts'
@@ -14,7 +16,7 @@ import { hookFog } from './fog.ts'
 import { glCameraOf, tiledSourceOf, tileManagersOf } from './internals.ts'
 import { airOf, haze, sky } from './sky.ts'
 import { cameraOf, free, mapMode, note, setMapMode } from './view-mode.ts'
-import { distanceOf, ease, eyeOf } from './views.ts'
+import { eyeDistance, eyeOf } from './views.ts'
 
 /** where the 3D button tilts the map to, and how far a person can, in degrees from straight down */
 export const TILT = 50
@@ -49,7 +51,7 @@ function depthPixels(map: GlMap, range: { near: number; far: number } | undefine
 }
 /** The same in meters, for a camera that goes with a vehicle. */
 export function depthRange(map: GlMap, range: { near: number; far: number } | undefined): void {
-  const each = (512 * 2 ** map.getZoom()) / (40075016.686 * Math.cos((map.getCenter().lat * Math.PI) / 180))
+  const each = 1 / metersPerPixel(map.getCenter().lat, map.getZoom())
   depthPixels(map, range && { near: range.near * each, far: range.far * each })
 }
 
@@ -62,7 +64,7 @@ export const setDriven = (map: GlMap, on: boolean): void => {
 }
 /** How high a driven camera is over the ground at `lat`, in meters: what the ground's detail is chosen by (holdDetail). */
 export const setOverGround = (map: GlMap, meters: number, lat: number): void => {
-  cameraOf(map).overGround = meters / (40075016.686 * Math.cos((lat * Math.PI) / 180))
+  cameraOf(map).overGround = meters / metersPerWorld(lat)
 }
 const held = new WeakSet<object>()
 /**
@@ -134,7 +136,7 @@ export function fit(map: GlMap): void {
 function eyeFor(map: GlMap): Eye | undefined {
   if (isTouch()) return undefined
   const c = map.getCenter(), high = map.getContainer().clientHeight || 1, fov = Math.max(map.getVerticalFieldOfView(), FOV)
-  const eye = eyeOf({ lat: c.lat, lng: c.lng, alt: map.getCenterElevation(), d: distanceOf(map.getZoom(), fov, c.lat, high), bearing: map.getBearing(), pitch: map.getPitch(), roll: 0, fov })
+  const eye = eyeOf({ lat: c.lat, lng: c.lng, alt: map.getCenterElevation(), d: eyeDistance(map.getZoom(), fov, c.lat, high), bearing: map.getBearing(), pitch: map.getPitch(), roll: 0, fov })
   const height = Math.max(2, eye.alt - (map.queryTerrainElevation([eye.lng, eye.lat]) ?? 0))
   return { lat: eye.lat, lng: eye.lng, height, scale: high / 2 / Math.tan((fov * Math.PI) / 360), ...(mapMode(map) === '2d' && { within: Math.round(height * 4) }) }
 }
@@ -179,7 +181,7 @@ function glide(map: GlMap, to: { pitch: number; bearing?: number; zoom?: number 
   const turn = to.bearing === undefined ? 0 : ((to.bearing - from.bearing + 540) % 360) - 180
   const start = performance.now()
   const step = (now: number) => {
-    const t = Math.min(1, Math.max(0, (now - start) / ms)), k = ease(t)
+    const t = Math.min(1, Math.max(0, (now - start) / ms)), k = easeInOutCubic(t)
     try {
       map.jumpTo({ pitch: from.pitch + (to.pitch - from.pitch) * k, bearing: from.bearing + turn * k, roll: from.roll * (1 - k), ...(to.zoom !== undefined && { zoom: from.zoom + (to.zoom - from.zoom) * k }) })
     } catch { return }
@@ -200,7 +202,7 @@ export function zoomBy(map: GlMap, steps: number): void {
   const from = map.getZoom(), to = Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), Math.round(before?.to ?? from) + steps)), start = performance.now()
   const step = (now: number) => {
     const t = Math.min(1, Math.max(0, (now - start) / 250))
-    try { map.jumpTo({ zoom: from + (to - from) * ease(t) }) } catch { return void zooming.delete(map) }
+    try { map.jumpTo({ zoom: from + (to - from) * easeInOutCubic(t) }) } catch { return void zooming.delete(map) }
     if (t < 1) zooming.set(map, { to, frame: requestAnimationFrame(step) })
     else zooming.delete(map)
   }

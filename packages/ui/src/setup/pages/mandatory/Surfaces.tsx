@@ -159,7 +159,7 @@ function Reverse({ servo, back, tip, onDone, children }: { servo: number; back?:
 }
 /**
  * The aircraft seen from above, of 640 by 454, by how far out from its middle line (`v`) and how far down. It has the proportions of
- * the plane the map draws (core/data/models/plane.stl): as long as 0.69 of its span, a broad wing that begins 0.29 of the way back,
+ * the plane the map draws (core/data/models/plane.glb): as long as 0.69 of its span, a broad wing that begins 0.29 of the way back,
  * and a tailplane, 0.36 as wide, that ends with the body. By the maintainer its trailing edges run straight across, where the
  * model's wing narrows from behind: the taper is all in the leading edges, and every surface is a strip along a trailing edge.
  */

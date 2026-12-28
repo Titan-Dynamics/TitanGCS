@@ -1,8 +1,6 @@
 /** TP PointLatLngAlt.cs, as far as the state needs it. Degrees and meters. */
 import type { LatLngAlt } from '../mission/geodesy.ts'
 
-export { bearing, distance, type LatLngAlt } from '../mission/geodesy.ts'
-
 type Point = LatLngAlt
 const orientation = (p: Point, q: Point, r: Point): 0 | 1 | 2 => {
   const v = (q.lat - p.lat) * (r.lng - q.lng) - (q.lng - p.lng) * (r.lat - q.lat)

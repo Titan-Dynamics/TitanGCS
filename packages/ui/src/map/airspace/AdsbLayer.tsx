@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { takeClick } from '../clicks.ts'
 import { predict } from '@tgcs/core/outputs/adsb/index.ts'
+import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { fastRef, readField, readUnits, useSelectedKey } from '../../stores/index.ts'
 import { MapMarker } from '../layers.tsx'
 import { project3 } from '../scene3d.ts'
@@ -14,8 +15,6 @@ import { mapMode, rigged } from '../view-mode.ts'
 import { frameLoop, mapSight } from '../sight.ts'
 import { useScreenShown } from '../../shell/shown.ts'
 import { token } from '../../theme/tokens.ts'
-
-const RAD = Math.PI / 180
 
 /**
  * What goes with the aircraft around, which are drawn in the map's own picture at their height (ModelLayer.tsx): their facts
@@ -58,7 +57,7 @@ export function AdsbLayer() {
         ctx.strokeStyle = token('map.traffic.danger')
         ctx.lineWidth = 3
         ctx.beginPath()
-        ctx.arc(x, y, Math.max(2, (p.obstacle * 512 * 2 ** map.getZoom()) / (40075016.686 * Math.cos(at.lat * RAD))), 0, 2 * Math.PI)
+        ctx.arc(x, y, Math.max(2, p.obstacle / metersPerPixel(at.lat, map.getZoom())), 0, 2 * Math.PI)
         ctx.stroke()
       }
     }

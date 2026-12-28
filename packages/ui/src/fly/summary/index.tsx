@@ -3,6 +3,7 @@ import { useEffect, useMemo } from 'react'
 import { LngLatBounds } from 'maplibre-gl'
 import type { FlightEnded } from '@tgcs/core/api/fly-extras.ts'
 import { alertName } from '@tgcs/core/state/flight-info.ts'
+import { timeOfDay } from '@tgcs/core/util/time.ts'
 import { Button, Checkbox, Dialog } from '../../components/index.ts'
 import { circlePoints, collection, GeoLayer, lineFeature, MapView, polygonFeature, useMap } from '../../map/index.ts'
 import { link, readSetting, selectVehicle, useLinks, useSetting, useUnits, useVehicles, vehicleName, writeSetting } from '../../stores/index.ts'
@@ -16,8 +17,7 @@ import { slot } from '../../theme/tokens.ts'
 
 /** TP's Common.MessageShowAgain key */
 const AGAIN = 'SHOWAGAIN_FlightSummary'
-const two = (n: number) => String(n).padStart(2, '0')
-const timeOf = (ms: number) => `${two(new Date(ms).getHours())}:${two(new Date(ms).getMinutes())}`
+const timeOf = (ms: number) => timeOfDay(ms, { seconds: false })
 
 /** Shows each flight's summary in this window. The main window does this, once. TP Utilities/FlightTracking.cs. */
 export function followFlights(): void {

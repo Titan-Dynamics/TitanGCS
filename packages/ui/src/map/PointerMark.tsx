@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react'
 import type { Map as GlMap, MapMouseEvent } from 'maplibre-gl'
+import { fromNorthEast } from '@tgcs/core/mission/geodesy.ts'
+import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { useMap, type LngLat } from './MapView.tsx'
 
 /** the ring's inner radius across its widest, in pixels, and how far from the pointer the ground found under it may be */
 const RADIUS = 13, NEAR = 12
-const RAD = Math.PI / 180, AROUND = 40075016.686
 
 /** the place each map's mark is held at, and what hears of a change */
 const pins = new WeakMap<GlMap, { at?: LngLat | undefined; heard: Set<() => void> }>()
@@ -49,8 +50,8 @@ export function PointerMark() {
       // over the sky there is no ground under it: the place given then is elsewhere on the screen
       if (!(Math.hypot(at.x - to.x, at.y - to.y) < NEAR)) return false
       // a step east and one north on the ground, of some pixels where the map's middle is
-      const meters = (RADIUS * AROUND * Math.cos(ground.lat * RAD)) / (512 * 2 ** map.getZoom())
-      const east = map.project([ground.lng + meters / (111_320 * Math.cos(ground.lat * RAD)), ground.lat]), north = map.project([ground.lng, ground.lat + meters / 111_320])
+      const meters = RADIUS * metersPerPixel(ground.lat, map.getZoom())
+      const east = map.project([fromNorthEast(ground, 0, meters).lng, ground.lat]), north = map.project([ground.lng, fromNorthEast(ground, meters, 0).lat])
       // how the ground there lies on the screen, its tilt and its turn: a circle on it is an ellipse, which is made as wide
       // as the ring is, whatever its distance
       const [a, b, c, d] = [east.x - at.x, east.y - at.y, at.x - north.x, at.y - north.y] as [number, number, number, number]

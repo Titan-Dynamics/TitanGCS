@@ -1,6 +1,7 @@
+import { clamp } from '@tgcs/core/util/math.ts'
 import type { Frame } from './frame.ts'
 import { circle, line, shape, type TitanPainter } from './painter.ts'
-import { HEADING_RANGE, clamp, headingMarks, headingOff, lineAt, near, rollingDigits, round, signed, tapeMarks, tapeSteps, type Fade } from './rules.ts'
+import { HEADING_RANGE, headingMarks, headingOff, lineAt, near, rollingDigits, round, signed, tapeMarks, tapeSteps, type Fade } from './rules.ts'
 
 const cardinals = ['N', 'E', 'S', 'W']
 

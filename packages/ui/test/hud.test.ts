@@ -1,7 +1,8 @@
 /** TP's HUD: what Titan (HudPainter.cs, HUD.Titan.cs) and Legacy (HUD.cs doPaint) work out before they draw. How they look: apps/desktop/tests/hud-states.spec.ts. */
 import { describe, expect, test } from 'vitest'
 import { defaultHudOptions, emptyHud, type HudData, type HudOptions } from '../src/hud/data.ts'
-import { angleDiff, GRID_STEPS, groundGrid } from '../src/hud/geometry.ts'
+import { angleDiff } from '@tgcs/core/util/math.ts'
+import { GRID_STEPS, groundGrid } from '../src/hud/geometry.ts'
 import { courseMark, headingMarks as bar, ladder, layout as legacy, onBar, rate, slot, target } from '../src/hud/legacy/rules.ts'
 import { batteryIcon, ekfIcon, gpsIcon, vibeIcon } from '../src/hud/legacy/icons.ts'
 import { advance } from '../src/hud/legacy/text.ts'

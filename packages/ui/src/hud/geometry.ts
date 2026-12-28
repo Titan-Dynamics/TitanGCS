@@ -1,12 +1,8 @@
-/** The signed difference from b to a in degrees, -180 to 180. */
-export function angleDiff(a: number, b: number): number {
-  const d = (a - b) % 360
-  return d > 180 ? d - 360 : d < -180 ? d + 360 : d
-}
+import { headingOf } from '@tgcs/core/mission/geodesy.ts'
+import { angleDiff, DEG } from '@tgcs/core/util/math.ts'
 
 /** the steps the grid on the ground fades in by under the horizon */
 export const GRID_STEPS = 24
-const deg = (r: number) => (r * 180) / Math.PI
 /**
  * The grid on the ground under the vehicle, in the pitch ladder's projection, so it slides by as the vehicle flies: its
  * lines before the roll, y down from the center. TP HudPainter.cs DrawGroundGrid. Its spacing doubles with height;
@@ -35,13 +31,13 @@ export function groundGrid(g: { H: number; ppd: number }, d: { pitch: number; he
         const t = (2 * i) / samples - 1
         const along = reach * t * Math.abs(t)
         const north = northSouth ? along : offset, east = northSouth ? offset : along
-        const relative = angleDiff(deg(Math.atan2(east, north)), d.heading)
+        const relative = angleDiff(headingOf(north, east), d.heading)
         if (Math.abs(relative) >= 100) {
           last = undefined
           on = -1
           continue
         }
-        const depth = deg(Math.atan2(height, Math.hypot(north, east))) * g.ppd
+        const depth = (Math.atan2(height, Math.hypot(north, east)) / DEG) * g.ppd
         const x = relative * g.ppd, y = d.pitch * g.ppd + depth
         if (last) {
           const step = set + Math.min(GRID_STEPS, Math.floor(((last.depth + depth) / 2 / fadeDepth) * GRID_STEPS))

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
-import { DEG } from '@tgcs/core/mission/geodesy.ts'
+import { DEG } from '@tgcs/core/util/math.ts'
 import { fastRef, readField, readUnits, useSelectedKey, useSetting } from '../../stores/index.ts'
 import { faded, token, useTokens } from '../../theme/tokens.ts'
 import { useMap } from '../MapView.tsx'
 import { posesOf } from '../poses.ts'
 import { useScreenShown } from '../../shell/shown.ts'
+import { useLinger } from '../../theme/motion.ts'
 import { IconButton } from '../../components/index.ts'
 import { blips, type Blip, nextRange, RADAR_RANGE, ringStep, wheeled } from './blips.ts'
 import { PlaneFacts } from './PlaneFacts.tsx'
@@ -85,13 +86,7 @@ export function Radar() {
   const any = useTraffic((s) => s.planes.some((p) => p.obstacle === undefined))
   const on = ticked && vehicle !== undefined && any
   // it goes as the aircraft on the map do
-  const [there, setThere] = useState(on)
-  if (on && !there) setThere(true)
-  useEffect(() => {
-    if (on || !there) return
-    const timer = setTimeout(() => setThere(false), TRAFFIC_FADE)
-    return () => clearTimeout(timer)
-  }, [on, there])
+  const there = useLinger(on, TRAFFIC_FADE)
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
   const [large, setLarge] = useState(false)
   if (!on && large) setLarge(false)

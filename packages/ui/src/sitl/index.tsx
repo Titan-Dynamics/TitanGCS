@@ -147,7 +147,7 @@ export default function Sitl() {
           <MapMarker at={home} draggable onDrop={({ lat, lng }) => setHome({ lat, lng })}><HomeMark tip="Home. Click on the map, or drag this, to put it somewhere else" /></MapMarker>
           <div className="over">
             <ZoomRail />
-            <div className="sitl-where col g6"><Scale feet={feet} /><span className="pill n" style={{ height: 30, padding: '0 12px' }}>{home.lat.toFixed(5)} {home.lng.toFixed(5)}</span></div>
+            <div className="sitl-where col g6"><Scale /><span className="pill n" style={{ height: 30, padding: '0 12px' }}>{home.lat.toFixed(5)} {home.lng.toFixed(5)}</span></div>
           </div>
         </MapView>
       </div>

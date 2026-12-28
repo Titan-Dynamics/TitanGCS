@@ -4,12 +4,14 @@
  */
 import { useSyncExternalStore } from 'react'
 import { LngLat, type Map as GlMap } from 'maplibre-gl'
+import { METERS_PER_DEGREE, offsetFlat } from '@tgcs/core/mission/geodesy.ts'
+import { DEG } from '@tgcs/core/util/math.ts'
+import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { fit, setViewZoom } from '../../map/camera.ts'
 import type { Pose } from '../../map/poses.ts'
-import { away, eyeOf, onMap, zoomOf, type View } from '../../map/views.ts'
+import { eyeOf, onMap, zoomOf, type View } from '../../map/views.ts'
 import { heightOf, viewOf } from './show.ts'
 
-const RAD = Math.PI / 180
 /** the map that follows a vehicle closes a gap to it with this time constant, in s */
 const CLOSES = 0.22
 /**
@@ -19,7 +21,7 @@ const CLOSES = 0.22
  */
 const RING = 0.2
 /** how many of the screen's pixels a way over the ground is at a zoom */
-const across = (by: { lat: number; lng: number }, lat: number, zoom: number): number => (Math.hypot(by.lat, by.lng * Math.cos(lat * RAD)) * 111_320 * 512 * 2 ** zoom) / (40075016.686 * Math.cos(lat * RAD))
+const across = (by: { lat: number; lng: number }, lat: number, zoom: number): number => Math.hypot(by.lat * METERS_PER_DEGREE, by.lng * METERS_PER_DEGREE * Math.cos(lat * DEG)) / metersPerPixel(lat, zoom)
 
 /** Whether each map goes with its vehicle, and who is told when that changes: it does until it is moved away. */
 const withVehicle = new WeakMap<GlMap, { on: boolean; heard: Set<() => void> }>()
@@ -53,7 +55,7 @@ function toGround(map: GlMap): void {
     let to = { lat: v.lat, lng: v.lng }, ground = map.queryTerrainElevation([to.lng, to.lat]) ?? 0
     // the ground is not level: a few steps along the look
     for (let i = 0; i < 3; i++) {
-      to = onMap(away(eye, v.bearing, Math.max(0, eye.alt - ground) * Math.tan(v.pitch * RAD)))
+      to = onMap(offsetFlat(eye, v.bearing, Math.max(0, eye.alt - ground) * Math.tan(v.pitch * DEG)))
       ground = map.queryTerrainElevation([to.lng, to.lat]) ?? 0
     }
     if (eye.alt - ground > 1) map.jumpTo({ ...map.calculateCameraOptionsFromTo(new LngLat(eye.lng, eye.lat), eye.alt, new LngLat(to.lng, to.lat), ground), bearing: v.bearing, pitch: v.pitch, roll: 0 })

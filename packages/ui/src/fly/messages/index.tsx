@@ -2,14 +2,14 @@ import './messages.css'
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { StatusMessage, VehicleKey } from '@tgcs/core/api/link.ts'
-import { cx, SeverityTag, useContextMenu } from '../../components/index.ts'
+import { timeOfDay } from '@tgcs/core/util/time.ts'
+import { cx, SeverityTag, toClipboard, useContextMenu } from '../../components/index.ts'
 import { NoVehicle } from '../../windows/NoVehicle.tsx'
-import { desktop, useMessages, useSelectedKey } from '../../stores/index.ts'
+import { useMessages, useSelectedKey } from '../../stores/index.ts'
 import { isMenuKey, openMenu } from '../dashboard/menu-key.ts'
-import { afterClear, asText, clock, keepPlace, ROW } from './list.ts'
+import { afterClear, asText, keepPlace, ROW } from './list.ts'
 
 const look = (severity: number) => (severity <= 3 ? 'crit' : severity === 4 ? 'warn' : severity === 7 && 'debug')
-const copy = (text: string) => void desktop.call('clipboard.write', { text }).catch(console.error)
 
 /** The vehicle's messages, the newest on top. TP Controls/MessagesList.cs. */
 export default function Messages() {
@@ -39,8 +39,8 @@ export default function Messages() {
   }, [vehicle, list])
 
   const { onContextMenu, menu } = useContextMenu(() => [
-    { label: 'Copy Message', shortcut: 'Ctrl+C', disabled: !selected || !list.includes(selected), onSelect: () => selected && copy(asText(selected)) },
-    { label: 'Copy All Messages', disabled: !list.length, onSelect: () => copy(list.map(asText).join('\n')) },
+    { label: 'Copy Message', shortcut: 'Ctrl+C', disabled: !selected || !list.includes(selected), onSelect: () => selected && toClipboard(asText(selected)) },
+    { label: 'Copy All Messages', disabled: !list.length, onSelect: () => toClipboard(list.map(asText).join('\n')) },
     'divider',
     {
       // only this list: the vehicle's own is left alone, for the HUD's PreArm text is read from it
@@ -56,7 +56,7 @@ export default function Messages() {
     if (e.target !== e.currentTarget) return
     if (isMenuKey(e)) openMenu(e.currentTarget)
     else if (e.key.toLowerCase() === 'c' && (e.ctrlKey || e.metaKey)) {
-      if (selected) copy(asText(selected))
+      if (selected) toClipboard(asText(selected))
     } else {
       const page = Math.max(1, Math.floor((scroller.current?.clientHeight ?? 0) / ROW) - 1)
       const by = { ArrowDown: 1, ArrowUp: -1, PageDown: page, PageUp: -page, Home: -list.length, End: list.length }[e.key]
@@ -80,7 +80,7 @@ export default function Messages() {
                 key={list.length - v.index} className={cx('row', look(m.severity), m === selected && 'on')} style={{ top: v.start }} role="option" aria-selected={m === selected}
                 aria-setsize={list.length} aria-posinset={v.index + 1} onPointerDown={() => setSelected(m)}
               >
-                <span className="at">{clock(m.time)}</span>
+                <span className="at">{timeOfDay(m.time)}</span>
                 <SeverityTag severity={m.severity} />
                 <span className="text el" data-tip={m.text.length > 60 ? m.text : undefined}>{m.text}</span>
               </div>

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import { nameOf, whatHappens } from '@tgcs/core/setup/failsafe.ts'
-import { Button, Icon } from '../../components/index.ts'
+import { unitText } from '@tgcs/core/util/units.ts'
+import { Button, Icon, toClipboard } from '../../components/index.ts'
 import { useMeta } from '../../params/index.ts'
 import { Direction } from './Direction.tsx'
 import { useTouchState } from '../../shell/touch/state.ts'
-import { desktop, useField, useLinks, useParams, useUnits } from '../../stores/index.ts'
+import { useField, useLinks, useParams, useUnits } from '../../stores/index.ts'
 
 /** `link`: the module or the link is gone. `aircraft`: the link is there, and nothing is heard from the aircraft. */
 export interface LostState { what: 'link' | 'aircraft'; since: number }
@@ -50,13 +51,13 @@ export function Lost({ lost, v }: { lost: LostState; v: VehicleInfo | undefined 
     <section className="tpanel tlost" role="alert">
       <div className="fx g12"><span className="tlost-mark"><Icon name="warn" size={28} /></span><span className="h1">{link ? 'The link is gone' : 'Nothing from the aircraft'}</span></div>
       <span className="t2">{link ? 'This device can’t see or command the aircraft. If the module ran on its power, the radio is off too.' : 'It is out of range or off. The module is fine.'}</span>
-      {!link && v && <div className="col"><span className="n s24">{(home * units.dist.multiplier).toFixed(0)} {units.dist.name} <span className="t2 s15">from home</span></span><span className="t2">{(alt * units.alt.multiplier).toFixed(0)} {units.alt.name} up when last heard</span></div>}
+      {!link && v && <div className="col"><span className="n s24">{unitText(units, 'dist', home)} <span className="t2 s15">from home</span></span><span className="t2">{unitText(units, 'alt', alt)} up when last heard</span></div>}
       {!link && (lat !== 0 || lng !== 0) && <Direction to={{ lat, lng }} />}
       <div className="tlost-next">{next ? next.map((m) => <div key={m.at + m.text}><b>{m.at}</b><span>{m.text}</span></div>) : <span>What the aircraft does next is not known: its parameters were not read.</span>}</div>
       <div className="fx g8">
         <Button size="large" onClick={() => useTouchState.setState({ lostHidden: true })}>Show on Map</Button>
         {link ? <Button size="large" onClick={() => useTouchState.setState({ page: 'link' })}>Connect</Button>
-          : <Button size="large" onClick={() => void desktop.call('clipboard.write', { text: `${lat.toFixed(7)}, ${lng.toFixed(7)}` }).catch(console.error)}>Copy Position</Button>}
+          : <Button size="large" onClick={() => toClipboard(`${lat.toFixed(7)}, ${lng.toFixed(7)}`)}>Copy Position</Button>}
       </div>
     </section>
   )

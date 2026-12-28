@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import type { VehicleKey, WatchedMessage } from '@tgcs/core/api/link.ts'
 import type { PhotoShot } from '@tgcs/core/grid/photos.ts'
+import { DEG } from '@tgcs/core/util/math.ts'
 import { link, useVehicles } from '../../stores/index.ts'
 
 const MOST = 20_000
@@ -21,10 +22,9 @@ export function shotOf(name: string, d: Readonly<Record<string, unknown>>, compi
   } else if (name === 'CAMERA_IMAGE_CAPTURED') {
     if (num(d['capture_result']) === 0) return undefined
     const [w = 1, x = 0, y = 0, z = 0] = Array.isArray(d['q']) ? d['q'].map(num) : []
-    const deg = 180 / Math.PI
     shot = {
       compid, time: num(d['time_boot_ms']) / 1000, camera: num(d['camera_id']), image: num(d['image_index']), lat: num(d['lat']) / 1e7, lng: num(d['lon']) / 1e7, alt: num(d['alt']) / 1000,
-      roll: Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)) * deg, pitch: Math.asin(Math.max(-1, Math.min(1, 2 * (w * y - z * x)))) * deg, yaw: Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)) * deg,
+      roll: Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)) / DEG, pitch: Math.asin(Math.max(-1, Math.min(1, 2 * (w * y - z * x)))) / DEG, yaw: Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)) / DEG,
     }
   } else return undefined
   return (shot.lat === 0 && shot.lng === 0) || !Number.isFinite(shot.lat + shot.lng + shot.alt + shot.roll + shot.pitch + shot.yaw) ? undefined : shot

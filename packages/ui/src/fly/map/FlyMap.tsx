@@ -3,7 +3,8 @@ import { DowdingLayer, dowdingMenu } from '../dowding/index.tsx'
 import { speechConversion } from '@tgcs/core/state/speech.ts'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import type { CurrentState } from '@tgcs/core/state/current-state.ts'
-import { Checkbox, Disc, Icon, Menu, Segmented, type MenuEntry } from '../../components/index.ts'
+import { unitText } from '@tgcs/core/util/units.ts'
+import { Checkbox, Disc, Icon, Menu, Segmented, toClipboard, type MenuEntry } from '../../components/index.ts'
 import { useInside, useMapMode, type MapMode } from '../../map/view-mode.ts'
 import { LEAST, ModelLayer } from '../../map/ModelLayer.tsx'
 import { baseOf, posesOf } from '../../map/poses.ts'
@@ -18,7 +19,7 @@ import { isShown, toggleOverlay, useVideo } from '../../video/store.ts'
 import { keysText } from '../../shell/shortcut-list.ts'
 import { useShortcut } from '../../shell/shortcuts.ts'
 import { AreaSelect, MapView, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, useZoom, VehicleLayer, ZoomRail, type LngLat, type MapViewProps } from '../../map/index.ts'
-import { desktop, fastRef, readField, selectVehicle, useAllFields, useField, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList } from '../../stores/index.ts'
+import { fastRef, readField, selectVehicle, useAllFields, useField, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList } from '../../stores/index.ts'
 import { flyToCoords, flyToHere, flyToHereAlt, jumpToTag, pointCameraAtCoords, pointCameraHere, setHomeHere, setOriginHere, takeoff, triggerCamera, type Point } from './commands.tsx'
 import { coordSystem, coordText, copyText, nextSystem } from './coords.ts'
 import { MapSettings, TRACK } from './MapSettings.tsx'
@@ -39,6 +40,7 @@ import { gimbalMenu, GimbalPointer, GimbalStage } from '../../video/GimbalOnMap.
 import { PhotoLayer } from '../photos/PhotoLayer.tsx'
 import { PluginLayers, pluginMenu } from '../../plugins/parts.tsx'
 import { usePhotos } from '../photos/photos.ts'
+import { useLinger } from '../../theme/motion.ts'
 import { css, token } from '../../theme/tokens.ts'
 
 recordTracks()
@@ -148,7 +150,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
             {wind && <Wind />}
             <div className="col g6">
               <RemoteIdStatus />
-              <Free><MapScale /></Free>
+              <Free><Scale /></Free>
               {where && <Where />}
             </div>
           </div>
@@ -226,13 +228,7 @@ function FpvHud() {
   // (Director.tsx). Ticked while the camera is there already, it comes at once; and it goes at once, with its tick or the view
   const inside = useInside(), on = mode === 'fpv' && hud && inside
   // it fades in and out, and is there until it is out of sight
-  const [there, setThere] = useState(on)
-  if (on && !there) setThere(true)
-  useEffect(() => {
-    if (on || !there) return
-    const timer = setTimeout(() => setThere(false), HUD_FADE)
-    return () => clearTimeout(timer)
-  }, [on, there])
+  const there = useLinger(on, HUD_FADE)
   // Its top and its foot are clear of the map's own controls at the top and at the bottom, by the maintainer: its marks there
   // were under them. By as much at both ends, the more of the two, so that its middle stays the middle of the view, where
   // the camera looks; and by no more than a quarter of the map
@@ -266,13 +262,7 @@ const CLEAR_OF = 8
 function Free({ children, over = false }: { children: ReactNode; over?: boolean }) {
   const [mode] = useMapMode()
   const on = mode === '2d' || mode === '3d'
-  const [there, setThere] = useState(on)
-  if (on && !there) setThere(true)
-  useEffect(() => {
-    if (on || !there) return
-    const timer = setTimeout(() => setThere(false), HUD_FADE)
-    return () => clearTimeout(timer)
-  }, [on, there])
+  const there = useLinger(on, HUD_FADE)
   return there ? <div className={`fly-free${over ? ' over' : ''}${on ? ' on' : ''}`}>{children}</div> : null
 }
 /** how long the camera takes out of the view from the vehicle, and a little more, in ms */
@@ -282,13 +272,7 @@ function Views({ vehicle, following }: { vehicle: string | undefined; following:
   const [mode] = useMapMode()
   // it is still the one looked from on the camera's way out of it
   const fpv = mode === 'fpv'
-  const [within, setWithin] = useState(fpv)
-  if (fpv && !within) setWithin(true)
-  useEffect(() => {
-    if (fpv || !within) return
-    const timer = setTimeout(() => setWithin(false), LEAVES)
-    return () => clearTimeout(timer)
-  }, [fpv, within])
+  const within = useLinger(fpv, LEAVES)
   return (
     <>
       <ModelLayer hide={within ? vehicle : undefined} />
@@ -406,10 +390,6 @@ function Track() {
   return null
 }
 
-function MapScale() {
-  return <Scale feet={useUnits().dist.name === 'ft'} />
-}
-
 /** What goes with the vehicles: the tooltip of the selected one (TP's setting mapicondesc), and a press that selects one (ClickSwapMAV). */
 function Vehicles() {
   const map = useMap()
@@ -476,7 +456,7 @@ function TipText({ vehicle, template }: { vehicle: VehicleInfo; template: string
  */
 function Wind() {
   const from = useField('wind_dir', 0), speed = useField('wind_vel', 0)
-  const unit = useUnits().speed
+  const units = useUnits(), unit = units.speed
   const map = useMap()
   const [turned, setTurned] = useState(() => map.getBearing())
   useEffect(() => {
@@ -490,7 +470,7 @@ function Wind() {
   return (
     <div className="fly-wind-box">
     <Icon name="wind" size={20} stroke={2.4} className="fly-wind-sign" style={{ color: css('map.label') }} />
-    <svg className="fly-wind" viewBox="-27 -27 54 54" role="img" aria-label={`Wind ${text} ${unit.name} from ${from.toFixed(0)} degrees`}>
+    <svg className="fly-wind" viewBox="-27 -27 54 54" role="img" aria-label={`Wind ${unitText(units, 'speed', speed, shown < 10 ? 1 : 0)} from ${from.toFixed(0)} degrees`}>
       <circle r="22" style={{ fill: 'none', stroke: css('map.compassRing') }} strokeDasharray="1 3" />
       {speed >= 0.5 && (
         <g transform={`rotate(${from + 180 - turned})`} style={{ fill: css('map.compass') }}>
@@ -511,14 +491,13 @@ function Wind() {
  */
 function Where() {
   const lat = useField('lat', 0), lng = useField('lng', 0), alt = useField('alt', 0), amsl = useField('altoffsethome', 0) !== 0
-  const unit = useUnits().alt
+  const units = useUnits()
   const [text, setText] = useSetting('Map2D_CoordinateSystem', 'GEO')
   const [menu, setMenu] = useState<{ x: number; y: number }>()
   const system = coordSystem(text)
   const fix = lat !== 0 || lng !== 0
   const place = fix ? coordText({ lat, lng }, system) ?? '-' : 'No position'
-  const height = `${(alt * unit.multiplier).toFixed(1)} ${unit.name}`
-  const copy = (s: string) => void desktop.call('clipboard.write', { text: s }).catch(console.error)
+  const height = unitText(units, 'alt', alt, 1)
   return (
     <>
       <button type="button" className="pill n s12" data-tip="The vehicle's position: press for the next coordinate system, right-click to copy it" onClick={() => setText(nextSystem(system))}
@@ -533,8 +512,8 @@ function Where() {
       </button>
       {menu && (
         <Menu anchor={menu} label="Position" onClose={() => setMenu(undefined)} entries={[
-          { label: 'Copy Location', disabled: !fix, onSelect: () => copy(copyText({ lat, lng }, system)) },
-          { label: 'Copy All', disabled: !fix, onSelect: () => copy(`${system} ${place.replace(/\s+/g, ' ')} Alt ${height}`) },
+          { label: 'Copy Location', disabled: !fix, onSelect: () => toClipboard(copyText({ lat, lng }, system)) },
+          { label: 'Copy All', disabled: !fix, onSelect: () => toClipboard(`${system} ${place.replace(/\s+/g, ' ')} Alt ${height}`) },
         ]} />
       )}
     </>

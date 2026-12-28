@@ -44,10 +44,6 @@ export const HOME = { name: 'Apollo XI Field', lat: 34.174424, lng: -118.480992,
 /** What TP's four pictures start; vectored is ArduSub's own default. */
 const DEFAULT_MODEL: Record<Vehicle, string> = { copter: '+', plane: 'plane', rover: 'rover', sub: 'vectored' }
 
-/** A point some meters along a heading. */
-export const newPos = (lat: number, lng: number, bearing: number, distance: number): { lat: number; lng: number } =>
-  newpos({ lat, lng }, bearing, distance)
-
 /** Words as a shell splits them, with quotes; nothing is expanded. */
 export function splitArgs(text: string): string[] {
   return [...text.matchAll(/(?:[^\s"']|"[^"]*"|'[^']*')+/g)].map((m) => m[0].replace(/"([^"]*)"|'([^']*)'/g, (_, a?: string, b?: string) => a ?? b ?? ''))
@@ -187,7 +183,7 @@ export class Sitl {
       for (let i = o.count - 1; i >= 0; i--) {
         abort.throwIfAborted()
         report({ percent: ((o.count - 1 - i) * 100) / o.count, text: `Starting vehicle ${i + 1}` })
-        const at = newPos(o.lat, o.lng, o.heading, i * o.spacing)
+        const at = newpos({ lat: o.lat, lng: o.lng }, o.heading, i * o.spacing)
         const cwd = join(this.#dir, `${model}${i + 1}`)
         await mkdir(cwd, { recursive: true })
         for (const [name, text] of files) await writeFile(join(cwd, name), text)

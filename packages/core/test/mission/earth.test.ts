@@ -1,11 +1,9 @@
 /** The earth's numbers, and distances, bearings and moves on the sphere and on a flat earth (mission/geodesy.ts). */
 import { describe, expect, it } from 'vitest'
-import { groundDistance } from '../../src/logs/summary.ts'
 import {
   ARDUPILOT_METERS_PER_DEGREE, bearing, bearingOf, DEG, distance, distanceOf, EARTH_RADIUS, flatDistance, fromNorthEast, haversine,
   headingOf, MEAN_RADIUS, METERS_PER_DEGREE, newpos, NEWPOS_RADIUS, northEastOf, offsetFlat, WGS84_A, WGS84_F, WGS84_INVERSE_FLATTENING,
 } from '../../src/mission/geodesy.ts'
-import * as geo from '../../src/state/geo.ts'
 
 const home = { lat: -35.363261, lng: 149.165230, alt: 584 }
 const places = [
@@ -24,12 +22,10 @@ describe('the earth\'s numbers', () => {
 })
 
 describe('on the sphere', () => {
-  it('distance and bearing are those of the state, to the bit', () => {
+  it('distanceOf and bearingOf are distance and bearing, to the bit', () => {
     for (const p of places) {
-      expect(distance(home, p)).toBe(geo.distance(home, p))
-      expect(bearing(home, p)).toBe(geo.bearing(home, p))
-      expect(distanceOf(p, home)).toBe(geo.distance(p, home))
-      expect(bearingOf(p, home)).toBe(geo.bearing(p, home))
+      expect(distanceOf(p, home)).toBe(distance(p, home))
+      expect(bearingOf(p, home)).toBe(bearing(p, home))
     }
   })
   it('bearing is 0 to under 360', () => {
@@ -38,9 +34,8 @@ describe('on the sphere', () => {
     expect(bearing({ lat: 0, lng: 0 }, { lat: 0, lng: -1 })).toBeCloseTo(270, 12)
     expect(bearing({ lat: 1, lng: 0 }, { lat: 0, lng: 0 })).toBe(180)
   })
-  it('haversine is the logs\' ground distance on the mean radius, and distanceOf on the radius distances have', () => {
+  it('haversine is distanceOf on the radius distances have', () => {
     for (const p of places) {
-      expect(haversine(home, p, MEAN_RADIUS)).toBe(groundDistance(home, p))
       expect(haversine(home, p)).toBeCloseTo(distanceOf(home, p), 4)
     }
     // a degree of the equator

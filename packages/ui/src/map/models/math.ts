@@ -1,11 +1,10 @@
 /** Turns, and how large a length is on the screen: what the vehicles' models and the aircraft are placed by (ModelLayer.tsx). */
 import type { Mat4 } from '@tgcs/core/map3d/matrix.ts'
-
-const RAD = Math.PI / 180
+import { DEG } from '@tgcs/core/util/math.ts'
 
 /** A turn of `deg` degrees about an axis. */
 export const rot = (axis: 'x' | 'y' | 'z', deg: number): Mat4 => {
-  const c = Math.cos(deg * RAD), s = Math.sin(deg * RAD)
+  const c = Math.cos(deg * DEG), s = Math.sin(deg * DEG)
   return axis === 'x' ? [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1] : axis === 'y' ? [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1] : [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 }
 /** How large a length of `meters` at a place is on the screen at most, in the picture's pixels; 0 behind the eye. */

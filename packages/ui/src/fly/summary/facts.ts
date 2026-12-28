@@ -1,7 +1,8 @@
 /** The facts of a flight's summary one by one, as TP's FlightInfo.SummaryText has them in lines. */
 import type { FlightEnded } from '@tgcs/core/api/fly-extras.ts'
 import { duration, isAircraft, summaryTitle } from '@tgcs/core/state/flight-info.ts'
-import type { DisplayUnits } from '@tgcs/core/util/units.ts'
+import { clockText } from '@tgcs/core/util/time.ts'
+import { distanceText, unitText, type DisplayUnits } from '@tgcs/core/util/units.ts'
 
 export interface Fact { label: string; value: string; low?: boolean }
 /** under this much battery at the end is worth a color */
@@ -11,11 +12,9 @@ export const titleOf = (e: FlightEnded): string => summaryTitle(e.kind) + (e.sev
 export function factsOf(e: FlightEnded, units: DisplayUnits, locale?: string): Fact[] {
   const s = e.summary, facts: Fact[] = []
   const num = (v: number, places: number) => v.toLocaleString(locale, { minimumFractionDigits: places, maximumFractionDigits: places })
-  const length = (m: number) => {
-    const v = m * units.dist.multiplier, feet = units.dist.name === 'ft', long = feet ? 5280 : 1000
-    return v >= long ? `${num(v / long, 2)} ${feet ? 'mi' : 'km'}` : `${num(v, 0)} ${units.dist.name}`
-  }
-  const speed = (v: number) => `${num(v * units.speed.multiplier, 1)} ${units.speed.name}`
+  // the system's locale where none is given
+  const length = (m: number) => distanceText(units, m, { localized: true, locale })
+  const speed = (v: number) => unitText(units, 'speed', v, 1, { localized: true, locale })
   const add = (name: string, label: string, text: (v: number) => string, low = false) => {
     const v = s[name]
     if (typeof v === 'number') facts.push({ label, value: text(v), ...(low && { low }) })
@@ -25,8 +24,8 @@ export function factsOf(e: FlightEnded, units: DisplayUnits, locale?: string): F
   else add('time_moving_s', 'Under way', duration)
   add('distance_m', 'Distance', length)
   add('max_distance_from_home_m', 'Farthest from home', length)
-  add('max_altitude_m', 'Highest above home', (v) => `${num(v * units.alt.multiplier, 0)} ${units.alt.name}`)
-  add('max_depth_m', 'Deepest', (v) => `${num(v * units.alt.multiplier, 1)} ${units.alt.name}`)
+  add('max_altitude_m', 'Highest above home', (v) => unitText(units, 'alt', v, 0, { localized: true, locale }))
+  add('max_depth_m', 'Deepest', (v) => unitText(units, 'alt', v, 1, { localized: true, locale }))
   add('max_ground_speed_mps', 'Top ground speed', speed)
   add('avg_ground_speed_mps', 'Mean ground speed', speed)
   add('battery_used_mah', 'Battery used', (v) => `${num(v, 0)} mAh`)
@@ -47,7 +46,7 @@ export function modeColor(mode: string): string {
   return /^(manual|stabilize|acro|training|sport|flip)$/i.test(mode) ? '--t3' : '--cy'
 }
 /** "14:48" */
-export const clock = (seconds: number): string => `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, '0')}`
+export const clock = (seconds: number): string => clockText(seconds, { round: 'round', hours: 'never' })
 /** The time in each mode, in the order they were first flown. */
 export function modeTotals(modes: FlightEnded['modes']): FlightEnded['modes'] {
   const total = new Map<string, number>()

@@ -2,6 +2,7 @@ import type * as GeoJSON from 'geojson'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Marker, type GeoJSONSource, type LayerSpecification } from 'maplibre-gl'
+import { newpos, WGS84_A } from '@tgcs/core/mission/geodesy.ts'
 import { useMap, type LngLat } from './MapView.tsx'
 import { project3, sceneOf } from './scene3d.ts'
 import { filled, useTokens } from '../theme/tokens.ts'
@@ -149,11 +150,6 @@ export const collection = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollecti
 
 /** A circle on the ground as a polygon's points. */
 export function circlePoints(c: LngLat, radius: number, n = 72): LngLat[] {
-  const R = 6378137, lat = (c.lat * Math.PI) / 180, d = radius / R
-  return Array.from({ length: n }, (_, i) => {
-    const b = (i * 2 * Math.PI) / n
-    const la = Math.asin(Math.sin(lat) * Math.cos(d) + Math.cos(lat) * Math.sin(d) * Math.cos(b))
-    const lo = Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(lat), Math.cos(d) - Math.sin(lat) * Math.sin(la))
-    return { lat: (la * 180) / Math.PI, lng: c.lng + (lo * 180) / Math.PI }
-  })
+  // on a sphere of the equator's radius
+  return Array.from({ length: n }, (_, i) => newpos({ lat: c.lat, lng: c.lng }, (i * 360) / n, radius, WGS84_A))
 }
