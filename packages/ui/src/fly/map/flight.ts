@@ -41,10 +41,10 @@ export function fpvView(p: Pose, fov: number): View {
 /**
  * The free views': over the vehicle, at the zoom the map had or the one it is brought back to (`lands`): at its height while
  * it goes with it (`follow`), else on the ground under it. `from`: where a flight to it began, whose bearing the tilted view
- * keeps.
+ * keeps, and whose tilt too where it is brought back.
  */
 export function freeView(map: GlMap, m: MapMode, p: Pose, follow: boolean, lands: number | undefined, from?: View): View {
-  const pitch = m === '2d' ? 0 : TILT, fov = fovFor(pitch)
+  const pitch = m === '2d' ? 0 : lands !== undefined && from ? from.pitch : TILT, fov = fovFor(pitch)
   const alt = follow ? p.alt : map.queryTerrainElevation([p.lng, p.lat]) ?? 0
   return { lat: p.lat, lng: p.lng, alt, d: eyeDistance(lands ?? freeZoom(map) ?? map.getZoom(), fov, p.lat, heightOf(map)), bearing: m === '2d' ? 0 : from?.bearing ?? map.getBearing(), pitch, roll: 0, fov }
 }

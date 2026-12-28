@@ -21,7 +21,7 @@ export { useCentered } from './follow.ts'
  */
 export const RECENTER = 15
 const centering = new WeakMap<GlMap, () => void>()
-/** Brings a FLY map back to its vehicle, from above and north up: its view at rest. */
+/** Brings a FLY map back to its vehicle: from above and north up, its view at rest, but a 3D one that was moved away as it is. */
 export const recenter = (map: GlMap): void => centering.get(map)?.()
 
 /** What the director reads of the component as it is at the moment. */
@@ -107,23 +107,24 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
   /**
    * The map's view at rest: the vehicle in the middle, from above, north up, at RECENTER. Always flown to, by the maintainer:
    * as a change of view is from where the camera goes with the vehicle, and from a view of the map's own, which can be far
-   * from it, out, over the ground and in again, for longer the further it is. With no vehicle: from above and north up,
-   * where the map is.
+   * from it, out, over the ground and in again, for longer the further it is. A 3D view that was moved away stays one, as near
+   * and as it is turned and tilted: the next press goes to the view at rest. With no vehicle: from above and north up, where
+   * the map is.
    */
   const back = () => {
-    const p = poses.get(latest.current.vehicle), m = mapMode(map)
+    const p = poses.get(latest.current.vehicle), m = mapMode(map), to = m === '3d' && free.apart ? '3d' : '2d'
     free.rejoin()
     if (!p) {
       if (m !== '2d') setMapMode(map, '2d')
       return settle(map)
     }
     const from = shown ?? viewOf(map)
+    lands = to === '3d' ? map.getZoom() : RECENTER - 1
     drive(true)
     // the flight is begun here: at the next look the view is not a new one
-    if (m !== '2d') setMapMode(map, '2d')
-    was = '2d'
-    lands = RECENTER - 1
-    flight = flightBack(map, from, () => target('2d', p), !rigged(m), flight !== undefined)
+    if (m !== to) setMapMode(map, to)
+    was = to
+    flight = flightBack(map, from, () => target(to, p, from), !rigged(m), flight !== undefined)
   }
   /** The map's view was changed to `m` since the last look. */
   const change = (m: MapMode, p: Pose | undefined, now: number) => {

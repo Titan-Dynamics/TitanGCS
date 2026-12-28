@@ -200,6 +200,8 @@ export function followOf(map: GlMap) {
   return {
     /** the map's middle is held to the vehicle, at its height */
     get held(): boolean { return held },
+    /** the person took the map away from the vehicle */
+    get apart(): boolean { return apart },
     about, part, release, land, rejoin, follow, moved,
   }
 }

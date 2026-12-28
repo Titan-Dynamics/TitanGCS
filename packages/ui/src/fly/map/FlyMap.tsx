@@ -164,7 +164,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
 }
 
 /**
- * Back to the vehicle, from above and north up: the map's view at rest (Director.tsx recenter). By the maintainer in place of
+ * Back to the vehicle, from above and north up: the map's view at rest; from a 3D view that was moved away, in 3D first (Director.tsx recenter). By the maintainer in place of
  * TP's Follow and of the compass that turned the map north up: the map goes with the vehicle until it is moved away from it.
  */
 function Recenter({ touch = false }: { touch?: boolean }) {
