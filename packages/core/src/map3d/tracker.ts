@@ -127,13 +127,14 @@ export class VehicleTracker {
 
   /**
    * With `smooth` off it is as it last arrived. Disarmed the position isn't eased either, so that a first fix, or the GPS
-   * settling, doesn't send the view gliding across the map.
+   * settling, doesn't send the view gliding across the map. `lowest`: the altitude it stands at on the ground under it, which it
+   * is never drawn below.
    */
-  update(frame: WorldFrame, fix: Fix, ground: number, smooth: boolean, now: number, tailsitter?: Tailsitter): void {
+  update(frame: WorldFrame, fix: Fix, lowest: number, smooth: boolean, now: number, tailsitter?: Tailsitter): void {
     const { roll, pitch, yaw } = fix
     if (!smooth) {
       Object.assign(this, frame.toLocal(fix.position.lat, fix.position.lng), { roll, pitch, yaw, navBearing: fix.navBearing, gpsHeading: fix.gpsHeading })
-      this.z = Math.max(fix.position.alt, ground + 1)
+      this.z = Math.max(fix.position.alt, lowest)
       this.#started = false
       return this.#updateModel(fix, false, now, tailsitter)
     }
@@ -159,7 +160,7 @@ export class VehicleTracker {
     this.x = this.#east.update(east, now) - frame.originE
     this.y = this.#north.update(north, now) - frame.originN
     // on the ground the altitude often reads below it
-    this.z = Math.max(this.#altitude.update(at.alt, now), ground + 1)
+    this.z = Math.max(this.#altitude.update(at.alt, now), lowest)
     this.roll = this.#roll.updateAngle(roll, now)
     this.pitch = this.#pitch.updateAngle(pitch, now)
     this.yaw = this.#yaw.updateAngle(yaw, now)

@@ -49,9 +49,9 @@ function depthPixels(map: GlMap, range: { near: number; far: number } | undefine
     camera.applyStateChange((view) => (range || view.nearFarZOverride ? { ...view, nearFarZOverride: range ? { nearZ: range.near, farZ: range.far } : null } : view))
   } catch { /* another MapLibre */ }
 }
-/** The same in meters, for a camera that goes with a vehicle. */
-export function depthRange(map: GlMap, range: { near: number; far: number } | undefined): void {
-  const each = 1 / metersPerPixel(map.getCenter().lat, map.getZoom())
+/** The same in meters, for a camera that goes with a vehicle. `at`: the view it is for, where that is not the map's yet. */
+export function depthRange(map: GlMap, range: { near: number; far: number } | undefined, at = { lat: map.getCenter().lat, zoom: map.getZoom() }): void {
+  const each = 1 / metersPerPixel(at.lat, at.zoom)
   depthPixels(map, range && { near: range.near * each, far: range.far * each })
 }
 

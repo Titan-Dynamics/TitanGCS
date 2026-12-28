@@ -8,7 +8,7 @@ import { depthRange, setOverGround, setViewZoom } from '../../map/camera.ts'
 import { eyeDistance, eyeOf, onMap, zoomOf, type View } from '../../map/views.ts'
 
 /** how near the ground the camera may come, in meters */
-const CLEAR = 0.3
+export const CLEAR = 0.3
 /** how far the map is drawn, and how far ahead of a camera that looks level the middle of MapLibre's view is, in meters */
 const FAR = 300_000, AHEAD = 600
 
@@ -26,7 +26,8 @@ export function viewOf(map: GlMap): View {
  * ground by the heights it has for it (6.22 raiseCameraByPitchAndZoom): with the middle always far along the look, the
  * ground at a vehicle on it came last, and the camera flown to it stood meters over it until it came. The ground's detail
  * is by the camera's own height over it, wherever that middle is (camera.ts holdDetail). How near the picture starts is
- * set apart from that (depthRange).
+ * set apart from that (depthRange), and before the move: MapLibre also lifts a camera whose picture starts in the ground, and
+ * has that start in pixels, which are others in the new view. That of the last one threw the camera up for a frame.
  */
 export function showView(map: GlMap, v: View): void {
   const eye = eyeOf(v), slope = v.pitch - 90
@@ -45,6 +46,7 @@ export function showView(map: GlMap, v: View): void {
   // the zoom of this view, for what shows it: MapLibre's own is of the place before the camera, and another (camera.ts
   // viewZoom). Before the map is moved, which those hear of
   setViewZoom(map, zoomOf(v.d, v.fov, v.lat, heightOf(map)))
-  map.jumpTo({ ...map.calculateCameraOptionsFromTo(new LngLat(eye.lng, eye.lat), eye.alt, new LngLat(to.lng, to.lat), eye.alt + Math.sin(slope * DEG) * reach), bearing: v.bearing, pitch: v.pitch, roll: v.roll })
-  depthRange(map, { near: Math.max(0.05, Math.min(v.d * 0.15, over * 0.3)), far: Math.max(FAR, v.d * 4) })
+  const options = map.calculateCameraOptionsFromTo(new LngLat(eye.lng, eye.lat), eye.alt, new LngLat(to.lng, to.lat), eye.alt + Math.sin(slope * DEG) * reach)
+  depthRange(map, { near: Math.max(0.05, Math.min(v.d * 0.15, (eye.alt - under) * 0.3)), far: Math.max(FAR, v.d * 4) }, { lat: to.lat, zoom: options.zoom ?? map.getZoom() })
+  map.jumpTo({ ...options, bearing: v.bearing, pitch: v.pitch, roll: v.roll })
 }

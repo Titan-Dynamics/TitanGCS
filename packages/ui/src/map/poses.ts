@@ -51,6 +51,8 @@ export class Poses {
   scenes: readonly SceneVehicle[] = []
   /** how long each vehicle's model is at its longest, in meters, once it is drawn: the chase camera's distance is by it */
   readonly spans = new Map<string, number>()
+  /** how far each model's middle is over its lowest part, in meters: how high it is when it stands on the ground */
+  readonly stands = new Map<string, number>()
 
   constructor(map: GlMap) {
     this.#map = map
@@ -121,7 +123,7 @@ export class Poses {
       t.update(this.#frame, {
         position: this.#position(key), time: view.at, velocity: { x: readField('vx', key) ?? 0, y: readField('vy', key) ?? 0, z: readField('vz', key) ?? 0 },
         roll: f.roll, pitch: f.pitch, yaw: f.yaw, navBearing: f.nav_bearing, gpsHeading: f.groundcourse, armed: readField<boolean>('armed', key) === true,
-      }, ground, smooth, now, scene?.tailsitter)
+      }, ground + (this.stands.get(key) ?? 0), smooth, now, scene?.tailsitter)
       const at = this.#frame.toLatLng(t.x, t.y)
       view.pose = {
         key, lat: at.lat, lng: at.lng, alt: t.z, roll: t.roll, pitch: t.pitch, yaw: t.yaw, model: { ...t.model },

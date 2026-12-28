@@ -5,7 +5,7 @@ import { deepest, depthRange, haltGlide, setDriven, settle } from '../../map/cam
 import { useMap } from '../../map/MapView.tsx'
 import { posesOf, type Pose } from '../../map/poses.ts'
 import { mapMode, rigged, setInside, setMapMode, type MapMode } from '../../map/view-mode.ts'
-import type { View } from '../../map/views.ts'
+import { eyeOf, type View } from '../../map/views.ts'
 import { useMap3D } from '../../map3d/settings.ts'
 import { chaseControls, chaseOf } from './chase.ts'
 import { chaseView, flightBack, flightBetween, fpvView, freeView, step, type Flight } from './flight.ts'
@@ -86,7 +86,14 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
   /** The view a mode has of a vehicle now. `from`: where a flight to it began, whose bearing the tilted view keeps. */
   const target = (m: MapMode, p: Pose, from?: View): View => {
     const s = latest.current.settings
-    if (m === 'chase') return chaseView(p, chase.place, s.fov)
+    if (m === 'chase') {
+      // over the ground where it is, and once more where that takes it
+      for (let i = 0; i < 2; i++) {
+        const eye = eyeOf(chaseView(p, chase.place, s.fov)), under = map.queryTerrainElevation([eye.lng, eye.lat])
+        chase.ground(under === null ? -Infinity : under - p.alt)
+      }
+      return chaseView(p, chase.place, s.fov)
+    }
     if (m === 'fpv') return fpvView(p, s.fov)
     return freeView(map, m, p, latest.current.follow, lands, from)
   }

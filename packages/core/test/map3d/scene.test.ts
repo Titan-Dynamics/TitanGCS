@@ -32,6 +32,14 @@ describe('VehicleTracker', () => {
   it('disarmed goes straight to its fix', () => expect(gap(false, 50)).toBeLessThan(0.01))
   it('armed a short move is eased', () => expect(gap(true, 50)).toBeGreaterThan(1))
   it('armed a jump of over a hundred meters is jumped to', () => expect(gap(true, 500)).toBeLessThan(0.01))
+  it('stands where it is told to on the ground, and never under it', () => {
+    const at = (alt: number, smooth: boolean) => {
+      const t = new VehicleTracker()
+      t.update(frameAt(), fix({ armed: false, position: { ...here, alt } }), 1700.03, smooth, 0)
+      return t.z
+    }
+    for (const smooth of [true, false]) expect([at(1690, smooth), at(1700, smooth), at(1705, smooth)]).toEqual([1700.03, 1700.03, 1705])
+  })
   it('moves on by its velocity between two fixes, and not for long after the last', () => {
     const f = frameAt()
     const t = new VehicleTracker()

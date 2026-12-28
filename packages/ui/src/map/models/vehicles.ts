@@ -152,13 +152,14 @@ export class Vehicles {
       const { box } = shapes
       const span = (Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z) * scale) / 1000
       poses.spans.set(p.key, span)
-      // The one that is looked from would be all around the eye: it goes as the camera comes to it, whole from where Chase starts
-      // behind it (fly/map/chase.ts), nine tenths of its length away, and gone at its tail, and comes back the same way
+      poses.stands.set(p.key, (Math.max(0, -box.min.z) * scale) / 1000)
+      // The one that is looked from would be all around the eye: it goes as the camera comes to it, whole from as near as
+      // Chase comes to it (fly/map/chase.ts), and gone at its tail, and comes back the same way
       let seen = 1
       if (p.key === hide) {
         const eye = cameraEye(this.#map)
         const far = Math.hypot((p.lat - eye.lat) * 111_320, (p.lng - eye.lng) * 111_320 * Math.cos(p.lat * RAD), p.alt - eye.alt)
-        seen = Math.min(1, Math.max(0, (far - 0.5 * span) / (0.4 * span)))
+        seen = Math.min(1, Math.max(0, (far - 0.5 * span) / (0.3 * span)))
         if (seen <= 0) continue
       }
       out.push({ lat: p.lat, lng: p.lng, alt: p.alt, turn: turned(p.model), shapes, colors, opacity: (own || others === 'Normal' ? 1 : 0.5) * seen, k: scale / 1000, least: leastNow() })
