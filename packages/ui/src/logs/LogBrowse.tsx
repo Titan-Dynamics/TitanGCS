@@ -14,7 +14,7 @@ import { desktop, services, useSetting, writeSetting } from '../stores/index.ts'
 import { LogMap, type Cursor } from './LogMap.tsx'
 import { LogTable, type TableHandle } from './LogTable.tsx'
 import { LogTree } from './LogTree.tsx'
-import { addLine, keptLines, lineId, lineLabel, overlays, paramText, restoreLines, rowTime, sinceText, type Line, type TreeLine } from './model.ts'
+import { addLine, dropLines, keptLines, lineId, lineLabel, overlays, paramText, restoreLines, rowTime, sinceText, type Line, type TreeLine } from './model.ts'
 import { browseLog, chooseLog, fileName } from './open.tsx'
 import { convertTo } from './run.ts'
 import { useDocs, useEvents, useLogParams, useModes, useOpenLog, usePlaces, usePresets, useSeries } from './use-log.ts'
@@ -57,7 +57,10 @@ function Browser({ info, onLoad }: { info: OpenLogInfo; onLoad(): void }) {
   const [kept, keep] = useSetting(kind, '')
   const [saved, saveGraphs] = useSetting('LB_Graphs', '')
   const [lines, setLinesOnly] = useState<readonly Line[]>(() => restoreLines(kept, info))
+  // those of now, for what goes on after a question or an answer: some may have gone meanwhile
+  const latest = useRef(lines)
   const setLines = (next: readonly Line[]) => {
+    latest.current = next
     setLinesOnly(next)
     keep(keptLines(next))
   }
@@ -88,10 +91,11 @@ function Browser({ info, onLoad }: { info: OpenLogInfo; onLoad(): void }) {
   const all = useMemo((): Range => [toX(info.start), toX(Math.max(info.end, info.start + 1000))], [info, toX])
   const inView = useMemo(() => view && ([toMs(view[0]), toMs(view[1])] as const), [view, toMs])
 
-  const { drawn, busy } = useSeries(id, lines, inView, box, (key, error) => {
-    setLines(lines.filter((l) => lineId(l) !== key))
+  const { drawn, busy } = useSeries(id, lines, inView, box, (failed) => {
+    setLines(dropLines(latest.current, failed))
     // one kept from another log isn't asked for now
-    if (!restored.current.has(key)) void showMessage('Failed to graph item', `${key}: ${error}`)
+    const asked = [...failed].filter(([key]) => !restored.current.has(key))
+    if (asked.length) void showMessage('Failed to graph item', asked.map(([key, error]) => `${key}: ${error}`).join('\n'))
   })
   const there = lines.filter((l) => drawn.has(lineId(l)))
   const data = useMemo(() => joinColumns(lines.filter((l) => drawn.has(lineId(l))).map((l) => {
@@ -127,9 +131,9 @@ function Browser({ info, onLoad }: { info: OpenLogInfo; onLoad(): void }) {
     const last = removed.current && lineId(removed.current) === t.key ? removed.current : undefined
     const was = lines.find((l) => lineId(l) === t.key) ?? last
     const text = await askModifier(t.key, was?.modifier ?? '')
-    if (text === undefined) return last && setLines(addLine(lines, last))
+    if (text === undefined) return last && setLines(addLine(latest.current, last))
     const { modifier: _, color: __, ...line } = was ?? { type: t.type, field: t.field, right: false, color: 0 }
-    const rest = lines.map((l) => (l === was ? { ...line, color: l.color } : l))
+    const rest = latest.current.map((l) => (l === was ? { ...line, color: l.color } : l))
     setLines(addLine(rest, { ...line, ...(text ? { modifier: text } : {}) }))
   }
   const addExpression = async () => {
@@ -139,7 +143,7 @@ function Browser({ info, onLoad }: { info: OpenLogInfo; onLoad(): void }) {
     const wrong = await services.call('logs.checkExpression', { expression: e }).catch(String)
     if (wrong) return showMessage('This expression can’t be graphed', wrong)
     restored.current.delete(e)
-    setLines(addLine(lines, { expression: e, right }))
+    setLines(addLine(latest.current, { expression: e, right }))
     setExpression('')
   }
   const own = useMemo(() => {

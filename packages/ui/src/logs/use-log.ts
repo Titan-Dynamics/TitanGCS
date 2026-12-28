@@ -4,7 +4,7 @@ import type { MessageDoc } from '@tgcs/core/logs/docs.ts'
 import type { LogEvent, LogMode, LogParam } from '@tgcs/core/logs/query.ts'
 import { showError } from '../components/index.ts'
 import { services } from '../stores/index.ts'
-import { lineId, lineItem, type Line } from './model.ts'
+import { lineId, lineItem, sortAnswer, type Line } from './model.ts'
 import type { LogPlaces } from './LogMap.tsx'
 
 export type Opening = { state: 'none' } | { state: 'opening'; percent: number; text: string } | { state: 'failed'; error: string } | { state: 'open'; info: OpenLogInfo }
@@ -56,9 +56,9 @@ export const usePlaces = (id: string | undefined, wanted: boolean): LogPlaces | 
 export interface Drawn { line: Line; series: LogSeries }
 /**
  * The lines' points for what is in view. Those before stay until the new ones come, so a zoom is smooth however big the log is.
- * A line that can't be drawn is given to `onBad`.
+ * The lines of an answer that can't be drawn are given to `onBad`, together, each with its reason.
  */
-export function useSeries(id: string | undefined, lines: readonly Line[], view: readonly [number, number] | undefined, box: RefObject<HTMLElement | null>, onBad: (id: string, error: string) => void): { drawn: ReadonlyMap<string, LogSeries>; busy: number | undefined } {
+export function useSeries(id: string | undefined, lines: readonly Line[], view: readonly [number, number] | undefined, box: RefObject<HTMLElement | null>, onBad: (failed: ReadonlyMap<string, string>) => void): { drawn: ReadonlyMap<string, LogSeries>; busy: number | undefined } {
   const [drawn, setDrawn] = useState<ReadonlyMap<string, LogSeries>>(new Map())
   const [busy, setBusy] = useState<number>()
   const bad = useRef(onBad)
@@ -81,12 +81,8 @@ export function useSeries(id: string | undefined, lines: readonly Line[], view: 
         signal: stop.signal, onProgress: (p) => setBusy((b) => (b === undefined ? b : p.percent)),
       }).then(({ series }) => {
         if (stop.signal.aborted) return
-        const good = new Map<string, LogSeries>()
-        list.forEach(([key], i) => {
-          const s = series[i]!
-          if (s.error === undefined) good.set(key, s)
-          else bad.current(key, s.error)
-        })
+        const { good, failed } = sortAnswer(list.map(([key]) => key), series)
+        if (failed.size) bad.current(failed)
         setDrawn(good)
       }).catch((e: unknown) => {
         if (!stop.signal.aborted) void showError('Failed to graph item', e)

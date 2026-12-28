@@ -42,6 +42,18 @@ export function addLine(lines: readonly Line[], line: Omit<Line, 'color'>): Line
   return [...lines, { ...line, color }]
 }
 
+/** An answer to `keys`, in their order: what can be drawn, and why the rest can't. */
+export function sortAnswer<T extends { error?: string | undefined }>(keys: readonly string[], series: readonly T[]): { good: Map<string, T>; failed: Map<string, string> } {
+  const good = new Map<string, T>(), failed = new Map<string, string>()
+  keys.forEach((key, i) => {
+    const s = series[i]!
+    if (s.error === undefined) good.set(key, s)
+    else failed.set(key, s.error)
+  })
+  return { good, failed }
+}
+export const dropLines = (lines: readonly Line[], failed: ReadonlyMap<string, string>): Line[] => lines.filter((l) => !failed.has(lineId(l)))
+
 /** The lines as they are kept for the next log, by kind: a telemetry log's fields have other names. */
 export const keptLines = (lines: readonly Line[]): string => JSON.stringify(lines.map(({ color: _, ...l }) => l))
 /** Those of the kept lines this log has. */

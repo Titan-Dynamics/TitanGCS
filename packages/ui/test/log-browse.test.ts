@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { OpenLogInfo } from '@tgcs/core/api/services-logs.ts'
 import { thumbOf } from '../src/logs/thumb.ts'
 import { countText, progressText } from '../src/logs/vehicle-logs.ts'
-import { addLine, firstRow, keptLines, lineItem, lineLabel, nearestPlace, nearestPoint, overlays, restoreLines, rowTime, sinceText, treeLines } from '../src/logs/model.ts'
+import { addLine, dropLines, firstRow, keptLines, lineId, lineItem, lineLabel, nearestPlace, nearestPoint, overlays, restoreLines, rowTime, sinceText, sortAnswer, treeLines } from '../src/logs/model.ts'
 
 const field = (name: string, numeric = true, unit = '') => ({ name, unit, multiplier: 1, numeric })
 const info: Pick<OpenLogInfo, 'types'> = { types: [
@@ -16,6 +16,13 @@ const docs = new Map([
   ['IMU', { name: 'IMU', description: 'inertial sensors', fields: [{ name: 'GyrX', description: 'rotation rate about X' }] }],
 ])
 const keys = (open: string[], search = '') => treeLines(info, docs, new Set(open), search).map((l) => l.key)
+
+it('every line that an answer could not draw goes, and not the last of them only', () => {
+  const lines = ['NOPE.A*2', 'NOPE.B*2'].reduce((all, expression) => addLine(all, { expression, right: false }), addLine([], { type: 'ATT', field: 'Roll', right: false }))
+  const { good, failed } = sortAnswer(lines.map(lineId), [{ x: [1] }, { x: [], error: 'No NOPE' }, { x: [], error: 'No NOPE' }] as { x: number[]; error?: string }[])
+  expect([[...good.keys()], [...failed]]).toEqual([['ATT.Roll'], [['NOPE.A*2', 'No NOPE'], ['NOPE.B*2', 'No NOPE']]])
+  expect(dropLines(lines, failed).map(lineId)).toEqual(['ATT.Roll'])
+})
 
 describe('the tree', () => {
   it('has the messages, and the fields and instances of those open', () => {
