@@ -5,15 +5,15 @@ import { filter, sharpen, type GL, type Values } from './gl.ts'
 
 /** the first of the texture units they take, after the ground's */
 const UNIT = 6
-/** how far under them the camera is before they are all there, m, and how far over hills they stay: as on the map (map/clouds.ts) */
-const RISE = 900, CLEAR = 350
+/** how far under them the camera is before they are all there, m: as on the map (map/clouds.ts) */
+const RISE = 900
 
 /**
  * How high they are over the camera (below 0: under it), and how much of them and of the ice over them is seen: they thin out
  * towards their own height, where they would be a wall. All in m, above the sea but for `low`.
  */
-export function deckAt({ low, base }: Pick<ShownSky, 'low' | 'base'>, alt: number, ground: number): { over: number; strength: number; veil: number } {
-  const over = Math.max(base, ground + Math.min(CLEAR, low)) - alt
+export function deckAt({ low, base }: Pick<ShownSky, 'low' | 'base'>, alt: number): { over: number; strength: number; veil: number } {
+  const over = base - alt
   const near = Math.min(1, Math.max(0, over > 0 ? over / Math.min(RISE, low * 0.6) : -over / Math.max(250, low * 0.7)))
   return { over, strength: near * near * (3 - 2 * near), veil: Math.min(1, Math.max(0, over / RISE)) }
 }

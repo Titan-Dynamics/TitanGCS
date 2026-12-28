@@ -125,9 +125,8 @@ void main() {
         float c = gathered(solid(coverAt(p, pixel)), p);
         if (c > 0.01) {
             vec4 seen = volume(p, to * (under ? 0.055 : -0.055) / length(puffs[0].zw), threshold(c));
-            vec3 light = under ? mix(vec3(0.50, 0.56, 0.66), vec3(1.45, 1.42, 1.36), seen.r) : mix(vec3(0.72, 0.80, 0.94), vec3(1.75, 1.72, 1.66), seen.r);
-            light += vec3(1.0, 0.9, 0.72) * pow(mu, 10.0) * (1.0 - seen.a) * 2.2;      // thin cloud glows against the sun
-            float far = 1.0 - exp(-t / 50000.0);
+            vec3 light = cloudLight(seen, under, mu);
+            float far = airTo(t);
             float a = seen.a * smoothstep(0.01, 0.08, c) * u_deck.y * (1.0 - 0.6 * far) * (1.0 - smoothstep(90000.0, 160000.0, t));
             sum = vec4(mix(light, haze, far) * a, a);
         }
@@ -138,9 +137,9 @@ void main() {
         float pixel = t * u_deck.w * flat_;
         sizesFor(pixel);
         vec2 cover = coverAt(p, pixel);
-        float some = clamp(cover.x - cover.y * 0.5, 0.0, 1.0), far = 1.0 - exp(-t / 50000.0);
+        float some = clamp(cover.x - cover.y * 0.5, 0.0, 1.0), far = airTo(t);
         float a = 0.5 * smoothstep(0.6 - 0.25 * some, 1.0 - 0.3 * some, veil(p)) * smoothstep(0.05, 0.4, some) * u_deck.z * (1.0 - smoothstep(60000.0, 120000.0, t));
-        sum += (1.0 - sum.a) * vec4(mix(vec3(1.2, 1.22, 1.26), haze, far) * a, a);
+        sum += (1.0 - sum.a) * vec4(mix(ICE, haze, far) * a, a);
     }
     f_color = sum;
 }

@@ -1,8 +1,12 @@
 import { MercatorCoordinate, type Map as GlMap } from 'maplibre-gl'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { within } from '@tgcs/core/util/time.ts'
 import { useSetting } from '../stores/index.ts'
 import { useMap } from './MapView.tsx'
 import { FORECAST, localArea, nearest, nothing, PICTURE, regionArea, serves, skyReading, weatherGrid, worldArea, type Field, type Grid } from './weather.ts'
+import { groundOf, onGround } from './heights.ts'
+import { HeldHeight, landAround, placeOf, type CeilingMap, type CloudHeight } from './ceiling.ts'
+import { ceilingNow } from './wind-source.ts'
 import { CloudMap, type Tiers } from './cloud-map.ts'
 import { readField, useVehicles } from '../stores/vehicles.ts'
 import { coverAt, type Satellite } from './satellite.ts'
@@ -19,12 +23,20 @@ import { mapSight, repaint } from './sight.ts'
 interface Shown<T> { at: number; grid?: Grid; value?: T; asked?: object | undefined }
 /** what is older than this isn't shown for want of a newer one, in ms */
 const OLD = 30 * 60_000
+/** the clouds wait so long for their height, ms */
+const HEIGHT_WAIT = 8000
 
 let layers = 0
 /** the middle of the map in Mercator's plane, and how much of the world it shows */
 function viewOf(map: GlMap): [x: number, y: number, span: number] {
   const c = MercatorCoordinate.fromLngLat(map.getCenter().wrap()), { clientWidth: w, clientHeight: h } = map.getContainer()
   return [c.x, c.y, Math.max(w, h) / (512 * 2 ** map.getZoom())]
+}
+
+/** the selected vehicle's place there, if it has one */
+function vehiclePlace(): MercatorCoordinate | undefined {
+  const { selected } = useVehicles.getState(), lat = readField('lat', selected), lng = readField('lng', selected)
+  return lat && lng && Math.abs(lat) < 85 ? MercatorCoordinate.fromLngLat([lng, lat]) : undefined
 }
 
 const covers = (s: Satellite, x: number, y: number) => Math.abs(x - s.left - s.span / 2 - Math.round(x - s.left - s.span / 2)) < s.span / 2 && Math.abs(y - s.top - s.span / 2) < s.span / 2
@@ -42,8 +54,8 @@ function Conditions({ wind, rain, clouds }: { wind: boolean; rain: boolean; clou
   // what the satellites see, of each area; null when they were asked and none answered
   const [tiers, setTiers] = useState<Tiers | null>()
   const [cover, setCover] = useState<number>()
-  // the forecast around the middle of the map, whatever the zoom: how high the clouds are is by it
-  const [near, setNear] = useState<{ base: number; ground: number }>()
+  // how high the clouds are: over the vehicle, or else the middle of the map
+  const [near, setNear] = useState<CloudHeight>()
   const sky = useMemo(() => (tiers === undefined || (tiers && cover === undefined && !field) ? undefined : skyReading(clouds, field ?? (tiers ? nothing : undefined), cover)), [clouds, field, tiers, cover])
   const cloudMap = useRef<CloudMap>(undefined)
   // the wind has a source of its own
@@ -67,14 +79,31 @@ function Conditions({ wind, rain, clouds }: { wind: boolean; rain: boolean; clou
         cloudAbove()
       })
     }
+    const held = new HeldHeight()
+    let ceiling: CeilingMap | undefined, asked = false
     const cloudAbove = () => {
       const [x, y] = viewOf(map)
       const { local, region, world } = pictures
       let here: number | undefined
       for (const p of [local, region, world]) if (p.value && here === undefined && covers(p.value, x, y)) here = coverAt(p.value, x, y)
       setCover(here)
-      const row = (around.value && nearest(around.value, x, y)) ?? (forecast.value && nearest(forecast.value, x, y))
-      if (row) setNear((was) => (was?.base === row.base && was.ground === row.ground ? was : { base: row.base, ground: row.ground }))
+      // none are drawn until it is known how high they are, or that it isn't to be had
+      if (!asked) return
+      const field = around.value ?? forecast.value, at = placeOf({ x, y }, vehiclePlace()), now = held.at(at.x, at.y, ceiling, around.value, () => field && nearest(field, at.x, at.y), (lat, lng) => landAround(lat, lng, groundOf))
+      setNear((was) => (was?.base === now.base && was.ground === now.ground ? was : now))
+    }
+    const lookUp = async () => {
+      const load = ceilingNow()
+      const got = await within(load, HEIGHT_WAIT)
+      if (over) return
+      asked = true
+      if (got) ceiling = got
+      cloudAbove()
+      // one that took longer
+      const late = got ?? await load
+      if (over || !late || late === ceiling) return
+      ceiling = late
+      cloudAbove()
     }
     // The clouds are fetched for areas and not for views: first around the middle of the map, then around the vehicle, and
     // behind that the region and the world, so that they are there by the time the map is zoomed out.
@@ -110,9 +139,8 @@ function Conditions({ wind, rain, clouds }: { wind: boolean; rain: boolean; clou
         }
         await first
         if (over) return
-        const lat = readField('lat', useVehicles.getState().selected), lng = readField('lng', useVehicles.getState().selected)
-        if (lat && lng && Math.abs(lat) < 85) {
-          const v = MercatorCoordinate.fromLngLat([lng, lat])
+        const v = vehiclePlace()
+        if (v) {
           // kept for when the map goes there
           if (!pictures.local.grid || !serves(pictures.local.grid, v.x, v.y, 0, PICTURE)) await Promise.allSettled([satelliteOf(localArea(v.x, v.y)), forecastOf(weatherGrid(v.x, v.y, 0))])
         }
@@ -130,7 +158,7 @@ function Conditions({ wind, rain, clouds }: { wind: boolean; rain: boolean; clou
         const grid = weatherGrid(...view)
         show(forecast, grid, forecastOf(grid), setField)
       }
-      if (clouds) void build()
+      if (clouds) { void build(); void lookUp() }
       cloudAbove()
     }
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -145,6 +173,7 @@ function Conditions({ wind, rain, clouds }: { wind: boolean; rain: boolean; clou
     }
     map.on('moveend', schedule)
     map.on('resize', schedule)
+    const known = onGround(cloudAbove)
     // as its screen is back, what had grown old meanwhile
     const off = mapSight(map).onChange((on) => { if (on) resume() })
     const poll = setInterval(() => refresh(), 10_000)
@@ -155,11 +184,12 @@ function Conditions({ wind, rain, clouds }: { wind: boolean; rain: boolean; clou
       clearInterval(poll)
       map.off('moveend', schedule)
       map.off('resize', schedule)
+      known()
       off()
     }
   }, [map, active, clouds])
 
-  const shown = useMemo(() => sky && near ? { reading: sky, low: near.base, base: near.ground + near.base } : sky && { reading: sky, low: sky.base, base: sky.ground + sky.base }, [sky, near])
+  const shown = useMemo(() => sky && near && { reading: sky, low: near.base, base: near.ground + near.base }, [sky, near])
   useEffect(() => {
     if (!clouds) return
     const made = cloudMap.current = new CloudMap()

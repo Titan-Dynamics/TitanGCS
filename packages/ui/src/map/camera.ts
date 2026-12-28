@@ -138,8 +138,22 @@ export function fit(map: GlMap): void {
   const high = map.getContainer().clientHeight, away = high / 2 / Math.tan((fov * Math.PI) / 360)
   // Tilted it starts where MapLibre's own does. That one ends at some 26 times the camera's height, a few kilometers near the
   // ground, and the air is whole there (fog.ts): the ground went into it, and came out at once as Chase or FPV was flown to
-  depthPixels(map, pitch < FULL ? { near: away * 0.3, far: away * 4 } : { near: high / 50, far: Math.max(FAR / metersPerPixel(map.getCenter().lat, map.getZoom()), away * 30) })
+  depthPixels(map, pitch < FULL ? { near: away * 0.3, far: away * farTimes(map, away) } : { near: high / 50, far: Math.max(FAR / metersPerPixel(map.getCenter().lat, map.getZoom()), away * 30) })
 }
+/**
+ * How many times as far as the middle of the view the picture from above goes: four, and as much more, by doubling, as the
+ * ground needs. The middle is at the height of a vehicle the map goes with (follow.ts), and zoomed in on one that is 2000 m
+ * up, the ground is far behind it: at four times nothing of it was drawn, and the map was gray.
+ */
+export function timesFor(away: number, middle: number): number {
+  // down to the lowest land there is, along the edge of the view at the most tilt it has from above
+  const down = Math.max(0, middle + 500) / Math.cos((FULL + FOV / 2) * DEG)
+  let times = 4
+  while (away * times < away + down) times *= 2
+  return times
+}
+const farTimes = (map: GlMap, away = map.getContainer().clientHeight / 2 / Math.tan((fovFor(map.getPitch()) * Math.PI) / 360)): number =>
+  timesFor(away * metersPerPixel(map.getCenter().lat, map.getZoom()), map.getCenterElevation())
 /**
  * The camera for the ground that is kept loaded round it (around.ts). From above the map's own is all but without perspective
  * and far up, where everything round it would be as near as what is in view: there it is the camera the tilted view of this
@@ -173,6 +187,8 @@ export function dress(map: GlMap, clouds = true): void {
   // in pixels, how far it is drawn is another at each zoom
   map.on('zoom', () => { if (map.getPitch() >= FULL) fit(map) })
   map.on('resize', () => fit(map))
+  let times = 0
+  map.on('move', () => { if (map.getPitch() < FULL && free(map) && times !== (times = farTimes(map))) fit(map) })
   // each source the style has, now and as more come
   holdDetail(map)
   map.on('styledata', () => holdDetail(map))

@@ -23,6 +23,11 @@ const internals: [string, RegExp][] = [
   ['TileManager._updateRetainedTiles as the manager calls it', /\bthis\._updateRetainedTiles\(\w+,\w+\)/],
   ['TileManager._source', /\bthis\._source\.hasTile\b/],
   ['TileManager.used and usedForTerrain', /!this\.used&&!this\.usedForTerrain\b/],
+  // groundDepthOf
+  ['Map.terrain', /\bthis\.terrain=new \w+\(/],
+  ['Terrain._fboDepthTexture', /\bthis\._fboDepthTexture=new \w+\(/],
+  ['the depth as the ground writes it', /v_depth=gl_Position\.z\/gl_Position\.w;/],
+  ['the depth as it is packed', /vec4\(256\.\*256\.\*256\.,256\.\*256\.,256\.,1\.\)/],
   // tiledSourceOf
   ['Source.calculateTileZoom as Map.setSourceTileLodParams gives it', /\bsetSourceTileLodParams\(\w+,\w+,\w+\)\{[\s\S]{0,300}?\.calculateTileZoom=/],
   ['Source.calculateTileZoom as its tile manager reads it', /\bcalculateTileZoom:this\._source\.calculateTileZoom\b/],

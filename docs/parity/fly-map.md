@@ -99,17 +99,24 @@ the dial shows the next of a dashboard's units.
 The rain's colors, a radar's or the forecast's, are on the clouds and not on the ground too. Only a map seen straight from above has them on the
 ground, as it goes down through the clouds, and any map does while Cloud Cover is off.
 
-The pattern of the clouds has no repeats: each of its tiles is another part of the texture (`tiled` in `weather-shaders.ts`). Over hills the
-clouds rise with the ground (`relief.ts`), and the ground doesn't cut them off. Small scattered clouds are found by how much brighter
+The pattern of the clouds has no repeats: each of its tiles is another part of the texture (`tiled` in `weather-shaders.ts`). They are one flat
+deck over the sea, by the maintainer, in every view and in a simulated vehicle's camera alike: mountains stand out of it, and from under it go
+up into it (`past` in `weather-shaders.ts`, by the depth MapLibre has of the ground). From further out than zoom 13 they lie over the
+mountains too, as the satellites see them (`hillsAt` in `clouds.ts`): a flat deck was left in the valleys alone there, as rivers. They rose with
+the hills before, and were over a vehicle on the map that was over them in its camera. Small scattered clouds are found by how much brighter
 they are than the darkest ground around (`scattered` in `satellite.ts`).
 
 Lightning (`lightning.ts`) flashes in clouds with tops as cold as a thunderstorm's, some -60 °C, and where a radar measures 50 dBZ or more. **The single flashes are made
 up**: no service of measured strikes is asked, and a storm without them is no safer. There are never more than three lights
 in a second, and none where the system asks for reduced motion.
 
-They lie at one height over the ground (`cloudBaseOf` in `weather.ts`), that of the lowest layer that matters at the middle of
-the map: low cloud 125 m up for each degree between the temperature and the dew point, middle cloud 3000 m, high cloud 8000 m,
-and 500 m where Open-Meteo doesn't say. Zooming in goes down through them, in 2D and 3D: they thin out as the view comes to
+They lie at the height of the cloud ceiling of NOAA's GFS model, above the sea (`ceiling.ts`), from the files the wind is from: no
+key and no daily limit. Over ground that is higher than the model's own they are as high over that. Where the model has no ceiling it
+is Open-Meteo's low, middle or high cloud (`cloudBaseOf` in `weather.ts`), and else 500 m over the ground. The height is taken at the
+vehicle, or at the middle of a map that has none within 250 km (`placeOf`), and kept until that is 20 km away (`HeldHeight`): by the middle
+alone all the clouds rose as the map was moved from the vehicle to a mountain, and by the cell it was in they went up and down over a
+vehicle that circled at the edge of two. Tilted, from Chase and from FPV they have the light of a simulated vehicle's camera
+(`cloudLight` in `weather-shaders.ts`), by the maintainer, and from under them come down to the horizon with the Earth's round. In 2D that is by the view's height over the ground, also over a vehicle that is above the clouds. Zooming in goes down through them, in 2D and 3D: they thin out as the view comes to
 their height, and under them the ground is clear and they are in the sky. In 2D, where the camera is all but without
 perspective, the height is that of a usual camera with the same picture (`viewHeight` in `camera.ts`).
 

@@ -36,6 +36,11 @@ export function groundOf(p: Place): number | undefined {
   }
   return undefined
 }
+/** Calls back as heights come. */
+export function onGround(call: () => void): () => void {
+  heard.add(call)
+  return () => { heard.delete(call) }
+}
 /** `groundOf` for a component, which is drawn again as heights come: another function then, for what is worked out from it. */
 export function useGround(): (p: Place) => number | undefined {
   const now = useSyncExternalStore((h) => {

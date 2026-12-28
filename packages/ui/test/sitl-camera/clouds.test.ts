@@ -5,6 +5,7 @@ import { CloudMap } from '../../src/map/cloud-map.ts'
 import type { Satellite } from '../../src/map/satellite.ts'
 import type { ShownSky } from '../../src/map/shown-sky.ts'
 import { nothing } from '../../src/map/weather.ts'
+import { hillsAt } from '../../src/map/clouds.ts'
 import { deckAt, SkyClouds } from '../../src/sitl/camera/clouds.ts'
 import type { GL } from '../../src/sitl/camera/gl.ts'
 
@@ -53,12 +54,14 @@ describe('the map’s clouds in the camera', () => {
     expect(textures.size).toBe(2)
     expect(camera.lay(0.5, 0.5, 1e-8)).toEqual({ u_live: 0 })
   })
+  it('hills stand out of the map’s near by, and from far out they lie over all of it', () => {
+    expect([1, 14, 57, 1000].map(hillsAt)).toEqual([1, 1, 0, 0])
+    expect(hillsAt(30)).toBeCloseTo(0.5)
+  })
   it('sees them from under and from over them, and never as a wall at their height', () => {
     const height = { low: 600, base: 700 }
-    expect(deckAt(height, 150, 100)).toMatchObject({ over: 550, strength: 1 })
-    expect(deckAt(height, 700, 100).strength).toBe(0)
-    expect(deckAt(height, 1300, 100)).toMatchObject({ over: -600, strength: 1, veil: 0 })
-    // over a hill they rise
-    expect(deckAt(height, 1000, 900).over).toBe(250)
+    expect(deckAt(height, 150)).toMatchObject({ over: 550, strength: 1 })
+    expect(deckAt(height, 700).strength).toBe(0)
+    expect(deckAt(height, 1300)).toMatchObject({ over: -600, strength: 1, veil: 0 })
   })
 })

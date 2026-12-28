@@ -59,7 +59,7 @@ export interface WindLayer extends CustomLayerInterface { show(map: WindMap, hei
  * into the next, a line at a time.
  */
 export function windLayer(map: GlMap, id: string): WindLayer {
-  const ground = new Relief(map, false, POINTS), none = textureOf({ width: 1, height: 1, west: 0, pixels: new Uint16Array(2) })
+  const ground = new Relief(map, POINTS), none = textureOf({ width: 1, height: 1, west: 0, pixels: new Uint16Array(2) })
   const many = () => Array.from({ length: WIND_LEVELS }, () => new Vector3())
   const u = {
     place: { value: new Matrix4() }, before: { value: none }, now: { value: none }, ground: { value: ground.texture }, groundAt: { value: new Vector3() }, blend: { value: 1 },
@@ -116,7 +116,7 @@ export function windLayer(map: GlMap, id: string): WindLayer {
       const eye = { x: c.x - ahead[0] * sin * away, y: c.y - ahead[1] * sin * away, z: c.z + cos * away }, high = eye.z / meter
 
       // the ground, as far around as is worth it: past that it goes on as it is at its edge
-      const looking = round ? ground.update(eye.x, eye.y, AROUND * meter, meter) : ground.update(c.x, c.y, (sin > 0.4 ? 3 : 1) * Math.max(w, h) / world, meter)
+      const looking = round ? ground.update(eye.x, eye.y, AROUND * meter) : ground.update(c.x, c.y, (sin > 0.4 ? 3 : 1) * Math.max(w, h) / world)
       const under = ground.over(c.x, c.y), a = HEIGHTS[from]!, b = HEIGHTS[to]!
       // a layer that would be over the eye is lowered: none of it would be seen
       const most = Math.max(10, 0.5 * (high - under)), t = Math.min(1, (now - changed) / CHANGE)

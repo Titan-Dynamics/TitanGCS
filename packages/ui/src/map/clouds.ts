@@ -5,12 +5,13 @@
  */
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as GlMap } from 'maplibre-gl'
 import {
-  BufferAttribute, BufferGeometry, Camera, DataTexture, DoubleSide, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoBlending, PlaneGeometry, RawShaderMaterial, RedFormat, RepeatWrapping, Scene,
+  BufferAttribute, BufferGeometry, Camera, DataTexture, DoubleSide, ExternalTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoBlending, PlaneGeometry, RawShaderMaterial, RedFormat, RepeatWrapping, Scene,
   UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from 'three'
 import {
   CLOUD_FADE, CLOUD_LAYERS, CLOUD_SEED, CLOUD_TEXTURE, cloudBase, cloudTexture, DEFAULT_DENSITY,
 } from '@tgcs/core/map3d/clouds.ts'
+import { DEG } from '@tgcs/core/util/math.ts'
 import { toUtm, zoneFor } from '@tgcs/core/map3d/frame.ts'
 import { multiply } from '@tgcs/core/map3d/matrix.ts'
 import { fogRange, viewRadius } from '@tgcs/core/map3d/tiles.ts'
@@ -26,7 +27,7 @@ import { baseOf } from './poses.ts'
 import { CloudMap } from './cloud-map.ts'
 import { Lightning } from './lightning.ts'
 import { weatherRain, RainMap } from './rain-map.ts'
-import { Relief } from './relief.ts'
+import { groundDepthOf } from './internals.ts'
 import type { Reading } from './weather.ts'
 import { isReady, rendererOf } from './scene3d.ts'
 import { mapSight, repaint } from './sight.ts'
@@ -77,18 +78,15 @@ class Clouds implements CustomLayerInterface {
   #deck: ReturnType<typeof deckOf> | undefined
   #height = NaN
   readonly #lightning = new Lightning()
-  readonly #relief: Relief
   readonly #still = matchMedia('(prefers-reduced-motion: reduce)')
   #at = 0
   #timer: ReturnType<typeof setTimeout> | undefined
 
   constructor(map: GlMap) {
     this.#map = map
-    this.#relief = new Relief(map)
   }
   onRemove(): void {
     clearTimeout(this.#timer)
-    this.#relief.dispose()
     this.#deck?.dispose()
     for (const m of this.#sheets ?? []) {
       m.material.uniforms['noiseMap']?.value?.dispose?.()
@@ -173,8 +171,9 @@ class Clouds implements CustomLayerInterface {
   }
 
   /**
-   * The weather's clouds: one deck at its height above the sea, that the map goes down through. It is the same from over and
-   * under it (cloud-map.ts), and thins out as the view comes to its height, from where it would be a wall.
+   * The weather's clouds: one flat deck at its height above the sea, that the map goes down through and mountains stand out of. It is
+   * the same from over and under it (cloud-map.ts) and for a simulated vehicle's camera (sitl/camera/clouds.ts), and thins out as the
+   * view comes to its height, from where it would be a wall.
    */
   #renderDeck(gl: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput, sky: WeatherSky): void {
     const { clouds, low, base } = sky
@@ -185,10 +184,9 @@ class Clouds implements CustomLayerInterface {
     const settling = this.#height !== base
     const c = MercatorCoordinate.fromLngLat(map.getCenter(), 0), meter = c.meterInMercatorCoordinateUnits(), e = MercatorCoordinate.fromLngLat([eye.lng, eye.lat], 0)
     const wide = Math.max(map.getContainer().clientWidth, map.getContainer().clientHeight) / (512 * 2 ** map.getZoom())
-    // over hills the clouds are as high as those make them, and the view goes through them there
-    const clear = Math.min(CLEAR, low), looking = this.#relief.update(c.x, c.y, Math.max(wide, HORIZON * meter), meter)
-    const lifted = (x: number, y: number) => { const ground = this.#relief.over(x, y); return ground < 1 ? this.#height : Math.max(this.#height, ground + clear) }
-    const seen = map.getCenterElevation() + viewHeight(map) - lifted(c.x, c.y), under = lifted(e.x, e.y) - eye.alt
+    // Straight from above the view goes down to the ground, also over a vehicle that is over the clouds: zoomed in, they are out of the way
+    const tilted = Math.min(1, map.getPitch() / 25), middle = map.getCenterElevation(), floor = tilted < 1 ? Math.min(middle, map.queryTerrainElevation(map.getCenter()) ?? middle) : middle
+    const seen = floor + (middle - floor) * tilted + viewHeight(map) - this.#height, under = this.#height - eye.alt
     const strength = under > 0 ? under / Math.min(RISE, low * 0.6) : seen / Math.max(250, low * 0.7)
     const s = Math.min(1, Math.max(0, strength)), shown = s * s * (3 - 2 * s)
     sky.over = under > 0 ? 0 : shown
@@ -196,18 +194,23 @@ class Clouds implements CustomLayerInterface {
     const veiled = Math.min(1, Math.max(0, under / RISE))
     if (strength > 0 || veiled > 0) {
       const deck = this.#deck ??= deckOf(), u = deck.material.uniforms
-      const tilted = Math.min(1, map.getPitch() / 25)
       // all of the view from above, and as far as the ground is drawn from the side
       const radius = viewRadius(Math.max(1, eye.alt - map.getCenterElevation()))
-      const reach = Math.max(1.6 * wide, tilted < 1 ? 0 : (under > 0 ? Math.max(radius, HORIZON) : radius * CLOUD_FADE.end) * meter)
+      // The view is as wide as that at its middle, which is at the height of a vehicle it goes with: clouds far under one have more of it
+      const down = Math.max(0, map.getCenterElevation() - this.#height), times = 1 + down / Math.max(1, eye.alt - map.getCenterElevation())
+      const reach = Math.max(1.6 * wide * times + down * Math.tan(Math.min(60, map.getPitch()) * DEG) * meter, tilted < 1 ? 0 : (under > 0 ? Math.max(radius, HORIZON) : radius * CLOUD_FADE.end) * meter)
       // in units of its reach, as the graphics card's numbers are short
       u.place.value.fromArray(multiply(Array.from(args.defaultProjectionData.mainMatrix), [reach, 0, 0, 0, 0, reach, 0, 0, 0, 0, reach, 0, c.x, c.y, 0, 1]))
       u.reach.value = 1
+      u.bend.value = under > 0 ? reach / meter / (2 * EARTH) : 0
+      const noon = (c.y < 0.5 ? 150 : 30) * DEG, up = SUN * DEG
+      u.sun.value.set(Math.sin(noon) * Math.cos(up), -Math.cos(noon) * Math.cos(up), Math.sin(up), reach / meter)
       u.height.value = this.#height * meter / reach
-      u.meter.value = meter / reach
-      u.clear.value = clear
-      u.relief.value = this.#relief.texture
-      u.reliefAt.value.set(...this.#relief.place(c.x, c.y, reach))
+      // the last two rows of the matrix are the depth and w: the one is a line of the other
+      const m = args.defaultProjectionData.mainMatrix, row = (i: number) => [m[i]!, m[i + 4]!, m[i + 8]!] as const, z = row(2), into = row(3)
+      const slope = z.reduce((sum, v, i) => sum + v * into[i]!, 0) / into.reduce((sum, v) => sum + v * v, 0), ground = groundDepthOf(map)
+      if (ground && deck.ground.sourceTexture !== ground) u.groundDepth.value = deck.ground = new ExternalTexture(ground)
+      u.depths.value.set(slope, m[14]! - slope * m[15]!, Math.min(SOFT_EDGE, low * 0.4) * meter / reach, ground ? hillsAt(1 / (512 * 2 ** map.getZoom() * meter)) : 0)
       u.eye.value.set((e.x - Math.round(e.x - c.x) - c.x) / reach, (e.y - c.y) / reach, eye.alt * meter / reach)
       u.high.value = Math.max(VEIL, this.#height + 1500) * meter / reach
       u.veiled.value = veiled
@@ -230,6 +233,7 @@ class Clouds implements CustomLayerInterface {
       if (again !== undefined) this.#timer = setTimeout(() => { try { repaint(map) } catch { /* gone */ } }, again)
       const renderer = rendererOf(map, gl)
       deck.picture.setSize(Math.ceil(gl.drawingBufferWidth / COARSE), Math.ceil(gl.drawingBufferHeight / COARSE))
+      u.pixels.value.set(deck.picture.width, deck.picture.height)
       renderer.setRenderTarget(deck.picture)
       if (!isReady(map, renderer, deck.scene, this.#camera)) {
         sky.over = 0
@@ -239,27 +243,34 @@ class Clouds implements CustomLayerInterface {
       renderer.clear()
       renderer.render(deck.scene, this.#camera)
       renderer.setRenderTarget(null)
-      // From under them they are behind all of the ground, also past where the map ends its picture, and from over them before all
-      // of it: a hill whose height isn't known would cut them off along a line.
-      deck.depth.value = under > 0 ? 0.999999 : -0.99
       renderer.render(deck.over, this.#camera)
     }
     // it stands still: drawn again only while something of it changes
-    if (settling || looking || clouds.coming(now)) repaint(map)
+    if (settling || clouds.coming(now)) repaint(map)
   }
 }
 
 /** how many of the screen's pixels each way are one of the clouds' */
 const COARSE = 2
-/** how far the clouds go from under them, in meters: nearly down to the horizon */
-const HORIZON = 70_000
-/** how far over hills the clouds stay, in meters */
-const CLEAR = 350
+/** how far the clouds go from under them, in meters: down to the horizon, the Earth being round */
+const HORIZON = 160_000, EARTH = 6_371_000
+/** how high the sun is, in degrees, southeast or northeast: the simulated cameras' (sitl/camera/renderer.ts) */
+const SUN = 40
+/** how far from the ground they are all there, in meters, and low clouds sooner: a hill goes into them softly, as in a simulated camera's picture */
+const SOFT_EDGE = 120
+/**
+ * How much of a hill stands out of the clouds, 0..1, by the meters a pixel of the map is: from far out they lie over the
+ * mountains too, as the satellites see them. There a flat deck was left in the valleys alone, as rivers.
+ */
+export const hillsAt = (each: number): number => {
+  const t = Math.min(1, Math.max(0, Math.log2(each / 18) / Math.log2(50 / 18)))
+  return 1 - t * t * (3 - 2 * t)
+}
 /** where the ice high over the clouds is, in meters */
 const VEIL = 8000
 function deckOf() {
   const uniforms = {
-    place: { value: new Matrix4() }, reach: { value: 1 }, height: { value: 0 }, meter: { value: 0 }, clear: { value: 0 }, relief: { value: null as DataTexture | null }, reliefAt: { value: new Vector3() }, eye: { value: new Vector3() }, strength: { value: 0 }, high: { value: 0 }, veiled: { value: 0 }, flash: { value: new Vector4() },
+    place: { value: new Matrix4() }, reach: { value: 1 }, height: { value: 0 }, bend: { value: 0 }, sun: { value: new Vector4() }, groundDepth: { value: null as ExternalTexture | null }, pixels: { value: new Vector2() }, depths: { value: new Vector4() }, eye: { value: new Vector3() }, strength: { value: 0 }, high: { value: 0 }, veiled: { value: 0 }, flash: { value: new Vector4() },
     fog: { value: new Vector3() }, fogColor: { value: new Vector3() }, ...CloudMap.uniforms(), ...RainMap.uniforms(), raining: { value: 0 }, grain: { value: 1 / COARSE },
   }
   const material = Object.assign(new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: deckVertex, fragmentShader: deckFragment, forceSinglePass: true, blending: NoBlending, depthTest: false, depthWrite: false, side: DoubleSide }), { uniforms })
@@ -267,11 +278,11 @@ function deckOf() {
   const mesh = Object.assign(new Mesh(geometry, material), { frustumCulled: false })
   const scene = new Scene()
   scene.add(mesh)
-  const picture = new WebGLRenderTarget(1, 1, { depthBuffer: false }), depth = { value: 0 }
-  const laid = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: overVertex, fragmentShader: overFragment, uniforms: { picture: { value: picture.texture }, depth }, transparent: true, premultipliedAlpha: true, depthWrite: false })
+  const picture = new WebGLRenderTarget(1, 1, { depthBuffer: false })
+  const laid = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: overVertex, fragmentShader: overFragment, uniforms: { picture: { value: picture.texture }, depth: { value: 0 } }, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false })
   const sheet = new PlaneGeometry(2, 2), over = new Scene()
   over.add(Object.assign(new Mesh(sheet, laid), { frustumCulled: false }))
-  return { scene, material, picture, over, depth, dispose: () => { for (const d of [material, geometry, picture, laid, sheet]) d.dispose() } }
+  return { scene, material, picture, over, ground: new ExternalTexture(), dispose: () => { for (const d of [material, geometry, picture, laid, sheet]) d.dispose() } }
 }
 
 const maps = new WeakSet<GlMap>()

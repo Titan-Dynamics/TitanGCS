@@ -60,6 +60,13 @@ export function pieceOf(index: string, level: string): [from: number, to: number
   return Number.isSafeInteger(from) && Number.isSafeInteger(to) && to > from && to - from < 8e6 ? [from, to] : undefined
 }
 
+/** Where in a file the forecast of one thing at a time is, and not its mean over some hours. */
+export function fieldIn(index: string, name: string, level: string): [from: number, to: number] | undefined {
+  const lines = index.split('\n').map((l) => l.split(':')), at = lines.findIndex((l) => l[3] === name && l[4] === level && !l[5]?.includes('ave'))
+  const from = Number(lines[at]?.[1] || NaN), to = Number(lines[at + 1]?.[1] || NaN) - 1
+  return Number.isSafeInteger(from) && Number.isSafeInteger(to) && to > from && to - from < 8e6 ? [from, to] : undefined
+}
+
 const floats = new Float32Array(1), bits = new Uint32Array(floats.buffer)
 /** A number as a texture's half float has it; what is under a 16 000th is nothing. */
 export function half(value: number): number {

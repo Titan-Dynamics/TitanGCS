@@ -57,9 +57,9 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
     if (offline) return route.abort()
     winds++
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
-    if (!route.request().url().endsWith('.idx')) return route.fulfill({ status: 206, body: both, headers })
-    const at = (i: number) => i * both.length / 2
-    return route.fulfill({ body: levels.flatMap((l, i) => [`${2 * i + 1}:${at(2 * i)}:d=1:UGRD:${l}:x:`, `${2 * i + 2}:${at(2 * i + 1)}:d=1:VGRD:${l}:x:`]).join('\n') + `\n99:${at(2 * levels.length)}:d=1:HGT:x:x:\n`, headers })
+    const at = (i: number) => i * both.length / 2, high = at(2 * levels.length)
+    if (!route.request().url().endsWith('.idx')) return route.fulfill({ status: 206, body: route.request().headers()['range']!.startsWith(`bytes=${high}-`) ? message(1500) : route.request().headers()['range']!.startsWith(`bytes=${high + 124}-`) ? message(0) : both, headers })
+    return route.fulfill({ body: levels.flatMap((l, i) => [`${2 * i + 1}:${at(2 * i)}:d=1:UGRD:${l}:x:`, `${2 * i + 2}:${at(2 * i + 1)}:d=1:VGRD:${l}:x:`]).join('\n') + `\n97:${high}:d=1:HGT:cloud ceiling:x:\n98:${high + 124}:d=1:HGT:surface:x:\n99:${high + 248}:d=1:HGT:x:x:\n`, headers })
   })
   const toggle = async (...kinds: string[]) => {
     await page.getByRole('button', { name: 'Map Settings' }).click()
@@ -140,8 +140,8 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
   await toggle('Wind')
   // what was fetched is kept, also with the overlay turned off and on
   await expect(map).toHaveAttribute('data-weather', 'wind')
-  // an index and a piece for each height, once
-  expect(winds).toBeLessThanOrEqual(18)
+  // an index and a piece for each height, once, and for the height of the clouds and the ground
+  expect(winds).toBeLessThanOrEqual(22)
   // the service allows 100 a minute
   expect(radar).toBeLessThan(100)
   expect(errors).toEqual([])

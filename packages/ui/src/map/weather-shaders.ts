@@ -261,6 +261,15 @@ vec4 volume(vec2 p, vec2 slope, float limit) {
   sun = mix(sun,clamp(.36+.62*smoothstep(-.05,.46,n-max(limit,.34))+rise*1.2,0.,1.),far);
   return vec4(vec3(sun),body);
 }
+// A cloud's light, from volume(), as a simulated vehicle's camera and the map's tilted views have it: linear, 1 is a white wall in
+// the sun. mu: how nearly the look is towards the sun, against which thin cloud glows.
+vec3 cloudLight(vec4 seen, bool under, float mu) {
+  vec3 light = under ? mix(vec3(.50,.56,.66),vec3(1.45,1.42,1.36),seen.r) : mix(vec3(.72,.80,.94),vec3(1.75,1.72,1.66),seen.r);
+  return light + vec3(1.,.9,.72)*pow(max(mu,0.),10.)*(1.-seen.a)*2.2;
+}
+const vec3 ICE = vec3(1.2,1.22,1.26);
+// how much of the air's color is before what is so many meters off
+float airTo(float far) { return 1.-exp(-far/50000.); }
 // Ice high up, combed into streaks that bend a little.
 float veil(vec2 p) {
   vec2 bend = vec2(0.,octave(1,p)*.5);
@@ -303,22 +312,22 @@ void main() {
   color = vec4(rgb,alpha)*edge(local);
 }`
 
+/** how bright the light is that the map's clouds are taken in: what the simulated cameras come to by day */
+const EXPOSURE = '1.'
 export const deckVertex = `precision highp float;
 in vec3 position;
 uniform mat4 place;
-uniform float reach, height, meter, clear; // a meter in the plane, and how far the clouds stay over the ground
-uniform sampler2D relief;
-uniform vec3 reliefAt;
+uniform float reach, height, bend; // bend: how far down the Earth's round takes it, a unit off
 uniform vec3 eye;
 out vec2 local;
-out float level;
+out float level, deep; // its height, and how far it is into the view
 void main() {
   local = position.xy*reach;
-  vec2 at = local*reliefAt.z+reliefAt.xy, off = abs(at-.5);
-  float ground = texture(relief,at).r*(1.-smoothstep(.36,.48,max(off.x,off.y)));
-  // over hills they rise, as the air does
-  level = max(height,(ground+clear)*meter*step(1.,ground));
+  vec2 off = local-eye.xy;
+  // from under them they come down to the horizon, and no lower
+  level = bend > 0. ? max(height-bend*dot(off,off),mix(eye.z,height,.01)) : height;
   gl_Position = place * vec4(local,level,1.);
+  deep = gl_Position.w;
   gl_Position.z = 0.;
 }`
 
@@ -343,23 +352,39 @@ void main() {
 // The clouds from over and from under them, and in the sky a veil of ice high over them.
 export const deckFragment = `precision highp float;
 in vec2 local;
-in float level;
+in float level, deep;
 uniform vec3 eye;
+uniform sampler2D groundDepth;
+uniform vec2 pixels; // this picture's
+uniform vec4 depths; // the depth of a point w into the view is x+y/w; how far before the ground they are all there; how much hills count
 uniform float reach, strength, high, veiled; // the veil's height, and how much of it there is to see
 uniform float grain; // a pixel of the screen in those of this picture
 uniform float raining; // whether rain is shown
 uniform vec4 flash; // lightning: where, how far it lights the cloud, and how bright it is
 uniform vec3 fog; // from where to where the haze is, and how much
 uniform vec3 fogColor;
+uniform vec4 sun; // towards it, and how many meters a unit is
 out vec4 color;
 ${radarMap}
 ${cloudMap}
+// The light as a camera takes it: what is bright goes over into white softly.
+vec3 taken(vec3 c) { return pow(1.-exp(-c*${EXPOSURE}),vec3(1./2.2)); }
 // mm/h: what a radar measured, and the forecast where none covers the place
 float rainAt(vec2 p, float pixel) {
   vec2 heard = measured(p,pixel);
   if (heard.y >= 1.) return heard.x;
   vec2 f = turned(p*fieldAt.z + fieldAt.xy, worlds.y);
   return mix(texture(cloudField,f).g*inside(f,worlds.y),heard.x,heard.y);
+}
+// How far past the clouds the ground is that is seen here, up or down, in the plane's units; below 0 it is before them.
+float past() {
+  if (depths.w <= 0.) return 1e9;
+  // Each of its parts is so many 256ths, kept as the nearest 255th: from 128 on that is one less, and 128 itself is either. Read as
+  // MapLibre reads it, a hill 10 km off was a kilometer or two from its place.
+  vec4 kept = round(texture(groundDepth,gl_FragCoord.xy/pixels)*255.);
+  kept += .5*(step(127.5,kept)+step(128.5,kept));
+  float z = dot(kept/256.,vec4(1./16777216.,1./65536.,1./256.,1.));
+  return z >= 1. ? 1e9 : abs(level-eye.z)*(depths.y/(z-depths.x)/deep-1.);
 }
 void main() {
   float far = length(local)/reach;
@@ -369,6 +394,8 @@ void main() {
   bool under = up > 0.;
   up = abs(up) < 1e-9 ? 1e-9 : up;
   float edge = 1.-smoothstep(.6,1.,far);
+  vec3 look = vec3(local,level)-eye;
+  float mu = dot(normalize(look),sun.xyz);
   vec4 sum = vec4(0.); // what is seen, times its alpha
   vec2 cover = coverAt(local,pixel);
   sizesFor(pixel);
@@ -384,23 +411,27 @@ void main() {
     // from far there are no single clouds: the fields themselves are lit from the same side
     vec2 off = vec2(.6,.8)*pixel*16.;
     float relief = sizes.y >= 1. ? 0. : (c-gathered(solid(coverAt(local-off,pixel)),local-off))*(1.-sizes.y);
-    float sun = clamp(seen.r+.6*relief,0.,1.);
-    vec3 rgb = mix(vec3(.29,.38,.55),vec3(1.,.995,.96),sun);
-    float a = seen.a*(under ? .9 : mix(min(1.,.34+.58*sun+.3*smoothstep(.6,1.,c)),.54+.32*sun,sizes.x))*smoothstep(.01,.08,c)*strength*edge;
+    float lit = clamp(seen.r+.6*relief,0.,1.), air = under ? airTo(length(look)*sun.w) : 0.;
+    // straight from above they are as the satellites' pictures have them, and tilted as a camera there does
+    vec3 rgb = mix(mix(vec3(.29,.38,.55),vec3(1.,.995,.96),lit),taken(cloudLight(vec4(lit,seen.gba),under,mu)),fog.z);
+    float a = seen.a*(under ? 1.-.6*air : mix(min(1.,.34+.58*lit+.3*smoothstep(.6,1.,c)),.54+.32*lit,sizes.x))*smoothstep(.01,.08,c)*strength*edge;
     // rain cells show on the clouds over them, and from under them these are dark
     if (rain > 0.) {
       if (under) rgb *= mix(1.,.45,smoothstep(.2,12.,rain));
-      else { float wet = wetness(rain); rgb = mix(rgb,precipitation(rain)*mix(.72,1.05,sun),wet); a = max(a,wet*strength*edge); }
+      else { float wet = wetness(rain); rgb = mix(rgb,precipitation(rain)*mix(.72,1.05,lit),wet); a = max(a,wet*strength*edge); }
     }
-    rgb = mix(rgb,fogColor,fog.z*smoothstep(fog.x,fog.y,distance(vec3(local,level),eye)));
+    rgb = mix(rgb,fogColor,under ? air : fog.z*smoothstep(fog.x,fog.y,length(look)));
     sum = vec4(rgb*a,a);
   }
-  if (under && veiled > .004) {
+  // what of the ground is before them covers them, and a hill goes into them softly
+  float behind = past();
+  sum *= 1.-depths.w*(1.-smoothstep(0.,depths.z,behind));
+  if (under && veiled > .004 && behind > 1e8) {
     // what is cold and not thick
     vec2 over = eye.xy + (local-eye.xy)*(high-eye.z)/up; // where the same look goes through the veil
     float some = clamp(coverAt(over,pixel).x-cover.y*.5,0.,1.);
     float a = .5*smoothstep(.6-.25*some,1.-.3*some,veil(over))*smoothstep(.05,.4,some)*veiled*edge;
-    sum += (1.-sum.a)*vec4(vec3(.95,.97,1.)*a,a);
+    sum += (1.-sum.a)*vec4(mix(taken(ICE),fogColor,airTo(length(look)*(high-eye.z)/up*sun.w))*a,a);
   }
   if (flash.w > 0.) {
     vec2 d = (local-flash.xy)/flash.z;

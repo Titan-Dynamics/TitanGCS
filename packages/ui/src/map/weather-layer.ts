@@ -43,7 +43,7 @@ function ribbons(count: number, segments: number) {
 // TP Scene/CloudField.cs and Rendering/Shaders.cs supply the tileable density
 // pattern. The field and the particles use the same local Mercator frame.
 export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky | undefined, layers: Layers, id = 'weather', radar?: RainMap): CustomLayerInterface {
-  const flow = texture(grid.size, 4), rain = texture(grid.size, 1), ground = new Relief(map, false, POINTS)
+  const flow = texture(grid.size, 4), rain = texture(grid.size, 1), ground = new Relief(map, POINTS)
   rows.forEach((r, i) => {
     const v = vector(r)
     flow.pixels.set([half(v.x), half(v.y), half(r.cloud / 100), 0], i * 4)
@@ -117,7 +117,7 @@ export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky 
       u.lift.value = .001 + .003 * u.tilt.value
       u.seconds.value = faded.matches ? 0 : now / 1000
       // Terrain reads are bounded and never per particle.
-      const meter = c.meterInMercatorCoordinateUnits(), looking = ground.update(c.x, c.y, scale / 2, meter)
+      const meter = c.meterInMercatorCoordinateUnits(), looking = ground.update(c.x, c.y, scale / 2)
       u.groundAt.value.set(...ground.place(c.x, c.y, scale))
       u.rise.value.set(meter / scale, c.z / scale)
       const renderer = rendererOf(map, gl)

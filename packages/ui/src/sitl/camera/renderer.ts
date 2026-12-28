@@ -262,7 +262,7 @@ export class Renderer {
     const { clouds } = this.#shared, unit = 1 / meters
     Object.assign(common, clouds.lay(here.x, here.y, unit), { u_clouds: CLOUDS, u_scene_px: [1 / f.scene.width, 1 / f.scene.height] })
     if (clouds.sky) {
-      const { over, strength, veil } = deckAt(clouds.sky, alt, this.#ground)
+      const { over, strength, veil } = deckAt(clouds.sky, alt)
       common['u_deck'] = [over, strength, veil, (2 * ty) / f.scene.height]
       gl.bindFramebuffer(gl.FRAMEBUFFER, f.clouds.frame)
       gl.viewport(0, 0, f.clouds.width, f.clouds.height)

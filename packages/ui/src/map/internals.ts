@@ -43,6 +43,13 @@ export const tileManagersOf = (map: GlMap): Record<string, TileManager> | undefi
   (map as unknown as { style?: { tileManagers?: Record<string, TileManager> } }).style?.tileManagers
 
 /**
+ * How deep the ground is at each of the screen's pixels, packed into a color (6.22 terrain_depth.fragment.glsl): maplibre-gl 6.22
+ * Map.terrain._fboDepthTexture, drawn before the layers are. None on a flat map. clouds.ts finds with it where hills go through them.
+ */
+export const groundDepthOf = (map: GlMap): WebGLTexture | undefined =>
+  (map as unknown as { terrain?: { _fboDepthTexture?: { texture?: WebGLTexture } | null } | null }).terrain?._fboDepthTexture?.texture
+
+/**
  * How fine a source's tiles are, by how far they are: maplibre-gl 6.22 CalculateTileZoomFunction. The zoom asked for at the
  * middle of the view, a tile's distance along the ground and up, the middle's from the camera, and the angle of view.
  */
