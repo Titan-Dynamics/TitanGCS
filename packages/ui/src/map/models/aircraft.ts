@@ -7,6 +7,7 @@ import { BufferAttribute, BufferGeometry, Mesh, type Matrix3, type Matrix4, type
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { multiply, type Mat4 } from '@tgcs/core/map3d/matrix.ts'
 import { distanceOf } from '@tgcs/core/mission/geodesy.ts'
+import { smoothstep } from '@tgcs/core/util/math.ts'
 import { predict } from '@tgcs/core/outputs/adsb/index.ts'
 import { parseColor, readColor } from '@tgcs/core/theme/color.ts'
 import { readSetting, useVehicles } from '../../stores/index.ts'
@@ -21,7 +22,7 @@ import { mapMode, rigged } from '../view-mode.ts'
 import { pixels, rot } from './math.ts'
 import { bodyDepthMaterial, bodyMaterial, discMaterial, edgeMaterial, glowMaterial } from './shaders.ts'
 
-/** An aircraft's color, 0 to 1, and how much of it is seen: the grounded ones' gray is at half, as a faded vehicle is. */
+/** An aircraft's color, 0 to 1, and how much of it is seen. */
 function solidColor(text: string): { tint: readonly number[]; alpha: number } {
   const c = parseColor(text) ?? { rgb: readColor(text) ?? [255, 255, 255], alpha: 1 }
   return { tint: c.rgb.map((v) => v / 255), alpha: c.alpha }
@@ -30,6 +31,10 @@ function solidColor(text: string): { tint: readonly number[]; alpha: number } {
 const AIRCRAFT_EDGE = 1.6
 /** an aircraft's circle is TP's ADSB Size across, a fifth of it on the ground, and no smaller than this on the screen, in pixels */
 const ADSB_SIZE = 500, LEAST_GLOW = 26
+/** how much is seen of the ones on the ground, which stand in a heap at an airport: they have no edge either, by the maintainer */
+const GROUNDED_SEEN = 0.2
+/** and near them, where they stand apart: white and more of it seen, as their gray is that of an airport's concrete. From so many pixels to a meter to so many */
+const GROUNDED_NEAR = 0.75, NEAR_FROM = 0.05, NEAR_TO = 0.2
 /** the aircraft that have wings to bank with */
 const WINGED = new Set([
   'light', 'small', 'large', 'heavy', 'highly_manuv', 'uav', 'unknown', 'glider', 'business_jet', 'widebody_twin', 'regional_turboprop', 'twin_turboprop',
@@ -39,7 +44,7 @@ const WINGED = new Set([
 const MOST_GLOW = 0.11
 /** the corners in place of that circle are this much of its size, by the maintainer: small, and larger and smaller as it is */
 const CORNERS = 0.3
-interface Glow { lat: number; lng: number; alt: number; color: readonly number[]; radius: number; away: number; /** its own color, 0 to 1, and how much of it is seen */ tint: readonly number[]; alpha: number; /** the ground under it, m above sea level */ ground: number; name: string; heading: number; /** degrees, right down for more */ bank: number; scale: number; /** how much of it is to be seen, 0 to 1 */ seen: number }
+interface Glow { lat: number; lng: number; alt: number; color: readonly number[]; radius: number; away: number; /** its own color, 0 to 1, and how much of it is seen */ tint: readonly number[]; alpha: number; /** the ground under it, m above sea level */ ground: number; name: string; heading: number; /** degrees, right down for more */ bank: number; scale: number; /** how much of it is to be seen, 0 to 1 */ seen: number; grounded: boolean }
 
 /** The aircraft around, for the map's own picture. */
 export class Aircraft {
@@ -80,7 +85,7 @@ export class Aircraft {
       const { name, scale } = sprite(p.category, p.type), color = nearnessColor(p, away, colors), plain = solidColor(planeColor(p))
       return {
         lat: at.lat, lng: at.lng, alt: Math.max(at.alt, (ground ?? at.alt) + ABOVE_GROUND), color, radius: ADSB_SIZE / 2 / (p.onGround ? 5 : 1), away,
-        tint: near ? color : plain.tint, alpha: plain.alpha, ground: ground ?? at.alt, name, heading: p.trackKnown ? shownHeading(p.id, p.heading) : 0, scale, seen,
+        tint: near ? color : plain.tint, alpha: p.onGround ? GROUNDED_SEEN : plain.alpha, grounded: p.onGround, ground: ground ?? at.alt, name, heading: p.trackKnown ? shownHeading(p.id, p.heading) : 0, scale, seen,
         // a winged one leans into its turns; a helicopter, a balloon, a parachute and a truck stay level (by the maintainer)
         bank: p.trackKnown && !p.onGround && WINGED.has(name) ? bankOf(p.id, p.speed) : 0,
       }
@@ -162,12 +167,15 @@ export class Aircraft {
         // all of it over the ground, which would hide the half of a large one below its middle where it is drawn wide from afar
         const lift = Math.max(0, g.ground + ABOVE_GROUND - model.low * half - g.alt), up = lift > 0 ? MercatorCoordinate.fromLngLat([g.lng, g.lat], g.alt + lift) : at
         const lifted = lift > 0 ? multiply(main, [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, up.x, up.y, up.z, 1]) : world
-        const place = multiply(lifted, multiply(heads, [half, 0, 0, 0, 0, half, 0, 0, 0, 0, half, 0, 0, 0, 0, 1])), seen = g.seen * g.alpha * models
+        const place = multiply(lifted, multiply(heads, [half, 0, 0, 0, 0, half, 0, 0, 0, 0, half, 0, 0, 0, 0, 1])), close = g.grounded ? smoothstep(NEAR_FROM, NEAR_TO, perMeter) : 0
+        const seen = g.seen * (g.alpha + (GROUNDED_NEAR - g.alpha) * close) * models, tint = g.tint.map((v) => v + (1 - v) * close)
         const body = this.#body(i), b = body.material.uniforms as { place: { value: Matrix4 }; turn: { value: Matrix3 }; base: { value: Vector4 } }
         b.place.value.fromArray(place)
         b.turn.value.set(heads[0]!, heads[4]!, heads[8]!, heads[1]!, heads[5]!, heads[9]!, heads[2]!, heads[6]!, heads[10]!)
-        b.base.value.set(g.tint[0]!, g.tint[1]!, g.tint[2]!, seen)
+        b.base.value.set(tint[0]!, tint[1]!, tint[2]!, seen)
         body.geometry = model.lit
+        // the ones on the ground after all that fly, which they would cut a hole in: their depth is there before their color
+        body.renderOrder = g.grounded ? 5 : 2
         const edge = this.#edge(i), e = edge.material.uniforms as { place: { value: Matrix4 }; size: { value: Vector2 }; edge: { value: number }; base: { value: Vector4 } }
         e.place.value.fromArray(place)
         e.size.value.set(width, height)
@@ -178,15 +186,20 @@ export class Aircraft {
         if (seen < 1) {
           const depth = this.#airDepth(i, body)
           depth.geometry = model.lit
+          depth.renderOrder = g.grounded ? 4 : 0
+          // three.js draws what is see-through after all that is not, whatever its order
+          depth.material.transparent = g.grounded
           sheets.push(depth)
         }
-        sheets.push(edge, body)
+        if (!g.grounded) sheets.push(edge)
+        sheets.push(body)
         for (const d of model.discs) {
           const disc = this.#disc(discs++), u = disc.material.uniforms as { place: { value: Matrix4 }; base: { value: Vector4 } }
           u.place.value.fromArray(place)
           // its color made lighter, a quarter seen
-          u.base.value.set(0.5 + g.tint[0]! / 2, 0.5 + g.tint[1]! / 2, 0.5 + g.tint[2]! / 2, 0.3 * seen)
+          u.base.value.set(0.5 + tint[0]! / 2, 0.5 + tint[1]! / 2, 0.5 + tint[2]! / 2, 0.3 * seen)
           disc.geometry = d
+          disc.renderOrder = g.grounded ? 6 : 3
           sheets.push(disc)
         }
       }
@@ -206,7 +219,7 @@ export class Aircraft {
       const half = cornered ? circle * CORNERS : 0, radius = cornered ? half + 3 * dpr : circle
       corners.value.set(half, radius, dpr)
       edge.value.set(casing[0] / 255, casing[1] / 255, casing[2] / 255)
-      strength.value = lights * g.seen
+      strength.value = lights * g.seen * (g.grounded ? GROUNDED_SEEN : 1)
       place.value.fromArray(world)
       size.value.set((radius * 2) / width, (radius * 2) / height)
       tint.value.set(g.color[0]!, g.color[1]!, g.color[2]!)
