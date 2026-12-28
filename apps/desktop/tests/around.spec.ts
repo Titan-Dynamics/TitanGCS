@@ -214,7 +214,7 @@ test.describe('on this network', () => {
 
       const tab = page.getByRole('tab', { name: 'Video', exact: true })
       await tab.click()
-      await page.getByRole('button', { name: 'Other streams' }).click()
+      await page.getByRole('button', { name: 'Presets' }).click()
       await page.getByRole('menuitem', { name: /^tgcs-test camera/ }).click()
       await expect.poll(() => heard.rtsp, { timeout: 10_000 }).toMatch(/^(OPTIONS|DESCRIBE) rtsp:\/\/[\d.]+:\d+\/main\.264/)
       await expect(page.getByLabel('The stream’s URL')).toHaveValue(/^rtsp:\/\/[\d.]+:\d+\/main\.264$/)
