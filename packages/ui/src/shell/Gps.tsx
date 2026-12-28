@@ -23,7 +23,7 @@ export function GpsChip({ vehicle }: { vehicle: string }) {
       <Chip aria-label={`GPS: ${words(fix)}, ${sats} satellites`} aria-haspopup="dialog" aria-expanded={anchor !== undefined} style={{ gap: 6, padding: '0 9px' }} onClick={(e) => setAnchor(anchor ? undefined : e.currentTarget)}>
         <Icon name="sat" size={18} />
         <span className={`bb ${color(best)}`}>{word(fix)}</span>
-        <span className="n s14">{sats}</span>
+        {sats > 0 && <span className="n s14">{sats}</span>}
       </Chip>
       {anchor && <GpsDetails vehicle={vehicle} anchor={anchor} onClose={() => setAnchor(undefined)} />}
     </>
