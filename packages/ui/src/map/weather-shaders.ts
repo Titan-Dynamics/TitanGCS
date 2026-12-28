@@ -1,10 +1,5 @@
 import { OCTAVES, PUFFS, ROUND, STREAKS } from './cloud-pattern.ts'
 
-// The legend and GPU share the same physical breakpoints and data colours.
-export const ramps = {
-  wind: [[0,.43,.98,1], [7,.04,.94,.72], [14,1,.78,.18], [24,1,.25,.23]],
-} as const
-
 // Rain in steps from so many mm/h, in the order of colors of the Bureau of Meteorology's radar: white and blue, green, yellow, red, black.
 export const rainSteps = [
   [.2,.88,.90,1], [.5,.70,.72,1], [1.5,.46,.50,1], [2.5,.12,.22,1], [4,0,.85,.76], [6,0,.60,.56], [10,0,.42,.40], [15,1,.96,0],
@@ -38,15 +33,6 @@ vec3 precipitation(float rate) {
 }
 float wetness(float rate) { return smoothstep(.12,.6,rate)*mix(.42,.85,smoothstep(.5,12.,rate)); }
 `
-
-type Ramp = typeof ramps[keyof typeof ramps]
-function palette(name: string, ramp: Ramp): string {
-  const lines = ramp.map(([at, r, g, b], i) => {
-    const color = `vec3(${r.toFixed(2)},${g.toFixed(2)},${b.toFixed(2)})`
-    return i ? `c = mix(c, ${color}, smoothstep(${ramp[i-1]![0]}., ${at}., v));` : `vec3 c = ${color};`
-  })
-  return `vec3 ${name}(float v) { ${lines.join(' ')} return c; }`
-}
 
 const spread = 0.8 / Math.hypot(...OCTAVES.map((o) => o[2]))
 const sum = OCTAVES.map(([, , w], i) => `${(w * spread).toFixed(4)}*octave(${i},p)`).join(' + ')
@@ -424,81 +410,149 @@ void main() {
   color = sum;
 }`
 
-// The wind's particles (wind-layer.ts). Each begins at a place on the ground, drifts with the wind for some seconds, and draws the last of
-// its way behind it: the ribbon's points are that way, followed through the wind step by step.
+/** how many sizes of the wind's lines there are at once */
+export const WIND_LEVELS = 7
+/** the wind's color from so many m/s: gray, green, yellow, red */
+const windColors = [[0,.72,.72,.72], [7,.04,.94,.72], [14,1,.78,.18], [24,1,.25,.23]] as const
+const windColor = windColors.map(([at, ...c], i) => {
+  const color = `vec3(${c.map((v) => v.toFixed(2)).join(',')})`
+  return i ? `c = mix(c,${color},smoothstep(${windColors[i-1]![0]}.,${at}.,speed));` : `vec3 c = ${color};`
+}).join(' ')
+// The wind's lines (wind-layer.ts), as air is drawn: long, thin and soft, fading at both ends, with a little sway. Each begins at a
+// place over the ground, grows along the wind's way from there, glides on along it and fades: the ribbon's points are that way, followed
+// through the wind step by step. They are of several sizes, each twice the one before it, in a square of its own around what is seen
+// at the distance where they look as large as they are meant to.
+// All is from the eye, in sides of the smallest square.
 export const windVertex = `precision highp float;
 uniform mat4 place;
 uniform sampler2D before, now, ground;
-uniform vec2 middle, anchor, screen, over, sea; // over, sea: how high it is, before and now
-uniform vec3 cells; // how many places the wind is of, across and down, and the first one's longitude
-uniform float blend, scale, pixel, pace, seconds, few, near, far;
+uniform vec3 boxes[${WIND_LEVELS}], anchors[${WIND_LEVELS}]; // the middle of each square, and where that is on its own pattern, which stands still over the world
+uniform vec3 cells, groundAt, rise; // cells: how many places the wind is of, across and down, and the first one's longitude; rise: a meter, and how high the eye and the highest wind are, in meters
+uniform vec4 over; // how high it is, before and now, in meters, and whether that is over the sea
+uniform vec2 eye, screen;
+uniform float unit, first, blend, seconds, reach, whole, wide, close, round, strength, least; // round: all around the eye, and not in a layer over the ground; least: how high that is where the wind's height is under it, in meters
+uniform int levels;
 in vec3 position;
-in vec4 seed;
-out vec4 tint;
-out float across;
-${palette('velocity', ramps.wind)}
+out float seen, across;
+out vec3 tint;
+vec3 colorOf(float speed) { ${windColor} return c; }
+// four random numbers of a line (PCG)
+vec4 random(uint n) {
+  uvec4 v = uvec4(n,n+7u,n*3u,n^91u)*1664525u+1013904223u;
+  v += v.yzxy*v.wxyz; v ^= v>>16u; v += v.yzxy*v.wxyz;
+  return vec4(v>>8u)/16777216.;
+}
+// how much of a line's length is seen that goes a way from a place, which is a on the screen and looks so large there: 0 straight at the eye
+float seenOf(vec2 way, float size, vec4 a, float large) {
+  vec4 b = place*vec4(way*size*.001,0.,0.);
+  return length((b.xy*a.w-a.xy*b.w)*screen)/(2.*a.w*a.w)/(large*wide*.001);
+}
 vec2 windAt(vec2 p) {
   // from Mercator's plane to the model's own latitudes and longitudes
-  vec2 at = middle+p*scale;
+  vec2 at = eye+p*unit;
   float n = 3.14159265*(1.-2.*at.y), south = .5-atan(.5*(exp(n)-exp(-n)))/3.14159265;
   vec2 uv = vec2(at.x-.5-cells.z/360.+.5/cells.x,(south*(cells.y-1.)+.5)/cells.y);
   vec2 v = texture(now,uv).xy;
   return blend < 1. ? mix(texture(before,uv).xy,v,blend) : v;
 }
-// how far it goes, in pixels of the map: fast wind further, but calm air is still seen to move
-vec2 drift(vec2 v) { float s = length(v); return v*(74.*pow(max(s,.01),-.5)); }
+// how far it sways to the side and up after so much of its way, in the screen's pixels, and how steeply
+vec4 sway(float way, vec4 r) {
+  vec2 k = vec2(.021,.013)*(.8+.4*r.yz), w = way*k+r.xw*6.2832;
+  return vec4(6.*sin(w.x)+4.*sin(w.y),3.*cos(w.y),6.*k.x*cos(w.x)+4.*k.y*cos(w.y),-3.*k.y*sin(w.y));
+}
+float layer(float height, float sea, float ground, float some) {
+  return ground+min(rise.z,sea > .5 ? max(height-ground,least) : height)*(.55+.9*some);
+}
 void main() {
   gl_Position = vec4(2.,2.,2.,1.);
-  float tip = position.x+.5;
+  int level = gl_InstanceID%levels;
+  float size = float(1<<level), tip = position.x+.5;
   across = position.y*2.;
-  float life = seconds*(.11+.05*fract(seed.w*7.3))+seed.z, phase = fract(life);
+  // the same lines for a size, whichever of the squares it is now
+  vec4 r = fract(random(uint(gl_InstanceID/levels))+(first+float(level))*vec4(.7549,.5698,.3247,.4142));
+  float rate = .1+.04*fract(r.w*7.3), life = seconds*rate+r.z, phase = fract(life);
   // each time somewhere else
-  vec2 p = fract(seed.xy+floor(life)*vec2(.7549,.5698)-anchor+.5)-.5;
-  float some = smoothstep(0.,.08,few-seed.w*.92);
-  float y = middle.y+p.y*scale;
-  if (some <= 0. || y < .004 || y > .996) return;
-  // the ones out of view are most of them
-  float relief = texture(ground,.5+p*(16./17.)).r;
-  float high = mix(max(relief+over.x*(.4+1.2*seed.w),sea.x),max(relief+over.y*(.4+1.2*seed.w),sea.y),blend);
-  vec4 a = place*vec4(p,high,1.);
-  if (a.w <= 0. || max(abs(a.x),abs(a.y)) > a.w*1.6) return;
-  // its head's way so far, and its tail that comes out of where it began
-  float way = max(0.,phase-(1.-tip)*.25);
-  vec2 v = windAt(p);
-  // close in there are fewer, and in light wind the fewest: by where it began, so that none comes or goes on its way
-  float share = mix(1.,mix(.16,.5,smoothstep(4.,30.,length(v))),near);
-  some = smoothstep(0.,.08,few-seed.w*.92/share);
-  if (some <= 0.) return;
-  // the same steps for all of its points, or each would be on a way of its own where the wind turns
-  for (int i = 0; i < 24; i++) {
-    float hop = min(1./24.,way-float(i)/24.)*pixel*pace;
-    if (hop <= 0.) break;
-    p += hop*drift(windAt(p+.5*hop*drift(v)));
-    v = windAt(p);
+  vec3 at = vec3(r.xy+floor(life)*vec2(.7549,.5698),fract(r.w*13.7)), middle = boxes[level];
+  vec2 p = middle.xy+(fract(at.xy-anchors[level].xy)-.5)*size, v = windAt(p);
+  float world = eye.y+p.y*unit, speed = length(v);
+  if (world < .004 || world > .996 || speed < .2) return;
+  // How far it goes: so much of the screen, fast wind further, though calm air is still seen to move; and as far as it does where that is more.
+  float far = max(reach/sqrt(speed),rise.x/(rate*size)), high;
+  vec3 off = vec3(0.);
+  if (round > .5) {
+    vec3 q = fract(at+vec3(v*far*phase,0.)-anchors[level])-.5;
+    off = abs(q);
+    p = middle.xy+q.xy*size;
+    high = middle.z+q.z*size;
+    if (high < (texture(ground,p*groundAt.z+groundAt.xy).r+1.-rise.y)*rise.x) return;
+  } else {
+    far = min(far,.3/speed);
+    off.xy = abs(fract(at.xy-anchors[level].xy)-.5);
+    float under = texture(ground,p*groundAt.z+groundAt.xy).r;
+    high = (mix(layer(over.x,over.z,under,at.z),layer(over.y,over.w,under,at.z),blend)-rise.y)*rise.x;
   }
-  float speed = length(v);
+  // the ones out of view are most of them
+  vec4 a = place*vec4(p,high,1.);
+  if (a.w <= 0. || max(abs(a.x),abs(a.y)) > a.w*2.2) return;
+  // how large it looks, of what is meant: from half to twice that it is there, the most of them in the middle
+  float large = size*whole/a.w, some = 1.-abs(log2(large));
+  // in light wind there are fewer, and along the layer, where it is seen from the side, no more of them than from above
+  some *= mix(.65,1.,smoothstep(3.,20.,speed))*(round > .5 ? 1. : min(1.,1.8*abs(high)/length(vec3(p,high))));
+  some = smoothstep(0.,.1,some*1.1-fract(r.w*29.17+r.x));
+  if (some <= 0.) return;
+  float gone = 0.; // of its way, in the screen's pixels where it is as large as it is meant to be
+  if (round > .5) {
+    float back = reach/sqrt(speed)*min(.5,phase)*(1.-tip);
+    p -= v*back*size;
+    gone = (far*phase-back)*speed*wide;
+  }
+  else {
+    // One that goes away from the eye is drawn longer, back past its beginning: far off nothing would be left of it, and with the
+    // wind along the view the upper half of a tilted map had none.
+    float longer = clamp(.5/max(.01,seenOf(v/speed,size,a,large)),1.,4.);
+    // the same steps for all of its points, or each would be on a way of its own where the wind turns
+    float way = max(.5-.5*longer,phase-(1.-tip)*.5*longer), steps = size*unit > 2e-4 ? 12. : 1.;
+    p += min(0.,way)*far*size*v;
+    for (float i = 0.; i < steps; i++) {
+      float hop = min(1./steps,way-i/steps)*far*size;
+      if (hop <= 0.) break;
+      p += hop*windAt(p+.5*hop*v);
+      v = windAt(p);
+    }
+    gone = way*far*speed*wide;
+    speed = length(v);
+  }
+  vec2 along = v/max(speed,.01), aside = vec2(-along.y,along.x);
+  // how much of its length is seen: one that comes at the eye would curl if it swayed
   a = place*vec4(p,high,1.);
-  vec4 b = a+place*vec4(v/max(speed,.01)*pixel,0.,0.);
+  if (a.w <= 0.) return;
+  float seenLong = seenOf(along,size,a,large);
+  vec4 s = sway(gone,r)*smoothstep(.25,.9,seenLong);
+  p += aside*s.x*size/wide;
+  a = place*vec4(p,high+s.y*size/wide,1.);
+  vec4 b = place*vec4(vec3(along+aside*s.z,s.w)*size*.001,0.);
   vec2 tangent = (b.xy*a.w-a.xy*b.w)*screen;
   float run = length(tangent);
   if (a.w <= 0. || run <= 0.) return;
-  // far off, where a pixel of the map is less than one of the screen, they would pile up
-  float alpha = smoothstep(.3,1.,run/(2.*a.w*a.w))*pow(tip,1.6)*smoothstep(0.,.1,phase)*(1.-smoothstep(.72,1.,phase))*smoothstep(.2,1.5,speed)*some;
-  vec2 off = abs(p);
-  alpha *= (1.-smoothstep(.35,.5,max(off.x,off.y)))*mix(.3,1.,far);
-  tint = vec4(mix(velocity(speed),vec3(1.),.5+.35*smoothstep(.85,1.,tip)),alpha);
-  a.xy += vec2(-tangent.y,tangent.x)/run*(1.3+1.1*tip)*across*a.w/screen;
+  // lighter than the scale: green alone is lost over a forest
+  tint = mix(colorOf(speed),vec3(1.),.35);
+  float half_ = 2.4*large, ends = smoothstep(0.,.55,tip)*(1.-smoothstep(.7,1.,tip));
+  seen = .5*strength*some*ends*smoothstep(0.,.25,phase)*(1.-smoothstep(.7,1.,phase))*smoothstep(.2,1.5,speed);
+  // thinner than a pixel it is fainter, and fainter where it comes right at the eye; around the vehicle also far off
+  seen *= min(1.,half_)*(round > .5 ? smoothstep(.05,.3,seenLong)/(1.+.04*a.w/close) : smoothstep(0.,.03,seenLong));
+  seen *= 1.-smoothstep(.42,.5,max(off.x,max(off.y,off.z)));
+  a.xy += vec2(-tangent.y,tangent.x)/run*2.*max(1.,half_)*across*a.w/screen;
   gl_Position = a;
 }`
 
 export const windFragment = `precision highp float;
-in vec4 tint;
-in float across;
+in float seen, across;
+in vec3 tint;
 out vec4 color;
 void main() {
-  float d = abs(across);
-  // a thin dark edge keeps it apart from white cloud
-  color = vec4(mix(tint.rgb,vec3(.03,.10,.2),smoothstep(.45,.95,d)*.7),tint.a*(1.-smoothstep(.55,1.,d)));
+  // soft at its sides, which are darker: that keeps it apart from cloud and snow
+  float d = across*across;
+  color = vec4(tint*(1.-.65*d),seen*(1.-d));
 }`
 
 // One instanced ribbon for each streak of rain. The width stays in screen pixels even as the map tilts.

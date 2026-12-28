@@ -85,10 +85,14 @@ does, by the maintainer: nothing says that the radar is missing. A frame may be 
 warning of what is about to come.
 
 The clouds are drawn in a picture of half the screen's size each way and laid over the map (`COARSE` in `clouds.ts`): they are soft, and it is a
-quarter of the work.
+quarter of the work. So are their shadows and the rain's colors on the ground (`weather-layer.ts`), by heights read at places that stand still over the
+world (`relief.ts`): drawn into the ground they went through the hills and jumped at each reading. The satellites' and radars' pictures are read in a
+worker (`weather.worker.ts`), or the map stands still for some frames each time.
 
-The wind is NOAA's forecast (`docs/adr/0021-wind-from-gfs.md`), drawn as particles that drift with it. On Auto it is the one of its heights nearest to what the scale bar says, by the
-maintainer: 100 m at a bar of 100 or 200 m (and closer in with the vehicle over 50 m, else 10 m), 800 m at 1 km, 1500 m at 2 km, 5500 m at 5 km, 9000 m at 10 km, 12000 m further out. Wind Height in Map Settings fixes one. While it is
+The wind is NOAA's forecast (`docs/adr/0021-wind-from-gfs.md`), drawn as long, soft lines that glide along it, gray in light wind and green, yellow and red as it gets stronger, by the maintainer: in 3D, in a layer over the ground at the wind's
+height, and in Chase and FPV in the air around the vehicle, where there are fewer; how many are on the screen is the same at any tilt (`ONE_ON` and `ONE_AROUND` in `wind-layer.ts`), and below zoom 12 they are many and short, by the maintainer. On Auto it is the one of its heights nearest to what the scale bar says, by the
+maintainer: 100 m at a bar of 100 or 200 m (and closer in with the vehicle over 50 m, else 10 m), 800 m at 1 km, 1500 m at 2 km, 5500 m at 5 km, 9000 m at 10 km, 12000 m further out; in Chase and FPV, which have no
+scale bar, by the vehicle's own height. Wind Height in Map Settings fixes one. While it is
 shown the wind's dial has it, at the middle of the map, with its height, and not the vehicle's own wind, by the maintainer: the only text of the weather on the map. A press on
 the dial shows the next of a dashboard's units.
 

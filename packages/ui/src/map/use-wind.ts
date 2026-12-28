@@ -4,6 +4,7 @@ import { create } from 'zustand'
 import { readField, useVehicles } from '../stores/vehicles.ts'
 import { useSetting, useUnits } from '../stores/index.ts'
 import { metersPerPixel } from './MapView.tsx'
+import { mapMode, rigged } from './camera.ts'
 import { scaleBar } from './scale.ts'
 import { OVER } from './clouds.ts'
 import { heightFor, HEIGHTS, type WindMap } from './wind.ts'
@@ -35,7 +36,8 @@ export function useWind(map: GlMap, on: boolean): boolean {
     const refresh = () => {
       if (document.hidden || !map.getContainer().clientWidth) return
       const vehicle = Number(readField('alt', useVehicles.getState().selected)) || 0
-      const wanted = height = heightFor(setting, scaleBar(metersPerPixel(map), feet).meters, vehicle, height)
+      // in the views from the vehicle there is no scale bar: it is the wind where the vehicle is
+      const wanted = height = heightFor(setting, rigged(mapMode(map)) ? Math.max(1, vehicle) : scaleBar(metersPerPixel(map), feet).meters, vehicle, height)
       // what is shown stays until the other is there
       void windAt(wanted).then((wind) => {
         if (over || height !== wanted || !wind || has === wind) return
