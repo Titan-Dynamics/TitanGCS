@@ -8,10 +8,12 @@ import { dirname } from 'node:path'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { z } from 'zod'
 import type { SharedDevice, ShareState, shareMethods } from '@tgcs/core/api/share.ts'
+import type { linkMethods, LinkEvents } from '@tgcs/core/api/link.ts'
 import type { FeatureFactory, HostContext } from '@tgcs/core/host/feature.ts'
-import type { Port } from '@tgcs/core/rpc/index.ts'
+import { createClient, type Port } from '@tgcs/core/rpc/index.ts'
+import { portPair } from '@tgcs/core/rpc/pair.ts'
 import { fromWire, toWire } from '@tgcs/core/rpc/wire.ts'
-import { forDevice, forLaptop, watchRuns, type Running } from '@tgcs/core/share/access.ts'
+import { forDevice, forLaptop, stillRuns, watchRuns, type Running } from '@tgcs/core/share/access.ts'
 import { deviceKey, helloProof, hex, joinLink, same, Sealer, SILENT_MS, tokenId, unhex, welcomeProof, words, type Note, type Role } from '@tgcs/core/share/session.ts'
 
 export const SHARE_PORT = 14590
@@ -227,10 +229,10 @@ export function shareWith(o: ShareOptions): { feature: FeatureFactory<typeof sha
             drop(device, 'Removed')
             changed()
           },
-          'share.handOver': ({ device }) => {
+          'share.handOver': async ({ device }) => {
+            const [mine, theirs] = portPair(), detach = o.attach(theirs), own = (await stillRuns(createClient<typeof linkMethods, LinkEvents>(mine)).finally(detach)) ?? [...running.values()][0]
             if (!joined.has(device)) throw new Error('That device is not connected.')
-            const [own] = running.values()
-            if (own !== undefined) throw new Error(`Stop ${own} first: it is still flying the aircraft from this laptop.`)
+            if (own !== undefined) throw new Error(`Stop ${own} first`)
             control(device)
           },
           'share.refuse': ({ device }) => {

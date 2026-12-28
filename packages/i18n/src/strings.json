@@ -4201,7 +4201,7 @@
   "Stop testing output {0}": ["Dejar de probar la salida {0}", "Arrêter le test de la sortie {0}", "Test von Ausgang {0} stoppen"],
   "Stop the camera to change it": ["Detener la cámara para cambiarlo", "Arrêter la caméra pour le changer", "Zum Ändern die Kamera stoppen"],
   "Stop Vario": ["Detener vario", "Arrêter le vario", "Vario stoppen"],
-  "Stop {0} first: it is still flying the aircraft from this laptop.": ["Detener antes {0}: aún está volando el avión desde este portátil.", "Arrêter d’abord {0} : il pilote encore l’avion depuis cet ordinateur.", "Zuerst {0} stoppen: Das Flugzeug wird damit noch von diesem Laptop geflogen."],
+  "Stop {0} first": ["Detener antes {0}", "Arrêter d’abord {0}", "Zuerst {0} stoppen"],
   "Stop {0} {1}": ["Detener {0} {1}", "Arrêter {0} {1}", "{0} {1} stoppen"],
   "Stopped": ["Detenido", "Arrêté", "Gestoppt"],
   "Stopped after {0} of {1} logs.": ["Detenido tras {0} de {1} logs.", "Arrêté après {0} logs sur {1}.", "Nach {0} von {1} Logs gestoppt."],

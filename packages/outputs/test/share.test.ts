@@ -18,6 +18,7 @@ import { host, rest, until } from './host.ts'
 type LinkClient = Client<typeof linkMethods, LinkEvents>
 const open: OpenSocket = (url) => new WebSocket(url) as unknown as ReturnType<OpenSocket>
 const SILENT = 600
+const QUIET = { 'scripts.state': { run: null, output: '' }, 'output.states': [], 'mirror.state': { links: [], log: [] } }
 
 /** A device as the interface has it, against the real server. */
 class Device {
@@ -51,11 +52,14 @@ class Device {
 describe('a phone joined to a laptop', () => {
   let file = '', sent: unknown[] = [], h: ReturnType<typeof host>, sharing: ReturnType<typeof shareWith>, f: ReturnType<ReturnType<typeof shareWith>['feature']>, servers: Set<Server<LinkEvents>>, answer: () => Promise<unknown>
   const devices: Device[] = []
+  /** what the laptop's link host says is running */
+  let runs: Partial<Record<'scripts.state' | 'output.states' | 'mirror.state', unknown>> = {}
   const device = (id: string) => { const d = new Device(id); devices.push(d); return d }
   const code = async (): Promise<JoinCode> => ({ ...readJoinLink((await f.handlers['share.state']({}, rest) as ShareState).link!)!, hosts: ['127.0.0.1'] })
   /** the laptop's link host, which records what gets to it */
   const attach = (port: Port) => {
     const say = (m: string) => async (p: unknown) => {
+      if (m in QUIET) return runs[m as keyof typeof QUIET] ?? QUIET[m as keyof typeof QUIET]
       sent.push([m, p])
       return m === 'vehicle.arm' ? answer() : m === 'vehicle.state' ? { big: 12345678901234567890n, nan: NaN, none: undefined, bytes: Uint8Array.of(0, 255), at: new Date(5) } : []
     }
@@ -69,6 +73,7 @@ describe('a phone joined to a laptop', () => {
   beforeEach(async () => {
     file = join(await mkdtemp(join(tmpdir(), 'share-')), 'joined-devices.json')
     sent = []
+    runs = {}
     servers = new Set()
     answer = async () => ({ ok: true })
     h = host()
@@ -187,6 +192,25 @@ describe('a phone joined to a laptop', () => {
     await running.catch(() => undefined)
     await f.handlers['share.handOver']({ device: a.id }, rest)
     await until(() => a.role === 'control')
+  })
+  it.each([
+    ['the script', { 'scripts.state': { run: { outcome: 'running' }, output: '' } }, { 'scripts.state': { run: { outcome: 'finished' }, output: '' } }],
+    ['Follow Me', { 'output.states': [{ id: 'nmea', running: true }, { id: 'followme', running: true }] }, { 'output.states': [{ id: 'nmea', running: true }, { id: 'followme', running: false }] }],
+    ['Support Proxy', { 'output.states': [{ id: 'proxy', running: true }] }, {}],
+    ['MAVLink Mirror', { 'mirror.state': { links: [{ write: false }, { write: true }], log: [] } }, { 'mirror.state': { links: [{ write: false }], log: [] } }],
+  ])('nor while %s that was started goes on by itself', async (what, on, off) => {
+    await start()
+    const a = device('pixel')
+    await a.join(await code())
+    runs = on
+    await expect(f.handlers['share.handOver']({ device: a.id }, rest)).rejects.toThrow(`Stop ${what} first`)
+    expect([a.role, h.ctx.control.device]).toEqual(['view', undefined])
+    runs = off
+    await f.handlers['share.handOver']({ device: a.id }, rest)
+    await until(() => a.role === 'control')
+    expect(h.ctx.control.device).toBe('pixel')
+    await f.handlers['share.takeBack']({}, rest)
+    expect(h.ctx.control.device).toBeUndefined()
   })
   it('gives control back to the laptop when it goes silent, and sends nothing to the aircraft', async () => {
     await start()

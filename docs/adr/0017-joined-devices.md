@@ -15,7 +15,8 @@ has no form for is tagged (`core/src/rpc/wire.ts`).
 - **One in control.** The laptop's person hands control over, and takes it back at any time. While a device has it, the laptop's own windows may do only what
   `LAPTOP` in the same file lists: stop something, read, and send what is no order (corrections, traffic, remote ID). A method that is added later waits until it
   is listed, and `core/test/share/access.test.ts` fails until somebody has chosen. The laptop's web server commands nothing meanwhile either.
-  Control isn't handed over while a joystick, a swarm, a script or Follow Me runs on the laptop.
+- **What goes on by itself.** Control isn't handed over while a joystick, a swarm, a calibration, a script, Follow Me, Moving Base, the Support Proxy or a Mirror that
+  controls runs on the laptop. The link host is asked at that moment (`stillRuns`), so one that has ended by itself is in nobody's way.
 - **The page.** The laptop serves the app's page too, at the same port (`apps/web/scripts/pages.ts`), so a phone needs only its browser: iOS, which has no app of
   this, included. The code is an `http://` address with the secret after the `#`, which a browser does not send. A page that came by http has no service
   worker, storage, camera or clipboard: its tiles come from the laptop, its files last until it is closed, and what else it lacks is in `apps/web/src/missing.ts`.

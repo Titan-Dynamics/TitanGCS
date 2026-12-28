@@ -3,11 +3,13 @@
  * settings, scripts, programs, SSH and the links themselves never are, with or without control. spec/docs/13-mobile.md, "With the laptop"
  */
 import type { linkMethods, LinkEvents } from '../api/link.ts'
+import type { OutputId } from '../api/outputs.ts'
 import { MAV_CMD } from '../mavlink/generated/enums.ts'
-import type { Port } from '../rpc/index.ts'
+import type { Client, Port } from '../rpc/index.ts'
 import type { Role } from './session.ts'
 
 type Name = keyof typeof linkMethods
+const SCRIPT = 'the script', MIRROR = 'MAVLink Mirror'
 /** Reads what the laptop knows already: nothing goes to the aircraft. */
 const VIEW: ReadonlySet<string> = new Set<Name>(['link.list', 'vehicle.list', 'vehicle.state', 'vehicle.messages', 'vehicle.modes', 'params.list', 'params.counts', 'mission.items', 'inspector.rates', 'inspector.last', 'inspector.watch', 'camera.view', 'map3d.vehicles', 'ais.vessels'])
 const CONTROL: ReadonlySet<string> = new Set<Name>([
@@ -81,14 +83,20 @@ const LAPTOP: ReadonlySet<string> = new Set<Name>([
 ])
 /** Whether it may command an aircraft, or write to one. A Mirror that only listens does not. */
 export const commands = (method: string, params: unknown): boolean => !LAPTOP.has(method) || (method === 'mirror.add' && (params as { write?: unknown } | undefined)?.write === true)
-/** Those that go on flying the aircraft until they are ended: it isn't handed over meanwhile. */
+/** Those that go on commanding the aircraft until they are ended: it isn't handed over meanwhile. */
 const RUNS: Readonly<Record<string, string>> = {
-  'joystick.run': 'the joystick', 'swarm.run': 'the swarm', 'scripts.run': 'the script', 'passthrough.run': 'the passthrough', 'outputs.drive': 'the output test', 'accel.calibrate': 'the calibration', 'compassmot.run': 'the CompassMot test',
+  'joystick.run': 'the joystick', 'swarm.run': 'the swarm', 'scripts.run': SCRIPT, 'passthrough.run': 'the passthrough', 'outputs.drive': 'the output test', 'accel.calibrate': 'the calibration', 'compass.live': 'the calibration',
+  'compassmot.run': 'the CompassMot test', 'px4flow.focus': 'the PX4Flow focus',
 } satisfies Partial<Record<Name, string>>
-const FOLLOWS: Readonly<Record<string, string>> = { followme: 'Follow Me', movingbase: 'Moving Base' }
-/** What of the laptop's own is flying the aircraft now, by its call. */
+const OUTPUTS: Readonly<Partial<Record<OutputId, string>>> = { followme: 'Follow Me', movingbase: 'Moving Base', proxy: 'Support Proxy' }
+function commanding(method: string, params: unknown): string | undefined {
+  if (Object.hasOwn(RUNS, method)) return RUNS[method]
+  const p = params as { id?: OutputId; write?: boolean } | undefined
+  return method === 'output.start' && p?.id ? OUTPUTS[p.id] : method === 'mirror.add' && p?.write ? MIRROR : undefined
+}
+/** What of the laptop's own commands the aircraft now, by its call. */
 export type Running = Map<unknown, string>
-/** Notes in `running` what goes on in a window, as its calls start and end. */
+/** Notes in `running` what goes on in a window, as its calls start and end. What goes on after its call has ended, `stillRuns` says. */
 export function watchRuns(port: Port, running: Running): Port {
   const mine = new Map<number, object>()
   return {
@@ -101,18 +109,22 @@ export function watchRuns(port: Port, running: Running): Port {
       port.postMessage(m, transfer)
     },
     onMessage: (cb) => port.onMessage((raw) => {
-      const { t, id, m, p } = raw as { t: string; id: number; m: string; p: { id?: string } | undefined }
-      if (t === 'req' && Object.hasOwn(RUNS, m)) {
+      const { t, id, m, p } = raw as { t: string; id: number; m: string; p: unknown }
+      const what = t === 'req' ? commanding(m, p) : undefined
+      if (what !== undefined) {
         const key = {}
         mine.set(id, key)
-        running.set(key, RUNS[m]!)
-      } else if (t === 'req' && p?.id !== undefined && Object.hasOwn(FOLLOWS, p.id)) {
-        if (m === 'output.start') running.set(p.id, FOLLOWS[p.id]!)
-        else if (m === 'output.stop') running.delete(p.id)
+        running.set(key, what)
       }
       cb(raw)
     }),
   }
+}
+/** A script, an output or a Mirror that was started, and goes on by itself. */
+export async function stillRuns(host: Client<typeof linkMethods, LinkEvents>): Promise<string | undefined> {
+  const [{ run }, outputs, { links }] = await Promise.all([host.call('scripts.state', {}), host.call('output.states', {}), host.call('mirror.state', {})])
+  if (run?.outcome === 'running') return SCRIPT
+  return outputs.flatMap((o) => (o.running && OUTPUTS[o.id]) || []).at(0) ?? (links.some((l) => l.write) ? MIRROR : undefined)
 }
 /** The laptop's own windows, while a device has control: what would command the aircraft waits until it is taken back. */
 export const forLaptop = (port: Port, controller: () => string | undefined): Port => gated(port, (m, p) => {
