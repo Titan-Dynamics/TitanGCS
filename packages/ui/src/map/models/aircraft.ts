@@ -1,20 +1,20 @@
 /**
- * The aircraft around (ModelLayer.tsx), in the map's own picture: each its model at its height, and in the views from the side
- * its light, both red near the vehicle, then yellow, then green, and gray on the ground.
+ * The aircraft around (ModelLayer.tsx), in the map's own picture: each its model at its height, and in Chase and FPV its
+ * light in the model's place, both red near the vehicle, then yellow, then green, and gray on the ground.
  */
 import { MercatorCoordinate, type Map as GlMap } from 'maplibre-gl'
 import { BufferAttribute, BufferGeometry, Mesh, type Matrix3, type Matrix4, type RawShaderMaterial, type Vector2, type Vector3, type Vector4 } from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { multiply, type Mat4 } from '@tgcs/core/map3d/matrix.ts'
 import { distanceOf } from '@tgcs/core/mission/geodesy.ts'
-import { smoothstep } from '@tgcs/core/util/math.ts'
 import { predict } from '@tgcs/core/outputs/adsb/index.ts'
 import { parseColor, readColor } from '@tgcs/core/theme/color.ts'
-import { useVehicles } from '../../stores/index.ts'
+import { readSetting, useVehicles } from '../../stores/index.ts'
 import { amount, rgbOf, token } from '../../theme/tokens.ts'
 import { ABOVE_GROUND, drawnHalf } from '../airspace/sprites.ts'
+import { swapped, type Swap } from '../airspace/swap.ts'
 import { aircraftModel } from '../airspace/models.ts'
-import { awayColors, bankOf, leavingTraffic, nearestTraffic, nearnessColor, planeColor, shownHeading, sprite, trafficFrom, useTraffic } from '../airspace/traffic.ts'
+import { ADSB_MODELS, awayColors, bankOf, leavingTraffic, nearestTraffic, nearnessColor, planeColor, shownHeading, sprite, trafficFrom, useTraffic } from '../airspace/traffic.ts'
 import { pixelsPerMeter } from '../eye.ts'
 import type { ModelOptions } from '../ModelLayer.tsx'
 import { mapMode, rigged } from '../view-mode.ts'
@@ -38,9 +38,7 @@ const WINGED = new Set([
 /** and no larger than this share of the picture's height */
 const MOST_GLOW = 0.11
 /** the corners in place of that circle are this much of its size, by the maintainer: small, and larger and smaller as it is */
-const CORNERS = 0.225
-/** from above there is none, and it is all there from this tilt on, in degrees: it grows as the map is tilted and goes as it is leveled */
-const GLOW_FROM = 30
+const CORNERS = 0.3
 interface Glow { lat: number; lng: number; alt: number; color: readonly number[]; radius: number; away: number; /** its own color, 0 to 1, and how much of it is seen */ tint: readonly number[]; alpha: number; /** the ground under it, m above sea level */ ground: number; name: string; heading: number; /** degrees, right down for more */ bank: number; scale: number; /** how much of it is to be seen, 0 to 1 */ seen: number }
 
 /** The aircraft around, for the map's own picture. */
@@ -56,6 +54,8 @@ export class Aircraft {
   /** a model's solids: its body lit by its faces, its body for its edge, its discs */
   readonly #solids = new Map<string, { lit: BufferGeometry; edge: BufferGeometry; discs: BufferGeometry[]; low: number }>()
   #square: BufferGeometry | undefined
+  /** how much of the models and of the lights is seen */
+  #swap: Swap | undefined
 
   constructor(map: GlMap) {
     this.#map = map
@@ -140,11 +140,11 @@ export class Aircraft {
    */
   draw(options: ModelOptions, main: Mat4, width: number, height: number, nearZ: number): Mesh[] {
     const shown: Mesh[] = []
-    // 0 from above to 1 at a tilt, slow at both ends
-    const grown = smoothstep(0, GLOW_FROM, this.#map.getPitch())
     // their colors and their lights say how near the vehicle each is: with none connected there are none, by the maintainer
     const near = Object.keys(useVehicles.getState().vehicles).length > 0
     const traffic = this.#traffic(options, near), sheets: Mesh[] = [], near3 = rigged(mapMode(this.#map))
+    // drawn again while it changes: the map is while there are aircraft (ModelLayer.tsx)
+    const { lights, models } = (this.#swap = swapped(this.#swap, near3 && near, readSetting(ADSB_MODELS, false), performance.now()))
     const edgeColor = (readColor(token('map.casing')) ?? [0, 0, 0]).map((v) => v / 255)
     let discs = 0
     let glows = 0
@@ -155,13 +155,13 @@ export class Aircraft {
       const world = multiply(main, [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, at.x, at.y, at.z, 1])
       // itself: as large as its picture on the 2D map from afar, and its own size up close
       // its model, at every tilt (by the maintainer)
-      const model = world[15]! > nearZ ? this.#model(g.name) : undefined
+      const model = models > 0 && world[15]! > nearZ ? this.#model(g.name) : undefined
       if (model) {
         const perMeter = pixelsPerMeter(this.#map, g), half = drawnHalf(g.scale, perMeter, near3) / perMeter, heads = multiply(rot('z', -g.heading), rot('y', g.bank))
         // all of it over the ground, which would hide the half of a large one below its middle where it is drawn wide from afar
         const lift = Math.max(0, g.ground + ABOVE_GROUND - model.low * half - g.alt), up = lift > 0 ? MercatorCoordinate.fromLngLat([g.lng, g.lat], g.alt + lift) : at
         const lifted = lift > 0 ? multiply(main, [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, up.x, up.y, up.z, 1]) : world
-        const place = multiply(lifted, multiply(heads, [half, 0, 0, 0, 0, half, 0, 0, 0, 0, half, 0, 0, 0, 0, 1])), seen = g.seen * g.alpha
+        const place = multiply(lifted, multiply(heads, [half, 0, 0, 0, 0, half, 0, 0, 0, 0, half, 0, 0, 0, 0, 1])), seen = g.seen * g.alpha * models
         const body = this.#body(i), b = body.material.uniforms as { place: { value: Matrix4 }; turn: { value: Matrix3 }; base: { value: Vector4 } }
         b.place.value.fromArray(place)
         b.turn.value.set(heads[0]!, heads[4]!, heads[8]!, heads[1]!, heads[5]!, heads[9]!, heads[2]!, heads[6]!, heads[10]!)
@@ -189,8 +189,8 @@ export class Aircraft {
           sheets.push(disc)
         }
       }
-      // its light, in the views from the side
-      if (grown <= 0 || !near) return
+      // its light
+      if (lights <= 0) return
       // Not one beside or behind the camera: there a meter is ever more pixels, and its light would fill the picture from
       // outside it, on and off as the camera turns
       const depth = world[15]!
@@ -200,12 +200,12 @@ export class Aircraft {
       const mesh = this.#glow(glows++)
       const { place, size, tint, strength, corners, casing: edge } = mesh.material.uniforms as { place: { value: Matrix4 }; size: { value: Vector2 }; tint: { value: Vector3 }; strength: { value: number }; corners: { value: Vector3 }; casing: { value: Vector3 } }
       // as wide on the screen as its circle is at its distance: no smaller than can be found, and no larger than a part of the picture
-      const circle = Math.min(Math.max(g.radius * each, LEAST_GLOW * dpr), MOST_GLOW * height) * (0.5 + 0.5 * grown)
+      const circle = Math.min(Math.max(g.radius * each, LEAST_GLOW * dpr), MOST_GLOW * height) * (0.5 + 0.5 * lights)
       // the corners' lines reach out of their square by half their width, and by the dark edge
       const half = cornered ? circle * CORNERS : 0, radius = cornered ? half + 3 * dpr : circle
       corners.value.set(half, radius, dpr)
       edge.value.set(casing[0] / 255, casing[1] / 255, casing[2] / 255)
-      strength.value = grown * g.seen
+      strength.value = lights * g.seen
       place.value.fromArray(world)
       size.value.set((radius * 2) / width, (radius * 2) / height)
       tint.value.set(g.color[0]!, g.color[1]!, g.color[2]!)

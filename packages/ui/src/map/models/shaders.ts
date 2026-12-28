@@ -31,7 +31,7 @@ void main() {
 }`
 
 /**
- * An aircraft around, in the views from the side: a ball of light in its color, white at its heart and glowing out, in a
+ * An aircraft around, in Chase and FPV: a ball of light in its color, white at its heart and glowing out, in a
  * circle of that color, square to the camera. TP's 3D map has the circle (Overlays/AdsbOverlay.cs); the ball is the
  * maintainer's. With a theme whose `map.traffic.corners` is on, the four corners of a square round a dot in its place, their
  * lines as wide on the screen whatever their size, over a dark edge: the mark Recon's HUD had for the waypoint.

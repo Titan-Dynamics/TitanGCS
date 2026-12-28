@@ -1,6 +1,6 @@
 /**
- * The vehicles as models at their height, from whatever side the map is looked at, and the aircraft around in the views from
- * the side. TP Map3D.Vehicles.cs, VehicleOverlay.DrawModel and Overlays/AdsbOverlay.cs: a model for each type or the person's
+ * The vehicles as models at their height, from whatever side the map is looked at, and the aircraft around, with their lights in
+ * Chase and FPV. TP Map3D.Vehicles.cs, VehicleOverlay.DrawModel and Overlays/AdsbOverlay.cs: a model for each type or the person's
  * own file, the selected vehicle in the chosen two colors, the others half transparent; an aircraft red near the vehicle,
  * then yellow, then green, and gray on the ground. The aircraft are drawn by MapLibre in its own picture, so the ground hides
  * what is behind it. The vehicles are drawn with the same camera in a picture of their own over the map's markers, which

@@ -68,6 +68,8 @@ useTraffic.subscribe(({ planes }) => {
 })
 /** The most aircraft the map shows, the nearest (by the maintainer): Max beside its ADSB tick */
 export const ADSB_MOST = 'adsb_max_shown', ADSB_MOST_DEFAULT = 100
+/** The aircraft are models in Chase and FPV too, where they are else their lights alone: off until turned on */
+export const ADSB_MODELS = 'adsb_always_models'
 /** Where the nearest are counted from: the active vehicle, or with none the middle of the map's view. */
 export function trafficFrom(middle: { lat: number; lng: number }): { lat: number; lng: number } {
   const mine = fastRef(useVehicles.getState().selected ?? '').current

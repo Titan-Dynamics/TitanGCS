@@ -1,5 +1,5 @@
 import { TfrStatus } from '../../map/airspace/Airspace.tsx'
-import { ADSB_MOST, ADSB_MOST_DEFAULT } from '../../map/airspace/traffic.ts'
+import { ADSB_MOST, ADSB_MOST_DEFAULT, ADSB_MODELS } from '../../map/airspace/traffic.ts'
 import { showWindow } from '../../windows/WindowHost.tsx'
 import { Button, Checkbox, ColorField, Dialog, NumberField, prompt, Select, showError } from '../../components/index.ts'
 import { lineColors } from '../../map/index.ts'
@@ -27,7 +27,7 @@ const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{sa
 const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
   'Map2D_ShowWind', 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'mapCache',
-  'showairports', 'ShowNoFly', 'showtfr', 'enableadsb',
+  'showairports', 'ShowNoFly', 'showtfr', 'enableadsb', ADSB_MODELS,
   keys3D.fov, keys3D.clouds, HAZE, keys3D.scale, keys3D.stlPath, keys3D.smooth, COLOR, COLOR2, TRACKPAD,
 ]
 /**
@@ -106,6 +106,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
               {/* how many at most, the nearest to the vehicle or to the middle of the map (by the maintainer) */}
               {traffic && <NumberField small aria-label="Most aircraft" start="Max" data-tip="Most aircraft shown, the nearest" value={most} min={1} max={2000} step={10} decimals={0} width={100} onChange={setMost} />}
             </div>
+            {traffic && <Toggle label="Always show 3D models" setting={ADSB_MODELS} off />}
             <Toggle label="TFRs (US temporary flight restrictions)" setting="showtfr" />
             <TfrStatus />
           </Group>

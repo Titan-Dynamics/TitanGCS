@@ -268,6 +268,7 @@
   "Altitudes are": ["Altitudes", "Altitudes", "Höhen sind"],
   "Altitudes are {0}, {1} apart.": ["Altitudes {0}, separadas {1}.", "Altitudes {0}, espacées de {1}.", "Höhen sind {0}, {1} auseinander."],
   "Always keep": ["Conservar siempre", "Toujours garder", "Immer behalten"],
+  "Always show 3D models": ["Mostrar siempre modelos 3D", "Toujours afficher les modèles 3D", "3D-Modelle immer zeigen"],
   "Always start full screen": ["Iniciar siempre a pantalla completa", "Toujours démarrer en plein écran", "Immer im Vollbild starten"],
   "Amperes per volt": ["Amperios por voltio", "Ampères par volt", "Ampere pro Volt"],
   "AMSL": null,
