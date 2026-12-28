@@ -53,3 +53,8 @@ input.poi-color::-webkit-color-swatch{border:0;border-radius:var(--r2)}
 /* the compass: its needle is turned to north */
 .disc.north>svg{rotate:var(--turn)}
 .map .blocked{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:11}
+
+.map>.weather{position:absolute;align-items:flex-end;right:60px;bottom:42px;pointer-events:none;z-index:6;color:var(--tk-map-label);text-shadow:0 0 3px var(--tk-map-halo),0 0 2px var(--tk-map-halo)}
+@container (max-width:660px){.map>.weather{bottom:68px}}
+.map>.weather i{width:80px;height:4px;border-radius:var(--r3);box-shadow:var(--line-glass)}
+.plan-map .map>.weather{bottom:calc(var(--foot) + 64px)}

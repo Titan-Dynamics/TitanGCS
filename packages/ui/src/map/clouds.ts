@@ -20,6 +20,7 @@ import { useVehicles } from '../stores/vehicles.ts'
 import { rgbOf } from '../theme/tokens.ts'
 import { cameraEye, haze } from './camera.ts'
 import { baseOf } from './poses.ts'
+import { vector, type Reading } from './weather.ts'
 import { rendererOf } from './scene3d.ts'
 
 /** a sheet in meters east and north of the eye's place, at a height above sea level */
@@ -43,6 +44,10 @@ const RISE = 900
 const SOFT = 0.85
 /** the clouds drift: drawn again this often while they are in sight and nothing else moves the map, in ms */
 const DRIFT_MS = 120
+
+// Undefined leaves TP's decorative sky alone. Null suppresses it while waiting
+// for data, or when the person has switched off clouds in the weather layer.
+export const weatherSky = new WeakMap<GlMap, Reading | null>()
 
 class Clouds implements CustomLayerInterface {
   readonly id = 'clouds'
@@ -88,7 +93,9 @@ class Clouds implements CustomLayerInterface {
     })), { matrixAutoUpdate: false, frustumCulled: false }))
   }
   render(gl: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput): void {
-    const density = readSetting('map3d_cloud_density', DEFAULT_DENSITY)
+    const forecast = weatherSky.get(this.#map)
+    const density = forecast === undefined ? readSetting('map3d_cloud_density', DEFAULT_DENSITY) : forecast?.cloud ?? 0
+    const wind = forecast && vector(forecast)
     if (!(density > 0)) return
     const map = this.#map, eye = cameraEye(map)
     // from far above there are none: the highest is a few kilometers over the ground
@@ -120,7 +127,7 @@ class Clouds implements CustomLayerInterface {
     this.#sheets.forEach((mesh, i) => {
       if (!over[i]) return
       const l = CLOUD_LAYERS[i]!, u = mesh.material.uniforms, detail = 1 / l.detail
-      const drift = (by: number, k: number): [number, number] => [wrap(((e - l.windX * time * by) / l.scaleX) * k), wrap(((n - l.windY * time * by) / l.scaleY) * k)]
+      const drift = (by: number, k: number): [number, number] => [wrap(((e - (wind ? wind.x : l.windX) * time * by) / l.scaleX) * k), wrap(((n - (wind ? -wind.y : l.windY) * time * by) / l.scaleY) * k)]
       ;(u['place']!.value as Matrix4).fromArray(place)
       u['halfSize']!.value = radius * CLOUD_FADE.end
       u['z']!.value = this.#base + l.height
