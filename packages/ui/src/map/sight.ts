@@ -69,12 +69,39 @@ export function useMapShown(map: GlMap): boolean {
 /**
  * Has nothing draw the map while it is out of sight, MapLibre itself included, which asks for a frame for each line that is
  * changed and each tile that comes. As it is back it is drawn once, with all that changed meanwhile. MapView.tsx has it so as it
- * makes the map; what it returns ends the drawing as it is back.
+ * makes the map; what it returns ends the drawing as it is back. `pace`: the least time from one picture to the next, in ms.
  */
-export function drawInSight(map: GlMap): () => void {
-  const draw = map.triggerRepaint.bind(map), sight = mapSight(map)
+export function drawInSight(map: GlMap, pace = drawnSlowly(map) ? SLOW_MS : 0): () => void {
+  const now = map.triggerRepaint.bind(map), sight = mapSight(map)
+  let last = -Infinity, timer: ReturnType<typeof setTimeout> | undefined
+  const draw = () => {
+    if (!pace) return now()
+    if (timer !== undefined) return
+    const wait = last + pace - performance.now()
+    if (wait > 0) {
+      timer = setTimeout(() => {
+        timer = undefined
+        if (sight.shown()) draw()
+      }, wait)
+      return
+    }
+    last = performance.now()
+    now()
+  }
   map.triggerRepaint = () => { if (sight.shown()) draw() }
-  return sight.onChange((on) => { if (on) draw() })
+  const off = sight.onChange((on) => { if (on) draw() })
+  return () => {
+    off()
+    clearTimeout(timer)
+  }
+}
+/** The pictures of a map that the processor draws, on a computer that has few cores: each takes all of them, and the rest of the app waits. */
+const SLOW_MS = 250, FEW_CORES = 4
+/** A computer without a graphics card, as a virtual one, has its processor draw the map. */
+function drawnSlowly(map: GlMap): boolean {
+  if (navigator.hardwareConcurrency > FEW_CORES) return false
+  const gl = map.getCanvas().getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info')
+  return !!gl && !!info && /swiftshader|basic render|llvmpipe/i.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))
 }
 /** Draws the map again, if it is in sight: one out of sight is drawn as it is back (drawInSight). */
 export function repaint(map: GlMap): void {

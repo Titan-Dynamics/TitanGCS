@@ -131,8 +131,9 @@ describe('a loop over the frames', () => {
 })
 
 /** A map that counts how often it is asked to draw, on a screen the test puts in and out of sight. */
-function fakeMap(sight = screen()) {
-  const map = { triggerRepaint: vi.fn(), getLayer: () => undefined, addLayer: () => undefined }
+function fakeMap(sight = screen(), renderer = 'ANGLE (Intel, Intel(R) Arc(TM) Direct3D11)') {
+  const gl = { getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1 }), getParameter: () => renderer }
+  const map = { getCanvas: () => ({ getContext: () => gl }), triggerRepaint: vi.fn(), getLayer: () => undefined, addLayer: () => undefined }
   setMapSight(map as unknown as GlMap, sight)
   return { map: map as unknown as GlMap & { triggerRepaint: ReturnType<typeof vi.fn> }, sight }
 }
@@ -181,6 +182,31 @@ describe('a map out of sight', () => {
     off()
     sight.turn(true)
     expect(draw).toHaveBeenCalledTimes(4)
+  })
+  it.each([
+    ['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)', 4, 5], ['ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11)', 2, 5],
+    ['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)', 16, 101], ['ANGLE (Intel, Intel(R) UHD Graphics Direct3D11)', 4, 101],
+  ])('is drawn four times a second only where few cores do it: %s, %i', (renderer, cores, times) => {
+    vi.useFakeTimers()
+    vi.stubGlobal('navigator', { hardwareConcurrency: cores })
+    const { map, sight } = fakeMap(screen(), renderer), draw = vi.mocked(map.triggerRepaint), off = drawInSight(map)
+    // each 10 ms, for a second
+    for (let i = 0; i <= 100; i++) {
+      map.triggerRepaint()
+      if (i < 100) vi.advanceTimersByTime(10)
+    }
+    expect(draw).toHaveBeenCalledTimes(times)
+    // what was asked for last is drawn too, and not once it is out of sight or taken away
+    map.triggerRepaint()
+    sight.turn(false)
+    vi.advanceTimersByTime(1000)
+    expect(draw.mock.calls.length - times).toBe(cores > 4 || renderer.includes('Intel') ? 1 : 0)
+    sight.turn(true)
+    const drawn = draw.mock.calls.length
+    map.triggerRepaint()
+    off()
+    vi.advanceTimersByTime(1000)
+    expect(draw.mock.calls.length - drawn).toBe(cores > 4 || renderer.includes('Intel') ? 1 : 0)
   })
   it('stays in sight until the last picture is done, and tells nothing that was in sight already', () => {
     const { map, sight } = fakeMap(screen(false)), heard: boolean[] = []
