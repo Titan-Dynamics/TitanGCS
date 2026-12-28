@@ -59,3 +59,56 @@ was read off the running app once and is not kept by a test.
 - While the map was dragged the vehicle, and the traffic, could be a frame behind the ground. They were drawn in a frame loop of their own, whose turn comes before the map takes the drag. They are drawn again as the map is (`map/VehicleLayer.tsx`, `map/airspace/AdsbLayer.tsx`, on the map's `render`). Not proven by a test: a frame can't be told apart in the test window.
 - Missions are drawn in the mock's white where TP's default rules say yellow. A style of the person's own (`missionstyle`) is used as it is. With thousands of waypoints those in view are marked, and not all of them when they would cover each other.
 - The speed tape says GS when there is no airspeed. The vertical speed is in ft/min when altitudes are in feet. The flight mode is in the top bar, not on the HUD. New installs start at 16:9 (TP 4:3).
+
+## Clouds of the weather overlay
+
+Not in Titan Planner. The clouds are those a geostationary satellite sees (`packages/ui/src/map/satellite.ts`): Himawari,
+GOES-West or GOES-East, from NASA GIBS, a frame every 10 minutes, some 40 to 60 minutes old, 2.4 km a pixel. There cloud is what
+the infrared shows colder than the air at the ground (Open-Meteo's temperature), or by day what is bright and no warmer
+than it, or by night what GeoColor paints blue over America. By night over Asia and Australia low cloud and fog hardly
+show, and snow in daylight can pass for low cloud. Over Europe, Africa and western Asia it is the cloud mask of Meteosat,
+from EUMETSAT, every 15 minutes. For the whole world all of them are put together, each
+where it sees best. Near the poles, and without an answer from them, they are the forecast's cloud cover. The picture itself
+is never shown: it says where there is cloud and how much, and the clouds are drawn from that, their shapes made up.
+
+They are one map that lies still over the world until there is a newer picture (`cloud-map.ts`), drawn as the soft clouds of the
+3D sky are, from TP's cloud texture. The satellite says how much cloud a place has, read coarsely, and not where each edge is.
+The pattern has fixed sizes and is laid from the corner of the world: clouds of 18 and 28 km of texture, turned against each other
+so that no repeat shows. Zooming, panning and tilting show the same clouds, from over and from under them. Those that become a few
+pixels large as the map zooms out go over into larger ones in the same fields, and over the world there is only what the satellite
+saw. In the sky there is also a veil high up, where the satellites see cold cloud that is dark in daylight.
+
+Rain is what radars measured (`radar.ts`, `rain-map.ts`, docs/adr/0020-rain-radar.md), in steps of color from 0.2 to 360 mm/h, on
+the ground and on the clouds over it; from under them those clouds are dark. The rain at the middle of the map and the time of the
+frame are written beside it. Where no radar covers a place the forecast's rain stands in. Without either it looks as dry weather
+does, by the maintainer: nothing says that the radar is missing. A frame may be 45 minutes old and is made of radars of different times: it is no
+warning of what is about to come.
+
+The clouds are drawn in a picture of half the screen's size each way and laid over the map (`COARSE` in `clouds.ts`): they are soft, and it is a
+quarter of the work.
+
+The rain's colors, a radar's or the forecast's, are on the clouds and not on the ground too. Only a map seen straight from above has them on the
+ground, as it goes down through the clouds, and any map does while Cloud cover is off.
+
+The pattern of the clouds has no repeats: each of its tiles is another part of the texture (`tiled` in `weather-shaders.ts`). Over hills the
+clouds rise with the ground (`relief.ts`), and the ground doesn't cut them off. Small scattered clouds are found by how much brighter
+they are than the darkest ground around (`scattered` in `satellite.ts`).
+
+Lightning (`lightning.ts`) flashes in clouds with tops as cold as a thunderstorm's, some -60 °C, and where a radar measures 50 dBZ or more. **The single flashes are made
+up**: no service of measured strikes is asked, and a storm without them is no safer. There are never more than three lights
+in a second, and none where the system asks for reduced motion.
+
+They lie at one height over the ground (`cloudBaseOf` in `weather.ts`), that of the lowest layer that matters at the middle of
+the map: low cloud 125 m up for each degree between the temperature and the dew point, middle cloud 3000 m, high cloud 8000 m,
+and 500 m where Open-Meteo doesn't say. Zooming in goes down through them, in 2D and 3D: they thin out as the view comes to
+their height, and under them the ground is clear and they are in the sky. In 2D, where the camera is all but without
+perspective, the height is that of a usual camera with the same picture (`viewHeight` in `camera.ts`).
+
+The pictures are fetched for areas and not for views (`WeatherOverlay.tsx`): first 1900 km around the middle of the map, then
+the same around the vehicle once it has a position, and behind that 7500 km around and the world. They are kept for 10 minutes
+(`weather-source.ts`), and both maps share them. Where none is there yet no cloud is drawn. Open-Meteo
+counts each place and refuses after 10 000 a day: a forecast is asked for once an hour, kept over a new start, and shown for up to about 3 hours when
+there is no newer one, and after a refusal nothing is asked for an hour (`weather-source.test.ts`). Open-Meteo has a limit by the hour and
+the day and counts every place asked for: without it the satellites' clouds are still shown. Proof:
+`packages/ui/test/satellite.test.ts`, `packages/ui/test/lightning.test.ts`, `packages/ui/test/weather.test.ts`, `packages/ui/test/rain-radar.test.ts`, `packages/ui/test/relief.test.ts`,
+`apps/desktop/tests/weather.spec.ts`.

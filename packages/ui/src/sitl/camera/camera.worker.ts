@@ -1,5 +1,6 @@
 /** Draws and encodes the cameras of the simulated vehicles, all on one WebGL context, away from the interface. sitl_video.py Feed. */
 import { isAnalog, type CameraFeed } from '@tgcs/core/api/services-camera.ts'
+import type { ShownSky } from '../../map/shown-sky.ts'
 import { Encoder } from './encoder.ts'
 import { HEIGHT, mercator, tileHeight, type Fetched } from './layers.ts'
 import { CAMERA_HEIGHT, Renderer, Shared, type Picture, type View } from './renderer.ts'
@@ -12,6 +13,8 @@ export type ToCamera =
   | { t: 'armed'; instance: number; armed: boolean }
   /** a small picture of what it draws, now and then */
   | { t: 'preview'; instance: number; on: boolean }
+  /** the clouds of the map's weather, for all of them; without it they have a sky of their own */
+  | { t: 'sky'; sky: ShownSky | undefined }
 export type FromCamera =
   | { t: 'picture'; instance: number; picture: { data: Uint8Array<ArrayBuffer>; key: boolean; at: number } | null }
   | { t: 'preview'; instance: number; width: number; height: number; data: Uint8ClampedArray<ArrayBuffer> }
@@ -30,13 +33,16 @@ const PREVIEW_WIDTH = 320
 type Settings = Extract<CameraFeed, { t: 'set' }>
 
 let shared: Shared | undefined
+let sky: ShownSky | undefined
 function graphics(): Shared {
   if (shared) return shared
   const canvas = new OffscreenCanvas(1, 1)
   canvas.addEventListener('webglcontextlost', () => { post({ t: 'lost' }) })
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' })
   if (!gl) throw new Error("This computer's graphics can't draw the camera's picture")
-  return (shared = new Shared(gl))
+  shared = new Shared(gl)
+  shared.clouds.set(sky)
+  return shared
 }
 
 class Drawer {
@@ -219,6 +225,10 @@ const close = (instance: number) => {
   drawers.delete(instance)
 }
 self.onmessage = ({ data: m }: MessageEvent<ToCamera>) => {
+  if (m.t === 'sky') {
+    sky = m.sky
+    return shared?.clouds.set(sky)
+  }
   const drawer = drawers.get(m.instance)
   switch (m.t) {
     case 'open':

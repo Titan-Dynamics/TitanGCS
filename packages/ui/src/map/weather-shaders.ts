@@ -1,9 +1,43 @@
+import { OCTAVES, PUFFS, ROUND, STREAKS } from './cloud-pattern.ts'
+
 // The legend and GPU share the same physical breakpoints and data colours.
 export const ramps = {
   wind: [[0,.43,.98,1], [7,.04,.94,.72], [14,1,.78,.18], [24,1,.25,.23]],
-  rain: [[0,.09,.37,.97], [4,.02,.88,.75], [12,1,.78,.12], [30,.97,.17,.38]],
-  temperature: [[-18,.37,.25,.91], [6,.08,.69,.98], [21,1,.73,.16], [40,.96,.15,.23]],
 } as const
+
+// Rain in steps from so many mm/h, in the order of colors of the Bureau of Meteorology's radar: white and blue, green, yellow, red, black.
+export const rainSteps = [
+  [.2,.88,.90,1], [.5,.70,.72,1], [1.5,.46,.50,1], [2.5,.12,.22,1], [4,0,.85,.76], [6,0,.60,.56], [10,0,.42,.40], [15,1,.96,0],
+  [20,1,.78,0], [35,1,.58,0], [50,1,.38,0], [80,1,0,0], [120,.78,0,0], [200,.47,0,0], [360,.16,0,0],
+] as const
+// How hard it rains at a place: what a radar measured, and where none covers it the forecast.
+const radarMap = `
+uniform sampler2D echo0, echo1, echo2;
+uniform vec3 echoes[3], heard;
+vec2 echoOf(sampler2D map, vec2 at, float pixel, float there) {
+  vec2 off = abs(at-.5);
+  float w = there*(1.-smoothstep(.49,.5,max(off.x,off.y)));
+  if (w <= 0.) return vec2(0.);
+  vec2 s = textureLod(map,at,max(0.,log2(max(1e-9,pixel*float(textureSize(map,0).x))))).rg;
+  return vec2(s.r*85.,s.g*w);
+}
+// mm/h, and how much of it was measured
+vec2 measured(vec2 p, float pixel) {
+  vec2 a = echoOf(echo2,p*echoes[2].z+echoes[2].xy,pixel*echoes[2].z,heard.z);
+  vec2 b = echoOf(echo1,p*echoes[1].z+echoes[1].xy,pixel*echoes[1].z,heard.y);
+  vec2 all = p*echoes[0].z+echoes[0].xy;
+  vec2 c = echoOf(echo0,vec2(fract(all.x),all.y),pixel*echoes[0].z,heard.x);
+  float dbz = a.x*a.y+(1.-a.y)*(b.x*b.y+(1.-b.y)*c.x*c.y);
+  float known = 1.-(1.-a.y)*(1.-b.y)*(1.-c.y);
+  return vec2(dbz > 0. ? pow(pow(10.,dbz*.1)/200.,.625) : 0.,known);
+}
+vec3 precipitation(float rate) {
+  vec3 c = vec3(${rainSteps[0].slice(1).map((v) => v.toFixed(2)).join(',')});
+  ${rainSteps.slice(1).map(([at, ...c]) => `if (rate >= ${at.toFixed(1)}) c = vec3(${c.map((v) => v.toFixed(2)).join(',')});`).join('\n  ')}
+  return c;
+}
+float wetness(float rate) { return smoothstep(.12,.6,rate)*mix(.42,.85,smoothstep(.5,12.,rate)); }
+`
 
 type Ramp = typeof ramps[keyof typeof ramps]
 function palette(name: string, ramp: Ramp): string {
@@ -14,6 +48,9 @@ function palette(name: string, ramp: Ramp): string {
   return `vec3 ${name}(float v) { ${lines.join(' ')} return c; }`
 }
 
+const spread = 0.8 / Math.hypot(...OCTAVES.map((o) => o[2]))
+const sum = OCTAVES.map(([, , w], i) => `${(w * spread).toFixed(4)}*octave(${i},p)`).join(' + ')
+
 // Local coordinates in fractions of the moving patch, with east right and south down.
 // Measurements are interpolated separately from the decorative cloud detail.
 const common = `precision highp float;
@@ -22,8 +59,16 @@ uniform sampler2D flow, rainMap, ground;
 uniform vec3 grid;
 uniform vec2 anchor, screen;
 uniform float seconds, tilt, lift;
-uniform vec4 enabled; // overview amount, cloud, rain, temperature
-vec2 uvAt(vec2 p) { return p * grid.z + grid.xy; }
+uniform vec3 enabled; // overview amount, cloud, rain
+uniform vec2 around; // the world's width in the forecast's grid and in the picture, 0 where they are less than all of it
+// Once around the world is the same place again.
+vec2 turn(vec2 uv, float world) { return world > 0. ? vec2(mod(uv.x-.1,world)+.1,uv.y) : uv; }
+vec2 uvAt(vec2 p) { return turn(p * grid.z + grid.xy, around.x); }
+// Nothing is drawn outside what was fetched: the textures go on with their edges there, which nobody measured.
+float within(vec2 uv, float world) {
+  vec2 off = abs(uv-.5);
+  return 1. - smoothstep(.46,.5,world > 0. ? 0. : max(off.x,off.y));
+}
 float edge(vec2 p) {
   vec2 d = abs(p);
   return 1.0 - smoothstep(0.35, 0.5, max(d.x,d.y));
@@ -39,8 +84,8 @@ void main() {
   gl_Position = place * vec4(local, surface(local) + lift, 1.0);
 }`
 
-// The same shaded volume seen from the map and from below in the 3D sky.
-// Shape and detail are generated from the same TP noise texture.
+// The sky of the Cloud Density setting, when there is no weather. Shape and
+// detail are generated from TP's noise texture.
 const cloudVolume = `
 uniform sampler2D noiseMap;
 float threshold(float cover) {
@@ -85,43 +130,298 @@ void main() {
   color = vec4(mix(puff.rgb, fogColor, smoothstep(fog.x,fog.y,length(vPosition))), alpha);
 }`
 
+// The clouds of the weather as they lie over the world (cloud-map.ts). `p` is
+// a place in the plane that is drawn, `pixel` how much of it a pixel is.
+export const cloudMap = `
+uniform sampler2D noiseMap, cloudField, seen0, seen1, seen2, seen3; // cloud, and whether the satellite saw the place
+uniform vec4 octaves[${OCTAVES.length}], streaks[${STREAKS.length}], puffs[${PUFFS.length}], amounts;
+uniform vec3 places[4], fieldAt;
+uniform vec2 worlds; // the world's width in the widest picture and in the forecast, 0 where they are less than all of it
+uniform float alone;
+vec2 turned(vec2 uv, float world) { return world > 0. ? vec2(mod(uv.x-.05,world)+.05,uv.y) : uv; }
+float inside(vec2 uv, float world) {
+  vec2 off = abs(uv-.5);
+  return 1. - smoothstep(.45,.5,world > 0. ? off.y*.9 : max(off.x,off.y));
+}
+// The picture by a cubic spline in four samples, so that its pixels don't show;
+// where they are smaller than the screen's, from its smaller copies.
+vec3 spline(sampler2D map, vec2 uv, int level) {
+  float l = float(level);
+  vec2 size = vec2(textureSize(map,level));
+  vec2 q = uv*size-.5, f = fract(q);
+  q -= f;
+  vec2 g = 1.-f;
+  vec2 w0 = g*g*g/6., w1 = (4.-6.*f*f+3.*f*f*f)/6., w3 = f*f*f/6., w2 = 1.-w0-w1-w3;
+  vec2 a = (q-.5+w1/(w0+w1))/size, b = (q+1.5+w3/(w2+w3))/size, k = w0+w1;
+  return mix(mix(textureLod(map,b,l).rgb,textureLod(map,vec2(a.x,b.y),l).rgb,k.x),mix(textureLod(map,vec2(b.x,a.y),l).rgb,textureLod(map,a,l).rgb,k.x),k.y);
+}
+// cloud, whether it was seen, how much is thick, and how much this picture has to say here
+vec4 look(sampler2D map, vec2 p, vec3 place, float world, float amount, int level, float pixel) {
+  if (amount <= 0.) return vec4(0.);
+  vec2 at = turned(p*place.z + place.xy, world);
+  float w = inside(at,world)*amount;
+  if (w <= 0.) return vec4(0.);
+  float l = log2(max(1e-9,pixel*place.z*float(textureSize(map,0).x))) - float(level);
+  vec3 seen = l < 1. ? spline(map,at,level) : vec3(0.);
+  if (l > 0.) seen = mix(seen,textureLod(map,at,l+float(level)).rgb,min(l,1.));
+  return vec4(seen,w);
+}
+// How much cloud there is, and how much of it is thick: the finest picture of the place, and under it the wider ones.
+vec2 coverAt(vec2 p, float pixel) {
+  vec3 sum = vec3(0.);
+  float left = 1., asked = 0.;
+  vec4 s = look(seen3,p,places[3],0.,amounts.w,3,pixel);
+  sum += left*s.w*vec3(s.x*s.y,s.y,s.z*s.y); left *= 1.-s.w;
+  if (left > .001) { s = look(seen2,p,places[2],0.,amounts.z,3,pixel); sum += left*s.w*vec3(s.x*s.y,s.y,s.z*s.y); left *= 1.-s.w; }
+  if (left > .001) { s = look(seen1,p,places[1],0.,amounts.y,1,pixel); sum += left*s.w*vec3(s.x*s.y,s.y,s.z*s.y); left *= 1.-s.w; }
+  if (left > .001) { s = look(seen0,p,places[0],worlds.x,amounts.x,0,pixel); sum += left*s.w*vec3(s.x*s.y,s.y,s.z*s.y); left *= 1.-s.w; }
+  asked = max(1.-left,alone);
+  // the forecast stands in where the satellites were asked and don't see, not where they are still to be asked
+  vec2 f = turned(p*fieldAt.z + fieldAt.xy, worlds.y);
+  float guess = max(0.,asked-sum.y)*texture(cloudField,f).r*inside(f,worlds.y);
+  return clamp(vec2(sum.x,sum.z)+guess,0.,1.);
+}
+// Where all is cloud there are no gaps, and where it ends the last are small, not cut off.
+float threshold(float cover) { return .5 + .225*(sqrt(1.-cover)-sqrt(cover)) - .3*smoothstep(.6,1.,cover) + .18*(1.-smoothstep(0.,.22,cover)); }
+vec2 laid(vec4 o, vec2 p) { return vec2(p.x*o.z-p.y*o.w,p.x*o.w+p.y*o.z) + o.xy; }
+float fine; // how much of the plane a pixel is
+// Where in the texture a corner has its part. In whole numbers: a sine makes blocks of the least difference within a cell.
+vec2 other(vec2 cell) {
+  uvec2 q = uvec2(ivec2(floor(cell+.5)) & ${ROUND - 1});
+  uint h = (q.x*1597334677u) ^ (q.y*3812015801u);
+  h = (h ^ (h >> 15))*2246822519u; h ^= h >> 13;
+  return vec2(h & 1023u,(h >> 10) & 1023u)/1024.;
+}
+// The texture without its repeats (after Heitz and Neyret 2018, and Mikkelsen 2022): the plane is cut into triangles, each corner
+// has a part of the texture of its own, and between them they go over into each other, with as much contrast as each has.
+// It is read from within one repeat of it: from many times that the graphics card finds a pixel's place too roughly, in blocks.
+float levelOf(vec4 o, float blur) { return max(0.,log2(fine*length(o.zw)*float(textureSize(noiseMap,0).x))+blur); }
+float tiled(vec4 o, vec2 p, float blur) {
+  vec2 uv = laid(o,p), c = floor(uv), f = uv-c;
+  float level = levelOf(o,blur);
+  bool upper = f.x+f.y > 1.;
+  vec3 w = upper ? vec3(f.x+f.y-1.,1.-f.y,1.-f.x) : vec3(1.-f.x-f.y,f.x,f.y);
+  // what hardly counts isn't read: that is a third of it and more
+  w = max(vec3(0.),w*w*w-.012); w /= w.x+w.y+w.z;
+  vec3 v = vec3(0.);
+  if (w.x > 0.) v.x = textureLod(noiseMap,f+other(c+(upper ? 1. : 0.)),level).r-.5;
+  if (w.y > 0.) v.y = textureLod(noiseMap,f+other(c+vec2(1.,0.)),level).r-.5;
+  if (w.z > 0.) v.z = textureLod(noiseMap,f+other(c+vec2(0.,1.)),level).r-.5;
+  return dot(w,v)/length(w);
+}
+// From smaller copies than it need be: what is but a few pixels large is grain, not cloud.
+float octave(int i, vec2 p) { return tiled(octaves[i],p,2.); }
+// How much of the sky is cloud about a place: what the satellite saw, gathered into fields and gaps.
+float gathered(float cover, vec2 p) {
+  float c = pow(clamp((cover-.03)/.97,0.,1.),.65);
+  return clamp(c + 3.2*c*(1.-c)*(${sum}),0.,1.);
+}
+// Of what is thin only some is drawn as cloud: the rest is ice high up.
+float solid(vec2 cover) { return mix(cover.y,cover.x,.45); }
+float puff(int i, vec2 p) { return i < 2 ? tiled(puffs[i],p,.3) : textureLod(noiseMap,fract(laid(puffs[i],p)),levelOf(puffs[i],1.)).r - .5; }
+float field(int i, vec2 p) { return tiled(octaves[i],p,1.2); }
+// Clouds of a few pixels are grain: from further off they go over into those of the next size, that lie in the same fields, and
+// from very far there is only what the satellite saw. x to z: how much there is of the small, the larger and the largest.
+vec3 sizes;
+void sizesFor(float pixel) {
+  fine = pixel;
+  sizes = vec3(smoothstep(80.,300.,1./(pixel*length(puffs[0].zw))),smoothstep(25.,95.,1./(pixel*length(octaves[3].zw))),smoothstep(25.,95.,1./(pixel*length(octaves[1].zw))));
+}
+// The pattern about .5; the parts are how much its three finenesses count.
+float coarse(vec2 p, vec3 parts) {
+  float n = 0.;
+  if (sizes.y < 1.) n = sizes.z*(parts.x*(field(1,p)+.9*field(2,p)) + parts.y*field(0,p) + 2.*parts.z*field(3,p));
+  if (sizes.x < 1. && sizes.y > 0.) n = mix(n,parts.x*(.75*field(2,p)+.8*field(3,p)+.7*puff(0,p)) + parts.y*puff(1,p) + parts.z*puff(2,p),sizes.y);
+  if (sizes.x > 0.) n = mix(n,parts.x*(puff(0,p)+puff(1,p)),sizes.x);
+  return .5+n;
+}
+// and their edges
+float finest(vec2 p, vec3 parts) {
+  if (sizes.x <= 0.) return 0.;
+  float n = parts.y*puff(2,p);
+  if (parts.z > 0.) n += parts.z*puff(3,p);
+  n *= sizes.x;
+  // close by they have wisps of their own, 400 m and less
+  float close = smoothstep(150.,600.,1./(fine*length(puffs[3].zw)));
+  if (close > 0.) n += close*.09*(textureLod(noiseMap,fract(laid(puffs[3],p)*5.),max(0.,levelOf(puffs[3],1.)+2.3)).r-.5);
+  return n;
+}
+float pattern(vec2 p, vec3 parts) { return coarse(p,parts)+finest(p,parts); }
+float cloud(vec2 p) { return pattern(p,vec3(.58,.16,.05)); }
+// Integrate through a shallow cloud volume, from its dark base toward the
+// sunlit caps. slope is how far the look goes sideways on the way through it.
+vec4 volume(vec2 p, vec2 slope, float limit) {
+  float body = 0., lightSum = 0.;
+  // From far a cloud is many together: thin where they end and thick in the middle, or it looks cut out of paper.
+  float far = 1.-sizes.x, low = mix(.07,.17,far), high = mix(.06,.3,far), much = mix(.53,.36,far);
+  // the large of it changes little on the way through: it is read where that begins and ends
+  vec3 parts = vec3(.6,.16,0.);
+  float first = coarse(p+slope*.6,parts), last = coarse(p+slope*1.6,parts);
+  // sure to be clear sky
+  if (max(first,last) < limit-low-.12) return vec4(0.);
+  for (int i=0; i<5; i++) {
+    float h = float(i)*.25;
+    vec2 q = p + slope*(.6+h);
+    float n = mix(first,last,h)+finest(q,parts);
+    float d = smoothstep(limit-low,limit+high,n-.14*h*h);
+    float a = much*d;
+    lightSum = mix(lightSum,.25+.75*h,a);
+    body += (1.-body)*a;
+  }
+  vec2 top = p + slope*1.25;
+  float n = cloud(top), rise = n-cloud(top-vec2(.013,.017)*mix(3.,1.,sizes.x)/length(puffs[0].zw));
+  float sun = clamp(lightSum + rise*2.4,0.,1.);
+  // the thin of it is gray, and where it is thick it stands up into the light
+  sun = mix(sun,clamp(.36+.62*smoothstep(-.05,.46,n-max(limit,.34))+rise*1.2,0.,1.),far);
+  return vec4(vec3(sun),body);
+}
+// Ice high up, combed into streaks that bend a little.
+float veil(vec2 p) {
+  vec2 bend = vec2(0.,octave(1,p)*.5);
+  float n = 0.;
+  ${STREAKS.map(([, , times], i) => `{ vec4 o = streaks[${i}]; n += ${i ? '.4' : '.6'}*texture(noiseMap,vec2(p.x*o.z-p.y*o.w,(p.x*o.w+p.y*o.z)*${times}.)+o.xy+bend,2.2).r; }`).join('\n  ')}
+  return n;
+}
+`
+
 export const sheetFragment = common + `
 in vec2 local;
-uniform vec2 drift, parallax;
+uniform vec2 sun; // from a place to its shadow
+uniform float colored; // how much of the rain's colors are here, and not on the clouds
 out vec4 color;
-${palette('heat', ramps.temperature)}
-${palette('precipitation', ramps.rain)}
-${cloudVolume}
+${radarMap}
+${cloudMap}
 void main() {
   vec2 uv = uvAt(local);
-  vec4 field = texture(flow,uv);
-  float rain = texture(rainMap,uv).r * enabled.z;
-  float t = field.w;
-  // Two degree contours, anti-aliased even on a steeply pitched surface.
-  float line = abs(fract(t*.5+.5)-.5);
-  float width = fwidth(t);
-  float contour = smoothstep(.001,.01,width) * (1.-smoothstep(.0, max(.001,width),line));
-  float alpha = enabled.w*(.31+.17*contour);
-  vec3 rgb = heat(t) * alpha;
-  if (enabled.y > .5 && field.z > .001) {
-    vec2 p = (local + anchor) * 2. - drift;
-    float limit = threshold(field.z);
-    float shadow = smoothstep(limit,limit+.1,cloud(p-vec2(.025,.035)));
-    float shade = .17*shadow;
+  float pixel = length(fwidth(local));
+  float known = within(uv,around.x);
+  vec2 heard = enabled.z > 0. ? measured(local,pixel) : vec2(0.);
+  float rain = mix(texture(rainMap,uv).r*known,heard.x,heard.y)*enabled.z;
+  float alpha = 0.;
+  vec3 rgb = vec3(0.);
+  if (enabled.y > .5) {
+    vec2 over = local-sun;
+    sizesFor(pixel);
+    float c = gathered(solid(coverAt(over,pixel)),over), limit = threshold(c);
+    float shade = c > .01 ? .17*smoothstep(limit,limit+.1,coarse(over,vec3(.6,.16,.05)))*smoothstep(.01,.08,c) : 0.;
     rgb = mix(rgb,vec3(.035,.08,.16),shade);
     alpha += shade*(1.-alpha);
-    vec4 puff = volume(p, parallax, limit);
-    float a = enabled.x * puff.a * (.35+.21*puff.g) * smoothstep(0.,.025,field.z);
-    rgb = mix(rgb,puff.rgb,a);
-    alpha += a*(1.-alpha);
   }
-  if (rain > .0) {
+  if (rain > .0 && colored > 0.) {
     vec3 wet = precipitation(rain);
-    float a = .35 * (1.-exp(-.92*rain));
+    // near the ground the view is of the place and not of the radar
+    float a = wetness(rain)*mix(.2,1.,enabled.x)*colored;
     rgb = mix(rgb,wet,a);
     alpha += a*(1.-alpha);
   }
   color = vec4(rgb/max(alpha,.001),alpha*edge(local));
+}`
+
+export const deckVertex = `precision highp float;
+in vec3 position;
+uniform mat4 place;
+uniform float reach, height, meter, clear; // a meter in the plane, and how far the clouds stay over the ground
+uniform sampler2D relief;
+uniform vec3 reliefAt;
+uniform vec3 eye;
+out vec2 local;
+out float level;
+void main() {
+  local = position.xy*reach;
+  vec2 at = local*reliefAt.z+reliefAt.xy, off = abs(at-.5);
+  float ground = texture(relief,at).r*(1.-smoothstep(.36,.48,max(off.x,off.y)));
+  // over hills they rise, as the air does
+  level = max(height,(ground+clear)*meter*step(1.,ground));
+  gl_Position = place * vec4(local,level,1.);
+  gl_Position.z = 0.;
+}`
+
+// The clouds are soft: they are drawn in a picture of half the size, a quarter of the work, and that is laid over the map.
+export const overVertex = `precision highp float;
+in vec3 position;
+uniform float depth;
+out vec2 at;
+void main() {
+  at = position.xy*.5+.5;
+  gl_Position = vec4(position.xy,depth,1.);
+}`
+export const overFragment = `precision highp float;
+uniform sampler2D picture;
+in vec2 at;
+out vec4 color;
+void main() {
+  color = texture(picture,at);
+  if (color.a < .003) discard;
+}`
+
+// The clouds from over and from under them, and in the sky a veil of ice high over them.
+export const deckFragment = `precision highp float;
+in vec2 local;
+in float level;
+uniform vec3 eye;
+uniform float reach, strength, high, veiled; // the veil's height, and how much of it there is to see
+uniform float grain; // a pixel of the screen in those of this picture
+uniform float raining; // whether rain is shown
+uniform vec4 flash; // lightning: where, how far it lights the cloud, and how bright it is
+uniform vec3 fog; // from where to where the haze is, and how much
+uniform vec3 fogColor;
+out vec4 color;
+${radarMap}
+${cloudMap}
+// mm/h: what a radar measured, and the forecast where none covers the place
+float rainAt(vec2 p, float pixel) {
+  vec2 heard = measured(p,pixel);
+  if (heard.y >= 1.) return heard.x;
+  vec2 f = turned(p*fieldAt.z + fieldAt.xy, worlds.y);
+  return mix(texture(cloudField,f).g*inside(f,worlds.y),heard.x,heard.y);
+}
+void main() {
+  float far = length(local)/reach;
+  if (far >= 1.) { color = vec4(0.); return; }
+  float pixel = sqrt(length(dFdx(local))*length(dFdy(local)))*grain;
+  float up = level-eye.z;
+  bool under = up > 0.;
+  up = abs(up) < 1e-9 ? 1e-9 : up;
+  float edge = 1.-smoothstep(.6,1.,far);
+  vec4 sum = vec4(0.); // what is seen, times its alpha
+  vec2 cover = coverAt(local,pixel);
+  sizesFor(pixel);
+  // where it rains there is cloud
+  float rain = raining > 0. ? rainAt(local,pixel) : 0.;
+  float some = solid(cover);
+  // a cloud is larger than its rain and has none of the radar's corners: some 5 km of it count together
+  if (raining > 0. && some < .9) some = max(some,.9*smoothstep(.05,2.5,rainAt(local,max(pixel,.2/length(octaves[3].zw)))));
+  float c = gathered(some,local);
+  if (c > .01 && strength > .004) {
+    vec2 slope = normalize(vec3(local-eye.xy,up)).xy*(under ? .055 : -.055)/length(puffs[0].zw);
+    vec4 seen = volume(local,slope,threshold(c));
+    // from far there are no single clouds: the fields themselves are lit from the same side
+    vec2 off = vec2(.6,.8)*pixel*16.;
+    float relief = sizes.y >= 1. ? 0. : (c-gathered(solid(coverAt(local-off,pixel)),local-off))*(1.-sizes.y);
+    float sun = clamp(seen.r+.6*relief,0.,1.);
+    vec3 rgb = mix(vec3(.29,.38,.55),vec3(1.,.995,.96),sun);
+    float a = seen.a*(under ? .9 : mix(min(1.,.34+.58*sun+.3*smoothstep(.6,1.,c)),.54+.32*sun,sizes.x))*smoothstep(.01,.08,c)*strength*edge;
+    // rain cells show on the clouds over them, and from under them these are dark
+    if (rain > 0.) {
+      if (under) rgb *= mix(1.,.45,smoothstep(.2,12.,rain));
+      else { float wet = wetness(rain); rgb = mix(rgb,precipitation(rain)*mix(.72,1.05,sun),wet); a = max(a,wet*strength*edge); }
+    }
+    rgb = mix(rgb,fogColor,fog.z*smoothstep(fog.x,fog.y,distance(vec3(local,level),eye)));
+    sum = vec4(rgb*a,a);
+  }
+  if (under && veiled > .004) {
+    // what is cold and not thick
+    vec2 over = eye.xy + (local-eye.xy)*(high-eye.z)/up; // where the same look goes through the veil
+    float some = clamp(coverAt(over,pixel).x-cover.y*.5,0.,1.);
+    float a = .5*smoothstep(.6-.25*some,1.-.3*some,veil(over))*smoothstep(.05,.4,some)*veiled*edge;
+    sum += (1.-sum.a)*vec4(vec3(.95,.97,1.)*a,a);
+  }
+  if (flash.w > 0.) {
+    vec2 d = (local-flash.xy)/flash.z;
+    float lit = flash.w*mix(.3,1.,sum.a)*edge*min(1.,1.3*exp(-dot(d,d)*9.)+.75*exp(-dot(d,d)*1.8));
+    sum = mix(sum,vec4(.93,.95,1.,1.),lit);
+  }
+  color = sum;
 }`
 
 // One instanced ribbon per trail. Its tail samples the vector field along
@@ -130,6 +430,9 @@ export const trailVertex = common + `
 in vec3 position;
 in vec4 seed;
 ${palette('velocity', ramps.wind)}
+#ifdef RAIN
+${radarMap}
+#endif
 out vec4 tint;
 out float across;
 void main() {
@@ -146,7 +449,8 @@ void main() {
   vec3 dir;
   vec2 p;
 #ifdef RAIN
-  float rate = texture(rainMap,uvAt(start)).r;
+  vec2 heard = measured(start,0.);
+  float rate = mix(texture(rainMap,uvAt(start)).r*within(uvAt(start),around.x),heard.x,heard.y);
   float fall = fract(seed.z + seconds*(1.5+seed.w));
   float f = fall + (tip-1.)*.052;
   dir = vec3(wind*.48,-9.);
@@ -154,7 +458,8 @@ void main() {
   height = (1.-f)*.072 + lift;
   wide = 2.;
   opacity = smoothstep(0.,.12,fall)*(1.-smoothstep(.88,1.,fall)) * smoothstep(.0,.35,rate) * step(seed.w,.28+.1*rate);
-  tint = vec4(.55,.86,1.,opacity*.78);
+  // from right above it is only specks over the radar's colors
+  tint = vec4(.62,.76,.9,opacity*.7*smoothstep(.1,.6,tilt));
 #else
   float dist = (.027+.0065*min(speed,22.)) * (progress+(tip-1.)*.22);
   vec2 mid = start + .5 * dist * wind/max(.01,speed);
@@ -168,6 +473,9 @@ void main() {
   tint = vec4(mix(hue,vec3(1.),.6*smoothstep(.87,1.,tip)),opacity);
 #endif
   tint.a *= tip*edge(p)*edge(start);
+#ifndef RAIN
+  tint.a *= within(uvAt(start),around.x);
+#endif
 #ifndef RAIN
   // At a grazing angle many rows of trails project onto the same horizon.
   tint.a *= mix(.22,1.,enabled.x);

@@ -26,7 +26,7 @@ const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{sa
 const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
   'Map2D_ShowWind', 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'mapCache',
-  'Map_Weather', 'Weather_Wind', 'Weather_Clouds', 'Weather_Rain', 'Weather_Temperature', 'showairports', 'ShowNoFly', 'showtfr', 'enableadsb',
+  'Map_Weather', 'Weather_Wind', 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', 'showtfr', 'enableadsb',
   keys3D.fov, keys3D.clouds, HAZE, keys3D.scale, keys3D.stlPath, keys3D.smooth, COLOR, TRACKPAD,
 ]
 /**
@@ -105,9 +105,8 @@ export function MapSettings({ onClose }: { onClose(): void }) {
               <Toggle label="Wind" setting="Weather_Wind" />
               <Toggle label="Cloud cover" setting="Weather_Clouds" />
               <Toggle label="Rain" setting="Weather_Rain" />
-              <Toggle label="Temperature" setting="Weather_Temperature" off />
             </div>}
-            <p className="s12 t3">Sends map locations to Open-Meteo. Non-commercial use only. Wind at 10 m, temperature at 2 m.</p>
+            <p className="s12 t3">Sends map locations to Open-Meteo and RainViewer (both non-commercial use only) and NASA or EUMETSAT. Clouds are from satellites, up to an hour old, and rain from radars, up to 45 minutes old, or a forecast where there are none. Lightning is not measured. Wind at 10 m, temperature at 2 m.</p>
             <Toggle label="Airports" setting="showairports" />
             <Toggle label="No-fly zones" setting="ShowNoFly" />
             <div className="fx g12" style={{ alignItems: 'center' }}>

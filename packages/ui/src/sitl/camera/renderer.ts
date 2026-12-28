@@ -4,6 +4,7 @@
  */
 import { cameraPicture, isAnalog, type CameraMode } from '@tgcs/core/api/services-camera.ts'
 import { Clipmap } from './clipmap.ts'
+import { deckAt, SkyClouds } from './clouds.ts'
 import { filter, program, sharpen, target, use, type GL, type Program, type Target, type Values } from './gl.ts'
 import { EARTH, HEIGHT, IMAGE, mercator, TILE } from './layers.ts'
 import { NOISE, noisePicture } from './noise.ts'
@@ -19,6 +20,8 @@ const REACH = IMAGE.n / 2 - 1, AHEAD = IMAGE.n / 2 - 1.25
 const RINGS = 540, SEGMENTS = 720, RING_FIRST = 0.4, RING_LAST = 160_000
 /** m the lens is kept above the ground */
 export const CAMERA_HEIGHT = 0.4
+/** the texture unit of the clouds' picture, after the ground's */
+const CLOUDS = 5
 const SUN_ELEVATION = 40, CLOUD_BASE = 2400, CLOUD_COVER = 0.42
 /**
  * The lens: vertical field of view at its center (degrees), barrel distortion, color fringing; the sensor: saturation, noise, how
@@ -66,12 +69,14 @@ function groundMesh(): { points: Float32Array; index: Uint32Array } {
   return { points, index }
 }
 
-type Name = 'sky' | 'ground' | 'bright' | 'shrink' | 'blur' | 'camera' | 'analog' | 'pack'
+type Name = 'sky' | 'clouds' | 'ground' | 'bright' | 'shrink' | 'blur' | 'camera' | 'analog' | 'pack'
 /** What the cameras of all vehicles share. */
 export class Shared {
   readonly gl: GL
   readonly programs: Record<Name, Program>
   readonly noise: WebGLTexture
+  /** the clouds the map shows */
+  readonly clouds: SkyClouds
   /** the scene's edges are smoothed with so many samples */
   readonly samples: number
   readonly #triangle: WebGLVertexArrayObject
@@ -82,7 +87,7 @@ export class Shared {
     if (!gl.getExtension('EXT_color_buffer_float') || !gl.getExtension('OES_texture_float_linear')) throw new Error("This computer's graphics can't draw the camera's picture")
     const s = shaders
     this.programs = {
-      sky: program(gl, s.skyVertex, s.skyFragment, 'in_pos'), ground: program(gl, s.groundVertex, s.groundFragment, 'in_en'),
+      sky: program(gl, s.skyVertex, s.skyFragment, 'in_pos'), clouds: program(gl, s.skyVertex, s.cloudsFragment, 'in_pos'), ground: program(gl, s.groundVertex, s.groundFragment, 'in_en'),
       bright: program(gl, s.quadVertex, s.brightFragment, 'in_pos'), shrink: program(gl, s.quadVertex, s.shrinkFragment, 'in_pos'),
       blur: program(gl, s.quadVertex, s.blurFragment, 'in_pos'), camera: program(gl, s.cameraVertex, s.cameraFragment, 'in_pos'),
       analog: program(gl, s.quadVertex, s.analogFragment, 'in_pos'), pack: program(gl, s.quadVertex, s.packFragment, 'in_pos'),
@@ -96,6 +101,7 @@ export class Shared {
     gl.generateMipmap(gl.TEXTURE_2D)
     filter(gl, gl.TEXTURE_2D, { mipmaps: true, repeat: true })
     sharpen(gl, gl.TEXTURE_2D, 8)
+    this.clouds = new SkyClouds(gl)
     const mesh = groundMesh()
     this.#triangle = this.#vertices(new Float32Array([-1, -1, 3, -1, -1, 3]))
     this.#ground = this.#vertices(mesh.points, mesh.index)
@@ -137,7 +143,7 @@ export class Renderer {
   readonly #image: Clipmap
   readonly #height: Clipmap
   #mode: CameraMode = 'Digital 720p'
-  #frames: { draw: WebGLFramebuffer; buffer: WebGLRenderbuffer | null; scene: Target; glow1: [Target, Target]; glow2: [Target, Target]; camera: Target; link: Target; pack: Target } | undefined
+  #frames: { draw: WebGLFramebuffer; buffer: WebGLRenderbuffer | null; scene: Target; clouds: Target; glow1: [Target, Target]; glow2: [Target, Target]; camera: Target; link: Target; pack: Target } | undefined
   /** the half width and height of the picture, as tangents of angles, and of the scene the lens takes it from */
   #half: [number, number] = [1, 1]
   #sceneHalf: [number, number] = [1, 1]
@@ -192,7 +198,7 @@ export class Renderer {
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, buffer)
     }
     this.#frames = {
-      draw, buffer, scene, glow1: [light(4), light(4)], glow2: [light(16), light(16)],
+      draw, buffer, scene, clouds: light(2), glow1: [light(4), light(4)], glow2: [light(16), light(16)],
       camera: target(gl, w, h, gl.RGBA8), link: target(gl, w, h, gl.RGBA8), pack: target(gl, w / 4, (h * 3) / 2, gl.RGBA8),
     }
     this.#buffers = Array.from({ length: 3 }, () => {
@@ -249,17 +255,31 @@ export class Renderer {
     // The scene: the sky first, then the ground from the horizon inwards, so that nearer ground covers further ground. Seen from
     // the middle of the rings that order is exact, and needs no depth buffer.
     const [tx, ty] = this.#sceneHalf
+    const looks = { u_right: right.map((v) => v * tx), u_up: up.map((v) => v * ty), u_fwd: back.map((v) => -v) }
     gl.disable(gl.DEPTH_TEST)
     gl.disable(gl.BLEND)
+    const { clouds } = this.#shared, unit = 1 / meters
+    Object.assign(common, clouds.lay(here.x, here.y, unit), { u_clouds: CLOUDS, u_scene_px: [1 / f.scene.width, 1 / f.scene.height] })
+    if (clouds.sky) {
+      const { over, strength, veil } = deckAt(clouds.sky, alt, this.#ground)
+      common['u_deck'] = [over, strength, veil, (2 * ty) / f.scene.height]
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f.clouds.frame)
+      gl.viewport(0, 0, f.clouds.width, f.clouds.height)
+      // not what is drawn into
+      this.#bind(CLOUDS, gl.TEXTURE_2D, this.#shared.noise)
+      use(gl, programs.clouds, { ...common, ...looks, u_deck: [over, strength, veil, (2 * ty) / f.clouds.height] })
+      this.#shared.fill()
+    }
+    this.#bind(CLOUDS, gl.TEXTURE_2D, f.clouds.texture)
     gl.enable(gl.CULL_FACE)
     gl.bindFramebuffer(gl.FRAMEBUFFER, f.draw)
     gl.viewport(0, 0, f.scene.width, f.scene.height)
     this.#bind(0, gl.TEXTURE_2D, this.#shared.noise)
-    use(gl, programs.sky, { ...common, u_right: right.map((v) => v * tx), u_up: up.map((v) => v * ty), u_fwd: back.map((v) => -v) })
+    use(gl, programs.sky, { ...common, ...looks })
     this.#shared.fill()
     ;[...this.#height.textures, ...this.#image.textures].forEach((t, i) => this.#bind(i + 1, gl.TEXTURE_2D_ARRAY, t))
     use(gl, programs.ground, {
-      ...common, u_view_proj: project(axes, tx, ty), u_inv_s: 1 / meters, u_dem_texel: meters / 2 ** HEIGHT.zoom / TILE, u_ground: this.#ground,
+      ...common, u_view_proj: project(axes, tx, ty), u_inv_s: unit, u_dem_texel: meters / 2 ** HEIGHT.zoom / TILE, u_ground: this.#ground,
       u_dem: 1, u_dem_lv: heightLevels, u_luma: 2, u_chroma: 3, u_have: 4, u_img_lv: imageLevels, u_reach: [...ahead, REACH], u_sharp: 0,
     })
     this.#shared.ground(Math.min(RING_LAST, Math.max(30_000, 3570 * Math.sqrt(Math.max(above, 1)) * 1.3 + 20_000)))
@@ -365,7 +385,7 @@ export class Renderer {
     this.#buffers = []
     this.#waiting = []
     if (!f) return
-    for (const t of [f.scene, ...f.glow1, ...f.glow2, f.camera, f.link, f.pack]) {
+    for (const t of [f.scene, f.clouds, ...f.glow1, ...f.glow2, f.camera, f.link, f.pack]) {
       gl.deleteFramebuffer(t.frame)
       gl.deleteTexture(t.texture)
     }

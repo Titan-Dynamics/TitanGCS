@@ -15,7 +15,7 @@ const policy = (dev: boolean) => [
   "img-src 'self' data: blob: tile:",
   "font-src 'self'",
   // the statistics (packages/ui/src/analytics), which can be turned off
-  `connect-src 'self' tile: https://api.open-meteo.com https://us.i.posthog.com${dev ? ' ws://localhost:*' : ''}`,
+  `connect-src 'self' tile: https://api.open-meteo.com https://gibs.earthdata.nasa.gov https://view.eumetsat.int https://api.rainviewer.com https://tilecache.rainviewer.com https://us.i.posthog.com${dev ? ' ws://localhost:*' : ''}`,
   "worker-src 'self' blob:",
   "media-src 'self' blob:",
   "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",

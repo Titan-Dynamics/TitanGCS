@@ -1,4 +1,5 @@
 /** The camera's shaders: the ones of the maintainer's ardupilot-sitl (sitl_video.py), in WebGL 2's language. */
+import { cloudMap } from '../../map/weather-shaders.ts'
 import { HEIGHT, IMAGE } from './layers.ts'
 
 const head = `#version 300 es
@@ -20,6 +21,12 @@ uniform vec3 u_sun;        // towards the sun: east, north, up
 uniform vec3 u_cam;        // the camera: meters east and north of a fixed point, meters above sea level
 uniform vec4 u_cloud;      // cloud base (m above sea level), how much of the sky is cloud, drift so far (m east, north)
 uniform sampler2D u_noise;
+// The weather's clouds, where the map shows them: their height above the camera (m), how much of them is seen from there,
+// how much of the ice high over them, and how much of 1 m a pixel is at 1 m.
+uniform vec4 u_deck;
+uniform float u_live;      // 1 while there are any: they take the place of the ones made up here
+uniform sampler2D u_clouds;      // their picture, times its alpha
+uniform vec2 u_scene_px;   // a pixel of the scene
 
 vec3 skyColor(vec3 d) {
     float up = clamp(d.z, 0.0, 1.0), mu = dot(d, u_sun);
@@ -58,6 +65,13 @@ void main() {
     vec3 d = normalize(u_fwd + v_ndc.x * u_right + v_ndc.y * u_up);
     float mu = dot(d, u_sun);
     vec3 c = skyColor(d);
+    if (u_live > 0.5) {
+        vec4 cloud = texture(u_clouds, gl_FragCoord.xy * u_scene_px);
+        float open = 1.0 - cloud.a * 0.97;
+        c = c * (1.0 - cloud.a) + cloud.rgb + vec3(1.0, 0.94, 0.82) * 300.0 * smoothstep(0.999976, 0.999990, mu) * open;
+        f_color = vec4(c, open);
+        return;
+    }
     // The cloud layer is a shell round the Earth: it comes down to the horizon instead of running on for ever.
     float dz = max(u_cloud.x - u_cam.z, 1.0);
     float t = -EARTH_R * d.z + sqrt(EARTH_R * EARTH_R * d.z * d.z + 2.0 * EARTH_R * dz + dz * dz);
@@ -75,6 +89,59 @@ void main() {
     // the sun's disc, far brighter than anything else: the lens and the sensor make the rest of it
     c += vec3(1.0, 0.94, 0.82) * 300.0 * smoothstep(0.999976, 0.999990, mu) * through;
     f_color = vec4(c, through);       // alpha: how much of the sun shows here (the ground writes 0)
+}
+`
+
+/**
+ * The weather's clouds as the map has them (map/weather-shaders.ts), a deck in the camera's light, from under and from over it. In
+ * a picture of its own, smaller than the scene: they are soft, and the sky and the ground each take from it what is before them.
+ * Places are in meters east and south of the camera.
+ */
+export const cloudsFragment = `${scene}
+${cloudMap}
+uniform vec3 u_right, u_up, u_fwd;
+in vec2 v_ndc;
+out vec4 f_color;
+// how far it is to a shell so many meters over the camera, or under it; below 0 where the look misses it
+float meets(float z, float over) {
+    float b = EARTH_R * z, c = 2.0 * EARTH_R * over + over * over, root = b * b + c;
+    if (root < 0.0 || (over < 0.0 && z >= 0.0)) return -1.0;
+    root = sqrt(root);
+    return over < 0.0 ? -c / (root - b) : b > 0.0 ? c / (b + root) : root - b;
+}
+void main() {
+    vec3 d = normalize(u_fwd + v_ndc.x * u_right + v_ndc.y * u_up);
+    float mu = max(dot(d, u_sun), 0.0), flat_ = 1.0 / sqrt(max(abs(d.z), 0.02));
+    bool under = u_deck.x > 0.0;
+    vec3 haze = skyColor(normalize(vec3(d.xy, 0.0)));
+    vec4 sum = vec4(0.0);
+    vec2 to = vec2(d.x, -d.y);
+    float t = meets(d.z, u_deck.x);
+    if (t > 0.0 && t < 160000.0 && u_deck.y > 0.004) {
+        vec2 p = to * t;
+        float pixel = t * u_deck.w * flat_;
+        sizesFor(pixel);
+        float c = gathered(solid(coverAt(p, pixel)), p);
+        if (c > 0.01) {
+            vec4 seen = volume(p, to * (under ? 0.055 : -0.055) / length(puffs[0].zw), threshold(c));
+            vec3 light = under ? mix(vec3(0.50, 0.56, 0.66), vec3(1.45, 1.42, 1.36), seen.r) : mix(vec3(0.72, 0.80, 0.94), vec3(1.75, 1.72, 1.66), seen.r);
+            light += vec3(1.0, 0.9, 0.72) * pow(mu, 10.0) * (1.0 - seen.a) * 2.2;      // thin cloud glows against the sun
+            float far = 1.0 - exp(-t / 50000.0);
+            float a = seen.a * smoothstep(0.01, 0.08, c) * u_deck.y * (1.0 - 0.6 * far) * (1.0 - smoothstep(90000.0, 160000.0, t));
+            sum = vec4(mix(light, haze, far) * a, a);
+        }
+    }
+    t = under ? meets(d.z, 8000.0) : -1.0;
+    if (t > 0.0 && t < 120000.0 && u_deck.z > 0.004 && sum.a < 0.98) {
+        vec2 p = to * t;
+        float pixel = t * u_deck.w * flat_;
+        sizesFor(pixel);
+        vec2 cover = coverAt(p, pixel);
+        float some = clamp(cover.x - cover.y * 0.5, 0.0, 1.0), far = 1.0 - exp(-t / 50000.0);
+        float a = 0.5 * smoothstep(0.6 - 0.25 * some, 1.0 - 0.3 * some, veil(p)) * smoothstep(0.05, 0.4, some) * u_deck.z * (1.0 - smoothstep(60000.0, 120000.0, t));
+        sum += (1.0 - sum.a) * vec4(mix(vec3(1.2, 1.22, 1.26), haze, far) * a, a);
+    }
+    f_color = sum;
 }
 `
 
@@ -120,6 +187,7 @@ void main() {
 `
 
 export const groundFragment = `${scene}
+${cloudMap}
 uniform float u_inv_s;
 uniform float u_sharp;
 uniform sampler2DArray u_luma, u_chroma, u_have;
@@ -154,7 +222,7 @@ void main() {
     float texels = exp2(float(IMG_ZMAX)) * 256.0;
     float major = max(length(gx), length(gy)) * texels;
     float minor = abs(gx.x * gy.y - gx.y * gy.x) * texels * texels / max(major, 1e-9);
-    float fine = log2(max(max(minor, major / 16.0), 1e-5)) + u_sharp;      // below 0: closer than the finest picture
+    float texel = log2(max(max(minor, major / 16.0), 1e-5)) + u_sharp;      // below 0: closer than the finest picture
     // ... but no finer than the first level whose circle reaches here; towards its edge that one fades into the next.
     float reach = float(IMG_LEVELS - 1);
     for (int k = 0; k < IMG_LEVELS; k++) {
@@ -164,7 +232,7 @@ void main() {
             break;
         }
     }
-    float lod = clamp(max(fine, reach), 0.0, float(IMG_LEVELS - 1));
+    float lod = clamp(max(texel, reach), 0.0, float(IMG_LEVELS - 1));
     int i = int(lod);
     vec4 img = imagery(i, dm, gx, gy);
     if (lod - float(i) > 0.02) img = mix(img, imagery(min(i + 1, IMG_LEVELS - 1), dm, gx, gy), lod - float(i));
@@ -181,7 +249,7 @@ void main() {
         albedo = mix(vec3(0.045, 0.055, 0.050), vec3(0.11, 0.13, 0.12), line);
     }
     // Close to the ground a texel of the picture covers many pixels: give it grain, so it reads as ground and not blur.
-    float close = clamp(-fine * 0.4, 0.0, 1.0);
+    float close = clamp(-texel * 0.4, 0.0, 1.0);
     float grain = texture(u_noise, wp * 0.021).g * 0.22 + texture(u_noise, wp * 0.13).g * 0.30
                   + texture(u_noise, wp * 0.9).g * 0.30 + texture(u_noise, wp * 5.3).g * 0.18;
     albedo *= 1.0 + close * (grain - 0.5) * 1.8;
@@ -190,13 +258,30 @@ void main() {
     vec3 n = normalize(v_normal);
     float relief = mix(1.0, clamp(dot(n, u_sun) / u_sun.z, 0.3, 1.6), 0.6);
     float z = u_cam.z + v_rel.z;
-    float shadow = 1.0 - 0.62 * cloudCover(wp + u_sun.xy * ((u_cloud.x - z) / u_sun.z));
+    float dist = length(v_rel), shade;
+    if (u_live > 0.5) {
+        shade = 0.0;
+        float over = u_cam.z + u_deck.x - z;
+        if (over > 0.0) {
+            vec2 p = (v_en + u_sun.xy * (over / u_sun.z)) * vec2(1.0, -1.0);
+            float pixel = dist * u_deck.w / sqrt(max(abs(v_rel.z) / dist, 0.02));
+            sizesFor(pixel);
+            float c = gathered(solid(coverAt(p, pixel)), p), limit = threshold(c);
+            if (c > 0.01) shade = smoothstep(limit, limit + 0.1, coarse(p, vec3(0.6, 0.16, 0.05))) * smoothstep(0.01, 0.08, c);
+        }
+    } else shade = cloudCover(wp + u_sun.xy * ((u_cloud.x - z) / u_sun.z));
+    float shadow = 1.0 - 0.62 * shade;
     vec3 c = albedo * 3.4 * (vec3(1.0, 0.95, 0.87) * relief * shadow * 0.80 + vec3(0.50, 0.62, 0.80) * 0.24);
 
     // Air between here and there: it dims what is far, blue first, and adds its own light.
-    float dist = length(v_rel);
     vec3 keep = exp(-dist * vec3(0.85, 1.2, 1.9) / 36000.0);
     c = c * keep + skyColor(normalize(vec3(v_rel.xy, 0.0))) * (1.0 - keep);
+    if (u_live > 0.5) {
+        // clouds are before what is on their other side; a hill goes up into them softly
+        float beyond = (u_deck.x > 0.0 ? 1.0 : -1.0) * (v_rel.z + dot(v_en, v_en) / (2.0 * EARTH_R) - u_deck.x);
+        vec4 cloud = texture(u_clouds, gl_FragCoord.xy * u_scene_px) * smoothstep(0.0, 120.0, beyond);
+        c = c * (1.0 - cloud.a) + cloud.rgb;
+    }
     f_color = vec4(c, 0.0);
 }
 `

@@ -125,6 +125,14 @@ export function cameraEye(map: GlMap): { lat: number; lng: number; alt: number }
   const c = map.getCenter(), fov = map.getVerticalFieldOfView()
   return eyeOf({ lat: c.lat, lng: c.lng, alt: map.getCenterElevation(), d: distanceOf(map.getZoom(), fov, c.lat, map.getContainer().clientHeight || 1), bearing: map.getBearing(), pitch: map.getPitch(), roll: 0, fov })
 }
+/**
+ * How high over the ground the view is, in meters. From above the camera is all but without perspective, and so many times
+ * further off than it looks: there it is as high as one with the usual angle of view would be for the same picture.
+ */
+export function viewHeight(map: GlMap): number {
+  if (!free(map)) return cameraEye(map).alt - map.getCenterElevation()
+  return distanceOf(map.getZoom(), FOV, map.getCenter().lat, map.getContainer().clientHeight || 1) * Math.cos(map.getPitch() * Math.PI / 180)
+}
 /** How many of the screen's pixels a meter is at a place, seen square on: by how far it is from the camera, whichever side of it. */
 export function pixelsPerMeter(map: GlMap, at: { lat: number; lng: number; alt: number }): number {
   const eye = cameraEye(map), rad = Math.PI / 180
