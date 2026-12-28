@@ -2,6 +2,7 @@
 import '../shims/globals.ts'
 import { listen, tell } from './scope.ts'
 import { linkMethods, type LinkEvents } from '@tgcs/core/api/link.ts'
+import { cacheOnly } from '@tgcs/core/api/services-config.ts'
 import { LinkHost } from '@tgcs/core/host/link-host.ts'
 import { createClient } from '@tgcs/core/rpc/index.ts'
 import { portPair } from '@tgcs/core/rpc/pair.ts'
@@ -34,5 +35,5 @@ createClient<typeof linkMethods, LinkEvents>(toHost).on('firmwareBusy', (flashin
 })
 listen((port) => void host.attach(port), (m) => {
   if ('flashing' in m) serialGate.set('services', m.flashing)
-  else if ('configure' in m) elevation.cacheOnly = m.configure.offline === true
+  else if ('configure' in m) elevation.cacheOnly = cacheOnly(m.configure)
 })

@@ -74,10 +74,7 @@ export class ServicesHost {
       ...pluginHandlers(dataDir),
       ...firmwareHandlers({ dataDir, fetch, offline: () => tiles.settings.offline, emit: (e, d) => this.#emit(e, d), hardware: platform.hardware }),
       'services.configure': (s) => {
-        for (const key of ['offline', 'mapCache', 'customUrl', 'wmsUrl', 'wmsLayer', 'wmtsUrl', 'wmtsLayer', 'mapboxKey', 'mapboxStyleUrl'] as const) {
-          if (s[key] !== undefined) Object.assign(tiles.settings, { [key]: s[key] })
-        }
-        if (s.imageryOpacity !== undefined) tiles.settings.imageryOpacity = s.imageryOpacity
+        tiles.configure(s)
         // TP's CacheOnly stops SRTM downloads too
         elevation.cacheOnly = tiles.cacheOnly
         if (s.elevation && s.elevation !== elevation.source) {

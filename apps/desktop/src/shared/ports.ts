@@ -19,11 +19,14 @@ export function portOf(port: MessagePortMain): Port {
 /** A host process to main, and main to the link host: a board or radio is being written to, or is no longer */
 export interface FlashingMessage { flashing: boolean }
 
+/** Main to both: what the settings say of the network and the maps */
+export interface ConfigureMessage { configure: ServicesConfig }
+
 /** Main to the link host, with a port to the services: their video is for joined devices too */
 export interface ServicesPort { services: true }
 
 /** Main to the services process, besides the ports of the windows */
-export type ToServices = TileRequest | { configure: ServicesConfig } | { stop: true }
+export type ToServices = TileRequest | ConfigureMessage | { stop: true }
 /** Main asks the services process for a map tile over the process's own channel: tiles come back through `tile://`, not rpc. */
 export interface TileRequest { tile: number; provider: string; z: number; x: number; y: number }
 export interface Tile { type: string; bytes: Uint8Array }

@@ -38,7 +38,7 @@ TP paths are in the Titan Planner source; "Where" is under `packages/services/sr
 | Five-degree `.asc` files | parseAsc, sampleAsc | E "reads a five-degree ..." |
 | Download: SRTM1, then SRTM3's folders; lists kept 7 days; one at a time, a second apart | `SrtmDownloads` | E "looks in SRTM1 ..." |
 | Sea, when complete lists don't have the cell | `SrtmDownloads` | E "takes a cell missing ..." |
-| No downloads with CacheOnly | `elevation/elevation.ts` | E "downloads nothing ..." |
+| No downloads with CacheOnly or Offline, in the link host too (TERRAIN_REQUEST, joined phones) | `elevation/elevation.ts`, `linkhost/config.ts` | E "downloads nothing ...", configure.test |
 | DTED first, level 2 before 1 before 0, extra folders | `elevation/dted.ts` | E "DTED" with made-up files |
 | Home altitude: 10 s, then 10 m | `index.ts` homeAltitude | None |
 

@@ -6,6 +6,8 @@ export type ServicesConfig = ParamsOf<(typeof servicesMethods)['services.configu
 /** The setting that says where the ground's heights come from. */
 export const ELEVATION_SOURCE = 'elevation_source'
 export const elevationSource = (text: string | undefined): ElevationSource => ELEVATION_SOURCES.find((s) => s === text) ?? 'SRTM'
+/** Nothing is downloaded: not a map, and not the ground's heights either. */
+export const cacheOnly = (c: Pick<ServicesConfig, 'offline' | 'mapCache'>): boolean => c.offline === true || c.mapCache === 'CacheOnly'
 const opacity = (text: string): number => (text.trim() && Number(text) >= 0 && Number(text) <= 1 ? Number(text) : 1)
 
 /**

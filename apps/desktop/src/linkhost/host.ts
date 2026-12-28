@@ -1,4 +1,5 @@
 import { linkMethods, type LinkEvents } from '@tgcs/core/api/link.ts'
+import { cacheOnly } from '@tgcs/core/api/services-config.ts'
 import { LinkHost } from '@tgcs/core/host/link-host.ts'
 import { createClient, type Port } from '@tgcs/core/rpc/index.ts'
 import { portPair } from '@tgcs/core/rpc/pair.ts'
@@ -13,6 +14,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pages } from '../../../web/scripts/pages.ts'
 import { connectFeature, serialGate } from '@tgcs/transports/index.ts'
+import { followConfig } from './config.ts'
 import { nodePlatform } from './platform.ts'
 
 export type { LinkEvents }
@@ -24,10 +26,10 @@ export const servicesFlash = (busy: boolean): void => serialGate.set('services',
 
 /** The ground for vehicles that ask for it: the same folder as the services', so a cell either downloads is there for both. */
 function ground(): ((lat: number, lng: number) => Promise<number | null>) | undefined {
-  const [dataDir, mode] = process.argv.slice(2)
+  const dataDir = process.argv[2]
   if (!dataDir) return undefined
   const elevation = new Elevation(join(dataDir, 'srtm'), globalThis.fetch, new AbortController().signal, { memory: 64 * 1024 * 1024 })
-  elevation.cacheOnly = mode === 'offline'
+  followConfig((c) => { elevation.cacheOnly = cacheOnly(c) })
   // TP srtm.getAltitude: a cell that is not here yet is fetched meanwhile, and the vehicle asks again
   return async (lat, lng) => (await elevation.altitude(lat, lng, 'later'))?.alt ?? null
 }
@@ -35,11 +37,11 @@ function ground(): ((lat: number, lng: number) => Promise<number | null>) | unde
 /** The app's page for a phone's browser: built into the package, or by `web:build` in a checkout. */
 function page() {
   const folder = [join(import.meta.dirname, 'web'), join(import.meta.dirname, '../../web/dist')].slice(process.env['TGCS_DEV_URL'] ? 1 : 0).find((f) => existsSync(join(f, 'index.html')))
-  const [dataDir, mode] = process.argv.slice(2)
+  const dataDir = process.argv[2]
   if (!folder || !dataDir) return undefined
   // the same folder as the services', so that what was downloaded for offline use is there for a phone
   const tiles = new TileService(join(dataDir, 'tiles'), globalThis.fetch, new AbortController().signal)
-  if (mode === 'offline') tiles.settings.offline = true
+  followConfig((c) => tiles.configure(c))
   return pages(folder, (...t) => tiles.tile(...t), (from, text) => console.warn(`Joined device ${from}: ${text}`))
 }
 /** The services process, for its video. Main gives a port to each one that starts. */

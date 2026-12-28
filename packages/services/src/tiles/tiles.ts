@@ -1,6 +1,7 @@
 /** Map tiles: from the disk, then the provider. TP GMaps.GetImageFrom, with its own providers and MyImageCache. */
 import { createHash } from 'node:crypto'
 import type { MapArea, MapLayer, MapProvider } from '@tgcs/core/api/services.ts'
+import { cacheOnly, type ServicesConfig } from '@tgcs/core/api/services-config.ts'
 import { readFile } from 'node:fs/promises'
 import { forEachLimit, walk } from '../files.ts'
 import { get, HttpError, type Fetch } from '../http.ts'
@@ -129,7 +130,13 @@ export class TileService {
   }
 
   get cacheOnly(): boolean {
-    return this.settings.offline || this.settings.mapCache === 'CacheOnly'
+    return cacheOnly(this.settings)
+  }
+  /** Takes what a configuration has of its settings; what that leaves out stays. */
+  configure(c: ServicesConfig): void {
+    for (const key of ['offline', 'mapCache', 'customUrl', 'wmsUrl', 'wmsLayer', 'wmtsUrl', 'wmtsLayer', 'mapboxKey', 'mapboxStyleUrl', 'imageryOpacity'] as const) {
+      if (c[key] !== undefined) Object.assign(this.settings, { [key]: c[key] })
+    }
   }
 
   list(): MapProvider[] {

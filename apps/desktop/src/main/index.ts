@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, nativeTheme, MessageChannelMain } from 'electron'
-import type { ServicesPort, ToServices } from '../shared/ports.ts'
+import type { ServicesPort } from '../shared/ports.ts'
 import { start } from './code.ts'
+import { configureAll } from './configure.ts'
 import { besideApp, folders } from './desktop.ts'
 import { catchErrors, underTest } from './errors.ts'
 import { Flashing } from './flashing.ts'
@@ -13,7 +14,6 @@ import { setMenu } from './menu.ts'
 import { createUpdater, keepCrashes } from './platform.ts'
 import { registerSchemes, serveApp, serveTiles } from './protocols.ts'
 import { lockDown } from './security.ts'
-import { servicesConfig } from '@tgcs/core/api/services-config.ts'
 import { parseConfigXml } from '@tgcs/core/settings/config-xml.ts'
 import { Settings } from './settings.ts'
 import { openSplash } from './splash.ts'
@@ -109,12 +109,12 @@ if (!app.requestSingleInstanceLock({ args: ownArguments(), folder: process.cwd()
     serveApp(join(folders(settings).dataDir, 'plugins'))
     load()
     // the link host reads the ground for vehicles that ask for it (TERRAIN_REQUEST), from the services' elevation folder
-    const link = new Host('link', 'linkhost.mjs', (n) => windows.hostDown(n), (n) => windows.hostRestarted(n), () => [folders(settings).dataDir, servicesConfig(settings).offline ? 'offline' : 'online'])
+    const link = new Host('link', 'linkhost.mjs', (n) => windows.hostDown(n), (n) => windows.hostRestarted(n), () => [folders(settings).dataDir])
     const services = new Host('services', 'services.mjs', (n) => {
       tiles.fail()
       windows.hostDown(n)
     }, (n) => windows.hostRestarted(n), () => [...Object.values(folders(settings)), resources()])
-    const configure = () => services.send({ configure: servicesConfig(settings) } satisfies ToServices)
+    const configure = configureAll(settings, [services, link])
     // each has to have the newest of the other
     const giveVideo = () => {
       if (!link.running || !services.running) return
@@ -123,17 +123,16 @@ if (!app.requestSingleInstanceLock({ args: ownArguments(), folder: process.cwd()
       link.connect(port2, { services: true } satisfies ServicesPort)
     }
     services.onStart = () => {
-      configure()
+      configure(services)
       giveVideo()
     }
-    configure()
-    settings.onChange(configure)
     const tiles = serveTiles(services)
     for (const h of [link, services]) h.onFlashing = (busy) => flashing.set(h.name, busy)
     // the link host keeps off the serial ports while the services write to a board; of its own writing it knows
     const tellLink = () => link.send({ flashing: flashing.by('services') })
     flashing.onChange = tellLink
     link.onStart = () => {
+      configure(link)
       tellLink()
       giveVideo()
     }
