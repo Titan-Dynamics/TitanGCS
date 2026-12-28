@@ -4,7 +4,7 @@
  */
 import type { linkMethods, LinkEvents } from '../api/link.ts'
 import type { OutputId } from '../api/outputs.ts'
-import { MAV_CMD } from '../mavlink/generated/enums.ts'
+import { MAV_CMD, REBOOT_SHUTDOWN_ACTION } from '../mavlink/generated/enums.ts'
 import type { Client, Port } from '../rpc/index.ts'
 import type { Role } from './session.ts'
 
@@ -31,7 +31,10 @@ function firmware(method: string, params: unknown): boolean {
   if (method === 'vehicle.reboot') return p['bootloader'] === true
   if (method !== 'vehicle.command' && method !== 'vehicle.commandInt') return false
   const list = Array.isArray(p['params']) ? (p['params'] as unknown[]) : [p['p1'], p['param1']]
-  return p['command'] === MAV_CMD.FLASH_BOOTLOADER || (p['command'] === MAV_CMD.PREFLIGHT_REBOOT_SHUTDOWN && list.some((x) => x === 3))
+  if (p['command'] === MAV_CMD.PREFLIGHT_REBOOT_SHUTDOWN)
+    // 42, 24, 71 and 99 start the ROM's bootloader, and 93 hangs it: ArduPilot GCS_Common.cpp, handle_preflight_reboot
+    return list.some((x) => x === REBOOT_SHUTDOWN_ACTION.REBOOT_TO_BOOTLOADER || x === REBOOT_SHUTDOWN_ACTION.REBOOT_TO_ROM_BOOTLOADER || x === 42)
+  return p['command'] === MAV_CMD.FLASH_BOOTLOADER
 }
 export function answerTo(role: Role, controller: string, method: string, params: unknown): Answer {
   if (Object.hasOwn(OWN, method)) return { say: OWN[method] }

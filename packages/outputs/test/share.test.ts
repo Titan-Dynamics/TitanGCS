@@ -272,7 +272,7 @@ describe('what a device may ask', () => {
   it('stops a command that would put the autopilot in its bootloader', () => {
     const c = (command: number, params: number[] = []) => answerTo('control', '', 'vehicle.command', { vehicle: 'a', command, params })
     expect(c(MAV_CMD.FLASH_BOOTLOADER)).toHaveProperty('refuse')
-    expect(c(MAV_CMD.PREFLIGHT_REBOOT_SHUTDOWN, [3])).toHaveProperty('refuse')
+    for (const params of [[3], [6], [42, 24, 71, 99], [42, 24, 71, 93]]) expect(c(MAV_CMD.PREFLIGHT_REBOOT_SHUTDOWN, params)).toHaveProperty('refuse')
     expect(answerTo('control', '', 'vehicle.reboot', { bootloader: true })).toHaveProperty('refuse')
     expect(c(MAV_CMD.PREFLIGHT_REBOOT_SHUTDOWN, [1])).toEqual({ pass: true })
   })
