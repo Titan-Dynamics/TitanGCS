@@ -1,7 +1,5 @@
-import type { VehicleInfo } from '@tgcs/core/api/link.ts'
-import { confirm, showError, showMessage } from '../components/dialogs.tsx'
+import { rebootAutopilot } from '../shell/commands.ts'
 import { useShortcut } from '../shell/shortcuts.ts'
-import { link } from '../stores/clients.ts'
 import { connectLast, leave, useConnects } from '../stores/connect.ts'
 import { useLinks, useSelectedVehicle } from '../stores/vehicles.ts'
 
@@ -16,14 +14,5 @@ export function useConnectKeys(): void {
   useShortcut('Ctrl+T', 'Open the connection without downloading the parameters', () => {
     if (!vehicle && !useConnects.getState().list.length) void connectLast({ getParams: false })
   })
-  useShortcut('Ctrl+R', 'Reboot the autopilot', () => void reboot(vehicle))
-}
-async function reboot(vehicle: VehicleInfo | undefined): Promise<void> {
-  if (!vehicle || !(await confirm({ title: 'Reboot', text: 'Reboot the autopilot?', action: 'Reboot', danger: true }))) return
-  try {
-    const r = await link.call('vehicle.reboot', { vehicle: vehicle.key, bootloader: false })
-    if (r.outcome === 'rejected' || r.outcome === 'timeout') await showMessage('Reboot', `The vehicle did not reboot: ${r.text}`)
-  } catch (e) {
-    await showError('Reboot', e)
-  }
+  useShortcut('Ctrl+R', 'Reboot the autopilot', () => { if (vehicle) void rebootAutopilot(vehicle.key) })
 }

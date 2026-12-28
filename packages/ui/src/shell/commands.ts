@@ -1,5 +1,6 @@
 import type { CommandResult, VehicleKey } from '@tgcs/core/api/link.ts'
 import { confirm, isAsked, showMessage, showError } from '../components/dialogs.tsx'
+import { toast } from '../components/toasts.ts'
 import { link } from '../stores/clients.ts'
 import { readSetting } from '../stores/settings.ts'
 import { readField, readMessages } from '../stores/vehicles.ts'
@@ -39,6 +40,34 @@ export async function armOrDisarm(vehicle: VehicleKey, asked = false): Promise<v
     if (failed(forced)) await showMessage('Error', `Error: command rejected by MAV\n${forced.text}`)
   } catch (e) {
     await showError('Failed to arm/disarm', e)
+  }
+}
+
+/** For what restarts the autopilot or its link: false, with a message, while the vehicle is armed. */
+export async function disarmed(vehicle: VehicleKey, title: string): Promise<boolean> {
+  if (!readField<boolean>('armed', vehicle)) return true
+  await showMessage(title, 'Disarm the vehicle first.')
+  return false
+}
+/**
+ * Every button that reboots an autopilot: not while it is armed, and after a question that Enter does not answer. `asked`: it was asked in
+ * other words already. `quiet`: what called it says that it went. True when it reboots; one that gives no answer has gone down before it could.
+ */
+export async function rebootAutopilot(vehicle: VehicleKey, o: { text?: string; cancel?: string; asked?: boolean; quiet?: boolean } = {}): Promise<boolean> {
+  const title = 'Reboot'
+  try {
+    if (!(await disarmed(vehicle, title))) return false
+    if (!o.asked && (!(await confirm({ title, text: o.text ?? 'Reboot the autopilot?', action: 'Reboot', danger: true, ...(o.cancel !== undefined && { cancel: o.cancel }) })) || !(await disarmed(vehicle, title)))) return false
+    const r = await link.call('vehicle.reboot', { vehicle, bootloader: false })
+    if (failed(r)) {
+      await showMessage(title, `The autopilot did not reboot: ${r.text}`)
+      return false
+    }
+    if (!o.quiet) toast({ title: 'The autopilot is rebooting' })
+    return true
+  } catch (e) {
+    await showError('The autopilot did not reboot', e)
+    return false
   }
 }
 

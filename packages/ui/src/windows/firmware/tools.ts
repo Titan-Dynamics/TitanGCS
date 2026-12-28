@@ -3,6 +3,7 @@ import { MAV_CMD } from '@tgcs/core/mavlink/index.ts'
 import { confirm, showError, showMessage, working } from '../../components/index.ts'
 import { updateBootloader } from '../../setup/pages/firmware/bootloader.ts'
 import { useJob } from '../../setup/pages/firmware/job.ts'
+import { disarmed } from '../../shell/commands.ts'
 import { desktop, link, services, useVehicles } from '../../stores/index.ts'
 
 const selectedVehicle = () => {
@@ -24,7 +25,7 @@ export async function bootloaderUpgrade(): Promise<void> {
 export async function dfuMode(): Promise<void> {
   const v = selectedVehicle()
   if (!v) return showError('DFU Mode', 'Connect to the vehicle first.')
-  if (!(await confirm({ title: 'DFU Mode', text: 'Restart the board in DFU mode?', action: 'Restart in DFU mode', danger: true }))) return
+  if (!(await disarmed(v.key, 'DFU Mode')) || !(await confirm({ title: 'DFU Mode', text: 'Restart the board in DFU mode?', action: 'Restart in DFU mode', danger: true }))) return
   const r = await link.call('vehicle.command', { vehicle: v.key, command: MAV_CMD.PREFLIGHT_REBOOT_SHUTDOWN, params: [42, 24, 71, 99], requireAck: true })
   if (r.outcome === 'rejected') await showError('DFU Mode', `The vehicle refused: ${r.text}`)
   else await showMessage('DFU Mode', r.outcome === 'accepted' ? 'The board restarts in DFU mode. Write a .hex, .bin or .dfu to it on the Install Firmware page.' : 'The command was sent, and the board went without an answer. If it is in DFU mode, the Install Firmware page finds it.')

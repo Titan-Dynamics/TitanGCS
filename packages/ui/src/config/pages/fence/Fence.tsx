@@ -2,9 +2,10 @@ import './fence.css'
 import { useState } from 'react'
 import { isBitSet, toggleBit } from '@tgcs/core/params/choices.ts'
 import { MAV_CMD } from '@tgcs/core/mavlink/generated/enums.ts'
-import { Button, Card, Checkbox, confirm, KeyValue, showMessage } from '../../../components/index.ts'
+import { Button, Card, Checkbox, KeyValue } from '../../../components/index.ts'
 import { ParamBits, ParamCheck, ParamNumber, ParamSelect, useMeta, useParamValue } from '../../../params/index.ts'
-import { link, useField, useItems, useParams, useSelectedKey, useUnits, type KnownItem } from '../../../stores/index.ts'
+import { rebootAutopilot } from '../../../shell/commands.ts'
+import { link, useItems, useParams, useSelectedKey, useUnits, type KnownItem } from '../../../stores/index.ts'
 
 /** Where an altitude is counted from. @Values of FENCE_ALT_MAX_TP, AC_Fence.cpp */
 const FRAMES = ['Above sea level', 'Above home', 'Above origin', 'Above terrain'].map((label, value) => ({ value, label }))
@@ -31,7 +32,6 @@ export default function Fence() {
   const type = useParamValue('FENCE_TYPE', 400)
   const options = useParamValue('FENCE_OPTIONS', 400)
   const items = useItems(1)
-  const armed = useField<boolean>('armed', false)
   const [reboot, setReboot] = useState(false)
   if (!params.has('FENCE_ENABLE')) return <><h1 className="h1">GeoFence</h1><p className="t2">This vehicle's firmware has no geofence.</p></>
 
@@ -62,13 +62,7 @@ export default function Fence() {
       {reboot && (
         <Card row title={undefined} style={{ maxWidth: 1000 }}>
           <span className="grow">Reboot to use the changes. The flight controller only takes them as it starts.</span>
-          <Button onClick={() => void (async () => {
-            if (armed) return showMessage('Reboot', 'Disarm the vehicle to reboot it.')
-            if (!(await confirm({ title: 'Reboot', text: 'Reboot the flight controller?', action: 'Reboot', danger: true }))) return
-            const r = await link.call('vehicle.reboot', { vehicle: vehicle!, bootloader: false }).catch((e: unknown) => ({ outcome: 'error', text: String(e) }))
-            if (r.outcome === 'accepted') setReboot(false)
-            else void showMessage('Error', `The Command failed to execute (${r.text || r.outcome})`)
-          })()}>Reboot</Button>
+          <Button onClick={() => void rebootAutopilot(vehicle!).then((ok) => { if (ok) setReboot(false) })}>Reboot</Button>
         </Card>
       )}
       <div className="fn">

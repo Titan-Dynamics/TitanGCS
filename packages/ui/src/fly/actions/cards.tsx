@@ -4,7 +4,7 @@ import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import { MAV_CMD } from '@tgcs/core/mavlink/generated/enums.ts'
 import { Button, Card, confirm, NumberField, prompt, Select, showMessage, toastError, type ButtonProps } from '../../components/index.ts'
 import { clearTrack } from '../../map/index.ts'
-import { armOrDisarm, setMode } from '../../shell/commands.ts'
+import { armOrDisarm, rebootAutopilot, setMode } from '../../shell/commands.ts'
 import { useModes } from '../../shell/modes.ts'
 import { link, readField, useField, useItems, useParams, useSetting, useUnits } from '../../stores/index.ts'
 import { pressAction } from '../../plugins/parts.tsx'
@@ -188,10 +188,7 @@ export function More({ v, mount }: For & { mount: boolean }) {
     const text = await prompt({ title: 'Enter Message', label: 'Enter Message to be logged', action: 'Send' })
     if (text !== null) await report('Message', () => sendText(v.key, 5, text))
   }
-  const reboot = async () => {
-    if (v && (await confirm({ title: 'Reboot', text: 'Reboot the autopilot?', action: 'Reboot', danger: true })))
-      await report('Reboot', () => link.call('vehicle.reboot', { vehicle: v.key, bootloader: false }))
-  }
+  const reboot = async () => { if (v) await rebootAutopilot(v.key) }
   return (
     <Card title="More">
       <Line>

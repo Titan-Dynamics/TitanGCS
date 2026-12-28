@@ -8,7 +8,8 @@ import { Button, Card, confirm, IconButton, KeyValue, NumberField, ProgressBar, 
 import { ParamCheck, ParamSelect, useMeta, writeParam } from '../../../params/index.ts'
 import { link, readParam, useParams, useSelectedKey, useSelectedVehicle } from '../../../stores/index.ts'
 import { useHostState } from '../../../stores/follow.ts'
-import { About, isPlaneFirmware, LinkTo, openUrl, ParamRow, reboot, refusal, Said, useArmed, useFirmware, useNow, writeAll } from './parts.tsx'
+import { rebootAutopilot } from '../../../shell/commands.ts'
+import { About, isPlaneFirmware, LinkTo, openUrl, ParamRow, refusal, Said, useArmed, useFirmware, useNow, writeAll } from './parts.tsx'
 
 const useCalibration = (key: string): CompassCalState | undefined =>
   useHostState<CompassCalState | undefined>(() => link.call('compass.state', { vehicle: key }), (take) => link.on('compassCal', (e) => { if (e.key === key) take(e.state) }), undefined, [key])
@@ -30,7 +31,7 @@ export function CompassCalibration() {
   useEffect(() => { leave.current = { waits, key } })
   useEffect(() => () => {
     const { waits: need, key: k } = leave.current
-    if (need) void confirm({ title: 'Reboot', text: 'Reboot required, reboot now?', action: 'Reboot', cancel: 'Later' }).then((yes) => yes && reboot(k))
+    if (need && k) void rebootAutopilot(k, { text: 'Reboot required, reboot now?', cancel: 'Later' })
   }, [])
   return (
     <>
@@ -86,7 +87,7 @@ function Newer({ changed, list }: { changed: boolean; list: ReturnType<typeof co
     )}
     {list.some((c) => c.missing) && <Card title="A compass is missing"><About>Check its wiring and reboot, or remove it.</About>
       <div><Button disabled={busy} onClick={() => void write(list.filter((c) => !c.missing).map((c) => c.id))}>Remove Missing</Button></div></Card>}
-    {changed && <Card title="Reboot to use the new order" active><About>Applies on reboot.</About><div><Button variant="primary" onClick={() => void reboot(key)}>Reboot</Button></div></Card>}
+    {changed && <Card title="Reboot to use the new order" active><About>Applies on reboot.</About><div><Button variant="primary" onClick={() => void rebootAutopilot(key)}>Reboot</Button></div></Card>}
   </>
 }
 const OrientSelect = ({ name, label, options, disabled, onPick }: { name: string; label: string; options: { value: number; label: string }[]; disabled: boolean; onPick(to: number): void }) => {
@@ -129,8 +130,7 @@ function Onboard({ vehicle, cal, now, changed, nameOf }: { vehicle: string; cal:
   const armed = useArmed(), [said, setSaid] = useState<string>(), [busy, setBusy] = useState(false)
   const act = async (action: 'start' | 'accept' | 'cancel') => {
     if (action === 'start' && changed) {
-      if (await confirm({ title: 'Reboot', text: 'Reboot required, reboot now?', action: 'Reboot' })) await reboot(vehicle)
-      return
+      return void (await rebootAutopilot(vehicle, { text: 'Reboot required, reboot now?' }))
     }
     setBusy(true)
     setSaid(undefined)
@@ -152,7 +152,7 @@ function Onboard({ vehicle, cal, now, changed, nameOf }: { vehicle: string; cal:
         <Button disabled={busy || !open} onClick={() => void act('cancel')}>Cancel</Button>
         {/* ends it with those that have finished, where one has not */}
         <Button disabled={busy || !open || !cal.compasses.some(isDone)} tip="Keep the compasses that finished" onClick={() => void act('accept')}>Accept</Button>
-        <Button variant={wait ? 'primary' : 'default'} disabled={!wait || armed} onClick={() => void reboot(vehicle)}>Reboot</Button>
+        <Button variant={wait ? 'primary' : 'default'} disabled={!wait || armed} onClick={() => void rebootAutopilot(vehicle)}>Reboot</Button>
       </div>
       <Said tone="caution">{said ?? (cal && noteOf(cal, now)) ?? (wait ? rebootText(cal) : undefined)}</Said>
       <ParamRow title="Fitness" of="COMPASS_CAL_FIT" />

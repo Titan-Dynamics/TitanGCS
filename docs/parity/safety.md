@@ -24,7 +24,7 @@ Tests: `link-safety` is `packages/core/test/link/safety.test.ts`, `host-safety` 
 | Storing parameters | 10 s after a write (`MI`) | No | Once, to each vehicle written to | Nothing, as in TP | host-safety |
 | Sent with no press, as TP does (docs/parity/link-automatic.md) | The link itself: heartbeat, stream rates, version, banner, missing parameters, TIMESYNC answers, `TERRAIN_DATA` the vehicle asked for, `ADSB_VEHICLE` of nearby traffic when ADSB is on, the transponder's status rate, camera and gimbal requests, item 0 read as it arms | No | As TP: heartbeat each second; streams every 38 s when off; nothing that arms, moves, changes a mode or writes a parameter or mission | Nothing, as in TP; a home that could not be read is the HUD's warning | link-automatic.test, terrain.sitl.test, link-automatic.sitl.test |
 | Mission, fence, rally | Write | By its checks | By the protocol: what the vehicle asks for | A window with how far it is, then the failure | plan.test; plan.sitl.test (simulator) |
-| Reboot, bootloader | Its buttons | Yes | Twice at once, as in TP | Sent, or the refusal | link.test |
+| Reboot, bootloader | Its buttons, all through `rebootAutopilot` | Yes, and Enter is No; refused while armed | Twice at once | That it reboots, or the refusal | link.test, reboot.test |
 | Calibration, flashing the bootloader | Its buttons | By page | Never | The answer, after up to 25 s | link-safety |
 | Firmware | Upload | Yes | By the bootloader's protocol | Each step, and the failure | flashing.test (asks, and goes on only when told to); firmware.md |
 | RC override, manual control | A joystick that was enabled | No | 25 to 100 times a second, as it is read | The chip in the top bar | joystick.test |
@@ -95,5 +95,5 @@ Read, with one conversion each: the polygon's offset, Tracker Home, the height o
 
 - None of the stops was tried on a real flight controller with motors. In the simulator the motors stop within about 0.2 s of closing the window, quitting, reloading the page and killing the window's process. That was seen with the built app and with a packaged one for macOS (`TGCS_APP`); those for Windows and Linux were not tried. A package made before 07:22 on 18 December 2026 doesn't have this stop: there the motors go on.
 - Where the whole app is killed at once, or the computer loses power, nobody is left to stop a motor test: in the simulator the motors went on turning. It ends after the time it was given, so keep that short. The same goes for a vehicle that is out of reach, and an output of a plane's motor has no end of its own.
-- Saving to a SiK radio or a Wi-Fi module restarts it, and with it the connection. Neither page looks whether the vehicle is armed, as in TP.
+- Saving to a SiK radio restarts it, and with it the connection, also while the vehicle is armed.
 - SiK and Wi-Fi modules were tried against made-up ones, CAN against the simulator, none on real hardware.

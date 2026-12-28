@@ -57,7 +57,11 @@ test('those that work everywhere', async ({ started: { page } }) => {
   await page.keyboard.press('Escape')
   await expect(page.getByRole('combobox', { name: 'Search everything' })).toHaveCount(0)
 
-  // it asks before it reboots, and No sends nothing
+  // not in the air; it asks before it reboots, and No sends nothing
+  await all('Ctrl+R')
+  await page.getByRole('alertdialog', { name: 'Reboot' }).filter({ hasText: 'Disarm the vehicle first.' }).getByRole('button', { name: 'OK' }).click()
+  await page.getByRole('button', { name: 'Armed', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Disarmed', exact: true })).toBeVisible()
   await all('Ctrl+R')
   const ask = page.getByRole('alertdialog', { name: 'Reboot' })
   await ask.getByRole('button', { name: 'Cancel' }).click()
@@ -65,7 +69,10 @@ test('those that work everywhere', async ({ started: { page } }) => {
   await all('Ctrl+R')
   await ask.getByRole('button', { name: 'Reboot' }).click()
   await expect.poll(() => calls(page, 'vehicle.reboot')).toBe(1)
-  // armed, as it is here, this asks too
+  // armed, this asks too
+  await page.getByRole('button', { name: 'Disarmed', exact: true }).click()
+  await page.getByRole('alertdialog', { name: 'Arm Vehicle' }).getByRole('button', { name: 'Arm' }).click()
+  await expect(page.getByRole('button', { name: 'Armed', exact: true })).toBeVisible()
   await all('F5')
   await page.getByRole('alertdialog', { name: 'Refresh Params' }).getByRole('button', { name: 'OK' }).click()
   await expect.poll(() => calls(page, 'params.refresh')).toBe(1)

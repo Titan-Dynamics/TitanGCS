@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { espError, MOST_LETTERS, type EspSettings, type EspState } from '@tgcs/core/modules/esp8266.ts'
 import { Button, Card, Checkbox, confirm, Field, KeyValue, NumberField, Select, showError, showMessage, working } from '../../../components/index.ts'
 import { link, useSelectedKey } from '../../../stores/index.ts'
+import { disarmed } from '../../../shell/commands.ts'
 import { SetupPage } from '../mandatory/parts.tsx'
 
 const BAUDS = [57600, 115200, 230400, 460800, 921600]
@@ -34,7 +35,8 @@ function Module({ vehicle }: { vehicle: VehicleKey | undefined }) {
   const set = (c: Partial<EspSettings>) => setS({ ...s, ...c })
   const wrong = espError(s)
   const save = async () => {
-    if (!(await confirm({ title: 'ESP8266 Setup', text: 'Save and restart the module?', action: 'Save' }))) return
+    // the link may be over it
+    if (!(await disarmed(vehicle!, 'ESP8266 Setup')) || !(await confirm({ title: 'ESP8266 Setup', text: 'Save and restart the module?', action: 'Save', danger: true }))) return
     if (await working('ESP8266 Setup', (o) => link.call('esp8266.write', { vehicle: vehicle!, settings: s }, o).then(() => true))) await showMessage('ESP8266 Setup', 'The module has its settings, and restarts.')
   }
   const reset = async () => {

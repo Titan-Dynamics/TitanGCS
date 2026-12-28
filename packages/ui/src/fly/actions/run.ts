@@ -2,6 +2,7 @@ import type { CommandResult, VehicleInfo } from '@tgcs/core/api/link.ts'
 import { MAV_FRAME } from '@tgcs/core/mavlink/generated/enums.ts'
 import { confirm, showError, showMessage, toast } from '../../components/index.ts'
 import { fastRef, link, readField, useVehicles } from '../../stores/index.ts'
+import { disarmed, rebootAutopilot } from '../../shell/commands.ts'
 import { actionLabel, altitudeChange, answerText, isGrave, type Action, type Sends } from './actions.ts'
 import { sendSystemTime } from './host.ts'
 
@@ -20,22 +21,23 @@ export async function report(title: string, command: () => Promise<CommandResult
 }
 export const commandLong = (vehicle: string, command: number, params: number[]) => link.call('vehicle.command', { vehicle, command, params, requireAck: true })
 
-function send(vehicle: string, s: Sends): Promise<CommandResult | void> {
+function send(vehicle: string, s: Exclude<Sends, { by: 'reboot' }>): Promise<CommandResult | void> {
   if (s.by === 'long') return commandLong(vehicle, s.command, s.params)
   if (s.by === 'int') return link.call('vehicle.commandInt', { vehicle, command: s.command, frame: MAV_FRAME.GLOBAL, params: [0, 1, 2, 3].map((i) => s.params[i] ?? 0), x: 0, y: 0, z: 0 })
   if (s.by === 'camera') return link.call('vehicle.triggerCamera', { vehicle })
-  if (s.by === 'reboot') return link.call('vehicle.reboot', { vehicle, bootloader: false })
   return sendSystemTime(vehicle)
 }
 /** TP FlightData.BUTactiondo_Click */
 export async function doAction(v: VehicleInfo, a: Action): Promise<void> {
   const name = actionLabel(a.id)
+  if (a.id === 'Preflight_Reboot_Shutdown') return void (await rebootAutopilot(v.key))
+  if (a.id === 'Reboot_Mass_Storage' && !(await disarmed(v.key, name))) return
   if (a.asks && !(await confirm({ title: 'Action', text: `Are you sure you want to do ${name}?`, action: name, danger: isGrave(a.id) }))) return
   // as it is now, not as it was when the question was asked
   const enabled = readField<{ motor_control?: boolean; seen?: boolean }>('sensors_enabled', v.key)
   const sends = a.sends({ firmware: useVehicles.getState().vehicles[v.key]?.firmware ?? v.firmware, outputsLive: enabled?.seen ? enabled.motor_control === true : undefined })
   if ('refuse' in sends) await showMessage(name, sends.refuse)
-  else await report(name, () => send(v.key, sends))
+  else if (sends.by !== 'reboot') await report(name, () => send(v.key, sends))
 }
 /** TP FlightData.modifyandSetAlt_Click. `alt` is in meters above home. */
 export async function changeAltitude(v: VehicleInfo, alt: number): Promise<void> {

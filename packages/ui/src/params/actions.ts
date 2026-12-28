@@ -8,6 +8,7 @@ import { compareParams, hasIssues, readParamFile, sameParamValue } from '@tgcs/c
 import { roundFloat, type Param } from '@tgcs/core/params/param.ts'
 import { sleep } from '@tgcs/core/util/time.ts'
 import { confirm, isCancel, showError, showMessage, toast, withProgress } from '../components/index.ts'
+import { rebootAutopilot } from '../shell/commands.ts'
 import { desktop, link, readField, useVehicles, vehicleName } from '../stores/index.ts'
 import { pickDifferences } from './CompareDialog.tsx'
 import { metadataFor } from './meta.ts'
@@ -156,7 +157,7 @@ async function sendAll(vehicle: VehicleInfo, values: Values): Promise<Written> {
 async function say(vehicle: VehicleInfo, w: Written): Promise<void> {
   const report = writeReport(w)
   const answer = report && (await showReport('Write Params', report.message, report.sections, report.offerReboot ? 'Reboot' : undefined))
-  if (answer?.second) await reboot(vehicle)
+  if (answer?.second) await rebootAutopilot(vehicle.key, { asked: true })
   else if (w.countChanged && !w.armed && isOnline(vehicle)) await download(vehicle)
 }
 
@@ -236,22 +237,8 @@ export async function commitParams(vehicle: VehicleInfo | undefined): Promise<vo
     await showError('Commit Params', e)
   }
 }
-async function reboot(vehicle: VehicleInfo): Promise<boolean> {
-  try {
-    const r = await link.call('vehicle.reboot', { vehicle: vehicle.key, bootloader: false })
-    if (took(r)) return true
-    await showMessage('Error', `The autopilot did not reboot: ${r.text}`)
-  } catch (e) {
-    await showError('The autopilot did not reboot', e)
-  }
-  return false
-}
 export async function askReboot(vehicle: VehicleInfo | undefined): Promise<void> {
-  if (!online(vehicle)) return
-  const text = `Reboot the autopilot?${isArmed(vehicle) ? '\nThe vehicle is armed.' : ''}`
-  if (await confirm({ title: 'Reboot', text, action: 'Reboot', danger: isArmed(vehicle) })) {
-    if (await reboot(vehicle)) toast({ title: 'The autopilot is rebooting' })
-  }
+  if (online(vehicle)) await rebootAutopilot(vehicle.key)
 }
 
 /** Every parameter back to its default: the version of their storage set to 0, which has the autopilot wipe it as it starts. */
@@ -266,7 +253,7 @@ export async function resetToDefault(vehicle: VehicleInfo | undefined, params: R
   await send(vehicle.key, [[name, 0]], w, new AbortController().signal, () => undefined)
   if (w.failed[0]) return showMessage('Reset params', `Nothing was reset: ${name} was not written.\n${w.failed[0].error}`)
   await sleep(1000)
-  if (!(await reboot(vehicle))) return showMessage('Reset params', 'The parameters are reset the next time the autopilot starts. Reboot it, then connect again.')
+  if (!(await rebootAutopilot(vehicle.key, { asked: true, quiet: true }))) return showMessage('Reset params', 'The parameters are reset the next time the autopilot starts. Reboot it, then connect again.')
   await link.call('link.disconnect', { linkId: vehicle.linkId }).catch(console.error)
   await showMessage('Reset params', 'Your board is now rebooting, You will be required to reconnect to the autopilot.')
 }

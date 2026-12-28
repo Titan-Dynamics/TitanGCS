@@ -7,6 +7,7 @@ import { readParamFile } from '@tgcs/core/params/files.ts'
 import type { SensorValues } from '@tgcs/core/state/sensors.ts'
 import { sleep } from '@tgcs/core/util/time.ts'
 import { confirm, isCancel, prompt, showMessage, withProgress } from '../../components/index.ts'
+import { disarmed, rebootAutopilot } from '../../shell/commands.ts'
 import { desktop, link, readField, readSetting, services, useVehicles } from '../../stores/index.ts'
 import { asJson, bytesFromHex, bytesFromList, decodePacket } from './decode.ts'
 import { gimbalTarget } from './gimbal.ts'
@@ -32,10 +33,7 @@ export const groundPressure = (has: (name: string) => boolean): string => (has('
 // ---- Vehicle
 
 export async function rebootVehicle(): Promise<void> {
-  const v = selected()
-  if (!(await confirm({ title: 'Reboot Vehicle', text: 'Reboot the autopilot?', action: 'Reboot', danger: true }))) return
-  const r = await link.call('vehicle.reboot', { vehicle: v.key, bootloader: false })
-  await showMessage('Reboot Vehicle', r.outcome === 'accepted' || r.outcome === 'sent' ? 'The autopilot restarts.' : answerText(r, ''))
+  await rebootAutopilot(selected().key)
 }
 export async function toggleSafetySwitch(): Promise<void> {
   const v = selected()
@@ -196,7 +194,7 @@ export async function armAndTakeoff(): Promise<void> {
 export async function lockUpAutopilot(): Promise<void> {
   const v = selected()
   const ask = () => confirm({ title: 'Lock Up Autopilot', text: 'Hang the autopilot?', action: 'Hang', danger: true })
-  if (!(await ask()) || !(await ask())) return
+  if (!(await disarmed(v.key, 'Lock Up Autopilot')) || !(await ask()) || !(await ask())) return
   await command(v, MAV_CMD.PREFLIGHT_REBOOT_SHUTDOWN, [42, 24, 71, 93, 0, 0, 0], false)
   await showMessage('Lock Up Autopilot', 'Sent. A vehicle that took it stops answering.')
 }

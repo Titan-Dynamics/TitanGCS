@@ -27,20 +27,30 @@ const told = async (page: Page, text: string | RegExp) => {
   await expect(page.getByRole('alertdialog')).toContainText(text)
   await page.getByRole('alertdialog').getByRole('button', { name: 'OK' }).click()
 }
+const disarm = async (page: Page) => {
+  await page.getByRole('button', { name: 'Armed', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Disarmed', exact: true })).toBeVisible()
+}
 
 test.describe('one quad', () => {
   test.use({ query: 'fake=1' })
   test('those of the vehicle ask first, then send what they say', async ({ started: { app, page, userData } }) => {
     const run = await openTools(page)
+    // it is in the air
+    await run('Reboot Vehicle')
+    await told(page, 'Disarm the vehicle first.')
+    await disarm(page)
     // each is told no first: nothing is sent
-    for (const [name, no] of [['Reboot Vehicle', 'Cancel'], ['Toggle Safety Switch', 'Cancel'], ['Force Accel Calibration', 'Cancel'], ['Force Compass Calibration', 'Cancel']] as const) {
+    await run('Reboot Vehicle')
+    await answer(page, 'Reboot', 'Cancel')
+    for (const [name, no] of [['Toggle Safety Switch', 'Cancel'], ['Force Accel Calibration', 'Cancel'], ['Force Compass Calibration', 'Cancel']] as const) {
       await run(name)
       await answer(page, name, no)
     }
     expect([await sent(page, 'vehicle.reboot'), await sent(page, 'vehicle.command')]).toEqual([[], []])
     await run('Reboot Vehicle')
-    await answer(page, 'Reboot Vehicle', 'Reboot')
-    await told(page, 'The autopilot restarts.')
+    await answer(page, 'Reboot', 'Reboot')
+    await expect(page.getByText('The autopilot is rebooting')).toBeVisible()
     expect(await sent(page, 'vehicle.reboot')).toMatchObject([{ bootloader: false }])
     for (const [name, yes, params] of [
       ['Force Accel Calibration', 'Mark', [241, 0, 0, 0, 0, 76, 0, 0]], ['Force Compass Calibration', 'Mark', [241, 0, 76, 0, 0, 0, 0, 0]],
@@ -100,6 +110,7 @@ test.describe('one quad', () => {
     await run('Bootloader Upgrade')
     await answer(page, 'Bootloader Upgrade', 'Upgrade')
     await answer(page, 'Bootloader Upgrade', 'Cancel')
+    await disarm(page)
     await run('DFU Mode')
     await answer(page, 'DFU Mode', 'Cancel')
     expect(await sent(page, 'vehicle.command')).toEqual([])

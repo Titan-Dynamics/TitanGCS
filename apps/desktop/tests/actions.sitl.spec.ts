@@ -47,8 +47,7 @@ test('a copter is flown from the Actions tab, and its log is played afterwards',
 
   // refused in the air, and said so
   await set('Reboot').click()
-  await page.getByRole('alertdialog', { name: 'Reboot' }).getByRole('button', { name: 'Reboot' }).click()
-  await expect(page.getByText(/^The vehicle refused it/)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('alertdialog', { name: 'Reboot' })).toContainText('Disarm the vehicle first.')
   await page.keyboard.press('Escape')
 
   await set('Loiter').click()

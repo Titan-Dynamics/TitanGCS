@@ -5,10 +5,11 @@ import {
   sendsItself, setMonitor, startNames,
 } from '@tgcs/core/setup/battery.ts'
 import { sleep } from '@tgcs/core/util/time.ts'
-import { Button, Card, Checkbox, confirm, KeyValue, NumberField, Select, showError, type Option } from '../../../components/index.ts'
+import { Button, Card, Checkbox, KeyValue, NumberField, Select, showError, type Option } from '../../../components/index.ts'
 import { ParamNumber, useMeta, writeParam } from '../../../params/index.ts'
 import { link, readField, useField, useParams, useSelectedKey, useSetting, writeSetting, readSetting } from '../../../stores/index.ts'
-import { About, ParamRow, reboot, SetupPage, useArmed, writeAll } from './parts.tsx'
+import { rebootAutopilot } from '../../../shell/commands.ts'
+import { About, ParamRow, SetupPage, useArmed, writeAll } from './parts.tsx'
 
 /** By vehicle: what it started with, as first seen here. What differs now waits for a reboot. */
 const started = new Map<string, Map<string, number>>()
@@ -21,7 +22,7 @@ export default function Battery() {
   if (!was && params.size > 0) started.set(key, (was = new Map()))
   for (const n of startNames(params)) if (was && !was.has(n)) was.set(n, params.get(n)!.value)
   const restart = async () => {
-    if (!(await confirm({ title: 'Reboot', text: 'Are you sure you want to reboot the autopilot?', action: 'Reboot' })) || !(await reboot(key))) return
+    if (!(await rebootAutopilot(key))) return
     started.delete(key)
     setRebooting(true)
     // an autopilot has gone down by then, so one that is heard is back; its parameters are those of the monitor it started with

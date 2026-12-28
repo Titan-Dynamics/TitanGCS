@@ -3,9 +3,10 @@ import './mandatory.css'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { CommandResult } from '@tgcs/core/api/link.ts'
 import type { Write } from '@tgcs/core/setup/types.ts'
-import { Button, Card, cx, Icon, KeyValue, showError, showMessage } from '../../../components/index.ts'
+import { Button, Card, cx, Icon, KeyValue, showError } from '../../../components/index.ts'
 import { ParamBits, ParamCheck, ParamControl, ParamNumber, ParamSelect, useMeta, writeParam, type ParamNumberProps } from '../../../params/index.ts'
-import { desktop, link, useField, useParams, useSelectedKey, useSelectedVehicle, useVehicles } from '../../../stores/index.ts'
+import { rebootAutopilot } from '../../../shell/commands.ts'
+import { desktop, useField, useParams, useSelectedKey, useSelectedVehicle, useVehicles } from '../../../stores/index.ts'
 
 /** `about`: a line under the title, as TP's CardPage has one. `width`: the most the page takes of a wide window, in px. */
 export function SetupPage({ title, about, width, warning, actions, children }: { title: string; about?: string; width?: number; warning?: string | undefined; actions?: ReactNode; children: ReactNode }) {
@@ -68,27 +69,15 @@ export async function writeAll(writes: readonly Write[], vehicle = useVehicles.g
 }
 /** Why a command wasn't done, in words. */
 export const refusal = (r: CommandResult): string | undefined => r.outcome === 'accepted' ? undefined : r.outcome === 'timeout' || r.outcome === 'sent' ? "The vehicle didn't answer. Check the connection, then try again." : `The autopilot refused: ${r.text}`
-export async function reboot(vehicle: string): Promise<boolean> {
-  try {
-    const r = await link.call('vehicle.reboot', { vehicle, bootloader: false })
-    if (r.outcome === 'accepted') return true
-    await showMessage('Reboot', refusal(r) ?? '')
-  } catch (e) { await showError('Reboot', e) }
-  return false
-}
-/** For what is only taken as the autopilot starts. */
-/** Reboots the vehicle, which is asked first; `before` is told once it does. `danger`: red, as Write is. */
+/** For what is only taken as the autopilot starts; `before` is told once it does. `danger`: red, as Write is. */
 export function RebootButton({ before, small, danger }: { before?: () => void; small?: boolean; danger?: boolean }) {
   const key = useSelectedKey(), armed = useArmed()
-  const [state, setState] = useState<'' | 'busy' | 'done'>('')
+  const [busy, setBusy] = useState(false)
   return (
-    <>
-      <Button {...(small && { size: 'small' as const })} {...(danger && { variant: 'danger' as const })} disabled={armed || !key} busy={state === 'busy'} tip={armed ? 'Disarm the vehicle first' : undefined} onClick={() => {
-        setState('busy')
-        void reboot(key!).then((ok) => { setState(ok ? 'done' : ''); if (ok) before?.() })
-      }}>Reboot</Button>
-      {state === 'done' && <Said>The vehicle is rebooting.</Said>}
-    </>
+    <Button {...(small && { size: 'small' as const })} {...(danger && { variant: 'danger' as const })} disabled={armed || !key} busy={busy} tip={armed ? 'Disarm the vehicle first' : undefined} onClick={() => {
+      setBusy(true)
+      void rebootAutopilot(key!).then((ok) => { setBusy(false); if (ok) before?.() })
+    }}>Reboot</Button>
   )
 }
 export function RebootCard({ title = 'Reboot', children, before }: { title?: string; children: ReactNode; before?: () => void }) {

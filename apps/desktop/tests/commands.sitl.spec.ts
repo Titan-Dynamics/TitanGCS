@@ -93,8 +93,9 @@ test('each command of the list, and each of the map\'s menu', async ({ page, sit
     await page.getByRole('tab', { name: 'Actions', exact: true }).click()
     const panel = page.getByRole('tabpanel', { name: 'Actions' })
     const told: Record<string, string> = {}
-    // a restart ends the connection: last
-    for (const a of [...actions.filter((a) => a.id !== 'Preflight_Reboot_Shutdown'), ...actions.filter((a) => a.id === 'Preflight_Reboot_Shutdown')]) {
+    // a restart is in actions.sitl.spec.ts
+    const tried = actions.filter((a) => a.id !== 'Preflight_Reboot_Shutdown')
+    for (const a of tried) {
       const name = actionLabel(a.id)
       await panel.getByRole('combobox', { name: 'Action', exact: true }).click()
       await page.getByRole('option', { name, exact: true }).click()
@@ -108,7 +109,7 @@ test('each command of the list, and each of the map\'s menu', async ({ page, sit
     }
     // it has no transponder, no engine, no card and no bootloader with mass storage, and says so; each other one it took
     const refusals: Record<string, string> = { ADSB_Out_Ident: 'FAILED', Engine_Start: 'UNSUPPORTED', Engine_Stop: 'UNSUPPORTED', Format_SD_Card: 'FAILED', Reboot_Mass_Storage: 'UNSUPPORTED' }
-    for (const { id } of actions) expect(told[id], id).toContain(id in refusals ? `The vehicle refused it: ${refusals[id]}` : id === 'System_Time' ? 'Sent' : 'Command accepted')
+    for (const { id } of tried) expect(told[id], id).toContain(id in refusals ? `The vehicle refused it: ${refusals[id]}` : id === 'System_Time' ? 'Sent' : 'Command accepted')
     await said(/^High Latency disabled$/)
   } finally {
     await b.stop()
