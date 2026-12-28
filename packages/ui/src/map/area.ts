@@ -5,8 +5,11 @@ import type { MapArea } from '@tgcs/core/api/services.ts'
 import { navigate } from '../shell/navigation.ts'
 import { services } from '../stores/index.ts'
 
-/** `selected` is TP's GMapControl.SelectedArea. */
+/** `map` is the one on the screen that is open; `selected` is outlined on it. */
 export const useMapArea = create<{ map: GlMap | undefined; selected: MapArea | undefined; show: MapArea | undefined }>(() => ({ map: undefined, selected: undefined, show: undefined }))
+
+/** Every map an area can be picked on, also one whose screen is not the one open. */
+export const maps = new Set<GlMap>()
 
 export function viewArea(map: GlMap): MapArea {
   const b = map.getBounds()
@@ -23,13 +26,12 @@ export function showAreaOnMap(area: MapArea, outline = true): void {
     navigate('fly')
   }
 }
-export const fit = (map: GlMap, a: MapArea): void => void map.fitBounds([[a.west, Math.max(a.south, -85)], [a.east, Math.min(a.north, 85)]], { padding: 40, duration: 400, maxZoom: 20 })
+export const fit = (map: GlMap, a: MapArea, animate = true): void =>
+  void map.fitBounds([[a.west, Math.max(a.south, -85)], [a.east, Math.min(a.north, 85)]], { padding: 40, duration: 400, maxZoom: 20, animate })
 
-/** Asks for the base map's tiles again, after the cache or a server changed. */
+/** Asks for the base maps' tiles again, after the cache or a server changed. */
 export function reloadMap(): void {
-  const { map } = useMapArea.getState()
-  if (!map) return
-  for (const id of Object.keys(map.getStyle().sources)) if (id.startsWith('base:')) map.refreshTiles(id)
+  for (const map of maps) for (const id of Object.keys(map.getStyle().sources)) if (id.startsWith('base:')) map.refreshTiles(id)
 }
 
 /** The one-degree cells of an area that have no terrain on this computer, by name ("S36E149"). Asks for none of them. */

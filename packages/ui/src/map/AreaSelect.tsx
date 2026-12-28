@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { MapArea } from '@tgcs/core/api/services.ts'
 import { downloadArea, openOfflineMaps } from '../windows/maps/open.ts'
-import { fit, useMapArea } from './area.ts'
+import { useShown } from '../shell/shortcuts.ts'
+import { fit, maps, useMapArea } from './area.ts'
 import { collection, GeoLayer, polygonFeature } from './layers.tsx'
 import { useMap } from './MapView.tsx'
 import { slot } from '../theme/tokens.ts'
@@ -15,15 +16,26 @@ const boxOf = (a: MapArea) => polygonFeature([
   { lng: a.west, lat: a.north }, { lng: a.east, lat: a.north }, { lng: a.east, lat: a.south }, { lng: a.west, lat: a.south },
 ])
 
+/** An area outlined on the map around it. */
+export function AreaBox({ area }: { area: MapArea | undefined }) {
+  const data = useMemo(() => (area ? collection([boxOf(area)]) : undefined), [area])
+  return <GeoLayer id="area" data={data} layers={layers} />
+}
+
 /**
- * Alt and a drag pick an area of the map, as in TP, and open its download for offline use; Alt and a click drop it. It is also what
- * makes a map the one that Offline Maps and the terrain windows act on, so it goes inside every MapView.
+ * Alt and a drag pick an area of the map and open its download for offline use; Alt and a click drop it. It is also what makes a
+ * map the one that Offline Maps and the terrain windows act on, while its screen is the one open: FLY's and PLAN's both stay.
  */
 export function AreaSelect() {
-  const map = useMap()
+  const map = useMap(), shown = useShown()
   const selected = useMapArea((s) => s.selected)
   const [dragged, setDragged] = useState<MapArea>()
   useEffect(() => {
+    maps.add(map)
+    return () => void maps.delete(map)
+  }, [map])
+  useEffect(() => {
+    if (!shown) return
     useMapArea.setState({ map })
     const { show } = useMapArea.getState()
     if (show) {
@@ -31,7 +43,7 @@ export function AreaSelect() {
       useMapArea.setState({ show: undefined })
     }
     return () => { if (useMapArea.getState().map === map) useMapArea.setState({ map: undefined }) }
-  }, [map])
+  }, [map, shown])
   useEffect(() => {
     const box = map.getCanvasContainer()
     const down = (e: PointerEvent) => {
@@ -74,7 +86,5 @@ export function AreaSelect() {
       for (const k of kinds) box.removeEventListener(k, quiet, true)
     }
   }, [map])
-  const area = dragged ?? selected
-  const data = useMemo(() => (area ? collection([boxOf(area)]) : undefined), [area])
-  return <GeoLayer id="area" data={data} layers={layers} />
+  return <AreaBox area={dragged ?? selected} />
 }

@@ -8,6 +8,10 @@
 .offline-maps .preview i { position: relative; box-shadow: 0 0 0 .5px color-mix(in srgb,var(--tk-map-casing) 55%,transparent); aspect-ratio: 1; overflow: hidden; }
 .offline-maps .preview .gap { background: repeating-linear-gradient(45deg, var(--p3) 0 5px, var(--p1) 5px 10px); }
 .offline-maps .preview img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.zooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 12px; max-height: 120px; overflow: auto; }
+.offline-maps > .empty { padding: 12px 24px; }
+/* the map whose view is downloaded, and what is asked about it beside it, or under it in a narrow window */
+.download-area { display: flex; flex-wrap: wrap; gap: 18px; }
+.download-area > .of-area { flex: 999 1 360px; min-width: 0; align-self: flex-start; aspect-ratio: 4 / 3; border-radius: var(--r3); overflow: hidden; }
+.download-area > .col { flex: 1 1 280px; min-width: 0; }
 .dem-list { max-height: 360px; overflow: auto; }
 .sel-text { user-select: text; overflow-wrap: anywhere; }

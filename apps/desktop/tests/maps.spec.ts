@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import type { ElectronApplication, Page } from '@playwright/test'
-import { away, expect, look, resize, shot, test } from './app.ts'
+import { away, expect, go, look, resize, shot, test } from './app.ts'
 
 /** A 256 pixel tile of one color with a darker edge. */
 function tile(r: number, g: number, b: number): Buffer {
@@ -29,6 +29,9 @@ function tile(r: number, g: number, b: number): Buffer {
 }
 const capabilities = `<?xml version="1.0"?><WMT_MS_Capabilities version="1.1.1"><Capability><Request><GetMap><Format>image/png</Format></GetMap></Request>
   <Layer><Title>All</Title><SRS>EPSG:4326</SRS><Layer><Name>roads</Name><Title>Roads</Title></Layer><Layer><Name>relief</Name><Title>Relief</Title></Layer></Layer></Capability></WMT_MS_Capabilities>`
+
+/** where the made-up vehicle is (stores/fake.ts) */
+const FLIES = { lat: -27.7654, lng: 153.3301 }
 
 let server: Server
 let base = ''
@@ -97,7 +100,7 @@ test('an area is picked with Alt, downloaded, exported, deleted and imported aga
     await box.fill(zoom)
     await box.press('Tab')
   }
-  await expect(ask.getByText(/^Estimated: \d+ tiles, about/)).toBeVisible()
+  await expect(ask.getByText(/^\d+, about /)).toBeVisible()
   await shot(page, 'maps-download')
   await ask.getByRole('button', { name: 'Download' }).click()
 
@@ -105,22 +108,22 @@ test('an area is picked with Alt, downloaded, exported, deleted and imported aga
   const row = win.getByRole('row', { name: /Field/ })
   await expect(row).toContainText('100%')
   await expect(row).toContainText('12-16')
-  await expect(win.getByText(/^1 area {2}· {2}the whole tile cache holds/)).toBeVisible()
+  await expect(win.getByText(/^Cache: [\d,]+ tiles, /)).toBeVisible()
   await expect.poll(() => win.locator('.preview img').evaluateAll((all) => all.length > 0 && all.every((i) => (i as HTMLImageElement).naturalWidth === 256))).toBe(true)
   await shot(page, 'maps-offline')
 
   const pack = join(userData, 'field.mappack')
   await answerFiles(app, pack)
-  await win.getByRole('button', { name: 'Export…' }).click()
+  await win.getByRole('button', { name: 'Export' }).click()
   await page.getByText(/^Exported 1 area to/).waitFor()
   await page.keyboard.press('Escape')
   expect((await stat(pack)).size).toBeGreaterThan(1000)
 
   await win.getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('button', { name: 'Delete Tiles Too' }).click()
-  await expect(win.getByText('No offline map areas yet')).toBeVisible()
+  await expect(win.getByText('No offline maps')).toBeVisible()
 
-  await win.getByRole('button', { name: 'Import…' }).click()
+  await win.getByRole('button', { name: 'Import' }).click()
   const importing = page.getByRole('dialog', { name: 'Import offline maps' })
   await expect(importing).toContainText('Field  (Custom, zoom 12–16)')
   await importing.getByRole('button', { name: 'Import' }).click()
@@ -154,6 +157,54 @@ test('an area is picked with Alt, downloaded, exported, deleted and imported aga
   await openTool(page, 'Offline Maps')
   await expect(win.getByRole('row', { name: /Paddock/ })).toBeVisible()
   await shot(page, 'maps-offline-light-narrow')
+})
+
+test('Offline Maps downloads what its own map shows, which opens where FLY is, also after PLAN was elsewhere', async ({ started: { page } }) => {
+  await resize(page, 1440, 900)
+  await useCustom(page)
+  // PLAN's map stays as it is left, far from the vehicle that FLY's goes with
+  await go(page, 'PLAN')
+  const plan = page.getByRole('application', { name: 'Plan map' })
+  await plan.getByRole('button', { name: 'Zoom out' }).click()
+  await page.waitForTimeout(600)
+  const p = (await plan.boundingBox())!
+  await page.mouse.move(p.x + 700, p.y + 500)
+  await page.mouse.down()
+  await page.mouse.move(p.x + 200, p.y + 450, { steps: 6 })
+  await page.mouse.up()
+  await go(page, 'FLY')
+
+  // typed at once, as one does who knows its name
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.keyboard.type('offline maps')
+  await page.keyboard.press('Enter')
+  const win = page.getByRole('dialog', { name: 'Offline Maps', exact: true })
+  await expect(win.getByText('No offline maps')).toBeVisible()
+  await shot(page, 'maps-offline-empty')
+  await win.getByRole('button', { name: 'New' }).click()
+  const ask = page.getByRole('dialog', { name: 'Download map area' }), map = ask.getByRole('application'), name = ask.getByRole('textbox', { name: 'Name' })
+  await expect(name).toHaveValue(/^Area /)
+  await expect(ask.getByRole('slider', { name: 'Zoom', exact: true })).toHaveAttribute('aria-valuenow', '15')
+  const place = async () => (await name.inputValue()).match(/-?\d+\.\d+/g)!.map(Number)
+  const [lat, lng] = await place()
+  expect(Math.hypot(lat! - FLIES.lat, lng! - FLIES.lng)).toBeLessThan(0.02)
+  const box = (await map.boundingBox())!
+  expect(box.width / box.height).toBeCloseTo(4 / 3, 1)
+
+  await page.mouse.move(box.x + 300, box.y + 200)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 100, box.y + 200, { steps: 6 })
+  await page.mouse.up()
+  await expect.poll(async () => (await place())[1]).toBeGreaterThan(lng! + 0.001)
+  const highest = ask.getByRole('spinbutton', { name: 'Highest zoom' }).or(ask.getByRole('textbox', { name: 'Highest zoom' }))
+  await highest.fill('17')
+  await highest.press('Tab')
+  await shot(page, 'maps-download-own')
+  await ask.getByRole('button', { name: 'Download' }).click()
+  const row = win.getByRole('row', { name: /^Area / })
+  await expect(row).toContainText('1-17')
+  await expect(row).toContainText('100%')
+  await shot(page, 'maps-offline-one')
 })
 
 test('a WMS server is asked for its layers, and the chosen one is shown', async ({ started: { page } }) => {

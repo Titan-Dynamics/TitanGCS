@@ -1,7 +1,7 @@
 import './maps.css'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { OfflineArea, OfflineAreaStats, OfflinePreview } from '@tgcs/core/api/services.ts'
-import { Button, cx, Dialog, EmptyState, KeyValue, ProgressBar, prompt, Row, showError, showMessage, withProgress } from '../../components/index.ts'
+import { Button, cx, Dialog, EmptyState, IconButton, KeyValue, ProgressBar, prompt, Row, showError, showMessage, withProgress } from '../../components/index.ts'
 import { ask } from '../../components/dialogs.tsx'
 import { reloadMap, showAreaOnMap, useMapArea } from '../../map/area.ts'
 import { useProviders } from '../../map/MapView.tsx'
@@ -145,54 +145,60 @@ export default function OfflineMaps() {
     e.preventDefault()
     e.stopPropagation()
   }
+  const adds = <>
+    <Button size="small" variant="primary" icon="plus" onClick={() => void downloadArea()}>New</Button>
+    <Button size="small" title="Areas and tiles from a .mappack file" onClick={load}>Import</Button>
+  </>
   return (
     <div className="col g12 offline-maps">
-      {areas.length === 0
-        ? <EmptyState icon="layers" title="No offline map areas yet">Click Download… while online, or Import… a .mappack file.</EmptyState>
-        : (
-          <div ref={list} className="areas" role="grid" aria-label="Offline map areas" aria-multiselectable tabIndex={0} onKeyDown={keys}>
-            <div className="fx g12 cap head" role="row">
-              {([['Name', undefined], ['Map', wide.map], ['Zoom', wide.zoom], ['Tiles', wide.tiles], ['Size', wide.size]] as const).map(([n, style]) =>
-                <span key={n} role="columnheader" className={cx(!style && 'grow')} style={style}>{n}</span>)}
-            </div>
-            {areas.map((a) => {
-              const s = stats[a.id]
-              const share = s && coverage(s)
-              return (
-                <Row key={a.id} data-id={a.id} role="row" aria-selected={chosen.has(a.id)} selected={chosen.has(a.id)} height={36} className={cx('g12', !known(a) && 't3')}
-                  title={known(a) ? undefined : 'No map source with this name exists on this computer, so these tiles cannot be shown.'}
-                  onClick={(e) => pick(a.id, e)} onDoubleClick={() => showAreaOnMap(a.area)}>
-                  <span className="b grow el" role="gridcell">{a.name}</span>
-                  <span className="t2 el" role="gridcell" style={wide.map} title={a.provider}>{a.provider}</span>
-                  <span className="n s14" role="gridcell" style={wide.zoom}>{a.minZoom}-{a.maxZoom}</span>
-                  <span className="n s14 nw" role="gridcell" style={wide.tiles}>{s && share !== undefined
-                    ? <>{spaced(s.tiles)} / {spaced(s.expected)} <span className={cx('s12', whole(share) ? 'gn' : 'yl')}>{percent(share)}</span></> : 'counting…'}</span>
-                  <span className="n s14 nw" role="gridcell" style={wide.size}>{s ? formatSize(s.bytes) : ''}</span>
-                </Row>
-              )
-            })}
+      {areas.length === 0 ? <EmptyState icon="layers" title="No offline maps" actions={adds} /> : <>
+        <div ref={list} className="areas" role="grid" aria-label="Offline map areas" aria-multiselectable tabIndex={0} onKeyDown={keys}>
+          <div className="fx g12 cap head" role="row">
+            {([['Name', undefined], ['Map', wide.map], ['Zoom', wide.zoom], ['Tiles', wide.tiles], ['Size', wide.size]] as const).map(([n, style]) =>
+              <span key={n} role="columnheader" className={cx(!style && 'grow')} style={style}>{n}</span>)}
           </div>
-        )}
-      <div className="fx g12" style={{ alignItems: 'stretch' }}>
-        <Preview key={`${one?.id ?? picked.length}/${round}`} area={one} known={one ? known(one) : true} text={picked.length > 1 ? 'Export and Delete act on all selected areas' : 'Select an area to preview it'} />
-        {one ? <Facts area={one} stats={stats[one.id]} /> : <span className="t2">{picked.length > 1 ? `${picked.length} areas selected` : 'No area selected'}</span>}
-      </div>
-      <div className="fx g6 wrap">
-        <Button size="small" variant="primary" title="Download the area shown on the map, or the area selected with Alt and a drag" onClick={() => void downloadArea()}>Download…</Button>
-        <Button size="small" disabled={!one} title="Outline the selected area on the map and zoom to it" onClick={() => { if (one) showAreaOnMap(one.area) }}>Show on Map</Button>
-        <Button size="small" disabled={!one} title="Rename the selected area" onClick={rename}>Rename</Button>
-        <Button size="small" disabled={!picked.length} title="Save the selected areas and their tiles to a .mappack file" onClick={save}>Export…</Button>
-        <Button size="small" title="Load areas and tiles from a .mappack file into this computer’s map cache" onClick={load}>Import…</Button>
-        <Button size="small" variant="danger-text" disabled={!picked.length} title="Remove the selected areas from the list, optionally deleting their tiles" onClick={remove}>Delete</Button>
-        <Button size="small" title="Recount tiles on disk and redraw previews" onClick={() => {
+          {areas.map((a) => {
+            const s = stats[a.id]
+            const share = s && coverage(s)
+            return (
+              <Row key={a.id} data-id={a.id} role="row" aria-selected={chosen.has(a.id)} selected={chosen.has(a.id)} height={36} className={cx('g12', !known(a) && 't3')}
+                title={known(a) ? undefined : 'No map source with this name exists on this computer, so these tiles cannot be shown.'}
+                onClick={(e) => pick(a.id, e)} onDoubleClick={() => showAreaOnMap(a.area)}>
+                <span className="b grow el" role="gridcell">{a.name}</span>
+                <span className="t2 el" role="gridcell" style={wide.map} title={a.provider}>{a.provider}</span>
+                <span className="n s14" role="gridcell" style={wide.zoom}>{a.minZoom}-{a.maxZoom}</span>
+                <span className="n s14 nw" role="gridcell" style={wide.tiles}>{s && share !== undefined
+                  ? <>{spaced(s.tiles)} / {spaced(s.expected)} <span className={cx('s12', whole(share) ? 'gn' : 'yl')}>{percent(share)}</span></> : 'counting…'}</span>
+                <span className="n s14 nw" role="gridcell" style={wide.size}>{s ? formatSize(s.bytes) : ''}</span>
+              </Row>
+            )
+          })}
+        </div>
+        {one && <div className="fx g12" style={{ alignItems: 'stretch' }}>
+          <Preview key={`${one.id}/${round}`} area={one} known={known(one)} />
+          <Facts area={one} stats={stats[one.id]} />
+        </div>}
+        {/* what is done with those chosen, and at the end what adds to them */}
+        <div className="fx g6 wrap">
+          {one && <Button size="small" onClick={() => showAreaOnMap(one.area)}>Show on Map</Button>}
+          {one && <Button size="small" onClick={rename}>Rename</Button>}
+          {picked.length > 0 && <>
+            <Button size="small" title="To a .mappack file, with the tiles" onClick={save}>Export</Button>
+            <Button size="small" variant="danger-text" onClick={remove}>Delete</Button>
+          </>}
+          <span className="grow" />
+          {adds}
+        </div>
+      </>}
+      <div className="fx g6">
+        <span className="s12 t2 grow" aria-live="polite">{cache ? `Cache: ${plural(cache.tiles, 'tile')}, ${formatSize(cache.bytes)}` : 'Cache: counting…'}</span>
+        <IconButton icon="redo" label="Refresh" onClick={() => {
           setStats({})
           setCache(undefined)
           recount()
-        }}>Refresh</Button>
-        <Button size="small" title="Open the tile cache folder" onClick={guard(() => desktop.call('shell.openDataFolder', { folder: 'tiles' }))}>Open Folder</Button>
+        }} />
+        <IconButton icon="folder" label="Open Folder" onClick={guard(() => desktop.call('shell.openDataFolder', { folder: 'tiles' }))} />
       </div>
-      <p className="s12 t2" aria-live="polite">{cache ? `${plural(areas.length, 'area')}  ·  the whole tile cache holds ${plural(cache.tiles, 'tile')}, ${formatSize(cache.bytes)}` : `${plural(areas.length, 'area')}  ·  counting tiles…`}</p>
-      <p className="s12 t2">Hold Alt and drag on the map to pick an exact area.</p>
     </div>
   )
 }
@@ -224,18 +230,16 @@ function Facts({ area, stats }: { area: OfflineArea; stats: OfflineAreaStats | u
 }
 
 /** The tiles that are on disk, and hatching for those that aren't. TP OfflineMapPack.RenderPreview */
-function Preview({ area, known, text }: { area: OfflineArea | undefined; known: boolean; text: string }) {
+function Preview({ area, known }: { area: OfflineArea; known: boolean }) {
   const [p, setP] = useState<OfflinePreview | null | 'failed'>()
-  const id = area?.id
+  const { id } = area
   useEffect(() => {
-    if (!id) return
     let gone = false
     services.call('offline.preview', { id, maxTilesPerSide: SIDE }).then((r) => { if (!gone) setP(r) }, () => { if (!gone) setP('failed') })
     return () => { gone = true }
   }, [id])
   const drawn = p && p !== 'failed' ? p : undefined
-  const caption = !area ? text : !known ? 'Preview unavailable: map source not installed' : p === undefined ? 'Rendering preview…' : !drawn ? 'Preview unavailable'
-    : drawn.present.length === 0 ? 'No tiles on disk for this area yet' : `${drawn.partial ? 'Center of the area at zoom' : 'Zoom'} ${drawn.zoom}  ·  hatching = tile not downloaded`
+  const caption = p === undefined ? '' : !known || !drawn ? 'No preview' : drawn.present.length === 0 ? 'No tiles yet' : `${drawn.partial ? 'Center, zoom' : 'Zoom'} ${drawn.zoom}`
   const columns = drawn ? drawn.x2 - drawn.x1 + 1 : 1
   const rows = drawn ? drawn.y2 - drawn.y1 + 1 : 1
   return (

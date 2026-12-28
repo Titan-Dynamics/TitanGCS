@@ -74,6 +74,8 @@ export const setDriven = (map: GlMap, on: boolean): void => {
   c.driven = on
 }
 export const isDriven = (map: GlMap): boolean => cameraOf(map).driven === true
+/** The place a map is at: its middle, or its camera where that goes with a vehicle, in Chase and FPV, and looks far past it. */
+export const placeOf = (map: GlMap): { lat: number; lng: number } => (isDriven(map) ? cameraEye(map) : map.getCenter())
 /** How high a driven camera is over the ground at `lat`, in meters: what the ground's detail is chosen by (holdDetail). */
 export const setOverGround = (map: GlMap, meters: number, lat: number): void => {
   cameraOf(map).overGround = meters / metersPerWorld(lat)

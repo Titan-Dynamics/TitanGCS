@@ -6,7 +6,7 @@ Sources read: `Controls/{OfflineMapsForm,GMAPCache,PropagationSettings}.cs`, `Ut
 
 | Rows | What | Test |
 |---|---|---|
-| P-OFF-01, 02, 03, P-MAP-02 | Alt-drag an area, download, coverage and preview, export, delete with its tiles, import, rename, the cache window and removing | `apps/desktop/tests/maps.spec.ts` (real app, local tile server) |
+| P-OFF-01, 02, 03, P-MAP-02 | An area as the download's own map shows it, or picked with Alt and a drag, download, coverage and preview, export, delete with its tiles, import, rename, the cache window and removing | `apps/desktop/tests/maps.spec.ts` (real app, local tile server) |
 | P-OFF-03 | Packs in both directions, bad packs rejected | `packages/services/test/offline.test.ts` (pack layout as TP's; not opened in TP itself) |
 | P-MAP-01 | Custom address with its check, WMS layers, an error shown | `maps.spec.ts`; addresses, keys and WMTS: `packages/services/test/{tiles,providers}.test.ts` |
 | P-MAP-01 | The 7 maps on other grids: known points, whole tiles | `packages/services/test/grids.test.ts` |
