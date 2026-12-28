@@ -87,6 +87,10 @@ warning of what is about to come.
 The clouds are drawn in a picture of half the screen's size each way and laid over the map (`COARSE` in `clouds.ts`): they are soft, and it is a
 quarter of the work.
 
+The wind is NOAA's forecast (`docs/adr/0021-wind-from-gfs.md`), drawn as particles that drift with it. On Auto it is the one of its heights nearest to what the scale bar says, by the
+maintainer: 100 m at a bar of 100 or 200 m (and closer in with the vehicle over 50 m, else 10 m), 800 m at 1 km, 1500 m at 2 km, 5500 m at 5 km, 9000 m at 10 km, 12000 m further out. Wind Height in Map Settings fixes one. The
+end of the position's box says which it is while the wind is shown, by the maintainer: the only text of the weather on the map.
+
 The rain's colors, a radar's or the forecast's, are on the clouds and not on the ground too. Only a map seen straight from above has them on the
 ground, as it goes down through the clouds, and any map does while Cloud cover is off.
 

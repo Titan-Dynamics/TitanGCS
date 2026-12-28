@@ -45,7 +45,6 @@ export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky 
     rain.pixels[i] = half(r.rain * 60 / r.minutes)
   })
   const scene = new Scene(), camera = new Camera()
-  const wind = layers.wind && rows.some(r => r.wind > 0)
   const wet = layers.rain && (radar !== undefined || rows.some(r => r.rain > 0))
   const clouds = layers.clouds && sky !== undefined
   const uniforms = {
@@ -57,10 +56,10 @@ export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky 
   }
   const meshes: Mesh<PlaneGeometry | InstancedBufferGeometry, RawShaderMaterial>[] = []
   const shaders = { sheet: [sheetVertex, sheetFragment], trail: [trailVertex, trailFragment] } as const
-  function add(geometry: PlaneGeometry | InstancedBufferGeometry, kind: keyof typeof shaders, drops = false) {
+  function add(geometry: PlaneGeometry | InstancedBufferGeometry, kind: keyof typeof shaders) {
     const material = new RawShaderMaterial({
       uniforms, glslVersion: GLSL3, vertexShader: shaders[kind][0], fragmentShader: shaders[kind][1],
-      defines: drops ? { RAIN: 1 } : {}, depthWrite: false, side: DoubleSide, transparent: true,
+      depthWrite: false, side: DoubleSide, transparent: true,
     })
     material.forceSinglePass = true
     const mesh = new Mesh(geometry, material)
@@ -70,8 +69,7 @@ export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky 
     scene.add(mesh)
   }
   if (clouds || wet) add(new PlaneGeometry(1, 1, 16, 16), 'sheet')
-  if (wet) add(ribbons(5800, 1), 'trail', true)
-  if (wind) add(ribbons(4900, 5), 'trail')
+  if (wet) add(ribbons(5800, 1), 'trail')
 
   let timer: ReturnType<typeof setTimeout> | undefined
   let terrainAt = -Infinity, lastScale = 0
@@ -127,7 +125,7 @@ export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky 
       }
       rendererOf(map, gl).render(scene, camera)
       // MapLibre coalesces requests from the vehicle, controls and weather.
-      if (!faded.matches && (wind || wet) && !timer) {
+      if (!faded.matches && wet && !timer) {
         timer = setTimeout(() => {
           timer = undefined
           if (!document.hidden) map.triggerRepaint()

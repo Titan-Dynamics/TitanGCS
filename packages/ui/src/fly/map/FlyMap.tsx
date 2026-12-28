@@ -17,6 +17,8 @@ import { isShown, toggleOverlay, useVideo } from '../../video/store.ts'
 import { keysText } from '../../shell/shortcut-list.ts'
 import { useShortcut } from '../../shell/shortcuts.ts'
 import { AreaSelect, MapView, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, useZoom, VehicleLayer, ZoomRail, type LngLat, type MapViewProps } from '../../map/index.ts'
+import { HEIGHTS } from '../../map/wind.ts'
+import { useShownWind } from '../../map/use-wind.ts'
 import { desktop, fastRef, readField, selectVehicle, useAllFields, useField, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList } from '../../stores/index.ts'
 import { flyToCoords, flyToHere, flyToHereAlt, jumpToTag, pointCameraAtCoords, pointCameraHere, setHomeHere, setOriginHere, takeoff, triggerCamera, type Point } from './commands.tsx'
 import { coordSystem, coordText, copyText, nextSystem } from './coords.ts'
@@ -503,6 +505,20 @@ function Wind() {
   )
 }
 
+/** How high the wind is that the weather layer shows, at the end of the position's box (by the maintainer): over the ground, or over sea level, which is said. */
+function WindHeight() {
+  const map = useMap(), at = useShownWind((s) => s.of.get(map)), unit = useUnits().alt
+  if (at === undefined) return null
+  const { height, sea } = HEIGHTS[at]!
+  return (
+    <span className="fly-wind-height">
+      <span className="cy">WIND</span>
+      <span>{`${Math.round(height * unit.multiplier)} ${unit.name}`}</span>
+      {sea && <span className="t2 note">AMSL</span>}
+    </span>
+  )
+}
+
 /**
  * The coordinate system, the vehicle's position in it, and its height: above home, which is not said, or above sea level with
  * Alt AMSL, which is. A press shows the next coordinate system; its menu copies it.
@@ -528,6 +544,7 @@ function Where() {
         <span className="cy">{system}</span>
         <span>{place}</span>
         {fix && <span className="t2 note">{height}{amsl ? ' AMSL' : ''}</span>}
+        <WindHeight />
       </button>
       {menu && (
         <Menu anchor={menu} label="Position" onClose={() => setMenu(undefined)} entries={[

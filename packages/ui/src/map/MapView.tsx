@@ -338,11 +338,12 @@ export function ZoomRail() {
   )
 }
 
+/** at the middle of the map */
+export const metersPerPixel = (map: GlMap): number => (40075016.686 * Math.cos((map.getCenter().lat * Math.PI) / 180)) / (512 * 2 ** map.getZoom())
+
 export function Scale({ feet = false }: { feet?: boolean }) {
   const map = useMap()
-  const zoom = useZoom() - 1
-  const { lat } = map.getCenter()
-  const mpp = (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom)
-  const { width, text } = scaleBar(mpp, feet)
+  useZoom()
+  const { width, text } = scaleBar(metersPerPixel(map), feet)
   return <div className="scale"><i style={{ width }} /><span className="n">{text}</span></div>
 }

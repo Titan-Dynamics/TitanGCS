@@ -41,17 +41,41 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
     const body = route.request().url().includes('/coverage/') ? 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4//8/AwAI/AL+p5qgoAAAAABJRU5ErkJggg==' : 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4/47hPwAHygLtsx9GygAAAABJRU5ErkJggg=='
     return route.fulfill({ contentType: 'image/png', body: Buffer.from(body, 'base64'), headers: { 'access-control-allow-origin': '*' } })
   })
+  // 10 m/s to the southeast all over the world, at any height: a grid of 10 degrees, packed simply with no bits a value
+  let winds = 0
+  const message = (value: number) => {
+    const b = Buffer.alloc(16 + 72 + 21 + 6 + 5 + 4), section = (at: number, length: number, n: number) => { b.writeUInt32BE(length, at); b[at + 4] = n }
+    b.write('GRIB'); b[7] = 2; b.writeUInt32BE(b.length, 12)
+    section(16, 72, 3); b.writeUInt32BE(36, 46); b.writeUInt32BE(19, 50); b.writeUInt32BE(90e6, 62); b.writeUInt32BE(10e6, 79); b.writeUInt32BE(10e6, 83)
+    section(88, 21, 5); b.writeUInt32BE(36 * 19, 93); b.writeFloatBE(value, 99)
+    section(109, 6, 6); b[114] = 255
+    section(115, 5, 7); b.write('7777', 120)
+    return b
+  }
+  const both = Buffer.concat([message(7), message(-7)]), levels = ['10 m above ground', '100 m above ground', '950 mb', '925 mb', '850 mb', '700 mb', '500 mb', '300 mb', '200 mb']
+  await page.context().route('https://noaa-gfs-bdp-pds.s3.amazonaws.com/**', route => {
+    if (offline) return route.abort()
+    winds++
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
+    if (!route.request().url().endsWith('.idx')) return route.fulfill({ status: 206, body: both, headers })
+    const at = (i: number) => i * both.length / 2
+    return route.fulfill({ body: levels.flatMap((l, i) => [`${2 * i + 1}:${at(2 * i)}:d=1:UGRD:${l}:x:`, `${2 * i + 2}:${at(2 * i + 1)}:d=1:VGRD:${l}:x:`]).join('\n') + `\n99:${at(2 * levels.length)}:d=1:HGT:x:x:\n`, headers })
+  })
   const toggle = async () => {
     await page.getByRole('button', { name: 'Map Settings' }).click()
     await page.getByRole('dialog', { name: 'Map Settings' }).getByText('Weather', { exact: true }).click()
     await page.keyboard.press('Escape')
   }
-  // what the weather on the map is from; nothing of it is written there
+  // what the weather on the map is from; of it only the height of the wind is written there
   const map = page.getByRole('application', { name: 'Map', exact: true }).locator('[data-weather]')
-  const all = 'forecast satellites radar'
+  const all = 'wind forecast satellites radar'
   await expect(map).toHaveCount(0)
+  const height = page.locator('.fly-wind-height')
+  await expect(height).toHaveCount(0)
   await toggle()
   await expect(map).toHaveAttribute('data-weather', all)
+  // the vehicle is up
+  await expect(height).toHaveText(/100 m$/)
   console.log('2D page frames/s', await framesPerSecond(page))
   await shot(page, 'weather-flat')
   // zooming asks for a few areas once, takes nothing away meanwhile, and on the way back asks for nothing
@@ -62,11 +86,12 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
     w.gone = []
     const map = document.querySelector<HTMLElement>('[data-weather]')!
     new MutationObserver(() => { const has = map.dataset['weather'] ?? 'nothing'
-      if (has !== 'forecast satellites radar') w.gone.push(has) }).observe(map, { attributes: true, attributeFilter: ['data-weather'] })
+      if (has !== 'wind forecast satellites radar') w.gone.push(has) }).observe(map, { attributes: true, attributeFilter: ['data-weather'] })
   })
   asked = 0
   await zoom(page, 480, 26)
   await shot(page, 'weather-wide')
+  await expect(height).toHaveText(/12000 mAMSL/)
   expect(asked).toBeLessThanOrEqual(8)
   const out = asked
   await zoom(page, -480, 26)
@@ -87,21 +112,24 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
   const settings = page.getByRole('dialog', { name: 'Map Settings' })
   for (const label of ['Rain', 'Cloud cover']) {
     await settings.getByText(label, { exact: true }).click()
-    if (label === 'Rain') await expect(map).toHaveAttribute('data-weather', 'forecast satellites')
-    if (label === 'Cloud cover') await expect(map).toHaveAttribute('data-weather', 'forecast')
+    if (label === 'Rain') await expect(map).toHaveAttribute('data-weather', 'wind forecast satellites')
+    if (label === 'Cloud cover') await expect(map).toHaveAttribute('data-weather', 'wind')
   }
   await page.keyboard.press('Escape')
   await shot(page, 'weather-manual-sky')
   await go(page, 'PLAN')
-  await expect(page.getByRole('application', { name: 'Plan map' }).locator('[data-weather]')).toHaveAttribute('data-weather', /forecast/)
+  await expect(page.getByRole('application', { name: 'Plan map' }).locator('[data-weather]')).toHaveAttribute('data-weather', 'wind')
   await shot(page, 'weather-plan')
   await go(page, 'FLY')
   await toggle()
   await expect(map).toHaveCount(0)
+  await expect(height).toHaveCount(0)
   offline = true
   await toggle()
   // what was fetched is kept, also with the overlay turned off and on
-  await expect(map).toHaveAttribute('data-weather', /forecast/)
+  await expect(map).toHaveAttribute('data-weather', 'wind')
+  // an index and a piece for each height, once
+  expect(winds).toBeLessThanOrEqual(18)
   // the service allows 100 a minute
   expect(radar).toBeLessThan(100)
   expect(errors).toEqual([])

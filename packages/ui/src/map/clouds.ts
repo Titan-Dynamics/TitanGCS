@@ -264,11 +264,21 @@ function deckOf() {
 
 const layers = new WeakMap<GlMap, Clouds>()
 /** what else is drawn at a height, in MapLibre's own picture: seen before the clouds, so drawn after them */
-const OVER = ['vehicle-models', 'scene-3d']
+export const OVER = ['vehicle-models', 'scene-3d']
 /**
- * The map's clouds. Their layer is kept over everything that lies on the ground and under what else is drawn at a height:
- * MapLibre draws its haze over all that comes before the last layer on the ground, the clouds with it, and what is nearer
- * than the clouds is drawn after them.
+ * What is to be moved so that the weather lies in its order right under the first of OVER, or last of all: the shadows and the
+ * rain on the ground, the clouds, and the wind over them. Imagery that is loaded or exchanged goes on top of them otherwise.
+ */
+export function outOfPlace(order: readonly string[]): { ids: string[]; before: string | undefined } | undefined {
+  const before = order.find((id) => OVER.includes(id)), has = (id: string) => order.filter((o) => o === id)
+  const ids = [...order.filter((id) => id.startsWith('weather-')), ...has('clouds'), ...has('wind')]
+  const end = before === undefined ? order.length : order.indexOf(before)
+  return ids.every((id, i) => order[end - ids.length + i] === id) ? undefined : { ids, before }
+}
+/**
+ * The map's clouds. The weather's layers are kept over everything that lies on the ground and under what else is drawn at a
+ * height: MapLibre draws its haze over all that comes before the last layer on the ground, the clouds with it, and what is
+ * nearer than the clouds is drawn after them.
  */
 export function addClouds(map: GlMap): void {
   if (layers.has(map)) return
@@ -276,13 +286,9 @@ export function addClouds(map: GlMap): void {
   layers.set(map, clouds)
   const place = () => {
     try {
-      const order = map.getLayersOrder(), at = order.indexOf(clouds.id)
-      if (at < 0) return void map.addLayer(clouds, order.find((id) => OVER.includes(id)))
-      // right under the first of those, or last of all
-      const first = order.findIndex((id) => OVER.includes(id)), wanted = first < 0 ? order.length - 1 : first - 1
-      if (at === wanted || (first >= 0 && at === first - 1)) return
-      if (first < 0) map.moveLayer(clouds.id)
-      else if (at > first || at < first - 1) map.moveLayer(clouds.id, order[first]!)
+      if (!map.getLayer(clouds.id)) map.addLayer(clouds)
+      const wrong = outOfPlace(map.getLayersOrder())
+      for (const id of wrong?.ids ?? []) map.moveLayer(id, wrong!.before)
     } catch { /* the map is gone, or between two styles */ }
   }
   place()

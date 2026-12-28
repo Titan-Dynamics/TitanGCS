@@ -50,7 +50,7 @@ export function reading(data: unknown, now = Date.now()) {
 export type Reading = NonNullable<ReturnType<typeof reading>>
 export type Grid = ReturnType<typeof weatherGrid>
 export type Field = { grid: Grid; rows: Reading[] }
-export type Layers = { wind: boolean; clouds: boolean; rain: boolean }
+export type Layers = { clouds: boolean; rain: boolean }
 
 // MapLibre's normalized Mercator plane. Snap to half cells so following a vehicle
 // reuses the same forecast. Below model resolution use a small neighbourhood.

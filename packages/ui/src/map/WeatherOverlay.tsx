@@ -11,6 +11,7 @@ import { weatherLayer } from './weather-layer.ts'
 import { OLDEST } from './radar.ts'
 import { RainMap, weatherRain, type Rains } from './rain-map.ts'
 import { weatherSky } from './clouds.ts'
+import { useWind } from './use-wind.ts'
 import { useShownSky } from './shown-sky.ts'
 
 /** what is on the map, of which area and since when, and what was asked for last */
@@ -45,7 +46,8 @@ function Conditions() {
   const [near, setNear] = useState<{ base: number; ground: number }>()
   const sky = useMemo(() => (tiers === undefined || (tiers && cover === undefined && !field) ? undefined : skyReading(clouds, field ?? (tiers ? nothing : undefined), cover)), [clouds, field, tiers, cover])
   const cloudMap = useRef<CloudMap>(undefined)
-  const active = wind || rain || clouds
+  // the wind has a source of its own
+  const active = rain || clouds, blows = useWind(map, wind)
   useEffect(() => {
     if (!active) return
     let over = false
@@ -191,15 +193,15 @@ function Conditions() {
     if (!active || !drawn) return
     // the new one is there before the old one goes: its programs are kept then
     const id = `weather-${++layers}`
-    map.addLayer(weatherLayer(map, drawn, clouds && seen ? weatherSky.get(map) : undefined, { wind, rain, clouds }, id, radar), map.getLayer('clouds') ? 'clouds' : undefined)
+    map.addLayer(weatherLayer(map, drawn, clouds && seen ? weatherSky.get(map) : undefined, { rain, clouds }, id, radar), map.getLayer('clouds') ? 'clouds' : undefined)
     layer.current = { map, id }
     drop(old)
     map.triggerRepaint()
-  }, [map, active, field, tiers === undefined || tiers === null, clouds, seen, wind, rain, radar])
+  }, [map, active, field, tiers === undefined || tiers === null, clouds, seen, rain, radar])
   useEffect(() => () => { drop(layer.current); layer.current = undefined }, [map, active])
 
   // Nothing is written on the map, by the maintainer: that corner is ADS-B's. The sources are named in Map Settings.
-  const has = [active && field && 'forecast', active && clouds && tiers && 'satellites', active && radar && 'radar'].filter(Boolean).join(' ')
+  const has = [blows && 'wind', active && field && 'forecast', active && clouds && tiers && 'satellites', active && radar && 'radar'].filter(Boolean).join(' ')
   useEffect(() => {
     const { dataset } = map.getContainer()
     dataset['weather'] = has

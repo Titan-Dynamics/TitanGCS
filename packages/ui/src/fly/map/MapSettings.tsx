@@ -6,6 +6,8 @@ import { lineColors } from '../../map/index.ts'
 import { LENGTH, LINES } from '../../map/ModelLayer.tsx'
 import { ProviderPicker } from '../../map/ProviderPicker.tsx'
 import { desktop, readSetting, useSetting, useSettingsFrom, writeSetting } from '../../stores/index.ts'
+import { HEIGHTS } from '../../map/wind.ts'
+import { WIND_HEIGHT } from '../../map/use-wind.ts'
 import { HAZE, HAZE_DEFAULT, TRACKPAD } from '../../map/camera.ts'
 import { COLOR, defaults as in3D, fromArgb, keys as keys3D, toArgb } from '../../map3d/settings.ts'
 import { COORD_SYSTEMS, coordSystem } from './coords.ts'
@@ -26,7 +28,7 @@ const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{sa
 const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
   'Map2D_ShowWind', 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'mapCache',
-  'Map_Weather', 'Weather_Wind', 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', 'showtfr', 'enableadsb',
+  'Map_Weather', 'Weather_Wind', WIND_HEIGHT, 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', 'showtfr', 'enableadsb',
   keys3D.fov, keys3D.clouds, HAZE, keys3D.scale, keys3D.stlPath, keys3D.smooth, COLOR, TRACKPAD,
 ]
 /**
@@ -50,7 +52,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   const [system, setSystem] = useSetting('Map2D_CoordinateSystem', 'GEO')
   const [track, setTrack] = useSetting('NUM_tracklength', 200)
   const [access, setAccess] = useSetting('mapCache', 'ServerAndCache')
-  const [weather] = useSetting('Map_Weather', false)
+  const [weather] = useSetting('Map_Weather', false), [wind] = useSetting('Weather_Wind', true), [windHeight, setWindHeight] = useSetting(WIND_HEIGHT, 'Auto')
   const [traffic, setTraffic] = useSetting('enableadsb', false)
   const [most, setMost] = useSetting(ADSB_MOST, ADSB_MOST_DEFAULT)
   const saved = useSettingsFrom('mapicondesc_default')['mapicondesc_default'] ?? tooltipDefault
@@ -106,7 +108,8 @@ export function MapSettings({ onClose }: { onClose(): void }) {
               <Toggle label="Cloud cover" setting="Weather_Clouds" />
               <Toggle label="Rain" setting="Weather_Rain" />
             </div>}
-            <p className="s12 t3">Sends map locations to Open-Meteo and RainViewer (both non-commercial use only) and NASA or EUMETSAT. Clouds are from satellites, up to an hour old, and rain from radars, up to 45 minutes old, or a forecast where there are none. Lightning is not measured. Wind at 10 m, temperature at 2 m.</p>
+            {weather && wind && <Line label="Wind Height"><Select label="Wind Height" value={windHeight} onChange={setWindHeight} width={150} options={['Auto', ...HEIGHTS.map((h) => String(h.height))].map((v) => ({ value: v, label: v === 'Auto' ? v : `${v} m` }))} /></Line>}
+            <p className="s12 t3">Sends map locations to Open-Meteo and RainViewer (both non-commercial use only) and NASA or EUMETSAT. Clouds are from satellites, up to an hour old, and rain from radars, up to 45 minutes old, or a forecast where there are none. Lightning is not measured. Wind is NOAA's forecast: on Auto it is higher the further out the map is.</p>
             <Toggle label="Airports" setting="showairports" />
             <Toggle label="No-fly zones" setting="ShowNoFly" />
             <div className="fx g12" style={{ alignItems: 'center' }}>

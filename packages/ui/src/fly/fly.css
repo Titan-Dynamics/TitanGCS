@@ -71,6 +71,7 @@
 .fly-wind-box{position:relative;width:54px;height:54px;pointer-events:none}
 .fly-wind-sign{position:absolute;left:-8px;top:-8px;filter:drop-shadow(0 0 1px var(--tk-map-halo)) drop-shadow(0 0 2px var(--tk-map-halo))}
 /* the map takes the clicks between and beside them */
+.fly-wind-height{display:flex;gap:10px}
 .fly-where{position:absolute;left:12px;bottom:12px;display:flex;align-items:flex-end;gap:10px;pointer-events:none}
 .fly-where>.col{align-items:flex-start}
 .fly-where>.col>:is(.card,button){pointer-events:auto}
@@ -83,3 +84,6 @@
 /* with the wind's dial before them they reach that much further */
 .map:has(.fly-wind-box) .credit{max-width:calc(100% - 494px)}
 @container (max-width:660px){.map:has(.fly-wind-box) .credit{max-width:calc(100% - 304px)}}
+/* the position's box is longer with the wind's height in it */
+.map:has(.fly-wind-height) .credit{max-width:calc(100% - 650px)}
+@container (max-width:900px){.map:has(.fly-wind-height) .credit{bottom:46px;max-width:calc(100% - 304px)}}

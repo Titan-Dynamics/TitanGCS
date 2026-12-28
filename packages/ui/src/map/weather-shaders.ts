@@ -424,15 +424,84 @@ void main() {
   color = sum;
 }`
 
-// One instanced ribbon per trail. Its tail samples the vector field along
-// the path. The width stays in screen pixels even as the map tilts.
+// The wind's particles (wind-layer.ts). Each begins at a place on the ground, drifts with the wind for some seconds, and draws the last of
+// its way behind it: the ribbon's points are that way, followed through the wind step by step.
+export const windVertex = `precision highp float;
+uniform mat4 place;
+uniform sampler2D before, now, ground;
+uniform vec2 middle, anchor, screen, over, sea; // over, sea: how high it is, before and now
+uniform vec3 cells; // how many places the wind is of, across and down, and the first one's longitude
+uniform float blend, scale, pixel, pace, seconds, few, far;
+in vec3 position;
+in vec4 seed;
+out vec4 tint;
+out float across;
+${palette('velocity', ramps.wind)}
+vec2 windAt(vec2 p) {
+  // from Mercator's plane to the model's own latitudes and longitudes
+  vec2 at = middle+p*scale;
+  float n = 3.14159265*(1.-2.*at.y), south = .5-atan(.5*(exp(n)-exp(-n)))/3.14159265;
+  vec2 uv = vec2(at.x-.5-cells.z/360.+.5/cells.x,(south*(cells.y-1.)+.5)/cells.y);
+  vec2 v = texture(now,uv).xy;
+  return blend < 1. ? mix(texture(before,uv).xy,v,blend) : v;
+}
+// how far it goes, in pixels of the map: fast wind further, but calm air is still seen to move
+vec2 drift(vec2 v) { float s = length(v); return v*(74.*pow(max(s,.01),-.5)); }
+void main() {
+  gl_Position = vec4(2.,2.,2.,1.);
+  float tip = position.x+.5;
+  across = position.y*2.;
+  float life = seconds*(.11+.05*fract(seed.w*7.3))+seed.z, phase = fract(life);
+  // each time somewhere else
+  vec2 p = fract(seed.xy+floor(life)*vec2(.7549,.5698)-anchor+.5)-.5;
+  float some = smoothstep(0.,.08,few-seed.w*.92);
+  float y = middle.y+p.y*scale;
+  if (some <= 0. || y < .004 || y > .996) return;
+  // the ones out of view are most of them
+  float relief = texture(ground,.5+p*(16./17.)).r;
+  float high = mix(max(relief+over.x*(.4+1.2*seed.w),sea.x),max(relief+over.y*(.4+1.2*seed.w),sea.y),blend);
+  vec4 a = place*vec4(p,high,1.);
+  if (a.w <= 0. || max(abs(a.x),abs(a.y)) > a.w*1.6) return;
+  // its head's way so far, and its tail that comes out of where it began
+  float way = max(0.,phase-(1.-tip)*.5);
+  vec2 v = windAt(p);
+  // the same steps for all of its points, or each would be on a way of its own where the wind turns
+  for (int i = 0; i < 24; i++) {
+    float hop = min(1./24.,way-float(i)/24.)*pixel*pace;
+    if (hop <= 0.) break;
+    p += hop*drift(windAt(p+.5*hop*drift(v)));
+    v = windAt(p);
+  }
+  float speed = length(v);
+  a = place*vec4(p,high,1.);
+  vec4 b = a+place*vec4(v/max(speed,.01)*pixel,0.,0.);
+  vec2 tangent = (b.xy*a.w-a.xy*b.w)*screen;
+  float run = length(tangent);
+  if (a.w <= 0. || run <= 0.) return;
+  // far off, where a pixel of the map is less than one of the screen, they would pile up
+  float alpha = smoothstep(.3,1.,run/(2.*a.w*a.w))*pow(tip,1.6)*smoothstep(0.,.1,phase)*(1.-smoothstep(.72,1.,phase))*smoothstep(.2,1.5,speed)*some;
+  vec2 off = abs(p);
+  alpha *= (1.-smoothstep(.35,.5,max(off.x,off.y)))*mix(.3,1.,far);
+  tint = vec4(mix(velocity(speed),vec3(1.),.5+.35*smoothstep(.85,1.,tip)),alpha);
+  a.xy += vec2(-tangent.y,tangent.x)/run*(1.3+1.1*tip)*across*a.w/screen;
+  gl_Position = a;
+}`
+
+export const windFragment = `precision highp float;
+in vec4 tint;
+in float across;
+out vec4 color;
+void main() {
+  float d = abs(across);
+  // a thin dark edge keeps it apart from white cloud
+  color = vec4(mix(tint.rgb,vec3(.03,.10,.2),smoothstep(.45,.95,d)*.7),tint.a*(1.-smoothstep(.55,1.,d)));
+}`
+
+// One instanced ribbon for each streak of rain. The width stays in screen pixels even as the map tilts.
 export const trailVertex = common + `
 in vec3 position;
 in vec4 seed;
-${palette('velocity', ramps.wind)}
-#ifdef RAIN
 ${radarMap}
-#endif
 out vec4 tint;
 out float across;
 void main() {
@@ -440,15 +509,11 @@ void main() {
   across = position.y*2.;
   vec2 start = fract(seed.xy-anchor+.5)-.5;
   vec2 wind = texture(flow,uvAt(start)).xy;
-  float speed = length(wind);
-  float phase = fract(seed.z + seconds * (.28+.13*seed.w));
-  float progress = phase-.5;
   float height;
   float opacity;
   float wide;
   vec3 dir;
   vec2 p;
-#ifdef RAIN
   vec2 heard = measured(start,0.);
   float rate = mix(texture(rainMap,uvAt(start)).r*within(uvAt(start),around.x),heard.x,heard.y);
   float fall = fract(seed.z + seconds*(1.5+seed.w));
@@ -460,26 +525,7 @@ void main() {
   opacity = smoothstep(0.,.12,fall)*(1.-smoothstep(.88,1.,fall)) * smoothstep(.0,.35,rate) * step(seed.w,.28+.1*rate);
   // from right above it is only specks over the radar's colors
   tint = vec4(.62,.76,.9,opacity*.7*smoothstep(.1,.6,tilt));
-#else
-  float dist = (.027+.0065*min(speed,22.)) * (progress+(tip-1.)*.22);
-  vec2 mid = start + .5 * dist * wind/max(.01,speed);
-  vec2 v = texture(flow,uvAt(mid)).xy;
-  dir = vec3(v,.0);
-  p = start + dist * v/max(.01,length(v));
-  height = lift + tilt*(.003+.024*seed.w);
-  wide = 1.1+2.3*tip;
-  opacity = smoothstep(.0,.16,phase)*(1.-smoothstep(.76,1.,phase))*smoothstep(.0,.45,speed);
-  vec3 hue = velocity(speed);
-  tint = vec4(mix(hue,vec3(1.),.6*smoothstep(.87,1.,tip)),opacity);
-#endif
   tint.a *= tip*edge(p)*edge(start);
-#ifndef RAIN
-  tint.a *= within(uvAt(start),around.x);
-#endif
-#ifndef RAIN
-  // At a grazing angle many rows of trails project onto the same horizon.
-  tint.a *= mix(.22,1.,enabled.x);
-#endif
   vec4 a = place * vec4(p, surface(p)+height, 1.);
   vec4 b = a + place * vec4(dir*.0001,0.);
   vec2 tangent = (b.xy*a.w-a.xy*b.w)*screen;
