@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import type { LogDownloadProgress, VehicleLog } from '@tgcs/core/api/logs.ts'
 import type { VehicleKey } from '@tgcs/core/api/link.ts'
+import { dateTimeText } from '@tgcs/core/util/time.ts'
 import { confirm } from '../components/index.ts'
 import { durationText, sizeText } from '../fly/tlogs/log-index.ts'
 import { link, readField, useVehicles } from '../stores/index.ts'
@@ -33,12 +34,7 @@ export function progressText(id: number, index: number, count: number, done: num
   return out.join('  ·  ')
 }
 /** "2026-12-17  15:58", in the computer's time */
-export function logDate(time: number | null): string {
-  if (time === null) return 'No date'
-  const d = new Date(time)
-  const two = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}  ${two(d.getHours())}:${two(d.getMinutes())}`
-}
+export const logDate = (time: number | null): string => (time === null ? 'No date' : dateTimeText(time, { time: 'minutes', between: '  ' }))
 const reason = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 const armed = (vehicle: VehicleKey) => readField<boolean>('armed', vehicle) === true

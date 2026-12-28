@@ -5,12 +5,12 @@ import { formatParam } from '@tgcs/core/params/files.ts'
 import type { ParamNode } from '@tgcs/core/params/names.ts'
 import type { ParamRow } from '@tgcs/core/params/table.ts'
 import {
-  Button, Checkbox, cx, Dialog, EmptyState, IconButton, MenuButton, Icon, showMessage, Splitter, Tree, useContextMenu, VirtualTable, type Column, type MenuEntry, type TreeNode, type VirtualTableHandle,
+  Button, Checkbox, cx, Dialog, EmptyState, IconButton, MenuButton, Icon, showMessage, Splitter, toClipboard, Tree, useContextMenu, VirtualTable, type Column, type MenuEntry, type TreeNode, type VirtualTableHandle,
 } from '../components/index.ts'
 import { useShortcut } from '../shell/shortcuts.ts'
 import { useForm } from '../stores/form.ts'
 import { NoVehicle } from '../windows/NoVehicle.tsx'
-import { desktop, useParams, useSelectedVehicle, useSetting, useSettingsFrom, writeSetting } from '../stores/index.ts'
+import { useParams, useSelectedVehicle, useSetting, useSettingsFrom, writeSetting } from '../stores/index.ts'
 import { useOpenedParams } from '../shell/files.ts'
 import { askReboot, compareWithTable, loadIntoTable, pending, refreshParams, resetToDefault, saveParamFile, writeTable } from './actions.ts'
 import { BitsButton, change, OptionSelect, StepButtons, ValueInput } from './editors.tsx'
@@ -20,8 +20,6 @@ import { ParamDetail } from './ParamDetail.tsx'
 import { SearchBox } from './SearchBox.tsx'
 import { useWanted } from './show.ts'
 import { useOnline, useOpenTable } from './tables.ts'
-
-const copy = (text: string) => void desktop.call('clipboard.write', { text }).catch(console.error)
 
 /** TP's names of its columns, in its settings rawparam_<name>_width, which are there only for one that was resized. */
 const widthKeys: Record<string, string> = { name: 'Command', value: 'Value', default: 'Default_value', units: 'Units', options: 'Options' }
@@ -130,7 +128,7 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
   const keys = (e: KeyboardEvent, r: ParamRow | undefined) => {
     if (e.ctrlKey || e.metaKey) {
       if (e.key.toLowerCase() !== 'c' || !r) return
-      copy(`${r.name}\t${r.text}`)
+      toClipboard(`${r.name}\t${r.text}`)
     } else if (e.key === 'F2') edit(r)
     else if (/^[\d.+-]$/.test(e.key)) edit(r, e.key)
     else return
@@ -175,9 +173,9 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
       ...(current.defaultText !== undefined ? [{ label: `Use Default, ${current.defaultText}`, disabled: current.meta?.readOnly || current.defaultText === current.text, onSelect: () => void change(table, current.name, current.defaultText!) }] : []),
       { label: 'Favorite', checked: current.favorite, onSelect: () => setFavorite(current.name, !current.favorite) },
       'divider',
-      { label: 'Copy Name', onSelect: () => copy(current.name) },
-      { label: 'Copy Value', onSelect: () => copy(current.text) },
-      { label: 'Copy Name and Value', shortcut: 'Ctrl+C', onSelect: () => copy(`${current.name}\t${current.text}`) },
+      { label: 'Copy Name', onSelect: () => toClipboard(current.name) },
+      { label: 'Copy Value', onSelect: () => toClipboard(current.text) },
+      { label: 'Copy Name and Value', shortcut: 'Ctrl+C', onSelect: () => toClipboard(`${current.name}\t${current.text}`) },
     ]
   }, 'Parameter')
 
@@ -235,7 +233,7 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
   }
   const list = (
     <VirtualTable
-      ref={grid} rows={rows} columns={columns} rowKey={(r) => r.name} label="Parameters" rowHeight={phone ? 60 : row44 ? 44 : 34} selected={current?.name} onSelect={(r) => { select(r.name); if (phone) setSheet(true) }} onActivate={(r) => { if (!phone) edit(r) }} onKey={keys}
+      ref={grid} rows={rows} columns={columns} rowKey={(r) => r.name} label="Parameters" rowHeight={phone ? 60 : row44 ? 44 : 34} selected={current?.name} onSelect={(r) => { select(r.name); if (phone) setSheet(true) }} onActivate={(r) => { if (!phone) edit(r) }} onKey={keys} focusable={!embedded}
       onRowContextMenu={(r, e) => {
         select(r.name)
         onContextMenu(e)

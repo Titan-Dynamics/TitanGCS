@@ -1,8 +1,10 @@
 import './swarm.css'
 import { useEffect, useState } from 'react'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
-import { Button, Checkbox, confirm, EmptyState, Select } from '../../components/index.ts'
+import { unitText } from '@tgcs/core/util/units.ts'
+import { Button, Checkbox, confirm, cx, EmptyState, Select } from '../../components/index.ts'
 import { link, selectVehicle, useField, useLinks, useSelectedKey, useUnits, useVehicleList, vehicleName } from '../../stores/index.ts'
+import { usePoll } from '../../stores/follow.ts'
 import { showWindow } from '../../windows/WindowHost.tsx'
 import StackedOrbit from '../stacked-orbit/StackedOrbit.tsx'
 import { useOrbit, useStackKind } from '../stacked-orbit/state.ts'
@@ -82,30 +84,21 @@ function Row({ vehicle: v, ticked, onTick }: { vehicle: VehicleInfo; ticked: boo
   const said = useSaid((s) => s.said[v.key])
   const name = nameWithId(v)
   return (
-    <tr aria-selected={selected} style={{ cursor: 'pointer' }} onClick={() => void selectVehicle(v.key)}>
+    <tr aria-selected={selected} className={cx(selected && 'seld')} style={{ cursor: 'pointer' }} onClick={() => void selectVehicle(v.key)}>
       <td onClick={(e) => e.stopPropagation()}><Checkbox small label={`Tick ${name}`} checked={ticked} onChange={onTick} /></td>
       <td className="n">{v.sysid}</td>
       <td className="b"><button type="button" className="linklike" style={{ all: 'unset' }} aria-label={`Select ${name}`}>{vehicleName(v)}</button></td>
       <td>{modeNow}{!armed && <span className="t3"> (disarmed)</span>}</td>
-      <td className="n">{(alt * units.alt.multiplier).toFixed(0)} {units.alt.name}</td>
+      <td className="n">{unitText(units, 'alt', alt)}</td>
       <td><Params vehicle={v.key} /></td>
       <td className={!open || said?.state === 'bad' ? 'rd' : said?.state === 'sending' ? 'cy' : 't2'}>{open ? said?.text ?? '' : 'No link'}</td>
     </tr>
   )
 }
 /** How many of its parameters are here. */
+const NO_COUNTS = { reported: 0, received: 0 }
 function Params({ vehicle }: { vehicle: string }) {
-  const [n, setN] = useState({ reported: 0, received: 0 })
-  useEffect(() => {
-    let gone = false
-    const look = () => void link.call('params.counts', { vehicle }).then((c) => { if (!gone) setN(c) }, () => undefined)
-    look()
-    const timer = setInterval(look, 1000)
-    return () => {
-      gone = true
-      clearInterval(timer)
-    }
-  }, [vehicle])
+  const n = usePoll(() => link.call('params.counts', { vehicle }), 1000, NO_COUNTS, [vehicle])
   if (!n.received) return <span className="t3">Not loaded</span>
   return n.received >= n.reported ? <span className="gn">Ready</span> : <span>{n.reported ? Math.floor((n.received * 100) / n.reported) : 0}%</span>
 }

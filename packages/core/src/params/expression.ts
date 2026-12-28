@@ -1,8 +1,10 @@
 /** A number typed as a sum: "2*4.5", "1/3", "sqrt(2)". What TP's table takes by way of mXparser, as far as anyone would type it. */
+import { DEG } from '../util/math.ts'
+
 const FUNCTIONS: Readonly<Record<string, (...a: number[]) => number>> = {
   sqrt: Math.sqrt, abs: Math.abs, exp: Math.exp, ln: Math.log, log10: Math.log10, log2: Math.log2,
   sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan,
-  rad: (d) => (d * Math.PI) / 180, deg: (r) => (r * 180) / Math.PI,
+  rad: (d) => d * DEG, deg: (r) => r / DEG,
   floor: Math.floor, ceil: Math.ceil, min: Math.min, max: Math.max,
 }
 /** NaN where it isn't one. A comma is a point, as TP has it. */

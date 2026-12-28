@@ -1,7 +1,8 @@
+import { angleDiff, clamp } from '@tgcs/core/util/math.ts'
 import { DISTANCE_UNITS, SPEED_UNITS, type Unit } from '@tgcs/core/util/units.ts'
+import { linkLevel } from '../../connection/format.ts'
 import { byName, type HudData, type HudOptions, type HudPart } from '../data.ts'
-import { angleDiff } from '../geometry.ts'
-import { BLINK_MS, HEADING_RANGE, TREND_SECONDS, clamp, itemLabel, known, targetLabel, type Item } from './rules.ts'
+import { BLINK_MS, HEADING_RANGE, TREND_SECONDS, itemLabel, known, targetLabel, type Item } from './rules.ts'
 
 /** 0 well, 1 a caution, 2 a warning */
 export type Alert = 0 | 1 | 2
@@ -117,7 +118,7 @@ function systems(d: HudData, o: HudOptions, live: boolean): SystemRow[] {
   if (!live) rows.push({ text: 'LOST', alert: 2, signal: 0, widest: '100%' })
   else if (!o.hide.has('link') && Number.isFinite(d.linkQuality)) {
     const q = clamp(d.linkQuality, 0, 100)
-    rows.push({ text: `${Math.round(q)}%`, alert: q >= 80 ? 0 : q >= 50 ? 1 : 2, signal: q, widest: '100%' })
+    rows.push({ text: `${Math.round(q)}%`, alert: linkLevel(q), signal: q, widest: '100%' })
   }
   const row = (id: 'ekf' | 'vibe', name: string, value: number, caution: number, warning: number) => {
     if (o.hide.has(id)) return

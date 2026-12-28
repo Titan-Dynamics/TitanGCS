@@ -94,7 +94,7 @@ export class RtspServer {
     this.end()
     const closed = new Promise<void>((r) => { this.#server.close(() => r()) })
     // what was sent last goes out
-    await pause(5)
+    await shortWait(5)
     for (const s of [this.#rtp, this.#rtcp]) s.close()
     await closed
   }
@@ -190,7 +190,7 @@ export class RtspServer {
       if (p.transport === 'udp') {
         for (let i = 0; i < packets.length && this.#players.has(p); i += 24) {
           // not all at once: a big key frame would overflow the player's socket
-          if (i) await pause(1)
+          if (i) await shortWait(1)
           if (!this.#players.has(p)) break
           for (const b of packets.slice(i, i + 24)) this.#rtp.send(b, p.pair[0], p.address, () => {})
         }
@@ -320,7 +320,7 @@ export class RtspServer {
 }
 
 /** Shorter than a timer can be on Windows (15 ms), and lets everything else go on. */
-async function pause(ms: number): Promise<void> {
+async function shortWait(ms: number): Promise<void> {
   const until = performance.now() + ms
   while (performance.now() < until) await new Promise((r) => { setImmediate(r) })
 }

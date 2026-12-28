@@ -1,6 +1,6 @@
 import { MIN_DATE } from './fields.ts'
 import type { FlightRecord } from './flight-record.ts'
-import type { LatLngAlt } from './geo.ts'
+import type { LatLngAlt } from '../mission/geodesy.ts'
 import { StatusTextAssembler } from './statustext.ts'
 
 /** What TP keeps in CurrentState's private fields: the values behind its properties, and the handlers' memory. */

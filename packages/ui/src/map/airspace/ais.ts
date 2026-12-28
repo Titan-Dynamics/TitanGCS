@@ -1,11 +1,11 @@
 import { create } from 'zustand'
 import type { AisVessel } from '@tgcs/core/api/ais.ts'
 import { link } from '../../stores/index.ts'
+import { followHost } from '../../stores/follow.ts'
 
 /** The ships vehicles have told of, as the link host last said: once a second while there are any. TP AIS.Vessels. */
 export const useAis = create<{ vessels: AisVessel[] }>(() => ({ vessels: [] }))
-link.on('ais', (vessels) => { useAis.setState({ vessels }) })
-link.onAttach(() => { link.call('ais.vessels', {}).then((vessels) => { useAis.setState({ vessels }) }, () => {}) })
+followHost({ ask: () => link.call('ais.vessels', {}), listen: (take) => link.on('ais', take), take: (vessels) => useAis.setState({ vessels }), channel: link })
 
 /**
  * TP FlightData.cs's tooltip of a ship. TP divides as integers, so 5.99 m/s says 5; here it is rounded. AIS_VESSEL's velocity

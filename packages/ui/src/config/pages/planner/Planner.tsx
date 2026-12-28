@@ -1,7 +1,8 @@
 import './planner.css'
 import { languageOf, languages } from '@tgcs/i18n'
-import { useEffect, useState, type ReactNode } from 'react'
-import { Button, Card, Checkbox, NumberField, Segmented, Select, showError, type Option } from '../../../components/index.ts'
+import { useEffect, useState } from 'react'
+import { Button, Card, Checkbox, KeyValue, NumberField, Segmented, Select, SettingCheck, SettingSelect, showError } from '../../../components/index.ts'
+import { setAspect, useAspect } from '../../../fly/hud/aspect.ts'
 import { MapSettings } from '../../../fly/map/MapSettings.tsx'
 import { UpdatesCard, useAppInfo } from '../../../help/UpdatesCard.tsx'
 import { protect } from '../../../shell/password.tsx'
@@ -15,17 +16,6 @@ import { showWindow } from '../../../windows/WindowHost.tsx'
 import { loadProfile, resetSettings, saveProfile } from './profiles.ts'
 import { SpeechCard } from './SpeechCard.tsx'
 
-function Line({ name, children }: { name: string; children: ReactNode }) {
-  return <div className="line"><span className="k">{name}</span>{children}</div>
-}
-function Tick({ setting, on = false, tip, children }: { setting: string; on?: boolean; tip?: string; children: string }) {
-  const [value, set] = useSetting(setting, on)
-  return <Checkbox checked={value} onChange={set} {...(tip !== undefined && { tip })}>{children}</Checkbox>
-}
-function Choose({ name, setting, first, options }: { name: string; setting: string; first: string; options: readonly Option<string>[] }) {
-  const [value, set] = useSetting(setting, first)
-  return <Line name={name}><Select label={name} onCard width={170} value={options.some((o) => o.value === value) ? value : first} onChange={set} options={options} /></Line>
-}
 const lengths = [{ value: 'Meters', label: 'Meters' }, { value: 'Feet', label: 'Feet' }]
 const speeds = [['meters_per_second', 'Meters per second'], ['fps', 'Feet per second'], ['kph', 'Kilometers per hour'], ['mph', 'Miles per hour'], ['knots', 'Knots']].map(([value, label]) => ({ value: value!, label: label! }))
 
@@ -50,8 +40,8 @@ function Rates() {
       <Segmented label="Telemetry rates" look="card" value={preset ?? ''} options={presetNames.map((p) => ({ value: p as string, label: p }))}
         onChange={(p) => rates.forEach((r, i) => writeSetting(r.key, ratePresets[p as keyof typeof ratePresets][i]!))} />
       {rates.map((r, i) => (
-        <Line key={r.key} name={r.name}><Select label={`${r.name} rate`} onCard width={130} value={now[i]} onChange={(hz) => writeSetting(r.key, hz)}
-          options={(r.hz as readonly number[]).map((hz) => ({ value: hz, label: rateName(hz) }))} placeholder={rateName(now[i]!)} /></Line>
+        <KeyValue key={r.key} name={r.name}><Select label={`${r.name} rate`} onCard width={130} value={now[i]} onChange={(hz) => writeSetting(r.key, hz)}
+          options={(r.hz as readonly number[]).map((hz) => ({ value: hz, label: rateName(hz) }))} placeholder={rateName(now[i]!)} /></KeyValue>
       ))}
     </Card>
   )
@@ -64,8 +54,8 @@ function Profile() {
   useEffect(read, [])
   return (
     <>
-      <Line name="Profile in use"><Select label="Profile in use" onCard width={170} value={list.current} placeholder="Default" onChange={(name) => void loadProfile(name).then(read)}
-        options={[...(list.current && !list.names.includes(list.current) ? [list.current] : []), ...list.names].map((n) => ({ value: n, label: n || 'Default' }))} /></Line>
+      <KeyValue name="Profile in use"><Select label="Profile in use" onCard width={170} value={list.current} placeholder="Default" onChange={(name) => void loadProfile(name).then(read)}
+        options={[...(list.current && !list.names.includes(list.current) ? [list.current] : []), ...list.names].map((n) => ({ value: n, label: n || 'Default' }))} /></KeyValue>
       <div className="fx g6"><Button onClick={() => void saveProfile(list.names, list.current).then((saved) => saved && read())}>Save</Button><span className="grow" />
         <Button variant="danger-text" onClick={() => void resetSettings(list.current)}>Reset</Button></div>
     </>
@@ -74,7 +64,7 @@ function Profile() {
 
 function Language() {
   const [chosen, choose] = useSetting('language', '')
-  return <Line name="Language"><Select label="Language" onCard width={170} value={languageOf(chosen || navigator.language)} onChange={choose} options={languages.map((l) => ({ value: l.code, label: l.name }))} /></Line>
+  return <KeyValue name="Language"><Select label="Language" onCard width={170} value={languageOf(chosen || navigator.language)} onChange={choose} options={languages.map((l) => ({ value: l.code, label: l.name }))} /></KeyValue>
 }
 
 function Appearance() {
@@ -82,24 +72,19 @@ function Appearance() {
   const [mode, setMode] = useSetting(modeKey, 'dark')
   const { list: themes, refused } = useThemes()
   const [moves, setMoves] = usePageTransitionChoice(), [autoHide, setAutoHide] = useAutoHide()
-  const [wide, setWide] = useSetting('HUD_SixteenXNine', true)
-  const [free, setFree] = useSetting('HUD_Freeform', false)
+  const aspect = useAspect()
   return (
     <Card title="Appearance">
       <Language />
-      <Line name="Interface"><Select label="Interface" onCard width={170} value={form} onChange={setForm} options={forms.map((f) => ({ value: f, label: f }))} /></Line>
-      <Line name="Theme"><Button size="small" title="Open the themes folder" onClick={openThemesFolder}>Open Folder</Button><Select label="Theme" onCard width={170} value={chosenTheme(theme)} onChange={chooseTheme} options={themes.map((t) => ({ value: t.id, label: t.problem ? `${t.name} (error)` : t.name }))} /></Line>
+      <KeyValue name="Interface"><Select label="Interface" onCard width={170} value={form} onChange={setForm} options={forms.map((f) => ({ value: f, label: f }))} /></KeyValue>
+      <KeyValue name="Theme"><Button size="small" title="Open the themes folder" onClick={openThemesFolder}>Open Folder</Button><Select label="Theme" onCard width={170} value={chosenTheme(theme)} onChange={chooseTheme} options={themes.map((t) => ({ value: t.id, label: t.problem ? `${t.name} (error)` : t.name }))} /></KeyValue>
       {refused && <span className="s12 yl" role="alert">{refused}</span>}
-      <Line name="Page transitions"><Select label="Page transitions" onCard width={170} value={moves} onChange={setMoves}
-        options={[{ value: 'theme', label: 'Theme setting' }, { value: 'off', label: 'Off' }, { value: 'blink', label: 'Blink' }, { value: 'swipe', label: 'Swipe' }, { value: 'zoom', label: 'Zoom' }, { value: 'crossfade', label: 'Crossfade' }, { value: 'slide', label: 'Slide' }, { value: 'blur', label: 'Blur' }]} /></Line>
-      <Line name="Light or dark"><Select label="Light or dark" onCard width={170} value={mode} onChange={setMode} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System' }]} /></Line>
-      <Line name="HUD"><Select label="HUD shape" onCard width={170} value={free ? 'free' : wide ? '16:9' : '4:3'} options={[{ value: '16:9', label: '16:9' }, { value: '4:3', label: '4:3' }, { value: 'free', label: 'Fill the space' }]}
-        onChange={(v) => {
-          if (v !== 'free') setWide(v === '16:9')
-          setFree(v === 'free')
-        }} /></Line>
+      <KeyValue name="Page transitions"><Select label="Page transitions" onCard width={170} value={moves} onChange={setMoves}
+        options={[{ value: 'theme', label: 'Theme setting' }, { value: 'off', label: 'Off' }, { value: 'blink', label: 'Blink' }, { value: 'swipe', label: 'Swipe' }, { value: 'zoom', label: 'Zoom' }, { value: 'crossfade', label: 'Crossfade' }, { value: 'slide', label: 'Slide' }, { value: 'blur', label: 'Blur' }]} /></KeyValue>
+      <KeyValue name="Light or dark"><Select label="Light or dark" onCard width={170} value={mode} onChange={setMode} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System' }]} /></KeyValue>
+      <KeyValue name="HUD"><Select label="HUD shape" onCard width={170} value={aspect} onChange={setAspect} options={[{ value: '16:9', label: '16:9' }, { value: '4:3', label: '4:3' }, { value: 'free', label: 'Fill the space' }]} /></KeyValue>
       <Checkbox checked={autoHide} onChange={setAutoHide} tip="A press on the logo shows it. Choosing a theme sets it to the theme's.">Auto hide left panel when connected</Checkbox>
-      <Tick setting="always_fullscreen" on>Always start full screen</Tick>
+      <SettingCheck setting="always_fullscreen" first>Always start full screen</SettingCheck>
     </Card>
   )
 }
@@ -118,10 +103,10 @@ function General() {
   return (
     <Card title="General">
       <Profile />
-      {!inBrowser && <Line name="Log folder"><span className="el s12" style={{ maxWidth: 150, direction: 'rtl' }} data-tip={shown}>{`\u200E${shown}`}</span><Button size="small" onClick={() => void browse()}>Browse</Button></Line>}
-      <Tick setting="ask_mode_change">Ask before changing mode</Tick>
+      {!inBrowser && <KeyValue name="Log folder"><span className="el s12" style={{ maxWidth: 150, direction: 'rtl' }} data-tip={shown}>{`\u200E${shown}`}</span><Button size="small" onClick={() => void browse()}>Browse</Button></KeyValue>}
+      <SettingCheck setting="ask_mode_change">Ask before changing mode</SettingCheck>
       <Checkbox checked={protectedNow} onChange={(on) => void protect(on)}>Password protect SETUP and SETTINGS</Checkbox>
-      <Tick setting="analyticsoptout" tip="Which screens and tools are used, under a random id. With this ticked nothing is sent.">Opt out of anonymous statistics</Tick>
+      <SettingCheck setting="analyticsoptout" tip="Which screens and tools are used, under a random id. With this ticked nothing is sent.">Opt out of anonymous statistics</SettingCheck>
       <Checkbox checked={debug} onChange={(on) => useDebugMavlink.setState({ on })} tip="Until TitanGCS is closed">Write every MAVLink message to the Console</Checkbox>
       {/* the window of FLY's map */}
       <div className="fx g6 wrap"><Button size="small" onClick={() => setMap(true)}>Map Settings</Button><Button size="small" onClick={() => showWindow('all-settings')}>All Settings</Button></div>
@@ -144,17 +129,17 @@ export default function Planner() {
         <div className="col">
           <Rates />
           <Card title="Connection">
-            <Tick setting="auto_connect_usb" on>Auto-connect over USB</Tick>
-            <Tick setting="loadwpsonconnect" on>Load waypoints on connect</Tick>
-            <Tick setting="Params_BG">Load active vehicle's params in background</Tick>
-            <Tick setting="param_background_others" on>Load other vehicle's params in background</Tick>
-            <Tick setting="CHK_resetapmonconnect" tip="Pulses DTR as a serial port opens. Leave off for an ESP32 or ELRS TX, which it would reset">Reboot board on serial connect (DTR)</Tick>
-            <Line name="GCS ID"><NumberField aria-label="GCS ID" onCard width={130} min={1} max={4294967295} value={gcs} onChange={(v) => setGcs(Math.trunc(v))} /></Line>
+            <SettingCheck setting="auto_connect_usb" first>Auto-connect over USB</SettingCheck>
+            <SettingCheck setting="loadwpsonconnect" first>Load waypoints on connect</SettingCheck>
+            <SettingCheck setting="Params_BG">Load active vehicle's params in background</SettingCheck>
+            <SettingCheck setting="param_background_others" first>Load other vehicle's params in background</SettingCheck>
+            <SettingCheck setting="CHK_resetapmonconnect" tip="Pulses DTR as a serial port opens. Leave off for an ESP32 or ELRS TX, which it would reset">Reboot board on serial connect (DTR)</SettingCheck>
+            <KeyValue name="GCS ID"><NumberField aria-label="GCS ID" onCard width={130} min={1} max={4294967295} value={gcs} onChange={(v) => setGcs(Math.trunc(v))} /></KeyValue>
           </Card>
           <Card title="Default units">
-            <Choose name="Distance" setting="distunits" first="Meters" options={lengths} />
-            <Choose name="Speed" setting="speedunits" first="meters_per_second" options={speeds} />
-            <Choose name="Altitude" setting="altunits" first="Meters" options={lengths} />
+            <SettingSelect name="Distance" setting="distunits" first="Meters" options={lengths} onCard />
+            <SettingSelect name="Speed" setting="speedunits" first="meters_per_second" options={speeds} onCard />
+            <SettingSelect name="Altitude" setting="altunits" first="Meters" options={lengths} onCard />
             <span className="t3 s12">Software pages show raw values, not these units.</span>
           </Card>
         </div>

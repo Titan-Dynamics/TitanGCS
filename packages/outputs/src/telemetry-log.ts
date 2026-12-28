@@ -1,16 +1,11 @@
 import { createWriteStream, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { LogWriter } from '@tgcs/core/host/link-host.ts'
-
-const two = (n: number) => String(n).padStart(2, '0')
+import { fileStamp, freeName } from '@tgcs/core/util/time.ts'
 
 /** TP MainV2.doConnect: "yyyy-MM-dd HH-mm-ss", with -1, -2 and so on when there is one already. */
-export function logName(dir: string, at: Date, exists: (path: string) => boolean = existsSync): string {
-  const base = join(dir, `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${two(at.getHours())}-${two(at.getMinutes())}-${two(at.getSeconds())}`)
-  let name = base
-  for (let n = 1; exists(`${name}.tlog`) || exists(`${name}.rlog`); n++) name = `${base}-${n}`
-  return name
-}
+export const logName = (dir: string, at: Date, exists: (path: string) => boolean = existsSync): string =>
+  freeName(join(dir, fileStamp(at)), (n) => exists(`${n}.tlog`) || exists(`${n}.rlog`))
 
 /** Opens a .tlog and its .rlog. A disk that fails stops the log, not the link. */
 export function createLog(dir: string | undefined, failed: (message: string) => void = () => {}): LogWriter | undefined {

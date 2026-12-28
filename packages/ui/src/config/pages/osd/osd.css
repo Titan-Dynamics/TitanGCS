@@ -26,7 +26,6 @@
 .osd-items{flex:1 1 0;min-height:120px;overflow:auto}
 .osd-item{display:grid;grid-template-columns:48px minmax(0,1fr) 78px;align-items:center;gap:8px;min-height:30px;padding:0 10px;border-bottom:1px solid var(--sep)}
 .osd-item.hd{position:sticky;top:0;z-index:1;min-height:28px}
-.osd-item.on{background:var(--sel);color:var(--on-sel);--t2:var(--sel-t2)}
 /* an item's name, and what it shows after it, dim */
 .osd-what{display:flex;align-items:baseline;gap:14px;min-width:0}
 .osd-what>b{flex:none;font-weight:var(--w7)}

@@ -1,22 +1,14 @@
-/** TP MissionPlannerTests/Controls: Map3DTerrainTests.cs from VehicleTrackerTests on, TailsitterFrameTests.cs, VehiclePositionTests.cs; and what TP has no tests for. */
+/** TP MissionPlannerTests/Controls: Map3DTerrainTests.cs (VehicleTrackerTests, CloudFieldTests), TailsitterFrameTests.cs, VehiclePositionTests.cs; and what TP has no tests for. */
 import { describe, expect, it } from 'vitest'
 import { between, expectedFrame, fromEuler, pitchedUp, SETTLE_MS, TailsitterFrame, toEuler, type Expect } from '../../src/map3d/attitude.ts'
-import { chase, dragged, firstPerson, forwardOf, lookFrom, MapFollower, viewMatrix, zoomed } from '../../src/map3d/camera.ts'
 import { CLOUD_LAYERS, CLOUD_SEED, CLOUD_TEXTURE, cloudBase, cloudCover, cloudCoverages, cloudTexture, DEFAULT_DENSITY, MAX_DENSITY } from '../../src/map3d/clouds.ts'
 import { WorldFrame } from '../../src/map3d/frame.ts'
-import { GroundPatches } from '../../src/map3d/ground.ts'
-import { multiply, perspective, toScreen } from '../../src/map3d/matrix.ts'
-import { beaconPulse, drawHeight, homeReference, MARKER_FADE, markerOpacity, navigationTarget, planLine, scenePoints, targetPoints } from '../../src/map3d/mission.ts'
-import { flatNormals, modelFor, packModel, parseStl, unpackModel } from '../../src/map3d/model.ts'
+import { glbModel, MODEL_NAMES, modelFor, OWN, parseStl, PRIMARY, SECONDARY, flatNormals, stlModel } from '../../src/map3d/model.ts'
 import { FRESH_MS, HIGH_LATENCY_FRESH_MS, positionKnown } from '../../src/map3d/place.ts'
-import { FrameStats } from '../../src/map3d/stats.ts'
 import { VehicleTracker, type Fix } from '../../src/map3d/tracker.ts'
-import { facingCircle, pure, sceneTraffic, trafficColor } from '../../src/map3d/traffic.ts'
-import { directionLine, Trail, turnArc } from '../../src/map3d/trail.ts'
-import { MAV_CMD, MAV_FRAME, MAV_TYPE } from '../../src/mavlink/generated/enums.ts'
-import { distanceOf, newpos } from '../../src/mission/geodesy.ts'
-import type { MissionItem } from '../../src/mission/item.ts'
-import type { Plane } from '../../src/outputs/adsb/plane.ts'
+import { pure, trafficColor } from '../../src/map3d/traffic.ts'
+import { MAV_TYPE } from '../../src/mavlink/generated/enums.ts'
+import { newpos } from '../../src/mission/geodesy.ts'
 
 const still = { x: 0, y: 0, z: 0 }
 const here = { lat: 40, lng: -105, alt: 1700 }
@@ -40,6 +32,14 @@ describe('VehicleTracker', () => {
   it('disarmed goes straight to its fix', () => expect(gap(false, 50)).toBeLessThan(0.01))
   it('armed a short move is eased', () => expect(gap(true, 50)).toBeGreaterThan(1))
   it('armed a jump of over a hundred meters is jumped to', () => expect(gap(true, 500)).toBeLessThan(0.01))
+  it('stands where it is told to on the ground, and never under it', () => {
+    const at = (alt: number, smooth: boolean) => {
+      const t = new VehicleTracker()
+      t.update(frameAt(), fix({ armed: false, position: { ...here, alt } }), 1700.03, smooth, 0)
+      return t.z
+    }
+    for (const smooth of [true, false]) expect([at(1690, smooth), at(1700, smooth), at(1705, smooth)]).toEqual([1700.03, 1700.03, 1705])
+  })
   it('moves on by its velocity between two fixes, and not for long after the last', () => {
     const f = frameAt()
     const t = new VehicleTracker()
@@ -220,28 +220,6 @@ describe('VehiclePosition', () => {
   })
 })
 
-describe('markers and beacons', () => {
-  it('markers fade as the vehicle nears them', () => {
-    expect([3, 1, 0.25, 0].map((k) => markerOpacity(MARKER_FADE * k))).toEqual([1, 1, 0, 0])
-    let last = 0
-    for (let d = MARKER_FADE / 4 + 1; d < MARKER_FADE; d++) {
-      const o = markerOpacity(d)
-      expect(o > last && o < 1).toBe(true)
-      last = o
-    }
-  })
-  it('a ring grows to the full size and fades out', () => {
-    expect(beaconPulse(0).scale).toBeLessThan(0.2)
-    expect(beaconPulse(0).opacity).toBeGreaterThan(0.5)
-    expect(beaconPulse(1).scale).toBeCloseTo(1, 9)
-    expect(beaconPulse(1).opacity).toBeCloseTo(0, 6)
-    for (let a = 0.05; a <= 1; a += 0.05) {
-      expect(beaconPulse(a).scale).toBeGreaterThan(beaconPulse(a - 0.05).scale)
-      expect(beaconPulse(a).opacity).toBeLessThan(beaconPulse(a - 0.05).opacity)
-    }
-  })
-})
-
 describe('CloudField', () => {
   it('the lowest layer clears the vehicle and the ground', () => {
     expect([cloudBase(100, 150), cloudBase(100, 3000)]).toEqual([1600, 4000])
@@ -277,140 +255,7 @@ describe('CloudField', () => {
   })
 })
 
-it('FrameStats keeps the latest frames oldest first', () => {
-  const s = new FrameStats(4)
-  for (let i = 1; i <= 6; i++) s.add(10 * i, i)
-  expect([0, 1, 2, 3].map((i) => [s.interval(i), s.cpu(i)])).toEqual([[30, 3], [40, 4], [50, 5], [60, 6]])
-  expect([s.averageFps(), s.lowFps(), s.currentFps(2), s.meanCpu(2)].map((v) => +v.toFixed(6))).toEqual([1000 / 45, 1000 / 60, 1000 / 55, 5.5].map((v) => +v.toFixed(6)))
-})
-
-const item = (command: number, lat: number, lng: number, alt: number, frame: number = MAV_FRAME.GLOBAL_RELATIVE_ALT): MissionItem =>
-  ({ command, frame, lat, lng, alt, p1: 0, p2: 0, p3: 0, p4: 0 }) as MissionItem
-const ground = (lat: number) => 100 + (lat - 40) * 10_000
-
-describe('the mission', () => {
-  const home = { lat: 40, lng: -105, alt: 90 }
-  const items = [
-    item(MAV_CMD.WAYPOINT, 40, -105, 90, MAV_FRAME.GLOBAL), item(MAV_CMD.TAKEOFF, 0, 0, 50), item(MAV_CMD.WAYPOINT, 40.01, -105, 50),
-    item(MAV_CMD.DO_SET_ROI, 40.02, -105.01, 0), item(MAV_CMD.DO_SET_ROI_LOCATION, 40.02, -105.02, 0),
-    item(MAV_CMD.WAYPOINT, 40.02, -105, 60, MAV_FRAME.GLOBAL_TERRAIN_ALT), item(MAV_CMD.WAYPOINT, 40.03, -105, 700, MAV_FRAME.GLOBAL),
-  ].map((i, seq) => ({ seq, item: i }))
-  const points = scenePoints(home, undefined, items)
-  it('labels home, items by their number and regions of interest', () => {
-    expect(points.map((p) => p.label)).toEqual(['H', '2', 'R', 'R', '5', '6'])
-    // each item's command, which the 2D map colors its marker by, and so the 3D one; home is no item
-    expect(points.map((p) => p.command === undefined)).toEqual([true, false, false, false, false, false])
-  })
-  it('draws each at its frame\'s height', () => {
-    const ref = homeReference(home, ground)
-    expect(ref).toBe(100)
-    expect([0, 1, 4, 5].map((i) => Math.round(drawHeight(points[i]!, ref, ground)))).toEqual([100, 150, 360, 700])
-    expect(drawHeight(points[1]!, homeReference(home, () => undefined), () => undefined)).toBe(140)
-  })
-  it('the line goes through what is flown to, not to a region of interest, and follows the ground', () => {
-    const { path, complete } = planLine(points, 100, ground)
-    expect(complete).toBe(true)
-    expect(path[0]).toMatchObject({ lat: 40.01, alt: 150 })
-    expect(path.at(-1)).toMatchObject({ lat: 40.03, alt: 700 })
-    expect(path.every((p) => p.lng === -105)).toBe(true)
-    const middle = path.find((p) => p.lat > 40.0149)!
-    // 100 m up the ground, and the height over it half way from -50 to 60
-    expect(Math.abs(middle.alt - (ground(middle.lat) - 50 + 110 * ((middle.lat - 40.01) / 0.01)))).toBeLessThan(1)
-    expect(planLine(points, 100, () => undefined).complete).toBe(false)
-  })
-  it('P-FIX-41: the bearing line goes to the waypoint the vehicle flies to', () => {
-    // item 5 of a mission with items that have no place, which an index would miss
-    expect(navigationTarget('Auto', 5, points)).toMatchObject({ lat: 40.02, lng: -105 })
-    expect(navigationTarget('Auto', 1, points)).toBeUndefined()
-    expect(navigationTarget('RTL', 5, points)).toMatchObject({ kind: 'home' })
-    expect(navigationTarget('FBWA', 5, points)).toBeUndefined()
-    const guided = targetPoints('Guided', item(MAV_CMD.WAYPOINT, 40.005, -105, 30), undefined, 90)
-    expect(navigationTarget('Guided', 5, [...points, ...guided])).toMatchObject({ label: 'G', alt: 30, frame: MAV_FRAME.GLOBAL_RELATIVE_ALT })
-  })
-  it('a target the vehicle reports is drawn once, at its height above home', () => {
-    const g = item(MAV_CMD.WAYPOINT, 40.005, -105, 30)
-    expect(targetPoints('Guided', g, { lat: 40.005, lng: -105, alt: 120 }, 90)).toHaveLength(1)
-    expect(targetPoints('Auto', undefined, { lat: 40.01, lng: -105, alt: 140 }, 90)).toMatchObject([{ kind: 'target', alt: 50 }])
-  })
-})
-
-describe('the trail', () => {
-  it('P-FIX-10: keeps its length when the limit changes as it grows, and through a move of the origin', () => {
-    const f = frameAt()
-    const trail = new Trail()
-    for (let i = 0; i < 500; i++) trail.record(f, { x: i, y: 0, z: 10 }, true, true, i < 300 ? 200 : i < 400 ? 50 : 3000)
-    expect(trail.count).toBe(50 + 100)
-    const line = trail.line(f, { x: 500, y: 0, z: 10 }, false, still)
-    expect(line.length).toBe(151 * 3)
-    for (let i = 3; i < line.length - 3; i += 3) expect(line[i]! - line[i - 3]!).toBeCloseTo(1, 6)
-    const before = f.originN
-    f.update(40.2, -105)
-    expect(trail.line(f, still, false, still)[1]).toBeCloseTo(before - f.originN, 3)
-  })
-  it('waits for a height, stops disarmed, and smoothed it ends at the vehicle', () => {
-    const f = frameAt()
-    const trail = new Trail()
-    for (let i = 0; i < 100; i++) trail.record(f, { x: i, y: i % 2, z: i < 20 ? 0 : 10 }, true, true, 3000)
-    expect(trail.count).toBe(100 - 20 - 29)
-    trail.record(f, { x: 0, y: 0, z: 10 }, true, false, 3000)
-    expect(trail.count).toBe(51)
-    const line = trail.line(f, { x: 100, y: 0, z: 10 }, true, { x: 0, y: 10, z: 0 })
-    expect(line.slice(-3).map((v) => Math.round(v * 1e6) / 1e6)).toEqual([100, 0, 10])
-    expect(line.every(Number.isFinite)).toBe(true)
-  })
-  it('the bearing lines are 100 m long and the arc turns to the side of the radius', () => {
-    expect(directionLine(still, 90, 0).map(Math.round)).toEqual([0, 0, 0, 100, 0, 0])
-    expect(turnArc(still, 0, 0.5, 0)).toEqual([])
-    expect(turnArc(still, 0, Infinity, 0)).toEqual([])
-    const right = turnArc(still, 0, 100, 0)
-    expect(right.at(-3)).toBeGreaterThan(50)
-    expect(turnArc(still, 0, -100, 0).at(-3)).toBeLessThan(-50)
-    let length = 0
-    for (let i = 3; i < right.length; i += 3) length += Math.hypot(right[i]! - right[i - 3]!, right[i + 1]! - right[i - 2]!)
-    expect(length).toBeCloseTo(200, 0)
-  })
-})
-
-describe('cameras', () => {
-  const v = { x: 10, y: 20, z: 100, roll: 30, pitch: 0, yaw: 90 }
-  it('chase is behind the heading', () => {
-    const c = chase(v, 10, 2, 0)
-    expect([c.eye.x, c.eye.y, c.eye.z].map((n) => +n.toFixed(6))).toEqual([0, 20, 102])
-  })
-  it('first person looks along the nose, rolls with it and stays out of the ground', () => {
-    const c = firstPerson(v, 150)
-    expect(c.eye.z).toBe(150)
-    expect(forwardOf(c).x).toBeCloseTo(1, 9)
-    const vp = multiply(perspective(1, 1, 0.1, 1000), viewMatrix(c))
-    // rolled right, the horizon to the right is higher in the picture
-    const p = toScreen(vp, { x: c.eye.x + 100, y: c.eye.y - 20, z: c.eye.z }, 100, 100)!
-    expect(p.x).toBeGreaterThan(50)
-    expect(p.y).toBeLessThan(50)
-  })
-  it('dragging and the wheel do not snap what the dialog allows back into their own limits', () => {
-    expect(dragged({ distance: 1, height: 50, angle: 0 }, 10, 1)).toMatchObject({ angle: 5, height: 50 })
-    expect(dragged({ distance: 1, height: 50, angle: 0 }, 0, -10).height).toBeCloseTo(49.95)
-    expect(zoomed({ distance: 60, height: 0, angle: 0 }, 1).distance).toBeCloseTo(59.9)
-    expect(zoomed({ distance: 0.1, height: 0, angle: 0 }, 5).distance).toBe(0.1)
-  })
-  it('disconnected it follows the 2D map once that rests, or at once after a jump', () => {
-    const f = new MapFollower()
-    const go = (lat: number, now: number) => f.update({ lat, lng: 0.1 }, now, distanceOf)!.lat
-    expect(go(40, 0)).toBe(40)
-    expect(go(40.005, 100)).toBe(40)
-    expect(go(40.005, 1000)).toBe(40)
-    expect(go(40.005, 1200)).toBe(40.005)
-    expect(go(41, 1300)).toBe(41)
-  })
-  it('looks from a point', () => expect(lookFrom(still, 0, 90).look.z).toBeCloseTo(100, 9))
-})
-
 describe('aircraft', () => {
-  const now = 2_000_000
-  const plane = (o: Partial<Plane>): Plane => ({
-    id: 'ABC123', callsign: 'TEST1', lat: 40, lng: -105, alt: 2000, heading: 90, trackKnown: true, speed: 100, verticalSpeed: 0, squawk: 1200, category: 'A3', type: 'B738',
-    onGround: false, threat: 0, source: 'api', time: now, positionTime: now, ...o,
-  })
   it('goes by distance from red to green, gray on the ground', () => {
     expect([1000, 5000, 7500, 10_000, 15_000, 20_000, 40_000].map((d) => trafficColor(d, false))).toEqual([[1, 0, 0], [1, 0, 0], [1, 0.5, 0], [1, 1, 0], [0.5, 1, 0], [0, 1, 0], [0, 1, 0]])
     expect(trafficColor(1000, true)).toEqual([0.7, 0.7, 0.7])
@@ -421,32 +266,45 @@ describe('aircraft', () => {
     // as pure as it can be, between two as well
     expect([pure([0.875, 0.75, 0]), pure([1, 0, 0.2]), pure([0.5, 0.5, 0.5])]).toEqual([[1, 0.75 / 0.875, 0], [1, 0, 0.2], [0.5, 0.5, 0.5]])
   })
-  it('leaves out the far and the stale, carries the rest on and puts the far ones first', () => {
-    const list = sceneTraffic([plane({ id: '1' }), plane({ id: '2', lat: 40.1 }), plane({ id: '3', lat: 41 }), plane({ id: '4', time: now - 31_000 }), plane({ id: '5', lat: 0, lng: 0 })], here, 500, true, now + 5000, () => undefined)
-    expect(list.map((a) => a.plane.id)).toEqual(['2', '1'])
-    expect(list[1]!.distance).toBeGreaterThan(490)
-    expect(list[1]!.radius).toBe(250)
-    const parked = sceneTraffic([plane({ onGround: true, alt: 0 })], here, 500, true, now + 5000, () => 1600)[0]!
-    expect([parked.position.alt, parked.radius]).toEqual([1610, 50])
-  })
-  it('the circle faces the camera', () => {
-    const c = facingCircle({ x: 100, y: 50, z: 20 }, 10, still)
-    for (let i = 0; i < c.length; i += 3) {
-      const d = [c[i]! - 100, c[i + 1]! - 50, c[i + 2]! - 20] as const
-      expect(Math.hypot(...d)).toBeCloseTo(10, 6)
-      expect(d[0] * 100 + d[1] * 50 + d[2] * 20).toBeCloseTo(0, 4)
-    }
-  })
 })
 
 describe('models', () => {
   const text = 'solid a\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 10 0 0\nvertex 0 10 0\nendloop\nendfacet\nendsolid'
-  it('each type has its own, a quadplane by Q_ENABLE too', () => {
-    expect([MAV_TYPE.FIXED_WING, MAV_TYPE.HEXAROTOR, MAV_TYPE.VTOL_TILTROTOR, MAV_TYPE.HELICOPTER, MAV_TYPE.GROUND_ROVER, MAV_TYPE.SURFACE_BOAT, MAV_TYPE.SUBMARINE, MAV_TYPE.AIRSHIP].map((t) => modelFor(t, false)))
-      .toEqual(['plane', 'copter', 'quadplane', 'helicopter', 'rover', 'boat', 'sub', 'plane'])
-    expect(modelFor(MAV_TYPE.FIXED_WING, true)).toBe('quadplane')
+  it('each type has its own, each multirotor too, a quadplane by Q_ENABLE too', () => {
+    const T = MAV_TYPE
+    const of = (types: readonly number[]) => types.map((t) => modelFor(t, false))
+    expect(of([T.FIXED_WING, T.VTOL_TILTROTOR, T.VTOL_TAILSITTER_QUADROTOR, T.HELICOPTER, T.GROUND_ROVER, T.SURFACE_BOAT, T.SUBMARINE, T.AIRSHIP, T.GENERIC]))
+      .toEqual(['plane', 'quadplane', 'quadplane', 'helicopter', 'rover', 'boat', 'sub', 'plane', 'plane'])
+    expect(of([T.QUADROTOR, T.HEXAROTOR, T.OCTOROTOR, T.TRICOPTER, T.COAXIAL, T.DODECAROTOR])).toEqual(['quadrotor', 'hexarotor', 'octorotor', 'tricopter', 'coaxial', 'dodecarotor'])
+    // the multirotors there is no model of
+    expect(of([T.DECAROTOR, T.GENERIC_MULTIROTOR])).toEqual(['copter', 'copter'])
+    expect(modelFor(T.FIXED_WING, true)).toBe('quadplane')
+    expect(modelFor(T.QUADROTOR, true)).toBe('quadrotor')
+    // every one there is, is had by a type
+    expect(new Set(Object.values(T).map((t) => modelFor(t, false)))).toEqual(new Set(MODEL_NAMES))
   })
-  it('reads text and binary STL alike, turned as TP does, and packs it', () => {
+  it('a GLB model in the map\'s axes, in millimeters: the nose along +y, right +x, up +z; its parts by their color', () => {
+    // a triangle in each: glTF has the nose to +z, x to the left and +y up, in meters
+    const mesh = (material: string, position: number[], color = material === 'secondary' ? [0, 0, 0] : [1, 1, 1]) => ({ material, color, position: Float32Array.from(position), index: Uint32Array.from([0, 1, 2]) })
+    const m = glbModel([
+      mesh('primary', [0, 0, 1, -0.5, 0, 0, 0, 0.25, 0]),
+      mesh('secondary', [0.5, 0, 0, 0, 0, -1, 0, 0.1, 0]),
+      mesh('disc', [0, 0.3, 0, 1, 0.3, 0, 0, 0.3, 1]),
+    ])
+    expect([...m.points].map((v) => v + 0)).toEqual([0, 1000, 0, 500, 0, 0, 0, 0, 250, -500, 0, 0, 0, -1000, 0, 0, 0, 100])
+    expect([...m.parts]).toEqual([PRIMARY, PRIMARY, PRIMARY, SECONDARY, SECONDARY, SECONDARY])
+    expect([...m.discs].map((v) => v + 0)).toEqual([0, 0, 300, -1000, 0, 300, 0, 1000, 300])
+    // turned, not mirrored: a face that was seen from outside still is
+    const up = glbModel([mesh('primary', [0, 0, 0, -1, 0, 0, 0, 0, 1])])
+    expect([...flatNormals(up.points).subarray(0, 3)].map((v) => v + 0)).toEqual([0, 0, 1])
+    // white and black alone are the app's to change: a logo and a lens near to them keep what they have
+    const kept = glbModel([mesh('titan', [0, 0, 0, 1, 0, 0, 0, 1, 0], [0.854992608, 0.854992608, 0.854992608]), mesh('lens', [0, 0, 0, 1, 0, 0, 0, 1, 0], [0.005605392, 0.005605392, 0.005605392])])
+    expect([...kept.parts]).toEqual(Array(6).fill(OWN))
+    expect([...kept.colors]).toEqual([...Array(9).fill(0xee), ...Array(9).fill(0x11)])
+    // a corner that is not there
+    expect(() => glbModel([{ material: 'primary', color: [1, 1, 1], position: new Float32Array(9), index: Uint32Array.from([0, 1, 5]) }])).toThrow('not there')
+  })
+  it('reads text and binary STL alike, turned by -90° about the vertical, all of it in the first color', () => {
     const t = parseStl(new TextEncoder().encode(text))
     expect([...t].map((v) => v + 0)).toEqual([0, 0, 0, 0, -10, 0, 10, 0, 0])
     const b = new DataView(new ArrayBuffer(134))
@@ -454,34 +312,17 @@ describe('models', () => {
     ;[0, 0, 1, 0, 0, 0, 10, 0, 0, 0, 10, 0].forEach((v, i) => b.setFloat32(84 + i * 4, v, true))
     expect(parseStl(new Uint8Array(b.buffer))).toEqual(t)
     expect([...flatNormals(t).subarray(0, 3)].map((v) => v + 0)).toEqual([0, 0, 1])
-    const back = unpackModel(packModel(t).buffer as ArrayBuffer)
-    back.forEach((v, i) => expect(v).toBeCloseTo(t[i]!, 3))
+    const own = stlModel(new TextEncoder().encode(text))
+    expect([[...own.parts], own.discs.length]).toEqual([[PRIMARY, PRIMARY, PRIMARY], 0])
+  })
+  it('is lit the way its corners face where the file says, turned as they are, and face by face where it does not', () => {
+    const face = { material: 'primary', color: [1, 1, 1], position: Float32Array.from([0, 0, 0, -1, 0, 0, 0, 0, 1]), index: Uint32Array.from([0, 1, 2]) }
+    // glTF's left, up and ahead
+    expect([...glbModel([{ ...face, normal: Float32Array.from([1, 0, 0, 0, 1, 0, 0, 0, 1]) }]).normals].map((v) => v + 0)).toEqual([-1, 0, 0, 0, 0, 1, 0, 1, 0])
+    expect([...glbModel([face]).normals].map((v) => v + 0)).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 1])
   })
   it('says what is wrong with another file', () => {
     expect(() => parseStl(new TextEncoder().encode('hello'))).toThrow('This is not an STL file')
     expect(() => parseStl(new TextEncoder().encode(text.replace('10 0 0', 'x 0 0')))).toThrow('not numbers')
   })
-})
-
-it('the ground is fetched once for a place, known from then on, and asked for again while it downloads', async () => {
-  let now = 0
-  const asked: number[] = []
-  let answer = { heights: new Float32Array(65 * 65).fill(NaN), loading: true }
-  const g = new GroundPatches(async (id) => {
-    asked.push(id.x)
-    return answer
-  }, () => now)
-  const settle = () => new Promise((r) => setTimeout(r, 0))
-  expect(g.at(40, -105)).toBeUndefined()
-  expect(g.at(40, -105)).toBeUndefined()
-  await settle()
-  expect(g.at(40, -105)).toBeUndefined()
-  expect(asked).toHaveLength(1)
-  now = 2001
-  answer = { heights: new Float32Array(65 * 65).fill(1600), loading: false }
-  g.at(40, -105)
-  await settle()
-  expect(g.at(40, -105)).toBe(1600)
-  now = 1e6
-  expect([g.at(40, -105), g.at(89, 0), asked.length, g.version]).toEqual([1600, undefined, 2, 2])
 })

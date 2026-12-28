@@ -1,3 +1,4 @@
+import { flatDistance } from '@tgcs/core/mission/geodesy.ts'
 import type { LngLat } from './MapView.tsx'
 
 /** a place this near 0, 0 is a vehicle without a fix, in degrees; one this far from the last, in meters, is not where it flew to since */
@@ -11,7 +12,7 @@ export function addPoint<P extends LngLat>(track: readonly P[], at: P, limit: nu
   if (Math.abs(at.lat) < NOWHERE && Math.abs(at.lng) < NOWHERE) return undefined
   const last = track.at(-1)
   if (last && last.lat === at.lat && last.lng === at.lng) return undefined
-  if (last && Math.hypot(at.lat - last.lat, (at.lng - last.lng) * Math.cos((at.lat * Math.PI) / 180)) * 111_320 > JUMP) return [keep(at)]
+  if (last && flatDistance(at, last) > JUMP) return [keep(at)]
   return [...track.slice(Math.max(0, track.length + 1 - limit)), keep(at)]
 }
 

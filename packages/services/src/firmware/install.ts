@@ -8,6 +8,7 @@ import { parseIntelHex, type Segment } from '@tgcs/core/firmware/hex.ts'
 import { boardIds, platformOf, type FirmwareInfo } from '@tgcs/core/firmware/manifest.ts'
 import { defaultLinkConfig, doCommand, Link } from '@tgcs/core/link/index.ts'
 import { MAV_CMD } from '@tgcs/core/mavlink/index.ts'
+import { idle } from '@tgcs/core/util/time.ts'
 import { readFile } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -87,7 +88,7 @@ export class Installer {
   async watch(signal: AbortSignal, busy: () => boolean, seen: (b: BoardSeen | { gone: string } | { came: string }) => void): Promise<void> {
     let known = new Set((await this.#hw.serialPorts()).map((p) => p.path))
     while (!signal.aborted) {
-      await delay(1000, undefined, { signal }).catch(() => undefined)
+      await idle(1000, signal)
       if (signal.aborted) return
       if (busy()) {
         known = new Set((await this.#hw.serialPorts()).map((p) => p.path))

@@ -1,4 +1,7 @@
 /** The four round gauges. TP GCSViews/FlightData.cs tabPage1_Resize and the AGauges of FlightData.Designer.cs. */
+import { plotValue } from '@tgcs/core/plots/multi-plot.ts'
+import type { DisplayUnits } from '@tgcs/core/util/units.ts'
+
 export interface Scale { min: number; max: number; /** between numbers */ major: number; /** degrees clockwise from the top */ from: number; sweep: number }
 /** Where a value is on the dial, in degrees from the top; at the end for what is past it. */
 export const angleOf = (s: Scale, value: number): number =>
@@ -67,3 +70,43 @@ export function columnsFor(count: number, width: number, height: number, caption
   }
   return best
 }
+
+/** A hand of a dial, or the mark it points to. */
+export interface Hand { value: number; color: string; length: number; width: number; /** what it points to, not at */ bug?: boolean }
+/** What a dial shows of the values: the number under its hub, and where its hands point. */
+export interface Reading { scale: Scale; text: string; hands: readonly Hand[] }
+export type Values = Readonly<Record<string, unknown>>
+
+/** A number as a dial writes it, without -0; a dash where there is no vehicle or no number. */
+export const say = (v: Values | undefined, x: number, places = 0): string => (v && Number.isFinite(x) ? (Object.is(Number(x.toFixed(places)), -0) ? 0 : x).toFixed(places) : '–')
+const num = (v: Values | undefined, name: string): number => (typeof v?.[name] === 'number' ? v[name] : 0)
+/** What one gauge shows of the values. `max`: the speed's scale ends there. */
+export function readingOf(g: Gauge, v: Values | undefined, units: DisplayUnits, max: number): Reading {
+  const speed = units.speed.multiplier
+  const air = num(v, 'airspeed') * speed, ground = num(v, 'groundspeed') * speed, rise = num(v, 'verticalspeed') * speed
+  const alt = num(v, 'alt') * units.alt.multiplier, target = num(v, 'targetalt') * units.alt.multiplier
+  switch (g.kind) {
+    case 'speed': return {
+      scale: speedScale(max > 0 ? max : 60), text: say(v, air),
+      hands: [{ value: ground, color: 'var(--t2)', length: 62, width: 3 }, { value: air, color: 'var(--mg)', length: 76, width: 5 }],
+    }
+    case 'altitude': return {
+      scale: altitudeScale, text: say(v, alt),
+      hands: [{ value: turn(target / 100, 10), color: 'var(--vi)', length: 0, width: 0, bug: true }, { value: turn(alt / 1000, 10), color: 'var(--t2)', length: 42, width: 6 }, { value: turn(alt / 100, 10), color: 'var(--cy)', length: 76, width: 4 }],
+    }
+    case 'climb': return { scale: climbScale(speed), text: say(v, rise, 1), hands: [{ value: rise, color: 'var(--yl)', length: 76, width: 5 }] }
+    case 'heading': return {
+      scale: headingScale, text: `${say(v, turn(num(v, 'yaw'), 360))}°`,
+      hands: [{ value: turn(num(v, 'nav_bearing'), 360), color: 'var(--mg)', length: 0, width: 0, bug: true }, { value: turn(num(v, 'yaw'), 360), color: 'var(--vi)', length: 76, width: 5 }],
+    }
+    case 'value': {
+      // in the display's units, as the Status tab has it; as many decimals as its scale is fine
+      const value = plotValue(g.field, v?.[g.field], units), span = g.max - g.min
+      return { scale: valueScale(g.min, g.max), text: say(v, value, span >= 100 ? 0 : span >= 10 ? 1 : 2), hands: [{ value, color: 'var(--cy)', length: 76, width: 5 }] }
+    }
+  }
+}
+/** Where a hand is turned to, as the dial draws it: to a hundredth of a degree. */
+export const handAngle = (scale: Scale, value: number): string => angleOf(scale, value).toFixed(2)
+/** What the dials draw of their readings: each one's number and the turn of its hands. The same for two readings that look the same. */
+export const drawnKey = (readings: readonly Reading[]): string => readings.map((r) => `${r.text}@${r.hands.map((h) => handAngle(r.scale, h.value)).join(',')}`).join('|')

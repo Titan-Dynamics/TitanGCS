@@ -98,7 +98,6 @@ function OwnVideo() {
     } catch (e) { void showError('The video didn’t start', e) } finally { setBusy(false) }
   }
   const onKey = (e: KeyboardEvent): void => { if (e.key === 'Enter' && !running) void start() }
-  const herelink = (): void => { setRtsp(hereLinkUrl(readSetting('herelinkip', ''))) }
   const { text, tone } = statusText(status)
 
   return (
@@ -107,7 +106,7 @@ function OwnVideo() {
         <div className="vstatus" role="status"><i className={cx('vdot', tone)} /><span className="vstate">{text}</span></div>
         {running
           ? <Button className="vgo" variant="danger" onClick={() => void stopVideo('hud').catch((e: unknown) => void showError('The video didn’t stop', e))}>Stop</Button>
-          : <Button className="vgo" variant="go" disabled={busy} onClick={() => void start()}>Start</Button>}
+          : <Button className="vgo" variant="accent" disabled={busy} onClick={() => void start()}>Start</Button>}
       </div>
       <Card title="Video Source">
         <div className="vrows">
@@ -115,7 +114,7 @@ function OwnVideo() {
           {kind === 'Camera' && <Devices devices={devices} />}
           {inBrowser && <p className="t2 s12 m0 wide">RTSP, UDP, MJPEG and GStreamer video needs the desktop app. <DesktopDownload from="video" /></p>}
           {kind === 'Rtsp' && (
-            <Line name="URL" more={<span className="fx g6"><Button variant="accent" onClick={herelink}>HereLink</Button><Others start={(url, s, name) => { setRtsp(url); void start(s, name) }} /></span>}>
+            <Line name="URL" more={<Presets start={(url, s, name) => { setRtsp(url); void start(s, name) }} />}>
               <Field onCard className="grow" aria-label="The stream’s URL" placeholder="rtsp://host:8554/stream" value={rtsp} onChange={setRtsp} onKeyDown={onKey} />
             </Line>
           )}
@@ -135,7 +134,7 @@ function OwnVideo() {
  * Other streams that are known: TP's AutoConnect entries, and the servers that announce themselves on this network. In the
  * place of TP's SkyViper, by the maintainer, the camera of this computer's simulator (the SITL screen's, at its usual port).
  */
-function Others({ start }: { start: (url: string, s: VideoSource, name: string) => void }) {
+function Presets({ start }: { start: (url: string, s: VideoSource, name: string) => void }) {
   const found = useNetwork((s) => s.services).filter((s) => s.kind === 'rtsp')
   const entries: MenuEntry[] = [
     ...autoVideoDefaults.flatMap((a): MenuEntry[] => {
@@ -143,8 +142,10 @@ function Others({ start }: { start: (url: string, s: VideoSource, name: string) 
         const url = cameraUrl(cameraDefaults.port)
         return [{ label: 'SITL', onSelect: () => { start(url, { kind: 'rtsp', url }, 'SITL') } }]
       }
-      const s = nativeSource(a.pipeline)
-      if (!s) return []
+      const native = nativeSource(a.pipeline)
+      if (!native) return []
+      // TP's HereLink button: the address is the setting's, where it has one
+      const s = a.label === 'HereLink Wifi' && native.kind === 'rtsp' ? { ...native, url: hereLinkUrl(readSetting('herelinkip', '')) } : native
       const url = s.kind === 'rtp' ? `udp://:${s.port}` : s.kind === 'rtsp' ? s.url : ''
       return [{ label: s.kind === 'rtp' ? `UDP ${s.port}, ${s.codec === 'H265' ? 'H.265' : 'H.264'}` : a.label, onSelect: () => { start(url, s, a.label) } }]
     }),
@@ -154,7 +155,7 @@ function Others({ start }: { start: (url: string, s: VideoSource, name: string) 
       return { label: `${f.name} (${f.host})`, onSelect: () => { start(url, { kind: 'rtsp', url }, f.name) } }
     }),
   ]
-  return <MenuButton className="btn" entries={entries} label="Other streams">Others</MenuButton>
+  return <MenuButton className="btn" entries={entries} label="Presets">Presets</MenuButton>
 }
 
 function Pipeline({ value, onChange, onKey }: { value: string; onChange: (v: string) => void; onKey: (e: KeyboardEvent) => void }) {
@@ -224,9 +225,9 @@ function Recording({ shown }: { shown: boolean }) {
     <Card title="Recording">
       <div className="fx g8 wrap">
         {recording.state === 'off'
-          ? <Button className="vrec" variant="go" onClick={() => void startRecording()}>Record HUD</Button>
+          ? <Button className="vrec" onClick={() => void startRecording()}>Record HUD</Button>
           : <Button className="vrec" variant="danger" disabled={recording.state === 'ending'} onClick={() => void stopRecording()}>Stop Recording</Button>}
-        <Button variant="accent" onClick={folder}>Open Folder</Button>
+        <Button onClick={folder}>Open Folder</Button>
         {shown && <Button onClick={() => void snapshot('hud')}>Save Picture</Button>}
       </div>
       <p className="s12 m0" role="status">{recording.state === 'on' ? 'Recording to the log folder' : recording.state === 'ending' ? 'Finishing the recording…' : 'Saves the HUD and its video to the log folder'}</p>

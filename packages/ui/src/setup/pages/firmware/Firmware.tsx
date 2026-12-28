@@ -3,7 +3,7 @@ import './firmware.css'
 import type { FirmwareFile, FirmwareList, FirmwareSource, InstallProgress, InstallStep } from '@tgcs/core/api/services-firmware.ts'
 import type { FirmwareInfo, Release } from '@tgcs/core/firmware/manifest.ts'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Button, confirm, cx, Icon, ProgressBar, Segmented, showError } from '../../../components/index.ts'
+import { Button, confirm, cx, Icon, ProgressBar, Segmented, showError, Tiles } from '../../../components/index.ts'
 import { AllowPort } from '../../../connection/AllowPort.tsx'
 import { inBrowser } from '../../../stores/browser.ts'
 import { desktop, link, services, useLinks, useSelectedVehicle } from '../../../stores/index.ts'
@@ -165,18 +165,16 @@ function Install() {
       options={[{ value: 'OFFICIAL', label: 'Stable' }, { value: 'BETA', label: 'Beta' }, { value: 'DEV', label: 'Dev', tip: 'List the development (latest) firmware' }]} />}>
       {release === 'DEV' && <div className="fx g8 s12 yl"><Icon name="warn" size={15} />Built from the newest code, before it has been tested for a release. Install at your own risk.</div>}
       {list?.old && <div className="fx g8 s12 yl"><Icon name="warn" size={15} />{`The list of firmware couldn't be downloaded now. This is the one from ${new Date(list.fetched).toLocaleDateString()}.`}</div>}
-      <div className="fwtiles">
-        {vehicleKinds.map((k) => (
-          <button key={k.type} type="button" disabled={busy || !list?.versions[release][k.type]} aria-label={`${k.title}, ${note(k.type)}`} className={tile === k.type ? 'seld' : undefined}
-            onClick={() => {
-              setTile(k.type)
-              start(() => installTile(k, release, list!.versions[release][k.type]!))
-            }}>
-            <svg viewBox="0 0 64 64" aria-hidden="true">{k.icon}</svg>
-            <span className="col"><span className="b s14">{k.title}</span><span className="t2 s12">{k.text}</span><span className="n s12">{note(k.type)}</span></span>
-          </button>
-        ))}
-      </div>
+      <Tiles label="Vehicle" press="button" least={230} value={tile}
+        options={vehicleKinds.map((k) => ({
+          value: k.type, title: k.title, text: k.text, note: note(k.type), art: <svg viewBox="0 0 64 64" width={56} height={56} fill="currentColor">{k.icon}</svg>,
+          label: `${k.title}, ${note(k.type)}`, disabled: busy || !list?.versions[release][k.type],
+        }))}
+        onPick={(type) => {
+          const k = vehicleKinds.find((v) => v.type === type)!
+          setTile(k.type)
+          start(() => installTile(k, release, list!.versions[release][k.type]!))
+        }} />
       {job ? <JobCard job={job} /> : (
         <div className="fwjob" role="status"><span className={problem ? 'yl' : 't2'}>{seen
           ? `Found a board on ${portName(seen.path)}: ${seen.info.chip || 'unknown processor'}, board type ${seen.info.boardId}, revision ${seen.info.boardRevision}, bootloader ${seen.info.revision}`

@@ -8,6 +8,7 @@ import type { TrafficEvents, trafficMethods, TrafficState } from '@tgcs/core/api
 import { MAV_COLLISION_THREAT_LEVEL } from '@tgcs/core/mavlink/generated/enums.ts'
 import type { Plane } from '@tgcs/core/outputs/adsb/index.ts'
 import type { Handlers } from '@tgcs/core/rpc/index.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 
 type Events = OutputsEvents & RemoteIdEvents & TrackerEvents & TrafficEvents & DowdingEvents
 type Emit = <K extends keyof Events>(event: K, data: Events[K]) => void
@@ -78,7 +79,7 @@ export function outputsHandlers(emit: Emit): Handlers<typeof outputsMethods & ty
     'tracker.find': async (_, { progress }) => {
       for (const pan of [-90, -60, -30]) {
         progress({ pan, snr: 20 + pan / 10 })
-        await new Promise((r) => setTimeout(r, 150))
+        await sleep(150)
       }
       return { pan: -30 }
     },

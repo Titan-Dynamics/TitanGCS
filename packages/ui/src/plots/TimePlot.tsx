@@ -54,6 +54,10 @@ export interface TimePlotProps {
   onPick?: ((x: number) => void) | undefined
   /** plots with the same one show the pointer together */
   sync?: string
+  /** on the charts' ground, for a plot that stands by itself */
+  ground?: boolean
+  /** no zoom or move by drag, wheel or keys: it shows what it is given */
+  still?: boolean
   children?: ReactNode
 }
 /** Below this height there is only room for the lines. */
@@ -80,7 +84,7 @@ export function TimePlot(props: TimePlotProps) {
   const shown = useRef(view)
   const all = props.all ?? extent(data[0] ?? [])
   const bounds = useRef(all)
-  const look = JSON.stringify([props.sync, ...series.map((s) => [s.label, s.color, s.axis, s.width, s.dash, s.alpha, s.dots, s.hidden])])
+  const look = JSON.stringify([props.sync, props.still, ...series.map((s) => [s.label, s.color, s.axis, s.width, s.dash, s.alpha, s.dots, s.hidden])])
   const place = JSON.stringify([view, all, left, right, marks, bands])
 
   useEffect(() => {
@@ -88,13 +92,14 @@ export function TimePlot(props: TimePlotProps) {
     shown.current = view
     bounds.current = all
   })
-  const go = useEffectEvent((next: Range | undefined) => {
+  const moveTo = (next: Range | undefined) => {
     const to = next && clampView(next, bounds.current)
     // the next wheel step can come before React has rendered this one
     shown.current = to
     if (props.onView) props.onView(to)
     else setOwn(to)
-  })
+  }
+  const go = useEffectEvent(moveTo)
   const point = useEffectEvent((x: number | undefined) => props.onCursor?.(x))
   const pick = useEffectEvent((x: number) => props.onPick?.(x))
   const inView = () => shown.current ?? bounds.current
@@ -103,7 +108,7 @@ export function TimePlot(props: TimePlotProps) {
     const el = box.current!
     let tall = el.clientHeight >= ROOM_FOR_AXES
     const make = () => {
-      const { series, data, sync } = now.current
+      const { series, data, sync, still } = now.current
       const font = `500 11px ${getComputedStyle(el).fontFamily}`
       const base: uPlot.Axis = { stroke: () => colorOf(el, '--t3'), font, gap: 6, ticks: { show: false } }
       const grid = { stroke: () => colorOf(el, '--sep'), width: 1 }
@@ -137,7 +142,7 @@ export function TimePlot(props: TimePlotProps) {
           points: s.dots ? { show: true, size: 4, width: 0, fill: () => colorOf(el, s.color) } : { show: false }, ...(s.dash ? { dash: s.dash } : {}),
         }))],
         cursor: {
-          y: false, drag: { x: true, y: false, setScale: false }, points: { size: 7 }, ...(sync === undefined ? {} : { sync: { key: sync, setSeries: false } }),
+          y: false, drag: { x: !still, y: false, setScale: false }, points: { size: 7 }, ...(sync === undefined ? {} : { sync: { key: sync, setSeries: false } }),
           // another button, or Shift, moves it (below)
           bind: { mousedown: (_u, _t, handler) => (e: MouseEvent) => (e.button === 0 && !e.shiftKey ? handler(e) : null) },
         },
@@ -158,12 +163,13 @@ export function TimePlot(props: TimePlotProps) {
         },
       }, [data[0] ?? [], ...data.slice(1)] as unknown as uPlot.AlignedData, el)
       const { over } = u
-      over.addEventListener('dblclick', () => go(undefined))
       let down = 0
       over.addEventListener('mousedown', (e) => (down = e.clientX))
       over.addEventListener('click', (e) => {
         if (!e.shiftKey && Math.abs(e.clientX - down) < 4) pick(u.posToVal(e.clientX - over.getBoundingClientRect().left, 'x'))
       })
+      if (still) return
+      over.addEventListener('dblclick', () => go(undefined))
       over.addEventListener('wheel', (e) => {
         e.preventDefault()
         const { left, width } = over.getBoundingClientRect()
@@ -216,14 +222,15 @@ export function TimePlot(props: TimePlotProps) {
   const keys = (e: KeyboardEvent) => {
     const [from, to] = inView(), width = to - from, middle = (from + to) / 2
     const next = { ArrowLeft: () => pan([from, to], -width / 10, all), ArrowRight: () => pan([from, to], width / 10, all), '+': () => zoomAt([from, to], middle, 1.5, all), '=': () => zoomAt([from, to], middle, 1.5, all), '-': () => zoomAt([from, to], middle, 1 / 1.5, all), 0: () => undefined, Home: () => undefined }[e.key]
-    if (!next || e.ctrlKey || e.metaKey || e.altKey) return
+    if (!next || props.still || e.ctrlKey || e.metaKey || e.altKey) return
     e.preventDefault()
-    go(next())
+    moveTo(next())
   }
   const xs = data[0] ?? []
   const x = at && xs[at.index]
   return (
-    <div className={cx('tplot', panning && 'panning')} ref={box} role="img" aria-label={label} tabIndex={0} onKeyDown={keys}>
+    <div className={cx('tplot', panning && 'panning')} ref={box} role="img" aria-label={label} tabIndex={props.still ? undefined : 0} onKeyDown={keys}
+      style={props.ground ? { background: 'var(--chart)' } : undefined}>
       {at && x != null && !panning && (
         <div className="tplot-tip s11" style={at.left > at.width / 2 ? { right: at.width - at.left + 10 } : { left: at.left + 10 }}>
           <span className="t2">{(props.xText ?? clockText)(x, true)}</span>

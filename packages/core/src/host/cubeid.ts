@@ -1,5 +1,5 @@
 import { cubeidMethods } from '../api/cubeid.ts'
-import { crc32 } from '../firmware/crc.ts'
+import { crc32 } from '../util/crc.ts'
 import { MAV_COMPONENT } from '../mavlink/generated/enums.ts'
 import type { FeatureFactory } from './feature.ts'
 import { flashing } from './flashing.ts'

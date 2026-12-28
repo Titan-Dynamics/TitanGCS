@@ -1,5 +1,6 @@
 import { ALT_MODES } from '@tgcs/core/mission/items.ts'
 import type { MissionType } from '@tgcs/core/mission/item.ts'
+import { unitText } from '@tgcs/core/util/units.ts'
 import { Button, Checkbox, IconButton, LinkButton, NumberField, Segmented, Select, Tag } from '../components/index.ts'
 import { useTouch } from '../stores/form.ts'
 import { useTouchPlan } from './touch-plan.ts'
@@ -26,7 +27,7 @@ export function PlanBar({ profile }: { profile: MissionProfile | undefined }) {
   const problems = [
     ...editor.problems(s.altWarning).filter((p) => p.kind !== 'absolute').map(problemText),
     ...(profile?.outsideFence.length ? [`Outside fence: ${profile.outsideFence.map((p) => p.label).join(', ')}`] : []),
-    ...(profile?.conflict ? [`Below terrain ${(profile.conflict.meters * units.alt.multiplier).toFixed(0)} ${units.alt.name}`] : []),
+    ...(profile?.conflict ? [`Below terrain ${unitText(units, 'alt', profile.conflict.meters)}`] : []),
   ]
   // which plan the list and the map's clicks are of: TP's SegmentBox at the head of its table bar
   const kind = (

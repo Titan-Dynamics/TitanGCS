@@ -1,6 +1,7 @@
 import { readdir, realpath } from 'node:fs/promises'
 import { SerialPort } from 'serialport'
 import type { SerialPortInfo } from '@tgcs/core/api/link.ts'
+import { within } from '@tgcs/core/util/time.ts'
 
 type Found = Awaited<ReturnType<typeof SerialPort.list>>[number] & { friendlyName?: string }
 
@@ -21,9 +22,7 @@ async function systemPorts(): Promise<Found[]> {
   if (running) return last
   const p = (running = SerialPort.list())
   const done = p.then((l) => (last = l), () => last).finally(() => (running = undefined))
-  let timer: NodeJS.Timeout | undefined
-  const late = new Promise<Found[]>((resolve) => (timer = setTimeout(() => resolve(last), LIST_TIMEOUT)))
-  return Promise.race([done, late]).finally(() => clearTimeout(timer))
+  return within(done, LIST_TIMEOUT, last)
 }
 
 const system: PortSources = {

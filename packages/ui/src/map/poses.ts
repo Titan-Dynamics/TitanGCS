@@ -8,9 +8,10 @@ import type { SceneVehicle } from '@tgcs/core/api/map3d.ts'
 import { WorldFrame } from '@tgcs/core/map3d/frame.ts'
 import { modelFor, type ModelName } from '@tgcs/core/map3d/model.ts'
 import { VehicleTracker } from '@tgcs/core/map3d/tracker.ts'
-import type { LatLngAlt } from '@tgcs/core/state/geo.ts'
+import type { LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
 import { fastRef, readField, readParam, readSetting } from '../stores/index.ts'
 import { groundOf } from './heights.ts'
+import { frameLoop, mapSight, type FrameLoop } from './sight.ts'
 import { useLinks, useVehicles } from '../stores/vehicles.ts'
 
 export interface Pose {
@@ -46,10 +47,12 @@ export class Poses {
   readonly #heard = new Set<(now: number) => void>()
   #users = 0
   #drawn = ''
-  #raf = 0
+  #loop: FrameLoop | undefined
   scenes: readonly SceneVehicle[] = []
   /** how long each vehicle's model is at its longest, in meters, once it is drawn: the chase camera's distance is by it */
   readonly spans = new Map<string, number>()
+  /** how far each model's middle is over its lowest part, in meters: how high it is when it stands on the ground */
+  readonly stands = new Map<string, number>()
 
   constructor(map: GlMap) {
     this.#map = map
@@ -60,18 +63,26 @@ export class Poses {
   all(): Pose[] {
     return [...this.#views.values()].flatMap((v) => (v.pose ? [v.pose] : []))
   }
-  /** Runs while someone uses it. `each`: called every frame once the places are worked out. */
+  /**
+   * Runs while someone uses it, and its map is on the screen (sight.ts): out of sight nothing of it is worked out, nor is
+   * anything that goes with it moved or drawn. `each`: called every frame once the places are worked out.
+   */
   use(each?: (now: number) => void): () => void {
     if (each) this.#heard.add(each)
-    if (this.#users++ === 0) this.#raf = requestAnimationFrame(this.#tick)
+    if (this.#users++ === 0) this.#loop = frameLoop(mapSight(this.#map), this.#tick)
     return () => {
       if (each) this.#heard.delete(each)
-      if (--this.#users === 0) cancelAnimationFrame(this.#raf)
+      if (--this.#users === 0) {
+        this.#loop?.stop()
+        this.#loop = undefined
+      }
     }
   }
-  #tick = (): void => {
-    this.#raf = requestAnimationFrame(this.#tick)
+  #tick = (_frame: number, back: boolean): void => {
     const now = performance.now()
+    // Back in sight: each vehicle is where it is now, and not eased there from where it was when its screen was left, with the
+    // camera that goes with it
+    if (back) for (const view of this.#views.values()) view.tracker.reset()
     this.#update(now)
     for (const each of this.#heard) each(now)
     // the models are in the map's own picture, which is drawn again as one of them has moved
@@ -112,7 +123,7 @@ export class Poses {
       t.update(this.#frame, {
         position: this.#position(key), time: view.at, velocity: { x: readField('vx', key) ?? 0, y: readField('vy', key) ?? 0, z: readField('vz', key) ?? 0 },
         roll: f.roll, pitch: f.pitch, yaw: f.yaw, navBearing: f.nav_bearing, gpsHeading: f.groundcourse, armed: readField<boolean>('armed', key) === true,
-      }, ground, smooth, now, scene?.tailsitter)
+      }, ground + (this.stands.get(key) ?? 0), smooth, now, scene?.tailsitter)
       const at = this.#frame.toLatLng(t.x, t.y)
       view.pose = {
         key, lat: at.lat, lng: at.lng, alt: t.z, roll: t.roll, pitch: t.pitch, yaw: t.yaw, model: { ...t.model },

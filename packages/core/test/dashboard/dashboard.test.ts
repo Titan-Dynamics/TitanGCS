@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest'
 import {
   barPart, colorFor, COLORS, defaults, fromOld, insertTile, levelOf, loadTiles, moveTile, readableOn, readTiles, removeTile, resetTiles, SETTING, tileOf, writeTiles, type DashboardTile,
 } from '../../src/dashboard/tiles.ts'
-import { clockText, defaultUnit, findUnit, fromBase, NONE, numberText, plannerUnits, toBase, type PlannerUnits, type Quantity } from '../../src/dashboard/units.ts'
+import { defaultUnit, findUnit, fromBase, NONE, numberText, plannerUnits, toBase, type PlannerUnits, type Quantity } from '../../src/dashboard/units.ts'
 import { allValues, baseOf, baseOfShown, CUSTOM, decimalsIn, fieldOf, hasUnits, isMeasure, symbolIn, unitFor, valueOf, valueText } from '../../src/dashboard/values.ts'
 import { contrast, readColor, type Rgb } from '../../src/theme/color.ts'
 import { displayUnits, SI_UNITS } from '../../src/util/units.ts'
+import { clockText } from '../../src/util/time.ts'
 
 const FEET = 3.2808399
 const metric = plannerUnits(SI_UNITS), imperial = plannerUnits(displayUnits({ distunits: 'Feet', altunits: 'Feet', speedunits: 'knots' }))

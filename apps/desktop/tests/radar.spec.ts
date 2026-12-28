@@ -55,13 +55,13 @@ test('the radar is dragged to the map’s top or its foot, whichever is nearer, 
   await drag(map.y + map.height * 0.3)
   // once it has glided there: under the mission's strip
   await expect.poll(async () => Math.round((await at()).y - map.y)).toBe(56)
-  const top = await at()
   // the large one is where the small one was
   await open.click()
   await expect(radar.getByRole('button', { name: 'Close the radar' })).toBeVisible()
   await expect.poll(async () => { const r = await at(); return Math.round(r.y - map.y) + ' ' + (r.height > 200 && r.y + r.height <= map.y + map.height / 2 + 1) }).toBe('12 true')
   const again = (await relaunch()).page.getByRole('group', { name: 'ADS-B radar' })
-  await expect.poll(async () => (await again.boundingBox())?.y).toBe(top.y)
+  // at the top still: the side it was dragged to is kept, not the pixel
+  await expect.poll(async () => { const r = await again.boundingBox(); return r !== null && r.y - map.y < 80 }).toBe(true)
 })
 
 test('a press makes the radar large, with a zoom of its own, and one beside it small again', async ({ started: { page } }) => {

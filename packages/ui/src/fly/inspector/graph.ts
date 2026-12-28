@@ -1,4 +1,4 @@
-import { dateText } from './fields.ts'
+import { dateTimeText, fileStamp, timeOfDay } from '@tgcs/core/util/time.ts'
 import { derivative, graphNumber, LEAST_STEP, linearFit, movingAverage, onLeastSteps, summarize } from './series-analysis.ts'
 
 /** A reading: when it came, in ms since 1970, and the field's numbers then. */
@@ -73,13 +73,14 @@ export function timeTicks(from: number, to: number, zone = 0): number[] {
   for (let t = Math.ceil((from + zone) / step) * step - zone; t <= to; t += step) ticks.push(t)
   return ticks
 }
-export const clockText = (seconds: number, ms = false): string => dateText(seconds * 1000, false).slice(11, ms ? undefined : 19)
+/** The time of day of a time in seconds since 1970, where the computer is: '14:05:09', with `ms` '14:05:09.250'. */
+export const clockText = (seconds: number, ms = false): string => timeOfDay(seconds * 1000, { millis: ms })
 
 /** Save Data As CSV: the readings as they came. */
 export function csvOf(name: string, samples: readonly Sample[]): string {
   const count = samples.reduce((n, s) => Math.max(n, s.values.length), 0)
-  const rows = samples.map((s) => [dateText(s.time, false), ...Array.from({ length: count }, (_, j) => (Number.isFinite(s.values[j]) ? String(s.values[j]) : ''))].join(','))
+  const rows = samples.map((s) => [dateTimeText(s.time, { time: 'millis' }), ...Array.from({ length: count }, (_, j) => (Number.isFinite(s.values[j]) ? String(s.values[j]) : ''))].join(','))
   return `${[['time', ...Array.from({ length: count }, (_, j) => lineName(name, j, count))].join(','), ...rows].join('\r\n')}\r\n`
 }
 /** "ATTITUDE.roll 2026-12-14 00-55-01.csv" */
-export const csvName = (name: string, now: number): string => `${name} ${dateText(now, false).slice(0, 19).replaceAll(':', '-')}.csv`
+export const csvName = (name: string, now: number): string => `${name} ${fileStamp(now)}.csv`

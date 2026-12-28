@@ -1,4 +1,5 @@
 /** A node's files, and the ones served to nodes. TP DroneCAN.cs FileGetDirectoryEntrys, FileRead, FileWrite, SetupFileServer. */
+import { enumWords } from '../mavlink/names.ts'
 import { bytesOf, textOf, typeOf, type DsdlStruct } from './dsdl.ts'
 import { FILE_DIRECTORY, FILE_GET_INFO, FILE_READ, FILE_WRITE, type FileError, type FilePath } from './messages.ts'
 import type { DroneCan } from './node.ts'
@@ -16,7 +17,7 @@ export interface CanFile { name: string; path: string; directory: boolean }
 const errorText = (value: number): string => {
   const name = [...ERROR].find(([, v]) => v === value)?.[0]
   if (name === undefined) return `error ${value}`
-  return name === 'NOT_FOUND' ? 'there is no such file' : name.toLowerCase().replaceAll('_', ' ')
+  return name === 'NOT_FOUND' ? 'there is no such file' : enumWords(name, { case: 'lower' })
 }
 function check(r: DsdlStruct, node: number): void {
   const { value } = r.error as FileError

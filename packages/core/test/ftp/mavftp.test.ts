@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MavFtp } from '../../src/ftp/mavftp.ts'
-import { FtpErr, FtpError, FtpOp, ftpCrc32 } from '../../src/ftp/protocol.ts'
+import { FtpErr, FtpError, FtpOp } from '../../src/ftp/protocol.ts'
+import { crc32Small } from '../../src/util/crc.ts'
 import { FakeFtpServer, random } from './fake-server.ts'
 
 const bytes = (n: number, seed = 7): Uint8Array => {
@@ -207,9 +208,9 @@ describe('directories and files', () => {
   it('calculates checksums as the vehicle does', async () => {
     const s = new FakeFtpServer()
     s.files.set('/a', bytes(5000))
-    expect((await run(new MavFtp(s).calcFileCrc32('/a'))).value).toBe(ftpCrc32(0, bytes(5000)))
+    expect((await run(new MavFtp(s).calcFileCrc32('/a'))).value).toBe(crc32Small(bytes(5000)))
     // the usual CRC32 check value is the inverse of one started from all ones
-    expect((ftpCrc32(0xffffffff, new TextEncoder().encode('123456789')) ^ 0xffffffff) >>> 0).toBe(0xcbf43926)
+    expect((crc32Small(new TextEncoder().encode('123456789'), 0xffffffff) ^ 0xffffffff) >>> 0).toBe(0xcbf43926)
   })
   it('refuses a path that would be cut short', () =>
     expect(run(new MavFtp(new FakeFtpServer()).removeFile('/'.padEnd(240, 'a')))).rejects.toThrow(RangeError))

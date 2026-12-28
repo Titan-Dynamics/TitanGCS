@@ -4,6 +4,7 @@
  */
 import type { Transport } from '../link/transport.ts'
 import { Emitter } from '../util/event.ts'
+import { sleep } from '../util/time.ts'
 import { dlcToLength, lengthToDlc, type CanBus, type CanFrame } from './frame.ts'
 
 const hex = (n: number, digits: number) => n.toString(16).toUpperCase().padStart(digits, '0')
@@ -65,7 +66,7 @@ export class SlcanBus implements CanBus {
   async open(signal?: AbortSignal): Promise<void> {
     await this.#write('\r\r')
     // what was on its way from before
-    await new Promise<void>((resolve) => setTimeout(resolve, 50))
+    await sleep(50)
     this.#line = ''
     // close, 1 Mbit, serial number, version, open, status. TP sends the speed as the byte 8, which adapters refuse; it is the digit.
     for (const command of ['C', 'S8', 'N', 'V', 'O', 'F']) {

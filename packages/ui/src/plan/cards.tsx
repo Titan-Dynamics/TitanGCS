@@ -6,6 +6,7 @@ import { bearingOf, distanceOf } from '@tgcs/core/mission/geodesy.ts'
 import { ALT_MODES, altModeOf } from '@tgcs/core/mission/items.ts'
 import { areaText, distanceText, polygonArea, polygonPerimeter } from '@tgcs/core/mission/polygons.ts'
 import { MAV_CMD } from '@tgcs/core/mavlink/generated/enums.ts'
+import { unitText } from '@tgcs/core/util/units.ts'
 import { Button, Field, Icon, IconButton, Labeled, LinkButton, NumberField, Popover, Select, showMessage, Tag } from '../components/index.ts'
 import { coordSystem, coordText, nextSystem } from '../fly/map/coords.ts'
 import { readField, useParams, useSetting, useUnits } from '../stores/index.ts'
@@ -113,12 +114,11 @@ function ValueBox({ rowKey, id, label, text }: { rowKey: number; id: Parameters<
 export function HomePill({ bottom }: { bottom: number }) {
   const { home, units } = usePlan()
   const [anchor, setAnchor] = useState<Element>()
-  const m = units.alt.multiplier
   return (
     <>
       <button type="button" className="pill abs n s12 plan-home" style={{ right: 60, bottom }} aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? undefined : e.currentTarget)}>
         <Icon name="home" size={14} /><span>Home</span>
-        {home ? <><span className="t2 at">{home.lat.toFixed(5)}  {home.lng.toFixed(5)}</span><span className="t2">{(home.alt * m).toFixed(0)} {units.alt.name} ASL</span></> : <span className="yl">Not set</span>}
+        {home ? <><span className="t2 at">{home.lat.toFixed(5)}  {home.lng.toFixed(5)}</span><span className="t2">{unitText(units, 'alt', home.alt)} ASL</span></> : <span className="yl">Not set</span>}
         <Icon name="up" size={14} />
       </button>
       {anchor && <HomeEditor anchor={anchor} onClose={() => setAnchor(undefined)} />}
@@ -193,7 +193,7 @@ export function Estimate({ bottom }: { bottom: number }) {
   return (
     <div className="pill abs n s12 plan-long" style={{ left: 12, bottom, height: 30, padding: '0 12px', gap: 10 }} aria-label="Estimate">
       <span>{distanceText(meters, units.dist.name === 'ft')}</span>
-      <span className="t2" data-tip="By the vehicle's speed and climb rates, without wind">{`${timeText(seconds)} at ${(speeds.speed * units.speed.multiplier).toFixed(0)} ${units.speed.name}${ENDS[end]}`}</span>
+      <span className="t2" data-tip="By the vehicle's speed and climb rates, without wind">{`${timeText(seconds)} at ${unitText(units, 'speed', speeds.speed)}${ENDS[end]}`}</span>
       <span className="t2">{rows.length} waypoint{rows.length === 1 ? '' : 's'}</span>
     </div>
   )
@@ -214,7 +214,7 @@ export function PointerCard({ bottom }: { bottom: number }) {
   return (
     <div className="pill abs n s12 nw" style={{ left: 12, bottom, height: 30, padding: '0 12px', gap: 10 }}>
       <button type="button" className="fx g6" aria-label={`Coordinates: ${system}`} onClick={() => setText(nextSystem(system))}><span>{coordText(at, system) ?? '-'}</span><span className="cy">{system}</span></button>
-      {height !== undefined && <span className="t2">Ground {(height * units.alt.multiplier).toFixed(0)} {units.alt.name}</span>}
+      {height !== undefined && <span className="t2">Ground {unitText(units, 'alt', height)}</span>}
       {last && <span className="t2">From last {from(last)}</span>}
       {editor.home && <span className="t2">From home {from(editor.home)}</span>}
     </div>

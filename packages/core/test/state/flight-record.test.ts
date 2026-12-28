@@ -3,6 +3,7 @@ import { FIRMWARE_VERSION_TYPE, MAV_AUTOPILOT, MAV_SEVERITY, MAV_TYPE } from '..
 import { NO_VERSION } from '../../src/state/fields.ts'
 import * as FlightInfo from '../../src/state/flight-info.ts'
 import { emptySample, FlightRecord, type FlightProperties, type FlightSample } from '../../src/state/flight-record.ts'
+import { gpsFixName } from '../../src/state/gps-fix.ts'
 import { displayUnits, SI_UNITS, type DisplayUnits } from '../../src/util/units.ts'
 import { Rig, T0 } from './vehicle.ts'
 
@@ -241,8 +242,8 @@ describe('FlightRecordTests', () => {
     expect(FlightInfo.firmwareName(MAV_AUTOPILOT.ARDUPILOTMEGA, 'Boat')).toBe('ArduRover')
     expect(FlightInfo.firmwareName(MAV_AUTOPILOT.ARDUPILOTMEGA, 'Sub')).toBe('ArduSub')
     expect(FlightInfo.firmwareName(MAV_AUTOPILOT.PX4, 'Copter')).toBe('PX4')
-    expect(FlightInfo.gpsFixName(6)).toBe('RTK Fixed')
-    expect(FlightInfo.gpsFixName(3)).toBe('3D')
+    expect(gpsFixName(6)).toBe('RTK Fixed')
+    expect(gpsFixName(3)).toBe('3D')
     expect(FlightInfo.linkTypeName('TcpSerial')).toBe('TCP')
     expect(FlightInfo.linkTypeName('SerialPort')).toBe('Serial')
     expect(FlightInfo.linkTypeName('UdpSerialConnect')).toBe('UDP Client')

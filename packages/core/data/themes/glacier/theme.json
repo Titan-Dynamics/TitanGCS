@@ -42,9 +42,6 @@
     "progress": {
       "flown": "{palette.lime}"
     },
-    "stats": {
-      "fill": "{palette.aqua}"
-    },
     "hud": {
       "target": "{palette.aqua}",
       "skyTop": "#0096E0",
@@ -61,6 +58,8 @@
       "guided": "{palette.lime}",
       "compass": "{palette.aqua}",
       "vehicle": {
+        "primary": "{palette.aqua}",
+        "secondary": "#00558F",
         "numberActive": "{palette.aqua}"
       },
       "route": {
@@ -119,15 +118,9 @@
       "orbit": "{palette.aqua}",
       "sky3d": {
         "top": "#0077C8",
-        "horizon": "#7FE9FF",
-        "blank": "#D2F8FF"
+        "horizon": "#7FE9FF"
       },
-      "dot3d": "{palette.aqua}",
-      "scene": {
-        "route": "{palette.aqua}",
-        "target": "{palette.lime}",
-        "trail": "#0B4A5C"
-      }
+      "dot3d": "{palette.aqua}"
     }
   },
   "dark": {

@@ -2,6 +2,9 @@
 import type { OpenLogInfo } from '@tgcs/core/api/services-logs.ts'
 import type { MessageDoc } from '@tgcs/core/logs/docs.ts'
 import type { LogEvent, LogMode, TrackPoint } from '@tgcs/core/logs/query.ts'
+import { flatDistance } from '@tgcs/core/mission/geodesy.ts'
+import { roundFloat } from '@tgcs/core/params/param.ts'
+import { clockText, dateTimeText } from '@tgcs/core/util/time.ts'
 import { plotColors, type PlotBand, type PlotMark } from '../plots/index.ts'
 
 export interface Line {
@@ -167,31 +170,23 @@ export function nearestPoint(points: readonly Pick<TrackPoint, 'timeMs'>[], ms: 
 }
 /** The point nearest to a place. TP compares degrees, which are shorter along a parallel. */
 export function nearestPlace(points: readonly TrackPoint[], at: { lat: number; lng: number }): TrackPoint | undefined {
-  const narrow = Math.cos((at.lat * Math.PI) / 180)
   let best: TrackPoint | undefined
   let least = Infinity
   for (const p of points) {
-    const d = (p.lat - at.lat) ** 2 + ((p.lng - at.lng) * narrow) ** 2
+    const d = flatDistance(at, p)
     if (d < least) [best, least] = [p, d]
   }
   return best
 }
 
-const two = (n: number) => String(n).padStart(2, '0')
-const three = (n: number) => String(Math.floor(n)).padStart(3, '0')
 /** "2026-12-17 15:58:01.250", or from the start of the vehicle "0:12:01.250" */
 export function rowTime(ms: number, bootTime: number | null): string {
   if (!Number.isFinite(ms)) return ''
   if (bootTime === null) return sinceText(ms / 1000, true)
-  const d = new Date(bootTime + ms)
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${three(d.getMilliseconds())}`
+  return dateTimeText(bootTime + ms, { time: 'millis' })
 }
-export function sinceText(seconds: number, exact: boolean): string {
-  const ms = Math.round(Math.abs(seconds) * 1000)
-  const s = Math.floor(ms / 1000)
-  return `${seconds < 0 && ms > 0 ? '-' : ''}${s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}` : Math.floor(s / 60)}:${two(s % 60)}${exact || ms % 1000 ? `.${three(ms % 1000)}` : ''}`
-}
-export const paramText = (v: number): string => String(Number(Math.fround(v).toPrecision(7)))
+export const sinceText = (seconds: number, exact: boolean): string => clockText(seconds, { millis: exact ? 'always' : 'auto' })
+export const paramText = (v: number): string => String(roundFloat(Math.fround(v)))
 export const isDashed = (color: number): boolean => color >= plotColors.length
 
 /** A table's rows when there are more than a page can be tall: the place of the scroll bar is a share of them all. */

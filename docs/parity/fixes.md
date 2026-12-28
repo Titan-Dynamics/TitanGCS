@@ -15,7 +15,7 @@ How to run: `corepack pnpm exec vitest run --project unit <file>`, `--project si
 | P-FIX-07 | `apps/desktop/tests/dronecan.sitl.spec.ts` works the nodes of the bus of a vehicle: parameters, firmware, files, and one that falls silent; `packages/outputs/test/dronecan.test.ts` says when nothing there speaks SLCAN, and is canceled. not proven: that a right-click menu goes to the node under the pointer |
 | P-FIX-08 | `packages/core/test/outputs/sentences.test.ts` writes what TP does; `packages/outputs/test/streams.test.ts` sends NMEA at its pace until it is stopped; Moving Base opens another kind of connection after a TCP server was used |
 | P-FIX-09 | `apps/desktop/tests/fixes.spec.ts` P-FIX-09: a held heading goes round with the lines; `packages/core/test/grid/settings.test.ts` a survey’s settings come back, altitude and speed by way of the display’s units; Simple Grid’s come back, and a large area starts with lines a tenth of its side apart; `packages/services/test/geotag/geotag.test.ts` the altitudes: the GPS’s, above sea level, or above home over a height. the heading of a survey from a file stayed where it was: fixed |
-| P-FIX-10 | `packages/core/test/map3d/scene.test.ts` P-FIX-10: keeps its length when the limit changes as it grows, and through a move of the origin |
+| P-FIX-10 | Its test went with the old engine, which the maintainer took out: MapLibre draws the 3D map |
 | P-FIX-11 | `packages/core/test/link/link.test.ts` cancels, and reports a port that will not open; `packages/core/test/host/params.test.ts` stops when it is canceled, and when the link goes |
 | P-FIX-12 | doesn't apply: a fault of the OpenGL glyph cache; the HUD here draws its text with the canvas |
 | P-FIX-13 | `packages/services/test/elevation.test.ts` SITL’s home is at the height of the ground there, and at 10 m where that isn’t known |
@@ -46,7 +46,7 @@ How to run: `corepack pnpm exec vitest run --project unit <file>`, `--project si
 | P-FIX-38 | `apps/desktop/tests/fixes.spec.ts` P-FIX-38: the RCx_OPTION lists of Flight Modes are there when it opens; `apps/desktop/tests/params.spec.ts` 3000 parameters scroll and are searched without a stall |
 | P-FIX-39 | `apps/desktop/tests/fixes.spec.ts` P-FIX-39: one that another program holds says so, and the app goes on. with a refusal made up in the page: no test has two programs at one camera |
 | P-FIX-40 | `apps/desktop/tests/fixes.spec.ts` P-FIX-40: a dashboard item changes at once by its menu, and the panel stays in its tab; `packages/ui/test/dashboard.test.ts` starts as DefaultQuickViewSettings.csv has it |
-| P-FIX-41 | `packages/core/test/map3d/scene.test.ts` P-FIX-41: the bearing line goes to the waypoint the vehicle flies to; `apps/desktop/tests/fixes.spec.ts` P-FIX-41: PLAN’s map is where FLY’s was |
+| P-FIX-41 | The bearing line’s test went with the old engine, which the maintainer took out: MapLibre draws the 3D map; `apps/desktop/tests/fixes.spec.ts` P-FIX-41: PLAN’s map is where FLY’s was |
 | P-FIX-42 | `packages/core/test/mission/survey.test.ts` all of it. its footprint tests |
 | P-FIX-43 | `packages/outputs/test/scripts.test.ts` abort is a no-op when nothing runs |
 | P-FIX-44 | `apps/desktop/tests/connections.spec.ts` a Bluetooth radio is found, chosen and flown through. with a made-up radio |

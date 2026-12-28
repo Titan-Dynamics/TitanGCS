@@ -1,3 +1,4 @@
+import { smoothstep } from '@tgcs/core/util/math.ts'
 import { fromDisk, toDisk } from './tile-disk.ts'
 import { mayAsk, refused } from './weather-limits.ts'
 import type { Grid, Reading } from './weather.ts'
@@ -71,10 +72,6 @@ export function sharesOf(lat: number, lng: number): number[] {
   return shares.map((s) => s / sum)
 }
 
-const smooth = (a: number, b: number, v: number) => {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)))
-  return t * t * (3 - 2 * t)
-}
 
 /**
  * The temperature of each pixel in °C, from GIBS's colors (colormaps/v1.3/Clean_Longwave_Infrared_Window_Band.xml): gray
@@ -112,16 +109,16 @@ export function sunOver(time: number, lat: number, lng: number): number {
 }
 
 /** By night GeoColor paints low cloud and fog blue, where high cloud is gray and lights are orange: how much of it, 0 to 1. */
-export const lowByNight = (red: number, blue: number) => smooth(22, 50, blue - red)
+export const lowByNight = (red: number, blue: number) => smoothstep(22, 50, blue - red)
 
 /**
  * Cloud by its brightness in daylight. Small clouds with gaps between them, less than a pixel wide, are hardly brighter than the
  * ground (40 to 75, where fields and sea have 20 to 30): they count where it is clearly colder than the air as well.
  */
-const brightCloud = (visible: number, colder: number) => Math.max(smooth(60, 150, visible) * smooth(0, 4, colder), Math.min(0.8, Math.max(0, (visible - 20) / 70)) * smooth(3, 9, colder))
+const brightCloud = (visible: number, colder: number) => Math.max(smoothstep(60, 150, visible) * smoothstep(0, 4, colder), Math.min(0.8, Math.max(0, (visible - 20) / 70)) * smoothstep(3, 9, colder))
 
 /** How much of a place small clouds cover, by how much brighter it is than the darkest around, unless it is warmer than the air: sand and towns are. */
-export const scattered = (brighter: number, colder: number): number => 0.85 * Math.min(1, Math.max(0, (brighter - 8) / 45)) * smooth(0, 5, colder)
+export const scattered = (brighter: number, colder: number): number => 0.85 * Math.min(1, Math.max(0, (brighter - 8) / 45)) * smoothstep(0, 5, colder)
 
 /**
  * How much cloud, 0 to 1: colder than the air at the ground, as high cloud is; or bright in daylight and no warmer than
@@ -129,7 +126,7 @@ export const scattered = (brighter: number, colder: number): number => 0.85 * Ma
  */
 export function cloudOf(temperature: number, air: number, visible = 0, unsure = 0): number {
   const colder = air - temperature
-  return Math.max(smooth(6 + unsure, 34 + unsure, colder), brightCloud(visible, colder))
+  return Math.max(smoothstep(6 + unsure, 34 + unsure, colder), brightCloud(visible, colder))
 }
 
 /**
@@ -138,13 +135,13 @@ export function cloudOf(temperature: number, air: number, visible = 0, unsure = 
  * thick; a storm's is thick at any hour. `day` is 0 by night and 1 with the sun well up.
  */
 export function thickOf(temperature: number, air: number, visible: number, day: number, unsure = 0): number {
-  const colder = air - temperature, storm = smooth(58, 78, colder)
-  const seen = brightCloud(visible, colder), guessed = 0.7 * smooth(6 + unsure, 34 + unsure, colder)
+  const colder = air - temperature, storm = smoothstep(58, 78, colder)
+  const seen = brightCloud(visible, colder), guessed = 0.7 * smoothstep(6 + unsure, 34 + unsure, colder)
   return Math.max(storm, guessed + (seen - guessed) * day)
 }
 
 /** Whether a cloud is a thunderstorm's, 0 to 1: those reach up to where it is -60 °C, and hardly any other does; the ground at the poles is no storm. */
-export const stormOf = (temperature: number, air: number): number => (1 - smooth(-62, -45, temperature)) * smooth(60, 80, air - temperature)
+export const stormOf = (temperature: number, air: number): number => (1 - smoothstep(-62, -45, temperature)) * smoothstep(60, 80, air - temperature)
 
 /** the air temperature between the grid's points; u and v in cells from the first */
 function airAt(rows: Reading[], size: number, u: number, v: number): number {
@@ -319,8 +316,8 @@ async function fromGibs(satellite: Gibs & { lng: number }, air: Air, unsure: num
     const at = air((t.x * TILE + i % width + 0.5) / scale, (t.y * TILE + Math.floor(i / width) + 0.5) / scale)
     const height = heights[Math.floor(i / width / STRIDE) * columns + Math.floor(i % width / STRIDE)]!
     // each picture fades out toward dusk, so that there is no line where the one takes over from the other
-    const day = both ? smooth(0, 0.3, height) : 0, bright = got.light[i * 4]! / Math.max(0.3, height)
-    const fog = lowByNight(got.dark[i * 4]!, got.dark[i * 4 + 2]!) * (1 - smooth(-0.1, 0.05, height))
+    const day = both ? smoothstep(0, 0.3, height) : 0, bright = got.light[i * 4]! / Math.max(0.3, height)
+    const fog = lowByNight(got.dark[i * 4]!, got.dark[i * 4 + 2]!) * (1 - smoothstep(-0.1, 0.05, height))
     storm[i] = stormOf(d, at)
     const few = day * scattered(bright - darkestAt(i), at - d)
     thick[i] = Math.max(thickOf(d, at, bright, day, unsure), fog, few)
@@ -335,7 +332,7 @@ export const newestOf = (capabilities: string) => Date.parse(/<Dimension[^>]*nam
 
 /** EUMETSAT's cloud mask is white for cloud, green and blue for clear land and sea; the infrared, white for cold, only shades it. */
 export function maskedCloud(mask: ArrayLike<number>, infrared: ArrayLike<number> | undefined): Float32Array {
-  return Float32Array.from({ length: mask.length / 4 }, (_, i) => (mask[i * 4 + 3]! < 128 ? NaN : mask[i * 4]! < 128 ? 0 : infrared ? 0.5 + 0.5 * smooth(80, 200, infrared[i * 4]!) : 0.8))
+  return Float32Array.from({ length: mask.length / 4 }, (_, i) => (mask[i * 4 + 3]! < 128 ? NaN : mask[i * 4]! < 128 ? 0 : infrared ? 0.5 + 0.5 * smoothstep(80, 200, infrared[i * 4]!) : 0.8))
 }
 
 /**
@@ -374,9 +371,9 @@ async function fromEumetsat(workspace: string, t: Tiles, wanted: Wanted, signal:
   if (!mask.some) return
   const cloud = maskedCloud(mask.into, infrared.whole ? infrared.into : undefined)
   // the mask doesn't tell a veil from the rest: of what is cold some is taken for one
-  return { time, cloud, thick: infrared.whole ? cloud.map((c, i) => c * (1 - 0.4 * smooth(120, 200, infrared.into[i * 4]!))) : cloud,
+  return { time, cloud, thick: infrared.whole ? cloud.map((c, i) => c * (1 - 0.4 * smoothstep(120, 200, infrared.into[i * 4]!))) : cloud,
     // as white as this is what Himawari has under -60 °C, where both see the same clouds
-    storm: cloud.map((c, i) => (infrared.whole && c > 0 ? smooth(236, 248, infrared.into[i * 4]!) : 0)) }
+    storm: cloud.map((c, i) => (infrared.whole && c > 0 ? smoothstep(236, 248, infrared.into[i * 4]!) : 0)) }
 }
 
 /** The pictures of several satellites as one: each place from the one that sees it best, of those that answered. */
@@ -449,7 +446,7 @@ export async function loadSatellite(grid: Grid, rows: Reading[] | undefined, sig
     pixels[(j * size + i) * 4 + 2] = seen > 0 ? Math.round(255 * deep / seen) : 0
     pixels[(j * size + i) * 4 + 3] = seen > 0 ? Math.round(255 * wild / seen) : 0
     // toward the poles it goes over into the forecast
-    if (wide) seen *= smooth(LOWEST, LOWEST + 0.12, up[j]! * over[i]!)
+    if (wide) seen *= smoothstep(LOWEST, LOWEST + 0.12, up[j]! * over[i]!)
     pixels[(j * size + i) * 4 + 1] = Math.round(255 * seen)
   }
   const frames = pictures.map((p) => ({ name: p.satellite.name, source: 'workspace' in p.satellite ? 'EUMETSAT' : 'NASA GIBS', utc: zulu(p.time).slice(11, 16) }))

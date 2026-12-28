@@ -2,12 +2,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { isReceived } from '@tgcs/core/setup/channels.ts'
 import { center, findOffset, isMotorFunction, LEAST, MOST, mostOffset, spread, testPath, type ServoRange, type ServoTest } from '@tgcs/core/setup/servo-row.ts'
-import { Button, Checkbox, LinkButton, NumberField, showError, showMessage, Slider } from '../../../components/index.ts'
+import { Button, Checkbox, LinkButton, NumberField, showError, showMessage, Slider, Table, Tr } from '../../../components/index.ts'
 import { ParamCheck, ParamSelect, useParamValue } from '../../../params/index.ts'
 import { link, useField, useParams, useSelectedKey, useSelectedVehicle } from '../../../stores/index.ts'
 import { navigate } from '../../../shell/navigation.ts'
 import { drive, LeftOver, tellDrive, useFunctions } from './outputs.tsx'
-import { PulseBar, SetupPage, Table, Tr, useArmed } from './parts.tsx'
+import { PulseBar, SetupPage, useArmed } from './parts.tsx'
 
 const tests: ServoTest[] = ['Min', 'Trim', 'Max', 'Sweep']
 const SETTING = 'ServoOutputTest_Borrowed'

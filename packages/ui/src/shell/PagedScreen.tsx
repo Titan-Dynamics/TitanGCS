@@ -1,8 +1,8 @@
 import './PagedScreen.css'
 import { t } from '@tgcs/i18n'
-import { Activity, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
-import { EmptyState, Field, Fold, Icon, IconButton } from '../components/index.ts'
-import { useArrive, useGlide } from '../theme/motion.ts'
+import { Activity, Suspense, useEffect, useState, type ComponentType } from 'react'
+import { EmptyState, Field, Icon, IconButton, Tree, type TreeNode } from '../components/index.ts'
+import { useArrive } from '../theme/motion.ts'
 import { preload } from '../components/lazy.ts'
 import { cx } from '../components/cx.ts'
 import { useLinks, useParams, useSelectedVehicle } from '../stores/index.ts'
@@ -71,8 +71,6 @@ export function PagedScreen({ screen, pages, first, label }: { screen: Screen; p
 
   useEffect(() => { preload(shown.map((p) => p.View)) }, [])
   const arrive = useArrive(page?.id, page ? shown.indexOf(page) : 0, 'y')
-  const list = useRef<HTMLElement>(null)
-  useGlide(list, '.tr.on', [{ of: '::before' }, { of: '::after' }])
 
   const phone = useForm((s) => s.form === 'phone'), listing = useTouchState((s) => s.listing)
   const [find, setFind] = useState(''), [part, setPart] = useState<string>()
@@ -93,46 +91,14 @@ export function PagedScreen({ screen, pages, first, label }: { screen: Screen; p
   }
   // The list's search, by the maintainer: over every page, whatever section it is in and whether that is folded. What is found
   // is listed in place of the sections, each under its section's name, those that can be used first; Enter opens the first
-  const sought = find.trim().toLowerCase()
-  const found = sought ? shown.filter((p) => pageMatches(p, sought)).sort((a, b) => Number(usable(b)) - Number(usable(a))) : []
-  const pick = (p: Page) => {
-    go(p.id)
-    setFind('')
-  }
-  const row = (p: Page) => (
-    <button key={p.id} type="button" className={cx('tr', p.section === undefined && 'h', p === page && 'on', !usable(p) && 'dis')} aria-current={p === page ? 'page' : undefined} onClick={() => pick(p)}
-      data-tip={usable(p) ? undefined : p.needs === 'no vehicle' ? 'Disconnect to use this page' : 'Connect to a vehicle to use this page'}><span className="el">{p.title}</span></button>
-  )
+  const node = (p: Page): TreeNode => ({ id: p.id, label: p.title, words: p.keywords, dim: usable(p) ? undefined : p.needs === 'no vehicle' ? 'Disconnect to use this page' : 'Connect to a vehicle to use this page' })
+  const nodes = sections.flatMap((s): TreeNode[] => (s === undefined ? shown.filter((p) => p.section === undefined).map(node) : [{ id: s, label: s, children: shown.filter((p) => p.section === s).map(node) }]))
   return (
     <div className="body paged">
-      {phone ? <div className="tpages-head"><IconButton icon="left" label="Back" onClick={() => useTouchState.setState({ listing: true })} /><span className="t2 b">{screen.toUpperCase()}</span></div> : <nav ref={list} className={cx('pn tree', sections.every((s) => s === undefined) && 'plain')} aria-label={label}>
-        <Field
-          icon="search" small clearable value={find} onChange={setFind} placeholder="Search..." aria-label={`Search ${screen.toUpperCase()}`}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && found[0]) pick(found[0])
-            else if (e.key === 'Escape' && find) setFind('')
-            else return
-            e.preventDefault()
-            e.stopPropagation()
-          }}
-        />
-        {sought ? <>
-          {[...new Set(found.map((p) => p.section))].map((n) => (
-            <div key={n ?? ''} className="col" style={{ gap: 1 }}>
-              {n !== undefined && <div className="cap">{n}</div>}
-              {found.filter((p) => p.section === n).map(row)}
-            </div>
-          ))}
-          {found.length === 0 && <div className="cap">Nothing found</div>}
-        </> : <>
-          {sections.map((s) => s === undefined ? shown.filter((p) => p.section === undefined).map(row) : (
-            <div key={s} className="col" style={{ gap: 1 }}>
-              <button type="button" className="tr h" aria-expanded={isOpen(s)} onClick={() => writeSetting(keyOf(s), !isOpen(s))}>{s}<Icon name="right" size={13} /></button>
-              <Fold open={isOpen(s)}>{shown.filter((p) => p.section === s).map(row)}</Fold>
-            </div>
-          ))}
-        </>}
-      </nav>}
+      {phone ? <div className="tpages-head"><IconButton icon="left" label="Back" onClick={() => useTouchState.setState({ listing: true })} /><span className="t2 b">{screen.toUpperCase()}</span></div> : (
+        <Tree nav search={`Search ${screen.toUpperCase()}`} label={label} className="pn" flat={sections.every((s) => s === undefined)} nodes={nodes} selected={page?.id} onSelect={go}
+          open={isOpen} onOpen={(s, to) => writeSetting(keyOf(s), to)} />
+      )}
       <section className="grow pageview" aria-label={page?.title}>
         {/* without a vehicle: what every tab and window says then (windows/NoVehicle.tsx) */}
         {page && !usable(page) && (page.needs !== 'no vehicle' && !open ? <NoVehicle /> : <EmptyState icon="plug" title={page.needs === 'no vehicle' ? 'Disconnect to use this page' : 'Waiting for parameters'} />)}

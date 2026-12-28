@@ -7,13 +7,13 @@ import { CLASS } from '@tgcs/core/setup/motor-frame.ts'
 import { assignMotor, frameOf, functionOf, MAX_SERVOS, motorOf, motorsOf, MotorTestRun, swapMotors, type Motor, type MotorLayouts } from '@tgcs/core/setup/motors.ts'
 import { canReverse, isReversed, onDShot, reversal, REVERSE_MASK } from '@tgcs/core/setup/motor-reversal.ts'
 import type { Write } from '@tgcs/core/setup/types.ts'
-import { Button, Card, Checkbox, confirm, Icon, NumberField, Select, showError, showMessage, Switch, toast } from '../../../components/index.ts'
+import { Button, Card, Checkbox, confirm, Icon, KeyValue, NumberField, Select, showError, showMessage, Switch, Table, toast, Tr } from '../../../components/index.ts'
 import { ParamSelect, useMeta } from '../../../params/index.ts'
 import { link, readMessages, useParams, useSelectedKey, useSelectedVehicle } from '../../../stores/index.ts'
 import { useShortcut } from '../../../shell/shortcuts.ts'
 import { drive, LeftOver, tellDrive, useFunctions } from './outputs.tsx'
 import { FrameDrawing, useFrame } from './frames.tsx'
-import { About, isPlaneFirmware, isRover, LinkTo, ParamRow, RebootCard, refusal, Setting, SetupPage, Table, Tr, useArmed, useFirmware, useNow, useOptionName, writeAll } from './parts.tsx'
+import { About, isPlaneFirmware, isRover, LinkTo, ParamRow, RebootCard, refusal, SetupPage, useArmed, useFirmware, useNow, useOptionName, writeAll } from './parts.tsx'
 
 export default function Motors() {
   const key = useSelectedKey(), params = useParams(), firmware = useFirmware()
@@ -250,8 +250,8 @@ function Wing() {
       <Safety on={safe} onChange={(x) => { setSafe(x); if (!x && test) stop() }}>Take the propellers off first. The vehicle has to be disarmed, and its safety switch, if it has one, pressed.</Safety>
       {reboots && <ReverseReboot />}
       <Card title="Test">
-        <Setting name="Throttle"><NumberField aria-label="Throttle" value={throttle} min={0} max={100} decimals={0} unit="%" width={90} onChange={setThrottle} /></Setting><Setting name="Duration"><NumberField aria-label="Duration" value={seconds} min={1} max={30} decimals={0} unit="s" width={90} onChange={setSeconds} /></Setting>
-        {found.length > 1 && <Setting name="All motors"><Button disabled={!can} onClick={() => void spin(found)}>Spin All</Button><Button disabled={!can} onClick={() => void spin(found, true)}>One by One</Button></Setting>}
+        <KeyValue name="Throttle"><NumberField aria-label="Throttle" value={throttle} min={0} max={100} decimals={0} unit="%" width={90} onChange={setThrottle} /></KeyValue><KeyValue name="Duration"><NumberField aria-label="Duration" value={seconds} min={1} max={30} decimals={0} unit="s" width={90} onChange={setSeconds} /></KeyValue>
+        {found.length > 1 && <KeyValue name="All motors"><Button disabled={!can} onClick={() => void spin(found)}>Spin All</Button><Button disabled={!can} onClick={() => void spin(found, true)}>One by One</Button></KeyValue>}
       </Card>
       {found.length === 0 && <About>No output is set to a motor yet. Choose the one that the motor&apos;s ESC is plugged into.</About>}
       <Table label="Motors" columns="130px minmax(120px,1fr) minmax(140px,1fr) 64px 180px" least={650} heads={['Motor', 'Function', 'Output', 'Reverse', asks ? 'Which one turned?' : 'Test']}>

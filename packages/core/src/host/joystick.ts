@@ -7,6 +7,7 @@ import { JoystickEngine } from '../joystick/engine.ts'
 import { arm, doCommand, doCommandInt, setMode, triggerCamera, writeParam, type Link, type Vehicle } from '../link/index.ts'
 import { MAV_CMD, MAV_FRAME, MAV_MOUNT_MODE } from '../mavlink/generated/enums.ts'
 import type { MavMessages } from '../mavlink/generated/messages.ts'
+import { sleep } from '../util/time.ts'
 import type { Feature, FeatureFactory, HostContext } from './feature.ts'
 
 /** Without a reading for this long the window that reads the joystick has stopped. */
@@ -22,7 +23,6 @@ const NO_AXIS = 32767
 type Override = Partial<MavMessages['RC_CHANNELS_OVERRIDE']>
 const raw = (f: (n: number) => number): Override => Object.fromEntries(Array.from({ length: CHANNELS }, (_, i) => [`chan${i + 1}_raw`, f(i + 1)]))
 const to = (v: Vehicle) => ({ target_system: v.sysid, target_component: v.compid })
-const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 export function manualControl(firmware: string, c: readonly (number | null)[]): Partial<MavMessages['MANUAL_CONTROL']> {
   const sub = firmware === 'ArduSub'
@@ -59,7 +59,7 @@ export const joystick: FeatureFactory<typeof joystickMethods> = (ctx) => {
     const released = { ...to(v), ...raw((n) => (n <= 8 ? 0 : used.has(n) ? GIVE_BACK : 0)) }
     for (let i = 0; i < 6 && link.isOpen; i++) {
       link.send('RC_CHANNELS_OVERRIDE', released, v)
-      await wait(20)
+      await sleep(20)
     }
   }
 

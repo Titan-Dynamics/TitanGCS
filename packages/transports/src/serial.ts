@@ -1,5 +1,6 @@
 import { access } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
+import { sleep } from '@tgcs/core/util/time.ts'
 import { SerialPort, type SerialPortMock } from 'serialport'
 import { BaseTransport } from './base.ts'
 import { serialGate } from './serial-gate.ts'
@@ -85,7 +86,7 @@ export class SerialTransport extends BaseTransport {
   }
   async #shut(port: Port): Promise<void> {
     const until = performance.now() + WRITE_TIMEOUT
-    while (this.#pending > 0 && port.isOpen && performance.now() < until) await delay(5)
+    while (this.#pending > 0 && port.isOpen && performance.now() < until) await sleep(5)
     await this.#lines(port, true, false)
     await this.#lines(port, false, false)
     await new Promise<void>((done) => port.close(() => done()))
@@ -105,10 +106,10 @@ export class SerialTransport extends BaseTransport {
     if (!port?.isOpen) throw new Error(`${this.label} is not open`)
     await this.#lines(port, false, true)
     await this.#lines(port, false, false)
-    await delay(50)
+    await sleep(50)
     await this.#lines(port, true, false)
     await this.#lines(port, true, true)
-    await delay(50)
+    await sleep(50)
   }
 
   async setBaud(baud: number): Promise<void> {

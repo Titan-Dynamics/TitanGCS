@@ -1,9 +1,8 @@
 /** Compass offsets worked out from a flight. TP MagCalib.cs ProcessLog, under Mag Offsets from Log. */
 import { useState } from 'react'
 import type { MagOffsets as Found } from '@tgcs/core/api/services-logs.ts'
-import { Button, showError } from '../components/index.ts'
+import { Button, KeyValue, working } from '../components/index.ts'
 import { services } from '../stores/index.ts'
-import { withProgress } from '../windows/maps/progress.tsx'
 import { chooseLog, fileName } from './open.tsx'
 
 const three = (v: readonly number[] | null, d = 1) => (v ? v.map((x) => x.toFixed(d)).join(', ') : 'not in the log')
@@ -12,11 +11,8 @@ export default function MagOffsets() {
   const run = async () => {
     const path = await chooseLog('Mag Offsets from Log')
     if (!path) return
-    try {
-      setFound({ name: fileName(path), list: await withProgress('Mag Offsets from Log', (w) => services.call('logs.magOffsets', { path }, w)) })
-    } catch (e) {
-      if (!(e instanceof Error && e.name === 'AbortError')) await showError('Mag Offsets from Log', e)
-    }
+    const list = await working('Mag Offsets from Log', (w) => services.call('logs.magOffsets', { path }, w))
+    if (list) setFound({ name: fileName(path), list })
   }
   return (
     <div className="col g12">
@@ -26,10 +22,10 @@ export default function MagOffsets() {
       {found?.list.map((m) => (
         <section key={m.compass} className="tile col g4 s12" aria-label={m.compass} style={{ userSelect: 'text' }}>
           <span className="b">{m.compass} <span className="t3">{m.points.toLocaleString()} readings, {m.error.toFixed(1)} off on average</span></span>
-          <div className="kv"><span className="k">New offsets</span><span className="v n">{three(m.offsets)}</span></div>
-          <div className="kv"><span className="k">Offsets in the log</span><span className="v n">{three(m.old)}</span></div>
-          <div className="kv"><span className="k">Diagonals</span><span className="v n">{three(m.diagonals, 3)}</span></div>
-          <div className="kv"><span className="k">Off-diagonals</span><span className="v n">{three(m.offDiagonals, 3)}</span></div>
+          <KeyValue name="New offsets" value={three(m.offsets)} />
+          <KeyValue name="Offsets in the log" value={three(m.old)} />
+          <KeyValue name="Diagonals" value={three(m.diagonals, 3)} />
+          <KeyValue name="Off-diagonals" value={three(m.offDiagonals, 3)} />
         </section>
       ))}
       <div><Button variant="primary" onClick={() => void run()}>Pick a Log</Button></div>

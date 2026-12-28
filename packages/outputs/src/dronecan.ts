@@ -16,6 +16,7 @@ import type { FeatureFactory, HostContext } from '@tgcs/core/host/feature.ts'
 import { LinkError, writeParam } from '@tgcs/core/link/index.ts'
 import { ubx } from '@tgcs/core/rtcm/ubx.ts'
 import { Emitter } from '@tgcs/core/util/event.ts'
+import { fileStamp, freeName, sleep } from '@tgcs/core/util/time.ts'
 import { createTransport } from '@tgcs/transports/index.ts'
 
 const MULTICAST = 57732
@@ -239,10 +240,7 @@ class Can {
     this.#logFile = ''
     if (!dir) return
     await mkdir(dir, { recursive: true })
-    const d = new Date(), two = (n: number) => String(n).padStart(2, '0')
-    const name = join(dir, `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}`)
-    let file = `${name}.can`
-    for (let i = 1; existsSync(file); i++) file = `${name}-${i}.can`
+    const file = `${freeName(join(dir, fileStamp(new Date())), (n) => existsSync(`${n}.can`))}.can`
     const log = createWriteStream(file, { flags: 'wx' })
     await new Promise<void>((ok, no) => void log.once('open', () => ok()).once('error', no))
     log.on('error', () => {
@@ -335,7 +333,7 @@ class Can {
       for (const baud of [9600, 38400, 57600, 115200, 230400, 460800]) {
         const speed = [0, 8, 16, 24].map((s) => (o.baud >>> s) & 255)
         tunnel(Uint8Array.from([0x55, 0x55, ...ubx(0x06, 0x00, [1, 0, 0, 0, 0xd0, 8, 0, 0, ...speed, 0x23, 0, 0x23, 0, 0, 0, 0, 0])]), baud)
-        await new Promise((r) => setTimeout(r, 100))
+        await sleep(100)
       }
     }
     this.#tell()

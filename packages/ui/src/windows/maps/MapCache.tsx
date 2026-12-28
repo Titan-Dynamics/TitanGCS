@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Button, confirm, showError, VirtualTable, type Column } from '../../components/index.ts'
+import { Button, confirm, showError, VirtualTable, withProgress, type Column } from '../../components/index.ts'
 import { reloadMap } from '../../map/area.ts'
 import { services } from '../../stores/index.ts'
-import { withProgress } from './progress.tsx'
 import { formatSize, plural, spaced } from './text.ts'
 
 interface CacheRow { provider: string; bytes: number; tiles: number; total?: true }

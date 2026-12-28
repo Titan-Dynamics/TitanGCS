@@ -1,9 +1,9 @@
 /** TP ConfigADSB.cs and its Layout. */
 import { useEffect, useRef, useState } from 'react'
-import { Button, Card, Field, showError } from '../../../components/index.ts'
+import { Button, Card, Field, KeyValue, showError } from '../../../components/index.ts'
 import { ParamControl, ParamNumber, useMeta } from '../../../params/index.ts'
 import { link, useParams, useSelectedKey } from '../../../stores/index.ts'
-import { About, ParamRow, Said, Setting, SetupPage } from './parts.tsx'
+import { About, ParamRow, Said, SetupPage } from './parts.tsx'
 
 const enables = ['ADSB_TYPE', 'ADSB_ENABLE', 'AVD_ENABLE']
 const receiver = ['ADSB_RF_SELECT', 'ADSB_RF_CAPABLE', 'ADSB_OPTIONS'], traffic = ['ADSB_LIST_RADIUS', 'ADSB_LIST_ALT', 'ADSB_LIST_MAX', 'ADSB_ICAO_SPECL', 'ADSB_LOG']
@@ -28,9 +28,9 @@ export default function Adsb() {
   }, [key, hidden])
   const later = (group: string, isOn: boolean) => isOn && !lists(group) && <Said>{reading ? 'Reading its settings from the vehicle…' : 'Its settings come once the vehicle has restarted and is connected again.'}</Said>
   const rest = (group: string) => [...params.keys()].filter((n) => n.startsWith(group) && !known.has(n)).sort().map((n) => <ParamRow key={n} of={n} title={meta(n)?.humanName ?? n} />)
-  const apart = (title: string, name: string, indent = false) => (params.has(`${name}_XY`) || params.has(`${name}_Z`)) && <Setting name={title} indent={indent}>
+  const apart = (title: string, name: string, indent = false) => (params.has(`${name}_XY`) || params.has(`${name}_Z`)) && <KeyValue name={title} indent={indent}>
     {params.has(`${name}_XY`) && <ParamNumber name={`${name}_XY`} label={`${title}, across`} unit="m across" width={130} />}{params.has(`${name}_Z`) && <ParamNumber name={`${name}_Z`} label={`${title}, up or down`} unit="m up or down" width={150} />}
-  </Setting>
+  </KeyValue>
   const adsb = params.has('ADSB_TYPE') || params.has('ADSB_ENABLE'), avoidance = params.has('AVD_ENABLE')
   return (
     <SetupPage title="ADS-B">
@@ -51,7 +51,7 @@ export default function Adsb() {
             <ParamRow title="When one may come too near" of="AVD_W_ACTION" />{apart('Within', 'AVD_W_DIST', true)}<ParamRow title="In the next" of="AVD_W_TIME" indent />
             <ParamRow title="When one is about to" of="AVD_F_ACTION" />{apart('Within', 'AVD_F_DIST', true)}<ParamRow title="In the next" of="AVD_F_TIME" indent /><ParamRow title="Not below" of="AVD_F_ALT_MIN" indent /><ParamRow title="Afterwards" of="AVD_F_RCVRY" indent />
             {apart('Keep away from crewed aircraft', 'AVD_WCLR')}{apart('A near miss is within', 'AVD_NMAC', true)}{apart('Keep away from drones', 'AVD_UAV')}
-            {(params.has('AVD_GND_ALT') || params.has('AVD_GND_SPD')) && <Setting name="Leave out parked ones">{params.has('AVD_GND_ALT') && <ParamNumber name="AVD_GND_ALT" label="Parked below" unit="m above home" width={150} />}{params.has('AVD_GND_SPD') && <ParamControl name="AVD_GND_SPD" label="Parked slower than" />}</Setting>}
+            {(params.has('AVD_GND_ALT') || params.has('AVD_GND_SPD')) && <KeyValue name="Leave out parked ones">{params.has('AVD_GND_ALT') && <ParamNumber name="AVD_GND_ALT" label="Parked below" unit="m above home" width={150} />}{params.has('AVD_GND_SPD') && <ParamControl name="AVD_GND_SPD" label="Parked slower than" />}</KeyValue>}
             <ParamRow title="Until they are faster for" of="AVD_GND_DEB" indent /><ParamRow title="Leave out one that stands still for" of="AVD_LOC_STALE_S" /><ParamRow title="Most at a time" of="AVD_OBS_MAX" />{rest('AVD_')}
           </>}
         </Card>}
@@ -89,12 +89,12 @@ function Transponder({ vehicle }: { vehicle: string }) {
     } catch (e) { setSaid({}); void showError('ADS-B', e) }
     setBusy('')
   }
-  const own = (title: string, what: 'flightId' | 'registration') => <Setting name={title} hint={said[what]}>
+  const own = (title: string, what: 'flightId' | 'registration') => <KeyValue name={title} hint={said[what]}>
     <Field aria-label={title} value={ids?.[what] ?? ''} maxLength={8} disabled={!heard || busy !== ''} width={120} onChange={(text) => setIds((i) => ({ ...i, [what]: text }))} />
     <Button disabled={!heard || busy !== ''} onClick={() => void save(what)}>Save</Button>
-  </Setting>
+  </KeyValue>
   return <>
-    <Setting name="The transponder's own" hint={said['ask']}><Button busy={busy === 'ask'} onClick={() => void ask()}>Read from the transponder</Button></Setting>
+    <KeyValue name="The transponder's own" hint={said['ask']}><Button busy={busy === 'ask'} onClick={() => void ask()}>Read from the transponder</Button></KeyValue>
     {own('Flight ID', 'flightId')}{own('Registration', 'registration')}
   </>
 }

@@ -6,6 +6,7 @@
  * TP Utilities/ParamWriteByName.cs.
  */
 import { MAV_PARAM_ERROR } from '../mavlink/generated/enums.ts'
+import { idle } from '../util/time.ts'
 import { compareOrdinal, sortEnables } from './names.ts'
 
 export const MAX_PASSES = 5
@@ -58,20 +59,10 @@ export interface ParamPort {
   /** Each PARAM_VALUE and PARAM_ERROR of the vehicle's, with MAV_PARAM_ERROR for the latter; returns how to stop. */
   onAnswer: (answer: (name: string, error?: number) => void) => () => void
 }
-const sleep = (ms: number, signal?: AbortSignal): Promise<void> => new Promise((resolve) => {
-  if (signal?.aborted) return resolve()
-  const timer = setTimeout(done, ms)
-  function done() {
-    clearTimeout(timer)
-    signal?.removeEventListener('abort', done)
-    resolve()
-  }
-  signal?.addEventListener('abort', done)
-})
 
 /** One pass: each sent, then the answers waited for, and those without one sent again. For `writeByName`. */
 export async function writeBatch(port: ParamPort, batch: readonly (readonly [name: string, value: number])[], pass: number, signal?: AbortSignal): Promise<BatchResult> {
-  if (pass > 1) await sleep(PASS_PAUSE_MS, signal)
+  if (pass > 1) await idle(PASS_PAUSE_MS, signal)
   const pending = new Map(batch)
   const written = new Set<string>()
   const denied = new Set<string>()
@@ -94,9 +85,9 @@ export async function writeBatch(port: ParamPort, batch: readonly (readonly [nam
       for (const [name, value] of [...pending]) {
         if (signal?.aborted) break
         port.set(name, value)
-        await sleep(SEND_GAP_MS, signal)
+        await idle(SEND_GAP_MS, signal)
       }
-      if (pending.size > 0) await Promise.race([sleep(ANSWER_WAIT_MS, signal), new Promise<void>((resolve) => (answered = resolve))])
+      if (pending.size > 0) await Promise.race([idle(ANSWER_WAIT_MS, signal), new Promise<void>((resolve) => (answered = resolve))])
     }
   } finally {
     stop()

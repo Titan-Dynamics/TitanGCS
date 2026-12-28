@@ -49,6 +49,8 @@ export function ArmSheet() {
   return v ? <ArmChecks v={v} /> : null
 }
 function ArmChecks({ v }: { v: VehicleInfo }) {
+  // the same fields in the same order on each render
+  // eslint-disable-next-line react-hooks/rules-of-hooks
   const f = (name: string) => useField(name, 0, v.key)
   const can = useCanSend(v), ready = useField('prearmstatus', false, v.key), armed = useField('armed', false, v.key), messages = useMessages(v.key)
   const fix = f('gpsstatus'), sats = f('satcount'), volts = f('battery_voltage'), left = f('battery_remaining'), quality = f('linkqualitygcs')

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
-import { DEG } from '@tgcs/core/mission/geodesy.ts'
+import { DEG } from '@tgcs/core/util/math.ts'
 import { fastRef, readField, readUnits, useSelectedKey, useSetting } from '../../stores/index.ts'
 import { faded, token, useTokens } from '../../theme/tokens.ts'
 import { useMap } from '../MapView.tsx'
 import { posesOf } from '../poses.ts'
+import { useScreenShown } from '../../shell/shown.ts'
+import { useLinger } from '../../theme/motion.ts'
 import { IconButton } from '../../components/index.ts'
 import { blips, type Blip, nextRange, RADAR_RANGE, ringStep, wheeled } from './blips.ts'
 import { PlaneFacts } from './PlaneFacts.tsx'
@@ -84,13 +86,7 @@ export function Radar() {
   const any = useTraffic((s) => s.planes.some((p) => p.obstacle === undefined))
   const on = ticked && vehicle !== undefined && any
   // it goes as the aircraft on the map do
-  const [there, setThere] = useState(on)
-  if (on && !there) setThere(true)
-  useEffect(() => {
-    if (on || !there) return
-    const timer = setTimeout(() => setThere(false), TRAFFIC_FADE)
-    return () => clearTimeout(timer)
-  }, [on, there])
+  const there = useLinger(on, TRAFFIC_FADE)
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
   const [large, setLarge] = useState(false)
   if (!on && large) setLarge(false)
@@ -251,7 +247,7 @@ export function Radar() {
       for (const { planes, seen: left } of [{ planes: mostNear, seen: 1 }, ...(going ? [going] : [])])
         for (const b of blips(planes, own, up, now, range, reach, eased)) {
           const color = threatColor(b.plane, b.away, colors)
-          const { name, scale } = sprite(b.plane.category), shape = spriteShape(name), size = scale * TINY * k * (b.plane.onGround ? GROUNDED : 1)
+          const { name, scale } = sprite(b.plane.category, b.plane.type), shape = spriteShape(name), size = scale * TINY * k * (b.plane.onGround ? GROUNDED : 1)
           if (!shape) continue
           ctx.save()
           ctx.globalAlpha = left
@@ -318,11 +314,16 @@ export function Radar() {
 /** The map's tooltip of an aircraft (AdsbLayer.tsx PlaneTip), beside the pointer on the large radar: on its other side near the right edge. */
 function RadarTip({ id, x, y, vehicle, right }: { id: string; x: number; y: number; vehicle: string | undefined; right: boolean }) {
   const plane = useTraffic((s) => s.planes.find((p) => p.id === id))
+  // while its screen is in sight, and as it is now when that is back
+  const shown = useScreenShown()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const timer = setInterval(() => { setNow(Date.now()) }, 250)
+    if (!shown) return
+    const tick = () => { setNow(Date.now()) }
+    tick()
+    const timer = setInterval(tick, 250)
     return () => { clearInterval(timer) }
-  }, [])
+  }, [shown])
   if (!plane) return null
   const fast = vehicle === undefined ? undefined : fastRef(vehicle).current
   const facts = factsFrom(plane, readUnits(), now, fast && { lat: fast.lat, lng: fast.lng, altasl: readField('altasl', vehicle) ?? 0 })

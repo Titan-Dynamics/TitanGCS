@@ -90,6 +90,10 @@ class Gate {
   }
 }
 
+/** None, then the others by name, as the maintainer has them; TP keeps the order they are registered in. Japan_1974 comes before Japan_1988. */
+const byName = (a: ProviderDef, b: ProviderDef): number =>
+  Number(b.id === 'None') - Number(a.id === 'None') || a.id.localeCompare(b.id, 'en', { sensitivity: 'base', numeric: true })
+
 const blockedText = (id: string) => `${id} blocks this app for not following its tile usage policy: osm.wiki/Blocked`
 /** The picture OpenStreetMap's servers answer with, as a good tile, when they block an app. https://wiki.openstreetmap.org/wiki/Blocked_tiles */
 const BLOCKED = 'ed65ab236c17a3d866bd5e097c7a79b433b8bba2d590c8e5d3ff1649437c7ff1'
@@ -125,7 +129,7 @@ export class TileService {
   }
 
   list(): MapProvider[] {
-    return providers.map((p) => ({
+    return [...providers].sort(byName).map((p) => ({
       id: p.id, name: p.id, attribution: p.attribution, minZoom: p.minZoom ?? 0, maxZoom: p.maxZoom, terms: p.terms, default: p.default ?? false,
       layers: p.url || p.needs || p.layers ? layersOf(p.id) : [], configured: !p.needs || this.#configured(p.needs),
       bulkDiscouraged: p.bulkDiscouraged ?? false, ...(p.bounds && { bounds: p.bounds }),

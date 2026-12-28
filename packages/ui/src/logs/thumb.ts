@@ -1,4 +1,7 @@
 /** The little map of a flight in the Log Index: square around it, with the map's tiles under it. TP Log/LogIndexPictures.cs. */
+import { clamp, mod } from '@tgcs/core/util/math.ts'
+import { mercatorX, mercatorY } from '@tgcs/core/util/mercator.ts'
+
 export interface Thumb {
   /** the squares of the map under it: where they are in the picture, from 0 to 1 */
   tiles: { z: number; x: number; y: number; left: number; top: number; size: number }[]
@@ -6,16 +9,11 @@ export interface Thumb {
   pieces: { mode: number; points: string }[]
   start: [number, number] | undefined
 }
-const worldX = (lng: number) => (lng + 180) / 360
-const worldY = (lat: number) => {
-  const s = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180)
-  return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)
-}
 /** of the world's width: some 150 m at the equator, for a flight that went nowhere */
 const LEAST = 150 / 40_075_017
 export function thumbOf(track: readonly (readonly [lat: number, lng: number, mode: number])[], side: number, maxZoom = 18): Thumb | undefined {
   if (track.length === 0) return undefined
-  const at = track.map(([lat, lng, mode]) => ({ x: worldX(lng), y: worldY(lat), mode }))
+  const at = track.map(([lat, lng, mode]) => ({ x: mercatorX(lng), y: mercatorY(clamp(lat, -85, 85)), mode }))
   let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity]
   for (const p of at) [x0, x1, y0, y1] = [Math.min(x0, p.x), Math.max(x1, p.x), Math.min(y0, p.y), Math.max(y1, p.y)]
   const size = Math.max(x1 - x0, y1 - y0, LEAST) * 1.3
@@ -25,7 +23,7 @@ export function thumbOf(track: readonly (readonly [lat: number, lng: number, mod
   const n = 2 ** z
   const tiles: Thumb['tiles'] = []
   for (let y = Math.max(0, Math.floor(top * n)); y <= Math.min(n - 1, Math.floor((top + size) * n)); y++) {
-    for (let x = Math.floor(left * n); x <= Math.floor((left + size) * n); x++) tiles.push({ z, x: ((x % n) + n) % n, y, left: (x / n - left) / size, top: (y / n - top) / size, size: 1 / n / size })
+    for (let x = Math.floor(left * n); x <= Math.floor((left + size) * n); x++) tiles.push({ z, x: mod(x, n), y, left: (x / n - left) / size, top: (y / n - top) / size, size: 1 / n / size })
   }
   const text = (p: { x: number; y: number }) => `${(((p.x - left) / size) * side).toFixed(1)},${(((p.y - top) / size) * side).toFixed(1)}`
   const pieces: { mode: number; list: string[] }[] = []

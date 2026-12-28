@@ -4,6 +4,7 @@ import type { linkMethods, LinkEvents } from '@tgcs/core/api/link.ts'
 import type { Param } from '@tgcs/core/params/param.ts'
 import type { Handlers } from '@tgcs/core/rpc/index.ts'
 import type { AccelEnd } from '@tgcs/core/setup/accel-cal.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 import { CompassTracker } from '@tgcs/core/setup/compass-cal.ts'
 
 const list = (o: Record<string, number>, type: number): Param[] => Object.entries(o).map(([name, value]) => ({ name, value, type, defaultValue: value }))
@@ -54,7 +55,7 @@ export function setupHandlers(emit: <K extends keyof LinkEvents>(event: K, data:
       return ok
     },
     // as long as a vehicle takes to answer
-    'motor.test': () => new Promise((done) => setTimeout(() => done(ok), 150)),
+    'motor.test': () => sleep(150).then(() => ok),
     'motor.stop': () => ok,
     'outputs.drive': ({ outputs }, { progress }) => new Promise<DriveEnd>((done) => {
       progress({ driving: true })

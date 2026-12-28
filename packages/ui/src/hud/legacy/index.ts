@@ -1,8 +1,10 @@
+import { clamp, DEG } from '@tgcs/core/util/math.ts'
+import { LINK_STEPS } from '../../connection/format.ts'
 import { byName, type HudData, type HudOptions, type HudPart } from '../data.ts'
 import type { Zone } from '../look.ts'
 import { token } from '../../theme/tokens.ts'
 import { batteryIcon, ekfIcon, gpsIcon, icon, vibeIcon } from './icons.ts'
-import { clamp, courseMark, headingMarks, int, ladder, layout, onBar, rate, slot, target, type Layout } from './rules.ts'
+import { courseMark, headingMarks, int, ladder, layout, onBar, rate, slot, target, type Layout } from './rules.ts'
 import { LegacyText } from './text.ts'
 
 /** TP has these by .NET's names: Green, Red, Blue, Yellow and Orange */
@@ -18,7 +20,6 @@ const c = {
   get ground() { return token('hud.legacy.ground') },
 }
 const plate = () => token('hud.plate'), dark = () => token('hud.readout')
-const rad = Math.PI / 180
 type Point = readonly [number, number]
 
 class Legacy {
@@ -70,7 +71,7 @@ class Legacy {
     const { ctx } = this
     ctx.save()
     ctx.translate(x, y)
-    ctx.rotate(turned * rad)
+    ctx.rotate(turned * DEG)
     draw()
     ctx.restore()
   }
@@ -166,7 +167,7 @@ function attitude(p: Legacy): void {
     ctx.strokeStyle = p.color
     ctx.lineWidth = 2
     ctx.beginPath()
-    ctx.arc(0, 0, out + u * 3, (210 - d.roll) * rad, (330 - d.roll) * rad)
+    ctx.arc(0, 0, out + u * 3, (210 - d.roll) * DEG, (330 - d.roll) * DEG)
     ctx.stroke()
     // the nose
     const left = -int(hw / 2), right = left + hw, wing = int(hw / 5), down = int(hh / 10)
@@ -210,13 +211,13 @@ function headingBar(p: Legacy, targetColor: string): void {
 /** The cross-track error, a line each 20 m, and the rate of turn under it. */
 function track(p: Legacy): void {
   const { l, d } = p, x = int(l.W / 10), space = l.W / 30, top = l.heading + 10, bottom = l.heading + int(l.H / 10) + 5
-  const error = clamp(d.xtrackError, 40), at = x + (error / 20) * space
+  const error = clamp(d.xtrackError, -40, 40), at = x + (error / 20) * space
   p.line(at, top, at, bottom, c.good, 2, Math.abs(error) === 40 ? 128 / 255 : 1)
   p.line(x, top, x, bottom)
   for (const n of [-2, -1, 1, 2]) p.line(x + n * space, top + 10, x + n * space, bottom - 10)
   const y = bottom + 10
   for (const n of [-2, 0, 2]) p.line(x + (n - 0.5) * space, y, x + (n + 0.5) * space, y, p.color, 4)
-  const turn = clamp(d.turnRate, 6), t = x + (turn / 12) * 4 * space, alpha = Math.abs(turn) === 6 ? 128 / 255 : 1
+  const turn = clamp(d.turnRate, -6, 6), t = x + (turn / 12) * 4 * space, alpha = Math.abs(turn) === 6 ? 128 / 255 : 1
   p.line(t - space / 2, y + 3, t + space / 2, y + 3, c.good, 4, alpha)
   p.line(t, y + 3, t, y + 10, c.good, 4, alpha)
 }
@@ -299,7 +300,7 @@ function readout(p: Legacy, label: string, bearing: number | undefined, value: s
 /** The link's bars and quality over the altitude tape, crossed out at none. */
 function signal(p: Legacy): void {
   const { l, d } = p, { f } = l, q = Number.isFinite(d.linkQuality) ? d.linkQuality : 0, x = l.tape.right + f * 0.2, y = l.tape.top - f * 0.3
-  for (const [i, past] of [20, 50, 80].entries()) p.line(x + i * f * 0.35, y, x + i * f * 0.35, y - f * [0.4, 0.7, 1][i]!, q > past ? c.good : c.warning, f * 0.2)
+  for (const [i, past] of LINK_STEPS.entries()) p.line(x + i * f * 0.35, y, x + i * f * 0.35, y - f * [0.4, 0.7, 1][i]!, q > past ? c.good : c.warning, f * 0.2)
   p.text.draw(`${q.toFixed(0)}%`, f - 2, p.color, x + f * 1.25, y - f)
   if (q !== 0) return
   p.line(x, y - f, x + f * 0.7, y - f * 0.3, c.warning)

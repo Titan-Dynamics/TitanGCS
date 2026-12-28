@@ -12,6 +12,10 @@
       "charcoal": "#1E1F20"
     },
     "map": {
+      "vehicle": {
+        "primary": "#FF0000",
+        "secondary": "#000000"
+      },
       "corner": {
         "background": "{accent.color}"
       },

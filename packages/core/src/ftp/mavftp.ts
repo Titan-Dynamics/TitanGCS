@@ -1,4 +1,5 @@
 /** Files on the vehicle over MAVLink. Ports TP ExtLibs/ArduPilot/Mavlink/MAVFtp.cs and RetryTimeout.cs. */
+import { sleep } from '../util/time.ts'
 import { Chunks } from './chunks.ts'
 import { decodeFtp, encodeFtp, FTP_DATA, FtpErr, FtpError, FtpOp, nakError, type FtpPacket } from './protocol.ts'
 
@@ -143,7 +144,7 @@ export class MavFtp {
   truncateFile(path: string, o: FtpOptions = {}): Promise<void> {
     return this.#exclusive(o, async () => void (await this.#command(`truncate ${path}`, FtpOp.TruncateFile, path, o)))
   }
-  /** Compare with `ftpCrc32(0, data)`. The vehicle reads the whole file first: up to 30 s a try. */
+  /** Compare with `crc32Small(data)` (util/crc.ts). The vehicle reads the whole file first: up to 30 s a try. */
   calcFileCrc32(path: string, o: FtpOptions = {}): Promise<number> {
     return this.#exclusive(o, async () => {
       const r = await this.#command(`calculate the checksum of ${path}`, FtpOp.CalcFileCRC32, path, o, { tries: 3, timeout: 30_000 })
@@ -536,19 +537,4 @@ function parseListing(data: Uint8Array, dir: string, withTime: boolean): FtpFile
 function listingTime(text: string | undefined): number | undefined {
   const s = text && /^\d+$/.test(text) ? Number(text) : 0
   return s > 0 && s <= 0xffffffff ? s * 1000 : undefined
-}
-
-function sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
-  return new Promise((resolve, reject) => {
-    signal?.throwIfAborted()
-    const stop = () => {
-      clearTimeout(t)
-      reject(signal!.reason as Error)
-    }
-    const t = setTimeout(() => {
-      signal?.removeEventListener('abort', stop)
-      resolve()
-    }, ms)
-    signal?.addEventListener('abort', stop, { once: true })
-  })
 }

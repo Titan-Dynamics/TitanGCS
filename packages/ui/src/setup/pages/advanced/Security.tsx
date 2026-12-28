@@ -22,7 +22,7 @@ export default function Security() {
   const [results, setResults] = useState<Record<'key' | 'bootloader' | 'firmware', Result>>({ key: undefined, bootloader: undefined, firmware: undefined })
   const say = (of: keyof typeof results, text: string, bad = false) => setResults((r) => ({ ...r, [of]: { text, bad } }))
   const work = (of: keyof typeof results, f: () => Promise<string | undefined>) => void f().then((t) => t && say(of, t), (e) => say(of, `That file can't be used: ${reason(e)}`, true))
-  const use = (k: { key: string; publicKey: string }) => {
+  const adopt = (k: { key: string; publicKey: string }) => {
     setKey(k.key)
     return `Using ${base(k.key)}. Its public key is ${k.publicKey}`
   }
@@ -33,11 +33,11 @@ export default function Security() {
     if (!name) return undefined
     const made = await services.call('secure.createKey', { path: `${folder}${folder.includes('\\') ? '\\' : '/'}${name.trim()}` })
     await showMessage('Create Key', `${made.files.map(base).join('\n')}\n\nProtect your private key, if lost there is no method to get it back.`)
-    return use(made)
+    return adopt(made)
   }
   const open = async () => {
     const path = await desktop.call('file.choosePath', { title: 'Private key', directory: false, filters: [{ name: 'Private key', extensions: ['pem', 'dat'] }] })
-    return path ? use(await services.call('secure.openKey', { path })) : undefined
+    return path ? adopt(await services.call('secure.openKey', { path })) : undefined
   }
   const sign = async (what: 'secure.signBootloader' | 'secure.signFirmware', title: string, extension: string) => {
     const file = key && await desktop.call('file.choosePath', { title, directory: false, filters: [{ name: title, extensions: [extension] }] })

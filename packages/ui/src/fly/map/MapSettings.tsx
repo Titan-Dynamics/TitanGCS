@@ -1,15 +1,16 @@
 import { TfrStatus } from '../../map/airspace/Airspace.tsx'
-import { ADSB_MOST, ADSB_MOST_DEFAULT } from '../../map/airspace/traffic.ts'
+import { ADSB_MOST, ADSB_MOST_DEFAULT, ADSB_MODELS } from '../../map/airspace/traffic.ts'
 import { showWindow } from '../../windows/WindowHost.tsx'
-import { Button, Checkbox, Dialog, NumberField, prompt, Select, showError } from '../../components/index.ts'
+import { Button, Checkbox, ColorField, Dialog, NumberField, prompt, Select, showError } from '../../components/index.ts'
 import { lineColors } from '../../map/index.ts'
 import { LENGTH, LINES } from '../../map/ModelLayer.tsx'
 import { ProviderPicker } from '../../map/ProviderPicker.tsx'
 import { desktop, readSetting, useSetting, useSettingsFrom, writeSetting } from '../../stores/index.ts'
 import { HEIGHTS } from '../../map/wind.ts'
 import { WIND_HEIGHT } from '../../map/use-wind.ts'
-import { HAZE, HAZE_DEFAULT, TRACKPAD } from '../../map/camera.ts'
-import { COLOR, defaults as in3D, fromArgb, keys as keys3D, toArgb } from '../../map3d/settings.ts'
+import { TRACKPAD } from '../../map/camera.ts'
+import { HAZE, HAZE_DEFAULT } from '../../map/sky.ts'
+import { COLOR, COLOR2, defaults as in3D, hasOwnColors, keys as keys3D, toArgb, useMap3D } from '../../map3d/settings.ts'
 import { COORD_SYSTEMS, coordSystem } from './coords.ts'
 import { css } from '../../theme/tokens.ts'
 
@@ -30,21 +31,21 @@ const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{sa
 const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
   'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'mapCache',
-  'Map_Weather', 'Weather_Wind', WIND_HEIGHT, 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', 'showtfr', 'enableadsb',
-  keys3D.fov, keys3D.clouds, HAZE, keys3D.scale, keys3D.stlPath, keys3D.smooth, COLOR, TRACKPAD,
+  'Map_Weather', 'Weather_Wind', WIND_HEIGHT, 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', 'showtfr', 'enableadsb', ADSB_MODELS,
+  keys3D.fov, keys3D.clouds, HAZE, keys3D.scale, keys3D.stlPath, keys3D.smooth, COLOR, COLOR2, TRACKPAD,
 ]
 /**
  * TP Map3DSettingsDialog.cs: what the map takes of the 3D map's settings, under TP's keys. Not its Camera Dist and Camera
  * Height, by the maintainer: the chase camera starts behind the vehicle by the model's size, and is moved by dragging and the wheel.
  */
 const amounts = [
-  ['Camera FoV', keys3D.fov, in3D.fov, { min: 30, max: 120, step: 5, decimals: 0, unit: '°' }], ['Model Scale', keys3D.scale, in3D.scale, { min: 0.1, max: 10, step: 0.1, decimals: 2, unit: 'm' }],
+  ['Camera FoV', keys3D.fov, in3D.fov, { min: 30, max: 120, step: 5, decimals: 0, unit: '°' }],
   ['Cloud Density', keys3D.clouds, in3D.clouds, { min: 0, max: 100, step: 10, decimals: 0, unit: '%' }],
   ['Haze', HAZE, HAZE_DEFAULT, { min: 0, max: 100, step: 10, decimals: 0, unit: '%' }],
 ] as const
 
 /**
- * The one map's settings: TP's Map2DSettingsDialog.cs and, under 3D, what the tilted map takes of its Map3DSettingsDialog.cs.
+ * The one map's settings: TP's Map2DSettingsDialog.cs and what the tilted map takes of its Map3DSettingsDialog.cs.
  * A change shows at once, where TP applies them as the window closes; Reset puts back the defaults.
  */
 export function MapSettings({ onClose }: { onClose(): void }) {
@@ -81,13 +82,12 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <Line label="Line Length"><NumberField value={length} onChange={setLength} min={0} max={2000} step={10} width={110} unit="px" aria-label="Line Length" /></Line>
           </Group>
           <Group title="Vehicle">
-            <Line label="Other Vehicles"><Select label="Other Vehicles" value={others} onChange={setOthers} width={150} options={['Normal', 'Transparent', 'Hidden'].map((v) => ({ value: v, label: v }))} /></Line>
-            <Checkbox checked={tip !== ''} onChange={(on) => void tooltip(on)}>Show a tooltip on the vehicle</Checkbox>
-          </Group>
-          <Group title="3D">
             {amounts.map(([label, key, first, o]) => <Amount key={key} label={label} setting={key} first={first} {...o} />)}
-            <Line label="Model Color"><ModelColor /></Line>
-            <Line label="STL File"><ModelFile /></Line>
+            <Line label="Model File"><ModelFile /></Line>
+            <Amount label="Model Scale" setting={keys3D.scale} first={in3D.scale} min={0.1} max={10} step={0.1} decimals={2} unit="m" />
+            <ModelColors />
+            <Line label="Other Vehicles"><Select label="Other Vehicles" value={others === 'Normal' ? others : 'Transparent'} onChange={setOthers} width={150} options={['Normal', 'Transparent'].map((v) => ({ value: v, label: v }))} /></Line>
+            <Checkbox checked={tip !== ''} onChange={(on) => void tooltip(on)}>Show a tooltip on the vehicle</Checkbox>
             <Toggle label="Smooth movement" setting={keys3D.smooth} />
             <Toggle label="Trackpad controls" setting={TRACKPAD} />
           </Group>
@@ -119,6 +119,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
               {/* how many at most, the nearest to the vehicle or to the middle of the map (by the maintainer) */}
               {traffic && <NumberField small aria-label="Most aircraft" start="Max" data-tip="Most aircraft shown, the nearest" value={most} min={1} max={2000} step={10} decimals={0} width={100} onChange={setMost} />}
             </div>
+            {traffic && <Toggle label="Always show 3D models" setting={ADSB_MODELS} off />}
             <Toggle label="TFRs (US temporary flight restrictions)" setting="showtfr" />
             <TfrStatus />
           </Group>
@@ -160,16 +161,21 @@ function Amount({ label, setting, first, ...o }: { label: string; setting: strin
   const [value, set] = useSetting(setting, first)
   return <Line label={label}><NumberField value={value} onChange={set} {...o} width={110} steppers aria-label={label} /></Line>
 }
-/** .NET's Color.ToArgb, as TP keeps it */
-function ModelColor() {
-  const [argb, set] = useSetting(COLOR, toArgb(in3D.color))
-  return <input type="color" value={fromArgb(argb).toLowerCase()} aria-label="Model Color" onChange={(e) => set(toArgb(e.target.value.toUpperCase()))} />
+/**
+ * The vehicles' two colors, kept as .NET's Color.ToArgb writes them; the theme's until one is picked, and again when a theme is
+ * chosen. A person's own GLB file has its own.
+ */
+function ModelColors() {
+  const { primary, secondary, stlPath } = useMap3D(), off = hasOwnColors(stlPath)
+  return ([['Primary Color', primary, COLOR], ['Secondary Color', secondary, COLOR2]] as const).map(([label, value, key]) => (
+    <Line key={key} label={label}><ColorField aria-label={label} width={110} value={value} disabled={off} onChange={(c) => writeSetting(key, toArgb(c))} /></Line>
+  ))
 }
-/** TP: the person's own STL file in place of the model of the vehicle's type */
+/** The person's own file in place of the model of the vehicle's type: an STL in the primary color, a GLB in its own */
 function ModelFile() {
   const [path, set] = useSetting(keys3D.stlPath, '')
   const pick = async () => {
-    const chosen = await desktop.call('file.choosePath', { title: 'Select Plane STL File', filters: [{ name: 'STL Files', extensions: ['stl'] }], directory: false })
+    const chosen = await desktop.call('file.choosePath', { title: 'Select Model File', filters: [{ name: '3D Models', extensions: ['glb', 'stl'] }], directory: false })
     if (chosen) set(chosen)
   }
   return (

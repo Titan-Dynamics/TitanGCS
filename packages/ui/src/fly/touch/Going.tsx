@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
-import { MAV_FRAME } from '@tgcs/core/mavlink/generated/enums.ts'
-import { bearing, distance } from '@tgcs/core/state/geo.ts'
-import { Button, IconButton, Select, Slide } from '../../components/index.ts'
+import { bearing, distance } from '@tgcs/core/mission/geodesy.ts'
+import { ALT_MODES } from '@tgcs/core/mission/items.ts'
+import { unitText } from '@tgcs/core/util/units.ts'
+import { Button, IconButton, Select, Slide, toClipboard } from '../../components/index.ts'
 import type { LngLat } from '../../map/index.ts'
 import { useCanSend } from '../../shell/touch/sheets.tsx'
 import { useTouchState, type Going } from '../../shell/touch/state.ts'
-import { desktop, useField, useUnits, writeSetting } from '../../stores/index.ts'
+import { useField, useUnits, writeSetting } from '../../stores/index.ts'
 import { sendTo } from '../map/commands.tsx'
 
 /** How far and which way it is from the vehicle; undefined before that has a position. */
@@ -16,7 +17,7 @@ function useAway(to: LngLat): { far: number; way: number } | undefined {
   const a = { lat, lng, alt: 0 }, b = { ...to, alt: 0 }
   return { far: distance(a, b), way: (bearing(a, b) + 360) % 360 }
 }
-const useDist = () => { const { dist } = useUnits(); return (m: number) => `${(m * dist.multiplier).toFixed(0)} ${dist.name}` }
+const useDist = () => { const units = useUnits(); return (m: number) => unitText(units, 'dist', m) }
 
 /** What is known of the point held, under the ring. */
 export function RingInfo({ at }: { at: LngLat }) {
@@ -24,13 +25,13 @@ export function RingInfo({ at }: { at: LngLat }) {
   return (
     <section className="tpanel tinfo" aria-label="The point">
       <span className="col grow"><span className="h2">{away ? `${dist(away.far)} away, ${Math.round(away.way) % 360}°` : 'Point on the map'}</span><span className="t2 n">{text}</span></span>
-      <Button size="large" onClick={() => void desktop.call('clipboard.write', { text: `${at.lat.toFixed(7)}, ${at.lng.toFixed(7)}` }).catch(console.error)}>Copy</Button>
+      <Button size="large" onClick={() => toClipboard(`${at.lat.toFixed(7)}, ${at.lng.toFixed(7)}`)}>Copy</Button>
       <IconButton icon="x" label="Close" filled iconSize={22} onClick={() => useTouchState.setState({ ring: undefined })} />
     </section>
   )
 }
 
-const frames = [{ value: MAV_FRAME.GLOBAL_RELATIVE_ALT as number, label: 'Above home' }, { value: MAV_FRAME.GLOBAL as number, label: 'Absolute' }, { value: MAV_FRAME.GLOBAL_TERRAIN_ALT as number, label: 'Terrain' }]
+const frames = ALT_MODES.map(({ mode, touch }) => ({ value: mode as number, label: touch }))
 /** Go here before it is sent: how far, how high, and the slide. */
 export function GoingSheet({ v, going }: { v: VehicleInfo | undefined; going: Going }) {
   const away = useAway(going.at), dist = useDist(), { alt: unit } = useUnits(), speed = useField('groundspeed', 0), can = useCanSend(v)

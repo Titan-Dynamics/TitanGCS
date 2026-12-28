@@ -2,9 +2,9 @@
 import { MAV_COMPONENT } from '@tgcs/core/mavlink/index.ts'
 import type { Progress } from '@tgcs/core/api/link.ts'
 import { useState } from 'react'
-import { Button, Card, Checkbox, confirm, ProgressBar, showError, showMessage } from '../../../components/index.ts'
+import { Button, Card, Checkbox, confirm, KeyValue, ProgressBar, showError, showMessage } from '../../../components/index.ts'
 import { desktop, link, services, useParams, useSelectedVehicle } from '../../../stores/index.ts'
-import { ParamRow, Setting, SetupPage } from '../mandatory/parts.tsx'
+import { ParamRow, SetupPage } from '../mandatory/parts.tsx'
 
 export default function CubeId() {
   const vehicle = useSelectedVehicle(), params = useParams()
@@ -35,17 +35,17 @@ export default function CubeId() {
   return (
     <SetupPage title="CubeID Update">
       <Card title="Update the CubeID">
-        <Setting name={<span className="b">1. Pass its port through</span>} hint="Have the autopilot pass this link through to the port the CubeID is wired to. Set these with the autopilot picked." />
+        <KeyValue name={<span className="b">1. Pass its port through</span>} hint="Have the autopilot pass this link through to the port the CubeID is wired to. Set these with the autopilot picked." />
         {params.has('SERIAL_PASS2') ? <>
           <ParamRow title="Port the CubeID is on" of="SERIAL_PASS2" indent width={220} />
           <ParamRow title="Timeout" of="SERIAL_PASSTIMO" indent unit="s" min={0} max={60} />
         </> : <p className="t3 s12" style={{ paddingLeft: 18 }}>{picked ? 'These are the autopilot\'s: pick it at the top right to change them.' : 'The connected vehicle has no serial passthrough.'}</p>}
-        <Setting indent name={<Checkbox checked={slow} onChange={setSlow}>Run the port at 57600 baud</Checkbox>} />
-        <Setting name={<span className="b">2. Pick the CubeID</span>} hint="Pick its Remote ID component in the list of vehicles at the top right."><span className={picked ? 'gn b' : 'yl b'}>{picked ? 'Picked' : 'Not picked'}</span></Setting>
-        <Setting name={<span className="b">3. Update it</span>} hint="To CubePilot's latest firmware, or to a file of your own.">
+        <KeyValue indent name={<Checkbox checked={slow} onChange={setSlow}>Run the port at 57600 baud</Checkbox>} />
+        <KeyValue name={<span className="b">2. Pick the CubeID</span>} hint="Pick its Remote ID component in the list of vehicles at the top right."><span className={picked ? 'gn b' : 'yl b'}>{picked ? 'Picked' : 'Not picked'}</span></KeyValue>
+        <KeyValue name={<span className="b">3. Update it</span>} hint="To CubePilot's latest firmware, or to a file of your own.">
           <Button variant="primary" disabled={!picked || !!job} onClick={() => void update()}>Latest firmware</Button>
           <Button disabled={!picked || !!job} onClick={() => void file()}>From a file</Button>
-        </Setting>
+        </KeyValue>
         {job && <div className="col g6"><ProgressBar large label="Update" value={job.progress.percent} /><div className="fx g8"><span className="s12 t2 grow" role="status">{job.progress.text}</span><Button size="small" onClick={job.stop}>Cancel</Button></div></div>}
       </Card>
     </SetupPage>

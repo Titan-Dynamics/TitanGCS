@@ -1,11 +1,11 @@
 /** TP ConfigFrameClassType.cs and its Layout. */
 import { useState } from 'react'
 import { CLASS, classTiles, frameWarning, sameType, typeName, typesOf } from '@tgcs/core/setup/motor-frame.ts'
-import { Card } from '../../../components/index.ts'
+import { Card, KeyValue } from '../../../components/index.ts'
 import { ParamSelect, useMeta } from '../../../params/index.ts'
 import { useParams } from '../../../stores/index.ts'
 import { FramePick, useFrame } from './frames.tsx'
-import { About, isPlaneFirmware, isRover, RebootCard, Said, Setting, SetupPage, useFirmware, writeAll } from './parts.tsx'
+import { About, isPlaneFirmware, isRover, RebootCard, Said, SetupPage, useFirmware, writeAll } from './parts.tsx'
 
 function Tile({ frameClass, type, name, about, on, busy, onPick }: { frameClass: number; type: number; name: string; about: string; on: boolean; busy: boolean; onPick(): void }) {
   return <FramePick frame={useFrame(frameClass, type)} name={name} about={about} on={on} disabled={busy} onPick={onPick} />
@@ -42,8 +42,8 @@ export default function Frame() {
       <div className="cards">
         <Card title={tiles.length > 0 ? 'Any other frame' : 'Frame'}>
           {tiles.length > 0 && <About>Every class and type the firmware has, for a frame that isn&apos;t above.</About>}
-          <Setting name="Class"><ParamSelect name={classParam} label="Frame class" width={220} onWritten={() => setWas((w) => w ?? `${frameClass}/${type}`)} /></Setting>
-          {params.has(typeParam) && !heli && <Setting name="Type"><ParamSelect name={typeParam} label="Frame type" width={220} onWritten={() => setWas((w) => w ?? `${frameClass}/${type}`)} /></Setting>}
+          <KeyValue name="Class"><ParamSelect name={classParam} label="Frame class" width={220} onWritten={() => setWas((w) => w ?? `${frameClass}/${type}`)} /></KeyValue>
+          {params.has(typeParam) && !heli && <KeyValue name="Type"><ParamSelect name={typeParam} label="Frame type" width={220} onWritten={() => setWas((w) => w ?? `${frameClass}/${type}`)} /></KeyValue>}
         </Card>
         {was !== undefined && was !== `${frameClass}/${type}` && <RebootCard title="Reboot to use it" before={() => setWas(undefined)}>The flight controller keeps to the frame it started with until it is restarted.</RebootCard>}
       </div>

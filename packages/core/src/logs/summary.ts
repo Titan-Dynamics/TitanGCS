@@ -1,5 +1,7 @@
 /** What a log says of its flight: time in the air, distance, farthest from home. TP Utilities/LogSummary.cs and FlightTotals.cs, as the UAV Log Viewer counts them. */
 import { MAV_TYPE } from '../mavlink/generated/enums.ts'
+import { enumName } from '../mavlink/names.ts'
+import { haversine, MEAN_RADIUS } from '../mission/geodesy.ts'
 import { SeriesBuilder } from './series.ts'
 import type { DataLog } from './format.ts'
 import { logModes, logPhotos, thin } from './query.ts'
@@ -13,7 +15,6 @@ const STANDING_STILL = 0.178
 const MOST_GAP = 10_000
 /** a position this far from home is a glitch, m */
 const MOST_FROM_HOME = 500_000
-const EARTH_RADIUS = 6_371_008.8
 /** latitude and longitude are this close to 0 before there is a fix */
 const NO_FIX = 0.01
 
@@ -29,11 +30,6 @@ export interface Flight {
 /** seconds and meters; null where the log doesn't have what it takes */
 export interface FlightTotals { airTime: number | null; distance: number | null; mostAway: number | null }
 
-export function groundDistance(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
-  const r = Math.PI / 180
-  const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2
-  return 2 * EARTH_RADIUS * Math.asin(Math.min(1, Math.sqrt(h)))
-}
 function reader(s: Values): (time: number) => number {
   let at = -1
   return (time) => {
@@ -85,7 +81,8 @@ export function flightTotals(f: Flight): FlightTotals {
         last = now
         home = p
       }
-      const away = groundDistance(home, p)
+      // meters on the mean radius, as the UAV Log Viewer measures
+      const away = haversine(home, p, MEAN_RADIUS)
       if (away < MOST_FROM_HOME) most = Math.max(most, away)
     }
     out.mostAway = most
@@ -176,7 +173,7 @@ function telemetry(log: DataLog): Read {
   const named = vehicle[0] ?? beats.find((b) => b.type !== GROUND_STATION)
   return {
     date: sound(log.epoch(named?.time ?? 0)), duration: end / 1000, sysid: named?.sysid ?? null,
-    vehicle: named ? (Object.entries(MAV_TYPE).find(([, v]) => v === named.type)?.[0] ?? String(named.type)) : '', flight,
+    vehicle: named ? (enumName(MAV_TYPE, named.type) ?? String(named.type)) : '', flight,
   }
 }
 

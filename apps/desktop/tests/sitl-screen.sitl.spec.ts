@@ -16,11 +16,18 @@ test('locations are kept, chosen and removed, and a swarm has its count and spac
   await screen.getByRole('application').click({ position: { x: 200, y: 200 } })
   await expect(where).not.toHaveText('34.17442 -118.48099')
   const moved = (await where.textContent())!
+  // the heading is turned by the arrow of its line, which leaves home where it is
+  const home = (await screen.locator('.wpm.home').boundingBox())!, handle = (await screen.locator('.sitl-turn').boundingBox())!
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(home.x + home.width / 2 + 120, home.y + home.height / 2, { steps: 5 })
+  await page.mouse.up()
+  await expect(screen.getByRole('spinbutton', { name: 'Heading' })).toHaveValue('90')
+  await expect(where).toHaveText(moved)
+  await shot(page, 'sitl-heading')
   await expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled()
   await screen.getByRole('button', { name: 'Add', exact: true }).click()
   await page.getByRole('textbox', { name: 'Enter a name for this location:' }).fill('Field')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Enter the heading (0-360):' }).fill('90')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   const location = screen.getByRole('combobox', { name: 'Location' })
   await expect(location).toHaveText('Field')

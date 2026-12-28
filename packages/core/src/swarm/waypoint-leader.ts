@@ -2,8 +2,8 @@
  * A swarm that flies a mission ahead of somebody on the ground, as fast as they go. One vehicle, the ground master, is with
  * them; another, the air master, has the mission, and the rest fly behind it. TP Swarm/WaypointLeader/DroneGroup.cs.
  */
-import { wrap180 } from '../camera/rotation.ts'
-import { distanceOf, newpos, type LatLngAlt } from '../mission/geodesy.ts'
+import { distanceOf, headingOf, newpos, type LatLngAlt } from '../mission/geodesy.ts'
+import { wrap180 } from '../util/math.ts'
 import { heightFor, placed, STOPPED, SwarmEnd, type Craft, type CraftState } from './craft.ts'
 import { missionPath, offPath, placesInV, placesOn } from './path.ts'
 
@@ -82,7 +82,7 @@ export class WaypointLeader {
   #keepApart(): boolean {
     const { separation, takeoffSeparation } = this.options
     const armed = this.#flying.filter((c) => c.now.armed)
-    const ahead = (s: CraftState) => newpos(s, (Math.atan2(s.vy, s.vx) * 180) / Math.PI, Math.hypot(s.vx, s.vy, s.vz))
+    const ahead = (s: CraftState) => newpos(s, headingOf(s.vx, s.vy), Math.hypot(s.vx, s.vy, s.vz))
     const stop = (c: Craft, up = 0) => this.#send(c, { lat: c.now.lat, lng: c.now.lng, alt: this.#alt(c) + up })
     for (const [i, a] of armed.entries())
       for (const b of armed.slice(i + 1)) {

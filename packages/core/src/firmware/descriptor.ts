@@ -2,7 +2,7 @@
  * What an ArduPilot image says of itself, and what a bootloader checks before it starts it: a CRC of each side of it, the
  * board and, on boards set up for it, a signature. ArduPilot libraries/AP_CheckFirmware/AP_CheckFirmware.{h,cpp}.
  */
-import { crc32Small } from './crc.ts'
+import { crc32Small } from '../util/crc.ts'
 import { find, view } from './bytes.ts'
 
 const SIGNED = [0x41, 0xa3, 0xe5, 0xf2, 0x65, 0x69, 0x92, 0x07]

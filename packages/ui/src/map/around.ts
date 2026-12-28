@@ -9,6 +9,10 @@
  * a view are still on their way, as it does with any coarser tile it has. With another MapLibre the map is as it was.
  */
 import type { Map as GlMap } from 'maplibre-gl'
+import { flatDistance, METERS_PER_DEGREE } from '@tgcs/core/mission/geodesy.ts'
+import { DEG, mod } from '@tgcs/core/util/math.ts'
+import { mercatorX, mercatorY, tileBounds } from '@tgcs/core/util/mercator.ts'
+import { tileIdClassOf, tileManagersOf, type TileId, type TileIdClass, type TileManager } from './internals.ts'
 
 /** A camera for what it needs of the ground: where it is, and how large it sees. */
 export interface Eye {
@@ -27,14 +31,8 @@ export interface TileAt { z: number; x: number; y: number }
 export const ROOT = 9
 /** TP SelectionParams.MaxTexelPixels times TerrainQuadtree.PrefetchFactor */
 const PIXELS = 1.25 * 4
-const RAD = Math.PI / 180
 /** How far round the camera the ground is kept: a little past the horizon for its height, between 30 and 150 km. TP Map3D.ViewRadius. */
 export const reach = (height: number): number => Math.max(30_000, Math.min(150_000, 3570 * Math.sqrt(Math.max(1, height)) * 1.15))
-
-const lngOf = (x: number, n: number): number => (x / n) * 360 - 180
-const latOf = (y: number, n: number): number => Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) / RAD
-const xOf = (lng: number, n: number): number => ((lng + 180) / 360) * n
-const yOf = (lat: number, n: number): number => ((1 - Math.asinh(Math.tan(lat * RAD)) / Math.PI) / 2) * n
 
 /**
  * The tiles of a source round an eye: no two over the same ground, the finer the nearer. `size` is a tile's side in pixels.
@@ -44,10 +42,10 @@ const yOf = (lat: number, n: number): number => ((1 - Math.asinh(Math.tan(lat * 
 export function around(eye: Eye, source: { min: number; max: number; size: number }): TileAt[] {
   const root = Math.max(source.min, ROOT)
   if (root > source.max) return []
-  const radius = Math.min(reach(eye.height), eye.within ?? Infinity), eachLat = 111_320, eachLng = 111_320 * Math.max(0.05, Math.cos(eye.lat * RAD))
+  const radius = Math.min(reach(eye.height), eye.within ?? Infinity), eachLat = METERS_PER_DEGREE, eachLng = METERS_PER_DEGREE * Math.max(0.05, Math.cos(eye.lat * DEG))
   const out: TileAt[] = []
   const visit = (z: number, x: number, y: number): void => {
-    const n = 2 ** z, west = lngOf(x, n), east = lngOf(x + 1, n), north = latOf(y, n), south = latOf(y + 1, n)
+    const { west, east, north, south } = tileBounds(z, x, y)
     // TP TerrainQuadtree.Measure: from the camera to the nearest of the tile
     const far = Math.hypot(Math.max(0, west - eye.lng, eye.lng - east) * eachLng, Math.max(0, south - eye.lat, eye.lat - north) * eachLat, eye.height)
     if (far > radius) return
@@ -58,29 +56,20 @@ export function around(eye: Eye, source: { min: number; max: number; size: numbe
     } else out.push({ z, x, y })
   }
   const n = 2 ** root, north = Math.min(85, eye.lat + radius / eachLat), south = Math.max(-85, eye.lat - radius / eachLat)
-  const y0 = Math.max(0, Math.floor(yOf(north, n))), y1 = Math.min(n - 1, Math.floor(yOf(south, n)))
-  for (let x = Math.floor(xOf(eye.lng - radius / eachLng, n)); x <= Math.floor(xOf(eye.lng + radius / eachLng, n)); x++) {
+  const y0 = Math.max(0, Math.floor(mercatorY(north) * n)), y1 = Math.min(n - 1, Math.floor(mercatorY(south) * n))
+  for (let x = Math.floor(mercatorX(eye.lng - radius / eachLng) * n); x <= Math.floor(mercatorX(eye.lng + radius / eachLng) * n); x++) {
     for (let y = y0; y <= y1; y++) visit(root, x, y)
   }
   return out
 }
 
-/** What of MapLibre's own is used here: a tile's name, and the manager of a source's tiles. */
-interface Id { key: string; canonical: { z: number }; scaledTo(z: number): Id }
-type IdClass = new (overscaledZ: number, wrap: number, z: number, x: number, y: number) => Id
-interface Manager {
-  _updateRetainedTiles?: (ideal: Id[], zoom: number) => unknown
-  _source?: { type?: string; minzoom?: number; maxzoom?: number; tileSize?: number; hasTile?: (id: Id) => boolean }
-  used?: boolean
-  usedForTerrain?: boolean
-}
 const taken = new WeakSet<object>()
 
 /** The eye has not moved enough for other tiles: a tenth of its height, and no less than five meters. */
 const same = (a: Eye, b: Eye): boolean => {
   const step = Math.max(5, a.height / 10)
   return Math.abs(a.height - b.height) < step && a.scale === b.scale && a.within === b.within &&
-    Math.hypot((a.lat - b.lat) * 111_320, (a.lng - b.lng) * 111_320 * Math.cos(a.lat * RAD)) < step
+    flatDistance(a, b) < step
 }
 
 /**
@@ -89,21 +78,21 @@ const same = (a: Eye, b: Eye): boolean => {
  */
 export function keepAround(map: GlMap, eye: () => Eye | undefined): void {
   const take = (): void => {
-    const managers = (map as unknown as { style?: { tileManagers?: Record<string, Manager> } }).style?.tileManagers
+    const managers = tileManagersOf(map)
     for (const manager of Object.values(managers ?? {})) {
       const own = manager._updateRetainedTiles, type = manager._source?.type
       if (typeof own !== 'function' || taken.has(manager) || (type !== 'raster' && type !== 'raster-dem')) continue
       taken.add(manager)
-      let last: { eye: Eye; ids: Id[]; roots: Id[] } | undefined, Tile: IdClass | undefined
-      const kept = (ideal: Id[]): Id[] => {
+      let last: { eye: Eye; ids: TileId[]; roots: TileId[] } | undefined, Tile: TileIdClass | undefined
+      const kept = (ideal: TileId[]): TileId[] => {
         const source = manager._source, at = (manager.used || manager.usedForTerrain) ? eye() : undefined
-        Tile ??= ideal[0] && (ideal[0].constructor as IdClass)
+        Tile ??= ideal[0] && tileIdClassOf(ideal[0])
         if (!at || !Tile || !source) return ideal
         const min = source.minzoom ?? 0, root = Math.max(min, ROOT)
         if (!last || !same(last.eye, at)) {
-          const ids: Id[] = []
+          const ids: TileId[] = []
           for (const t of around(at, { min, max: source.maxzoom ?? 22, size: source.tileSize ?? 256 })) {
-            const n = 2 ** t.z, id = new Tile(t.z, Math.floor(t.x / n), t.z, ((t.x % n) + n) % n, t.y)
+            const n = 2 ** t.z, id = new Tile(t.z, Math.floor(t.x / n), t.z, mod(t.x, n), t.y)
             if (!source.hasTile || source.hasTile(id)) ids.push(id)
           }
           // the coarsest first, as TP ranks its requests: what is there at once stands in for the rest
@@ -111,8 +100,8 @@ export function keepAround(map: GlMap, eye: () => Eye | undefined): void {
           last = { eye: at, ids, roots: manager.usedForTerrain ? ids.map((id) => (id.canonical.z > root ? id.scaledTo(root) : id)) : [] }
         }
         // each tile once, and of one that is in view MapLibre's own name of it
-        const have = new Set<string>(), all: Id[] = []
-        const add = (id: Id): void => {
+        const have = new Set<string>(), all: TileId[] = []
+        const add = (id: TileId): void => {
           if (have.has(id.key)) return
           have.add(id.key)
           all.push(id)
@@ -127,7 +116,7 @@ export function keepAround(map: GlMap, eye: () => Eye | undefined): void {
         for (const id of last.ids) add(id)
         return all
       }
-      manager._updateRetainedTiles = function (this: Manager, ideal: Id[], zoom: number): unknown {
+      manager._updateRetainedTiles = function (this: TileManager, ideal: TileId[], zoom: number): unknown {
         let all = ideal
         try { all = kept(ideal) } catch { /* another MapLibre: what is in view alone */ }
         return own.call(this, all, zoom)

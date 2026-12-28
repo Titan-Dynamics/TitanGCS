@@ -1,6 +1,7 @@
 /** A reading past a limit, as TP's warnings and preflight checks have it. ExtLibs/Utilities/Warnings/CustomWarning.cs, Controls/PreFlight/CheckListItem.cs. */
 import { XMLParser } from 'fast-xml-parser'
 import { formatDouble, formatFixed, tryParseDouble } from '../mission/dotnet.ts'
+import { roundFloat } from '../params/param.ts'
 import { fieldInfo, itemList } from '../state/field-info.ts'
 import { unitMultiplier, type DisplayUnits } from '../util/units.ts'
 
@@ -45,7 +46,7 @@ export function reading(read: Read, name: string, units: DisplayUnits): number |
   return clean(value * unitMultiplier(units, info.unit))
 }
 /** TP compares a float widened to a double with the limit, so "is 22.2" was never true of 22.2 V. Seven digits are what a float has. */
-const clean = (x: number) => (Number.isInteger(x) || Math.abs(x) >= 1e6 ? x : Number(x.toPrecision(7)))
+const clean = (x: number) => (Number.isInteger(x) || Math.abs(x) >= 1e6 ? x : roundFloat(x))
 
 /** TP's "0.##" */
 export const shortNumber = (x: number): string => formatFixed(x, 2, 2)

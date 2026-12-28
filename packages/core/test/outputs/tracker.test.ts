@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { pointAt, trackerSetup, wrap180, type TrackerConfig } from '@tgcs/core/outputs/tracker.ts'
+import { pointAt, trackerSetup, type TrackerConfig } from '@tgcs/core/outputs/tracker.ts'
+import { wrap180 } from '@tgcs/core/util/math.ts'
 import { publicOperatorId, remoteIdMessages, remoteIdTime, remoteIdUpdate, type RemoteIdIdentity } from '@tgcs/core/outputs/opendroneid.ts'
 
 const axis = { range: 360, pulses: 1000, center: 1500, trim: 0, reverse: false, speed: 100, acceleration: 5 }

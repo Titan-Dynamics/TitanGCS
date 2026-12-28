@@ -3,6 +3,7 @@
  * and Location.cs, which follow ArduPilot's AP_Terrain (grid_block, IO_BLOCK_SIZE, east_blocks, pos_from_file_offset). The
  * arithmetic is C#'s: Int32 that truncates and wraps, integer division, and Math.Round to even, so the bytes are TP's.
  */
+import { crc16Ccitt } from '../util/crc.ts'
 
 // AP_Terrain.h: MAVLink sends 4x4 grids, 7 by 8 of them in a block, each block overlapping its neighbour by one grid
 const MAVLINK_SIZE = 4, MUL_X = 7, MUL_Y = 8
@@ -114,18 +115,6 @@ export async function makeBlock(lat: number, lon: number, n: number, spacing: nu
   v.setInt16(1818, lon, true)
   // TP: BitConverter.GetBytes of the sbyte is that of a short on .NET Framework, so the byte after it is the sign. ArduPilot reads one.
   v.setInt16(1820, lat, true)
-  v.setUint16(16, crc16(out.subarray(0, DATA_SIZE)), true)
+  v.setUint16(16, crc16Ccitt(out.subarray(0, DATA_SIZE)), true)
   return out
-}
-
-const TABLE = Uint16Array.from({ length: 256 }, (_, i) => {
-  let c = i << 8
-  for (let k = 0; k < 8; k++) c = c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1
-  return c & 0xffff
-})
-/** CRC-16 CCITT, 0 to start: TP crc16, ArduPilot crc16_ccitt */
-export function crc16(data: Uint8Array): number {
-  let crc = 0
-  for (const b of data) crc = ((crc << 8) ^ TABLE[((crc >> 8) ^ b) & 0xff]!) & 0xffff
-  return crc
 }

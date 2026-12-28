@@ -4,7 +4,7 @@
  * which have DotSpatial do it.
  */
 import { FormatError, tryParseDouble } from './dotnet.ts'
-import { DEG, transverseMercator, type LatLng } from './geodesy.ts'
+import { DEG, transverseMercator, WGS84_A, type LatLng } from './geodesy.ts'
 import { openCorners } from './polygons.ts'
 
 interface Vertex {
@@ -99,7 +99,7 @@ export function readProjection(prj: string): (x: number, y: number) => LatLng {
   const [, a, rf] = spheroid?.args ?? []
   if (typeof a !== 'number' || typeof rf !== 'number') throw new FormatError('The projection could not be read')
   // the datums on WGS 84's ellipsoid are within a couple of meters of it; others can be hundreds off
-  if (Math.abs(a - 6378137) > 0.5 || (Math.abs(rf - 298.257) > 0.01 && rf !== 0)) throw new FormatError(`The datum ${String(part(geographic, 'DATUM')?.args[0])} is not supported: save the file in WGS 84`)
+  if (Math.abs(a - WGS84_A) > 0.5 || (Math.abs(rf - 298.257) > 0.01 && rf !== 0)) throw new FormatError(`The datum ${String(part(geographic, 'DATUM')?.args[0])} is not supported: save the file in WGS 84`)
   if (root.name === 'GEOGCS') return (x, y) => ({ lat: y, lng: x })
   if (root.name !== 'PROJCS') throw new FormatError(`The projection ${root.name} is not supported`)
 

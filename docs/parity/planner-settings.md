@@ -42,7 +42,7 @@ Pages, FLY tabs, parameters by name and description, modes, arming, windows, too
 |---|---|---|
 | Tiles start a vehicle, connect, and go to FLY | `sitl/index.tsx`, `sitl/run.ts` | S: Plane; H: Plane with its parameters. Copter, Rover, Helicopter, QuadPlane and Sub were not started from the screen; `services/test/sitl.sitl.test.ts` starts them |
 | Model, speed, wipe, extra command line, version | `sitl/index.tsx` | passed on; not proven from the screen |
-| Home by a click, saved locations, headings | `sitl/locations.ts` | `sitl-screen.test.ts`; S. Find (needs the network): not proven |
+| Home by a click, saved locations, headings. By the maintainer the heading is a line from home, turned by the arrow at its end, where TP asks for it after the name | `sitl/locations.ts`, `HeadingDial.tsx` | `sitl-screen.test.ts`; S. Find (needs the network): not proven |
 | Swarm on one link, or a link each | `sitl/run.ts` | H: two copters on one link; the screen's Count and Spacing in S; a link each: services' tests only |
 | Download with progress and Cancel | `sitl/run.ts` | services' tests; the screen's Cancel: not proven |
 | Stop; stopped too when the vehicle's links are closed | `sitl/run.ts` | S; the second not proven |
@@ -59,7 +59,7 @@ Version, Copy the Details, updates (a slot: version, channel, releases), guides,
 |---|---|---|
 | Theme editor, TP's themes by name | no row asks for it | Dark, Light, the system's; HUD colors in the HUD's menu |
 | Layouts Basic, Advanced and Custom, a `custom.displayview` beside the app (`DisplayView.cs`) | the maintainer's choice, 2026-12-27 | Every page and tab is there, as TP's Advanced has them; SITL and the Scripts tab not in a browser. What only a layout of one's own could show is gone with it: the Commit Params button (Ctrl+Y stays), the tick for saving after a write, and the lock on the dashboard |
-| Aircraft icon: a picture of one's own for the vehicles (`custom_aircraft_icon`) | the maintainer's choice, 2026-12-27 | A vehicle is a model in the map, of the STL file that Map Settings names where there is one |
+| Aircraft icon: a picture of one's own for the vehicles (`custom_aircraft_icon`) | the maintainer's choice, 2026-12-27 | A vehicle is a model in the map, or the STL or GLB file that Map Settings names where there is one |
 | `SlowMachine` | it only stops the parameter table from filling by itself on a slow computer | the table draws only what is in sight |
 | `CHK_GDIPlus`, `autoHideMenuForce` | WinForms drawing, and a menu that hides | none needed |
 | crash reports | none are sent; `analyticsoptout` is there, for the statistics (0019) | none needed |

@@ -2,7 +2,7 @@
  * Recon: where its marks go, in a frame of 650 x 366 that grows with the HUD. What is of the world (the horizon, the ladder) is where a
  * camera would see it, so that it lies on a picture; the heading's tape and the two scales are linear.
  */
-import { angleDiff } from '../geometry.ts'
+import { angleDiff, clamp, DEG } from '@tgcs/core/util/math.ts'
 import { ekfLevel, gpsText, vibeLevel, type Level } from '../snipes/geometry.ts'
 
 export const FRAME = { width: 650, height: 366 }
@@ -10,7 +10,6 @@ export const FRAME = { width: 650, height: 366 }
 export const FOV = 52
 /** a mark nearer than this to straight up or down from the nose is on no picture */
 const BEHIND = 80
-const rad = Math.PI / 180
 
 export interface ReconGeometry {
   scale: number
@@ -26,21 +25,21 @@ export interface ReconGeometry {
 export function geometry(width: number, height: number, fov = FOV): ReconGeometry {
   const scale = Math.max(0.55, Math.min(2.2, Math.min(width / FRAME.width, height / FRAME.height)))
   const W = width / scale, H = height / scale, cx = W / 2, cy = H / 2
-  return { scale, W, H, cx, cy, F: W / 2 / Math.tan((fov / 2) * rad), ladder: { left: cx - 207, right: cx + 207, top: Math.max(52, cy - 131), bottom: Math.min(H - 78, cy + 105) } }
+  return { scale, W, H, cx, cy, F: W / 2 / Math.tan((fov / 2) * DEG), ladder: { left: cx - 207, right: cx + 207, top: Math.max(52, cy - 131), bottom: Math.min(H - 78, cy + 105) } }
 }
 
 type Attitude = { roll: number; pitch: number; heading: number }
 /** y down from the center of an elevation, before the roll; none where it is behind the picture. */
 export const elevationY = (g: Pick<ReconGeometry, 'F'>, elevation: number, pitch: number): number | undefined =>
-  (Math.abs(elevation - pitch) < BEHIND ? -g.F * Math.tan((elevation - pitch) * rad) : undefined)
+  (Math.abs(elevation - pitch) < BEHIND ? -g.F * Math.tan((elevation - pitch) * DEG) : undefined)
 /** x right from the center of a bearing, before the roll. */
 export function bearingX(g: Pick<ReconGeometry, 'F'>, bearing: number, heading: number): number | undefined {
   const by = angleDiff(bearing, heading)
-  return Math.abs(by) < BEHIND ? g.F * Math.tan(by * rad) : undefined
+  return Math.abs(by) < BEHIND ? g.F * Math.tan(by * DEG) : undefined
 }
 /** A point about the center turned as the picture is, in the frame. */
 export function turned(g: Pick<ReconGeometry, 'cx' | 'cy'>, x: number, y: number, roll: number): { x: number; y: number } {
-  const sin = Math.sin(-roll * rad), cos = Math.cos(-roll * rad)
+  const sin = Math.sin(-roll * DEG), cos = Math.cos(-roll * DEG)
   return { x: g.cx + x * cos - y * sin, y: g.cy + x * sin + y * cos }
 }
 /** Where a place in the world is on the picture, by its bearing and its elevation: for a mark that is held there. */
@@ -62,9 +61,9 @@ export interface GroundLine { x1: number; y1: number; x2: number; y2: number; /*
 export function groundLines(g: Pick<ReconGeometry, 'W' | 'H' | 'F'>, d: { pitch: number; heading: number; north: number; east: number; height: number }): GroundLine[] {
   if (!(Math.abs(d.north) <= 1e9 && Math.abs(d.east) <= 1e9 && Math.abs(d.pitch) < BEHIND)) return []
   const height = Math.max(3, Math.min(50_000, d.height || 0))
-  const cos = Math.cos(d.pitch * rad), tan = Math.tan(d.pitch * rad), ahead = Math.cos(d.heading * rad), aside = Math.sin(d.heading * rad)
+  const cos = Math.cos(d.pitch * DEG), tan = Math.tan(d.pitch * DEG), ahead = Math.cos(d.heading * DEG), aside = Math.sin(d.heading * DEG)
   // `t`: how far under the horizon, from 0 there; `reach`: from the center to a corner
-  const reach = Math.hypot(g.W, g.H) / 2, most = reach * cos - g.F * Math.sin(d.pitch * rad)
+  const reach = Math.hypot(g.W, g.H) / 2, most = reach * cos - g.F * Math.sin(d.pitch * DEG)
   if (most <= NEAREST) return []
   const y = (t: number) => t / cos + g.F * tan
   const level = Math.log2(height * 0.8), finest = 2 ** Math.floor(level)
@@ -139,8 +138,7 @@ export function headingTicks(heading: number): { x: number; ten: boolean; text: 
   }
   return out
 }
-export const held = (v: number, most: number): number => Math.max(-most, Math.min(most, v))
-export const headingBug = (target: number, heading: number): number => held(angleDiff(target, heading) * TAPE.px, TAPE.half)
+export const headingBug = (target: number, heading: number): number => clamp(angleDiff(target, heading) * TAPE.px, -TAPE.half, TAPE.half)
 
 export const SCALE = { px: 11, reach: 66, in: 94 }
 /** The smallest that puts the value under 40 steps. */
@@ -151,11 +149,11 @@ export function scaleTicks(value: number, step: number, least = -Infinity): { y:
   for (let i = Math.ceil(value / step - reach); i <= value / step + reach; i++) if (i * step >= least) out.push({ y: (value / step - i) * SCALE.px, fifth: i % 5 === 0 })
   return out
 }
-export const scaleBug = (target: number, value: number, step: number): number => held(((value - target) / step) * SCALE.px, SCALE.reach)
+export const scaleBug = (target: number, value: number, step: number): number => clamp(((value - target) / step) * SCALE.px, -SCALE.reach, SCALE.reach)
 
 export const BANK = { y: 8, radius: 112, ticks: [0, 10, 20, 30, 45], most: 50 }
 /** What a mark at the foot points at: `deg` from straight down, to the right; from the middle of the frame. */
-export const bankAt = (deg: number, radius: number): { x: number; y: number } => ({ x: Math.sin(deg * rad) * radius, y: BANK.y + Math.cos(deg * rad) * radius })
+export const bankAt = (deg: number, radius: number): { x: number; y: number } => ({ x: Math.sin(deg * DEG) * radius, y: BANK.y + Math.cos(deg * DEG) * radius })
 
 export type Tone = 'plain' | 'caution' | 'warning'
 const tone = (l: Level): Tone => (l === 'bad' ? 'warning' : l === 'caution' ? 'caution' : 'plain')

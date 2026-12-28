@@ -1,14 +1,5 @@
-export function setTimeout<T>(ms?: number, value?: T, { signal }: { signal?: AbortSignal; ref?: boolean } = {}): Promise<T | undefined> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(signal.reason as Error)
-    const stop = () => {
-      clearTimeout(timer)
-      reject(signal!.reason as Error)
-    }
-    const timer = globalThis.setTimeout(() => {
-      signal?.removeEventListener('abort', stop)
-      resolve(value)
-    }, ms)
-    signal?.addEventListener('abort', stop, { once: true })
-  })
-}
+import { sleep } from '@tgcs/core/util/time.ts'
+
+/** node:timers/promises setTimeout: rejects with the signal's reason once it is aborted. */
+export const setTimeout = <T>(ms?: number, value?: T, { signal }: { signal?: AbortSignal; ref?: boolean } = {}): Promise<T | undefined> =>
+  sleep(ms ?? 0, signal).then(() => value)

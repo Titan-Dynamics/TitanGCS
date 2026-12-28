@@ -15,31 +15,10 @@ const ecc = Math.sqrt(e2)
 const t = (phi: number) => Math.tan(Math.PI / 4 - phi / 2) / ((1 - ecc * Math.sin(phi)) / (1 + ecc * Math.sin(phi))) ** (ecc / 2)
 
 describe('other tile grids', () => {
-  it('shifts places in China as GCJ-02 does, and nowhere else', () => {
-    const [lng, lat] = grids.toGcj(116.404, 39.915)
-    expect(lng).toBeCloseTo(116.41024449916938, 8)
-    expect(lat).toBeCloseTo(39.91640428150164, 8)
-    expect(grids.toGcj(149.1, -35.3)).toEqual([149.1, -35.3])
-    const [x, y] = grids.fromGcj(lng, lat)
-    expect(x).toBeCloseTo(116.404, 8)
-    expect(y).toBeCloseTo(39.915, 8)
-  })
-  it("puts Yandex's tiles on the ellipsoid, as MercatorProjectionYandex", () => {
-    const k = 0.0818191908426
-    for (const [lng, lat] of [[37.62, 55.75], [-70, -33]] as const) {
-      const r = lat * rad
-      const z = Math.tan(Math.PI / 4 + r / 2) / Math.tan(Math.PI / 4 + Math.asin(k * Math.sin(r)) / 2) ** k
-      const scale = 53.5865938 / 2 ** (23 - 10)
-      const [x, y] = grids.toPixel(grids.yandex, lng, lat, 10)
-      expect(x).toBeCloseTo((20037508.342789 + 6378137 * lng * rad) * scale, 1)
-      expect(y).toBeCloseTo((20037508.342789 - 6378137 * Math.log(z)) * scale, 1)
-    }
-  })
-  it('knows the Baltic grids by the length of their meridian', () => {
+  it("knows Lithuania's grid by the length of its meridian", () => {
     // from the equator to 55 degrees on GRS80
     const arc = 6097230.3131
     expect(grids.lithuania.project(24, 55)).toEqual([expect.closeTo(500_000, 3), expect.closeTo(arc * 0.9998, 1)])
-    expect(grids.latvia.project(24, 55)).toEqual([expect.closeTo(500_000, 3), expect.closeTo(arc * 0.9996 - 6_000_000, 1)])
   })
   it("agrees with TP's polar projections", () => {
     const variantB = (lng: number, lat: number, standard: number, middle: number): [number, number] => {
@@ -63,7 +42,6 @@ describe('other tile grids', () => {
     const back = grids.gridArea(grids.lithuania, r, 8)
     expect(back.west <= area.west && back.south <= area.south && back.east >= area.east && back.north >= area.north).toBe(true)
     expect(rangeCount(grids.gridRange(grids.lithuania, { west: 0, south: 0, east: 1, north: 1 }, 5))).toBe(0)
-    expect(grids.gridRange(grids.plateCarree, { west: -180, south: -85, east: 180, north: 85 }, 1)).toEqual({ x1: 0, y1: 0, x2: 3, y2: 1 })
     for (const p of providers) if (p.grid && p.bounds) expect(rangeCount(rangeOf(p, p.bounds, 2)), p.id).toBeGreaterThan(0)
   })
 })
@@ -87,9 +65,7 @@ function painted(g: grids.Grid, area: { west: number; south: number; east: numbe
 describe('redrawing on the Web Mercator grid', () => {
   it.each([
     ['LithuaniaMap', 13, 54.6872, 25.2797, /L(\d+)\/R(\w+)\/C(\w+)\.png/, 16],
-    ['YandexMap', 12, 55.7517, 37.6178, /x=(\d+)&y=(\d+)&z=(\d+)/, 10],
-    ['AMap', 12, 39.915, 116.404, /x=(\d+)&y=(\d+)&z=(\d+)/, 10],
-    ['ArcGIS_StreetMap_World_2D_Map', 9, -35.3, 149.1, /tile\/(\d+)\/(\d+)\/(\d+)/, 10],
+    ['ArcGIS Arctic Bathymetry', 6, 75, -40, /tile\/(\d+)\/(\d+)\/(\d+)/, 10],
     ['GIBS Arctic', 5, 72, 20, /500m\/(\d+)\/(\d+)\/(\d+)/, 10],
   ] as const)('shows each place of %s where it is', async (id, z, lat, lng, parts, base) => {
     const p = providers.find((q) => q.id === id)!
@@ -97,7 +73,7 @@ describe('redrawing on the Web Mercator grid', () => {
     const area = { west: lng - 4 * span, east: lng + 4 * span, south: lat - 3 * span, north: lat + 3 * span }
     const net = fakeFetch((url) => {
       const m = parts.exec(url)!.slice(1).map((v, i) => parseInt(v, base === 16 && i > 0 ? 16 : 10))
-      const [tz, ty, tx] = url.includes('&z=') ? [m[2]!, m[1]!, m[0]!] : [m[0]!, m[1]!, m[2]!]
+      const [tz, ty, tx] = [m[0]!, m[1]!, m[2]!]
       return new Response(painted(p.grid!, area, tz, tx, ty))
     })
     const { host, dataDir } = hostWith(net.fetch)

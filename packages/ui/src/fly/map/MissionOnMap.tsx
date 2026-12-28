@@ -1,12 +1,13 @@
 import { useEffect, useMemo } from 'react'
 import { missionLegs } from '@tgcs/core/mission/estimate.ts'
 import type { MissionItem } from '@tgcs/core/mission/item.ts'
+import type { LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
 import { missionOverlay } from '@tgcs/core/mission/overlay.ts'
-import type { LatLngAlt } from '@tgcs/core/state/geo.ts'
 import type { VehicleClass } from '@tgcs/core/state/current-state.ts'
+import { unitText } from '@tgcs/core/util/units.ts'
 import { cx } from '../../components/cx.ts'
 import { FenceLayer, MapMarker, MissionLayer, RallyLayer, useMap } from '../../map/index.ts'
-import { useMapMode } from '../../map/camera.ts'
+import { useMapMode } from '../../map/view-mode.ts'
 import { useGround } from '../../map/heights.ts'
 import { missionHeights } from '../../map/MissionLayer.tsx'
 import { baseOf, posesOf } from '../../map/poses.ts'
@@ -55,7 +56,7 @@ export function MissionOnMap() {
   const fenceItems = useMemo(() => fence.map((f) => f.item), [fence]), rallyItems = useMemo(() => rally.map((r) => r.item), [rally])
   const guided = useSelectedVehicle()?.guided
   const target = guided && mode.toLowerCase() === 'guided' && (guided.lat !== 0 || guided.lng !== 0) ? guided : undefined
-  const altitude = (i: MissionItem) => `Alt: ${(i.alt * units.alt.multiplier).toFixed(0)} ${units.alt.name}`
+  const altitude = (i: MissionItem) => `Alt: ${unitText(units, 'alt', i.alt)}`
   // Only in Auto is a waypoint being flown to (TP MissionProgress.cs, as the strip over the map): in another mode the vehicle still
   // says a waypoint's number, and nothing here is drawn by it
   const flying = mode.toLowerCase() === 'auto' && wpno > 0, current = flying ? wpno : 0
@@ -72,7 +73,8 @@ export function MissionOnMap() {
       guided: target && { lat: target.lat, lng: target.lng, alt: baseOf(vehicle) + target.alt },
     }
   }, [vehicle, flying, overlay, current, ground, target])
-  // Not in the view from the vehicle: they would start at the eye itself, where a line is no line
+  // Not in the view from the vehicle: they would start at the eye itself, where a line is no line. Given every frame, and drawn
+  // only as they have moved (scene3d.ts set)
   const [view] = useMapMode()
   useEffect(() => {
     if (!going || vehicle === undefined || view === 'fpv') return

@@ -1,5 +1,6 @@
 import './tuning.css'
 import { shownSimple, simpleWrites } from '@tgcs/core/tuning/simple.ts'
+import { significant } from '@tgcs/core/util/number.ts'
 import { Card, cx, formatNumber, Slider } from '../../../components/index.ts'
 import { useSelectedKey } from '../../../stores/index.ts'
 import { Foot } from './controls.tsx'
@@ -21,7 +22,7 @@ function Simple() {
               const changed = sets.some(([n]) => w.changes.has(n)), failed = sets.filter(([n]) => w.failed.has(n))
               return (
                 <Card key={item.name} aria-label={item.title}>
-                  <div className="fx g8"><span className="h2 grow">{item.title}</span><span className={cx('n s20', changed && 'gn')}>{formatNumber(Number(value.toPrecision(5)), decimals)}</span></div>
+                  <div className="fx g8"><span className="h2 grow">{item.title}</span><span className={cx('n s20', changed && 'gn')}>{formatNumber(significant(value, 5), decimals)}</span></div>
                   <p className="t2">{item.description}</p>
                   <Slider label={item.title} value={value} min={least} max={most} step={step} onChange={(v) => w.set(simpleWrites(item, v, w.params))} />
                   <div className="usual" data-tip={`Usually ${item.min} to ${item.max}`}><i style={{ left: part(item.min, least, most), right: `calc(100% - ${part(item.max, least, most)})` }} /></div>

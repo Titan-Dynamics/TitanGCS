@@ -1,8 +1,8 @@
 /** Titan's sizes and rules, from the HUD's own size: what TP's HudPainter.cs works out before it paints. No canvas. */
-import { angleDiff } from '../geometry.ts'
+import { angleDiff, clamp } from '@tgcs/core/util/math.ts'
+import { clockText } from '@tgcs/core/util/time.ts'
 import type { HudTextSize } from '../data.ts'
 
-export const clamp = (v: number, min: number, max: number): number => (v < min ? min : v > max ? max : v)
 /** Halves away from zero. */
 export const round = (v: number): number => Math.sign(v) * Math.round(Math.abs(v)) || 0
 /** A value the vehicle has reported, held in range; undefined for none. */
@@ -165,12 +165,8 @@ export function targetLabel(mode: string, wpno: number): string {
 
 // ---- texts
 
-const two = (n: number) => String(n).padStart(2, '0')
 /** m:ss, or h:mm:ss from an hour */
-export function time(seconds: number): string {
-  const s = Math.round(clamp(seconds, 0, 359_999)), minutes = Math.floor(s / 60)
-  return minutes >= 60 ? `${Math.floor(minutes / 60)}:${two(minutes % 60)}:${two(s % 60)}` : `${minutes}:${two(s % 60)}`
-}
+export const time = (seconds: number): string => clockText(clamp(seconds, 0, 359_999), { round: 'round' })
 export function distance(d: number, unit: string): string {
   if (unit === 'm' && d >= 1000) return `${(d / 1000).toFixed(1)}km`
   if (unit === 'ft' && d >= 5280) return `${(d / 5280).toFixed(1)}mi`

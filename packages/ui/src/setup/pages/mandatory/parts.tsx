@@ -1,9 +1,9 @@
 /** What the Mandatory Hardware pages are made of. */
 import './mandatory.css'
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { CommandResult } from '@tgcs/core/api/link.ts'
 import type { Write } from '@tgcs/core/setup/types.ts'
-import { Button, Card, cx, Icon, showError, showMessage } from '../../../components/index.ts'
+import { Button, Card, cx, Icon, KeyValue, showError, showMessage } from '../../../components/index.ts'
 import { ParamBits, ParamCheck, ParamControl, ParamNumber, ParamSelect, useMeta, writeParam, type ParamNumberProps } from '../../../params/index.ts'
 import { desktop, link, useField, useParams, useSelectedKey, useSelectedVehicle, useVehicles } from '../../../stores/index.ts'
 
@@ -17,10 +17,6 @@ export function SetupPage({ title, about, width, warning, actions, children }: {
     </div>
   )
 }
-/** A name and what sets it. */
-export function Setting({ name, hint, indent, children }: { name: ReactNode; hint?: ReactNode; indent?: boolean; children?: ReactNode }) {
-  return <div className={cx('st', indent && 'in')}><span className="nm">{name}</span><span className="ctl">{children}</span>{hint && <span className="hint">{hint}</span>}</div>
-}
 export type RowProps = Omit<ParamNumberProps, 'name'> & { title: ReactNode; of: string | readonly string[]; indent?: boolean; hint?: ReactNode; tick?: boolean; /** other words for a bit of a bitmask, by its number */ bits?: Readonly<Record<number, string>> }
 /** The setting of a parameter, there only where the vehicle has it. */
 export function ParamRow({ title, of, indent, hint, tick, bits, ...rest }: RowProps) {
@@ -30,20 +26,9 @@ export function ParamRow({ title, of, indent, hint, tick, bits, ...rest }: RowPr
   if (!name) return null
   const m = meta(name), label = rest.label ?? (typeof title === 'string' ? `${title} (${name})` : name)
   const common = { ...rest, name, label }
-  if (tick) return <div className={cx('st', indent && 'in')}><span className="nm"><ParamCheck name={name}>{title}</ParamCheck></span>{hint && <span className="hint">{hint}</span>}</div>
+  if (tick) return <KeyValue name={<ParamCheck name={name}>{title}</ParamCheck>} hint={hint} indent={indent} />
   if (m?.bitmask) return <div className={cx('col g6', indent && 'in')}><span>{title}</span><ParamBits name={name} columns={2} {...(bits && { words: bits })} /></div>
-  return <Setting name={title} hint={hint} indent={indent ?? false}>{m?.values ? <ParamSelect name={name} label={label} width={rest.width ?? 220} /> : rest.unit !== undefined || rest.min !== undefined || rest.decimals !== undefined ? <ParamNumber {...common} /> : <ParamControl name={name} label={label} />}</Setting>
-}
-export function Table({ label, columns, heads, least, children }: { label: string; /** grid-template-columns */ columns: string; heads: readonly ReactNode[]; least?: number; children: ReactNode }) {
-  return (
-    <div className="tb gt" role="table" aria-label={label} style={{ '--cols': columns, '--least': `${least ?? 0}px` } as CSSProperties}>
-      <div role="row" className="th">{heads.map((h, i) => <span role="columnheader" key={i}>{h}</span>)}</div>
-      {children}
-    </div>
-  )
-}
-export function Tr({ cells, now, off, label }: { cells: readonly ReactNode[]; now?: boolean; off?: boolean; label?: string }) {
-  return <div role="row" className={cx(now && 'now', off && 'off')} aria-label={label} aria-current={now || undefined}>{cells.map((c, i) => <span role="cell" key={i}>{c}</span>)}</div>
+  return <KeyValue name={title} hint={hint} indent={indent}>{m?.values ? <ParamSelect name={name} label={label} width={rest.width ?? 220} /> : rest.unit !== undefined || rest.min !== undefined || rest.decimals !== undefined ? <ParamNumber {...common} /> : <ParamControl name={name} label={label} />}</KeyValue>
 }
 /** Where a pulse is in its range. */
 /** `thick`: TP's BarCell, filled in the accent as high as its row's text, with what `text` says in its middle. */
@@ -128,6 +113,7 @@ export function useNow(every: number, on = true): number {
 export function usePulses(way: 'in' | 'out', count: number): number[] {
   const all: number[] = []
   // a fixed count for a page: the hooks' order is the same each time
+  // eslint-disable-next-line react-hooks/rules-of-hooks
   for (let i = 1; i <= count; i++) all.push(useField(`ch${i}${way}`, 0))
   return all
 }

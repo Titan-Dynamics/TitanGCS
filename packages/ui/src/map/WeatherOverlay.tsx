@@ -13,6 +13,7 @@ import { RainMap, weatherRain, type Rains } from './rain-map.ts'
 import { weatherSky } from './clouds.ts'
 import { useWind } from './use-wind.ts'
 import { useShownSky } from './shown-sky.ts'
+import { mapSight, repaint } from './sight.ts'
 
 /** what is on the map, of which area and since when, and what was asked for last */
 interface Shown<T> { at: number; grid?: Grid; value?: T; asked?: object | undefined }
@@ -124,7 +125,7 @@ function Conditions() {
     }
     const refresh = () => {
       const { clientWidth: w, clientHeight: h } = map.getContainer()
-      if (!w || !h || document.hidden) return
+      if (!w || !h || !mapSight(map).shown()) return
       const view = viewOf(map)
       if (!(forecast.grid && Date.now() - forecast.at < FORECAST_FRESH && serves(forecast.grid, ...view, FORECAST))) {
         const grid = weatherGrid(...view)
@@ -134,7 +135,7 @@ function Conditions() {
       cloudAbove()
     }
     let timer: ReturnType<typeof setTimeout> | undefined
-    const resume = () => { map.triggerRepaint(); refresh() }
+    const resume = () => { repaint(map); refresh() }
     const schedule = () => {
       // A following camera may end a move on every telemetry frame.
       if (timer) return
@@ -145,7 +146,8 @@ function Conditions() {
     }
     map.on('moveend', schedule)
     map.on('resize', schedule)
-    document.addEventListener('visibilitychange', resume)
+    // as its screen is back, what had grown old meanwhile
+    const off = mapSight(map).onChange((on) => { if (on) resume() })
     const poll = setInterval(() => refresh(), 10_000)
     refresh()
     return () => {
@@ -154,7 +156,7 @@ function Conditions() {
       clearInterval(poll)
       map.off('moveend', schedule)
       map.off('resize', schedule)
-      document.removeEventListener('visibilitychange', resume)
+      off()
     }
   }, [map, active, clouds])
 
@@ -166,7 +168,7 @@ function Conditions() {
       weatherSky.delete(map)
       cloudMap.current = undefined
       made.dispose()
-      map.triggerRepaint()
+      repaint(map)
     }
   }, [map, clouds])
   useEffect(() => {
@@ -181,7 +183,7 @@ function Conditions() {
       tiers: tiers ?? {}, alone: tiers === null, low: shown.low, base: shown.base,
       forecast: field ? { left: field.grid.left, top: field.grid.top, step: field.grid.step, size: field.grid.size, cloud: Float32Array.from(field.rows, (r) => r.cloud / 100) } : undefined,
     } })
-    map.triggerRepaint()
+    repaint(map)
   }, [map, clouds, shown, tiers, field, rain])
 
   const radar = useRadar(map, rain)
@@ -196,7 +198,7 @@ function Conditions() {
     map.addLayer(weatherLayer(map, drawn, clouds && seen ? weatherSky.get(map) : undefined, { rain, clouds }, id, radar), map.getLayer('clouds') ? 'clouds' : undefined)
     layer.current = { map, id }
     drop(old)
-    map.triggerRepaint()
+    repaint(map)
   }, [map, active, field, tiers === undefined || tiers === null, clouds, seen, rain, radar])
   useEffect(() => () => { drop(layer.current); layer.current = undefined }, [map, active])
 
@@ -231,10 +233,10 @@ function useRadar(map: GlMap, on: boolean) {
       for (const t of ['world', 'region', 'local'] as const) if (have[t] && Date.now() - have[t].time > OLDEST) delete have[t]
       made.set(have)
       if (have.local ?? have.region ?? have.world) { weatherRain.set(map, made); setRadar(made) } else { weatherRain.delete(map); setRadar(undefined) }
-      map.triggerRepaint()
+      repaint(map)
     }
     const refresh = async () => {
-      if (busy || document.hidden || !map.getContainer().clientWidth) return
+      if (busy || !mapSight(map).shown() || !map.getContainer().clientWidth) return
       busy = true
       const [x, y] = viewOf(map)
       // around the middle of the map first, and the rest for when it is zoomed out
@@ -245,12 +247,13 @@ function useRadar(map: GlMap, on: boolean) {
     }
     const moved = () => { timer ??= setTimeout(() => { timer = undefined; void refresh() }, 900) }
     map.on('moveend', moved)
-    const poll = setInterval(() => void refresh(), RADAR_FRESH / 5)
+    const poll = setInterval(() => void refresh(), RADAR_FRESH / 5), off = mapSight(map).onChange(() => void refresh())
     void refresh()
     return () => {
       over = true
       clearTimeout(timer)
       clearInterval(poll)
+      off()
       map.off('moveend', moved)
       weatherRain.delete(map)
       setRadar(undefined)

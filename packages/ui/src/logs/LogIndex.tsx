@@ -2,8 +2,9 @@
 import './logs.css'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { LogIndexEntry } from '@tgcs/core/api/services-logs.ts'
-import { durationText, logDateText, typeFolderName } from '@tgcs/core/logs/index-text.ts'
-import { Button, Checkbox, confirm, EmptyState, Field, ProgressBar, showMessage, useContextMenu, VirtualTable, type Column } from '../components/index.ts'
+import { durationText, typeFolderName } from '@tgcs/core/logs/index-text.ts'
+import { shortDateText } from '@tgcs/core/util/time.ts'
+import { Button, Checkbox, confirm, EmptyState, Field, ProgressBar, showMessage, toClipboard, useContextMenu, VirtualTable, type Column } from '../components/index.ts'
 import { modeColor } from '../fly/summary/facts.ts'
 import { sizeText } from '../fly/tlogs/log-index.ts'
 import { pickProvider, useProviders } from '../map/index.ts'
@@ -85,7 +86,7 @@ export default function LogIndex() {
     const words = search.toLowerCase().split(/\s+/).filter(Boolean)
     return logs.filter((l) => {
       const s = sound(l)
-      const text = `${l.name} ${l.folder} ${s ? `${typeFolderName(s.vehicle)} ${logDateText(s.date)} ${s.modes.join(' ')}` : "can't be read damaged"}`.toLowerCase()
+      const text = `${l.name} ${l.folder} ${s ? `${typeFolderName(s.vehicle)} ${shortDateText(s.date)} ${s.modes.join(' ')}` : "can't be read damaged"}`.toLowerCase()
       return words.every((w) => text.includes(w))
     })
   }, [logs, search])
@@ -117,14 +118,14 @@ export default function LogIndex() {
     const here = pressed.current
     return !here ? [] : [
     { label: 'View Log', disabled: here.damaged, onSelect: () => browseLog(here.path) }, { label: 'Open Log Folder', onSelect: () => showInFolder(here.path) },
-    { label: 'Copy path', onSelect: () => void desktop.call('clipboard.write', { text: here.path }).catch(console.warn) }, 'divider', { label: 'Delete…', tone: 'danger', onSelect: () => void remove([here]) },
+    { label: 'Copy path', onSelect: () => toClipboard(here.path) }, 'divider', { label: 'Delete…', tone: 'danger', onSelect: () => void remove([here]) },
     ]
   }, 'Log')
   const columns: Column<LogIndexEntry>[] = [
     { id: 'tick', header: <Checkbox label="Select every log" checked={shown.length > 0 && shown.every((l) => ticked.has(l.path))} onChange={(on) => setTicked(on ? new Set(shown.map((l) => l.path)) : new Set())} />, width: 30, render: (l) => <Checkbox label={`Select ${l.name}`} checked={ticked.has(l.path)} onChange={() => tick(l)} /> },
     { id: 'map', header: '', width: 68, render: (l) => (l.damaged ? <span className="li-map t3 s11">No map</span> : <Thumbnail log={l} />) },
     { id: 'name', header: 'File Name', width: 140, grow: true, sort: (l) => l.name, render: (l) => <span className="col li-name"><span className="b el" data-tip={l.path}>{l.name}</span><span className="s11 t3 el">{l.folder}</span></span> },
-    { id: 'date', header: 'Date', width: 140, sort: (l) => sound(l)?.date ?? undefined, render: (l) => <span className="n s12">{logDateText(sound(l)?.date ?? null)}</span> },
+    { id: 'date', header: 'Date', width: 140, sort: (l) => sound(l)?.date ?? undefined, render: (l) => <span className="n s12">{shortDateText(sound(l)?.date)}</span> },
     { id: 'vehicle', header: 'Vehicle', width: 120, sort: (l) => sound(l)?.vehicle, render: (l) => (l.damaged ? <span className="rd">Can't be read</span> : <span className="el">{typeFolderName(l.vehicle)}{l.sysid === null ? '' : <span className="t3"> {l.sysid}</span>}</span>) },
     { id: 'air', header: 'Time in Air', width: 88, align: 'right', sort: (l) => sound(l)?.airTime ?? undefined, render: (l) => <span className="n">{sound(l)?.airTime == null ? '' : durationText(sound(l)!.airTime!)}</span> },
     { id: 'distance', header: 'Distance', width: 84, align: 'right', sort: (l) => sound(l)?.distance ?? undefined, render: (l) => <span className="n">{meters(sound(l)?.distance)}</span> },

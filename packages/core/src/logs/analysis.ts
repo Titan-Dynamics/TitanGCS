@@ -1,5 +1,6 @@
 /** TP's Auto Analysis (Utilities/LogAnalyzer.cs): the checks of LogAnalyzer/py2exe/tests and the report of LogAnalyzer.py. */
 import type { AnalysisStatus, LogAnalysis } from '../api/services-logs.ts'
+import { clockText } from '../util/time.ts'
 import type { DataLog, LogRecord } from './format.ts'
 import { logModes, paramValues, vehicleOf } from './query.ts'
 
@@ -442,13 +443,12 @@ export function* analyzeLog(log: DataLog, name: string, size: number): Generator
     tests.push({ name: title, ...v })
   }
   const ms = log.count > 0 ? lastTime(log) : 0
-  const two = (n: number) => String(Math.trunc(n)).padStart(2, '0')
   const texts = [...log.of('MSG')].slice(0, 50).map((r) => r.text('Message') ?? r.text('Msg') ?? '')
   const hardware = texts.find((t) => /^(PX4|ChibiOS)[: ]/.test(t)) ?? texts.find((t) => / [0-9A-F]{8} [0-9A-F]{8}/.test(t))
   const ram = [...log.of('PM')].at(-1)?.number('Mem')
   const facts = [
     { name: 'Log size', value: `${(size / 1024 / 1024).toFixed(2)}mb (${log.count} lines)` },
-    { name: 'Log duration', value: `${Math.trunc(ms / 3_600_000)}:${two((ms / 60_000) % 60)}:${two((ms / 1000) % 60)}` },
+    { name: 'Log duration', value: clockText(ms / 1000, { hours: 'always' }) },
     { name: 'Vehicle Type', value: a.vehicle + (a.frame ? ` (${a.frame})` : '') },
     { name: 'Firmware Version', value: a.version },
     { name: 'Hardware', value: hardware ?? '' },

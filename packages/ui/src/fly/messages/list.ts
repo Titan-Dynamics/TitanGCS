@@ -1,4 +1,6 @@
 import type { StatusMessage } from '@tgcs/core/api/link.ts'
+import { severityText } from '@tgcs/core/state/severity.ts'
+import { timeOfDay } from '@tgcs/core/util/time.ts'
 
 export const ROW = 27
 export const same = (a: StatusMessage, b: StatusMessage): boolean => a.time === b.time && a.severity === b.severity && a.text === b.text
@@ -22,11 +24,5 @@ export function keepPlace(top: number, before: readonly StatusMessage[], after: 
   return at < 0 ? 0 : top + (after.length - 1 - at) * ROW
 }
 
-const NAMES = ['EMERG', 'ALERT', 'CRIT', 'ERROR', 'WARN', 'NOTICE', 'INFO', 'DEBUG']
-const two = (n: number) => String(n).padStart(2, '0')
-export function clock(time: number): string {
-  const d = new Date(time)
-  return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
-}
 /** A message as "Copy Message" puts it on the clipboard. */
-export const asText = (m: StatusMessage): string => `[${clock(m.time)}] [${NAMES[m.severity] ?? 'INFO'}] ${m.text}`
+export const asText = (m: StatusMessage): string => `[${timeOfDay(m.time)}] [${severityText(m.severity) ?? 'INFO'}] ${m.text}`

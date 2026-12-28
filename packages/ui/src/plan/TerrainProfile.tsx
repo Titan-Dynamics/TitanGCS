@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { create } from 'zustand'
 import { FENCE_STATE_TEXT, isCircleEnforced, isLimitEnforced, type FenceLimit } from '@tgcs/core/mission/fence-check.ts'
-import { axisText, conflictRuns, missionProfile, niceStep, plotRange, profileAt, routeDistanceText, routeUnit, type MissionProfile, type ProfilePoint } from '@tgcs/core/mission/profile.ts'
+import { axisText, conflictRuns, missionProfile, niceStep, plotRange, profileAt, routeUnit, type MissionProfile, type ProfilePoint } from '@tgcs/core/mission/profile.ts'
+import { distanceText, unitText } from '@tgcs/core/util/units.ts'
 import { cx, IconButton, LinkButton, Menu } from '../components/index.ts'
 import { MapMarker, useMap } from '../map/index.ts'
 import { mac } from '../shell/shortcuts.ts'
@@ -59,9 +60,8 @@ const titleOf = (p: ProfilePoint) => (p.label === 'H' ? 'Home' : p.label === 'RT
 export function TerrainProfile({ profile, height, onHeight }: { profile: MissionProfile | undefined; height: number; onHeight(h: number, done: boolean): void }) {
   const units = useUnits()
   const [open, setOpen] = useSetting('plan_terrain_profile_open', true)
-  const m = units.alt.multiplier
-  const text = (meters: number) => `${(meters * m).toFixed(0)} ${units.alt.name}`
-  const distance = (meters: number) => routeDistanceText(meters, units)
+  const text = (meters: number) => unitText(units, 'alt', meters)
+  const distance = (meters: number) => distanceText(units, meters)
   const [range, setRange] = useState<Range>()
   const [history, setHistory] = useState<(Range | undefined)[]>([])
   const length = profile?.length ?? 0
@@ -283,15 +283,15 @@ function Readout({ profile, at, left, width }: { profile: MissionProfile; at: nu
   const units = useUnits()
   const s = profileAt(profile, at)
   const close = [...profile.waypoints, ...profile.rallyPoints].find((p) => Math.abs(p.distance - at) < profile.length / 150)
-  const text = (v: number) => (Number.isFinite(v) ? `${(v * units.alt.multiplier).toFixed(0)} ${units.alt.name}` : '-')
+  const text = (v: number) => unitText(units, 'alt', v, 0, { none: '-' })
   const altitude = close && !Number.isFinite(s.altitude) ? close.altitude : s.altitude
   return (
     <div className="readout s12" style={left > width / 2 ? { right: width - left + 10 } : { left: left + 10 }}>
-      <b>{close ? titleOf(close) : routeDistanceText(at, units)}</b>
+      <b>{close ? titleOf(close) : distanceText(units, at)}</b>
       <span className="t2">Altitude <span className="n t1">{text(altitude)} AMSL</span></span>
       <span className="t2">Terrain <span className="n t1">{text(s.ground)} AMSL</span></span>
       <span className="t2">Clearance <span className="n t1">{text(altitude - s.ground)}</span></span>
-      {close && close.offRoute > 0 && <span className="t2">From route <span className="n t1">{routeDistanceText(close.offRoute, units)}</span></span>}
+      {close && close.offRoute > 0 && <span className="t2">From route <span className="n t1">{distanceText(units, close.offRoute)}</span></span>}
       {!!close?.breaches.length && <span className="rd">Outside fence: {close.breaches.join(', ')}</span>}
     </div>
   )

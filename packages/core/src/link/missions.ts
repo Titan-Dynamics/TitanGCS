@@ -1,13 +1,14 @@
 /** Mission, fence and rally transfer. TP mav_mission.cs over MAVLinkInterface.cs getWPCount, getWP, setWPTotal and setWP. */
 import { GCS_COMPONENT } from '../mavlink/frame.ts'
 import { LOCATION_COMMANDS, MAV_MISSION_RESULT, MAV_PROTOCOL_CAPABILITY } from '../mavlink/generated/enums.ts'
+import { enumName } from '../mavlink/names.ts'
 import type { MavFrame } from '../mavlink/frame.ts'
-import type { MissionItem, MissionType } from '../mission/item.ts'
+import { missionNoun, type MissionItem, type MissionType } from '../mission/item.ts'
 import { CancelledError, itemFromWire, LinkError, type Link, type OnProgress } from './link.ts'
 import type { Vehicle } from './vehicle.ts'
 
-const NAMES = ['mission', 'fence', 'rally points'] as const
-export const resultName = (r: number) => Object.entries(MAV_MISSION_RESULT).find(([, v]) => v === r)?.[0] ?? String(r)
+/** MAV_MISSION_RESULT's name, or the number */
+export const resultName = (r: number): string => enumName(MAV_MISSION_RESULT, r) ?? String(r)
 
 export function check(link: Link, v: Vehicle, type: MissionType): void {
   if (!link.isOpen || link.playback) throw new LinkError('Please connect first')
@@ -23,7 +24,7 @@ export function readMission(link: Link, v: Vehicle, type: MissionType, signal?: 
     check(link, v, type)
     onProgress?.({ percent: 0, text: 'Getting WP count' })
     const count = await link.request<number>({
-      what: `number of ${NAMES[type]} items`, timeout: 700, retries: 6, signal,
+      what: `number of ${missionNoun(type)} items`, timeout: 700, retries: 6, signal,
       send: () => link.send('MISSION_REQUEST_LIST', { ...to(v), mission_type: type }, v),
       expect: (done) => [link.subscribe('MISSION_COUNT', v, (d, f) => {
         if (forUs(link, f) && d.mission_type === type) done(d.count)
@@ -44,7 +45,7 @@ export function readMission(link: Link, v: Vehicle, type: MissionType, signal?: 
 export function readItem(link: Link, v: Vehicle, type: MissionType, seq: number, signal?: AbortSignal): Promise<MissionItem> {
   const int = v.missionInt
   return link.request<MissionItem>({
-    what: `${NAMES[type]} item ${seq}`, timeout: 2500, retries: 5, signal,
+    what: `${missionNoun(type)} item ${seq}`, timeout: 2500, retries: 5, signal,
     send: () => link.send(int ? 'MISSION_REQUEST_INT' : 'MISSION_REQUEST', { ...to(v), seq, mission_type: type }, v),
     expect: (done, again) => (['MISSION_ITEM', 'MISSION_ITEM_INT'] as const).map((name) =>
       link.subscribe(name, v, (d, f) => {
@@ -63,7 +64,7 @@ export function writeMission(link: Link, v: Vehicle, type: MissionType, items: r
     const refused = await setCount(link, v, type, items.length, signal)
     // TP goes on to send the items whatever the answer to the count; the vehicle has said no, so stop here
     if (refused !== undefined && refused !== MAV_MISSION_RESULT.MAV_MISSION_ACCEPTED)
-      throw new LinkError(`The vehicle refused the ${NAMES[type]}: ${resultName(refused)}`)
+      throw new LinkError(`The vehicle refused the ${missionNoun(type)}: ${resultName(refused)}`)
     for (let a = 0; a < items.length; a++) {
       if (signal?.aborted) throw new CancelledError()
       const item = items[a]!
@@ -88,7 +89,7 @@ export function writeMission(link: Link, v: Vehicle, type: MissionType, items: r
         }
         continue
       }
-      if (ans !== MAV_MISSION_RESULT.MAV_MISSION_ACCEPTED) throw new LinkError(`Upload of ${NAMES[type]} failed at item ${a}: ${resultName(ans)}`)
+      if (ans !== MAV_MISSION_RESULT.MAV_MISSION_ACCEPTED) throw new LinkError(`Upload of ${missionNoun(type)} failed at item ${a}: ${resultName(ans)}`)
     }
     const kept = v.items(type)
     kept.clear()
@@ -100,7 +101,7 @@ export function writeMission(link: Link, v: Vehicle, type: MissionType, items: r
 /** TP setWPTotalAsync. Resolves with the result if the vehicle answered the count with an acknowledgement. */
 export function setCount(link: Link, v: Vehicle, type: MissionType, count: number, signal?: AbortSignal): Promise<number | undefined> {
   return link.request<number | undefined>({
-    what: `${NAMES[type]} count`, timeout: 700, retries: 3, signal,
+    what: `${missionNoun(type)} count`, timeout: 700, retries: 3, signal,
     send: () => link.send('MISSION_COUNT', { ...to(v), count, mission_type: type }, v),
     expect: (done) => [
       ...(['MISSION_REQUEST', 'MISSION_REQUEST_INT'] as const).map((name) =>
@@ -122,7 +123,7 @@ export function setItem(link: Link, v: Vehicle, item: MissionItem, seq: number, 
     param1: item.p1, param2: item.p2, param3: item.p3, param4: item.p4, z: item.alt, mission_type: type,
   }
   return link.request<number>({
-    what: `${NAMES[type]} item ${seq}`, timeout: 450, retries: 10, signal: o.signal,
+    what: `${missionNoun(type)} item ${seq}`, timeout: 450, retries: 10, signal: o.signal,
     send: () => {
       if (o.int) link.send('MISSION_ITEM_INT', { ...body, x: Math.trunc(item.lat * k), y: Math.trunc(item.lng * k) }, v)
       else link.send('MISSION_ITEM', { ...body, x: item.lat, y: item.lng }, v)
@@ -155,7 +156,7 @@ export async function clearMission(link: Link, v: Vehicle, type: MissionType): P
   check(link, v, type)
   if (link.readOnly) throw new LinkError('This link is read only')
   const r = await link.exclusive(`${v.key}:mission`, () => link.request<number>({
-    what: `clear ${NAMES[type]}`, timeout: 1000, retries: 3,
+    what: `clear ${missionNoun(type)}`, timeout: 1000, retries: 3,
     send: () => link.send('MISSION_CLEAR_ALL', { ...to(v), mission_type: type }, v),
     expect: (done) => [link.subscribe('MISSION_ACK', v, (d, f) => {
       if (forUs(link, f) && d.mission_type === type) done(d.type)

@@ -41,6 +41,8 @@ export interface VirtualTableProps<R> {
   onWidth?: (column: string, width: number | undefined) => void
   /** a key on the table itself, before its own: preventDefault keeps those from it */
   onKey?: (e: KeyboardEvent, row: R | undefined) => void
+  /** false: the table takes no focus, and so no keys; what is in its rows still does */
+  focusable?: boolean
   ref?: Ref<VirtualTableHandle>
 }
 export interface VirtualTableHandle { focus(): void; scrollTo(key: string | number): void }
@@ -56,7 +58,7 @@ export function sortRows<R>(rows: readonly R[], by: (row: R) => string | number 
 
 /** A table of any length: only the rows in sight exist. It fills its parent, which must have a height. */
 export function VirtualTable<R>({
-  rows, columns, rowKey, label, rowHeight = 34, selected, onSelect, onActivate, onRowContextMenu, rowClass, initialSort, empty, pinned, widths: kept, onWidth, onKey, ref,
+  rows, columns, rowKey, label, rowHeight = 34, selected, onSelect, onActivate, onRowContextMenu, rowClass, initialSort, empty, pinned, widths: kept, onWidth, onKey, focusable = true, ref,
 }: VirtualTableProps<R>) {
   const scroller = useRef<HTMLDivElement>(null)
   const [sort, setSort] = useState(initialSort)
@@ -102,7 +104,7 @@ export function VirtualTable<R>({
   const box = (c: Column<R>) => ({ width: widths[c.id] ?? c.width, ...(c.grow && widths[c.id] === undefined ? { flex: `1 1 ${c.width}px` } : {}) })
   return (
     <div className="vt">
-      <div className="scroller" ref={scroller} role="grid" aria-label={label} aria-rowcount={shown.length + 1} tabIndex={0} onKeyDown={keys}>
+      <div className="scroller" ref={scroller} role="grid" aria-label={label} aria-rowcount={shown.length + 1} tabIndex={focusable ? 0 : undefined} onKeyDown={keys}>
         <div className="inner" role="presentation" style={{ height: virtual.getTotalSize(), background: 'inherit' }}>
           <div className="hd cap" role="row" aria-rowindex={1}>
             {columns.map((c) => {

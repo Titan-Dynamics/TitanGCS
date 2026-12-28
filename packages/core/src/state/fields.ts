@@ -1,4 +1,4 @@
-import type { LatLngAlt } from './geo.ts'
+import type { LatLngAlt } from '../mission/geodesy.ts'
 
 /** DateTime.MinValue in ms since 1970: a time that has not been set. */
 export const MIN_DATE = -62135596800000

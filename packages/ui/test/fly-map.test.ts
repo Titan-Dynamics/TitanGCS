@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { coordText, copyText, nextSystem, parseCoords } from '../src/fly/map/coords.ts'
-import { arc, blend, distanceOf, ease, eyeOf, zoomOf, type View } from '../src/map/views.ts'
+import { easeInOutCubic } from '@tgcs/core/util/math.ts'
+import { arc, blend, eyeDistance, eyeOf, zoomOf, type View } from '../src/map/views.ts'
 
 test('coordinates as TP’s readout writes them', () => {
   const p = { lat: 37.4219983, lng: -122.0840001 }
@@ -32,17 +33,17 @@ test('a view goes over into another by the short way, the size it draws at evenl
   expect(size(blend(above, behind, 0.5))).toBeCloseTo(Math.sqrt(size(above) * size(behind)))
   // the place looked at has all but arrived while the view is still wide
   expect(blend(above, behind, 0.5).alt).toBeGreaterThan(85)
-  expect(ease(0)).toBe(0)
-  expect(ease(1)).toBe(1)
+  expect(easeInOutCubic(0)).toBe(0)
+  expect(easeInOutCubic(1)).toBe(1)
 })
 test('the eye of a view, and MapLibre’s zoom for its distance', () => {
   const level: View = { lat: 0, lng: 0, alt: 100, d: 111_320, bearing: 0, pitch: 90, roll: 0, fov: 60 }
   const eye = eyeOf(level)
   expect([eye.lat, eye.lng, eye.alt].map((v) => +v.toFixed(6))).toEqual([-1, 0, 100])
   expect(eyeOf({ ...level, pitch: 0, d: 500 }).alt).toBeCloseTo(600)
-  expect(distanceOf(zoomOf(1234, 36.87, 45, 800), 36.87, 45, 800)).toBeCloseTo(1234)
+  expect(eyeDistance(zoomOf(1234, 36.87, 45, 800), 36.87, 45, 800)).toBeCloseTo(1234)
   // a zoom more is half as far
-  expect(distanceOf(11, 36.87, 45, 800)).toBeCloseTo(distanceOf(10, 36.87, 45, 800) / 2)
+  expect(eyeDistance(11, 36.87, 45, 800)).toBeCloseTo(eyeDistance(10, 36.87, 45, 800) / 2)
 })
 
 test('a long way back to the vehicle goes out, over the ground and in again; a short one goes straight', () => {

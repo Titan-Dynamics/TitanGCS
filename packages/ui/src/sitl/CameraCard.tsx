@@ -1,8 +1,8 @@
 /** The camera in a simulated vehicle's nose: what it starts with, and the one of a vehicle that runs. The maintainer's ardupilot-sitl, sitl_gui.py. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cameraDefaults, cameraModes, cameraRates, cameraUrl, isAnalog, type CameraAtStart, type CameraMode, type CameraOptions, type SitlCamera } from '@tgcs/core/api/services-camera.ts'
-import { Button, Card, Field, NumberField, Segmented, Select, Slider, toast } from '../components/index.ts'
-import { desktop, readSetting, useSetting, writeSetting } from '../stores/index.ts'
+import { Button, Card, Field, KeyValue, NumberField, Segmented, Select, Slider, toClipboard } from '../components/index.ts'
+import { readSetting, useSetting, writeSetting } from '../stores/index.ts'
 import { setCamera, useDrawn, watchPreview } from './camera/index.ts'
 import { OptionCard } from './OptionCard.tsx'
 
@@ -20,7 +20,6 @@ export const cameraAtStart = (swarm = false): CameraAtStart => ({
   ...usable({ mode: readSetting(KEYS.mode, d.mode as string), fps: readSetting(KEYS.fps, d.fps), noise: readSetting(KEYS.noise, d.noise), port: readSetting(KEYS.port, d.port) }),
 })
 
-const Line = ({ name, children }: { name: string; children: ReactNode }) => <div className="kv"><span className="k">{name}</span>{children}</div>
 
 /** `onDrag`: the noise while its slider is dragged */
 function Options({ value, onChange, onDrag, portLocked }: { value: CameraOptions; onChange(changes: Partial<CameraOptions>): void; onDrag?(noise: number): void; portLocked?: boolean }) {
@@ -29,12 +28,12 @@ function Options({ value, onChange, onDrag, portLocked }: { value: CameraOptions
   return (
     <>
       <Segmented<CameraMode> look="accent" label="Camera mode" value={value.mode} options={cameraModes.map((m) => ({ value: m, label: m }))} onChange={(mode) => onChange({ mode })} />
-      <Line name="FPS"><Select label="FPS" onCard width={96} value={value.fps} onChange={(fps) => onChange({ fps })} options={cameraRates.map((r) => ({ value: r as number, label: String(r) }))} /></Line>
-      <Line name="Port"><NumberField aria-label="Camera port" data-tip={portLocked ? 'Stop the camera to change it' : 'RTSP'} onCard width={96} min={1024} max={65535} decimals={0} disabled={portLocked} value={value.port} onChange={(port) => onChange({ port })} /></Line>
+      <KeyValue name="FPS"><Select label="FPS" onCard width={96} value={value.fps} onChange={(fps) => onChange({ fps })} options={cameraRates.map((r) => ({ value: r as number, label: String(r) }))} /></KeyValue>
+      <KeyValue name="Port"><NumberField aria-label="Camera port" data-tip={portLocked ? 'Stop the camera to change it' : 'RTSP'} onCard width={96} min={1024} max={65535} decimals={0} disabled={portLocked} value={value.port} onChange={(port) => onChange({ port })} /></KeyValue>
       {isAnalog(value.mode) && (
-        <Line name="Analog noise">
+        <KeyValue name="Analog noise">
           <div style={{ width: 204 }}><Slider label="Analog noise" min={0} max={100} value={noise ?? value.noise} onChange={(n) => { setNoise(n); onDrag?.(n) }} onCommit={(n) => { setNoise(undefined); onChange({ noise: n }) }} /></div>
-        </Line>
+        </KeyValue>
       )}
     </>
   )
@@ -77,10 +76,10 @@ export function CameraCard({ instance, camera, alone, children }: { instance: nu
       {children}
       {camera.live && <Preview instance={instance} />}
       <Options value={camera} onChange={change} onDrag={(noise) => void setCamera(instance, { noise })} portLocked={camera.on} />
-      <Line name="URL">
-        <Field onCard className="grow" aria-label="Camera URL" readOnly value={url} />
-        <Button size="small" onClick={() => desktop.call('clipboard.write', { text: url }).then(() => toast({ key: 'copied', title: 'Copied' }), console.error)}>Copy</Button>
-      </Line>
+      <KeyValue name="URL">
+        <Field onCard width={220} aria-label="Camera URL" readOnly value={url} />
+        <Button size="small" onClick={() => toClipboard(url, 'Copied')}>Copy</Button>
+      </KeyValue>
     </Card>
   )
 }

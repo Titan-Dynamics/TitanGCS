@@ -1,29 +1,86 @@
 /** Positions on the ground as TP works them out: PointLatLngAlt.cs, utmpos.cs, LineOffset.cs, ProjNet's and GeoUtility's UTM, MGRS. */
-import { bearing, distance, type LatLngAlt } from '../state/geo.ts'
+import { DEG, wrap360 } from '../util/math.ts'
 import { FormatError, formatFixed, roundEven } from './dotnet.ts'
 
-export { bearing, distance, type LatLngAlt }
+export { DEG }
 export interface LatLng {
   lat: number
   lng: number
 }
-export const DEG = Math.PI / 180
+/** Degrees and meters. */
+export interface LatLngAlt {
+  lat: number
+  lng: number
+  alt: number
+  tag?: string
+}
 
-const at0 = (p: LatLng): LatLngAlt => ({ lat: p.lat, lng: p.lng, alt: 0 })
+// ---- the earth's numbers, m ----
+
+/** WGS 84's semi-major axis: the equator's radius. */
+export const WGS84_A = 6_378_137
+/** WGS 84's inverse flattening, 1 / f. */
+export const WGS84_INVERSE_FLATTENING = 298.257223563
+/** WGS 84's flattening. */
+export const WGS84_F = 1 / WGS84_INVERSE_FLATTENING
+/** The sphere `distance` and `bearing` measure on, as pymavlink's distance_two does. */
+export const EARTH_RADIUS = 6_371_000
+/**
+ * The sphere `newpos` and `greatCirclePoint` move on. It is not EARTH_RADIUS: a distance measured back is 0.1 % short, and
+ * waypoints laid out by these keep their places.
+ */
+export const NEWPOS_RADIUS = 6_378_100
+/** The IUGG mean radius, which MapLibre measures on (its earthRadius). */
+export const MEAN_RADIUS = 6_371_008.8
+/** Meters in a degree of latitude, for the flat-earth moves and distances. */
+export const METERS_PER_DEGREE = 111_320
+/**
+ * Meters in a degree of latitude as ArduPilot's former LOCATION_SCALING_FACTOR has it (0.01113195 m a 1e-7 degree), which
+ * the distance from home, the flight record's farthest point and spline waypoints are worked out with.
+ */
+export const ARDUPILOT_METERS_PER_DEGREE = 111_319.5
+
+// ---- on the sphere ----
+
+/** Meters over the ground between two points on a sphere of EARTH_RADIUS, whatever their altitudes. */
+export function distance(a: LatLng, b: LatLng): number {
+  const lat1 = a.lat * DEG
+  const lat2 = b.lat * DEG
+  const h = Math.sin((lat2 - lat1) / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(((b.lng - a.lng) * DEG) / 2) ** 2
+  // in kilometers, then meters: the order of the products sets the last bit of the result
+  return (EARTH_RADIUS / 1000) * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h)) * 1000
+}
+/** The initial bearing from a to b along the great circle, degrees from 0 to under 360. */
+export function bearing(a: LatLng, b: LatLng): number {
+  const lat1 = a.lat * DEG
+  const lat2 = b.lat * DEG
+  const dLng = (b.lng - a.lng) * DEG
+  const y = Math.sin(dLng) * Math.cos(lat2)
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng)
+  return wrap360(Math.atan2(y, x) / DEG)
+}
 /** Meters over the ground between two points, whatever their altitudes (TP GetDistance). */
-export const distanceOf = (a: LatLng, b: LatLng): number => distance(at0(a), at0(b))
+export const distanceOf = (a: LatLng, b: LatLng): number => distance(a, b)
 /** Degrees, 0 to 360 (TP GetBearing). */
-export const bearingOf = (a: LatLng, b: LatLng): number => bearing(at0(a), at0(b))
+export const bearingOf = (a: LatLng, b: LatLng): number => bearing(a, b)
+/**
+ * Meters between two points on a sphere of `radius`, in the arcsine form, which holds to the antipodes. The radius sets the
+ * unit: MEAN_RADIUS / 1000 gives kilometers.
+ */
+export function haversine(a: LatLng, b: LatLng, radius = EARTH_RADIUS): number {
+  const h = Math.sin(((b.lat - a.lat) * DEG) / 2) ** 2 + Math.cos(a.lat * DEG) * Math.cos(b.lat * DEG) * Math.sin(((b.lng - a.lng) * DEG) / 2) ** 2
+  return 2 * radius * Math.asin(Math.min(1, Math.sqrt(h)))
+}
 
 /**
  * A point so many meters away (TP PointLatLngAlt.newpos). On an earth of 6378100 m, where distance has 6371000: as TP has
- * it, so a distance measured back is 0.1 % short.
+ * it, so a distance measured back is 0.1 % short. `radius` puts it on another sphere (WGS84_A for one of the equator's).
  */
-export function newpos<T extends LatLng>(p: T, bearingDeg: number, meters: number): T {
+export function newpos<T extends LatLng>(p: T, bearingDeg: number, meters: number, radius = NEWPOS_RADIUS): T {
   const lat1 = p.lat * DEG
   const lon1 = p.lng * DEG
   const brng = bearingDeg * DEG
-  const dr = meters / 6378100
+  const dr = meters / radius
   const lat2 = Math.asin(Math.sin(lat1) * Math.cos(dr) + Math.cos(lat1) * Math.sin(dr) * Math.cos(brng))
   const lon2 = lon1 + Math.atan2(Math.sin(brng) * Math.sin(dr) * Math.cos(lat1), Math.cos(dr) - Math.sin(lat1) * Math.sin(lat2))
   return { ...p, lat: lat2 / DEG, lng: lon2 / DEG }
@@ -32,9 +89,34 @@ export function newpos<T extends LatLng>(p: T, bearingDeg: number, meters: numbe
 export const gpsOffset = <T extends LatLng>(p: T, east: number, north: number): T =>
   newpos(p, Math.atan2(east, north) / DEG, Math.hypot(east, north))
 
+// ---- on a flat earth about a point: the longitude's meters by the cosine of the first point's latitude, nothing wrapped ----
+
+/**
+ * The point `meters` away along a bearing in degrees, on a flat earth of `perDegree` meters a degree of latitude. A new
+ * { lat, lng }: other fields are not copied.
+ */
+export const offsetFlat = (p: LatLng, bearingDeg: number, meters: number, perDegree = METERS_PER_DEGREE): LatLng =>
+  ({ lat: p.lat + (Math.cos(bearingDeg * DEG) * meters) / perDegree, lng: p.lng + (Math.sin(bearingDeg * DEG) * meters) / (perDegree * Math.cos(p.lat * DEG)) })
+/** The point so many meters north and east, on a flat earth as offsetFlat's. A new { lat, lng }: other fields are not copied. */
+export const fromNorthEast = (p: LatLng, north: number, east: number, perDegree = METERS_PER_DEGREE): LatLng =>
+  ({ lat: p.lat + north / perDegree, lng: p.lng + east / (perDegree * Math.cos(p.lat * DEG)) })
+/** Meters north and east from one point to another on a flat earth about `from`: fromNorthEast's inverse. */
+export const northEastOf = (from: LatLng, to: LatLng, perDegree = METERS_PER_DEGREE): { north: number; east: number } =>
+  ({ north: (to.lat - from.lat) * perDegree, east: (to.lng - from.lng) * perDegree * Math.cos(from.lat * DEG) })
+/**
+ * Meters between two points on a flat earth about `a`: near enough within a few kilometers. With heights,
+ * Math.hypot(north, east, b.alt - a.alt) of northEastOf.
+ */
+export const flatDistance = (a: LatLng, b: LatLng, perDegree = METERS_PER_DEGREE): number => {
+  const { north, east } = northEastOf(a, b, perDegree)
+  return Math.hypot(north, east)
+}
+/** The heading of a vector north and east, degrees from 0 to under 360: 0 north, 90 east. */
+export const headingOf = (north: number, east: number): number => wrap360(Math.atan2(east, north) / DEG)
+
 /** TP GetGreatCirclePathPoint: the point a share `f` of the way along. */
 export function greatCirclePoint(a: LatLng, b: LatLng, f: number): LatLng {
-  const angle = distanceOf(a, b) / 6378100
+  const angle = distanceOf(a, b) / NEWPOS_RADIUS
   const k = Math.sin((1 - f) * angle) / Math.sin(angle)
   const l = Math.sin(f * angle) / Math.sin(angle)
   const x = k * Math.cos(a.lat * DEG) * Math.cos(a.lng * DEG) + l * Math.cos(b.lat * DEG) * Math.cos(b.lng * DEG)
@@ -172,7 +254,7 @@ function zoneProjection(zone: number): TransverseMercator {
   let p = zones.get(zone)
   if (!p) {
     p = transverseMercator({
-      semiMajor: 6378137, inverseFlattening: 298.257223563, centralMeridian: Math.abs(zone) * 6 - 183, scale: 0.9996,
+      semiMajor: WGS84_A, inverseFlattening: WGS84_INVERSE_FLATTENING, centralMeridian: Math.abs(zone) * 6 - 183, scale: 0.9996,
       falseEasting: 500000, falseNorthing: zone < 0 ? 10000000 : 0,
     })
     zones.set(zone, p)
@@ -212,7 +294,8 @@ export function fromUtm(u: Utm): LatLng {
 const BANDS = 'CDEFGHJKLMNPQRSTUVWXX'
 const EAST = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
 const NORTH = 'ABCDEFGHJKLMNPQRSTUV'
-const POLE = 6378137 / (1 - 3.35281066474748e-3)
+// MGRS has WGS84_F rounded to 15 digits: kept, so that grid references come out as they did
+const POLE = WGS84_A / (1 - 3.35281066474748e-3)
 const E2 = (2 * 3.35281066474748e-3 - 3.35281066474748e-3 ** 2) / (1 - 3.35281066474748e-3) ** 2
 const ARC0 = POLE * DEG * (1 - (3 * E2) / 4 + (45 * E2 ** 2) / 64 - (175 * E2 ** 3) / 256 + (11025 * E2 ** 4) / 16384)
 

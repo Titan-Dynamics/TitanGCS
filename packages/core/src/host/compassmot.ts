@@ -2,9 +2,12 @@
 import { compassmotMethods } from '../api/compassmot.ts'
 import type { Link, Vehicle } from '../link/index.ts'
 import { MAV_CMD, MAV_RESULT } from '../mavlink/generated/enums.ts'
+import { sleep } from '../util/time.ts'
 import type { FeatureFactory } from './feature.ts'
 
 const SUCCEEDED = 'Calibration successful', FAILED = 'Failed'
+/** until both acknowledgements of `finish` are sent: its second goes 20 ms after the first */
+const SENT_MS = 40
 /** TP SendAck: any acknowledgement ends it, so it goes twice in case one is lost. */
 function finish(link: Link, v: Vehicle): void {
   const ack = { command: MAV_CMD.PREFLIGHT_CALIBRATION, result: MAV_RESULT.ACCEPTED }
@@ -14,8 +17,6 @@ function finish(link: Link, v: Vehicle): void {
 
 export const compassmot: FeatureFactory<typeof compassmotMethods> = (ctx) => {
   const running = new Map<string, () => void>()
-  /** its second goes 20 ms after the first */
-  const sent = () => new Promise<void>((done) => setTimeout(done, 40))
   return {
     handlers: {
       'compassmot.run': ({ vehicle }, call) => {
@@ -82,12 +83,12 @@ export const compassmot: FeatureFactory<typeof compassmotMethods> = (ctx) => {
     async leave(link) {
       const mine = [...running].filter(([key]) => ctx.at(key)[0] === link)
       for (const [, cancel] of mine) cancel()
-      if (mine.length) await sent()
+      if (mine.length) await sleep(SENT_MS)
     },
     async stop() {
       if (running.size === 0) return
       for (const cancel of [...running.values()]) cancel()
-      await sent()
+      await sleep(SENT_MS)
     },
   }
 }

@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import type { CotRow } from '@tgcs/core/outputs/cot.ts'
-import { Card, Checkbox, Field, NumberField, Select } from '../../components/index.ts'
+import { Card, Checkbox, Field, KeyValue, Select, SettingCheck, SettingNumber, SettingText } from '../../components/index.ts'
 import { AllowPort } from '../../connection/AllowPort.tsx'
 import { portName } from '../../connection/format.ts'
+import { useSerialPorts } from '../../connection/ports.ts'
 import { inBrowser } from '../../stores/browser.ts'
 import { link, readSetting, useSetting, useSettingsFrom, useVehicleList } from '../../stores/index.ts'
 import { cotModes, cotSettingsOf, cotTarget, readRows } from './cot-settings.ts'
-import { Last, OutputBar, Row, serialBauds, useOutput, useSerialPorts } from './parts.tsx'
+import { Last, OutputBar, serialBauds, useOutput } from './parts.tsx'
 
 /** Cursor on Target. TP Controls/SerialOutputCoT.cs. Changes count while it runs. */
 export default function Cot() {
-  const state = useOutput('cot'), ports = useSerialPorts()
+  const state = useOutput('cot'), ports = useSerialPorts().ports
   const settings = useSettingsFrom('CoT')
   const [saved, setMode] = useSetting('CoT_mode', 'TakMulticast')
   const mode = inBrowser && cotModes.some((m) => m.value === saved) ? '' : saved
@@ -23,22 +24,22 @@ export default function Cot() {
   return (
     <div className="col g8">
       <Card title="Connection">
-        <Row name="Send over"><Select onCard label="Send over" width={230} value={mode || undefined} placeholder="Choose one" options={options as { value: string; label: string }[]} onChange={setMode} disabled={off} /></Row>
-        {inBrowser && !off && <Row name=""><AllowPort /></Row>}
+        <KeyValue name="Send over"><Select onCard label="Send over" width={230} value={mode || undefined} placeholder="Choose one" options={options as { value: string; label: string }[]} onChange={setMode} disabled={off} /></KeyValue>
+        {inBrowser && !off && <KeyValue name=""><AllowPort /></KeyValue>}
         {mode === 'TakMulticast' && <>
-          <Text name="Group" setting="CoT_mcast_group" start="239.2.3.1" off={off} /><Port setting="CoT_mcast_port" start={6969} off={off} />
+          <SettingText name="Group" setting="CoT_mcast_group" first="239.2.3.1" onCard disabled={off} /><SettingNumber name="Port" setting="CoT_mcast_port" first={6969} onCard width={230} min={1} max={65535} decimals={0} disabled={off} />
           <Pick name="Adapter" setting="CoT_mcast_adapter" off={off} options={[{ value: '', label: 'The one the internet is on' }, ...adapters.map((a) => ({ value: a.address, label: `${a.name}, ${a.address}` })), { value: '*', label: 'All adapters' }]} />
         </>}
-        {mode === 'UdpClient' && <><Text name="Host" setting="CoT_udp_host" start="" off={off} /><Port setting="CoT_udp_port" start={4242} off={off} /></>}
-        {mode === 'TcpClient' && <><Text name="Host" setting="CoT_tcp_host" start="" off={off} /><Port setting="CoT_tcp_port" start={8087} off={off} /></>}
-        {mode === 'TcpHost' && <><Port setting="CoT_tcphost_port" start={14551} off={off} /><Row name="Listen on"><Tick setting="CoT_tcphost_local" start={false} disabled={off}>This PC only</Tick></Row></>}
+        {mode === 'UdpClient' && <><SettingText name="Host" setting="CoT_udp_host" onCard disabled={off} /><SettingNumber name="Port" setting="CoT_udp_port" first={4242} onCard width={230} min={1} max={65535} decimals={0} disabled={off} /></>}
+        {mode === 'TcpClient' && <><SettingText name="Host" setting="CoT_tcp_host" onCard disabled={off} /><SettingNumber name="Port" setting="CoT_tcp_port" first={8087} onCard width={230} min={1} max={65535} decimals={0} disabled={off} /></>}
+        {mode === 'TcpHost' && <><SettingNumber name="Port" setting="CoT_tcphost_port" first={14551} onCard width={230} min={1} max={65535} decimals={0} disabled={off} /><KeyValue name="Listen on"><SettingCheck setting="CoT_tcphost_local" disabled={off}>This PC only</SettingCheck></KeyValue></>}
         {serial && mode && <Baud off={off} />}
         {typeof to === 'string' && <p className="s12 yl" role="status">{to}</p>}
       </Card>
       <Card title="What is sent">
-        <Text name="Type" setting="CoT_type" start="a-f-A-M-F-Q" />
-        <Interval />
-        <div className="fx g20"><Tick setting="CoT_CB_advancedMode" start>Additional details</Tick><Tick setting="CoT_chk_indent" start>Indented</Tick></div>
+        <SettingText name="Type" setting="CoT_type" first="a-f-A-M-F-Q" onCard />
+        <SettingNumber name="Every" setting="CoT_updateRate" first={10} onCard width={230} unit="s" min={1} max={3600} decimals={0} />
+        <div className="fx g20"><SettingCheck setting="CoT_CB_advancedMode" first>Additional details</SettingCheck><SettingCheck setting="CoT_chk_indent" first>Indented</SettingCheck></div>
       </Card>
       <Vehicles />
       {state.running && <Card title="Last sent"><Last text={state.last} /></Card>}
@@ -46,29 +47,14 @@ export default function Cot() {
     </div>
   )
 }
-function Text({ name, setting, start, off }: { name: string; setting: string; start: string; off?: boolean }) {
-  const [value, set] = useSetting(setting, start)
-  return <Row name={name}><Field onCard aria-label={name} width={230} value={value} onChange={set} disabled={off ?? false} /></Row>
-}
-function Port({ setting, start, off }: { setting: string; start: number; off: boolean }) {
-  const [value, set] = useSetting(setting, start)
-  return <Row name="Port"><NumberField onCard aria-label="Port" width={230} value={value} onChange={set} min={1} max={65535} decimals={0} disabled={off} /></Row>
-}
+/** These two show a saved value the options lack as it is, not as the first, since the output uses it. */
 function Pick({ name, setting, off, options }: { name: string; setting: string; off: boolean; options: { value: string; label: string }[] }) {
   const [value, set] = useSetting(setting, '')
-  return <Row name={name}><Select onCard label={name} width={230} value={value} options={options} onChange={set} disabled={off} /></Row>
+  return <KeyValue name={name}><Select onCard label={name} width={230} value={value} options={options} onChange={set} disabled={off} /></KeyValue>
 }
 function Baud({ off }: { off: boolean }) {
   const [value, set] = useSetting('CoT_baud', 57600)
-  return <Row name="Baud"><Select onCard label="Baud" width={230} value={value} options={serialBauds.map((b) => ({ value: b, label: String(b) }))} onChange={set} disabled={off} /></Row>
-}
-function Interval() {
-  const [value, set] = useSetting('CoT_updateRate', 10)
-  return <Row name="Every"><NumberField onCard aria-label="Every" width={230} unit="s" value={value} onChange={set} min={1} max={3600} decimals={0} /></Row>
-}
-function Tick({ setting, start, disabled = false, children }: { setting: string; start: boolean; disabled?: boolean; children: string }) {
-  const [value, set] = useSetting(setting, start)
-  return <Checkbox checked={value} disabled={disabled} onChange={set}>{children}</Checkbox>
+  return <KeyValue name="Baud"><Select onCard label="Baud" width={230} value={value} options={serialBauds.map((b) => ({ value: b, label: String(b) }))} onChange={set} disabled={off} /></KeyValue>
 }
 
 /** What each vehicle is called in TAK. There is a row for each that is connected, and those of earlier ones stay. */

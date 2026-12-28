@@ -21,7 +21,7 @@ export function placeName(p: ParamValues, place: number, what: string, axis = ''
   return [older, `COMPASS${place + 1}_${what}${axis}`].find((n) => p.has(n))
 }
 export const placeNames = (p: ParamValues, what: string, axis = ''): string[] => [0, 1, 2].flatMap((i) => placeName(p, i, what, axis) ?? [])
-export const useName = (p: ParamValues, place: number): string | undefined => [`COMPASS_USE${place === 0 ? '' : place + 1}`, `COMPASS${place + 1}_USE`].find((n) => p.has(n))
+export const compassUseName = (p: ParamValues, place: number): string | undefined => [`COMPASS_USE${place === 0 ? '' : place + 1}`, `COMPASS${place + 1}_USE`].find((n) => p.has(n))
 
 function describe(p: ParamValues, id: number, missing: boolean): Compass {
   const place = [0, 1, 2].find((i) => p.get(placeName(p, i, 'DEV_ID') ?? '')?.value === id)
@@ -51,7 +51,7 @@ export const orderWrites = (p: ParamValues, ids: readonly number[]): Write[] => 
  * before the order, TP ConfigHWCompass.cs).
  */
 export function compassNeeded(p: ParamValues, names: Iterable<string>): boolean {
-  const used = (place: number) => (p.get(useName(p, place) ?? '')?.value ?? 1) !== 0
+  const used = (place: number) => (p.get(compassUseName(p, place) ?? '')?.value ?? 1) !== 0
   if (!p.has(orderName(0))) return p.has('COMPASS_OFS_X') && used(0) && ['X', 'Y', 'Z'].every((a) => (p.get(`COMPASS_OFS_${a}`)?.value ?? 0) === 0)
   return compassesOf(p, names).slice(0, USED).some((c, i) => used(i) && stateOf(c, i) === 'Not calibrated')
 }

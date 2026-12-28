@@ -1,3 +1,4 @@
+import { sleep } from '@tgcs/core/util/time.ts'
 import type { Plugin, PluginHost } from '../api.ts'
 
 type Rgb = [number, number, number]
@@ -28,7 +29,7 @@ export const plugin: Plugin = {
           const mine = ++turn
           for (let i = 0; i <= 200 && turn === mine; i++) {
             await led(host, rainbow(i / 200))
-            await new Promise<void>((r) => { setTimeout(r, 50) })
+            await sleep(50)
           }
         },
       }],

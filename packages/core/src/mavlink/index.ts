@@ -1,5 +1,6 @@
 export * from './crc.ts'
 export * from './frame.ts'
+export * from './names.ts'
 export * from './payload.ts'
 export * from './sha256.ts'
 export * from './generated/enums.ts'

@@ -3,7 +3,8 @@
  * DeviceProgramming library.
  */
 import { concat, u32, view } from './bytes.ts'
-import { crc32 } from './crc.ts'
+import { crc32 } from '../util/crc.ts'
+import { sleep } from '../util/time.ts'
 import { merge, type Segment } from './hex.ts'
 
 /** Class requests to the DFU interface. */
@@ -69,7 +70,6 @@ export function parseDfu(d: Uint8Array): DfuFile {
 }
 
 export interface DfuProgress { step: 'erase' | 'write'; percent: number }
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const LONGEST = 60_000
 
 export class DfuDevice {

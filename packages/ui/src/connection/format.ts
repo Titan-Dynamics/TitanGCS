@@ -5,7 +5,12 @@ export const isBluetooth = (port: { path: string; description: string }): boolea
 
 /** "18.42KB/s", "612B/s" */
 export const rate = (bytes: number): string => (bytes >= 1024 ? `${(bytes / 1024).toFixed(2)}KB/s` : `${Math.round(bytes)}B/s`)
-export const qualityTone = (percent: number): 'gn' | 'yl' | 'rd' => (percent >= 80 ? 'gn' : percent >= 50 ? 'yl' : 'rd')
+/** A link's quality bars: the first is lit above 20 percent, the second above 50, the third above 80 (LinkBars, the HUD's). */
+export const LINK_STEPS = [20, 50, 80] as const
+/** How a link's quality is: 0 good from 80 percent, 1 a caution from 50, 2 bad under that. The HUD's alert levels. */
+export const linkLevel = (percent: number): 0 | 1 | 2 => (percent >= LINK_STEPS[2] ? 0 : percent >= LINK_STEPS[1] ? 1 : 2)
+/** The color of a link's quality, by its level. */
+export const qualityTone = (percent: number): 'gn' | 'yl' | 'rd' => (['gn', 'yl', 'rd'] as const)[linkLevel(percent)]
 
 /** "host:5760", "[::1]:5760", or a host alone with the port TP would use. Undefined when it is neither. */
 export function parseEndpoint(text: string, port: number): { host: string; port: number } | undefined {

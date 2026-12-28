@@ -13,7 +13,7 @@ Titan Planner (TP): `Swarm/`, `Controls/SwarmControl.cs`. Ours: `packages/core/s
 | Follow the Leader: the leader's trail, each a distance behind the one before | `core/swarm/path.ts`, `run.ts`, `FollowLeader.tsx` | swarm.test; swarm.sitl (two copters behind a third, around a corner) |
 | Follow Swarm: ground master, air master, its phases from taking off to landing, separation, lead, V, interleave, making way | `core/swarm/waypoint-leader.ts`, `FollowSwarm.tsx` | swarm.test flies all phases with simulated copters; swarm.sitl (two copters ahead of a third, from taking off to landing) |
 | Sequence: layouts, steps, number of drones, image behind, Takeoff (2 m), Run Step, Reset, TP's file | `core/swarm/sequence.ts`, `Sequence.tsx` | swarm.test (file, places); opens: tools.spec; swarm.sitl (three copters take up two layouts) |
-| P-MAP-16: the others at half opacity; their lines, or hidden, by GMapMarkerBase_InactiveStyle | `map/VehicleLayer.tsx` | tools.spec (opacity); the other two: not proven |
+| P-MAP-16: the others at half opacity, or as the selected one with their lines, by GMapMarkerBase_InactiveStyle; Hidden is left out, by the maintainer | `map/VehicleLayer.tsx` | tools.spec (opacity); the other: not proven |
 
 ## Bugs in TP fixed here
 

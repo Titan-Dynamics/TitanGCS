@@ -4,7 +4,9 @@ import { SerialTransport } from '@tgcs/transports/index.ts'
 import type { trackerMethods, TrackerState } from '@tgcs/core/api/tracker.ts'
 import type { FeatureFactory } from '@tgcs/core/host/feature.ts'
 import { LinkError } from '@tgcs/core/link/index.ts'
-import { pointAt, trackerSetup, wrap180, type TrackerConfig } from '@tgcs/core/outputs/tracker.ts'
+import { pointAt, trackerSetup, type TrackerConfig } from '@tgcs/core/outputs/tracker.ts'
+import { wrap180 } from '@tgcs/core/util/math.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 
 export const trackerWith = (o: { create?: SerialOptions['create']; /** for tests */ pace?: number } = {}): FeatureFactory<typeof trackerMethods> => (ctx) => {
   let port: SerialTransport | undefined, config: TrackerConfig | undefined, timer: NodeJS.Timeout | undefined
@@ -76,7 +78,7 @@ export const trackerWith = (o: { create?: SerialOptions['create']; /** for tests
         const before = config.pan.trim, quarter = config.pan.range / 4, p = port
         const turn = (pan: number) => { if (config) config = { ...config, pan: { ...config.pan, trim: wrap180(pan) } } }
         const wait = async (ms: number) => {
-          await new Promise((r) => setTimeout(r, ms * (o.pace ?? 1)))
+          await sleep(ms * (o.pace ?? 1))
           if (signal.aborted || port !== p) throw new LinkError('Cancelled')
         }
         // TP checkpos: time to get to the first, and for the radio's report at each

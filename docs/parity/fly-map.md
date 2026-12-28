@@ -28,8 +28,8 @@ Sources read: `GCSViews/FlightData.cs`, `Controls/{DataMapOverlay,Map2DSettingsD
 - The legend's boxes turn off the line beside them. The distance-to-home balloon has its unit and waits for a home.
 - The takeoff altitude is in meters, as in TP, and the box says so. Fly To Coords checks its coordinates. The EKF origin can be set over the sea (TP refuses where it has no ground height).
 - Points of interest are kept in the setting `poi.txt`, in the format of TP's file. Import and Export use that format.
-- TP's picture of one's own for the vehicles (Choose Image, `custom_aircraft_icon`, `GMapMarkerCustom`) is not here, by the maintainer: a vehicle is a model in the map, of the STL file that Map Settings names where there is one.
-- ADSB's aircraft are not TP's pictures (`GMapMarkerADSBPlane`'s 72 px sprites, colored where they were white), by the maintainer: a low-poly model for each of the same categories (`map/airspace/models/*.glb`, read by `glb.ts`), in the aircraft's color with the map's dark edge round it, see-through discs where a propeller or a rotor turns, banked into its turns. The radar draws their outlines (`aircraft.ts`).
+- TP's picture of one's own for the vehicles (Choose Image, `custom_aircraft_icon`, `GMapMarkerCustom`) is not here, by the maintainer: a vehicle is a model in the map, in the theme's two colors or two that are picked, or the STL or GLB file that Map Settings names where there is one; a GLB keeps its own colors.
+- ADSB's aircraft are not TP's pictures (`GMapMarkerADSBPlane`'s 72 px sprites, colored where they were white), by the maintainer: a low-poly model for each aircraft type it knows (193 ICAO types) and else for each category, 29 in all (`map/airspace/models/*.glb`, chosen in `trafficModels.ts`, read by `glb.ts`), in the color of its light, by how far it is from the vehicle (with none connected, orange), with the map's dark edge round it, see-through discs where a propeller or a rotor turns, banked into its turns. In Chase and FPV, and nowhere else, each is a ball of light: the model fades into it once the camera is there. With Always show 3D models in Map Settings (`adsb_always_models`) it stays a model, with no light. The radar draws their outlines (`aircraft.ts`, `radarShapes.ts`).
 - With several vehicles each has its number under it. TP writes it on copters only.
 
 ## The right-click menu (P-DEV-08)
@@ -58,7 +58,7 @@ was read off the running app once and is not kept by a test.
 - On a map too narrow for its line of controls, that lay over the zoom's bar: it goes on in a second line.
 - While the map was dragged the vehicle, and the traffic, could be a frame behind the ground. They were drawn in a frame loop of their own, whose turn comes before the map takes the drag. They are drawn again as the map is (`map/VehicleLayer.tsx`, `map/airspace/AdsbLayer.tsx`, on the map's `render`). Not proven by a test: a frame can't be told apart in the test window.
 - Missions are drawn in the mock's white where TP's default rules say yellow. A style of the person's own (`missionstyle`) is used as it is. With thousands of waypoints those in view are marked, and not all of them when they would cover each other.
-- The speed tape says GS when there is no airspeed. The vertical speed is in ft/min when altitudes are in feet. The flight mode is in the top bar, not on the HUD. New installs start at 16:9 (TP 4:3).
+- The speed tape says GS when there is no airspeed. The vertical speed is in ft/min when altitudes are in feet. The flight mode is in the top bar, not on the HUD. New installs start at 16:9.
 
 ## Clouds of the weather overlay
 

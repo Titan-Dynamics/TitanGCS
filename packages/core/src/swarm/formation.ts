@@ -1,6 +1,7 @@
 /** Holding a station beside a leader. TP Swarm/Formation.cs. */
-import { fromAxisAngle, multiply, wrap180, type Quat } from '../camera/rotation.ts'
+import { fromAxisAngle, multiply, type Quat } from '../camera/rotation.ts'
 import { bearingOf, DEG, distanceOf, gpsOffset, newpos, type LatLngAlt } from '../mission/geodesy.ts'
+import { clamp, wrap180 } from '../util/math.ts'
 import { heightFor, type Craft, type CraftState } from './craft.ts'
 
 /** Meters to the right of the leader, ahead of it and above it. */
@@ -49,7 +50,6 @@ export class Pid {
     return this.#input * p + this.#sum + this.#change * d
   }
 }
-const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v))
 /** TP Quaternion.from_euler312: yaw, then roll, then pitch. */
 export const fromEuler312 = (roll: number, pitch: number, yaw: number): Quat => multiply(multiply(fromAxisAngle([0, 0, 1], yaw), fromAxisAngle([1, 0, 0], roll)), fromAxisAngle([0, 1, 0], pitch))
 

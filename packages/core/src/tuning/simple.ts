@@ -1,6 +1,6 @@
 /** Basic Tuning of a copter: a few sliders, each with the gains that go by it. TP ConfigSimplePids.cs and acsimplepids.xml. */
 import type { ParamMeta } from '../params/metadata.ts'
-import type { Param } from '../params/param.ts'
+import { roundFloat, type Param } from '../params/param.ts'
 import { limitsOf } from './changes.ts'
 
 export interface SimpleItem {
@@ -51,4 +51,4 @@ export function shownSimple(params: ReadonlyMap<string, Param>, meta: (name: str
 }
 /** What a slider sets, its own parameter first, of those the vehicle has. */
 export const simpleWrites = (item: SimpleItem, value: number, params: ReadonlyMap<string, Param>): [name: string, value: number][] =>
-  ([[item.name, 1], ...item.with] as const).filter(([n]) => params.has(n)).map(([n, by]) => [n, Number((value * by).toPrecision(7))])
+  ([[item.name, 1], ...item.with] as const).filter(([n]) => params.has(n)).map(([n, by]) => [n, roundFloat(value * by)])

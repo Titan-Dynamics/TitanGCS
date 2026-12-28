@@ -4,9 +4,9 @@ import rules from '../../../../../core/data/SerialOptionRules.json'
 import { applyRule, crowded, mavlinkPorts, parseUarts, portsOf, speedText, type SerialRules } from '@tgcs/core/setup/serial.ts'
 import type { Write } from '@tgcs/core/setup/types.ts'
 import { useMeta } from '../../../params/index.ts'
-import { Button, Card, Checkbox, cx, IconButton, NumberField, Popover, Select, showError } from '../../../components/index.ts'
+import { Button, Card, Checkbox, cx, IconButton, KeyValue, NumberField, Popover, Select, showError } from '../../../components/index.ts'
 import { link, useParams, useSelectedKey } from '../../../stores/index.ts'
-import { About, RebootButton, Said, Setting, SetupPage, writeAll } from './parts.tsx'
+import { About, RebootButton, Said, SetupPage, writeAll } from './parts.tsx'
 
 export default function Serial() {
   const key = useSelectedKey() ?? '', live = useParams(), meta = useMeta(), ports = portsOf(live.keys())
@@ -81,12 +81,12 @@ export default function Serial() {
           const p = `SERIAL${n}`, options = `${p}_OPTIONS`, value = Math.round(params.get(options)?.value ?? 0), bits = meta(options)?.bitmask
           return (
             <Card key={n} aria-label={p} className={cx('port', params.get(`${p}_PROTOCOL`)?.value === -1 && 'off')} title={<>{p}{nameOf(n) && <small>{nameOf(n)}</small>}</>}>
-              <Setting name="Protocol">{pick(`${p}_PROTOCOL`, `Protocol of ${p}`, choices(n, 'PROTOCOL'), (v) => protocol(n, v))}</Setting>
-              <Setting name="Speed">{pick(`${p}_BAUD`, `Speed of ${p}`, choices(n, 'BAUD'))}</Setting>
-              {params.has(`BRD_SER${n}_RTSCTS`) && <Setting name="RTS/CTS">{pick(`BRD_SER${n}_RTSCTS`, `RTS/CTS of ${p}`, valuesOf(`BRD_SER${n}_RTSCTS`))}</Setting>}
-              {params.has(options) && <Setting name="Options">{bits
+              <KeyValue name="Protocol">{pick(`${p}_PROTOCOL`, `Protocol of ${p}`, choices(n, 'PROTOCOL'), (v) => protocol(n, v))}</KeyValue>
+              <KeyValue name="Speed">{pick(`${p}_BAUD`, `Speed of ${p}`, choices(n, 'BAUD'))}</KeyValue>
+              {params.has(`BRD_SER${n}_RTSCTS`) && <KeyValue name="RTS/CTS">{pick(`BRD_SER${n}_RTSCTS`, `RTS/CTS of ${p}`, valuesOf(`BRD_SER${n}_RTSCTS`))}</KeyValue>}
+              {params.has(options) && <KeyValue name="Options">{bits
                 ? <Button size="small" aria-label={`Options of ${p}`} onClick={(e) => setOpen(open?.port === n ? undefined : { port: n, at: e.currentTarget.getBoundingClientRect() })}>{value === 0 ? 'None' : `${bits.all.filter((b) => (value & (2 ** b.value)) !== 0).length} set`}</Button>
-                : <NumberField aria-label={`Options of ${p}`} width={110} value={value} min={0} decimals={0} changed={waiting.some(([name]) => name === options)} onChange={(v) => v !== undefined && stage([{ name: options, value: v }])} />}</Setting>}
+                : <NumberField aria-label={`Options of ${p}`} width={110} value={value} min={0} decimals={0} changed={waiting.some(([name]) => name === options)} onChange={(v) => v !== undefined && stage([{ name: options, value: v }])} />}</KeyValue>}
             </Card>
           )
         })}

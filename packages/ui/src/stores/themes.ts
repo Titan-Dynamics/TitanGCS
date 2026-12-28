@@ -2,6 +2,7 @@
 import { readTheme, resolveTheme, type Theme, type ThemeSource } from '@tgcs/core/theme/index.ts'
 import { create } from 'zustand'
 import { toast } from '../components/toasts.ts'
+import { takeThemeColors } from '../map3d/settings.ts'
 import { builtin, standard } from '../theme/builtin.ts'
 import { autoHideKey } from '../theme/panels.ts'
 import { applyTheme, windowColors, type Mode } from '../theme/theme.ts'
@@ -51,14 +52,17 @@ export const useThemes = create<{ list: Entry[]; sources: ReadonlyMap<string, Th
 export const chosenTheme = (setting: string, list: readonly Entry[] = useThemes.getState().list): string => (list.some((t) => t.id === setting) ? setting : standard.id)
 
 /**
- * A theme that is chosen brings its HUD and whether the left panel hides; what is chosen after that stays until the next theme.
- * How its screens change it brings only while Page transitions is at Theme setting (theme/panels.ts).
+ * A theme that is chosen brings its HUD, the vehicles' two colors and whether the left panel hides; what is chosen after that
+ * stays until the next theme. How its screens change it brings only while Page transitions is at Theme setting (theme/panels.ts).
  */
 export function chooseTheme(id: string): void {
   writeSetting(themeKey, id)
   const { list, sources } = useThemes.getState()
-  // one that can't be shown leaves the HUD as it is too
-  if (!list.find((t) => t.id === id)?.problem) writeSetting(hudStyleKey, hudStyles[resolveTheme(id, sources).hud as keyof typeof hudStyles] ?? null)
+  // one that can't be shown leaves the HUD and the colors as they are too
+  if (!list.find((t) => t.id === id)?.problem) {
+    writeSetting(hudStyleKey, hudStyles[resolveTheme(id, sources).hud as keyof typeof hudStyles] ?? null)
+    takeThemeColors()
+  }
   writeSetting(autoHideKey, null)
 }
 

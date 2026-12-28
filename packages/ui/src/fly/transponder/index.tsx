@@ -1,7 +1,7 @@
 import './transponder.css'
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { Button, Checkbox, cx, EmptyState, Field, showError, showMessage } from '../../components/index.ts'
+import { Button, Checkbox, cx, EmptyState, Field, KeyValue, showError, showMessage } from '../../components/index.ts'
 import { link, useField, useSelectedKey } from '../../stores/index.ts'
 import { flightIdText, isFlightId, nacpText, nicText, parseSquawk, presetOf, presets, sameModes, squawkText, stepSquawk, type Modes, type Preset } from './model.ts'
 
@@ -103,10 +103,10 @@ function Panel({ vehicle }: { vehicle: string }) {
             <div className="col"><span className={cx('xpdr-big', coming && shown !== 'STBY' && 'gn')}>{coming ? shown ?? 'MIXED' : '–'}</span><span className="cap">Mode</span></div>
             <div className="col"><span className="xpdr-big">{coming ? squawkText(now.squawk) : '–'}</span><span className="cap">Squawk</span></div>
           </div>
-          <Line name="NIC">{coming && nicText(nic)}</Line>
-          <Line name="NACp">{coming && nacpText(nacp)}</Line>
-          <Line name="Board temperature">{coming && `${temperature} °C`}</Line>
-          <Line name="On ground">{coming && (ground ? 'Yes' : 'No')}</Line>
+          <KeyValue name="NIC" value={(coming && nicText(nic)) || '–'} />
+          <KeyValue name="NACp" value={(coming && nacpText(nacp)) || '–'} />
+          <KeyValue name="Board temperature" value={coming ? `${temperature} °C` : '–'} />
+          <KeyValue name="On ground" value={coming ? (ground ? 'Yes' : 'No') : '–'} />
         </section>
       </div>
       <section className="card col g8" aria-label="Faults">
@@ -117,7 +117,6 @@ function Panel({ vehicle }: { vehicle: string }) {
     </div>
   )
 }
-const Line = ({ name, children }: { name: string; children: string | false }) => <div className="fx"><span className="t2 grow">{name}</span><span className="n s14">{children || '–'}</span></div>
 
 /** Text that is sent on Enter or on leaving it, not with every key. */
 function Commit({ label, value, disabled, bad, max, onCommit, onStep }: { label: string; value: string; disabled: boolean; bad(t: string): string | undefined; max: number; onCommit(t: string): void; onStep?: (t: string, by: number) => string }) {

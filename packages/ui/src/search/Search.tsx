@@ -2,8 +2,8 @@ import './search.css'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import type { ParamMeta } from '@tgcs/core/params/metadata.ts'
-import type { Param } from '@tgcs/core/params/param.ts'
-import { Button, confirm, Field, Icon, LinkButton, Select } from '../components/index.ts'
+import { roundFloat, type Param } from '@tgcs/core/params/param.ts'
+import { Button, confirm, cx, Field, Icon, LinkButton, Select } from '../components/index.ts'
 import { CONFIG_SECTION } from '../config/index.ts'
 import { flyTabs, isDisplayed } from '../fly/tabs.tsx'
 import { openFlyTab } from '../fly/open-tab.ts'
@@ -180,7 +180,7 @@ function Finder({ vehicle, modes, onClose }: { vehicle: VehicleInfo | undefined;
                   {list.map((e) => {
                     const i = shown.indexOf(e)
                     return (
-                      <div key={e.id} id={`${id}-${i}`} role="option" aria-selected={e === now} aria-disabled={e.off !== undefined} className="hit" style={e.off ? { opacity: 0.55 } : undefined} onMouseMove={() => setChosen(e.id)} onClick={() => run(e)}>
+                      <div key={e.id} id={`${id}-${i}`} role="option" aria-selected={e === now} aria-disabled={e.off !== undefined} className={cx('hit', e === now && 'seld')} style={e.off ? { opacity: 0.55 } : undefined} onMouseMove={() => setChosen(e.id)} onClick={() => run(e)}>
                         <Icon name={e.icon} size={16} /><span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{e.title}</span><span className="t2 el grow">{e.off ?? e.detail}</span>
                         {e.param ? <Shown of={e.param} /> : e === now && !e.off && <span className="kbd">Enter</span>}
                       </div>
@@ -212,11 +212,11 @@ function Finder({ vehicle, modes, onClose }: { vehicle: VehicleInfo | undefined;
 }
 function Shown({ of: { value, meta } }: { of: NonNullable<Entry['param']> }) {
   const option = meta?.values ? optionsOf(meta, value).now : ''
-  return <span className="fx g6" style={{ whiteSpace: 'nowrap' }}><span className="cy n" style={{ fontWeight: 600 }}>{Number(Math.fround(value).toPrecision(7))}</span>{(option || meta?.units) && <span className="t2 s12 el" style={{ maxWidth: 150 }}>{option || meta?.units}</span>}</span>
+  return <span className="fx g6" style={{ whiteSpace: 'nowrap' }}><span className="cy n" style={{ fontWeight: 600 }}>{roundFloat(Math.fround(value))}</span>{(option || meta?.units) && <span className="t2 s12 el" style={{ maxWidth: 150 }}>{option || meta?.units}</span>}</span>
 }
 /** Written by its button or Enter, never while typing. */
 function Change({ name, value, meta, onDone }: { name: string; value: number; meta: ParamMeta | undefined; onDone(): void }) {
-  const shown = String(Number(Math.fround(value).toPrecision(7)))
+  const shown = String(roundFloat(Math.fround(value)))
   const [text, setText] = useState(shown)
   const number = text.trim() === '' ? NaN : Number(text.replace(',', '.'))
   const out = meta?.range !== undefined && Number.isFinite(number) && (number < meta.range.min || number > meta.range.max)

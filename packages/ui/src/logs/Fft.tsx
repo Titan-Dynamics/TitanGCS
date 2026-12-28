@@ -2,6 +2,7 @@
 import './analysis.css'
 import { useEffect, useMemo, useState } from 'react'
 import type { FftResult, FftSource } from '@tgcs/core/api/services-logs.ts'
+import { significant } from '@tgcs/core/util/number.ts'
 import { Button, Checkbox, EmptyState, NumberField, ProgressBar, Select } from '../components/index.ts'
 import { plotColor, PlotLegend, TimePlot } from '../plots/index.ts'
 import { services } from '../stores/index.ts'
@@ -13,7 +14,7 @@ const noSources: FftSource[] = []
 const WAV = [{ name: 'Sound', extensions: ['wav'] }]
 interface Drawn { name: string; result?: FftResult; error?: string }
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e))
-const hz = (x: number, exact: boolean) => `${exact ? x.toFixed(1) : Number(x.toPrecision(4))} Hz`
+const hz = (x: number, exact: boolean) => `${exact ? x.toFixed(1) : significant(x, 4)} Hz`
 
 export default function Fft() {
   const [file, setFile] = useState<{ path: string; wav: boolean }>()
@@ -96,7 +97,7 @@ function Spectrum({ d, axes, from, magnitude }: { d: Drawn; axes: number[]; from
     <section className="col g4 la-graph" aria-label={name}>
       <div className="fx g8"><span className="b s12">{name}</span>{r && <span className="t3 s11">{Math.round(r.rate)} Hz, {r.windows} × {r.size} samples</span>}</div>
       {!r || !data ? <div className="grow lb none rd s12">{d.error}</div> : <>
-        <TimePlot label={`Frequencies of ${name}`} data={data} series={axes.map((i) => ({ label: r.axes[i]!.name, color: plotColor(i), width: 1.5 }))} xText={hz} yText={(y) => `${Number(y.toPrecision(4))}${magnitude ? '' : ' dB'}`} />
+        <TimePlot label={`Frequencies of ${name}`} data={data} series={axes.map((i) => ({ label: r.axes[i]!.name, color: plotColor(i), width: 1.5 }))} xText={hz} yText={(y) => `${significant(y, 4)}${magnitude ? '' : ' dB'}`} />
         <PlotLegend items={axes.map((i) => {
           const p = peakOf(r, r.axes[i]!.db, from)
           return { label: r.axes[i]!.name, color: plotColor(i), ...(p ? { text: `strongest at ${p.freq.toFixed(1)} Hz` } : { text: 'nothing' }) }

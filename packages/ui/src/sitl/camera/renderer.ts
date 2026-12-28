@@ -3,10 +3,11 @@
  * the sensor of an FPV camera and, for the analog one, its radio link. The maintainer's ardupilot-sitl, sitl_video.py Renderer.
  */
 import { cameraPicture, isAnalog, type CameraMode } from '@tgcs/core/api/services-camera.ts'
+import { metersPerWorld } from '@tgcs/core/util/mercator.ts'
 import { Clipmap } from './clipmap.ts'
 import { deckAt, SkyClouds } from './clouds.ts'
-import { filter, program, sharpen, target, use, type GL, type Program, type Target, type Values } from './gl.ts'
-import { EARTH, HEIGHT, IMAGE, mercator, TILE } from './layers.ts'
+import { bindProgram, filter, program, sharpen, target, type GL, type Program, type Target, type Values } from './gl.ts'
+import { HEIGHT, IMAGE, mercator, TILE } from './layers.ts'
 import { NOISE, noisePicture } from './noise.ts'
 import * as shaders from './shaders.ts'
 import type { TileStore } from './tiles.ts'
@@ -231,7 +232,7 @@ export class Renderer {
     this.#clock += dt
     const here = mercator(view.lat, view.lng), now = performance.now()
     // to one unit of Mercator, here
-    const meters = EARTH * Math.cos((view.lat * Math.PI) / 180)
+    const meters = metersPerWorld(view.lat)
     // the pictures reach furthest the way the camera faces (pointing straight down, it faces nowhere)
     const axes = cameraAxes(view.roll, view.pitch, view.yaw), [right, up, back] = axes
     const ahead = [-back[0] * AHEAD, back[1] * AHEAD] as const
@@ -267,7 +268,7 @@ export class Renderer {
       gl.viewport(0, 0, f.clouds.width, f.clouds.height)
       // not what is drawn into
       this.#bind(CLOUDS, gl.TEXTURE_2D, this.#shared.noise)
-      use(gl, programs.clouds, { ...common, ...looks, u_deck: [over, strength, veil, (2 * ty) / f.clouds.height] })
+      bindProgram(gl, programs.clouds, { ...common, ...looks, u_deck: [over, strength, veil, (2 * ty) / f.clouds.height] })
       this.#shared.fill()
     }
     this.#bind(CLOUDS, gl.TEXTURE_2D, f.clouds.texture)
@@ -275,10 +276,10 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, f.draw)
     gl.viewport(0, 0, f.scene.width, f.scene.height)
     this.#bind(0, gl.TEXTURE_2D, this.#shared.noise)
-    use(gl, programs.sky, { ...common, ...looks })
+    bindProgram(gl, programs.sky, { ...common, ...looks })
     this.#shared.fill()
     ;[...this.#height.textures, ...this.#image.textures].forEach((t, i) => this.#bind(i + 1, gl.TEXTURE_2D_ARRAY, t))
-    use(gl, programs.ground, {
+    bindProgram(gl, programs.ground, {
       ...common, u_view_proj: project(axes, tx, ty), u_inv_s: unit, u_dem_texel: meters / 2 ** HEIGHT.zoom / TILE, u_ground: this.#ground,
       u_dem: 1, u_dem_lv: heightLevels, u_luma: 2, u_chroma: 3, u_have: 4, u_img_lv: imageLevels, u_reach: [...ahead, REACH], u_sharp: 0,
     })
@@ -337,7 +338,7 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to.frame)
     gl.viewport(0, 0, to.width, to.height)
     this.#bind(0, gl.TEXTURE_2D, from.texture)
-    use(gl, this.#shared.programs[name], { u_tex: 0, ...values })
+    bindProgram(gl, this.#shared.programs[name], { u_tex: 0, ...values })
     this.#shared.fill()
   }
   /** How far the camera turns while its sensor is read out, about its own axes. */

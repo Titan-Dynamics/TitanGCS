@@ -1,5 +1,6 @@
 /** Sends a file by XMODEM with CRC and blocks of 128 bytes. TP Radio/XModem.cs. */
 import type { BytePort } from '../sik/port.ts'
+import { crc16Ccitt } from '../util/crc.ts'
 
 export const SOH = 0x01
 export const EOT = 0x04
@@ -13,20 +14,12 @@ const FILL = 0x26
 const TRIES = 10
 const TIMEOUT = 2000
 
-/** CRC-16/XMODEM: polynomial 0x1021 from 0 */
-export function crc16(data: Uint8Array): number {
-  let crc = 0
-  for (const b of data) {
-    crc ^= b << 8
-    for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff
-  }
-  return crc
-}
 export function xmodemBlock(number: number, data: Uint8Array): Uint8Array {
   const packet = new Uint8Array(SIZE + 5).fill(FILL)
   packet.set([SOH, number & 0xff, 255 - (number & 0xff)])
   packet.set(data, 3)
-  const crc = crc16(packet.subarray(3, 3 + SIZE))
+  // CRC-16/XMODEM: polynomial 0x1021 from 0
+  const crc = crc16Ccitt(packet.subarray(3, 3 + SIZE))
   packet.set([crc >> 8, crc & 0xff], 3 + SIZE)
   return packet
 }

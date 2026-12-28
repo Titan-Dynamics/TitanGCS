@@ -98,9 +98,6 @@
     "progress": {
       "flown": "{palette.signal}"
     },
-    "stats": {
-      "fill": "#FFFFFF"
-    },
     "hud": {
       "target": "{palette.signal}",
       "recon": {
@@ -129,6 +126,8 @@
       "guided": "{palette.signal}",
       "compass": "#FFFFFF",
       "vehicle": {
+        "primary": "#FFFFFF",
+        "secondary": "#000000",
         "heading": "#FFFFFF",
         "bearing": "{palette.signal}",
         "course": "{palette.mist}",
@@ -201,13 +200,7 @@
       },
       "sky3d": {
         "top": "#32436B",
-        "horizon": "#5E789A",
-        "blank": "#AEBBCC"
-      },
-      "scene": {
-        "route": "#FFFFFF",
-        "target": "{palette.signal}",
-        "trail": "{palette.mist}"
+        "horizon": "#5E789A"
       }
     }
   },

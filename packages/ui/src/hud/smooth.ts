@@ -5,6 +5,7 @@
  * and the arrows go with it, and not in the steps the reports come in. What is only written is left as it was reported.
  */
 import { Kalman } from '@tgcs/core/map3d/tracker.ts'
+import { angleDiff, wrap180 } from '@tgcs/core/util/math.ts'
 import type { HudData } from './data.ts'
 
 /** an angle that goes round, 0 to 360; one about level, -180 to 180; any other number */
@@ -22,9 +23,6 @@ const none: ReadonlySet<Eased> = new Set(['targetAlt', 'targetSpeed'])
 /** the tracker's: the yaw, the other angles, and what is in meters */
 const filter = (name: Eased): Kalman => (name === 'heading' ? new Kalman(0.015, 2.5) : kinds[name] === 'plain' ? new Kalman(0.02, 1.5) : new Kalman(0.015, 2))
 
-const signed = (deg: number): number => (deg > 180 ? deg - 360 : deg)
-/** how far two angles are apart, the short way round */
-const apart = (a: number, b: number): number => Math.abs(((((a - b) % 360) + 540) % 360) - 180)
 /** what is drawn is where it was reported once it is this near it, in its own unit */
 const THERE = 0.02
 /** a place this far from the one that is drawn is gone to at once, in meters: the tracker's */
@@ -38,6 +36,12 @@ export class HudEase {
   readonly #east = new Kalman(0.02, 1.5)
   #placed = false
   #of: string | undefined
+
+  /** Starts again where the next report is, not on the way from the last one drawn: for a HUD that comes back in sight. */
+  reset(): void {
+    this.#going.clear()
+    this.#placed = false
+  }
 
   /**
    * The data as it is drawn at `now`, in ms, and whether that is still on its way to what was reported. `of`: whose data it
@@ -68,9 +72,9 @@ export class HudEase {
         this.#going.add(name)
       }
       const kind: Kind = kinds[name]
-      const at = kind === 'plain' ? k.update(to, now) : kind === 'round' ? k.updateAngle(to, now) : signed(k.updateAngle(to, now))
+      const at = kind === 'plain' ? k.update(to, now) : kind === 'round' ? k.updateAngle(to, now) : wrap180(k.updateAngle(to, now))
       out[name] = at
-      off = Math.max(off, kind === 'plain' ? Math.abs(at - to) : apart(at, to))
+      off = Math.max(off, kind === 'plain' ? Math.abs(at - to) : Math.abs(angleDiff(at, to)))
     }
     // its place over the ground, where it is known: the grid moves under it
     let { north, east } = d

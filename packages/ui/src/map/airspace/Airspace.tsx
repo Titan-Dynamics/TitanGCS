@@ -4,8 +4,10 @@ import { distanceOf, type LatLng } from '@tgcs/core/mission/geodesy.ts'
 import { nearHongKong, type NoFlyZone } from '@tgcs/core/outputs/nofly.ts'
 import { inEffect, isOver, type TfrNotice } from '@tgcs/core/outputs/tfr.ts'
 import type { Airport } from '@tgcs/core/outputs/airports.ts'
+import { shortDateText } from '@tgcs/core/util/time.ts'
 import { confirm } from '../../components/index.ts'
 import { desktop, link, useSetting, writeSetting } from '../../stores/index.ts'
+import { usePoll } from '../../stores/follow.ts'
 import { circlePoints, collection, GeoLayer, lineFeature, polygonFeature } from '../layers.tsx'
 import { useMap, type LngLat } from '../MapView.tsx'
 import { Tip } from './AdsbLayer.tsx'
@@ -91,13 +93,16 @@ function useAirportHover(list: readonly Airport[]): { at: LngLat; text: string }
   return useMemo(() => tip && { at: tip, text: tip.name }, [tip])
 }
 
-/** What the sky and the ground allow: airports, no-fly zones and US TFRs, each by its setting. PLAN has the airports always, as TP does. */
+/**
+ * What the sky and the ground allow: airports, no-fly zones and US TFRs, each by its setting. PLAN has the airports always, as
+ * TP does, and no aircraft.
+ */
 export function Airspace({ plan = false }: { plan?: boolean }) {
   const airports = useSetting('showairports', true)[0], zones = useSetting('ShowNoFly', true)[0], tfrs = useSetting('showtfr', true)[0]
   const map = useMap()
-  // the aircraft are asked for around it where no vehicle says where it is
+  // the aircraft are asked for around FLY's map where no vehicle says where it is
   const center = useCenter(1000)
-  useEffect(() => { void link.call('traffic.center', { lat: center.lat, lng: center.lng }).catch(() => {}) }, [center, map])
+  useEffect(() => { if (!plan) void link.call('traffic.center', { lat: center.lat, lng: center.lng }).catch(() => {}) }, [center, map, plan])
   return <>
     <AirportsLayer on={airports || plan} />
     <NoFlyLayer on={zones} />
@@ -147,10 +152,9 @@ const tfrLayers = [
   { id: 'tfr', type: 'fill' as const, layout: { 'fill-sort-key': ['case', ['get', 'now'], 1, 0] as never }, paint: { 'fill-color': tfrColor, 'fill-opacity': 30 / 255 } },
   { id: 'tfr-line', type: 'line' as const, layout: { 'line-sort-key': ['case', ['get', 'now'], 1, 0] as never }, paint: { 'line-color': tfrColor, 'line-width': 3 } },
 ]
-const until = (t: number | undefined) => (t === undefined ? '' : new Date(t).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }))
 export function tfrFeatures(notices: readonly TfrNotice[], now: number) {
   return collection(notices.flatMap((n) => n.areas.filter((a) => !isOver(a, now)).map((a) => {
-    const active = inEffect(a, now), start = until(a.windows[0]?.start), end = until(a.windows.at(-1)?.end)
+    const active = inEffect(a, now), start = shortDateText(a.windows[0]?.start), end = shortDateText(a.windows.at(-1)?.end)
     return polygonFeature(a.points, { now: active, text: [`TFR ${n.id}`, active ? 'In effect' : 'Scheduled', start && `From ${start}`, end && `Until ${end}`].filter(Boolean).join('\n') })
   })))
 }
@@ -166,15 +170,7 @@ export function TfrLayer({ on }: { on: boolean }) {
 
 /** Where the TFRs shown are from, for the map's settings. */
 export function TfrStatus() {
-  const [text, setText] = useState('')
-  useEffect(() => {
-    const ask = async () => {
-      // a place in the sea: it only says how those held are
-      setText((await link.call('tfr.notices', { lat: 0, lng: 0, dataDir: await dataDir() })).status)
-    }
-    void ask().catch(() => {})
-    const timer = setInterval(() => { void ask().catch(() => {}) }, 5000)
-    return () => { clearInterval(timer) }
-  }, [])
+  // a place in the sea: it only says how those held are
+  const text = usePoll(async () => (await link.call('tfr.notices', { lat: 0, lng: 0, dataDir: await dataDir() })).status, 5000, '')
   return text ? <p className="s12 t3">{text}</p> : null
 }

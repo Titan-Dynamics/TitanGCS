@@ -3,7 +3,6 @@
 .swarm-list table { width: 100%; border-collapse: collapse; }
 .swarm-list th { text-align: left; font-weight: 400; color: var(--t2); padding: 8px 6px; white-space: nowrap; }
 .swarm-list td { padding: 9px 6px; border-bottom: 1px solid var(--sep); white-space: nowrap; }
-.swarm-list tr[aria-selected='true'] td { background:var(--sel);color:var(--on-sel);--t1:var(--on-sel);--t2:var(--sel-t2);--t3:var(--sel-t2);--gn:var(--sel-gn);--cy:var(--sel-cy);--yl:var(--sel-yl) }
 .swarm-list td:last-child { white-space: normal; }
 .swarm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; }
 .swarm-window { display: flex; gap: 16px; align-items: flex-start; }

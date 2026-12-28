@@ -1,25 +1,24 @@
 import { useEffect, useState } from 'react'
 import { MAV_ODID_DESC_TYPE, MAV_ODID_ID_TYPE, MAV_ODID_OPERATOR_ID_TYPE, MAV_ODID_UA_TYPE } from '@tgcs/core/mavlink/generated/enums.ts'
+import { enumWords } from '@tgcs/core/mavlink/names.ts'
 import type { RemoteIdState } from '@tgcs/core/api/remoteid.ts'
-import { Button, Card, confirm, Dot, Field, Select, showError } from '../../components/index.ts'
-import { link, useSetting, useSettingsFrom } from '../../stores/index.ts'
+import { Button, Card, confirm, Dot, KeyValue, SettingSelect, SettingText, showError } from '../../components/index.ts'
+import { useHostState } from '../../stores/follow.ts'
+import { link, useSettingsFrom } from '../../stores/index.ts'
 import { GpsText } from './GpsText.tsx'
 import { identityOf } from './remoteid-identity.ts'
-import { Bar, EndpointRows, endpointOf, Row } from './parts.tsx'
+import { Bar, EndpointRows, endpointOf } from './parts.tsx'
 
 const title = 'Remote ID', gpsKeys = 'moving_gps'
-const choices = (of: Record<string, number>) => Object.entries(of).map(([name, value]) => ({ value, label: name.replaceAll('_', ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()).replace(/\b(caa|utm|id)\b/gi, (w) => w.toUpperCase()) }))
+const kept = new Set(['CAA', 'UTM', 'ID'])
+const choices = (of: Record<string, number>) => Object.entries(of).map(([name, value]) => ({ value, label: enumWords(name, { case: 'sentence', keep: kept }) }))
 const idTypes = choices(MAV_ODID_ID_TYPE), uaTypes = choices(MAV_ODID_UA_TYPE), operatorTypes = choices(MAV_ODID_OPERATOR_ID_TYPE), selfTypes = choices(MAV_ODID_DESC_TYPE)
 
 /** Who flies and from where, for the vehicle's Remote ID transmitter. TP Plugins/OpenDroneID2. It tells a transmitter that was heard, and nobody else. */
 export default function RemoteId() {
-  const [state, setState] = useState<RemoteIdState>()
+  const state = useHostState<RemoteIdState | undefined>(() => link.call('remoteid.state', {}), (take) => link.on('remoteid', take), undefined)
   const [lines, setLines] = useState<{ time: number; text: string; used: boolean }[]>()
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    void link.call('remoteid.state', {}).then(setState, () => {})
-    return link.on('remoteid', setState)
-  }, [])
   const viewing = lines !== undefined
   useEffect(() => {
     if (!viewing) return
@@ -41,9 +40,9 @@ export default function RemoteId() {
   return (
     <div className="col g8">
       <Card title="Remote ID Status">
-        <Row name="ARM Status">{led(state?.arm)}</Row>
-        <Row name="RID Comms">{led(state?.comms)}</Row>
-        <Row name="GCS GPS">{led(state?.gps)}</Row>
+        <KeyValue name="ARM Status">{led(state?.arm)}</KeyValue>
+        <KeyValue name="RID Comms">{led(state?.comms)}</KeyValue>
+        <KeyValue name="GCS GPS">{led(state?.gps)}</KeyValue>
         <Button variant={state?.emergency ? 'default' : 'danger'} disabled={!state?.found && !state?.emergency} onClick={() => void emergency()}>{state?.emergency ? 'End the emergency' : 'Declare an emergency'}</Button>
       </Card>
       <Card title="Operations">
@@ -60,7 +59,7 @@ export default function RemoteId() {
       </Card>
       <Card title="GPS of the operator">
         <EndpointRows prefix={gpsKeys} name="GPS on" baud={9600} disabled={connected} />
-        <Row name="Position"><GpsText gps={state?.gps.fix} /></Row>
+        <KeyValue name="Position" value={<GpsText gps={state?.gps.fix} />} />
         <div className="fx g8"><Button onClick={() => setLines(viewing ? undefined : [])}>{viewing ? 'Hide what it sends' : 'Show what it sends'}</Button><span className="grow" /><Button variant={connected ? 'default' : 'primary'} busy={busy} disabled={!connected && !from} onClick={connect}>{connected ? 'Disconnect' : 'Connect Base GPS'}</Button></div>
         {viewing && <pre className="olast sel-text" aria-label="What the GPS sends" tabIndex={0} style={{ minHeight: 90 }}>{lines.slice(-60).map((l, i) => <span key={i} className={l.used ? 'gn' : undefined}>{l.text}{'\n'}</span>)}</pre>}
       </Card>
@@ -68,11 +67,6 @@ export default function RemoteId() {
     </div>
   )
 }
-function Text({ name, setting, hint, max }: { name: string; setting: string; hint?: string; max?: number }) {
-  const [value, set] = useSetting(setting, '')
-  return <Row name={name} hint={hint}><Field onCard aria-label={name} width={260} value={value} maxLength={max} onChange={set} /></Row>
-}
-function Pick({ name, setting, options }: { name: string; setting: string; options: { value: number; label: string }[] }) {
-  const [value, set] = useSetting(setting, identityOf.start[setting as keyof typeof identityOf.start] ?? 0)
-  return <Row name={name}><Select onCard label={name} width={260} value={value} options={options} onChange={set} /></Row>
-}
+const Text = (o: { name: string; setting: string; hint?: string; max?: number }) => <SettingText {...o} width={260} onCard />
+const Pick = (o: { name: string; setting: string; options: { value: number; label: string }[] }) =>
+  <SettingSelect {...o} first={identityOf.start[o.setting as keyof typeof identityOf.start] ?? 0} width={260} onCard />

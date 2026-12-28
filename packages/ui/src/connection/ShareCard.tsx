@@ -1,21 +1,17 @@
 import './share.css'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import encodeQR from 'qr'
 import type { ShareState } from '@tgcs/core/api/share.ts'
-import { Button, Card, Icon, LinkButton, Tag } from '../components/index.ts'
+import { Button, Card, Icon, LinkButton, Tag, toClipboard } from '../components/index.ts'
 import { showError } from '../components/dialogs.tsx'
 import { toast } from '../components/toasts.ts'
-import { desktop, link } from '../stores/clients.ts'
+import { link } from '../stores/clients.ts'
+import { useHostState } from '../stores/follow.ts'
 
 const off: ShareState = { on: false, devices: [] }
 /** On the laptop: who is joined, who has control, and the code for one more. Off until it is turned on. */
 export function ShareCard() {
-  const [s, set] = useState(off)
-  useEffect(() => {
-    const stop = link.on('share', set)
-    link.call('share.state', {}).then(set, () => undefined)
-    return stop
-  }, [])
+  const s = useHostState(() => link.call('share.state', {}), (take) => link.on('share', take), off)
   const [code, setCode] = useState(false)
   const call = (p: Promise<unknown>) => void p.catch((e: unknown) => showError('Phones and tablets', e))
   return (
@@ -33,7 +29,7 @@ export function ShareCard() {
       ))}
       {!s.on || !code ? <div><Button size="small" onClick={() => { setCode(true); if (!s.on) call(link.call('share.start', { name: '' })) }}>Connect a phone or tablet</Button></div>
         : s.link !== undefined && <Card className="lcard share-code"><Code text={s.link} /><span className="s12 t2">Point the phone’s camera at it, on the same Wi-Fi. It opens in the browser, and works once.</span><span className="share-words">{s.words}</span>
-          <LinkButton className="s12" onClick={() => void desktop.call('clipboard.write', { text: s.link! }).then(() => toast({ tone: 'success', title: 'Address copied' }), console.error)}>Copy Address</LinkButton></Card>}
+          <LinkButton className="s12" onClick={() => toClipboard(s.link!, 'Address copied')}>Copy Address</LinkButton></Card>}
     </>
   )
 }

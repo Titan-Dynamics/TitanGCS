@@ -1,24 +1,16 @@
 /** Where a radio or module is plugged in: a port of this computer with its speed, an address, or the vehicle. */
-import { useEffect, useState } from 'react'
 import type { SerialPortInfo, TransportSpec } from '@tgcs/core/api/link.ts'
 import type { PortWay } from '@tgcs/core/api/sik.ts'
 import { AllowPort } from '../../../connection/AllowPort.tsx'
+import { useSerialPorts } from '../../../connection/ports.ts'
 import { Field, Select } from '../../../components/index.ts'
 import { inBrowser } from '../../../stores/browser.ts'
-import { link, useSelectedVehicle, useSetting } from '../../../stores/index.ts'
+import { useSelectedVehicle, useSetting } from '../../../stores/index.ts'
 
 const BAUDS = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]
 const TCP = 'tcp', VEHICLE = 'vehicle'
-export function usePorts(): SerialPortInfo[] {
-  const [ports, setPorts] = useState<SerialPortInfo[]>([])
-  useEffect(() => {
-    const look = () => void link.call('ports.list', {}).then(setPorts, () => undefined)
-    look()
-    const t = setInterval(look, 2000)
-    return () => clearInterval(t)
-  }, [])
-  return ports
-}
+/** The serial ports, asked for every 2 s while shown. */
+export const usePorts = (): SerialPortInfo[] => useSerialPorts().ports
 /** What to open, or why it can't be yet. `name` keeps the choice of each page. */
 export function usePortWay(name: string, vehicleText?: string) {
   const vehicle = useSelectedVehicle(), ports = usePorts()

@@ -5,17 +5,15 @@
  * has these in Controls/Map3D/Overlays.
  */
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as GlMap } from 'maplibre-gl'
-import { BufferAttribute, BufferGeometry, Camera, DoubleSide, GLSL3, Matrix4, Mesh, RawShaderMaterial, Scene, Vector2, WebGLRenderer } from 'three'
+import { BufferAttribute, BufferGeometry, Camera, DoubleSide, DynamicDrawUsage, GLSL3, Matrix4, Mesh, RawShaderMaterial, Scene, Sphere, Vector2, Vector3, WebGLRenderer } from 'three'
 import { multiply } from '@tgcs/core/map3d/matrix.ts'
-import { parseColor } from '@tgcs/core/theme/color.ts'
+import {
+  anchorOf, fillLines, fillWalls, LINE_SIZES, lineArrays, lineCount, roomFor, sameShapes, STILL_DEG, STILL_M, WALL_SIZES, wallArrays, wallCount,
+  type At, type Line3, type LineArrays, type Point3, type Shapes3, type Wall3, type WallArrays,
+} from './lines3d.ts'
+import { repaint } from './sight.ts'
 
-export interface Point3 { lat: number; lng: number; alt: number }
-/** `fade`: it goes out towards its end, as a line that points on. `taper`: it comes to a point there, as an arrowhead. Width in pixels. */
-export interface Line3 { path: readonly Point3[]; color: string; width?: number; opacity?: number; fade?: boolean; taper?: boolean }
-/** Upright, from `low` to `high` above sea level along its path */
-/** `fade`: as TP's 3D map has a fence's exclusions (Overlays/FenceOverlay.cs): `opacity` at the foot, this at `at` of the way up, and nothing at the top */
-export interface Wall3 { path: readonly { lat: number; lng: number; low: number; high: number }[]; color: string; opacity?: number; fade?: { at: number; opacity: number } }
-export interface Shapes3 { lines?: readonly Line3[]; walls?: readonly Wall3[] }
+export type { Line3, Point3, Shapes3, Wall3 } from './lines3d.ts'
 
 const lineVertex = `precision highp float;
 in vec3 a;
@@ -90,12 +88,97 @@ export function isReady(map: GlMap, renderer: WebGLRenderer, scene: Scene, camer
   // three.js has this for its own compileAsync, and its types don't: that one says so a frame later, which would leave out a frame where the programs are there already
   const now = ((renderer.info.programs ?? []) as unknown as { isReady(): boolean }[]).every((p) => p.isReady())
   compiled.set(scene, now)
-  if (!now) map.triggerRepaint()
+  if (!now) repaint(map)
   return now
 }
 
-interface Group { anchor: MercatorCoordinate; meshes: Mesh<BufferGeometry, RawShaderMaterial>[] }
-const rgb = (color: string): [number, number, number] => (parseColor(color)?.rgb ?? [128, 128, 128]).map((v) => v / 255) as [number, number, number]
+const still = <M extends Mesh>(m: M): M => Object.assign(m, { matrixAutoUpdate: false, frustumCulled: false })
+/** Sends the card what is drawn of an attribute that was written again, and not the rest of its room. */
+function sent(attribute: BufferAttribute, count: number): void {
+  attribute.clearUpdateRanges()
+  attribute.addUpdateRange(0, count)
+  attribute.needsUpdate = true
+}
+const changing = (data: Float32Array, size: number): BufferAttribute => new BufferAttribute(data, size).setUsage(DynamicDrawUsage)
+/**
+ * A part's geometry for arrays that are written over. Its sphere is not worked out from them, which would be done once and be
+ * wrong after: nothing is culled by it, and the parts are drawn in the order Scene3D gives them (renderOrder).
+ */
+const kept = (): BufferGeometry => Object.assign(new BufferGeometry(), { boundingSphere: new Sphere(new Vector3(), Infinity) })
+
+/**
+ * The lines of one name, in one mesh that is kept: its material is made once, and its arrays are written over in place, growing
+ * only when the lines have more pieces than they hold. A new material for each change had three.js link the line's program
+ * again, as the one before was let go.
+ */
+export class LinePart {
+  readonly mesh = still(new Mesh(new BufferGeometry(), new RawShaderMaterial({
+    glslVersion: GLSL3, vertexShader: lineVertex, fragmentShader: fragment, transparent: true, depthWrite: false, side: DoubleSide,
+    uniforms: { place: { value: new Matrix4() }, size: { value: new Vector2(1, 1) }, near: { value: 1 } },
+  })))
+  #arrays: LineArrays | undefined
+  #attributes: Record<keyof typeof LINE_SIZES, BufferAttribute> | undefined
+  count = 0
+  #grow(room: number): void {
+    const arrays = (this.#arrays = lineArrays(room)), geometry = kept()
+    const attributes = (this.#attributes = { a: changing(arrays.a, 3), b: changing(arrays.b, 3), tint: changing(arrays.tint, 4), wide: changing(arrays.wide, 1), cap: changing(arrays.cap, 1) })
+    for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute)
+    geometry.setAttribute('corner', new BufferAttribute(arrays.corner, 2))
+    geometry.setIndex(new BufferAttribute(arrays.index, 1))
+    this.mesh.geometry.dispose()
+    this.mesh.geometry = geometry
+  }
+  fill(list: readonly Line3[], at: At, dpr: number): void {
+    const count = lineCount(list), room = this.#arrays?.room ?? 0
+    if (count > room) this.#grow(roomFor(count, room))
+    this.count = count ? fillLines(this.#arrays!, list, at, dpr) : 0
+    if (this.count) for (const [name, attribute] of Object.entries(this.#attributes!)) sent(attribute, this.count * LINE_SIZES[name as keyof typeof LINE_SIZES])
+    this.mesh.geometry.setDrawRange(0, this.count * 6)
+  }
+  dispose(): void {
+    this.mesh.geometry.dispose()
+    this.mesh.material.dispose()
+  }
+}
+/** The walls of one name, kept as the lines are (LinePart). */
+export class WallPart {
+  readonly mesh = still(new Mesh(new BufferGeometry(), new RawShaderMaterial({
+    glslVersion: GLSL3, vertexShader: wallVertex, fragmentShader: fragment, transparent: true, depthWrite: false, side: DoubleSide, uniforms: { place: { value: new Matrix4() } },
+  })))
+  #arrays: WallArrays | undefined
+  #attributes: Record<keyof typeof WALL_SIZES, BufferAttribute> | undefined
+  count = 0
+  #grow(room: number): void {
+    const arrays = (this.#arrays = wallArrays(room)), geometry = kept()
+    const attributes = (this.#attributes = { position: changing(arrays.position, 3), tint: changing(arrays.tint, 4) })
+    for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute)
+    geometry.setIndex(new BufferAttribute(arrays.index, 1))
+    this.mesh.geometry.dispose()
+    this.mesh.geometry = geometry
+  }
+  fill(list: readonly Wall3[], at: At): void {
+    const count = wallCount(list), room = this.#arrays?.room ?? 0
+    if (count > room) this.#grow(roomFor(count, room))
+    this.count = count ? fillWalls(this.#arrays!, list, at) : 0
+    if (this.count) for (const [name, attribute] of Object.entries(this.#attributes!)) sent(attribute, this.count * WALL_SIZES[name as keyof typeof WALL_SIZES])
+    this.mesh.geometry.setDrawRange(0, this.count * 6)
+  }
+  dispose(): void {
+    this.mesh.geometry.dispose()
+    this.mesh.material.dispose()
+  }
+}
+
+/**
+ * The shapes of one name: as they were last given, and as they were when the map was last asked to draw them; whether its
+ * parts are to be written again before the next picture, and the device's pixel ratio they were written for. `order`: when
+ * they were last given, which they are drawn by.
+ */
+interface Group { shapes: Shapes3; asked: Shapes3; dirty: boolean; dpr: number; order: number; anchor: MercatorCoordinate | undefined; lines: LinePart | undefined; walls: WallPart | undefined }
+/** how many parts of each kind are kept for the next name, once theirs is taken away */
+const SPARE = 8
+/** The walls are drawn before every line, and each kind in the order their shapes were last given: as when each was made anew. */
+const WALLS_FIRST = 2 ** 52
 
 export class Scene3D implements CustomLayerInterface {
   readonly id = 'scene-3d'
@@ -103,6 +186,8 @@ export class Scene3D implements CustomLayerInterface {
   readonly renderingMode = '3d'
   readonly #map: GlMap
   readonly #groups = new Map<string, Group>()
+  readonly #spare = { lines: [] as LinePart[], walls: [] as WallPart[] }
+  #order = 0
   readonly #scene = Object.assign(new Scene(), { matrixWorldAutoUpdate: false })
   readonly #camera = new Camera()
   /** called after each picture: what is put by `project` is put again */
@@ -113,37 +198,81 @@ export class Scene3D implements CustomLayerInterface {
   constructor(map: GlMap) {
     this.#map = map
   }
-  /** The shapes under a name, in place of those it had; none takes them away. */
+  /**
+   * The shapes under a name, in place of those it had; none takes them away. They are written into their parts as the map is
+   * next drawn, and the map is asked to draw them only where a point has moved by more than a centimeter or so, or anything
+   * else of them changed: what is given every frame the same, or all but the same, costs no picture.
+   */
   set(id: string, shapes: Shapes3 | undefined): void {
     const old = this.#groups.get(id)
-    for (const m of old?.meshes ?? []) {
-      m.geometry.dispose()
-      m.material.dispose()
+    if (!shapes) {
+      if (!old) return
+      this.#groups.delete(id)
+      this.#spareParts(old)
+      return void repaint(this.#map)
     }
-    this.#groups.delete(id)
-    const first = shapes?.lines?.find((l) => l.path.length > 1)?.path[0] ?? shapes?.walls?.find((w) => w.path.length > 1)?.path[0]
-    if (shapes && first) {
-      const anchor = MercatorCoordinate.fromLngLat([first.lng, first.lat], 0)
-      const at = (p: { lat: number; lng: number }, alt: number): [number, number, number] => {
-        const c = MercatorCoordinate.fromLngLat([p.lng, p.lat], alt)
-        return [c.x - anchor.x, c.y - anchor.y, c.z]
-      }
-      const meshes = [lines(shapes.lines ?? [], at), walls(shapes.walls ?? [], at)].filter((m) => m !== undefined)
-      this.#groups.set(id, { anchor, meshes })
+    // over what was given before them, as they were when they were made again with each
+    const order = ++this.#order
+    if (!old) {
+      this.#groups.set(id, { shapes, asked: shapes, dirty: true, dpr: 0, order, anchor: undefined, lines: undefined, walls: undefined })
+      return void repaint(this.#map)
     }
-    this.#map.triggerRepaint()
+    old.order = order
+    if (sameShapes(old.shapes, shapes)) return
+    // kept even where it is not drawn for it: a picture drawn for anything else has them as they are
+    old.shapes = shapes
+    old.dirty = true
+    if (sameShapes(old.asked, shapes, STILL_DEG, STILL_M)) return
+    old.asked = shapes
+    repaint(this.#map)
+  }
+  #spareParts(g: Group): void {
+    if (g.lines) {
+      if (this.#spare.lines.length < SPARE) this.#spare.lines.push(g.lines)
+      else g.lines.dispose()
+    }
+    if (g.walls) {
+      if (this.#spare.walls.length < SPARE) this.#spare.walls.push(g.walls)
+      else g.walls.dispose()
+    }
+  }
+  /** Writes a group's shapes into its parts, from their first place. */
+  #write(g: Group, dpr: number): void {
+    g.dirty = false
+    g.dpr = dpr
+    const first = anchorOf(g.shapes)
+    g.anchor = first && MercatorCoordinate.fromLngLat([first.lng, first.lat], 0)
+    const anchor = g.anchor
+    if (!anchor) {
+      if (g.lines) g.lines.count = 0
+      if (g.walls) g.walls.count = 0
+      return
+    }
+    const at: At = (p, alt) => {
+      const c = MercatorCoordinate.fromLngLat([p.lng, p.lat], alt)
+      return [c.x - anchor.x, c.y - anchor.y, c.z]
+    }
+    const lines = g.shapes.lines ?? [], walls = g.shapes.walls ?? []
+    if (lines.length || g.lines) (g.lines ??= this.#spare.lines.pop() ?? new LinePart()).fill(lines, at, dpr)
+    if (walls.length || g.walls) (g.walls ??= this.#spare.walls.pop() ?? new WallPart()).fill(walls, at)
   }
   render(gl: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput): void {
     this.main = Array.from(args.defaultProjectionData.mainMatrix)
+    const dpr = window.devicePixelRatio
     const shown: Mesh[] = []
-    for (const { anchor, meshes } of this.#groups.values()) {
-      const place = multiply(this.main, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, anchor.x, anchor.y, 0, 1])
-      for (const m of meshes) {
-        const u = m.material.uniforms as { place: { value: Matrix4 }; size?: { value: Vector2 }; near?: { value: number } }
+    for (const g of this.#groups.values()) {
+      if (g.dirty || g.dpr !== dpr) this.#write(g, dpr)
+      if (!g.anchor) continue
+      const place = multiply(this.main, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, g.anchor.x, g.anchor.y, 0, 1])
+      if (g.lines) g.lines.mesh.renderOrder = g.order
+      if (g.walls) g.walls.mesh.renderOrder = g.order - WALLS_FIRST
+      for (const part of [g.lines, g.walls]) {
+        if (!part?.count) continue
+        const u = part.mesh.material.uniforms as { place: { value: Matrix4 }; size?: { value: Vector2 }; near?: { value: number } }
         u.place.value.fromArray(place)
         u.size?.value.set(gl.drawingBufferWidth, gl.drawingBufferHeight)
         if (u.near) u.near.value = args.nearZ
-        shown.push(m)
+        shown.push(part.mesh)
       }
     }
     if (shown.length) {
@@ -152,68 +281,6 @@ export class Scene3D implements CustomLayerInterface {
     }
     for (const each of this.onDraw) each()
   }
-}
-
-const still = <M extends Mesh>(m: M): M => Object.assign(m, { matrixAutoUpdate: false, frustumCulled: false })
-function lines(list: readonly Line3[], at: (p: Point3, alt: number) => [number, number, number]): Mesh<BufferGeometry, RawShaderMaterial> | undefined {
-  const count = list.reduce((n, l) => n + Math.max(0, l.path.length - 1), 0)
-  if (!count) return undefined
-  const a = new Float32Array(count * 12), b = new Float32Array(count * 12), corner = new Float32Array(count * 8), tint = new Float32Array(count * 16), wide = new Float32Array(count * 4), cap = new Float32Array(count * 4)
-  const index = new Uint32Array(count * 6)
-  let s = 0
-  for (const l of list) {
-    const color = rgb(l.color), opacity = l.opacity ?? 1, width = (l.width ?? 2) * window.devicePixelRatio, last = l.path.length - 1
-    // not one that is seen through, whose pieces would show twice where they overlap
-    const capped = opacity >= 1 && !l.fade && !l.taper ? 1 : 0
-    const points = l.path.map((p) => at(p, p.alt))
-    for (let i = 0; i < last; i++, s++) {
-      for (let v = 0; v < 4; v++) {
-        a.set(points[i]!, s * 12 + v * 3)
-        b.set(points[i + 1]!, s * 12 + v * 3)
-        corner.set([v >> 1, v & 1 ? 1 : -1], s * 8 + v * 2)
-        const along = (i + (v >> 1)) / last
-        tint.set([...color, opacity * (l.fade ? 1 - Math.max(0, along - 0.5) * 2 : 1)], s * 16 + v * 4)
-        wide[s * 4 + v] = l.taper ? width * (1 - along) : width
-        cap[s * 4 + v] = capped
-      }
-      index.set([s * 4, s * 4 + 1, s * 4 + 2, s * 4 + 2, s * 4 + 1, s * 4 + 3], s * 6)
-    }
-  }
-  const geometry = new BufferGeometry()
-  for (const [name, data, size] of [['a', a, 3], ['b', b, 3], ['corner', corner, 2], ['tint', tint, 4], ['wide', wide, 1], ['cap', cap, 1]] as const) geometry.setAttribute(name, new BufferAttribute(data, size))
-  geometry.setIndex(new BufferAttribute(index, 1))
-  const material = new RawShaderMaterial({
-    glslVersion: GLSL3, vertexShader: lineVertex, fragmentShader: fragment, transparent: true, depthWrite: false, side: DoubleSide,
-    uniforms: { place: { value: new Matrix4() }, size: { value: new Vector2(1, 1) }, near: { value: 1 } },
-  })
-  return still(new Mesh(geometry, material))
-}
-function walls(list: readonly Wall3[], at: (p: { lat: number; lng: number }, alt: number) => [number, number, number]): Mesh<BufferGeometry, RawShaderMaterial> | undefined {
-  // a side is one piece from its foot to its top, or two where it fades out
-  const count = list.reduce((n, w) => n + Math.max(0, w.path.length - 1) * (w.fade ? 2 : 1), 0)
-  if (!count) return undefined
-  const position = new Float32Array(count * 12), tint = new Float32Array(count * 16), index = new Uint32Array(count * 6)
-  let s = 0
-  for (const w of list) {
-    const color = rgb(w.color), opacity = w.opacity ?? 0.25
-    const middle = (p: { low: number; high: number }) => p.low + (p.high - p.low) * (w.fade?.at ?? 1)
-    // stronger at its foot, as glass seen from the side
-    const bands = w.fade ? [{ from: 0, to: 1, low: opacity, high: w.fade.opacity }, { from: 1, to: 2, low: w.fade.opacity, high: 0 }] : [{ from: 0, to: 2, low: opacity, high: opacity * 0.55 }]
-    for (let i = 0; i < w.path.length - 1; i++) {
-      const p = w.path[i]!, q = w.path[i + 1]!
-      const levels = (r: { low: number; high: number }) => [r.low, middle(r), r.high]
-      for (const band of bands) {
-        position.set([...at(p, levels(p)[band.from]!), ...at(p, levels(p)[band.to]!), ...at(q, levels(q)[band.from]!), ...at(q, levels(q)[band.to]!)], s * 12)
-        for (let v = 0; v < 4; v++) tint.set([...color, v & 1 ? band.high : band.low], s * 16 + v * 4)
-        index.set([s * 4, s * 4 + 1, s * 4 + 2, s * 4 + 2, s * 4 + 1, s * 4 + 3], s * 6)
-        s++
-      }
-    }
-  }
-  const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(position, 3)).setAttribute('tint', new BufferAttribute(tint, 4))
-  geometry.setIndex(new BufferAttribute(index, 1))
-  const material = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: wallVertex, fragmentShader: fragment, transparent: true, depthWrite: false, side: DoubleSide, uniforms: { place: { value: new Matrix4() } } })
-  return still(new Mesh(geometry, material))
 }
 
 const scenes = new WeakMap<GlMap, Scene3D>()

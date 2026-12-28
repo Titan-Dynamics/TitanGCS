@@ -1,11 +1,14 @@
 import { memo, useMemo, useState, type CSSProperties } from 'react'
-import { barPart, levelOf, type DashboardTile } from '@tgcs/core/dashboard/tiles.ts'
-import { NONE, unitsOf, type PlannerUnits } from '@tgcs/core/dashboard/units.ts'
-import { baseOf, decimalsIn, fieldOf, isMeasure, symbolIn, unitFor, valueOf, valueText } from '@tgcs/core/dashboard/values.ts'
+import { barPart, type DashboardTile } from '@tgcs/core/dashboard/tiles.ts'
+import { unitsOf, type PlannerUnits } from '@tgcs/core/dashboard/units.ts'
+import { baseOf, decimalsIn, symbolIn } from '@tgcs/core/dashboard/values.ts'
 import { formatG } from '@tgcs/core/mission/dotnet.ts'
 import type { TileLayout } from '@tgcs/core/theme/index.ts'
 import { cx, MenuButton } from '../../components/index.ts'
-import { useField, useSelectedKey } from '../../stores/index.ts'
+import { useDrawn } from '../../hud/drawn.ts'
+import { useScreenShown } from '../../shell/shown.ts'
+import { readField, useSelectedKey } from '../../stores/index.ts'
+import { onFields } from '../../stores/vehicles.ts'
 import { useWarningColor } from '../../windows/warnings/follow.ts'
 import { Icon } from '../../theme/Icon.tsx'
 import { Arc } from './Arc.tsx'
@@ -14,6 +17,7 @@ import { lookOf, type Theme } from './look.ts'
 import { Trend } from './Trend.tsx'
 import { smoothChoices } from '../inspector/graph.ts'
 import { leastSpan } from './trend-line.ts'
+import { shownKey, tileShows, tileValue } from './reading.ts'
 
 const BAR = 4
 interface Props {
@@ -29,17 +33,20 @@ const ARROW = 11
  * theme's (core/src/theme/format.ts, tileSchema).
  */
 export const Tile = memo(function Tile({ at, tile, left, top, width, height, sizes: alike, theme, layout, planner, customNames, live, lifted, onUnit }: Props) {
-  const value = valueOf(tile.value), field = value && fieldOf(value.name, customNames)
-  const raw = useField<unknown>(field ?? '', 0), vehicle = useSelectedKey()
+  const of = tileValue(tile, customNames, planner), { value, field, unit } = of, measure = value !== undefined && of.measure
+  const vehicle = useSelectedKey(), inSight = useScreenShown()
+  const readRaw = (): unknown => (field === undefined ? 0 : readField<unknown>(field, vehicle) ?? 0)
+  // it renders again only where its text, its level or its bar would be drawn otherwise, and not at all while out of sight
+  const raw = useDrawn(readRaw, (r) => shownKey(tileShows(tile, of, r, planner, live)), onFields, inSight)
   const mark = useWarningColor(field)
-  const unit = value && unitFor(value, tile.unit, planner), measure = value !== undefined && isMeasure(value)
-  const reading = value && field !== undefined ? baseOf(value, raw, planner) : NaN
-  const text = !value || field === undefined ? NONE : value.text ? (typeof raw === 'string' && raw) || NONE : valueText(value, reading, unit, tile.decimals >= 0 ? tile.decimals : decimalsIn(value, unit))
+  const { text, level, part } = tileShows(tile, of, raw, planner, live)
+  // its trend reads the state itself, every reading and not only those the tile renders for
+  const readReading = () => (value && field !== undefined ? baseOf(value, readRaw(), planner) : NaN)
   const symbol = value ? symbolIn(value, unit) : '', label = tile.label || (value?.label ?? tile.value)
-  const level = live && measure ? levelOf(tile, reading) : 'normal', marked = live ? mark : undefined
+  const marked = live ? mark : undefined
   const look = useMemo(() => lookOf(theme, { color: tile.color, mark: marked, level, live, only: layout.level === 'number' }), [theme, tile.color, marked, level, live, layout.level])
 
-  const part = measure ? barPart(tile, reading) : -1, arc = measure && tile.gauge, bar = tile.bar && !arc && layout.range === 'bar' ? part : -1
+  const arc = measure && tile.gauge, bar = tile.bar && !arc && layout.range === 'bar' ? part : -1
   // from zero where its ends are either side of it, as for a climb rate
   const zero = Math.min(tile.barFrom, tile.barTo) < 0 && Math.max(tile.barFrom, tile.barTo) > 0 ? barPart(tile, 0) : 0
   // degrees go with the number, as 274°
@@ -82,12 +89,12 @@ export const Tile = memo(function Tile({ at, tile, left, top, width, height, siz
     >
       {aside && (
         <div className="behind" data-part="tile-trend" style={{ left: 'auto', right: edges.side, width: small.width, height: small.height, top: edges.top + sizes.line + room.height / 2 + px * BASELINE - small.height / 2 }}>
-          <Trend value={reading} of={`${vehicle ?? ''}|${tile.value}`} window={smoothChoices[tile.smooth]?.window ?? 1} least={leastSpan(decimalsIn(value, unit), unit?.perBase)} live={live} width={small.width} height={small.height} look={look} />
+          <Trend read={readReading} of={`${vehicle ?? ''}|${tile.value}`} window={smoothChoices[tile.smooth]?.window ?? 1} least={leastSpan(decimalsIn(value, unit), unit?.perBase)} live={live} width={small.width} height={small.height} look={look} />
         </div>
       )}
       {line && !aside && (
         <div className="behind" style={{ top: trendTop, bottom: foot }}>
-          <Trend value={reading} of={`${vehicle ?? ''}|${tile.value}`} window={smoothChoices[tile.smooth]?.window ?? 1} least={leastSpan(decimalsIn(value, unit), unit?.perBase)} live={live} width={width - 2} height={height - trendTop - foot} look={look} />
+          <Trend read={readReading} of={`${vehicle ?? ''}|${tile.value}`} window={smoothChoices[tile.smooth]?.window ?? 1} least={leastSpan(decimalsIn(value, unit), unit?.perBase)} live={live} width={width - 2} height={height - trendTop - foot} look={look} />
         </div>
       )}
       {sizes.labeled ? (

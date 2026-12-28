@@ -1,0 +1,125 @@
+/**
+ * Whether a map is on the screen (shell/shown.ts). FLY's and PLAN's maps stay while another screen is open, out of sight, and
+ * nothing of theirs is drawn or moved each frame meanwhile: as their screen is back they are drawn again, as things are then.
+ * A picture taken of a map out of sight holds it in sight while it is taken (keepInSight).
+ */
+import { useCallback, useSyncExternalStore } from 'react'
+import type { Map as GlMap } from 'maplibre-gl'
+import { sightOf, type Sight } from '../shell/shown.ts'
+
+/** A map's sight: its screen's, or in sight for as long as something holds it (keepInSight). */
+interface Held { readonly sight: Sight; hold(): () => void }
+function heldOver(screen: Sight): Held {
+  let holds = 0
+  const told = new Set<() => void>()
+  const shown = (): boolean => holds > 0 || screen.shown()
+  const tell = (): void => { for (const t of [...told]) t() }
+  return {
+    sight: {
+      screen: screen.screen,
+      shown,
+      onChange(listener) {
+        let was = shown()
+        const check = () => {
+          const now = shown()
+          if (now === was) return
+          was = now
+          listener(now)
+        }
+        told.add(check)
+        const off = screen.onChange(check)
+        return () => {
+          told.delete(check)
+          off()
+        }
+      },
+    },
+    hold() {
+      let held = true
+      if (holds++ === 0) tell()
+      return () => {
+        if (!held) return
+        held = false
+        if (--holds === 0) tell()
+      }
+    },
+  }
+}
+
+const sights = new WeakMap<GlMap, Held>()
+/** MapView.tsx says which screen its map is on, as it makes the map and before anything is put on it. */
+export function setMapSight(map: GlMap, sight: Sight): void {
+  sights.set(map, heldOver(sight))
+}
+/** The sight of the screen a map is on; of the window alone for a map no screen holds. */
+export const mapSight = (map: GlMap): Sight => sights.get(map)?.sight ?? sightOf()
+/**
+ * Counts the map as in sight until what it returns is called, whatever screen is open: for a picture taken of it, which shows it as
+ * it is now (windows/outputs/web-images.ts). What moves on it moves, and is drawn, at once (frameLoop).
+ */
+export function keepInSight(map: GlMap): () => void {
+  return sights.get(map)?.hold() ?? (() => undefined)
+}
+/** Whether the map is in sight, rendering again when that turns. */
+export function useMapShown(map: GlMap): boolean {
+  const sight = mapSight(map)
+  const subscribe = useCallback((changed: () => void) => sight.onChange(changed), [sight])
+  return useSyncExternalStore(subscribe, sight.shown, sight.shown)
+}
+/** Draws the map again, if it is in sight: one out of sight is drawn as it is back (MapView.tsx). */
+export function repaint(map: GlMap): void {
+  if (mapSight(map).shown()) map.triggerRepaint()
+}
+
+/** How frames are asked for: the browser's, or a test's. */
+export interface Frames {
+  request(each: (now: number) => void): number
+  cancel(id: number): void
+  now(): number
+}
+const browser: Frames = {
+  request: (each) => requestAnimationFrame(each),
+  cancel: (id) => { cancelAnimationFrame(id) },
+  now: () => performance.now(),
+}
+/** A loop over the frames: `wake` after what `want` reads has changed, `stop` at its end. */
+export interface FrameLoop { wake(): void; stop(): void }
+
+/**
+ * Calls `each` once a frame while `sight` is shown and `want` says so, and asks for no frame otherwise. As the screen comes
+ * back it is called at once, in the same task as the screen is changed, so that what it draws or moves is current before the
+ * screen is first seen; `back` says so then. `want`: while it says no the loop rests too, and `wake` starts it again.
+ */
+export function frameLoop(sight: Sight, each: (now: number, back: boolean) => void, want: () => boolean = () => true, frames: Frames = browser): FrameLoop {
+  let id = 0, stopped = false
+  const runs = () => !stopped && sight.shown() && want()
+  const tick = (now: number, back: boolean) => {
+    id = 0
+    if (!runs()) return
+    id = frames.request((t) => tick(t, false))
+    each(now, back)
+  }
+  const wake = () => {
+    if (!id && runs()) id = frames.request((t) => tick(t, false))
+  }
+  const off = sight.onChange((shown) => {
+    if (!shown) {
+      frames.cancel(id)
+      id = 0
+      return
+    }
+    if (id || !runs()) return
+    // what goes wrong here is the loop's, and not the screen's that was changed
+    try { tick(frames.now(), true) } catch (e) { queueMicrotask(() => { throw e }) }
+  })
+  wake()
+  return {
+    wake,
+    stop: () => {
+      stopped = true
+      off()
+      frames.cancel(id)
+      id = 0
+    },
+  }
+}

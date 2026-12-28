@@ -2,6 +2,7 @@ import type { CommandResult, LinkEvents, linkMethods, Progress, VehicleKey } fro
 import { MAV_CMD, MAV_FRAME } from '@tgcs/core/mavlink/generated/enums.ts'
 import type { MissionItem } from '@tgcs/core/mission/item.ts'
 import type { Client } from '@tgcs/core/rpc/index.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 
 const commandIndex = (item: MissionItem) => Math.trunc(item.p1)
 /** Whether an item before the waypoint goes along: home, the takeoff, and what is set on the way (DO and CONDITION commands). */
@@ -60,7 +61,7 @@ export const stepsOn = (link: Client<typeof linkMethods, LinkEvents>, vehicle: V
   setMode: (mode) => link.call('vehicle.setMode', { vehicle, mode }),
   arm: () => link.call('vehicle.arm', { vehicle, arm: true, force: false }),
   takeoff: (alt) => link.call('vehicle.command', { vehicle, command: MAV_CMD.TAKEOFF, params: [0, 0, 0, 0, 0, 0, alt], requireAck: true }),
-  wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+  wait: (ms) => sleep(ms),
   check: () => o.signal.throwIfAborted(),
   state: o.state, told: o.told,
 })

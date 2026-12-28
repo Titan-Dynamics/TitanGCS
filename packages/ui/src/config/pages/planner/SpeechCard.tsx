@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { speechDefaults, type SpeechConfig } from '@tgcs/core/api/speech.ts'
-import { Button, Card, Checkbox, IconButton, prompt, Select } from '../../../components/index.ts'
+import { severityText } from '@tgcs/core/state/severity.ts'
+import { Button, Card, Checkbox, IconButton, KeyValue, prompt, Select } from '../../../components/index.ts'
 import { link, readSetting, readUnits, useSetting, writeSetting } from '../../../stores/index.ts'
 import { hush, say, voiceKey, voices } from '../../../speech/speaker.ts'
 import { toggleVario, useVario } from '../../../speech/vario.ts'
@@ -53,7 +54,8 @@ function Callout({ of: { key, name, ask }, off }: { of: (typeof callouts)[number
     </div>
   )
 }
-const severities = ['Emergency', 'Alert', 'Critical', 'Error', 'Warning', 'Notice', 'Info', 'Debug']
+/** MAV_SEVERITY 0 to 7 in words */
+const severities = [0, 1, 2, 3, 4, 5, 6, 7].map((s) => severityText(s, 'words') ?? String(s))
 
 export function SpeechCard() {
   const [on, setOn] = useSetting('speechenable', false)
@@ -85,14 +87,14 @@ export function SpeechCard() {
         {callouts.map((c) => <Callout key={c.key} of={c} off={!on} />)}
         <Checkbox checked={armedOnly} disabled={!on} onChange={setArmedOnly}>Only when armed</Checkbox>
       </div>
-      <div className="fx g8"><span className="t2 grow">Voice</span><Select label="Voice" onCard width={190} disabled={!list.length} value={list.some((v) => v.voiceURI === voice) ? voice : ''} onChange={setVoice}
+      <KeyValue name="Voice"><Select label="Voice" onCard width={190} disabled={!list.length} value={list.some((v) => v.voiceURI === voice) ? voice : ''} onChange={setVoice}
         options={[{ value: '', label: list.length ? "The system's voice" : 'No voices on this computer' }, ...list.map((v) => ({ value: v.voiceURI, label: v.name, hint: v.lang }))]} />
-        <Button size="small" disabled={!list.length} onClick={() => void test()}>Test</Button></div>
-      <div className="fx g8"><span className="t2 grow">Severity shown and spoken</span><Select label="Severity" onCard width={190} value={severity} onChange={setSeverity}
-        options={severities.map((s, value) => ({ value, label: value === 0 ? s : value === 7 ? 'Everything' : `${s} and above` }))} /></div>
+        <Button size="small" disabled={!list.length} onClick={() => void test()}>Test</Button></KeyValue>
+      <KeyValue name="Severity shown and spoken"><Select label="Severity" onCard width={190} value={severity} onChange={setSeverity}
+        options={severities.map((s, value) => ({ value, label: value === 0 ? s : value === 7 ? 'Everything' : `${s} and above` }))} /></KeyValue>
       <Checkbox checked={noRc} onChange={setNoRc}>No RC receiver</Checkbox>
       <Checkbox checked={summary} onChange={setSummary}>Show a flight summary on disarm</Checkbox>
-      <div className="fx g8"><span className="t2 grow">Vario: the climb rate as a tone</span><Button size="small" onClick={toggleVario}>{vario ? 'Stop Vario' : 'Start Vario'}</Button></div>
+      <KeyValue name="Vario: the climb rate as a tone"><Button size="small" onClick={toggleVario}>{vario ? 'Stop Vario' : 'Start Vario'}</Button></KeyValue>
     </Card>
   )
 }

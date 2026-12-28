@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import type { Map as GlMap } from 'maplibre-gl'
 import type { WebImage } from '@tgcs/core/api/outputs.ts'
 import { useMap } from '../../map/MapView.tsx'
+import { keepInSight } from '../../map/sight.ts'
 import { link } from '../../stores/index.ts'
 import { hudPictures } from '../../video/recording.ts'
 
@@ -28,20 +29,26 @@ async function drawMap(): Promise<HTMLCanvasElement | null> {
   const box = map.getContainer(), { clientWidth: width, clientHeight: height } = box
   if (!width || !height) return null
   const canvas = Object.assign(document.createElement('canvas'), { width, height }), g = canvas.getContext('2d')!
-  // WebGL's picture is there only in the frame that drew it
-  await new Promise<void>((done) => {
-    const late = setTimeout(done, 1000)
-    map.once('render', () => {
-      const at = box.getBoundingClientRect()
-      for (const c of box.querySelectorAll('canvas')) {
-        const r = c.getBoundingClientRect()
-        if (c.width && c.height && r.width) g.drawImage(c, r.x - at.x, r.y - at.y, r.width, r.height)
-      }
-      clearTimeout(late)
-      done()
+  // With another screen open nothing on the map moves (map/sight.ts): while the picture is taken it does, from where things are now
+  const release = keepInSight(map)
+  try {
+    // WebGL's picture is there only in the frame that drew it
+    await new Promise<void>((done) => {
+      const late = setTimeout(done, 1000)
+      map.once('render', () => {
+        const at = box.getBoundingClientRect()
+        for (const c of box.querySelectorAll('canvas')) {
+          const r = c.getBoundingClientRect()
+          if (c.width && c.height && r.width) g.drawImage(c, r.x - at.x, r.y - at.y, r.width, r.height)
+        }
+        clearTimeout(late)
+        done()
+      })
+      map.triggerRepaint()
     })
-    map.triggerRepaint()
-  })
+  } finally {
+    release()
+  }
   return canvas
 }
 /** The HUD, and the map to its right, as TP has them. */

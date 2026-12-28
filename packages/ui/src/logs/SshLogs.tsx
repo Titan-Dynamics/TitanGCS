@@ -1,10 +1,9 @@
 /** Dataflash logs of a companion computer (APSync), over SSH. TP Log/LogDownloadscp.cs. */
 import { useState } from 'react'
 import { KEY_CHANGED, type SshLog, type SshPlace } from '@tgcs/core/api/services-ssh-logs.ts'
-import { Button, Checkbox, confirm, EmptyState, Field, Labeled, NumberField, showError, toast, VirtualTable, type Column } from '../components/index.ts'
+import { Button, Checkbox, confirm, EmptyState, Field, isCancel, Labeled, NumberField, showError, toast, VirtualTable, withProgress, type Column, type Work } from '../components/index.ts'
 import { sizeText } from '../fly/tlogs/log-index.ts'
 import { services, useSetting, writeSetting, readSetting } from '../stores/index.ts'
-import { withProgress, type Work } from '../windows/maps/progress.tsx'
 import { browseLog, showInFolder } from './open.tsx'
 import { convertTo } from './run.ts'
 import { parseScp } from './ssh.ts'
@@ -34,7 +33,7 @@ export default function SshLogs() {
         writeSetting(keyOf(place.host, port), null)
         return ask(title, run)
       }
-      if (!(e instanceof Error && e.name === 'AbortError')) await showError(title, e)
+      if (!isCancel(e)) await showError(title, e)
       return undefined
     }
   }

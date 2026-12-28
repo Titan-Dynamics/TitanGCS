@@ -5,7 +5,6 @@
 .ftp>.hd{display:flex;height:30px;align-items:center;gap:12px;padding:0 12px;background:var(--p2);flex:none}
 .ftp .list{overflow:auto;min-height:0;flex:1 1 auto}
 .ftp .row{display:flex;align-items:center;gap:12px;height:34px;padding:0 12px;border-bottom:1px solid var(--sep);content-visibility:auto;contain-intrinsic-height:34px}
-.ftp .row.on{background:var(--sel);color:var(--on-sel)}
 .ftp .row.on .t2{color:inherit}
 .ftp .c{flex:none;white-space:nowrap}
 .ftp .c.name{flex:1 1 0;min-width:0}

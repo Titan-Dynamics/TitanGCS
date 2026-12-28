@@ -1,5 +1,6 @@
 import './Tag.css'
 import type { CSSProperties, ReactNode } from 'react'
+import { SEVERITY_SHORT } from '@tgcs/core/state/severity.ts'
 import { cx } from './cx.ts'
 
 export type Tone = 'good' | 'caution' | 'bad' | 'accent' | 'bright' | 'nav' | 'armed'
@@ -8,9 +9,8 @@ export function Tag({ tone, children, style }: { tone?: Tone | undefined; childr
   return <span data-part="tag" className={cx('tag', tone && tones[tone])} style={style}>{children}</span>
 }
 
-/** MAV_SEVERITY, shortened to fit: 0 emergency to 7 debug */
-const severities = [['EMERG', 'crit'], ['ALERT', 'crit'], ['CRIT', 'crit'], ['ERROR', 'crit'], ['WARN', 'warn'], ['NOTICE', 'notice'], ['INFO', ''], ['DEBUG', '']] as const
+/** How each MAV_SEVERITY looks, 0 emergency to 7 debug; its name is shortened to fit */
+const looks = ['crit', 'crit', 'crit', 'crit', 'warn', 'notice', '', ''] as const
 export function SeverityTag({ severity }: { severity: number }) {
-  const [name, look] = severities[severity] ?? [String(severity), '']
-  return <span className={cx('sev', look)}>{name}</span>
+  return <span className={cx('sev', looks[severity])}>{SEVERITY_SHORT[severity] ?? String(severity)}</span>
 }

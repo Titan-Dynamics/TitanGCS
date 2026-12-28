@@ -1,3 +1,4 @@
+import { DEG } from '@tgcs/core/util/math.ts'
 import { amount, faded, token } from '../../theme/tokens.ts'
 import { byName, type HudData, type HudOptions } from '../data.ts'
 import type { Zone } from '../look.ts'
@@ -8,7 +9,6 @@ import { BANK, HORIZON, RUNG, SCALE, TAPE, bankAt, elevationY, geometry, gpsRow,
 
 export { project } from './geometry.ts'
 
-const rad = Math.PI / 180
 /** the corners' texts from the edges, and one row from the next */
 const MARGIN = 16, ROW = 17
 const tones: Record<Exclude<Tone, 'plain'>, () => string> = { caution: () => token('hud.recon.caution'), warning: () => token('hud.recon.warning') }
@@ -145,7 +145,7 @@ function ground({ ctx, g, color }: Painter, d: HudData, { sky, ground: earth }: 
   const y = Math.max(-reach, Math.min(reach, elevationY(g, 0, d.pitch) ?? Math.sign(d.pitch) * reach))
   ctx.save()
   ctx.translate(g.cx, g.cy)
-  ctx.rotate(-d.roll * rad)
+  ctx.rotate(-d.roll * DEG)
   const fill = (from: number, to: number, away: number, [near, far]: readonly [string, string]) => {
     const shade = ctx.createLinearGradient(0, y, 0, y + away)
     shade.addColorStop(0, near)
@@ -189,7 +189,7 @@ function attitude(p: Painter, d: HudData) {
     p.lines([[at(r.side * RUNG.to, r.y), at(r.side * RUNG.to, r.y + Math.sign(r.deg) * RUNG.end)]])
     ctx.save()
     ctx.translate(cx, cy)
-    ctx.rotate(-d.roll * rad)
+    ctx.rotate(-d.roll * DEG)
     p.text(String(Math.abs(r.deg)), r.side * (RUNG.to + 6), r.y + 4, { size: 12, align: r.side < 0 ? 'right' : 'left' })
     ctx.restore()
   }

@@ -1,4 +1,8 @@
 /** The downlink of a microdrones aircraft, made up from any vehicle. TP Controls/SerialOutputMD.cs. */
+import { WGS84_A, WGS84_F } from '../mission/geodesy.ts'
+import { DEG } from '../util/math.ts'
+import { significant } from '../util/number.ts'
+
 export interface MicrodronesState {
   lat: number
   lng: number
@@ -17,11 +21,9 @@ export interface MicrodronesState {
   my: number
   mz: number
 }
-const RAD = Math.PI / 180
-
 /** A number as .NET prints one without a format, but never with an exponent, which the format doesn't have. */
 function plain(v: number, digits = 15): string {
-  const s = String(Number(v.toPrecision(digits)))
+  const s = String(significant(v, digits))
   return s.includes('e') ? v.toFixed(12).replace(/\.?0+$/, '') : s
 }
 const float = (v: number): string => plain(v, 7)
@@ -43,16 +45,16 @@ export function gpsWeek(ms: number): { week: number; seconds: number } {
 export function microdronesRound(s: MicrodronesState, counter: number, ms: number): string {
   const { week, seconds } = gpsWeek(ms)
   // TP GetGeo: earth-centered, on a sphere but for the poles, with the altitude at a ten-thousandth
-  const a = 6378137, f = 1 / 298.257223563, esq = 2 * f - f * f, alt = s.alt * 0.0001
-  const [lat, lng] = [s.lat * RAD, s.lng * RAD]
+  const a = WGS84_A, f = WGS84_F, esq = 2 * f - f * f, alt = s.alt * 0.0001
+  const [lat, lng] = [s.lat * DEG, s.lng * DEG]
   const x = (a + alt) * Math.cos(lat) * Math.cos(lng), y = (a + alt) * Math.cos(lat) * Math.sin(lng), z = ((1 - esq) * a + alt) * Math.sin(lat)
-  const course = s.groundcourse * RAD
+  const course = s.groundcourse * DEG
   return [
     '#1,28,07,2,1,1,1,2,16000,0,2,',
     `#4,${Math.trunc(counter / 10)},${seconds},${week},25,`,
     `#5,${plain(x * 100)},${plain(y * 100)},${plain(z * 100)},${plain(s.gpshdop + 0.01)},${s.satcount},`,
     `#6,${plain(s.groundspeed * Math.sin(course))},${plain(s.groundspeed * Math.cos(course))},${float(s.verticalspeed)},2,`,
-    `#7,${plain(s.roll * RAD)},${plain(s.pitch * RAD)},${plain(s.yaw * RAD)},`,
+    `#7,${plain(s.roll * DEG)},${plain(s.pitch * DEG)},${plain(s.yaw * DEG)},`,
     `#8,${float(s.alt)},${float(s.alt)},${float(s.press_temp)},`,
     `#9,${float(s.mx)},${float(s.my)},${float(s.mz)},`,
   ].map(microdronesLine).join('')

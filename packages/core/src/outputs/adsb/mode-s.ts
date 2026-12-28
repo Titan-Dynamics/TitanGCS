@@ -1,4 +1,6 @@
 /** Mode S extended squitters (DF 17): position, velocity and identity. TP ExtLibs/Utilities/adsb.cs ReadMessage; DO-260B. */
+import { headingOf } from '../../mission/geodesy.ts'
+import { mod } from '../../util/math.ts'
 import { icao, type PlaneUpdate } from './plane.ts'
 
 /** The parity of a message with its own parity bits: 0 when it arrived whole. */
@@ -18,7 +20,6 @@ function zones(lat: number): number {
   if (a === 0) return 59
   return Math.floor((2 * Math.PI) / Math.acos(1 - (1 - Math.cos(Math.PI / 30)) / Math.cos((a * Math.PI) / 180) ** 2))
 }
-const mod = (a: number, b: number): number => ((a % b) + b) % b
 
 export interface Cpr { lat: number; lng: number; time: number }
 /** A position from an even and an odd frame, as of the newer one; none when they are from different zones. */
@@ -91,7 +92,7 @@ export class ModeS {
     if ((subtype !== 1 && subtype !== 2) || !first || !second) return Object.keys(vertical).length ? { id, ...vertical } : undefined
     const scale = subtype === 2 ? 4 : 1
     const east = (first - 1) * scale * (me[1]! & 4 ? -1 : 1), north = (second - 1) * scale * (me[3]! & 128 ? -1 : 1)
-    return { id, ...vertical, heading: ((Math.atan2(east, north) * 180) / Math.PI + 360) % 360, trackKnown: true, speed: Math.hypot(east, north) * KNOTS }
+    return { id, ...vertical, heading: headingOf(north, east), trackKnown: true, speed: Math.hypot(east, north) * KNOTS }
   }
 
   #forget(now: number): void {

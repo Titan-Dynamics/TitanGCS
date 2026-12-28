@@ -1,5 +1,5 @@
 /** What TP keeps in CurrentState's static fields: one set for every vehicle. */
-import type { LatLngAlt } from './geo.ts'
+import type { LatLngAlt } from '../mission/geodesy.ts'
 
 export interface StreamRates {
   attitude: number

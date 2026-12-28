@@ -5,12 +5,12 @@
 import type { CommandResult, Progress, VehicleInfo, VehicleKey } from '@tgcs/core/api/link.ts'
 import { MAV_AUTOPILOT, MAV_CMD, MAV_RESULT } from '@tgcs/core/mavlink/generated/enums.ts'
 import { compareParams, hasIssues, readParamFile, sameParamValue } from '@tgcs/core/params/files.ts'
-import type { Param } from '@tgcs/core/params/param.ts'
-import { confirm, showError, showMessage, toast } from '../components/index.ts'
+import { roundFloat, type Param } from '@tgcs/core/params/param.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
+import { confirm, isCancel, showError, showMessage, toast, withProgress } from '../components/index.ts'
 import { desktop, link, readField, useVehicles, vehicleName } from '../stores/index.ts'
 import { pickDifferences } from './CompareDialog.tsx'
 import { metadataFor } from './meta.ts'
-import { isCancel, withProgress } from './progress.tsx'
 import { loadReport, writeReport, type Written } from './report.ts'
 import { showReport } from './ReportDialog.tsx'
 import { isOnline, type OpenTable } from './tables.ts'
@@ -131,7 +131,7 @@ async function send(vehicle: VehicleKey, values: Values, w: Written, signal: Abo
     progress({ percent: (100 * i) / values.length, text: `Writing ${name} (${i + 1} of ${values.length})` })
     const [r] = await link.call('params.write', { vehicle, values: [{ name, value }] }).catch((e: unknown) => [{ name, ok: false, value: undefined, error: e instanceof Error ? e.message : String(e) }])
     if (r?.ok) {
-      sayWritten(`${name} = ${Number(Math.fround(r.value ?? value).toPrecision(7))}`)
+      sayWritten(`${name} = ${roundFloat(Math.fround(r.value ?? value))}`)
       if (r.value !== undefined && !sameParamValue(r.value, value)) w.kept.push({ name, value, now: r.value })
     } else w.failed.push({ name, value, error: r?.error ?? 'The link closed' })
     each?.(name, r?.ok ?? false)
@@ -148,7 +148,7 @@ async function finish(vehicle: VehicleInfo, w: Written, taken: Iterable<string>)
 async function sendAll(vehicle: VehicleInfo, values: Values): Promise<Written> {
   const w = nothingYet(vehicle)
   const taken: string[] = []
-  await withProgress('Write Params', (signal, progress) => send(vehicle.key, values, w, signal, progress, (n, ok) => ok && taken.push(n)))
+  await withProgress('Write Params', ({ signal, onProgress }) => send(vehicle.key, values, w, signal, onProgress, (n, ok) => ok && taken.push(n)), { delay: 400 })
   await finish(vehicle, w, taken)
   return w
 }
@@ -174,7 +174,7 @@ export async function writeTable(t: OpenTable, vehicle: VehicleInfo | undefined)
   }
   t.setWriting(true)
   try {
-    await withProgress('Write Params', async (signal, progress) => {
+    await withProgress('Write Params', async ({ signal, onProgress: progress }) => {
       await send(vehicle.key, plan.first, w, signal, progress, each)
       if (plan.byName.size > 0 && !w.canceled && isOnline(vehicle)) {
         try {
@@ -188,7 +188,7 @@ export async function writeTable(t: OpenTable, vehicle: VehicleInfo | undefined)
         t.table.writtenByName()
       }
       await send(vehicle.key, plan.systemIds, w, signal, progress, each)
-    })
+    }, { delay: 400 })
     await finish(vehicle, w, taken)
   } finally {
     t.setWriting(false)
@@ -201,7 +201,7 @@ export async function writeTable(t: OpenTable, vehicle: VehicleInfo | undefined)
 
 async function download(vehicle: VehicleInfo): Promise<boolean> {
   try {
-    const list = await withProgress('Getting parameters', (signal, onProgress) => link.call('params.refresh', { vehicle: vehicle.key }, { signal, onProgress }))
+    const list = await withProgress('Getting parameters', ({ signal, onProgress }) => link.call('params.refresh', { vehicle: vehicle.key }, { signal, onProgress }), { delay: 400 })
     toast({ tone: 'success', title: `${list.length.toLocaleString('en')} parameters received` })
     return true
   } catch (e) {
@@ -254,7 +254,6 @@ export async function askReboot(vehicle: VehicleInfo | undefined): Promise<void>
   }
 }
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** Every parameter back to its default: the version of their storage set to 0, which has the autopilot wipe it as it starts. */
 export async function resetToDefault(vehicle: VehicleInfo | undefined, params: ReadonlyMap<string, Param>): Promise<void> {
   if (!online(vehicle)) return
@@ -266,7 +265,7 @@ export async function resetToDefault(vehicle: VehicleInfo | undefined, params: R
   const w = nothingYet(vehicle)
   await send(vehicle.key, [[name, 0]], w, new AbortController().signal, () => undefined)
   if (w.failed[0]) return showMessage('Reset params', `Nothing was reset: ${name} was not written.\n${w.failed[0].error}`)
-  await wait(1000)
+  await sleep(1000)
   if (!(await reboot(vehicle))) return showMessage('Reset params', 'The parameters are reset the next time the autopilot starts. Reboot it, then connect again.')
   await link.call('link.disconnect', { linkId: vehicle.linkId }).catch(console.error)
   await showMessage('Reset params', 'Your board is now rebooting, You will be required to reconnect to the autopilot.')

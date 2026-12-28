@@ -64,7 +64,7 @@ export function Join({ offer, onClose }: { offer?: JoinCode; onClose(): void }) 
       setBusy(false)
       setCode(undefined)
       setText('')
-      showError(`Could not join ${code.name}`, e)
+      void showError(`Could not join ${code.name}`, e)
     })
   }
   if (!code) return (

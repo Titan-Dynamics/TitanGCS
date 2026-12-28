@@ -4,6 +4,7 @@
  * Format letters: ArduPilot libraries/AP_Logger/LogStructure.h.
  */
 import { formatDouble, formatG, shortFloat } from '../mission/dotnet.ts'
+import { sleep } from '../util/time.ts'
 
 export type LogValue = number | bigint | string | Int16Array | readonly LogValue[]
 
@@ -174,7 +175,7 @@ export interface OpenOptions {
 }
 /** Runs a reader that yields how far it is. */
 export async function drive<T>(steps: Generator<number, T>, o: OpenOptions): Promise<T> {
-  const pause = o.pause ?? (() => new Promise<void>((r) => void setTimeout(r, 0)))
+  const pause = o.pause ?? (() => sleep(0))
   for (;;) {
     o.signal?.throwIfAborted()
     const s = steps.next()

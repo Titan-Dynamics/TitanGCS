@@ -1,6 +1,7 @@
 /** The files a match leaves beside the photos. TP GeoRefImageBase.cs CreateReportFiles, under its names. */
 import { DEG, type LatLng } from '../mission/geodesy.ts'
 import { formatDouble, formatFloat, formatRoundTrip } from '../mission/dotnet.ts'
+import { wrap360 } from '../util/math.ts'
 import { exifTime } from './match.ts'
 import { latLonBox, type Corners } from './footprint.ts'
 import { altitudeOf, withoutExtension, type AltitudeChoice, type LogLocation, type MatchedPhoto } from './types.ts'
@@ -26,18 +27,17 @@ const xml = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', 
 /** For the files that say they are ASCII */
 const ascii = (s: string): string => s.replace(/[^\0-\x7f]/gu, (c) => `&#x${c.codePointAt(0)!.toString(16).toUpperCase()};`)
 const isoTime = (ms: number): string => new Date(ms).toISOString().slice(0, 19) + 'Z'
-const norm360 = (x: number): number => ((x % 360) + 360) % 360
 
 /** An angle of the camera from the vehicle's and how the camera is turned on it: yaw, pitch and roll with the photo's top as the nose. */
 export function cameraAttitude(p: { roll: number; pitch: number; yaw: number }, turned: number): { roll: number; pitch: number; yaw: number } {
-  if (turned === 0) return { roll: p.roll, pitch: p.pitch, yaw: norm360(p.yaw) }
+  if (turned === 0) return { roll: p.roll, pitch: p.pitch, yaw: wrap360(p.yaw) }
   const [sr, cr, sp, cp, sy, cy, st, ct] = [p.roll, p.pitch, p.yaw, turned].flatMap((a) => [Math.sin(a * DEG), Math.cos(a * DEG)]) as [number, number, number, number, number, number, number, number]
   // Rz(yaw) Ry(pitch) Rx(roll) Rz(turned): TP Matrix3.from_euler's, and what of it the angles need
   const ax = cp * cy * ct + (sr * sp * cy - cr * sy) * st
   const bx = cp * sy * ct + (sr * sp * sy + cr * cy) * st
   const cx = -sp * ct + sr * cp * st
   const cyy = sp * st + sr * cp * ct
-  return { roll: Math.atan2(cyy, cr * cp) / DEG, pitch: -Math.asin(Math.max(-1, Math.min(1, cx))) / DEG, yaw: norm360(Math.atan2(bx, ax) / DEG) }
+  return { roll: Math.atan2(cyy, cr * cp) / DEG, pitch: -Math.asin(Math.max(-1, Math.min(1, cx))) / DEG, yaw: wrap360(Math.atan2(bx, ax) / DEG) }
 }
 
 export function reportFiles(photos: readonly ReportPhoto[], path: readonly LogLocation[], o: ReportOptions): ReportFile[] {

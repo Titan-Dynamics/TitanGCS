@@ -46,3 +46,9 @@ test('settings that can not be read are put aside, not lost', () => {
   expect(new Settings(store).all()).toEqual({})
   expect(store.getItem('tgcs:settings.bad')).toBe('{"x"')
 })
+test('a profile saved again under another case is one entry, under the new name', () => {
+  const s = new Settings(store)
+  s.saveAs('Field')
+  s.saveAs('field')
+  expect([s.profiles(), store.getItem('tgcs:settings:Field'), store.getItem('tgcs:profile')]).toEqual([['Default', 'field'], null, 'field'])
+})

@@ -7,6 +7,6 @@ export { circlePoints, collection, GeoLayer, lineFeature, MapMarker, polygonFeat
 export { lineColors, VehicleLayer } from './VehicleLayer.tsx'
 export { clearTrack, recordTracks, useTrack } from './track.ts'
 export { FenceLayer, MissionLayer, RallyLayer, useInView, useMissionStyle, type FenceLayerProps, type MissionLayerProps, type RallyLayerProps } from './MissionLayer.tsx'
-export { useMapMode, type MapMode } from './camera.ts'
+export { useMapMode, type MapMode } from './view-mode.ts'
 export { TiltButton } from './TiltButton.tsx'
 export { NorthButton } from './NorthButton.tsx'

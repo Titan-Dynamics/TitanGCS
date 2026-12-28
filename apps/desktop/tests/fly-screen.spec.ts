@@ -333,7 +333,7 @@ test.describe('zooming', () => {
     const followed = await wheel()
     expect(followed.by).toBeGreaterThan(1.1)
     expect(Math.hypot(followed.x - mid.x, followed.y - mid.y)).toBeLessThan(110)
-    // moved away by hand, further than it comes back from (Director.tsx RING), it is the person's: about the pointer, as TP's
+    // moved away by hand, further than it comes back from (follow.ts RING), it is the person's: about the pointer, as TP's
     await page.mouse.move(mid.x + 150, mid.y + 120)
     await page.mouse.down()
     await page.mouse.move(mid.x, mid.y + 100, { steps: 5 })
@@ -560,36 +560,39 @@ test('the tabs are dragged along their strip, and between the one under the HUD 
   await expect.poll(async () => Object.keys(await settings(userData)).some((k) => /tab/i.test(k))).toBe(true)
 })
 
-test('the tabs under the HUD keep a part of the height, however the bars are dragged, and their menu says that they move', async ({ started: { page } }) => {
-  const share = async () => {
-    const strip = (await page.getByRole('tablist', { name: 'Vehicle' }).boundingBox())!, hud = (await page.getByRole('separator', { name: 'Size of the HUD' }).boundingBox())!
-    const whole = (await page.locator('.body').first().boundingBox())!
-    return { tabs: (whole.y + whole.height - hud.y) / whole.height, strip: strip.y + strip.height <= whole.y + whole.height }
-  }
-  const drag = async (name: string, dx: number, dy: number) => {
-    const b = (await page.getByRole('separator', { name }).boundingBox())!
-    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
-    await page.mouse.down()
-    await page.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy, { steps: 6 })
-    await page.mouse.up()
-  }
-  await expect(page.getByRole('tab', { name: 'Dashboard' })).toBeVisible()
-  // the HUD's side as wide as it goes, which makes the HUD as tall as it goes
-  await drag('Size of the left side', 900, 0)
-  await expect.poll(async () => (await share()).tabs).toBeGreaterThan(0.14)
-  expect((await share()).strip).toBe(true)
-  await shot(page, 'fly-widest-hud')
-  await drag('Size of the HUD', 0, 900)
-  expect((await share()).tabs).toBeGreaterThan(0.14)
+test.describe('With a freeform HUD', () => {
+  test.use({ settings: { ...home, HUD_Freeform: 'True' } })
+  test('the tabs under the HUD keep a part of the height, however the bars are dragged, and their menu says that they move', async ({ started: { page } }) => {
+    const share = async () => {
+      const strip = (await page.getByRole('tablist', { name: 'Vehicle' }).boundingBox())!, hud = (await page.getByRole('separator', { name: 'Size of the HUD' }).boundingBox())!
+      const whole = (await page.locator('.body').first().boundingBox())!
+      return { tabs: (whole.y + whole.height - hud.y) / whole.height, strip: strip.y + strip.height <= whole.y + whole.height }
+    }
+    const drag = async (name: string, dx: number, dy: number) => {
+      const b = (await page.getByRole('separator', { name }).boundingBox())!
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy, { steps: 6 })
+      await page.mouse.up()
+    }
+    await expect(page.getByRole('tab', { name: 'Dashboard' })).toBeVisible()
+    // the HUD's side as wide as it goes, which makes the HUD as tall as it goes
+    await drag('Size of the left side', 900, 0)
+    await expect.poll(async () => (await share()).tabs).toBeGreaterThan(0.14)
+    expect((await share()).strip).toBe(true)
+    await shot(page, 'fly-widest-hud')
+    await drag('Size of the HUD', 0, 900)
+    expect((await share()).tabs).toBeGreaterThan(0.14)
 
-  // a tab's own menu removes and moves it; off the tabs the strip's says that they are dragged (TP FlightData.cs ShowStripMenu)
-  await page.getByRole('tab', { name: 'Dashboard' }).click({ button: 'right' })
-  await expect(page.getByRole('menuitem', { name: 'Remove', exact: true })).toBeVisible()
-  await page.keyboard.press('Escape')
-  const strip = (await page.getByRole('tablist', { name: 'Vehicle' }).boundingBox())!, lastTab = (await page.getByRole('tablist', { name: 'Vehicle' }).getByRole('tab').last().boundingBox())!
-  await page.mouse.click((lastTab.x + lastTab.width + strip.x + strip.width - 40) / 2, strip.y + strip.height / 2, { button: 'right' })
-  await expect(page.getByText('Drag a tab to move it between the left and right strips')).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: 'Reset Tabs' })).toBeVisible()
+    // a tab's own menu removes and moves it; off the tabs the strip's says that they are dragged (TP FlightData.cs ShowStripMenu)
+    await page.getByRole('tab', { name: 'Dashboard' }).click({ button: 'right' })
+    await expect(page.getByRole('menuitem', { name: 'Remove', exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    const strip = (await page.getByRole('tablist', { name: 'Vehicle' }).boundingBox())!, lastTab = (await page.getByRole('tablist', { name: 'Vehicle' }).getByRole('tab').last().boundingBox())!
+    await page.mouse.click((lastTab.x + lastTab.width + strip.x + strip.width - 40) / 2, strip.y + strip.height / 2, { button: 'right' })
+    await expect(page.getByText('Drag a tab to move it between the left and right strips')).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Reset Tabs' })).toBeVisible()
+  })
 })
 
 test('what a radio reports of its link is offered for a tile', async ({ started: { page } }) => {

@@ -1,4 +1,6 @@
 /** Turns an antenna to the vehicle with a servo controller. TP ExtLibs/Antenna/{Maestro,ArduTracker,DegreeTracker}.cs. */
+import { clamp, wrap180 } from '../util/math.ts'
+
 export type TrackerType = 'maestro' | 'ardutracker' | 'degree'
 export interface TrackerAxis {
   /** degrees from one end to the other, and microseconds */
@@ -13,12 +15,6 @@ export interface TrackerAxis {
   acceleration: number
 }
 export interface TrackerConfig { type: TrackerType; pan: TrackerAxis; tilt: TrackerAxis }
-
-const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b)
-export const wrap180 = (a: number): number => {
-  const w = ((a % 360) + 360) % 360
-  return w > 180 ? w - 360 : w
-}
 
 const command = (cmd: number, channel: number, v: number) => [cmd, channel, v & 0x7f, (v >> 7) & 0x7f]
 /** Pololu's compact protocol: speed and acceleration of the pan servo (0) and the tilt servo (1). Nothing for the others. */

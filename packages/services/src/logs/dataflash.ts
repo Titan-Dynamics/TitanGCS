@@ -2,6 +2,7 @@
 import { BinLog } from '@tgcs/core/logs/index.ts'
 import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
+import { pause } from '../pause.ts'
 import { FileSource } from './source.ts'
 
 export interface LogFacts { params: Map<string, number>; messages: string[]; simulated: boolean }
@@ -27,7 +28,7 @@ export async function readFacts(path: string, text: boolean, signal: AbortSignal
   }
   const source = await FileSource.open(path)
   try {
-    const log = await BinLog.open(source, { signal, pause: () => new Promise((r) => void setImmediate(r)) })
+    const log = await BinLog.open(source, { signal, pause })
     facts.simulated = log.counts.has('SIM')
     for (const r of log.of('PARM')) param(r.text('Name') ?? '', r.number('Value'))
     for (const r of log.of('MSG')) {

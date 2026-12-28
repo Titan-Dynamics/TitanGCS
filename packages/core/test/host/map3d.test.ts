@@ -30,7 +30,7 @@ it('tells the window of a change, once', () => {
   const f = map3d({ links: () => [l.link], emit: ((_: string, d: unknown) => told.push(d)) as HostContext['emit'] } as unknown as HostContext)
   l.heartbeat(2)
   vi.advanceTimersByTime(1000)
-  expect(told).toEqual([[{ key: l.vehicle().key, known: false, model: 'copter' }]])
+  expect(told).toEqual([[{ key: l.vehicle().key, known: false, model: 'quadrotor' }]])
   l.say('GLOBAL_POSITION_INT', at)
   vi.advanceTimersByTime(1000)
   expect(told).toHaveLength(2)

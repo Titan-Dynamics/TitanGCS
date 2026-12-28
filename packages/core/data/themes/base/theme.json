@@ -135,17 +135,6 @@
       "groundBottom": "#2C3A20",
       "line": "rgba(255,255,255,0.45)"
     },
-    "stats": {
-      "text": "#FFFFFF",
-      "label": "#B2B8BF",
-      "heading": "#8B9199",
-      "track": "#3B4046",
-      "fill": "#3CC8FF",
-      "good": "#32D65C",
-      "slow": "#FFD426",
-      "bad": "#FF4B3E",
-      "line": "rgba(255,255,255,0.35)"
-    },
     "chartLine": {
       "voltage": "#4FC3F7",
       "current": "#EF5350",
@@ -273,6 +262,8 @@
       "compassRing": "#8B9199",
       "compassUnit": "#B2B8BF",
       "vehicle": {
+        "primary": "{accent.color}",
+        "secondary": "#000000",
         "heading": "#FF0000",
         "bearing": "#008000",
         "course": "#000000",
@@ -437,15 +428,9 @@
       "plugin": "#35C2FF",
       "sky3d": {
         "top": "#1747B8",
-        "horizon": "#4A93F2",
-        "blank": "#A4C9F8"
+        "horizon": "#4A93F2"
       },
-      "dot3d": "#FFFF00",
-      "scene": {
-        "route": "#FFFF00",
-        "target": "#FF8000",
-        "trail": "#191970"
-      }
+      "dot3d": "#FFFF00"
     },
     "connection": {
       "background": "{glass.deep}",

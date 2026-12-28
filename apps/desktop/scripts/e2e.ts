@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { sleep } from '@tgcs/core/util/time.ts'
 
 const root = join(import.meta.dirname, '..')
 // inside the package, so that serialport is found from it
@@ -24,7 +25,7 @@ try {
   let failed = await run([join(root, 'scripts', 'build.ts')])
   for (let again = 0; failed && again < 4; again++) {
     console.warn('The build failed; trying again in 30 s')
-    await new Promise((r) => setTimeout(r, 30_000))
+    await sleep(30_000)
     failed = await run([join(root, 'scripts', 'build.ts')])
   }
   process.exitCode = failed || (await run([playwright, 'test', ...process.argv.slice(2).filter((a) => a !== '--')]))

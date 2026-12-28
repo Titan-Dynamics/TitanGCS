@@ -199,7 +199,7 @@ Spec in `06-screens.md`, section 1.
 
 | ID | Feature | TP source | Mock | Module | Proof | Phase | Status | Proven by |
 |---|---|---|---|---|---|---|---|---|
-| P-MAP-01 | Every TP map provider, plus custom, WMS, WMTS | `ExtLibs/Maps/`, `ExtLibs/GMap.NET.Core/` | `Main` | `services/tiles, ui/map` | E: a tile from each | 2 |<!--s--> in progress: E missing | maps.spec with a local server; a tile from each of the 90 was not fetched |
+| P-MAP-01 | Every TP map provider that is kept (48 taken out by the maintainer), plus custom, WMS, WMTS | `ExtLibs/Maps/`, `ExtLibs/GMap.NET.Core/` | `Main` | `services/tiles, ui/map` | E: a tile from each | 2 |<!--s--> in progress: E missing | maps.spec with a local server; a tile of each of the 43 kept fetched from its server outside the app |
 | P-MAP-02 | Shared disk tile cache; prefetch; map cache window (Ctrl+X) | `ExtLibs/GMap.NET.Core/` | `WinOffline` | `services/tiles` | U; E | 2 |<!--s--> done | services/test/tiles, maps.spec |
 | P-MAP-03 | Vehicle icon and lines; legend and toggles in 2D Map Settings | `GCSViews/FlightData.cs` | `Main` | `ui/map` | V; S | 2 |<!--s--> in progress: V missing | ui/test/fly-map, flight.sitl.spec; looked at |
 | P-MAP-04 | Follow that glides; drag stops it; smooth drag; animated zoom | `GCSViews/FlightData.cs` | `Main` | `ui/map` | E | 2 |<!--s--> done | fly-screen.spec |
@@ -226,9 +226,9 @@ TP_CHANGES "3D Map (Map3D)" is the specification.
 
 | ID | Feature | TP source | Mock | Module | Proof | Phase | Status | Proven by |
 |---|---|---|---|---|---|---|---|---|
-| P-3D-01 | Terrain streaming: quadtree, level of detail, ordering, no holes, grid floor, off the UI thread | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | U: tile selection; V; performance budget | 7 |<!--s--> in progress: V missing | core/test/map3d; 144 fps on an M4; looked at |
+| P-3D-01 | Terrain streaming: quadtree, level of detail, ordering, no holes, grid floor, off the UI thread | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | U: tile selection; V; performance budget | 7 |<!--s--> in progress: U, V, performance budget missing | the old engine, its tests and its frame rate went when the maintainer took it out: MapLibre draws the 3D map; looked at |
 | P-3D-02 | Imagery through the shared tile cache; offline from `.mappack` | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | E offline | 7 |<!--s--> done | the one map: looked at |
-| P-3D-03 | Elevation always arrives; tiles re-meshed | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | U | 7 |<!--s--> done | core/test/map3d |
+| P-3D-03 | Elevation always arrives; tiles re-meshed | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | U | 7 |<!--s--> in progress: U missing | the old engine and its tests went when the maintainer took it out: MapLibre draws the 3D map |
 | P-3D-04 | Vehicle models per MAV type; tailsitter attitude; other vehicles | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | V; S | 7 |<!--s--> in progress: V, S missing | core/test/map3d; plane and quad looked at |
 | P-3D-05 | Chase and FPV (Alt+F) cameras; camera saved on close | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | E | 7 |<!--s--> done | the one map: looked at |
 | P-3D-06 | Trail, heading and nav-bearing lines, waypoints at frame height, marker fade | `Controls/Map3D/Map3D.cs` | `Fly3D` | `ui/map3d` | V; S | 7 |<!--s--> in progress: V missing | looked at |

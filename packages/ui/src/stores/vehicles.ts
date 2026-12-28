@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import type { FastState, LinkInfo, StatusMessage, VehicleInfo, VehicleKey } from '@tgcs/core/api/link.ts'
 import type { Param } from '@tgcs/core/params/param.ts'
 import { MAV_COMPONENT, MAV_TYPE } from '@tgcs/core/mavlink/generated/enums.ts'
+import { enumName, enumWords } from '@tgcs/core/mavlink/names.ts'
 import { toast } from '../components/toasts.ts'
 import { link } from './clients.ts'
 
@@ -97,18 +98,12 @@ export function fastRef(vehicle: VehicleKey): { readonly current: FastState | un
   return ref
 }
 
-const names = <T extends Record<string, number>>(e: T) => new Map(Object.entries(e).map(([k, v]) => [v, k]))
-const typeNames = names(MAV_TYPE)
-const componentNames = names(MAV_COMPONENT)
-const sentence = (s: string) => {
-  const t = s.replaceAll('_', ' ').toLowerCase()
-  return t.charAt(0).toUpperCase() + t.slice(1)
-}
 /** TP ConnectionControl.cmb_sysid_Format: an autopilot by its airframe, anything else by its component. */
 export function vehicleName(v: VehicleInfo): string {
   if (v.canNode) return `${v.compid} ${v.versionString}`
   if (v.radio) return `TitanLRS ${v.radio}`
-  return sentence(v.compid === 1 ? typeNames.get(v.type) ?? `Type ${v.type}` : componentNames.get(v.compid)?.replace(/^(MAV_)?COMP_ID_/, '') ?? `Component ${v.compid}`)
+  const name = v.compid === 1 ? enumName(MAV_TYPE, v.type) ?? `Type ${v.type}` : enumName(MAV_COMPONENT, v.compid)?.replace(/^(MAV_)?COMP_ID_/, '') ?? `Component ${v.compid}`
+  return enumWords(name, { case: 'sentence' })
 }
 const wings = new Set<number>([MAV_TYPE.FIXED_WING, MAV_TYPE.VTOL_TAILSITTER_DUOROTOR, MAV_TYPE.VTOL_TAILSITTER_QUADROTOR, MAV_TYPE.VTOL_TILTROTOR])
 export const isPlane = (v: VehicleInfo): boolean => wings.has(v.type)

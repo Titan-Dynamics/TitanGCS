@@ -29,46 +29,6 @@ const projection = (definition: string): Pick<Grid, 'project' | 'unproject'> => 
   const p = proj4(definition)
   return { project: (lng, lat) => p.forward([lng, lat]) as Point, unproject: (x, y) => p.inverse([x, y]) as Point }
 }
-const world: MapArea = { west: -180, south: -85.05112878, east: 180, north: 85.05112878 }
-const HALF = 20037508.342789244
-
-// GCJ-02, the offset maps in China must have. MercatorProjectionGCJ.cs
-const A = 6378245
-const EE = 0.0066934216229659433
-const { sin, cos, sqrt, abs, PI } = Math
-export function toGcj(lng: number, lat: number): Point {
-  if (lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271) return [lng, lat]
-  const x = lng - 105
-  const y = lat - 35
-  const waves = ((20 * sin(6 * x * PI) + 20 * sin(2 * x * PI)) * 2) / 3
-  const north = -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * sqrt(abs(x)) + waves +
-    ((20 * sin(y * PI) + 40 * sin((y / 3) * PI)) * 2) / 3 + ((160 * sin((y / 12) * PI) + 320 * sin((y * PI) / 30)) * 2) / 3
-  const east = 300 + x + 2 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * sqrt(abs(x)) + waves +
-    ((20 * sin(x * PI) + 40 * sin((x / 3) * PI)) * 2) / 3 + ((150 * sin((x / 12) * PI) + 300 * sin((x / 30) * PI)) * 2) / 3
-  const r = (lat / 180) * PI
-  const w = 1 - EE * sin(r) ** 2
-  return [lng + (east * 180) / ((A / sqrt(w)) * cos(r) * PI), lat + (north * 180) / (((A * (1 - EE)) / (w * sqrt(w))) * PI)]
-}
-/** The inverse has no formula. TP takes the offset at the shifted place; repeating it brings that from meters to millimeters. */
-export function fromGcj(lng: number, lat: number): Point {
-  let [x, y] = [lng, lat]
-  for (let i = 0; i < 4; i++) {
-    const [gx, gy] = toGcj(x, y)
-    x += lng - gx
-    y += lat - gy
-  }
-  return [x, y]
-}
-
-const mercatorTiles = { tile: 256, maxZoom: 24, area: world, origin: [-HALF, HALF] as Point, size: (z: number): Point => [2 ** z, 2 ** z],
-  resolution: (z: number) => (2 * HALF) / 256 / 2 ** z }
-const spherical = projection('EPSG:3857')
-export const gcj: Grid = {
-  ...mercatorTiles, project: (lng, lat) => spherical.project(...toGcj(lng, lat)), unproject: (x, y) => fromGcj(...spherical.unproject(x, y)),
-}
-/** Mercator on the ellipsoid. MercatorProjectionYandex.cs */
-export const yandex: Grid = { ...mercatorTiles, ...projection('+proj=merc +a=6378137 +rf=298.257223563 +lon_0=0 +units=m') }
-
 const baltic = [1587.50317500635, 793.751587503175, 529.167725002117, 264.583862501058, 132.291931250529, 52.9167725002117, 26.4583862501058,
   13.2291931250529, 6.61459656252646, 2.64583862501058, 1.32291931250529, 0.529167725002117, 0.264583862501058]
 const gridOf = (resolutions: number[]): Pick<Grid, 'tile' | 'resolution'> => ({ tile: 256, resolution: (z) => resolutions[z]! })
@@ -76,24 +36,6 @@ const gridOf = (resolutions: number[]): Pick<Grid, 'tile' | 'resolution'> => ({ 
 export const lithuania: Grid = {
   ...gridOf(baltic), maxZoom: 12, origin: [-5122000, 10000100], area: { west: 20.22, south: 53.33, east: 27.11, north: 56.55 },
   ...projection('+proj=tmerc +lat_0=0 +lon_0=24 +k=0.9998 +x_0=500000 +y_0=0 +ellps=GRS80 +units=m'),
-}
-/** LKS92. MapsLVProjection.cs */
-export const latvia: Grid = {
-  ...gridOf(baltic), maxZoom: 11, origin: [-5120900, 3998100], area: { west: 20.22, south: 55.55, east: 28.28, north: 58.58 },
-  ...projection('+proj=tmerc +lat_0=0 +lon_0=24 +k=0.9996 +x_0=500000 +y_0=-6000000 +ellps=GRS80 +units=m'),
-}
-
-const degrees: Pick<Grid, 'project' | 'unproject'> = { project: (lng, lat) => [lng, lat], unproject: (x, y) => [x, y] }
-/** Two tiles by one for the world at zoom 0. PlateCarreeProjection.cs */
-export const plateCarree: Grid = {
-  ...degrees, tile: 512, maxZoom: 15, area: world, origin: [-180, 90], resolution: (z) => 360 / 1024 / 2 ** z, size: (z) => [2 ** (z + 1), 2 ** z],
-}
-const darb = [0.0118973050291514, 0.0059486525145757, 0.00297432625728785, 0.00118973050291514, 0.00059486525145757, 0.000356919150874542,
-  0.000178459575437271, 0.000118973050291514, 5.9486525145757e-5, 3.56919150874542e-5, 1.90356880466422e-5, 9.51784402332112e-6, 4.75892201166056e-6]
-/** PlateCarreeProjectionDarbAe.cs */
-export const abuDhabi: Grid = {
-  ...degrees, ...gridOf(darb), maxZoom: 12, origin: [-400, 400],
-  area: { west: 49.8846923723311, north: 28.0188609585523, east: 58.2247031977662, south: 21.154115956732 },
 }
 
 const ARCTIC: MapArea = { west: -180, south: 30, east: 180, north: 90 }

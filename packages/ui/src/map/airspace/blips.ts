@@ -1,5 +1,6 @@
 import { predict, type Plane } from '@tgcs/core/outputs/adsb/index.ts'
-import { bearingOf, DEG, distanceOf, type LatLng } from '@tgcs/core/mission/geodesy.ts'
+import { bearingOf, distanceOf, type LatLng } from '@tgcs/core/mission/geodesy.ts'
+import { DEG, wrap360 } from '@tgcs/core/util/math.ts'
 
 /** How far the radar sees, in meters, to where the map's colors for an aircraft end (core/src/map3d/traffic.ts): the small one always, the large one until it is zoomed. */
 export const RADAR_RANGE = 20_000
@@ -26,7 +27,6 @@ export interface Blip {
   /** clockwise from the radar's top, in degrees, 0 to 360: where its nose is, north where that isn't known, as on the map */
   heads: number
 }
-const turn = (deg: number) => ((deg % 360) + 360) % 360
 
 /**
  * The aircraft as they are now, the farthest first. `up`: the bearing at the radar's top. `reach`: those farther are left out,
@@ -39,6 +39,6 @@ export function blips(planes: readonly Plane[], own: LatLng, up: number, now: nu
     const place = predict(plane, now), away = distanceOf(own, place)
     if (away > reach) return []
     const at = bearingOf(own, place) - up, far = away / range
-    return [{ plane, x: Math.sin(at * DEG) * far, y: -Math.cos(at * DEG) * far, away, heads: turn((plane.trackKnown ? (heading?.(plane) ?? plane.heading) : 0) - up) }]
+    return [{ plane, x: Math.sin(at * DEG) * far, y: -Math.cos(at * DEG) * far, away, heads: wrap360((plane.trackKnown ? (heading?.(plane) ?? plane.heading) : 0) - up) }]
   }).sort((a, b) => b.away - a.away)
 }

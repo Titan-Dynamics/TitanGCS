@@ -6,15 +6,21 @@ import { create } from 'zustand'
 import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { AJAXError, config, Map as GlMap, type MapMouseEvent, type StyleSpecification } from 'maplibre-gl'
 import type { MapProvider } from '@tgcs/core/api/services.ts'
+import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 import { IconButton, Pill } from '../components/index.ts'
 import { tileUrl } from '../stores/browser.ts'
-import { readSetting, services, useVehicles, writeSetting } from '../stores/index.ts'
+import { readSetting, services, useUnits, useVehicles, writeSetting } from '../stores/index.ts'
 import { useShown } from '../shell/shortcuts.ts'
+import { useSight } from '../shell/shown.ts'
 import { placeOnReturn } from './place.ts'
-import { blenderControls, deepest, dress, setDeepest, sky, viewZoom, zoomBy } from './camera.ts'
+import { mapSight, setMapSight } from './sight.ts'
+import { blenderControls, deepest, dress, setDeepest, viewZoom, zoomBy } from './camera.ts'
 import { scaleBar } from './scale.ts'
+import { sky } from './sky.ts'
 import { forget } from './terrain.ts'
 import { PointerMark } from './PointerMark.tsx'
+import { firstPlace } from '../sitl/locations.ts'
 import { amount, token, useTokens } from '../theme/tokens.ts'
 
 const Context = createContext<GlMap | undefined>(undefined)
@@ -46,7 +52,7 @@ export async function refreshProviders(until: (list: MapProvider[]) => boolean =
   for (let i = 0; i < 20; i++) {
     providers = undefined
     if (until(await loadProviders())) return
-    await new Promise((r) => setTimeout(r, 100))
+    await sleep(100)
   }
 }
 export const pickProvider = (list: MapProvider[], id: string): MapProvider | undefined =>
@@ -149,13 +155,15 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
   useEffect(() => { calls.current = { onClick, onDoubleClick, onPointer } })
   /** whether its screen is the one open, now and at the last look */
   const shown = useShown(), was = useRef(shown)
+  /** whether its screen is on the screen, for what draws the map each frame (sight.ts): the same for as long as the map is */
+  const sight = useSight()
 
   useEffect(() => {
     let m: GlMap
     try {
       m = new GlMap({
         container: box.current!, style: providerStyle(undefined), attributionControl: false, doubleClickZoom: false, dragRotate: false, pitchWithRotate: false,
-        center: [readSetting(`${remember}_lng`, 149.16523), readSetting(`${remember}_lat`, -35.363261)], zoom: Math.max(0, readSetting(`${remember}_zoom`, 16) - 1),
+        center: [readSetting(`${remember}_lng`, firstPlace.Lng), readSetting(`${remember}_lat`, firstPlace.Lat)], zoom: Math.max(0, readSetting(`${remember}_zoom`, 16) - 1),
         maxZoom: 23, fadeDuration: 0, trackResize: false, maxPitch: tilt ? 85 : 0,
         // what was in view a moment ago is still there when the map comes back to it
         ...(tilt && { maxTileCacheSize: KEPT }),
@@ -166,6 +174,8 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
       return
     }
     setFailed(false)
+    // before anything is put on it, which rests while it is out of sight
+    setMapSight(m, sight)
     m.touchZoomRotate.disableRotation()
     // two fingers dragged up would tilt it without its terrain: the 3D button and the middle button do (camera.ts)
     m.touchPitch.disable()
@@ -214,8 +224,13 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
         m.redraw()
       } catch { /* the map was taken away */ }
     })
-    // in the same frame as its box: its own way is every 50 ms, which lags behind a bar that is dragged and a panel that comes in
-    const sizes = new ResizeObserver(() => { if (box.current?.clientWidth) m.resize().redraw() })
+    // in the same frame as its box: its own way is every 50 ms, which lags behind a bar that is dragged and a panel that comes in.
+    // Out of sight it is drawn as it is back
+    const sizes = new ResizeObserver(() => {
+      if (!box.current?.clientWidth) return
+      m.resize()
+      if (mapSight(m).shown()) m.redraw()
+    })
     sizes.observe(box.current!)
     return () => {
       sizes.disconnect()
@@ -228,7 +243,9 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
       forget(m)
       m.remove()
     }
-  }, [remember, tilt])
+  }, [remember, tilt, sight])
+  // Out of sight nothing draws it (sight.ts): as it is back it is drawn again, as everything on it is now
+  useEffect(() => (map ? mapSight(map).onChange((on) => { if (on) map.triggerRepaint() }) : undefined), [map])
 
   // A map that stays while another screen is open (Shell.tsx): as its screen is left it says where it is, before the map of
   // the one that is opened asks, and as it is back it goes there while no vehicle is connected (place.ts)
@@ -338,12 +355,11 @@ export function ZoomRail() {
   )
 }
 
-/** at the middle of the map */
-export const metersPerPixel = (map: GlMap): number => (40075016.686 * Math.cos((map.getCenter().lat * Math.PI) / 180)) / (512 * 2 ** map.getZoom())
-
-export function Scale({ feet = false }: { feet?: boolean }) {
+/** The map's scale bar, in feet and miles where distances are in feet. */
+export function Scale() {
   const map = useMap()
-  useZoom()
-  const { width, text } = scaleBar(metersPerPixel(map), feet)
+  const zoom = useZoom() - 1
+  const feet = useUnits().dist.name === 'ft'
+  const { width, text } = scaleBar(metersPerPixel(map.getCenter().lat, zoom), feet)
   return <div className="scale"><i style={{ width }} /><span className="n">{text}</span></div>
 }

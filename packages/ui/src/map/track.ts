@@ -45,5 +45,7 @@ const subscribe = (cb: () => void) => {
   listeners.add(cb)
   return () => { listeners.delete(cb) }
 }
-export const useTrack = (key: VehicleKey | undefined): readonly TrackPoint[] =>
-  useSyncExternalStore(subscribe, () => (key === undefined ? empty : tracks.get(key) ?? empty))
+const deaf = () => () => undefined
+/** A vehicle's way. `live`: rendered again as it grows; else as it is at each render, as when its screen is back in sight. */
+export const useTrack = (key: VehicleKey | undefined, live = true): readonly TrackPoint[] =>
+  useSyncExternalStore(live ? subscribe : deaf, () => (key === undefined ? empty : tracks.get(key) ?? empty))

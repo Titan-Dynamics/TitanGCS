@@ -9,6 +9,7 @@ import { isReady, rendererOf } from './scene3d.ts'
 import { CloudMap } from './cloud-map.ts'
 import { RainMap } from './rain-map.ts'
 import { Relief } from './relief.ts'
+import { repaint } from './sight.ts'
 import type { WeatherSky } from './clouds.ts'
 import { vector, type Field, type Layers } from './weather.ts'
 import { overFragment, overVertex, sheetFragment, sheetVertex, trailFragment, trailVertex } from './weather-shaders.ts'
@@ -81,7 +82,7 @@ export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky 
   return {
     id, type: 'custom', renderingMode: '3d',
     render(gl, args) {
-      if (!lies || document.hidden) return
+      if (!lies) return
       const now = performance.now()
       const c = MercatorCoordinate.fromLngLat(map.getCenter(), map.getCenterElevation())
       const world = 512 * 2 ** map.getZoom()
@@ -131,12 +132,12 @@ export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky 
       laid.depthTest = map.getTerrain() !== null
       renderer.render(over, camera)
       if (wet && isReady(map, renderer, scene, camera)) renderer.render(scene, camera)
-      if (looking) map.triggerRepaint()
+      if (looking) repaint(map)
       // MapLibre coalesces requests from the vehicle, controls and weather.
       if (!faded.matches && wet && !timer) {
         timer = setTimeout(() => {
           timer = undefined
-          if (!document.hidden) map.triggerRepaint()
+          repaint(map)
         }, 33)
       }
     },

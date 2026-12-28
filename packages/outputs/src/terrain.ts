@@ -5,6 +5,7 @@
  */
 import type { FeatureFactory } from '@tgcs/core/host/feature.ts'
 import { gpsOffset } from '@tgcs/core/mission/geodesy.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 
 /** The ground's height above the sea, in meters; null where it is not known (yet). */
 export type Ground = (lat: number, lng: number) => Promise<number | null>
@@ -31,7 +32,7 @@ export async function block(request: { lat: number; lon: number; grid_spacing: n
   return data
 }
 
-export const terrainWith = (ground: Ground, wait: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms))): FeatureFactory<Record<never, never>> => (ctx) => {
+export const terrainWith = (ground: Ground, wait: (ms: number) => Promise<void> = sleep): FeatureFactory<Record<never, never>> => (ctx) => {
   let stopped = false
   ctx.onLink((link) => {
     // TP answers one request at a time: one that comes while the last is being sent is dropped, and asked for again

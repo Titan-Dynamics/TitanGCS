@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { MAV_CMD, MSG_ID } from '@tgcs/core/mavlink/index.ts'
 import type { CommandResult } from '@tgcs/core/api/link.ts'
-import { Button, Combobox, Labeled, NumberField } from '../../components/index.ts'
-import { withProgress } from '../../params/progress.tsx'
+import { sleep } from '@tgcs/core/util/time.ts'
+import { Button, Combobox, Labeled, NumberField, withProgress } from '../../components/index.ts'
+import { usePoll } from '../../stores/follow.ts'
 import { link, useSelectedVehicle } from '../../stores/index.ts'
 import { NoVehicle } from '../NoVehicle.tsx'
 
@@ -19,22 +20,8 @@ function Intervals({ vehicle }: { vehicle: string }) {
   const [hz, setHz] = useState(10)
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<{ text: string; bad?: boolean }>()
-  const [rate, setRate] = useState<number>()
   const id = (MSG_ID as Record<string, number>)[message]
-
-  useEffect(() => {
-    let gone = false
-    const look = async () => {
-      const list = await link.call('inspector.rates', { vehicle }).catch(() => [])
-      if (!gone) setRate(list.find((r) => r.msgid === id)?.hz ?? 0)
-    }
-    void look()
-    const timer = setInterval(() => void look(), 1000)
-    return () => {
-      gone = true
-      clearInterval(timer)
-    }
-  }, [vehicle, id])
+  const rate = usePoll<number | undefined>(async () => (await link.call('inspector.rates', { vehicle }).catch(() => [])).find((r) => r.msgid === id)?.hz ?? 0, 1000, undefined, [vehicle, id])
 
   // microseconds; 0 is the vehicle's own rate
   const ask = (msgid: number, requireAck: boolean): Promise<CommandResult> => link.call('vehicle.command', { vehicle, command: MAV_CMD.SET_MESSAGE_INTERVAL, params: [msgid, hz > 0 ? 1e6 / hz : 0, 0, 0, 0, 0, 0], requireAck })
@@ -50,16 +37,16 @@ function Intervals({ vehicle }: { vehicle: string }) {
     return r.outcome === 'accepted' ? { text: `${message} ${rateText}` }
       : { text: r.outcome === 'timeout' ? 'The vehicle did not answer' : `The vehicle doesn't send ${message}: ${r.text}`, bad: true }
   })
-  const all = () => run(() => withProgress('Message Intervals', async (signal, progress) => {
+  const all = () => run(() => withProgress('Message Intervals', async ({ signal, onProgress }) => {
     for (const [i, name] of names.entries()) {
       if (signal.aborted) return { text: `Canceled after ${i} of ${names.length}` }
-      progress({ percent: (i * 100) / names.length, text: name })
+      onProgress({ percent: (i * 100) / names.length, text: name })
       await ask(MSG_ID[name as keyof typeof MSG_ID], false)
       // not to flood a slow link
-      if (i % 5 === 4) await new Promise((done) => setTimeout(done, 20))
+      if (i % 5 === 4) await sleep(20)
     }
     return { text: `All are asked for ${rateText}` }
-  }))
+  }, { delay: 400 }))
   return (
     <div className="col g12">
       <Labeled label="Message"><Combobox label="Message" value={message} options={options} onChange={setMessage} allow={(t) => t in MSG_ID} width={280} /></Labeled>

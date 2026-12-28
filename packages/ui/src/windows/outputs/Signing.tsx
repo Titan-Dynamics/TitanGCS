@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { SigningState, VehicleSigning } from '@tgcs/core/api/signing.ts'
-import { Button, Card, confirm, Field, IconButton, showError, toast } from '../../components/index.ts'
+import { Button, Card, confirm, Field, IconButton, KeyValue, showError, toast } from '../../components/index.ts'
 import { desktop, link, useSelectedKey, useSelectedVehicle, vehicleName } from '../../stores/index.ts'
-import { Bar, Row } from './parts.tsx'
+import { Bar } from './parts.tsx'
 import { strengthText } from './strength.ts'
 
 const title = 'MAVLink Signing'
@@ -62,12 +62,12 @@ export default function Signing() {
   return (
     <div className="col g8">
       <Card title="This vehicle">
-        <Row name="Key in use"><span className="s14">{vehicle ? inUse : '–'}</span><Button disabled={!vehicle || !now?.signing || busy !== ''} onClick={() => void use(null)}>Disable signing</Button></Row>
-        <Row name="Signed messages received"><span className="n s14">{vehicle ? now?.received ?? 0 : '–'}</span></Row>
+        <KeyValue name="Key in use" value={<span className="s14">{vehicle ? inUse : '–'}</span>}><Button disabled={!vehicle || !now?.signing || busy !== ''} onClick={() => void use(null)}>Disable signing</Button></KeyValue>
+        <KeyValue name="Signed messages received" value={<span className="s14">{vehicle ? now?.received ?? 0 : '–'}</span>} />
       </Card>
       <Card title="New key">
-        <Row name="Name"><Field onCard aria-label="Name" width={260} value={name} onChange={setName} /></Row>
-        <Row name="Passphrase" hint={<span className={hint.tone}>{hint.text}</span>}><Field onCard type="password" aria-label="Passphrase" width={260} value={phrase} onChange={setPhrase} onKeyDown={(e) => { if (e.key === 'Enter') void add() }} /></Row>
+        <KeyValue name="Name"><Field onCard aria-label="Name" width={260} value={name} onChange={setName} /></KeyValue>
+        <KeyValue name="Passphrase" hint={<span className={hint.tone}>{hint.text}</span>}><Field onCard type="password" aria-label="Passphrase" width={260} value={phrase} onChange={setPhrase} onKeyDown={(e) => { if (e.key === 'Enter') void add() }} /></KeyValue>
         <div className="fx g8"><span className="grow" /><Button busy={busy === 'import'} disabled={!!state.problem} onClick={() => void importKeys()}>Import</Button><Button variant="primary" busy={busy === 'add'} disabled={!!state.problem} onClick={() => void add()}>Add</Button></div>
       </Card>
       <Card title="Keys">

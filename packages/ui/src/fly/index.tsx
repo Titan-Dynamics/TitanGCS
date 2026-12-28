@@ -5,7 +5,8 @@ import { preload } from '../components/lazy.ts'
 import { usePage } from '../shell/navigation.ts'
 import { useShortcut } from '../shell/shortcuts.ts'
 import { desktop, useSetting, writeSetting } from '../stores/index.ts'
-import { HudPane, useAspect } from './hud/HudPane.tsx'
+import { useAspect } from './hud/aspect.ts'
+import { HudPane } from './hud/HudPane.tsx'
 import { FlyMap } from './map/FlyMap.tsx'
 import { tabId } from '../plugins/parts.tsx'
 import { useAdded } from '../plugins/store.ts'
@@ -16,7 +17,7 @@ import { flyTabs, isDisplayed, mapOpenDefault } from './tabs.tsx'
 import { useTouch } from '../stores/form.ts'
 import { TouchFly } from './touch/TouchFly.tsx'
 
-// the maintainer's layout: a little under half the width for the HUD side, and a freeform HUD that starts at 16:9 of it
+// the maintainer's layout: a little under half the width for the HUD side, and a freeform HUD starts at 16:9 of it
 const leftWidth = ({ width }: { width: number }) => width * 0.475
 const hudHeight = ({ width }: { width: number }) => (width * 9) / 16
 /** The tabs under the HUD keep this much of the height. TP FlightData.cs LeastHudTabsShare. */

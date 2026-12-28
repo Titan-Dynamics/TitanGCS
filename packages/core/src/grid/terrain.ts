@@ -1,5 +1,5 @@
 /** The ground under an area at once: fetched as a lattice, read between its posts, so that a survey can follow a drag without waiting. */
-import { DEG, type LatLng } from '../mission/geodesy.ts'
+import { DEG, METERS_PER_DEGREE, type LatLng } from '../mission/geodesy.ts'
 
 export interface Lattice {
   south: number
@@ -20,7 +20,7 @@ export function latticeOver(points: readonly LatLng[], margin: number, most = 60
     west = Math.min(west, p.lng)
     east = Math.max(east, p.lng)
   }
-  const perLat = 111_320
+  const perLat = METERS_PER_DEGREE
   const perLng = perLat * Math.max(0.01, Math.cos(((south + north) / 2) * DEG))
   const [high, wide] = [(north - south) * perLat + 2 * margin, (east - west) * perLng + 2 * margin]
   const count = (meters: number) => Math.max(2, Math.min(most, Math.ceil(meters / 30) + 1))

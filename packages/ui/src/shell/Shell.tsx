@@ -18,12 +18,13 @@ import { useToolKeys } from '../tools/open.ts'
 import { useOutputKeys } from '../windows/outputs/open.ts'
 import { TopBar } from './TopBar.tsx'
 import { useField, useVehicles } from '../stores/vehicles.ts'
-import { turn, turns, useArrive, usePanel } from '../theme/motion.ts'
+import { turn, turns, useArrive, usePanel, useStay } from '../theme/motion.ts'
 import { useConnectionRules, useNavRules, usePageTransitions } from '../theme/panels.ts'
 import { views } from './views.tsx'
 import { useTouch } from '../stores/form.ts'
 import { TouchShell } from './touch/TouchShell.tsx'
 import { useTouchState } from './touch/state.ts'
+import { ScreenOf, setScreenInSight } from './shown.ts'
 
 const pages: Record<Screen, ComponentType> = {
   fly: lazy(() => import('../fly/index.tsx')),
@@ -56,6 +57,10 @@ export function Shell() {
     else setLast(now)
   }, [turned, how, last, now])
   const arrive = useArrive(shown, screens.indexOf(shown), 'y', 0)
+  // what draws by itself rests while its screen is out of sight (shown.ts); none is in sight while a touch screen's page lies over them
+  const sight = touch && under ? 'none' : shown
+  useLayoutEffect(() => { setScreenInSight(sight) }, [sight])
+  useLayoutEffect(() => () => { setScreenInSight('all') }, [])
   useEffect(() => { preload(Object.values(pages)) }, [])
   const [panel, setPanel] = useState(false)
   const connecting = useConnects((s) => s.list.find((c) => !c.quiet && !c.canceling))
@@ -70,13 +75,15 @@ export function Shell() {
   useOutputKeys()
   useConnectKeys()
   const stage = screens.filter((s) => seen.includes(s)).map((s) => {
-    const Page = pages[s], here = s === shown && !(touch && under)
+    const Page = pages[s], here = s === sight
     return (
       // a screen that was left keeps its state; its effects stop until it is opened again, but for those that are kept awake
       <Activity key={s} mode={here || kept.includes(s) ? 'visible' : 'hidden'}>
-        <Shown value={here}>
-          <main className={cx('screen', !here && 'away')} inert={!here} ref={s === shown && how !== 'off' && !(turned && turns()) ? arrive : undefined} aria-label={s.toUpperCase()}><ErrorBoundary name={s.toUpperCase()}><Suspense fallback={null}><Page /></Suspense></ErrorBoundary></main>
-        </Shown>
+        <ScreenOf value={s}>
+          <Shown value={here}>
+            <main className={cx('screen', !here && 'away')} inert={!here} ref={s === shown && how !== 'off' && !(turned && turns()) ? arrive : undefined} aria-label={s.toUpperCase()}><ErrorBoundary name={s.toUpperCase()}><Suspense fallback={null}><Page /></Suspense></ErrorBoundary></main>
+          </Shown>
+        </ScreenOf>
       </Activity>
     )
   })
@@ -100,12 +107,11 @@ export function Shell() {
 /** The Connection panel, at the page's right side: over it or beside it, as the theme has it. */
 function Side({ open, onClose }: { open: boolean; onClose(): void }) {
   const box = useRef<HTMLElement & HTMLDivElement>(null), { mode } = useConnectionRules(), lies = mode === 'overlay'
-  const [there, setThere] = useState(open)
-  if (open && !there) setThere(true)
-  usePanel(box, open, () => setThere(false), mode)
+  const [there, gone] = useStay(open)
+  usePanel(box, open, gone, mode)
   // it stays over the page while that is used: its own button in the top bar and its Close take it away, by the maintainer
   // what lies over the page is glass, and only the glass itself can fade; what makes room moves with the gap beside it
-  return (open || there) && <div className="side" ref={lies ? undefined : box} data-lies={lies || undefined}><ConnectionPanel {...(lies && { ref: box })} going={!open} onClose={onClose} /></div>
+  return there && <div className="side" ref={lies ? undefined : box} data-lies={lies || undefined}><ConnectionPanel {...(lies && { ref: box })} going={!open} onClose={onClose} /></div>
 }
 
 /** A window with one thing in it. */

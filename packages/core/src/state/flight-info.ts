@@ -1,7 +1,8 @@
 /** What a flight's statistics and summary say about a vehicle. TP ExtLibs/ArduPilot/FlightInfo.cs. */
 import { FIRMWARE_VERSION_TYPE, MAV_AUTOPILOT, MAV_TYPE as T } from '../mavlink/generated/enums.ts'
+import { enumName, enumWords } from '../mavlink/names.ts'
 import { sha256 } from '../mavlink/sha256.ts'
-import type { DisplayUnits } from '../util/units.ts'
+import { distanceText, unitText, type DisplayUnits } from '../util/units.ts'
 import type { Version } from './fields.ts'
 
 /** None is anything that doesn't fly or drive: a ground station, gimbal, camera, antenna tracker or companion computer. */
@@ -29,14 +30,13 @@ export const isAircraft = (vehicle: VehicleKind): boolean =>
 
 const KEEP = new Set(['VTOL', 'GCS', 'ADSB', 'OSD', 'IMU', 'GPS', 'PX4'])
 /** A MAVLink enum value's name as words: "Quadrotor", "Fixed Wing", "VTOL Tiltrotor", "Ground Rover". */
-export const words = (name: string): string =>
-  name.split('_').filter(Boolean).map((p) => (KEEP.has(p) ? p : p.slice(0, 1).toUpperCase() + p.slice(1).toLowerCase())).join(' ')
+export const words = (name: string): string => enumWords(name, { keep: KEEP })
 
 /** By MAV_AUTOPILOT. */
 export function autopilotName(autopilot: number): string {
   if (autopilot === MAV_AUTOPILOT.ARDUPILOTMEGA) return 'ArduPilot'
   if (autopilot === MAV_AUTOPILOT.PX4) return 'PX4'
-  return words(Object.entries(MAV_AUTOPILOT).find(([, v]) => v === autopilot)?.[0] ?? String(autopilot))
+  return words(enumName(MAV_AUTOPILOT, autopilot) ?? String(autopilot))
 }
 
 /** ArduPilot's firmware by the kind of vehicle (a helicopter runs ArduCopter, a VTOL ArduPlane, a boat ArduRover), else the autopilot's name. */
@@ -64,14 +64,7 @@ export function firmwareVersion(version: Version | null, banner: string | null):
 /** The release type AUTOPILOT_VERSION gave, kept as the version's last part. */
 export function firmwareRelease(version: Version | null): string | null {
   if (!version || (version.major === 0 && version.minor === 0) || version.revision < 0) return null
-  switch (version.revision) {
-    case FIRMWARE_VERSION_TYPE.OFFICIAL: return 'official'
-    case FIRMWARE_VERSION_TYPE.RC: return 'rc'
-    case FIRMWARE_VERSION_TYPE.BETA: return 'beta'
-    case FIRMWARE_VERSION_TYPE.ALPHA: return 'alpha'
-    case FIRMWARE_VERSION_TYPE.DEV: return 'dev'
-    default: return null
-  }
+  return enumName(FIRMWARE_VERSION_TYPE, version.revision)?.toLowerCase() ?? null
 }
 
 /**
@@ -99,9 +92,6 @@ export function vehicleId(uid: bigint, uid2: string | null): string | null {
   const hash = sha256(new TextEncoder().encode(`TitanPlanner vehicle ${source}`))
   return Array.from(hash.subarray(0, 8), (b) => b.toString(16).padStart(2, '0')).join('')
 }
-
-const FIXES = ['No GPS', 'No Fix', '2D', '3D', 'DGPS', 'RTK Float', 'RTK Fixed', 'Static', 'PPP']
-export const gpsFixName = (fix: number): string | null => FIXES[fix] ?? null
 
 /**
  * The alert a status text tells of, by its words and not its numbers. Null for a text that tells of none.
@@ -166,14 +156,7 @@ export function summaryText(summary: Readonly<Record<string, unknown>>, vehicle:
   }
   const number = (v: number, digits: number): string =>
     v.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-  const unit = (v: number, digits: number, name: string): string => `${number(v, digits)} ${name}`.trim()
-  // in the display's unit, as km or miles from one of them
-  const length = (meters: number): string => {
-    const v = meters * units.dist.multiplier
-    if (units.dist.name === 'm' && v >= 1000) return `${number(v / 1000, 2)} km`
-    if (units.dist.name === 'ft' && v >= 5280) return `${number(v / 5280, 2)} mi`
-    return unit(v, 0, units.dist.name)
-  }
+  const local = { localized: true, locale }
   const line = (name: string, make: (v: number) => string): void => {
     const v = get(name)
     if (v !== undefined) lines.push(make(v))
@@ -182,14 +165,14 @@ export function summaryText(summary: Readonly<Record<string, unknown>>, vehicle:
   line('armed_time_s', (v) => `Time armed: ${duration(v)}`)
   if (aircraft) line('time_in_air_s', (v) => `Time in the air: ${duration(v)}`)
   else line('time_moving_s', (v) => `Time under way: ${duration(v)}`)
-  line('distance_m', (v) => `Distance: ${length(v)}`)
-  line('max_distance_from_home_m', (v) => `Farthest from home: ${length(v)}`)
-  line('max_altitude_m', (v) => `Highest: ${unit(v * units.alt.multiplier, 0, units.alt.name)} above home`)
-  line('max_depth_m', (v) => `Deepest: ${unit(v * units.alt.multiplier, 1, units.alt.name)}`)
+  line('distance_m', (v) => `Distance: ${distanceText(units, v, local)}`)
+  line('max_distance_from_home_m', (v) => `Farthest from home: ${distanceText(units, v, local)}`)
+  line('max_altitude_m', (v) => `Highest: ${unitText(units, 'alt', v, 0, local)} above home`)
+  line('max_depth_m', (v) => `Deepest: ${unitText(units, 'alt', v, 1, local)}`)
   line('max_ground_speed_mps', (v) => {
     const average = get('avg_ground_speed_mps')
-    return `Top speed: ${unit(v * units.speed.multiplier, 1, units.speed.name)}`
-      + (average === undefined ? '' : `, average ${unit(average * units.speed.multiplier, 1, units.speed.name)}`)
+    return `Top speed: ${unitText(units, 'speed', v, 1, local)}`
+      + (average === undefined ? '' : `, average ${unitText(units, 'speed', average, 1, local)}`)
   })
   const used: string[] = []
   const mah = get('battery_used_mah')

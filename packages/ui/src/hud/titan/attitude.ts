@@ -1,9 +1,10 @@
+import { clamp } from '@tgcs/core/util/math.ts'
 import { faded } from '../../theme/tokens.ts'
 import type { HudData, HudOptions } from '../data.ts'
 import { grid } from '../look.ts'
 import type { Frame } from './frame.ts'
 import { circle, line, shape, type TitanPainter } from './painter.ts'
-import { clamp, type Fade } from './rules.ts'
+import type { Fade } from './rules.ts'
 
 /** The sky and the ground. TP HudPainter.cs DrawBackground; its bands of one color each are Skia's to be quick, and look the same. */
 export function background(p: TitanPainter, f: Frame, d: HudData, { sky, ground }: Pick<HudOptions, 'sky' | 'ground'>): void {

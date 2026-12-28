@@ -2,6 +2,7 @@ import './autoland.css'
 import { useMemo, useState } from 'react'
 import { dragAutoland, layOutAutoland, outsideCircuit, type AutolandHandle, type AutolandLayout } from '@tgcs/core/mission/autoland.ts'
 import type { LatLng } from '@tgcs/core/mission/geodesy.ts'
+import { unitText } from '@tgcs/core/util/units.ts'
 import { collection, GeoLayer, lineFeature, MapMarker, polygonFeature } from '../../map/index.ts'
 import { Icon } from '../../theme/Icon.tsx'
 import { useUnits } from '../../stores/index.ts'
@@ -18,7 +19,7 @@ export function AutolandLayer() {
   const all = useMemo(() => sequencesOf(p), [p, widths])
   const selected = useMemo(() => selectedOf(p, all), [p, all, picked, panel])
   const shown = all.map((s) => ({ ...s, layout: drag?.key === s.key ? drag.layout : s.layout }))
-  const height = (meters: number) => `${(meters * units.alt.multiplier).toFixed(0)} ${units.alt.name}`
+  const height = (meters: number) => unitText(units, 'alt', meters)
   const boxes = collection(shown.map((s) => polygonFeature(s.layout.box, {
     color: s.layout.finalApproachSteep ? slot('map.autoland.steep') : s.key === selected?.key ? slot('map.autoland.chosen') : slot('map.autoland.path'), width: s.key === selected?.key ? 3 : 2,
   })))

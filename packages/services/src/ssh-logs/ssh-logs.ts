@@ -2,14 +2,15 @@
 import type { Handlers } from '@tgcs/core/rpc/index.ts'
 import { KEY_CHANGED, type SshLog, type SshPlace, type sshLogsMethods } from '@tgcs/core/api/services-ssh-logs.ts'
 import { openLog, validPosition } from '@tgcs/core/logs/index.ts'
+import { fileStamp } from '@tgcs/core/util/time.ts'
 import { createHash } from 'node:crypto'
 import { mkdir, rename, rm } from 'node:fs/promises'
 import { join, posix } from 'node:path'
 import ssh2, { type ConnectConfig, type SFTPWrapper } from 'ssh2'
 import { FileSource } from '../logs/source.ts'
+import { pause } from '../pause.ts'
 
 const CONNECT_MS = 15_000
-const pause = () => new Promise<void>((r) => void setImmediate(r))
 
 /** How this app connects over SSH. `accept` hears the computer's key before the password is sent. */
 export const sshConfig = (p: Pick<SshPlace, 'host' | 'port' | 'user' | 'password'>, accept: (key: string) => boolean): ConnectConfig => ({
@@ -57,9 +58,7 @@ async function firstFix(path: string, signal: AbortSignal): Promise<string | und
     if (log.bootTime === undefined) return undefined
     for (const r of log.of('GPS')) {
       if (r.number('Status') < 3 || !validPosition(r.number('Lat'), r.number('Lng'))) continue
-      const d = new Date(log.bootTime + r.timeMs)
-      const two = (n: number) => String(n).padStart(2, '0')
-      return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}`
+      return fileStamp(log.bootTime + r.timeMs)
     }
   } catch {
     // it is kept under its own name, for who wants to look at it

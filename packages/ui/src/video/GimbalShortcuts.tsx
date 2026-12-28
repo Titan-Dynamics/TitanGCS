@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 import { ALT, BUTTONS, clashes, CONTROL, defaultControls, isHeld, isModifierKey, keyNames, keyText, mouseNames, mouseText, parseControls, SHIFT, type Controls, type KeyKey, type MouseBinding, type MouseKey } from '@tgcs/core/camera/controls.ts'
-import { Button, Checkbox, confirm, Dialog, NumberField } from '../components/index.ts'
+import { Button, Checkbox, confirm, Dialog, KeyValue, NumberField } from '../components/index.ts'
 import { readSetting, writeSetting } from '../stores/settings.ts'
 import { CONTROLS } from './gimbal.ts'
 
@@ -51,7 +51,7 @@ export function GimbalShortcuts({ onClose }: { onClose: () => void }) {
           {(Object.keys(mouseNames) as MouseKey[]).map((k) => binding(k, mouseNames[k], mouseText(c[k]), { Item1: 0, Item2: 0 }, true))}
         </div>
         {numbers.map(([k, label, min, max, step, decimals]) => (
-          <div className="kv" key={k}><span className="t2 grow">{label}</span><NumberField aria-label={label} width={110} value={c[k]} min={min} max={max} step={step} decimals={decimals} onChange={(v) => { setC((now) => ({ ...now, [k]: v })) }} /></div>
+          <KeyValue key={k} name={label}><NumberField aria-label={label} width={110} value={c[k]} min={min} max={max} step={step} decimals={decimals} onChange={(v) => { setC((now) => ({ ...now, [k]: v })) }} /></KeyValue>
         ))}
         <Checkbox checked={c.UseFOVReportedByCamera} onChange={(v) => { setC((now) => ({ ...now, UseFOVReportedByCamera: v })) }}>Use FOV Reported by Camera</Checkbox>
         <Checkbox checked={c.DefaultLockedMode} onChange={(v) => { setC((now) => ({ ...now, DefaultLockedMode: v })) }}>Default Locked Mode</Checkbox>

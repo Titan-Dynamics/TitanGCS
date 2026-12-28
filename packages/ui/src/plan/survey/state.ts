@@ -68,7 +68,7 @@ export async function openFile(kind: 'survey' | 'face'): Promise<Partial<OpenSur
     const { toe, settings } = readFaceMap(file.text, readUnits())
     return { area: toe, face: settings, faceLens: lensOf(settings.camera) }
   } catch (e) {
-    showError('The file was not loaded', e)
+    void showError('The file was not loaded', e)
     return undefined
   }
 }
@@ -76,14 +76,14 @@ export async function saveFile(kind: 'survey' | 'face', text: string): Promise<v
   try {
     await desktop.call('file.save', { title: 'Save File', name: kind === 'survey' ? 'survey.grid' : 'face.facemap', filters: FILTERS[kind], text })
   } catch (e) {
-    showError('The file was not saved', e)
+    void showError('The file was not saved', e)
   }
 }
 
 /** Opens the window over the polygon selected, or the only one there is, or a file. */
 export async function startSurvey(p: Plan, kind: Kind): Promise<void> {
   if (kind === 'face' && p.settings.altMode === 10) {
-    showMessage('Face Map', 'Terrain following altitude mode cannot be used with the face mapping tool.')
+    void showMessage('Face Map', 'Terrain following altitude mode cannot be used with the face mapping tool.')
     return
   }
   const only = p.editor.polygons.length === 1 ? p.editor.polygons[0] : undefined
@@ -91,12 +91,12 @@ export async function startSurvey(p: Plan, kind: Kind): Promise<void> {
   let ref: PolygonRef | undefined = p.polygon?.ref ?? (only && { kind: 'polygon', key: only.key })
   let loaded: Partial<OpenSurvey> | undefined
   if (!area && p.editor.polygons.length > 1) {
-    showMessage('Survey', 'There are several polygons: select the one to survey.')
+    void showMessage('Survey', 'There are several polygons: select the one to survey.')
     return
   }
   if (!area) {
     if (kind === 'simple') {
-      showMessage('Simple Grid', 'Please define a polygon.')
+      void showMessage('Simple Grid', 'Please define a polygon.')
       return
     }
     if (!(await confirm({ title: 'Load File', text: 'No polygon defined. Load a file?', action: 'Load a File' }))) return
@@ -106,7 +106,7 @@ export async function startSurvey(p: Plan, kind: Kind): Promise<void> {
     ref = undefined
   }
   if (kind !== 'face' && area.length < 3 && !loaded) {
-    showMessage('Survey', 'Please define a polygon.')
+    void showMessage('Survey', 'Please define a polygon.')
     return
   }
   const read = (key: string) => readSetting(key, '')

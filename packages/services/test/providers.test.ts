@@ -6,16 +6,16 @@ import { findProvider, layersOf, providers, wmsTileUrl } from '../src/tiles/prov
 const url = (id: string, z: number, x: number, y: number, version = findProvider(id)?.version?.shipped ?? '') => findProvider(id)?.url?.({ x, y, z, version })
 
 describe('map providers', () => {
-  it('has one entry for each provider TP registers', () => {
+  it('has one entry for each provider TP registers that is kept', () => {
     const ids = providers.map((p) => p.id)
     expect(new Set(ids).size).toBe(ids.length)
-    // GMapProviders.List has 66 in this build and Program.cs adds 25 with GDAL's
-    expect(ids).toHaveLength(91)
+    // GMapProviders.List has 66 in this build and Program.cs adds 25 with GDAL's; 48 are taken out by the maintainer
+    expect(ids).toHaveLength(43)
   })
   it('starts with Google Satellite, and marks the maps whose terms restrict their use', () => {
     expect(providers.filter((p) => p.default).map((p) => p.id)).toEqual(['GoogleSatelliteMap'])
     for (const p of providers) {
-      if (/Google|Bing|ArcGIS|Ovi|Near/.test(p.id)) expect(p.terms).toBe('restricted')
+      if (/Google|Bing|ArcGIS/.test(p.id)) expect(p.terms).toBe('restricted')
     }
   })
   it('draws every hybrid from layers it has', () => {
@@ -27,23 +27,15 @@ describe('map providers', () => {
     // server (7 + 2 * 4) % 4; "Galileo" cut at (7 * 3 + 4) % 8
     expect(url('GoogleSatelliteMap', 3, 7, 4)).toBe('https://khms3.google.com/kh/v=955&hl=en&x=7&y=4&z=3&s=G')
     expect(url('GoogleMap', 15, 1, 10_000)).toBe('https://mts1.google.com/vt/lyrs=m@354000000&hl=en&x=1&s=&y=10000&z=15&s=Gal')
-    expect(url('GoogleKoreaMap', 3, 7, 4)).toBe('http://mt3.gmaptiles.co.kr/mt/v=kr1.12&hl=en&x=7&y=4&z=3&s=G')
+    expect(url('GoogleKoreaSatelliteMap', 3, 7, 4)).toBe('http://khm3.google.co.kr/kh/v=130&hl=en&x=7&y=4&z=3&s=G')
     expect(url('BingSatelliteMap', 3, 7, 4)).toBe('http://ecn.t3.tiles.virtualearth.net/tiles/a311.jpeg?g=4810&mkt=en&n=z')
     expect(url('ArcGIS_World_Topo_Map', 3, 7, 4)).toBe('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/3/4/7')
-    expect(url('TurkeyMap', 7, 75, 1234)).toBe('http://map2.pergo.com.tr/publish/tile/tile9913/07/000/000/075/000/001/234.png')
     expect(url('Eniro_Topo', 3, 7, 4)).toBe('http://map.eniro.com/geowebcache/service/tms1.0.0/map/3/7/3.png')
     expect(url('Japan_1974', 9, 7, 4)).toBe('https://cyberjapandata.gsi.go.jp/xyz/std/9/7/4.png')
     expect(url('Japan_1974', 10, 7, 4)).toBe('https://cyberjapandata.gsi.go.jp/xyz/gazo1/10/7/4.jpg')
-    expect(url('OviMap', 3, 1, 1)).toBe('http://e.maptile.maps.svc.ovi.com/maptiler/v2/maptile/newest/normal.day/3/1/1/256/png8')
   })
   it("writes the addresses of the maps on other grids", () => {
-    expect(url('AMap', 3, 6, 2)).toBe('http://webrd04.is.autonavi.com/appmaptile?x=6&y=2&z=3&lang=zh_cn&size=1&scale=1&style=7')
-    expect(url('GoogleChinaMap', 3, 7, 4)).toBe('http://mt3.google.cn/vt/lyrs=m@218&hl=zh-CN&gl=cn&x=7&y=4&z=3&s=G')
-    expect(url('GoogleChinaSatelliteMap', 3, 7, 4, '955')).toBe('http://mt3.google.cn/vt/lyrs=s@955&gl=cn&x=7&y=4&z=3&s=G')
-    expect(url('GoogleChinaHybridMap', 3, 7, 4)).toBe('http://mt3.google.cn/vt/imgtp=png32&lyrs=h@264000000&hl=zh-CN&gl=cn&x=7&y=4&z=3&s=G')
-    expect(url('YandexSatelliteMap', 3, 7, 4)).toBe('http://sat04.maps.yandex.net/tiles?l=sat&v=3.135.0&x=7&y=4&z=3&lang=en')
-    expect(url('LithuaniaOrtoFotoMap', 5, 300, 200)).toBe('http://dc1.maps.lt/cache/mapslt_ortofoto/map/_alllayers/L05/R000000c8/C0000012c.jpg')
-    expect(url('Lithuania 2.5d Map', 11, 300, 200)).toContain('/L01/R')
+    expect(url('LithuaniaOrtoFotoMapOld', 5, 300, 200)).toBe('http://dc1.maps.lt/cache/mapslt_ortofoto_2005/map/_alllayers/L05/R000000c8/C0000012c.jpg')
     expect(url('GIBS Arctic', 2, 3, 1)).toMatch(/default\/2004-08\/500m\/2\/1\/3\.jpeg$/)
   })
   it('numbers tiles from the north-west', () => {

@@ -10,12 +10,12 @@ Tests. **U** `packages/services/test/video`, `packages/core/test/camera`, `packa
 |---|---|---|
 | P-VID-01 | Capture devices, their formats, Refresh, remembered | E with Chromium's made-up camera. A real camera: not proven |
 | P-VID-02 | RTSP over UDP, then TCP; Basic and Digest; begun anew after it broke off | U with a small server; G with H.264, H.265, JPEG and Digest. `rtsps`: not proven |
-| P-VID-03, 08, 09 | HereLink button with `herelinkip`; HereLink entries under Others, and SITL (`rtsp://127.0.0.1:8554/video`) where TP has SkyViper, by the maintainer: SkyViper stays in the AutoConnect list | U (addresses). The devices: not proven |
+| P-VID-03, 08, 09 | HereLink entries under Presets, HereLink Wifi with `herelinkip`, in place of TP's HereLink button, and SITL (`rtsp://127.0.0.1:8554/video`) where TP has SkyViper, by the maintainer: SkyViper stays in the AutoConnect list | U (addresses). The devices: not proven |
 | P-VID-04 | MJPEG, tried again each second, Stop at any time | U, E |
 | P-VID-05 | Typed pipeline; its errors shown | U, E with `videotestsrc` on macOS. Finding GStreamer on Windows: not proven |
 | P-VID-06, 07 | UDP 5000, 5100, 5600, 5601 begin with their first packet, once | U (one port, and the list); H.264 and H.265 E |
 | P-VID-10 | Streams that cameras report, the selector, Ctrl+Z | U; E with a made-up camera (stream, Ctrl+Z). The selector window: not proven |
-| P-VID-11 | Announced RTSP servers under Others | not proven |
+| P-VID-11 | Announced RTSP servers under Presets | not proven |
 | P-VID-12 | Gimbal video: on the map large or small, swapped, popped out; keys, mouse, menu, shortcuts | U, E. Pop out: not proven |
 | P-VID-12 | Custom Settings from the camera's definition | U: TP's CameraSettingsTests under their names, and the host. The window, and a download by MAVFTP: not proven |
 | P-VID-13 | What only the old paths reached: OSD Video | E |
@@ -33,15 +33,15 @@ New here: HLS, MPEG-TS and bare H.264 by address (`udp://:5600` takes whatever c
 
 As `Controls/FlightPlannerVideoOptions.cs` lays it out and says it (`ui/src/fly/video/{index.tsx,status.ts,video.css}`):
 
-- Across the top, how the video is, with a dot in its state's color (gray, amber, green with a ring, red), and Start in green or
+- Across the top, how the video is, with a dot in its state's color (gray, amber, green with a ring, red), and Start in the accent or
   Stop in red (StatusIndicator, StartStopButton). Its words are TP's UpdateStatus and PlayingState: "No video started", why nothing
   plays, "RTSP stream · connecting…", "· no video for 4 s", "· 1280 × 720". Ours beside them: "· <why> · trying again" while a
   stream that broke off is taken up again. Only a stream with pictures coming is green.
 - **Video Source**: Source (TP's four, as `video_source` keeps them), then the chosen one's rows: Device with Refresh and Format,
-  URL with HereLink, URL, or Pipeline, which starts as TP's DefaultPipeline. HereLink writes the address and no more
-  (BtnHereLink_Click); Start plays it. Ours in the row: Others.
+  URL with Presets, URL, or Pipeline, which starts as TP's DefaultPipeline. Presets is ours: each writes its address and starts
+  it, HereLink's too, where TP's button only wrote it (BtnHereLink_Click).
 - **Display** and **Recording** side by side where two of 350 px fit, else one under the other (LayoutBoxes): HUD Overlay with its
-  key and OSD Color; Record HUD in green or Stop Recording in red, Open Folder, and what it does under them. Ours: Save Picture,
+  key and OSD Color; Record HUD or Stop Recording in red, Open Folder, and what it does under them. Ours: Save Picture,
   while there is a picture.
 
 Unit: `packages/ui/test/video-status.test.ts`. The app's test of the tab (`video.spec.ts`) needs ffmpeg and was changed to these

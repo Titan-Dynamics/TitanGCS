@@ -75,11 +75,14 @@ test.describe('aircraft', () => {
 
     await page.getByRole('button', { name: 'Map Settings' }).click()
     const set = page.getByRole('dialog', { name: 'Map Settings' })
+    const models = set.getByRole('checkbox', { name: 'Always show 3D models' })
+    await expect(models).toHaveCount(0)
     await set.getByText('ADS-B traffic').click()
     const server = page.getByRole('dialog', { name: 'ADS-B Server' })
     await server.getByRole('textbox').fill(`http://127.0.0.1:${(feed.address() as AddressInfo).port}/`)
     await server.getByRole('button', { name: 'OK' }).click()
     await expect(set.getByRole('checkbox', { name: 'ADS-B traffic' })).toBeChecked()
+    await expect(models).not.toBeChecked()
     await page.keyboard.press('Escape')
     await expect(set).toHaveCount(0)
 
@@ -214,7 +217,7 @@ test.describe('on this network', () => {
 
       const tab = page.getByRole('tab', { name: 'Video', exact: true })
       await tab.click()
-      await page.getByRole('button', { name: 'Other streams' }).click()
+      await page.getByRole('button', { name: 'Presets' }).click()
       await page.getByRole('menuitem', { name: /^tgcs-test camera/ }).click()
       await expect.poll(() => heard.rtsp, { timeout: 10_000 }).toMatch(/^(OPTIONS|DESCRIBE) rtsp:\/\/[\d.]+:\d+\/main\.264/)
       await expect(page.getByLabel('The stream’s URL')).toHaveValue(/^rtsp:\/\/[\d.]+:\d+\/main\.264$/)

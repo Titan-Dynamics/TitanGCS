@@ -1,22 +1,22 @@
 /** Heights for the propagation layers: a grid for the terrain colors, and the line of sight's. */
 import type { MapArea, TerrainGrid } from '@tgcs/core/api/services.ts'
 import { coverage, type Coverage, type Sight } from '@tgcs/core/propagation/index.ts'
+import { latOfY, mercatorY } from '@tgcs/core/util/mercator.ts'
+import { pause } from '../pause.ts'
 import type { Elevation } from './elevation.ts'
 
-const breathe = (): Promise<void> => new Promise((r) => setImmediate(r))
 /** More one-degree cells than this and none is read: at 26 MB each that is a world map, whose colors would say nothing. */
 const MOST_CELLS = 30
 /** Cells that are missing are fetched only for a view this small. */
 const FETCH_CELLS = 6
-const mercator = (lat: number): number => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))
 
 /** Heights at the middles of `columns` by `rows` cells of an area as the map shows it. NaN is sea, or not known. */
 export async function terrainGrid(elevation: Elevation, area: MapArea, columns: number, rows: number, signal: AbortSignal): Promise<TerrainGrid> {
   const heights = new Float32Array(columns * rows).fill(NaN)
   const lngs = Float64Array.from({ length: columns }, (_, i) => area.west + ((area.east - area.west) * (i + 0.5)) / columns)
-  const top = mercator(area.north)
-  const bottom = mercator(area.south)
-  const lats = Float64Array.from({ length: rows }, (_, i) => ((2 * Math.atan(Math.exp(top + ((bottom - top) * (i + 0.5)) / rows)) - Math.PI / 2) * 180) / Math.PI)
+  const top = mercatorY(area.north)
+  const bottom = mercatorY(area.south)
+  const lats = Float64Array.from({ length: rows }, (_, i) => latOfY(top + ((bottom - top) * (i + 0.5)) / rows))
   const spans = (v: Float64Array) => {
     const out: [number, number][] = []
     for (let i = 0; i < v.length; i++) {
@@ -41,7 +41,7 @@ export async function terrainGrid(elevation: Elevation, area: MapArea, columns: 
         }
         if ((points += x2 - x1) > 2000) {
           points = 0
-          await breathe()
+          await pause()
           if (signal.aborted) return { heights, loading: false, tooWide: false }
         }
       }
@@ -55,7 +55,7 @@ export async function terrainGrid(elevation: Elevation, area: MapArea, columns: 
 export async function sight(elevation: Elevation, s: Sight, signal: AbortSignal): Promise<Coverage> {
   let n = 0
   return coverage(s, async (lat, lng) => {
-    if (++n % 2000 === 0) await breathe()
+    if (++n % 2000 === 0) await pause()
     return (await elevation.altitude(lat, lng, 'later'))?.alt ?? null
   }, signal)
 }

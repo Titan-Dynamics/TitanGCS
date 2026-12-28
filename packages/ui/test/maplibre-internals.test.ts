@@ -1,0 +1,39 @@
+/**
+ * What of MapLibre's own the map reaches into (map/internals.ts), found in the MapLibre the app has: an upgrade that renames
+ * or takes away one fails here and not in the map. Each is looked for as the bundle has it, by what it belongs to where that
+ * is plain there. The ground's shader lines (TERRAIN) are fog.test.ts's.
+ */
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { expect, it } from 'vitest'
+
+const bundle = readFileSync(fileURLToPath(import.meta.resolve('maplibre-gl')), 'utf8')
+
+const internals: [string, RegExp][] = [
+  // glCameraOf
+  ['Map._camera', /\bthis\._camera=new \w+\(/],
+  ['Camera.projectedCamera', /\bget projectedCamera\(\)\{/],
+  ['ProjectedCamera.farZ', /\bfarZ:[\w.]+,projectionMatrix:/],
+  ['Camera.applyStateChange(change)', /\bapplyStateChange\(\w+\)\{/],
+  ['CameraViewState.nearFarZOverride', /\bnearFarZOverride:null\b/],
+  ['NearFarZ { nearZ, farZ }', /\{nearZ:\w+,farZ:\w+\}=/],
+  // tileManagersOf
+  ['Map.style.tileManagers', /\bthis\.style\.tileManagers\b/],
+  ['TileManager._updateRetainedTiles(ideal, zoom)', /\b_updateRetainedTiles\(\w+,\w+\)\{/],
+  ['TileManager._updateRetainedTiles as the manager calls it', /\bthis\._updateRetainedTiles\(\w+,\w+\)/],
+  ['TileManager._source', /\bthis\._source\.hasTile\b/],
+  ['TileManager.used and usedForTerrain', /!this\.used&&!this\.usedForTerrain\b/],
+  // tiledSourceOf
+  ['Source.calculateTileZoom as Map.setSourceTileLodParams gives it', /\bsetSourceTileLodParams\(\w+,\w+,\w+\)\{[\s\S]{0,300}?\.calculateTileZoom=/],
+  ['Source.calculateTileZoom as its tile manager reads it', /\bcalculateTileZoom:this\._source\.calculateTileZoom\b/],
+  // tileIdClassOf
+  [
+    'new OverscaledTileID(overscaledZ, wrap, z, x, y)',
+    /\bconstructor\((\w+),(\w+),(\w+),(\w+),(\w+)\)\{[\s\S]{0,200}?this\.overscaledZ=\1[,;]this\.wrap=\2[,;]this\.canonical=new \w+\(\3,\+?\4,\+?\5\)[,;]this\.key=/,
+  ],
+  ['OverscaledTileID.scaledTo(z)', /\bscaledTo\(\w+\)\{/],
+]
+
+it.each(internals)('finds %s in the MapLibre the app has', (_, pattern) => {
+  expect(pattern.test(bundle)).toBe(true)
+})

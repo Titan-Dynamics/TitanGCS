@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { MirrorState } from '@tgcs/core/api/outputs.ts'
 import { Button, Card, Field, Icon } from '../components/index.ts'
 import { showError } from '../components/dialogs.tsx'
 import { link } from '../stores/clients.ts'
+import { useHostState } from '../stores/follow.ts'
 import { useSetting } from '../stores/settings.ts'
 import { nativeRadio } from './native-radio.ts'
 import { knowRadio, openRadio } from './radios.ts'
@@ -10,11 +11,10 @@ import { knowRadio, openRadio } from './radios.ts'
 /** A copy of what this device's link receives, to a laptop that listens on UDP. The laptop only looks: nothing it sends goes to the aircraft. */
 export function SendToLaptop() {
   const [to, setTo] = useSetting('Mobile_SendTo', ''), [busy, setBusy] = useState(false)
-  const [state, set] = useState<MirrorState>()
-  useEffect(() => {
-    link.call('mirror.state', {}).then(set, console.error)
-    return link.on('mirror', set)
-  }, [])
+  const state = useHostState<MirrorState | undefined>(() => link.call('mirror.state', {}).catch((e: unknown) => {
+    console.error(e)
+    throw e
+  }), (take) => link.on('mirror', take), undefined)
   const m = /^\s*([\w.-]+)(?::(\d{1,5}))?\s*$/.exec(to), host = m?.[1], port = Number(m?.[2] ?? 14550)
   const start = async () => {
     if (!host) return

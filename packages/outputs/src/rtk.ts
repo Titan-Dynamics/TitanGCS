@@ -17,6 +17,7 @@ import {
 } from '@tgcs/core/rtcm/receivers.ts'
 import { observations, partOf, stationPosition, type LatLngAlt, type Part } from '@tgcs/core/rtcm/rtcm3.ts'
 import { messageEvery, poll, readPvt, readSurveyIn, readTimeMode, timeModes, UBLOX_BAUD, ubloxForget, ubloxPosition, ubloxSetup, type Step, type UbxFrame } from '@tgcs/core/rtcm/ubx.ts'
+import { fileStamp, freeName } from '@tgcs/core/util/time.ts'
 import { createTransport, SerialTransport, type SerialOptions } from '@tgcs/transports/index.ts'
 import { NtripTransport } from './ntrip.ts'
 
@@ -214,11 +215,7 @@ class Rtk {
   /** TP's .gpsbase file. Says what is wrong when there can't be one. */
   async #openLog(dir: string | undefined): Promise<string> {
     if (!dir) return ''
-    const two = (n: number) => String(n).padStart(2, '0')
-    const d = new Date()
-    const name = join(dir, `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}`)
-    let file = `${name}.gpsbase`
-    for (let n = 1; existsSync(file); n++) file = `${name}-${n}.gpsbase`
+    const file = `${freeName(join(dir, fileStamp(new Date())), (n) => existsSync(`${n}.gpsbase`))}.gpsbase`
     try {
       await mkdir(dir, { recursive: true })
       const log = createWriteStream(file, { flags: 'wx' })

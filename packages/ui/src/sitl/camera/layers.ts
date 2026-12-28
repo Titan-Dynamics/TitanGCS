@@ -6,9 +6,10 @@
  * Tile (x, y) of a level lives in slot (x mod n, y mod n), so when the camera moves a tile's width only the row coming into
  * reach is loaded, and the rest stay where they are. Where a level has no tile (yet) the shaders take the next coarser one's.
  */
+import { clamp, mod } from '@tgcs/core/util/math.ts'
+import { mercatorX, mercatorY } from '@tgcs/core/util/mercator.ts'
+
 export const TILE = 256
-/** m round the equator (Web Mercator) */
-export const EARTH = 40_075_016.686
 export type Kind = 'image' | 'height'
 export interface Stack { kind: Kind; /** the finest level's zoom */ zoom: number; levels: number; /** tiles across each */ n: number }
 export const IMAGE: Stack = { kind: 'image', zoom: 19, levels: 12, n: 6 }
@@ -21,10 +22,7 @@ export type TileData = { luma: Uint8Array; chroma: Uint8Array } | { heights: Flo
 export type Fetched = TileData | 'none' | null
 
 /** Web Mercator, both axes 0..1, y from the north. */
-export function mercator(lat: number, lng: number): { x: number; y: number } {
-  const s = Math.sin((Math.max(-85.05, Math.min(85.05, lat)) * Math.PI) / 180)
-  return { x: (lng + 180) / 360, y: 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI) }
-}
+export const mercator = (lat: number, lng: number): { x: number; y: number } => ({ x: mercatorX(lng), y: mercatorY(clamp(lat, -85.05, 85.05)) })
 /** The height at a place in a tile, 0..1 from its north-west corner, between its four nearest samples. */
 export function tileHeight(a: Float32Array, u: number, v: number): number {
   const x = Math.min(Math.max(u * TILE - 0.5, 0), TILE - 1), y = Math.min(Math.max(v * TILE - 0.5, 0), TILE - 1)
@@ -32,7 +30,6 @@ export function tileHeight(a: Float32Array, u: number, v: number): number {
   const top = a[at]! + (a[at + 1]! - a[at]!) * (x - i), low = a[at + TILE]! + (a[at + TILE + 1]! - a[at + TILE]!) * (x - i)
   return top + (low - top) * (y - j)
 }
-const mod = (a: number, n: number) => ((a % n) + n) % n
 
 /** wanted, there, or none to be had; or when it failed, ms */
 type State = 'wanted' | 'loaded' | 'none' | number

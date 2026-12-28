@@ -59,7 +59,7 @@ export const desktopMethods = {
   /** The bytes of files the person chose. A shape file brings those that belong to it: .dbf, .prj and .cpg. `folder` is where the window opens. */
   'file.openFiles': method(z.object({ title: z.string(), filters, folder: z.string().optional(), multiple: z.boolean().default(false) })).returns<{ folder: string; files: { name: string; data: Uint8Array }[] } | null>(),
   /** A file the app was asked to open: from the system, the command line, or dropped on the window. */
-  'file.read': method(z.object({ path: z.string().regex(/\.(waypoints|txt|mission|param|parm|stl)$/i) })).returns<{ name: string; data: Uint8Array }>(),
+  'file.read': method(z.object({ path: z.string().regex(/\.(waypoints|txt|mission|param|parm|stl|glb)$/i) })).returns<{ name: string; data: Uint8Array }>(),
   'file.save': method(z.object({ title: z.string(), name: z.string(), filters, text: z.string(), folder: z.string().optional(), /** other text for a file that ends in this: { mission: ... } */ byExtension: z.record(z.string(), z.string()).optional(), /** in place of the text */ data: z.instanceof(Uint8Array).optional() })).returns<{ path: string } | null>(),
   /** `save` is a name to offer for a new file, which somebody else will write. `folder` is where the window opens. */
   'file.choosePath': method(z.object({ title: z.string(), filters, directory: z.boolean().default(false), save: z.string().optional(), folder: z.string().optional() })).returns<string | null>(),

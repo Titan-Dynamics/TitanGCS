@@ -1,9 +1,8 @@
 /** What Geotag Photos is set to and has found. It stays while the app runs, as a window closed by mistake would lose it. */
 import { create } from 'zustand'
 import type { GeotagMatch, GeotagProgress } from '@tgcs/core/api/services-geotag.ts'
-import { showError } from '../../components/index.ts'
+import { showError, withProgress } from '../../components/index.ts'
 import { desktop, link, readSetting, services } from '../../stores/index.ts'
-import { withProgress } from '../maps/progress.tsx'
 
 export type Way = 'cam' | 'trig' | 'time'
 export interface GeotagState {
@@ -79,7 +78,7 @@ async function work<T>(title: string, run: (o: { signal: AbortSignal; onProgress
     if (stopped?.aborted) say('Cancelled')
     else {
       say(`Error ${e instanceof Error ? e.message : String(e)}`)
-      showError(title, e)
+      void showError(title, e)
     }
     return undefined
   }

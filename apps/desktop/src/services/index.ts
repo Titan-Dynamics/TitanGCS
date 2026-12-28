@@ -1,6 +1,8 @@
+import { logRejections } from '../shared/errors.ts'
 import { portOf, type FlashingMessage, type TileReply, type ToServices } from '../shared/ports.ts'
 import { configure, getTile, onFlashing, startServices, stop } from './host.ts'
 
+logRejections('services')
 onFlashing((flashing) => process.parentPort.postMessage({ flashing } satisfies FlashingMessage))
 process.parentPort.on('message', ({ data, ports: [port] }) => {
   if (port) {

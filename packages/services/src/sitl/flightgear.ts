@@ -3,6 +3,7 @@
  * 24, big-endian, once for each step, to 127.0.0.1:5503 + 10 × instance. ArduPilot SITL_State_common / sitl.cpp.
  */
 import type { CameraPose } from '@tgcs/core/api/services-camera.ts'
+import { DEG } from '@tgcs/core/util/math.ts'
 import { createSocket } from 'node:dgram'
 
 const VERSION = 24, SIZE = 408
@@ -13,8 +14,7 @@ export const flightGearPort = (instance: number): number => 5503 + 10 * instance
 /** `alt`: m above sea level. Undefined for anything that isn't such a packet. */
 export function parseFdm(b: Buffer): { lat: number; lng: number; alt: number; roll: number; pitch: number; yaw: number } | undefined {
   if (b.length !== SIZE || b.readUInt32BE(0) !== VERSION) return undefined
-  const deg = 180 / Math.PI
-  return { lng: b.readDoubleBE(8) * deg, lat: b.readDoubleBE(16) * deg, alt: b.readDoubleBE(24), roll: b.readFloatBE(36), pitch: b.readFloatBE(40), yaw: b.readFloatBE(44) }
+  return { lng: b.readDoubleBE(8) / DEG, lat: b.readDoubleBE(16) / DEG, alt: b.readDoubleBE(24), roll: b.readFloatBE(36), pitch: b.readFloatBE(40), yaw: b.readFloatBE(44) }
 }
 
 /** Hears one simulator until the returned function is called. `home`: m above sea level. */

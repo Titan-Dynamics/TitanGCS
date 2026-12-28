@@ -14,6 +14,7 @@ import { MavlinkPort } from '@tgcs/core/sik/mavlink-port.ts'
 import { BytePort } from '@tgcs/core/sik/port.ts'
 import { identifyRadio, loadRadios, programRadio, resetRadios, saveRadios, setFailsafe, watchSignal, type Say } from '@tgcs/core/sik/radio.ts'
 import { SikSession } from '@tgcs/core/sik/session.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 import { createTransport } from '@tgcs/transports/index.ts'
 
 async function openTransport(spec: TransportSpec, signal: AbortSignal): Promise<BytePort> {
@@ -129,7 +130,7 @@ export const terminal: FeatureFactory<typeof terminalMethods> = (ctx) => {
             const out = await ftp.getFile(`${base}/out`, { signal: call.signal }).catch(() => undefined)
             if (out && out.length > shown) call.progress(new TextDecoder().decode(out.subarray(shown)))
             if (out) shown = out.length
-            await new Promise((r) => setTimeout(r, 1000))
+            await sleep(1000)
           }
           return started
         } finally {
@@ -212,7 +213,7 @@ export const makeModules = (openPort: typeof openTransport = openTransport): Fea
         })
         try {
           link.send('PARAM_REQUEST_LIST', to, v)
-          while (!call.signal.aborted && Date.now() - last < 3000 && !(espNeeded.every((n) => got.has(n)) && Date.now() - last > 500)) await new Promise((r) => setTimeout(r, 50))
+          while (!call.signal.aborted && Date.now() - last < 3000 && !(espNeeded.every((n) => got.has(n)) && Date.now() - last > 500)) await sleep(50)
         } finally {
           off()
         }

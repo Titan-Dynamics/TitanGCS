@@ -1,7 +1,5 @@
 /** TP Plugins/TerrainMakerPlugin "Make Terrain DAT": ArduPilot terrain files for the marked area, or for what is on the screen. */
-import { useEffect, useState } from 'react'
-import { confirm, ProgressDialog, prompt, showError, showMessage } from '../../components/index.ts'
-import { ask } from '../../components/dialogs.tsx'
+import { confirm, isCancel, prompt, showError, showMessage, withProgress } from '../../components/index.ts'
 import { services } from '../../stores/index.ts'
 import { plan as screen, type PlanExtension } from '../context.ts'
 import { useDrawing } from '../drawing.ts'
@@ -12,16 +10,6 @@ export const degreesOf = (a: Area): { lat: number; lon: number }[] => {
   const out: { lat: number; lon: number }[] = []
   for (let lat = Math.floor(a.south); lat < Math.ceil(a.north); lat++) for (let lon = Math.floor(a.west); lon < Math.ceil(a.east); lon++) out.push({ lat, lon })
   return out
-}
-
-function Making({ lat, lon, spacing, onDone }: { lat: number; lon: number; spacing: number; onDone(r: { path?: string; error?: unknown }): void }) {
-  const [now, setNow] = useState({ percent: -1, text: 'Starting...' })
-  const [abort] = useState(() => new AbortController())
-  useEffect(() => {
-    services.call('terrain.makeDat', { lat, lon, spacing }, { signal: abort.signal, onProgress: setNow }).then((path) => onDone({ path }), (error: unknown) => onDone({ error }))
-    return () => abort.abort()
-  }, [lat, lon, spacing, abort, onDone])
-  return <ProgressDialog title={`Generate terrain data for Lat ${lat} Lon ${lon}`} percent={now.percent} text={now.text} onCancel={() => abort.abort()} />
 }
 
 async function makeTerrainDat(): Promise<void> {
@@ -42,11 +30,15 @@ async function makeTerrainDat(): Promise<void> {
   if (spacing < 5 || spacing > 100) return showMessage('ERROR', 'Spacing must be between 5 and 100 meters')
   const made: string[] = []
   for (const { lat, lon } of degreesOf(area)) {
-    const r = await ask<{ path?: string; error?: unknown }>((done) => <Making lat={lat} lon={lon} spacing={spacing} onDone={done} />)
-    if (r.path) made.push(r.path)
-    // cancelled: the rest are not made either, where TP goes on with the next and says each was made
-    else if (r.error instanceof Error && r.error.name === 'AbortError') break
-    else if (r.error !== undefined) return showError(title, r.error)
+    let path: string
+    try {
+      path = await withProgress(`Generate terrain data for Lat ${lat} Lon ${lon}`, (w) => services.call('terrain.makeDat', { lat, lon, spacing }, w), { text: 'Starting...' })
+    } catch (e) {
+      // cancelled: the rest are not made either, where TP goes on with the next and says each was made
+      if (isCancel(e)) break
+      return showError(title, e)
+    }
+    if (path) made.push(path)
   }
   if (made.length) await showMessage(title, `Terrain DAT created:\n${made.join('\n')}`)
 }

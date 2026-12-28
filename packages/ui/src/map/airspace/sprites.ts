@@ -1,6 +1,7 @@
 import { AIRCRAFT, GRID } from './aircraft.ts'
+import { radarShapes } from './radarShapes.ts'
 
-/** ADSB's aircraft by category: how large the map draws them, and their outlines for the radar (aircraft.ts). */
+/** ADSB's aircraft: how large the map draws them, and their outlines for the radar (aircraft.ts, and radarShapes.ts for the models it has none of). */
 /** a picture's side, in the 2D map's pixels */
 export const SIZE = 72
 /**
@@ -23,7 +24,8 @@ export function spriteShape(name: string): Path2D {
   const done = shapes.get(name)
   if (done) return done
   const path = new Path2D(), to = new DOMMatrix().translate(-SIZE / 2, -SIZE / 2).scale(SIZE / GRID)
-  for (const d of (AIRCRAFT[name] ?? AIRCRAFT['unknown']!).body) path.addPath(new Path2D(d), to)
+  const own = radarShapes.get(name)
+  for (const d of own ? [own] : (AIRCRAFT[name] ?? AIRCRAFT['unknown']!).body) path.addPath(new Path2D(d), to)
   shapes.set(name, path)
   return path
 }

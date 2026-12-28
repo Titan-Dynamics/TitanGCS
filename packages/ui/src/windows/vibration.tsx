@@ -1,5 +1,5 @@
 import './status.css'
-import { Card, cx } from '../components/index.ts'
+import { Card, cx, KeyValue } from '../components/index.ts'
 import { useField, useSelectedKey } from '../stores/index.ts'
 import { Gauge } from './Gauge.tsx'
 import { NoVehicle } from './NoVehicle.tsx'
@@ -10,7 +10,7 @@ export const showVibration = (): void => showWindow('vibration')
 const Axis = ({ field, name }: { field: string; name: string }) => <Gauge name={name} value={useField(field, 0)} max={VIBRATION_MAX} limits={VIBRATION_LIMITS} decimals={0} />
 function Clips({ field, name }: { field: string; name: string }) {
   const count = useField(field, 0)
-  return <div className="kv"><span className="t2 grow">{name}</span><span className={cx('n s15', count > 0 && 'yl')}>{count}</span></div>
+  return <KeyValue name={name} value={<span className={cx('s15', count > 0 && 'yl')}>{count}</span>} />
 }
 
 /** TP Vibration.cs. */

@@ -3,6 +3,8 @@
  * clear depends on the noise, so the threshold for a wanted share is measured on the texture with the shader's own sampling.
  * TP Scene/CloudField.cs.
  */
+import { mod, smootherstep, smoothstep } from '../util/math.ts'
+
 export interface CloudLayer {
   /** meters above the lowest */
   height: number
@@ -76,12 +78,10 @@ export function dotnetRandom(seed: number): () => number {
 }
 
 function hash(x: number, y: number, period: number, octave: number): number {
-  const wrap = (v: number) => ((v % period) + period) % period
-  let h = (Math.imul(wrap(x), 374761393) + Math.imul(wrap(y), 668265263) + Math.imul(octave, 1274126177)) | 0
+  let h = (Math.imul(mod(x, period), 374761393) + Math.imul(mod(y, period), 668265263) + Math.imul(octave, 1274126177)) | 0
   h = Math.imul(h ^ (h >> 13), 1274126177)
   return (h ^ (h >> 16)) & 255
 }
-const fade = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10)
 
 /** size x size densities from 0 to 1: fractal gradient noise, every octave periodic over the texture. */
 export function cloudTexture(size: number, seed: number): Float32Array {
@@ -96,9 +96,9 @@ export function cloudTexture(size: number, seed: number): Float32Array {
       const g = hash(x0 + i, y0 + j, period, octave)
       return gx[g]! * (fx - i) + gy[g]! * (fy - j)
     }
-    const u = fade(fx)
+    const u = smootherstep(fx)
     const top = at(0, 0) + (at(1, 0) - at(0, 0)) * u
-    return top + (at(0, 1) + (at(1, 1) - at(0, 1)) * u - top) * fade(fy)
+    return top + (at(0, 1) + (at(1, 1) - at(0, 1)) * u - top) * smootherstep(fy)
   }
   const raw = new Float64Array(size * size)
   let min = Infinity
@@ -116,10 +116,6 @@ export function cloudTexture(size: number, seed: number): Float32Array {
 }
 
 const GRID = 120
-const smoothstep = (a: number, b: number, x: number): number => {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
-  return t * t * (3 - 2 * t)
-}
 /** As the graphics card samples it: it wraps, and is bilinear between the texels' middles. */
 function sample(texture: Float32Array, size: number, u: number, v: number): number {
   const x = (u - Math.floor(u)) * size - 0.5

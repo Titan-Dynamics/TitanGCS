@@ -2,6 +2,7 @@ import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { CELLS, type Cell, type CommandInfo, type CommandTable } from '@tgcs/core/mission/commands.ts'
 import type { PlanRow } from '@tgcs/core/mission/editor.ts'
+import { missionNoun } from '@tgcs/core/mission/item.ts'
 import { ALT_MODES, altModeOf } from '@tgcs/core/mission/items.ts'
 import { legColumns, legTexts } from '@tgcs/core/mission/overlay.ts'
 import { Checkbox, cx, Icon, IconButton, LinkButton, Menu, Select, type MenuEntry } from '../components/index.ts'
@@ -12,7 +13,7 @@ import { editor, usePlan } from './context.ts'
 import { aside, dropIndex } from './drag.ts'
 import { addBelow, addBeside, duplicate, pickRow, removeRows } from './edit.ts'
 import { ground, useGround } from './ground.ts'
-import { cellLabel, heading, nameOfPlan, textColumns, type TextColumn } from './table-cells.ts'
+import { cellLabel, heading, textColumns, type TextColumn } from './table-cells.ts'
 
 const GAP = 6, CLOSED = 72
 type Leg = ReturnType<typeof legTexts>
@@ -221,7 +222,7 @@ export function PlanList() {
           <LinkButton className="s12" onClick={() => setEveryOpen(!everyOpen)}>{everyOpen ? 'Collapse All' : 'Expand All'}</LinkButton>
         </div>
       )}
-      <div className={cx('wp-list', drag && 'dragging')} ref={box} role="list" aria-label={type === 0 ? 'Waypoints' : `${nameOfPlan(type)[0]!.toUpperCase()}${nameOfPlan(type).slice(1)}`}>
+      <div className={cx('wp-list', drag && 'dragging')} ref={box} role="list" aria-label={type === 0 ? 'Waypoints' : `${missionNoun(type)[0]!.toUpperCase()}${missionNoun(type).slice(1)}`}>
         <div className="wps" role="presentation" style={{ height: virtual.getTotalSize() }}>
           {virtual.getVirtualItems().map((v) => {
             const row = rows[v.index]

@@ -1,7 +1,9 @@
 /** Runs ArduPilot's simulator. TP GCSViews/SITL.cs StartSITL, StartSwarmChain and StartSwarmSeperate. */
 import type { SitlStatus } from '@tgcs/core/api/services.ts'
 import { cameraDefaults, type CameraAtStart } from '@tgcs/core/api/services-camera.ts'
+import { newpos } from '@tgcs/core/mission/geodesy.ts'
 import type { RadioOptions } from '@tgcs/core/propagation/radio-link.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
@@ -40,16 +42,7 @@ export const MODELS = ['', 'quadplane', 'xplane', 'xplane-heli', 'firefly', '+',
   'calibration', 'plane-jet', 'sailboat', 'motorboat', 'morse-rover', 'rover-skid', 'plane-3d']
 export const HOME = { name: 'Apollo XI Field', lat: 34.174424, lng: -118.480992, heading: 324 }
 /** What TP's four pictures start; vectored is ArduSub's own default. */
-const DEFAULT_MODEL: Record<Vehicle, string> = { copter: '+', plane: 'plane', rover: 'rover', sub: 'vectored' }
-
-/** A point some meters along a heading. TP PointLatLngAlt.newpos. */
-export function newPos(lat: number, lng: number, bearing: number, distance: number): { lat: number; lng: number } {
-  const rad = Math.PI / 180
-  const [a, b, d] = [lat * rad, bearing * rad, distance / 6_378_100]
-  const to = Math.asin(Math.sin(a) * Math.cos(d) + Math.cos(a) * Math.sin(d) * Math.cos(b))
-  const east = Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(to))
-  return { lat: to / rad, lng: lng + east / rad }
-}
+const DEFAULT_MODEL: Record<Vehicle, string> = { copter: 'quad', plane: 'plane', rover: 'rover', sub: 'vectored' }
 
 /** Words as a shell splits them, with quotes; nothing is expanded. */
 export function splitArgs(text: string): string[] {
@@ -149,7 +142,7 @@ export class Sitl {
     return {
       run: this.#run, running: this.#running.length > 0, ...this.#what,
       printed: [...this.#printed].map(([vehicle, p]) => ({ vehicle, lines: linesOf(p) })).filter((p) => p.lines.length > 0),
-      instances: this.#running.map((v) => ({ instance: v.instance, port: FIRST_PORT + 10 * v.instance, sysid: v.sysid, running: v.ready, camera: v.camera.status })),
+      instances: this.#running.map((v) => ({ instance: v.instance, port: FIRST_PORT + 10 * v.instance, ...(v.radio && { radio: v.radio.port }), sysid: v.sysid, running: v.ready, camera: v.camera.status })),
     }
   }
 
@@ -190,7 +183,7 @@ export class Sitl {
       for (let i = o.count - 1; i >= 0; i--) {
         abort.throwIfAborted()
         report({ percent: ((o.count - 1 - i) * 100) / o.count, text: `Starting vehicle ${i + 1}` })
-        const at = newPos(o.lat, o.lng, o.heading, i * o.spacing)
+        const at = newpos({ lat: o.lat, lng: o.lng }, o.heading, i * o.spacing)
         const cwd = join(this.#dir, `${model}${i + 1}`)
         await mkdir(cwd, { recursive: true })
         for (const [name, text] of files) await writeFile(join(cwd, name), text)
@@ -335,7 +328,7 @@ export class Sitl {
       signal.throwIfAborted()
       if (gone) throw new Error(`SITL did not start: ${v.printed.lines.slice(1).slice(-4).join(' ') || 'it ended at once'}`)
       if (Date.now() > until) throw new Error('SITL did not start in 30 seconds')
-      await new Promise((r) => setTimeout(r, 50))
+      await sleep(50)
       // builds that don't say so; looking doesn't use up the one connection it takes
       if (i % 20 === 0 && !(await portFree(FIRST_PORT + 10 * v.instance))) v.ready = true
     }

@@ -2,10 +2,10 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { MAV_CMD } from '@tgcs/core/mavlink/generated/enums.ts'
 import { CHANNELS, channelFunction, channelNames, isReceived, RadioCalibration, sticksOf, type Range } from '@tgcs/core/setup/channels.ts'
-import { Button, Card, showError } from '../../../components/index.ts'
+import { Button, Card, showError, Table, Tr } from '../../../components/index.ts'
 import { ParamCheck } from '../../../params/index.ts'
 import { link, useParams, useSelectedKey } from '../../../stores/index.ts'
-import { About, isRover, ParamRow, PulseBar, refusal, Said, SetupPage, Table, Tr, useArmed, useFirmware, useOptionName, usePulses } from './parts.tsx'
+import { About, isRover, ParamRow, PulseBar, refusal, Said, SetupPage, useArmed, useFirmware, useOptionName, usePulses } from './parts.tsx'
 
 const CHECK = 'Check that the transmitter is on, and the receiver is bound and connected.', WATCHER = 'setup-radio'
 /** the rate the channels come at while they are calibrated */

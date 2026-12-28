@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from 'react'
 import { isBitSet, optionOf, toggleBit } from '@tgcs/core/params/choices.ts'
 import { choicesOf, numberStep, type ParamMeta } from '@tgcs/core/params/metadata.ts'
-import type { Param } from '@tgcs/core/params/param.ts'
+import { roundFloat, type Param } from '@tgcs/core/params/param.ts'
 import { Checkbox, confirm, NumberField, Select, Slider, Switch, type Option } from '../components/index.ts'
 import { useParams, useSelectedKey } from '../stores/index.ts'
 import { useMeta } from './meta.ts'
@@ -44,7 +44,6 @@ export function useParamValue(names: Names, delay = 0): ParamValue {
     },
   }
 }
-const label7 = (n: number) => Number(Math.fround(n).toPrecision(7))
 
 export interface ParamControlProps {
   name: Names
@@ -79,7 +78,7 @@ export function ParamNumber({ name, label, disabled, width = 110, delay = 300, s
       !(await confirm({ title: 'Out of range', text: `${p.name} Value out of range\nDo you want to accept the new value?`, action: 'Accept' }))) return
     if (await p.set(shown * scale)) onWritten?.(shown * scale)
   }
-  const shown = p.value === undefined ? undefined : label7(p.value / scale)
+  const shown = p.value === undefined ? undefined : roundFloat(Math.fround(p.value / scale))
   const field = (
     <NumberField value={shown} onChange={(v) => void set(v)} aria-label={label ?? p.name} disabled={disabled || !p.param} width={width} unit={unit ?? p.meta?.units} {...range} step={by}
       decimals={decimals} steppers={steppers} outOfRange="mark" changed={p.writing} data-tip={p.meta?.description} />

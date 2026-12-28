@@ -79,11 +79,3 @@ export function numberText(value: number, decimals: number): string {
   if (!Number.isFinite(value)) return NONE
   return formatFixed(value, Math.max(0, Math.min(10, decimals)), 0, true)
 }
-/** Seconds as a clock shows them, whole ones gone by: 4:05, or 1:04:05 from an hour on. */
-export function clockText(seconds: number): string {
-  if (!Number.isFinite(seconds)) return NONE
-  const whole = Math.floor(Math.abs(seconds)), hours = Math.floor(whole / 3600), minutes = Math.floor(whole / 60) % 60
-  const two = (n: number) => String(n).padStart(2, '0')
-  const text = hours > 0 ? `${hours}:${two(minutes)}:${two(whole % 60)}` : `${minutes}:${two(whole % 60)}`
-  return seconds < 0 && whole > 0 ? `-${text}` : text
-}

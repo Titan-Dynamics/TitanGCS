@@ -60,12 +60,6 @@
     "progress": {
       "flown": "{palette.pink}"
     },
-    "stats": {
-      "fill": "{palette.cyan}",
-      "good": "{palette.mint}",
-      "slow": "{palette.yellow}",
-      "bad": "{palette.ember}"
-    },
     "hud": {
       "text": "#FFFFFF",
       "target": "{palette.cyan}",
@@ -92,6 +86,8 @@
       "guided": "{palette.pink}",
       "compass": "{palette.cyan}",
       "vehicle": {
+        "primary": "{palette.pink}",
+        "secondary": "{palette.cyan}",
         "heading": "{palette.pink}",
         "bearing": "{palette.mint}",
         "course": "#FFFFFF",
@@ -172,15 +168,9 @@
       "orbit": "{palette.pink}",
       "sky3d": {
         "top": "#1B0B4D",
-        "horizon": "#FF6FB5",
-        "blank": "#FFC2DC"
+        "horizon": "#FF6FB5"
       },
-      "dot3d": "{palette.cyan}",
-      "scene": {
-        "route": "{palette.cyan}",
-        "target": "{palette.pink}",
-        "trail": "#5A1FA8"
-      }
+      "dot3d": "{palette.cyan}"
     }
   },
   "dark": {

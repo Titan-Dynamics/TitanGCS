@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { createSocket, type Socket as Udp } from 'node:dgram'
 import { connect as connectTcp, type Socket } from 'node:net'
 import { connect as connectTls } from 'node:tls'
+import { within } from '@tgcs/core/util/time.ts'
 import { USER_AGENT } from '../http.ts'
 import { type Codec, type Emit } from './nal.ts'
 import { RtpReceiver } from './rtp.ts'
@@ -167,7 +168,7 @@ export async function playRtsp(url: string, emit: Emit, signal: AbortSignal): Pr
 async function session(address: string, transport: 'udp' | 'tcp', emit: Emit, signal: AbortSignal): Promise<boolean> {
   const own = new AbortController(), c = new Connection(address, AbortSignal.any([signal, own.signal]))
   const sockets: Udp[] = []
-  let receiver: RtpReceiver | null = null, alive: NodeJS.Timeout | undefined, silent: NodeJS.Timeout | undefined, dead: NodeJS.Timeout | undefined, playing = '', heard = 0
+  let receiver: RtpReceiver | null = null, alive: NodeJS.Timeout | undefined, dead: NodeJS.Timeout | undefined, playing = '', heard = 0
   try {
     const options = await c.ask('OPTIONS', c.url)
     const described = ok(await c.ask('DESCRIBE', c.url, { Accept: 'application/sdp' }), 'DESCRIBE')
@@ -201,7 +202,7 @@ async function session(address: string, transport: 'udp' | 'tcp', emit: Emit, si
     const timeout = Number(/timeout=(\d+)/.exec(more.join(';'))?.[1] ?? 60)
     const keep = /GET_PARAMETER/.test(options.headers.get('public') ?? '') ? 'GET_PARAMETER' : 'OPTIONS'
     alive = setInterval(() => { c.ask(keep, base).catch(() => {}) }, Math.max(5, timeout / 2) * 1000)
-    const came = await Promise.race([begun, c.closed.then(() => true), new Promise<boolean>((resolve) => { silent = setTimeout(() => { resolve(false) }, transport === 'udp' ? SILENT : REPLY) })])
+    const came = await within(Promise.race([begun, c.closed.then(() => true)]), transport === 'udp' ? SILENT : REPLY, false)
     if (!came) return false
     dead = setInterval(() => { if (heard && Date.now() - heard > DEAD) c.socket.destroy(new Error('The stream stopped')) }, 500)
     const end = await c.closed
@@ -211,7 +212,7 @@ async function session(address: string, transport: 'udp' | 'tcp', emit: Emit, si
     if (signal.aborted) return true
     throw e
   } finally {
-    clearInterval(alive); clearTimeout(silent); clearInterval(dead)
+    clearInterval(alive); clearInterval(dead)
     receiver?.close()
     for (const s of sockets) s.close()
     if (playing && !c.socket.destroyed && !signal.aborted) c.ask('TEARDOWN', playing).catch(() => {}).finally(() => { own.abort() })

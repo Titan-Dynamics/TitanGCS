@@ -1,14 +1,14 @@
 import './maps.css'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { OfflineArea, OfflineAreaStats, OfflinePreview } from '@tgcs/core/api/services.ts'
-import { Button, cx, Dialog, EmptyState, KeyValue, ProgressBar, prompt, Row, showError, showMessage } from '../../components/index.ts'
+import { Button, cx, Dialog, EmptyState, KeyValue, ProgressBar, prompt, Row, showError, showMessage, withProgress } from '../../components/index.ts'
 import { ask } from '../../components/dialogs.tsx'
 import { reloadMap, showAreaOnMap, useMapArea } from '../../map/area.ts'
 import { useProviders } from '../../map/MapView.tsx'
 import { tileUrl } from '../../stores/browser.ts'
+import { followHost } from '../../stores/follow.ts'
 import { desktop, readSetting, services, writeSetting } from '../../stores/index.ts'
 import { downloadArea } from './DownloadArea.tsx'
-import { withProgress } from './progress.tsx'
 import { coverage, day, formatSize, importText, packName, packText, percent, plural, sizeText, spaced, whole } from './text.ts'
 
 const PACK = [{ name: 'Offline map pack', extensions: ['mappack'] }, { name: 'All files', extensions: ['*'] }]
@@ -30,26 +30,21 @@ export default function OfflineMaps() {
   // the area picked or shown for it goes with the window (Alt and a click still drops it with the window open)
   useEffect(() => () => useMapArea.setState({ selected: undefined }), [])
 
-  useEffect(() => {
-    let gone = false
-    const take = (found: readonly OfflineArea[]) => {
-      if (gone) return
+  useEffect(() => followHost<readonly OfflineArea[]>({
+    ask: () => services.call('offline.areas', {}),
+    listen: (take) => services.on('offlineAreas', (a) => {
+      take(a)
+      recount()
+    }),
+    take: (found) => {
       setAreas(found)
       setChosen((was) => {
         const kept = found.filter((a) => was.has(a.id)).map((a) => a.id)
         return new Set(kept.length ? kept : found.slice(0, 1).map((a) => a.id))
       })
-    }
-    const off = services.on('offlineAreas', (a) => {
-      take(a)
-      recount()
-    })
-    services.call('offline.areas', {}).then(take, (e: unknown) => void showError('Offline Maps', e))
-    return () => {
-      gone = true
-      off()
-    }
-  }, [recount])
+    },
+    failed: (e) => void showError('Offline Maps', e),
+  }), [recount])
   // counting walks the disk: one area after the other, and the list is there meanwhile
   useEffect(() => {
     if (!areas) return
@@ -215,10 +210,10 @@ function Facts({ area, stats }: { area: OfflineArea; stats: OfflineAreaStats | u
   const share = stats && coverage(stats)
   return (
     <div className="col grow" style={{ justifyContent: 'space-between', minWidth: 0 }}>
-      <KeyValue name="Size"><span className="n s14">{sizeText(area.area)}</span></KeyValue>
-      <KeyValue name="On disk"><span className="n s14">{stats ? formatSize(stats.bytes) : 'counting…'}</span></KeyValue>
-      <KeyValue name="Added"><span className="n s14">{day(area.created, true)}</span></KeyValue>
-      <KeyValue name="From"><span className="el">{area.source}</span></KeyValue>
+      <KeyValue name="Size" value={<span className="s14">{sizeText(area.area)}</span>} />
+      <KeyValue name="On disk" value={<span className="s14">{stats ? formatSize(stats.bytes) : 'counting…'}</span>} />
+      <KeyValue name="Added" value={<span className="s14">{day(area.created, true)}</span>} />
+      <KeyValue name="From" value={<span className="el">{area.source}</span>} />
       <div className="fx g8">
         <span className="t2">Coverage</span>
         <div className="grow"><ProgressBar label="Coverage" value={share === undefined ? 0 : share * 100} tone={share !== undefined && whole(share) ? 'good' : 'caution'} /></div>

@@ -6,7 +6,7 @@
  * Nothing waits for a movement. The page is as it will be at once: what has left is gone from it and only its picture fades, a
  * press goes to what is there now.
  */
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { showLayer } from '../components/layer.ts'
 import { token } from './tokens.ts'
@@ -265,6 +265,31 @@ export function useSlide(box: RefObject<HTMLElement | null>, open: boolean, done
 export function usePanel(box: RefObject<HTMLElement | null>, open: boolean, done: () => void, mode: 'push' | 'overlay'): void {
   usePush(box, open, done, 'Right', mode === 'push')
   useSlide(box, open, done, mode === 'overlay')
+}
+
+// What stays while it leaves
+
+/**
+ * Whether what opens and closes is still there: true as soon as `open` is, and after it closes until `gone` is called, by the end
+ * of its animation (useFold, usePush, usePanel) or a timer. `gone` is the same function on every render.
+ */
+export function useStay(open: boolean): [there: boolean, gone: () => void] {
+  const [there, setThere] = useState(open)
+  if (open && !there) setThere(true)
+  const gone = useCallback(() => setThere(false), [])
+  return [open || there, gone]
+}
+/** True while `on`, and for `ms` after it goes off: what fades out stays drawn as it does. At once when `ms` is 0 or less. */
+export function useLinger(on: boolean, ms: number): boolean {
+  const [there, gone] = useStay(on)
+  useEffect(() => {
+    if (on || !there) return
+    if (ms <= 0) return gone()
+    const timer = setTimeout(gone, ms)
+    return () => clearTimeout(timer)
+  }, [on, there, ms, gone])
+  // with no time to stay, gone on the render it goes off, not the one after
+  return there && (on || ms > 0)
 }
 
 // The theme

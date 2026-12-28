@@ -1,24 +1,23 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { Endpoint, MirrorState } from '@tgcs/core/api/outputs.ts'
-import { Button, Card, Checkbox, Dot, Field, IconButton, NumberField, Select, showError } from '../../components/index.ts'
+import { Button, Card, Checkbox, Dot, Field, IconButton, KeyValue, NumberField, Select, showError } from '../../components/index.ts'
 import { AllowPort } from '../../connection/AllowPort.tsx'
 import { portName } from '../../connection/format.ts'
+import { useSerialPorts } from '../../connection/ports.ts'
 import { inBrowser } from '../../stores/browser.ts'
+import { useHostState } from '../../stores/follow.ts'
 import { link, useSelectedKey, useSetting } from '../../stores/index.ts'
-import { Bar, Row, serialBauds, useSerialPorts } from './parts.tsx'
+import { Bar, serialBauds } from './parts.tsx'
 
 const kb = (n: number) => `${(n / 1024).toFixed(1)} kB`
 type Type = 'TCP' | 'UDP' | 'Serial'
 const types: readonly Type[] = inBrowser ? ['Serial'] : ['TCP', 'UDP', 'Serial']
+const NONE: MirrorState = { links: [], log: [] }
 /** Copies the vehicle's connection to other programs. TP Controls/SerialOutputPass.cs. */
 export default function Mirror() {
-  const [state, setState] = useState<MirrorState>({ links: [], log: [] })
-  useEffect(() => {
-    void link.call('mirror.state', {}).then(setState, () => {})
-    return link.on('mirror', setState)
-  }, [])
+  const state = useHostState(() => link.call('mirror.state', {}), (take) => link.on('mirror', take), NONE)
   const vehicle = useSelectedKey() !== undefined
-  const ports = useSerialPorts()
+  const ports = useSerialPorts().ports
   const [type, setType] = useState<Type>(types[0]!)
   const [inbound, setInbound] = useState(false)
   const [host, setHost] = useState('127.0.0.1')
@@ -39,15 +38,15 @@ export default function Mirror() {
   return (
     <div className="col g8">
       <Card title="Add a link">
-        <Row name="Type"><Select onCard label="Type" width={230} value={type} options={types.map((v) => ({ value: v, label: v }))} onChange={setType} /></Row>
+        <KeyValue name="Type"><Select onCard label="Type" width={230} value={type} options={types.map((v) => ({ value: v, label: v }))} onChange={setType} /></KeyValue>
         {serial ? <>
-          <Row name="Serial port" hint={ports.length ? undefined : 'No serial port found'}><Select onCard label="Serial port" width={230} value={path || undefined} placeholder="Choose one" options={ports.map((p) => ({ value: p.path, label: portName(p) }))} onChange={setPath} /></Row>
-          {inBrowser && <Row name=""><AllowPort /></Row>}
-          <Row name="Baud rate"><Select onCard label="Baud rate" width={230} value={baud} options={serialBauds.map((b) => ({ value: b, label: String(b) }))} onChange={setBaud} /></Row>
+          <KeyValue name="Serial port" hint={ports.length ? undefined : 'No serial port found'}><Select onCard label="Serial port" width={230} value={path || undefined} placeholder="Choose one" options={ports.map((p) => ({ value: p.path, label: portName(p) }))} onChange={setPath} /></KeyValue>
+          {inBrowser && <KeyValue name=""><AllowPort /></KeyValue>}
+          <KeyValue name="Baud rate"><Select onCard label="Baud rate" width={230} value={baud} options={serialBauds.map((b) => ({ value: b, label: String(b) }))} onChange={setBaud} /></KeyValue>
         </> : <>
-          <Row name="Direction"><Select onCard label="Direction" width={230} value={inbound ? 'in' : 'out'} options={[{ value: 'out', label: 'Connect to the other end' }, { value: 'in', label: 'Wait for the other end' }]} onChange={(v) => setInbound(v === 'in')} /></Row>
-          {!inbound && <Row name="Host"><Field onCard aria-label="Host" width={230} value={host} onChange={setHost} /></Row>}
-          <Row name={inbound ? 'Port of this computer' : 'Port'}><NumberField onCard aria-label="Port" width={230} value={port} onChange={setPort} min={1} max={65535} decimals={0} /></Row>
+          <KeyValue name="Direction"><Select onCard label="Direction" width={230} value={inbound ? 'in' : 'out'} options={[{ value: 'out', label: 'Connect to the other end' }, { value: 'in', label: 'Wait for the other end' }]} onChange={(v) => setInbound(v === 'in')} /></KeyValue>
+          {!inbound && <KeyValue name="Host"><Field onCard aria-label="Host" width={230} value={host} onChange={setHost} /></KeyValue>}
+          <KeyValue name={inbound ? 'Port of this computer' : 'Port'}><NumberField onCard aria-label="Port" width={230} value={port} onChange={setPort} min={1} max={65535} decimals={0} /></KeyValue>
         </>}
         <div className="fx g8">
           <span className="grow"><Checkbox checked={write} onChange={setWrite}>Can control the vehicle</Checkbox></span>

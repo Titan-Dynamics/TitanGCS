@@ -1,3 +1,4 @@
+import { LINK_STEPS } from '../../connection/format.ts'
 import type { Alert, Battery, Frame } from './frame.ts'
 import type { TitanPainter } from './painter.ts'
 import { ITEM_LINE, ITEM_PAIR, distance, fit, fitItems, join, labelSize, lift, lineAt, messageFit, round, time, type Rect } from './rules.ts'
@@ -17,7 +18,7 @@ export function systems(p: TitanPainter, f: Frame): void {
       // three bars, lit past 20, 50 and 80%
       const quality = row.signal, bottom = y + 0.4 * size
       const bars = (lit: boolean) => (path: Path2D) => {
-        for (const [i, past] of [20, 50, 80].entries()) {
+        for (const [i, past] of LINK_STEPS.entries()) {
           const height = (0.4 + 0.3 * i) * 0.8 * size
           if (quality > past === lit) path.rect(left + i * 0.75 * u, bottom - height, 0.45 * u, height)
         }

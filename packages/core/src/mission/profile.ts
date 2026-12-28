@@ -5,11 +5,12 @@
  */
 import { MAV_CMD } from '../mavlink/generated/enums.ts'
 import type { VehicleClass } from '../state/current-state.ts'
+import { DEG } from '../util/math.ts'
 import type { DisplayUnits } from '../util/units.ts'
 import { formatFixed } from './dotnet.ts'
 import { checkFence, isCircleEnforced, isEmptyFence, isFenceActive, type Fence, type FenceBreach } from './fence-check.ts'
 import { isTakeoff, knownHome, missionGraph } from './flight.ts'
-import { DEG, distanceOf, type LatLng, type LatLngAlt } from './geodesy.ts'
+import { distanceOf, EARTH_RADIUS, northEastOf, type LatLng, type LatLngAlt } from './geodesy.ts'
 import type { MissionItem } from './item.ts'
 import { followsTerrain, toAsl } from './items.ts'
 import { missionSegments, SEGMENT } from './segments.ts'
@@ -331,10 +332,8 @@ function nearestOnRoute(samples: readonly ProfileSample[], p: LatLng): { distanc
     const a = samples[i - 1]!
     const b = samples[i]!
     // flat meters around the start of the stretch: close enough to pick the nearest point
-    const perLat = 6371000 * DEG
-    const perLng = perLat * Math.cos(a.lat * DEG)
-    const [bx, by] = [(b.lng - a.lng) * perLng, (b.lat - a.lat) * perLat]
-    const [px, py] = [(p.lng - a.lng) * perLng, (p.lat - a.lat) * perLat]
+    const { east: bx, north: by } = northEastOf(a, b, EARTH_RADIUS * DEG)
+    const { east: px, north: py } = northEastOf(a, p, EARTH_RADIUS * DEG)
     const square = bx * bx + by * by
     const t = square > 0 ? Math.max(0, Math.min(1, (px * bx + py * by) / square)) : 0
     const off = Math.hypot(px - t * bx, py - t * by)
@@ -448,8 +447,4 @@ export function routeUnit(meters: number, units: DisplayUnits): { name: string; 
   const shown = meters * multiplier
   if (name === 'ft' && shown >= 5280) return { name: 'mi', multiplier: multiplier / 5280 }
   return name !== 'ft' && shown >= 1000 ? { name: 'km', multiplier: multiplier / 1000 } : { name, multiplier }
-}
-export function routeDistanceText(meters: number, units: DisplayUnits): string {
-  const { name, multiplier } = routeUnit(meters, units)
-  return `${formatFixed(meters * multiplier, name === units.dist.name ? 0 : 2)} ${name}`
 }

@@ -1,5 +1,5 @@
 import { Disc } from '../components/index.ts'
-import { useMapMode } from './camera.ts'
+import { useMapMode } from './view-mode.ts'
 
 /** Swaps the map between 2D, seen from above, and 3D. The middle button of the mouse tilts it too. */
 export function TiltButton() {

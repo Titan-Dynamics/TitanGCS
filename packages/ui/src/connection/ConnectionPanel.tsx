@@ -13,7 +13,6 @@ import { Tag } from '../components/Tag.tsx'
 import { useFlip } from '../theme/motion.ts'
 import { Icon } from '../theme/Icon.tsx'
 import { can, inBrowser, nativeLinks } from '../stores/browser.ts'
-import { link } from '../stores/clients.ts'
 import { baudKey, connect, connectAuto, disconnect, leave, linkQuality, reopen, useConnectOptions, useConnects, type Connecting } from '../stores/connect.ts'
 import { readSetting, useSetting } from '../stores/settings.ts'
 import { refreshParams } from '../params/actions.ts'
@@ -28,6 +27,7 @@ import { useLaptop } from './laptop.ts'
 import { ShareCard } from './ShareCard.tsx'
 import { useTouch } from '../stores/form.ts'
 import { AllowPort } from './AllowPort.tsx'
+import { useSerialPorts } from './ports.ts'
 import { DesktopDownload } from './DesktopDownload.tsx'
 import { connectNative, useNativePorts } from './native.ts'
 import { listUsbRadios } from './radios.ts'
@@ -52,7 +52,9 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
   const swarm = useShellActions((s) => s.swarm)
   const [auto, setAuto] = useSetting('auto_connect_usb', true) // TP's key
   const [dialog, setDialog] = useState<'options'>()
-  const { ports, error } = useSerialPorts()
+  const found = useSerialPorts(), error = found.error
+  // flight controllers first
+  const ports = found.ports.toSorted((a, b) => Number(isFlightController(b)) - Number(isFlightController(a)))
   const touch = useTouch(), joined = useLaptop((s) => s.status === 'joined' || s.status === 'lost')
   const any = links.length > 0
   const free = ports.filter((p) => !links.some((l) => l.state !== 'closed' && l.label === p.path))
@@ -128,27 +130,6 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
 const Section = ({ title, children }: { title: string; children?: ReactNode }) => <div className="sec"><h3 className="cap">{title}</h3>{children}</div>
 
 /** The serial ports while the panel shows, so the list follows plugging and unplugging. */
-function useSerialPorts(): { ports: SerialPortInfo[]; error: string | undefined } {
-  const [found, setFound] = useState<{ ports: SerialPortInfo[]; error: string | undefined }>({ ports: [], error: undefined })
-  useEffect(() => {
-    let timer: number | undefined
-    let stopped = false
-    const look = async () => {
-      const next = await link.call('ports.list', {}).then((ports) => ({ ports, error: undefined }), (e: Error) => ({ ports: [], error: e.message }))
-      if (stopped) return
-      setFound((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next))
-      timer = window.setTimeout(look, 2000)
-    }
-    void look()
-    return () => {
-      stopped = true
-      window.clearTimeout(timer)
-    }
-  }, [])
-  // flight controllers first
-  return { ...found, ports: found.ports.toSorted((a, b) => Number(isFlightController(b)) - Number(isFlightController(a))) }
-}
-
 /** One that isn't the active one is chosen by a press on it, or Enter. By the maintainer: TP has a Switch To button */
 const pick = (active: boolean, onSwitch: () => void) => (active ? {} : {
   role: 'button', tabIndex: 0, 'data-pick': '', onClick: onSwitch,

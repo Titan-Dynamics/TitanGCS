@@ -6,6 +6,7 @@ import { useEffect } from 'react'
 import { showError } from '../../../components/index.ts'
 import { editor } from '../../../plan/context.ts'
 import { desktop, link, readSetting, writeSetting } from '../../../stores/index.ts'
+import { followHost } from '../../../stores/follow.ts'
 
 export const Ublox = 'UBlox M8P/F9P', Septentrio = 'Septentrio', Unicore = 'Unicore UM982'
 export const networks = { 'UDP Host': 'UDP, sent to this computer', 'UDP Client': 'UDP, from another computer', 'TCP Client': 'TCP, from another computer', NTRIP: 'NTRIP service' } as const
@@ -68,10 +69,6 @@ export const setPosition = (p: Parameters<typeof formatBasePos>[0] | undefined):
 
 export const useRtk = create<{ status: RtkStatus | undefined }>(() => ({ status: undefined }))
 export function useRtkStatus(): RtkStatus | undefined {
-  useEffect(() => {
-    const off = link.on('rtk', (status) => useRtk.setState({ status }))
-    link.call('rtk.status', {}).then((status) => useRtk.setState({ status }), () => undefined)
-    return off
-  }, [])
+  useEffect(() => followHost({ ask: () => link.call('rtk.status', {}), listen: (take) => link.on('rtk', take), take: (status) => useRtk.setState({ status }) }), [])
   return useRtk((s) => s.status)
 }

@@ -1,6 +1,7 @@
 /** The services behind packages/core/src/api/services.ts. They need Node and nothing of Electron. */
 import { servicesMethods, type ElevationModel, type ServicesEvents } from '@tgcs/core/api/services.ts'
 import { serve, type Handlers, type Port, type Server } from '@tgcs/core/rpc/index.ts'
+import { within } from '@tgcs/core/util/time.ts'
 import { basename, join } from 'node:path'
 import { Elevation } from './elevation/elevation.ts'
 import { sight, terrainGrid } from './elevation/grid.ts'
@@ -187,9 +188,6 @@ const model = (f: GeoFile): ElevationModel =>
 
 /** TP SITL.HomeAltitudeAsync: ten seconds for the cell to arrive, then 10 m. */
 async function homeAltitude(elevation: Elevation, lat: number, lng: number): Promise<number> {
-  let timer: NodeJS.Timeout | undefined
-  const late = new Promise<null>((r) => (timer = setTimeout(() => r(null), 10_000)))
-  const alt = await Promise.race([elevation.altitude(lat, lng).catch(() => null), late])
-  clearTimeout(timer)
+  const alt = await within(elevation.altitude(lat, lng).catch(() => null), 10_000, null)
   return alt?.alt ?? 10
 }

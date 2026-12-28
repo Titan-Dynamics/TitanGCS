@@ -1,5 +1,5 @@
 /** A board in its bootloader, written from ArduPilot's Tools/AP_Bootloader/bl_protocol.cpp: the same checks, in the same order. */
-import { crc32Small } from '../../src/firmware/crc.ts'
+import { crc32Small } from '../../src/util/crc.ts'
 import { ByteQueue, type BytePort } from '../../src/firmware/port.ts'
 
 const [OK, FAILED, INSYNC, INVALID, EOC] = [0x10, 0x11, 0x12, 0x13, 0x20]

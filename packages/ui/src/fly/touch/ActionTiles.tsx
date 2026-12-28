@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
+import { unitText } from '@tgcs/core/util/units.ts'
 import { cx, Dialog, Icon, type IconName } from '../../components/index.ts'
 import { clearTrack } from '../../map/index.ts'
 import { useField, useItems, useUnits } from '../../stores/index.ts'
@@ -30,7 +31,7 @@ export function ActionTiles({ v, to, shown }: { v: VehicleInfo | undefined; to: 
   const sheet = open && sheets[open]
   return (
     <div className="tacts">
-      {card('up', 'changes', 'Speed and Altitude', live ? `${(speed * units.speed.multiplier).toFixed(1)} ${units.speed.name}, ${(alt * units.alt.multiplier).toFixed(1)} ${units.alt.name}` : '')}
+      {card('up', 'changes', 'Speed and Altitude', live ? `${unitText(units, 'speed', speed, 1)}, ${unitText(units, 'alt', alt, 1)}` : '')}
       {card('tgt', 'mission', 'Mission', live && items > 1 ? `Now flying to ${wp}` : 'Set waypoint, restart, resume')}
       {card('fly', 'flight', 'Mode and Arming', live ? mode : '')}
       {card('bolt', 'more', 'Do Action', shown.mount ? 'Gimbal, message, reboot' : 'Message, reboot')}

@@ -1,6 +1,7 @@
 /** No-fly zones: the files that come with the app, the user's own, and Hong Kong's from its aviation department. TP NoFly/NoFly.cs, ExtLibs/Utilities/nfz/hknfz.cs. */
 import { openKml, readKmlOverlay } from '../mission/kml.ts'
 import { distanceOf, type LatLng } from '../mission/geodesy.ts'
+import { clamp } from '../util/math.ts'
 
 export interface NoFlyZone {
   name: string
@@ -48,7 +49,6 @@ export class NoFlyZones {
   }
   /** Those with a part this near: by their box, so that a large one isn't missed for its corners being far. */
   near(p: LatLng): NoFlyZone[] {
-    const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b)
     return this.#held.filter((z) => distanceOf(p, { lat: clamp(p.lat, z.south, z.north), lng: clamp(p.lng, z.west, z.east) }) < ZONES_NEAR)
       .map(({ name, description, points, area }) => ({ name, description, points, area }))
   }

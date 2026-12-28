@@ -1,11 +1,12 @@
 import type { Map as GlMap } from 'maplibre-gl'
 import { useEffect } from 'react'
 import { create } from 'zustand'
+import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { readField, useVehicles } from '../stores/vehicles.ts'
 import { useSetting, useUnits } from '../stores/index.ts'
-import { metersPerPixel } from './MapView.tsx'
-import { mapMode, rigged } from './camera.ts'
+import { mapMode, rigged } from './view-mode.ts'
 import { scaleBar } from './scale.ts'
+import { mapSight } from './sight.ts'
 import { OVER } from './clouds.ts'
 import { heightFor, HEIGHTS, type WindMap } from './wind.ts'
 import { windLayer } from './wind-layer.ts'
@@ -34,10 +35,10 @@ export function useWind(map: GlMap, on: boolean): boolean {
     // over the clouds, or they would hide it (clouds.ts OVER), and under the vehicles
     map.addLayer(layer, map.getLayersOrder().find((id) => OVER.includes(id)))
     const refresh = () => {
-      if (document.hidden || !map.getContainer().clientWidth) return
+      if (!mapSight(map).shown() || !map.getContainer().clientWidth) return
       const vehicle = Number(readField('alt', useVehicles.getState().selected)) || 0
       // in the views from the vehicle there is no scale bar: it is the wind where the vehicle is
-      const wanted = height = heightFor(setting, rigged(mapMode(map)) ? Math.max(1, vehicle) : scaleBar(metersPerPixel(map), feet).meters, vehicle, height)
+      const wanted = height = heightFor(setting, rigged(mapMode(map)) ? Math.max(1, vehicle) : scaleBar(metersPerPixel(map.getCenter().lat, map.getZoom()), feet).meters, vehicle, height)
       // what is shown stays until the other is there
       void windAt(wanted).then((wind) => {
         if (over || height !== wanted || !wind || has === wind) return
@@ -49,11 +50,12 @@ export function useWind(map: GlMap, on: boolean): boolean {
       })
     }
     map.on('zoom', refresh)
-    const poll = setInterval(refresh, 3000)
+    const poll = setInterval(refresh, 3000), off = mapSight(map).onChange(refresh)
     refresh()
     return () => {
       over = true
       clearInterval(poll)
+      off()
       map.off('zoom', refresh)
       if (map.getLayer(layer.id)) map.removeLayer(layer.id)
       shows(map)

@@ -5,6 +5,7 @@ import { summarizeLog } from '@tgcs/core/logs/summary.ts'
 import { readdir, readFile, rm, stat } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { walk, writeAtomic } from '../files.ts'
+import { pause } from '../pause.ts'
 import { FileSource } from './source.ts'
 
 /** goes up when a log is summed up in another way: they are read again */
@@ -95,7 +96,7 @@ export class LogIndex {
     let source: FileSource | undefined
     try {
       source = await FileSource.open(f.path)
-      const log = await openLog(source, base.name, { signal, pause: () => new Promise((r) => void setImmediate(r)) })
+      const log = await openLog(source, base.name, { signal, pause })
       if (log.count === 0) return { ...base, damaged: true }
       return { ...base, damaged: false, ...summarizeLog(log) }
     } catch {

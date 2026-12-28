@@ -43,7 +43,7 @@ Tests: `D` is `apps/desktop/test/updater.test.ts`, `LG` is `logging.test.ts` the
 No leak was found. Two things a person will see in Activity Monitor, both found while looking for one:
 
 - With nothing measuring it, the window's footprint grows from 170 MB to about 310 MB in the first 20 minutes on FLY, then falls back to 283 MB at minute 24 and was 286 MB at minute 26, when the run was stopped (the packaged app started without the test tool, measured with `footprint`). Chromium's own memory dump shows this is garbage, not memory that is held: the message events and their copies of the data in the seven bundled plugins' workers, which receive every telemetry update (about 5 a second each) and do too little work for their collector to run often. A forced collection in the workers gave back 42 of the 56 MB gained in 6 minutes; one in the page gave back nothing.
-- Offline, the 3D map asks again for every tile it doesn't have every 30 s (`OFFLINE_MS` in `core/src/map3d/terrain.ts`), about 170 requests each time, each logged by the browser as a 404. This makes about 2 MB a minute of the same kind of garbage, in the tile workers.
+- Offline, the 3D map asked again for every tile it didn't have every 30 s, about 170 requests each time, each logged by the browser as a 404. This made about 2 MB a minute of the same kind of garbage, in its tile workers. That was the old engine, which was taken out by the maintainer: MapLibre draws the 3D map.
 
 Earlier, the long run failed only on those 404 lines (the test machine has no internet and no cached tiles). The test now leaves out failures to load `tile://` addresses, and it collects in the workers as well as the page before it measures.
 

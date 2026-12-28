@@ -5,7 +5,7 @@ import { fencePolygons } from '@tgcs/core/mission/editor.ts'
 import { FOOT_ALPHA, MIDDLE, MIDDLE_ALPHA, UNDER, wallHeight } from '@tgcs/core/map3d/fence.ts'
 import type { MissionItem } from '@tgcs/core/mission/item.ts'
 import { toAsl } from '@tgcs/core/mission/items.ts'
-import type { LatLngAlt } from '@tgcs/core/state/geo.ts'
+import { flatDistance, type LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
 import { LEGACY_STYLE, markerColor, markerStyle, readMissionStyle, segmentStyle, type InsertMarker, type MissionOverlay, type MissionStyle } from '@tgcs/core/mission/overlay.ts'
 import { readField, readParam, useSelectedKey, useSetting } from '../stores/index.ts'
 import { useGround } from './heights.ts'
@@ -18,7 +18,7 @@ import { css, slot, token, useAmount, useTokens } from '../theme/tokens.ts'
 
 /**
  * The height above sea level each of a mission's markers is drawn at, by its number: home on the ground, the others where their
- * frame puts them, relative ones from the ground at home. TP Map3D Overlays/MissionOverlay.cs, core map3d/mission.ts drawHeight.
+ * frame puts them, relative ones from the ground at home. TP Map3D Overlays/MissionOverlay.cs.
  */
 export function missionHeights(overlay: MissionOverlay, ground: (p: LngLat) => number | undefined): Map<number, number> {
   const home = overlay.markers.find((m) => m.number === 0)
@@ -93,13 +93,13 @@ export function MissionLayer({ overlay, current, selected, onClick, onDoubleClic
       const look = segmentStyle(s, style)
       const flown = current !== undefined && s.end !== undefined && s.end.index + 1 < current
       let gone = 0
-      const along = s.path.map((p, i) => (gone += i ? Math.hypot(p.lat - s.path[i - 1]!.lat, (p.lng - s.path[i - 1]!.lng) * Math.cos((p.lat * Math.PI) / 180)) : 0))
+      const along = s.path.map((p, i) => (gone += i ? flatDistance(p, s.path[i - 1]!) : 0))
       const path = s.path.map((p, i): Point3 => ({ lat: p.lat, lng: p.lng, alt: (from ?? to!) + ((to ?? from!) - (from ?? to!)) * (gone ? along[i]! / gone : 0) }))
       const color = flown && look.color === token('map.route.line') ? token('map.route.done') : look.color
       lines.push({ path, color, width: look.width })
       // in the leg's middle, pointing on: a tenth of a straight leg, no shorter than 4 m and no longer than 60
       if (arrows && look.arrow && path.length === 2) {
-        const [a, b] = path as [Point3, Point3], meters = gone * 111_320, long = Math.min(60, Math.max(4, meters * 0.1)) / Math.max(meters, 1e-6)
+        const [a, b] = path as [Point3, Point3], meters = gone, long = Math.min(60, Math.max(4, meters * 0.1)) / Math.max(meters, 1e-6)
         const at = (t: number): Point3 => ({ lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t, alt: a.alt + (b.alt - a.alt) * t })
         if (long < 0.5) lines.push({ path: [at(0.5 - long / 2), at(0.5 + long / 2)], color, width: look.width * 4, taper: true })
       }

@@ -1,8 +1,8 @@
 /** TP ConfigHWOSD.cs and its Layout. */
 import { useState } from 'react'
-import { Button, Card } from '../../../components/index.ts'
+import { Button, Card, KeyValue } from '../../../components/index.ts'
 import { link, useParams, useSelectedKey } from '../../../stores/index.ts'
-import { Said, Setting, SetupPage } from '../mandatory/parts.tsx'
+import { Said, SetupPage } from '../mandatory/parts.tsx'
 import { Missing, NeedsReboot } from './parts.tsx'
 import { osdPorts, RATE } from './osd-ports.ts'
 
@@ -36,7 +36,7 @@ export default function Osd() {
         <div className="cards">
           <Card title="Telemetry for an OSD">
             <p className="about">A board that draws the flight's data over the video only listens: the flight controller has to send it by itself, {RATE} times a second or more.</p>
-            {ports.map((p) => <Setting key={p.port} name={p.port}><span className={p.slow.length ? 'yl' : 'gn'}>{p.slow.length === 0 ? 'Fast enough for an OSD' : `${p.slow.length} of its streams are slower than an OSD needs`}</span></Setting>)}
+            {ports.map((p) => <KeyValue key={p.port} name={p.port}><span className={p.slow.length ? 'yl' : 'gn'}>{p.slow.length === 0 ? 'Fast enough for an OSD' : `${p.slow.length} of its streams are slower than an OSD needs`}</span></KeyValue>)}
             <div className="fx g10 wrap">
               <Button variant="primary" busy={busy} disabled={!key} tip="Raises the streams that are slower, on every port. None is made slower." onClick={() => void raise()}>Enable Telemetry</Button>
               {said && <Said tone={said.bad ? 'bad' : 'good'}>{said.text}</Said>}

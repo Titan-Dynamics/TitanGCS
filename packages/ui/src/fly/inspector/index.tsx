@@ -4,8 +4,9 @@ import type { MessageRate, VehicleInfo } from '@tgcs/core/api/link.ts'
 import { sentKey } from '@tgcs/core/api/link-tools.ts'
 import { messageById, type FieldDef } from '@tgcs/core/mavlink/payload.ts'
 import { NoVehicle } from '../../windows/NoVehicle.tsx'
-import { cx, Dialog, EmptyState, Field, Icon, Select, Splitter, Switch, toast } from '../../components/index.ts'
-import { desktop, link, useLinks, useSetting, useVehicleList } from '../../stores/index.ts'
+import { cx, Dialog, EmptyState, Field, Icon, Select, Splitter, Switch, toClipboard } from '../../components/index.ts'
+import { link, useLinks, useSetting, useVehicleList } from '../../stores/index.ts'
+import { poll } from '../../stores/follow.ts'
 import { closeWindow, showNode } from '../../windows/WindowHost.tsx'
 import { FieldGraph } from './FieldGraph.tsx'
 import { componentName, fieldKeyTitle, fieldsOf, formatBandwidth, formatField, formatRate, isGraphable, matches, type FieldKey } from './fields.ts'
@@ -118,7 +119,7 @@ export default function Inspector() {
     } else if ((e.key === 'Enter' || e.key === ' ') && l && l.level < 3) toggle(l)
     else if (e.key === 'Escape' && current !== undefined) setCurrent(undefined)
     else if (e.key.toLowerCase() === 'c' && (e.ctrlKey || e.metaKey) && l) {
-      desktop.call('clipboard.write', { text: copyText(l) }).then(() => toast({ key: 'copied', title: 'Copied' }), console.error)
+      toClipboard(copyText(l), 'Copied')
     } else return
     e.preventDefault()
     e.stopPropagation()
@@ -194,22 +195,12 @@ export function showGraph(k: FieldKey): void {
 function useRates(vehicles: readonly VehicleInfo[]): ReadonlyMap<string, readonly MessageRate[]> {
   const [rates, setRates] = useState<ReadonlyMap<string, readonly MessageRate[]>>(new Map())
   const keys = vehicles.map((v) => v.key).join('\n')
-  useEffect(() => {
-    let stopped = false, timer: number | undefined
-    const ask = async () => {
-      const list = keys === '' ? [] : keys.split('\n')
-      // one that has just gone has none
-      const all = await Promise.all(list.map(async (k) => [k, await link.call('inspector.rates', { vehicle: k }).catch(() => [])] as const))
-      if (stopped) return
-      setRates(new Map(all))
-      timer = window.setTimeout(() => void ask(), REFRESH)
-    }
-    void ask()
-    return () => {
-      stopped = true
-      window.clearTimeout(timer)
-    }
-  }, [keys])
+  // what was shown stays until the first answer for other vehicles: an empty tree would stop the watches and close the graph
+  useEffect(() => poll(async () => {
+    const list = keys === '' ? [] : keys.split('\n')
+    // one that has just gone has none
+    return new Map(await Promise.all(list.map(async (k) => [k, await link.call('inspector.rates', { vehicle: k }).catch(() => [])] as const)))
+  }, REFRESH, setRates), [keys])
   return rates
 }
 function useWatched(list: string): void {

@@ -1,10 +1,9 @@
 /** What the Legacy HUD works out before it draws: TP HUD.cs doPaint. No canvas. */
+import { angleDiff, clamp } from '@tgcs/core/util/math.ts'
 import type { HudData } from '../data.ts'
-import { angleDiff } from '../geometry.ts'
 
 /** C#'s division of whole numbers */
 export const int = (v: number): number => Math.trunc(v) || 0
-export const clamp = (v: number, most: number): number => Math.max(-most, Math.min(most, v))
 
 /** Every size of it, in whole pixels as TP has them. */
 export function layout(W: number, H: number) {
@@ -49,12 +48,12 @@ export function courseMark(heading: number, course: number): number | undefined 
 /** A bearing on the bar: degrees from its left end, or the end that it is past. */
 export function onBar(bearing: number, heading: number): { at: number; past: -1 | 0 | 1 } {
   const off = angleDiff(bearing, heading)
-  return { at: clamp(off, 60) + 60, past: off < -60 ? -1 : off > 60 ? 1 : 0 }
+  return { at: clamp(off, -60, 60) + 60, past: off < -60 ? -1 : off > 60 ? 1 : 0 }
 }
 
 /** The bar beside a tape for how fast it changes: down from the middle, its slanted end `peak` nearer. */
 export function rate(value: number, height: number, wedge: number): { to: number; peak: number } {
-  const to = -(clamp(value, 6) / 12) * height || 0
+  const to = -(clamp(value, -6, 6) / 12) * height || 0
   return { to, peak: Math.abs(to) < wedge ? -to || 0 : -Math.sign(to) * wedge || 0 }
 }
 /** The readout under the speed tape. */

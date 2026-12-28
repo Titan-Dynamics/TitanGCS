@@ -16,9 +16,12 @@ import { multiply } from '@tgcs/core/map3d/matrix.ts'
 import { fogRange, viewRadius } from '@tgcs/core/map3d/tiles.ts'
 import { deckFragment, deckVertex, overFragment, overVertex, skyCloudFragment } from './weather-shaders.ts'
 import { fastRef, readSetting } from '../stores/index.ts'
+import { onSettings } from '../stores/settings.ts'
 import { useVehicles } from '../stores/vehicles.ts'
 import { rgbOf } from '../theme/tokens.ts'
-import { cameraEye, haze, viewHeight } from './camera.ts'
+import { viewHeight } from './camera.ts'
+import { driftDelay } from './drift.ts'
+import { cameraEye } from './eye.ts'
 import { baseOf } from './poses.ts'
 import { CloudMap } from './cloud-map.ts'
 import { Lightning } from './lightning.ts'
@@ -26,6 +29,8 @@ import { weatherRain, RainMap } from './rain-map.ts'
 import { Relief } from './relief.ts'
 import type { Reading } from './weather.ts'
 import { isReady, rendererOf } from './scene3d.ts'
+import { mapSight, repaint } from './sight.ts'
+import { haze } from './sky.ts'
 
 /** a sheet in meters east and north of the eye's place, at a height above sea level */
 const vertex = `precision highp float;
@@ -46,7 +51,7 @@ const HIGHEST = 30_000
 const RISE = 900
 /** how much of TP's opacity each layer has: softer over the map, by the maintainer */
 const SOFT = 0.85
-/** the clouds drift: drawn again this often while they are in sight and nothing else moves the map, in ms */
+/** drawn again at least this often while their height still eases to the vehicle's, in ms */
 const DRIFT_MS = 120
 
 // Only populated while a live cloud forecast is selected.
@@ -68,7 +73,6 @@ class Clouds implements CustomLayerInterface {
   readonly #scene = Object.assign(new Scene(), { matrixWorldAutoUpdate: false })
   readonly #camera = new Camera()
   #sheets: Mesh<BufferGeometry, RawShaderMaterial>[] | undefined
-  readonly #drift = CLOUD_LAYERS.map(() => new Vector2())
   #base = NaN
   #deck: ReturnType<typeof deckOf> | undefined
   #height = NaN
@@ -136,20 +140,18 @@ class Clouds implements CustomLayerInterface {
     const place = multiply(Array.from(args.defaultProjectionData.mainMatrix), [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, at.x, at.y, 0, 1])
     // the eye's place in meters, which the texture is laid out by: the clouds stay over the ground as the camera goes
     const { e, n } = toUtm(eye.lat, eye.lng, zoneFor(eye.lat, eye.lng))
+    const time = Date.now() / 1000
     // the HUD's horizon, half way to white, as the sky's is
     const color = rgbOf('map.sky3d.horizon').map((v) => (v * 0.5 + 127.5) / 255) as [number, number, number]
     const shown: Mesh[] = []
     this.#sheets.forEach((mesh, i) => {
       if (!over[i]) return
       const l = CLOUD_LAYERS[i]!, u = mesh.material.uniforms
-      const drift = this.#drift[i]!
-      drift.x += l.windX * dt
-      drift.y += l.windY * dt
       ;(u['place']!.value as Matrix4).fromArray(place)
       u['halfSize']!.value = radius * CLOUD_FADE.end
       u['z']!.value = this.#base + l.height
       u['eyeZ']!.value = eye.alt
-      ;(u['offset']!.value as Vector2).set(wrap((e - drift.x) / l.scaleX), wrap((n - drift.y) / l.scaleY))
+      ;(u['offset']!.value as Vector2).set(wrap((e - l.windX * time) / l.scaleX), wrap((n - l.windY * time) / l.scaleY))
       u['cover']!.value = Math.min(1, density / 100)
       u['opacity']!.value = l.opacity * SOFT * under[i]!
       ;(u['fade']!.value as Vector2).set(radius * CLOUD_FADE.start, radius * CLOUD_FADE.end)
@@ -160,8 +162,14 @@ class Clouds implements CustomLayerInterface {
     // the highest first: each is seen through the ones under it
     this.#scene.children = shown.reverse()
     rendererOf(map, gl).render(this.#scene, this.#camera)
+    // They drift: drawn again as the nearest that can be seen has moved by half a pixel, where nothing else has drawn the map
+    // first, as a camera that moves does. Not while the map is out of sight, which is drawn as it is back
     clearTimeout(this.#timer)
-    this.#timer = setTimeout(() => { try { map.triggerRepaint() } catch { /* gone */ } }, DRIFT_MS)
+    this.#timer = undefined
+    const sheets = CLOUD_LAYERS.flatMap((l, i) => (over[i] ? [{ above: this.#base + l.height - eye.alt, speed: Math.hypot(l.windX, l.windY) }] : []))
+    let wait = driftDelay(sheets, { pitch: map.getPitch(), roll: map.getRoll(), fov: map.getVerticalFieldOfView(), width: gl.drawingBufferWidth, height: gl.drawingBufferHeight })
+    if (Math.abs(base - this.#base) > 1) wait = Math.min(wait, DRIFT_MS)
+    if (Number.isFinite(wait) && mapSight(map).shown()) this.#timer = setTimeout(() => { try { repaint(map) } catch { /* gone */ } }, wait)
   }
 
   /**
@@ -219,7 +227,7 @@ class Clouds implements CustomLayerInterface {
       if (flash) u.flash.value.set((flash.x - c.x - Math.round(flash.x - c.x)) / reach, (flash.y - c.y) / reach, Math.max(25_000 * meter / reach, 0.05), flash.light)
       else u.flash.value.w = 0
       clearTimeout(this.#timer)
-      if (again !== undefined) this.#timer = setTimeout(() => { try { map.triggerRepaint() } catch { /* gone */ } }, again)
+      if (again !== undefined) this.#timer = setTimeout(() => { try { repaint(map) } catch { /* gone */ } }, again)
       const renderer = rendererOf(map, gl)
       deck.picture.setSize(Math.ceil(gl.drawingBufferWidth / COARSE), Math.ceil(gl.drawingBufferHeight / COARSE))
       renderer.setRenderTarget(deck.picture)
@@ -237,7 +245,7 @@ class Clouds implements CustomLayerInterface {
       renderer.render(deck.over, this.#camera)
     }
     // it stands still: drawn again only while something of it changes
-    if (settling || looking || clouds.coming(now)) map.triggerRepaint()
+    if (settling || looking || clouds.coming(now)) repaint(map)
   }
 }
 
@@ -298,4 +306,11 @@ export function addClouds(map: GlMap): void {
   place()
   // other layers come and go with the screen's parts
   map.on('styledata', place)
+  // as many as Map Settings has, at once: nothing else may draw the map for a while
+  let density = readSetting('map3d_cloud_density', DEFAULT_DENSITY)
+  const off = onSettings(() => {
+    if (density === (density = readSetting('map3d_cloud_density', DEFAULT_DENSITY))) return
+    try { repaint(map) } catch { /* gone */ }
+  })
+  map.once('remove', off)
 }

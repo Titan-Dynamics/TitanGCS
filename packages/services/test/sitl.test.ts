@@ -1,3 +1,4 @@
+import { newpos } from '@tgcs/core/mission/geodesy.ts'
 import { spawn } from 'node:child_process'
 import { chmodSync, existsSync, readFileSync, statSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
@@ -6,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { downloadFiles, isCurrent } from '../src/http.ts'
 import { end } from '../src/sitl/end.ts'
 import { copyAircraft, defaultParams, kindOf, percentOf, programFor, progressText, simulatorImage, sizeText, type ImageOptions } from '../src/sitl/images.ts'
-import { defaultFiles, identity, newPos, sitlArgs, splitArgs, swarmArgs } from '../src/sitl/sitl.ts'
+import { defaultFiles, identity, sitlArgs, splitArgs, swarmArgs } from '../src/sitl/sitl.ts'
 import { defaultParamFiles, parseVehicleInfo } from '../src/sitl/vehicle-info.ts'
 import { fakeFetch, hostWith, localServer, noFetch, put, tempDir } from './helpers.ts'
 
@@ -129,6 +130,11 @@ describe('simulator programs', () => {
     const o = options({ bundled, platform: 'darwin', arch: 'arm64' })
     for (const release of ['DEV', 'OFFICIAL', 'asDownloaded'] as const) expect(await simulatorImage('copter', release, o)).toBe(program)
     expect(await defaultParams('copter', '+', o)).toBe('A 1\n')
+    // where only the parameters are the app's, they stand in for those that can't be had, and not for those that can
+    const windows = { ...o, platform: 'win32' as const, arch: 'x64' }
+    expect(await defaultParams('copter', '+', { ...windows, fetch: fakeFetch(() => new Response('', { status: 503 })).fetch })).toBe('A 1\n')
+    expect(await defaultParams('copter', '+', { ...windows, offline: true })).toBe('A 1\n')
+    expect(await defaultParams('copter', '+', { ...windows, dir: tempDir(), fetch: fakeFetch((url) => new Response(String(url).endsWith('.py') ? info : 'A 2')).fetch })).toBe('A 2\n')
     expect(await programFor('copter', 'tracker', o)).toBe('tracker')
     expect(await programFor('copter', 'tracker', { ...o, platform: 'win32', arch: 'x64' })).toBe('copter')
     await expect(simulatorImage('copter', 'DEV', { ...o, arch: 'x64' })).rejects.toThrow('Build it from the ArduPilot source')
@@ -201,7 +207,7 @@ describe('arguments', () => {
     expect(identity(7)).toContain('SYSID_THISMAV=7\nMAV_SYSID=7\nSIM_TERRAIN=0\n')
   })
   it('set a swarm out along the heading', () => {
-    const p = newPos(10, 20, 90, 111_319.49)
+    const p = newpos({ lat: 10, lng: 20 }, 90, 111_319.49)
     expect(p.lat).toBeCloseTo(10, 2)
     expect(p.lng).toBeCloseTo(20 + 1 / Math.cos((10 * Math.PI) / 180), 2)
   })
@@ -252,13 +258,13 @@ describe.skipIf(process.platform === 'win32')('running', () => {
     expect(at.port % 10).toBe(0)
     const s = await client.call('sitl.status', {})
     // no camera is asked for
-    expect(s).toMatchObject({ running: true, vehicle: 'copter', model: '+', instances: [{ port: at.port, sysid: 1, running: true, camera: { on: false, live: false, mode: 'Digital 720p', port: 8554 } }] })
+    expect(s).toMatchObject({ running: true, vehicle: 'copter', model: 'quad', instances: [{ port: at.port, sysid: 1, running: true, camera: { on: false, live: false, mode: 'Digital 720p', port: 8554 } }] })
     const [{ vehicle, lines }] = s.printed as [{ vehicle: number; lines: string[] }]
     expect([s.printed.length, vehicle]).toEqual([1, 0])
-    expect(lines).toContain(`home ${join(dataDir, 'sitl', '+')}`)
-    expect(lines.find((l) => l.startsWith('args'))).toContain('-M+ -O1,2,3,4 -s1')
+    expect(lines).toContain(`home ${join(dataDir, 'sitl', 'quad')}`)
+    expect(lines.find((l) => l.startsWith('args'))).toContain('-Mquad -O1,2,3,4 -s1')
     expect(lines.find((l) => l.startsWith('args'))).toContain('wind.parm')
-    expect(readFileSync(join(dataDir, 'sitl', '+', 'wind.parm'), 'utf8')).toContain('SIM_WIND_SPD 0')
+    expect(readFileSync(join(dataDir, 'sitl', 'quad', 'wind.parm'), 'utf8')).toContain('SIM_WIND_SPD 0')
     await client.call('sitl.stop', {})
     // the map is back: nothing of it is kept
     expect(await client.call('sitl.status', {})).toMatchObject({ running: false, printed: [], run: s.run + 1 })

@@ -1,6 +1,7 @@
 import './Popover.css'
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { clamp } from '@tgcs/core/util/math.ts'
 import { useLeave } from '../theme/motion.ts'
 import { useTouch } from '../stores/form.ts'
 import { IconButton } from './Button.tsx'
@@ -36,16 +37,16 @@ export interface PopoverProps {
 const gap = 4
 /** Where a box of this size goes: beside its anchor, on the other side when there is no room, and always inside the window. */
 export function place(box: { width: number; height: number }, at: { left: number; top: number; right: number; bottom: number }, placement: Placement, room: { width: number; height: number }) {
-  const clamp = (v: number, size: number, total: number) => Math.max(gap, Math.min(v, total - size - gap))
+  const fit = (v: number, size: number, total: number) => clamp(v, gap, total - size - gap)
   if (placement === 'right') {
     const right = at.right + gap
     const left = right + box.width + gap <= room.width ? right : at.left - gap - box.width
-    return { left: clamp(left, box.width, room.width), top: clamp(at.top - 6, box.height, room.height) }
+    return { left: fit(left, box.width, room.width), top: fit(at.top - 6, box.height, room.height) }
   }
   const below = at.bottom + gap
   const above = at.top - gap - box.height
   const top = below + box.height + gap <= room.height || above < gap ? below : above
-  return { left: clamp(placement === 'below-end' ? at.right - box.width : at.left, box.width, room.width), top: clamp(top, box.height, room.height) }
+  return { left: fit(placement === 'below-end' ? at.right - box.width : at.left, box.width, room.width), top: fit(top, box.height, room.height) }
 }
 
 /** the least a list is cut down to: a few rows */

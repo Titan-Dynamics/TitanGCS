@@ -1,3 +1,5 @@
+import { clockText } from '@tgcs/core/util/time.ts'
+
 /** A telemetry log found: its path under the log folder, its size, and when it was last written (ms since 1970). */
 export interface LogFile { relativePath: string; size: number; modified: number }
 export interface Log {
@@ -72,13 +74,8 @@ export function typeName(folder: string): string {
 
 /** TP TelemetryLogs.FormatSize */
 export const sizeText = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.trunc((bytes + 512) / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`)
-const pad = (n: number) => String(n).padStart(2, '0')
 /** "6:02", "1:02:03" */
-export function durationText(ms: number, ceil = false): string {
-  const s = Math.max(0, ceil ? Math.ceil(ms / 1000) : Math.floor(ms / 1000))
-  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60
-  return h > 0 ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`
-}
+export const durationText = (ms: number, ceil = false): string => clockText(Math.max(0, ms / 1000), { round: ceil ? 'ceil' : 'floor' })
 
 /** The path under the log folder; a log that isn't in it stands alone. */
 export function relativeTo(root: string, path: string): string {

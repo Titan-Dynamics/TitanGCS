@@ -1,16 +1,16 @@
 /** TP ConfigESCCalibration.cs. */
 import { useState } from 'react'
-import { Button, Card, confirm } from '../../../components/index.ts'
+import { Button, Card, confirm, KeyValue } from '../../../components/index.ts'
 import { ParamNumber, ParamSelect, writeParam } from '../../../params/index.ts'
 import { useParams, useSelectedKey } from '../../../stores/index.ts'
-import { About, Said, Setting, SetupPage, useArmed } from './parts.tsx'
+import { About, Said, SetupPage, useArmed } from './parts.tsx'
 
 export default function Esc() {
   const vehicle = useSelectedKey(), params = useParams(), armed = useArmed(), [set, setSet] = useState(false)
   const row = (title: string, what: string, hint: string, max: number, step: number) => {
     // a quadplane's are the same, under names of its own
     const names = [`MOT_${what}`, `Q_M_${what}`]
-    return names.some((n) => params.has(n)) && <Setting name={title} hint={hint}><ParamNumber name={names} label={title} min={0} max={max} step={step} decimals={step < 1 ? 2 : 0} width={110} {...(step >= 1 && { unit: 'µs' })} /></Setting>
+    return names.some((n) => params.has(n)) && <KeyValue name={title} hint={hint}><ParamNumber name={names} label={title} min={0} max={max} step={step} decimals={step < 1 ? 2 : 0} width={110} {...(step >= 1 && { unit: 'µs' })} /></KeyValue>
   }
   const motors = params.has('MOT_PWM_MIN') || params.has('Q_M_PWM_MIN') || params.has('MOT_SPIN_ARM') || params.has('Q_M_SPIN_ARM')
   const start = async () => {
@@ -21,7 +21,7 @@ export default function Esc() {
     <SetupPage title="ESC Calibration" width={1100} warning="Remove the propellers">
       {!motors ? <About>This vehicle has no multirotor motors. Its throttle output&apos;s range is set on Servo Output.</About> : <div className="cards">
         <Card title="Motors">
-          <Setting name="ESC Type"><ParamSelect name={['MOT_PWM_TYPE', 'Q_M_PWM_TYPE']} label="ESC Type" /></Setting>
+          <KeyValue name="ESC Type"><ParamSelect name={['MOT_PWM_TYPE', 'Q_M_PWM_TYPE']} label="ESC Type" /></KeyValue>
           {row('Output PWM Min', 'PWM_MIN', "The bottom of your ESCs' range, not 0", 1500, 1)}{row('Output PWM Max', 'PWM_MAX', "The top of your ESCs' range, not 0", 2200, 1)}
           {row('Spin when Armed', 'SPIN_ARM', 'How fast the motors turn while armed with the throttle at zero, from 0 to 1', 1, 0.01)}{row('Spin minimum', 'SPIN_MIN', 'A little more than when armed, from 0 to 1', 1, 0.01)}
           {row('Spin maximum', 'SPIN_MAX', 'Most ESCs take no more at the very top of their range, from 0 to 1', 1, 0.01)}

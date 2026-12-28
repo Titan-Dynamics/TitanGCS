@@ -1,30 +1,5 @@
 /** TP PointLatLngAlt.cs, as far as the state needs it. Degrees and meters. */
-export interface LatLngAlt {
-  lat: number
-  lng: number
-  alt: number
-  tag?: string
-}
-
-const deg2rad = Math.PI / 180
-
-/** Meters (GetDistance and GetDistance2, which are the same formula). */
-export function distance(a: LatLngAlt, b: LatLngAlt): number {
-  const lat1 = a.lat * deg2rad
-  const lat2 = b.lat * deg2rad
-  const h = Math.sin((lat2 - lat1) / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(((b.lng - a.lng) * deg2rad) / 2) ** 2
-  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h)) * 1000
-}
-
-/** Degrees, 0 to 360. */
-export function bearing(a: LatLngAlt, b: LatLngAlt): number {
-  const lat1 = a.lat * deg2rad
-  const lat2 = b.lat * deg2rad
-  const dLng = (b.lng - a.lng) * deg2rad
-  const y = Math.sin(dLng) * Math.cos(lat2)
-  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng)
-  return (Math.atan2(y, x) / deg2rad + 360) % 360
-}
+import type { LatLngAlt } from '../mission/geodesy.ts'
 
 type Point = LatLngAlt
 const orientation = (p: Point, q: Point, r: Point): 0 | 1 | 2 => {

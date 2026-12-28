@@ -1,10 +1,9 @@
 import { create } from 'zustand'
-import { ADSB_EMITTER_TYPE as E } from '@tgcs/core/mavlink/generated/enums.ts'
 import type { TrafficState } from '@tgcs/core/api/traffic.ts'
 import { distanceOf } from '@tgcs/core/mission/geodesy.ts'
-import { categoryName, DEFAULT_SERVER, emitterOf, migrateServer, predict, type Plane } from '@tgcs/core/outputs/adsb/index.ts'
+import { categoryName, DEFAULT_SERVER, migrateServer, predict, type Plane } from '@tgcs/core/outputs/adsb/index.ts'
 import { fastRef, link, readSetting, useVehicles } from '../../stores/index.ts'
-import type { DisplayUnits } from '@tgcs/core/util/units.ts'
+import { unitText, type DisplayUnits } from '@tgcs/core/util/units.ts'
 import { pure, trafficColor, type TrafficColors } from '@tgcs/core/map3d/traffic.ts'
 import { amount, rgbOf, token, type TokenName } from '../../theme/tokens.ts'
 
@@ -69,6 +68,8 @@ useTraffic.subscribe(({ planes }) => {
 })
 /** The most aircraft the map shows, the nearest (by the maintainer): Max beside its ADSB tick */
 export const ADSB_MOST = 'adsb_max_shown', ADSB_MOST_DEFAULT = 100
+/** The aircraft are models in Chase and FPV too, where they are else lights (swap.ts): off until turned on */
+export const ADSB_MODELS = 'adsb_always_models'
 /** Where the nearest are counted from: the active vehicle, or with none the middle of the map's view. */
 export function trafficFrom(middle: { lat: number; lng: number }): { lat: number; lng: number } {
   const mine = fastRef(useVehicles.getState().selected ?? '').current
@@ -97,31 +98,25 @@ export function trafficConfig(read: (key: string, fallback: string) => string): 
   }
 }
 
-/** TP GMapMarkerADSBPlane: the picture for each kind, and its scale */
-export function sprite(category: string): { name: string; scale: number } {
-  const pictures: Record<number, [string, number?]> = {
-    [E.LIGHT]: ['light'], [E.SMALL]: ['small'], [E.LARGE]: ['large', 1.25], [E.HIGH_VORTEX_LARGE]: ['heavy', 1.5], [E.HEAVY]: ['heavy', 1.5], [E.HIGHLY_MANUV]: ['highly_manuv'],
-    [E.ROTOCRAFT]: ['rotocraft'], [E.GLIDER]: ['balloon'], [E.LIGHTER_AIR]: ['balloon'], [E.PARACHUTE]: ['parachute'], [E.ULTRA_LIGHT]: ['balloon'], [E.UAV]: ['uav'],
-    [E.EMERGENCY_SURFACE]: ['emergency_surface'], [E.SERVICE_SURFACE]: ['service_surface'], [E.POINT_OBSTACLE]: ['balloon'],
-  }
-  const [name, scale = 1] = pictures[emitterOf(category)] ?? ['unknown']
-  return { name, scale: scale * 0.5 }
-}
+export { sprite } from './trafficModels.ts'
+/** An aircraft's color while no vehicle is connected, which it could be near to. */
 export const planeColor = (p: Pick<Plane, 'onGround' | 'threat'>): string => (p.onGround ? token('map.traffic.grounded') : p.threat === 2 ? token('map.traffic.danger') : token('map.traffic.plane'))
 const colorsOf = (part: 'traffic.away' | 'radar'): TrafficColors => {
   const of = (which: keyof TrafficColors) => rgbOf(`map.${part}.${which}` satisfies TokenName).map((c) => c / 255) as unknown as TrafficColors['near']
   return { near: of('near'), middle: of('middle'), far: of('far'), ground: of('ground') }
 }
-/** What the map's views from the side color an aircraft by, how far it is: the theme's (core/src/map3d/traffic.ts trafficColor). */
+/** What the map colors an aircraft and its light by, how far it is: the theme's (core/src/map3d/traffic.ts trafficColor). */
 export const awayColors = (): TrafficColors => colorsOf('traffic.away')
 /** The same for the radar, which has its own, brighter. */
 export const radarColors = (): TrafficColors => colorsOf('radar')
 /**
- * The color on the radar of an aircraft so far from the vehicle, in meters, whatever view the map is in: by how far it is, and
- * that of a near one wherever the vehicle or its feed says it is about to collide.
+ * The color of an aircraft so far from the vehicle, in meters, on the map and on the radar: by how far it is, and that of a near
+ * one wherever the vehicle or its feed says it is about to collide.
  */
+export const nearnessColor = (p: Pick<Plane, 'onGround' | 'threat'>, away: number, colors: TrafficColors) => (!p.onGround && p.threat === 2 ? colors.near : trafficColor(away, p.onGround, colors))
+/** The same on the radar, whatever view the map is in. */
 export function threatColor(p: Pick<Plane, 'onGround' | 'threat'>, away: number, colors = radarColors()): string {
-  const rgb = !p.onGround && p.threat === 2 ? colors.near : trafficColor(away, p.onGround, colors)
+  const rgb = nearnessColor(p, away, colors)
   // neon: pure, and of the wider range of colors that most screens of today have, beyond what rgb() can say
   if (amount('map.radar.neon') > 0 && !p.onGround) return `color(display-p3 ${pure(rgb).map((c) => c.toFixed(3)).join(' ')})`
   return `rgb(${rgb.map((c) => Math.round(c * 255)).join()})`
@@ -132,17 +127,17 @@ export interface PlaneFacts { away?: string; above?: string; name: string; kind:
  * What TP's tooltip says of a plane (FlightData.cs, Map3D AdsbOverlay.cs), how far it is and how much higher than the vehicle
  * first, by the maintainer. `own`: from the vehicle; left out where that isn't known.
  */
-export function planeFacts(p: Plane, { alt, speed, dist }: DisplayUnits, own?: { away: number; altasl: number }): PlaneFacts {
-  const signed = (n: number, digits = 0) => `${n >= 0 ? '+' : ''}${n.toFixed(digits)}`
+export function planeFacts(p: Plane, units: DisplayUnits, own?: { away: number; altasl: number }): PlaneFacts {
+  const { alt } = units, signed = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(0)}`
   return {
     ...(own && {
-      away: own.away >= 1000 ? `${Number((own.away / 1000).toFixed(1))} km` : `${(own.away * dist.multiplier).toFixed(0)} ${dist.name}`,
+      away: own.away >= 1000 ? `${Number((own.away / 1000).toFixed(1))} km` : unitText(units, 'dist', own.away),
       ...(!p.onGround && { above: `${signed(Math.round((p.alt - own.altasl) * alt.multiplier))} ${alt.name}` }),
     }),
     name: p.callsign || p.id, kind: [p.type, categoryName(p.category)].filter(Boolean).join(' / '),
     lines: [
-      `${p.onGround ? 'On ground' : `Alt ${(p.alt * alt.multiplier).toFixed(0)} ${alt.name}`}, ${(p.speed * speed.multiplier).toFixed(0)} ${speed.name}, ${p.trackKnown ? `${p.heading.toFixed(0)}°` : 'heading unknown'}`,
-      ...(p.onGround ? [] : [`Climb ${signed(p.verticalSpeed * speed.multiplier, 1)} ${speed.name}`]),
+      `${p.onGround ? 'On ground' : `Alt ${unitText(units, 'alt', p.alt)}`}, ${unitText(units, 'speed', p.speed)}, ${p.trackKnown ? `${p.heading.toFixed(0)}°` : 'heading unknown'}`,
+      ...(p.onGround ? [] : [`Climb ${unitText(units, 'speed', p.verticalSpeed, 1, { signed: true })}`]),
       `Squawk ${String(p.squawk).padStart(4, '0')}, ICAO ${p.id}`,
     ],
     ...(p.threat && { risk: p.threat === 1 ? 'Warning' as const : 'Danger' as const }),

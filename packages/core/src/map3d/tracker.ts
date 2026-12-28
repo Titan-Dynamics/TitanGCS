@@ -2,12 +2,7 @@
 import { project, type LatLngAlt } from '../mission/geodesy.ts'
 import { fromEuler, pitchedUp, TailsitterFrame, toEuler, type Expect } from './attitude.ts'
 import type { WorldFrame } from './frame.ts'
-
-const turn360 = (a: number): number => ((a % 360) + 360) % 360
-const turn180 = (a: number): number => {
-  const t = turn360(a)
-  return t > 180 ? t - 360 : t
-}
+import { wrap180, wrap360 } from '../util/math.ts'
 
 /** Position and velocity, with less gain the closer the prediction was. */
 export class Kalman {
@@ -56,7 +51,7 @@ export class Kalman {
   }
   /** Degrees, the short way round. Returns 0 to 360. */
   updateAngle(measured: number, now: number): number {
-    return turn360(this.update(this.#x + turn180(measured - this.#x), now))
+    return wrap360(this.update(this.#x + wrap180(measured - this.#x), now))
   }
 }
 
@@ -132,13 +127,14 @@ export class VehicleTracker {
 
   /**
    * With `smooth` off it is as it last arrived. Disarmed the position isn't eased either, so that a first fix, or the GPS
-   * settling, doesn't send the view gliding across the map.
+   * settling, doesn't send the view gliding across the map. `lowest`: the altitude it stands at on the ground under it, which it
+   * is never drawn below.
    */
-  update(frame: WorldFrame, fix: Fix, ground: number, smooth: boolean, now: number, tailsitter?: Tailsitter): void {
+  update(frame: WorldFrame, fix: Fix, lowest: number, smooth: boolean, now: number, tailsitter?: Tailsitter): void {
     const { roll, pitch, yaw } = fix
     if (!smooth) {
       Object.assign(this, frame.toLocal(fix.position.lat, fix.position.lng), { roll, pitch, yaw, navBearing: fix.navBearing, gpsHeading: fix.gpsHeading })
-      this.z = Math.max(fix.position.alt, ground + 1)
+      this.z = Math.max(fix.position.alt, lowest)
       this.#started = false
       return this.#updateModel(fix, false, now, tailsitter)
     }
@@ -164,7 +160,7 @@ export class VehicleTracker {
     this.x = this.#east.update(east, now) - frame.originE
     this.y = this.#north.update(north, now) - frame.originN
     // on the ground the altitude often reads below it
-    this.z = Math.max(this.#altitude.update(at.alt, now), ground + 1)
+    this.z = Math.max(this.#altitude.update(at.alt, now), lowest)
     this.roll = this.#roll.updateAngle(roll, now)
     this.pitch = this.#pitch.updateAngle(pitch, now)
     this.yaw = this.#yaw.updateAngle(yaw, now)
@@ -235,9 +231,9 @@ export class VehicleTracker {
   #turnFrame(step: number): void {
     const [roll, pitch, yaw] = [this.#modelRoll.value, this.#modelPitch.value, this.#modelYaw.value]
     const to = toEuler(pitchedUp(fromEuler(roll, pitch, yaw), -step))
-    this.#modelRoll.shift(turn180(to.roll - roll))
-    this.#modelPitch.shift(turn180(to.pitch - pitch))
-    this.#modelYaw.shift(turn180(to.yaw - yaw))
+    this.#modelRoll.shift(wrap180(to.roll - roll))
+    this.#modelPitch.shift(wrap180(to.pitch - pitch))
+    this.#modelYaw.shift(wrap180(to.yaw - yaw))
     this.#modelFrame += step
     this.#noseUp += step
   }

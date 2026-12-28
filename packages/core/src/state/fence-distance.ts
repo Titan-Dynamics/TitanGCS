@@ -1,6 +1,7 @@
 import { MAV_CMD } from '../mavlink/generated/enums.ts'
 import type { MissionItem } from '../mission/item.ts'
-import { bearing, distance, isInside, type LatLngAlt } from './geo.ts'
+import { bearing, distance, type LatLngAlt } from '../mission/geodesy.ts'
+import { isInside } from './geo.ts'
 
 const isCircle = (command: number): boolean =>
   command === MAV_CMD.FENCE_CIRCLE_EXCLUSION || command === MAV_CMD.FENCE_CIRCLE_INCLUSION || command === MAV_CMD.FENCE_HOME_CIRCLE_INCLUSION

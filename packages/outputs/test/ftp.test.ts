@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { ftpCrc32 } from '@tgcs/core/ftp/index.ts'
+import { crc32Small } from '@tgcs/core/util/crc.ts'
 import type { HostContext } from '@tgcs/core/host/feature.ts'
 import { ftpFiles, safeName } from '../src/ftp.ts'
 
@@ -32,7 +32,7 @@ describe('ftp.download', () => {
       return Promise.resolve(data)
     },
     uploadFile: () => Promise.resolve(),
-    calcFileCrc32: () => Promise.resolve(ftpCrc32(0, bytes('right'))),
+    calcFileCrc32: () => Promise.resolve(crc32Small(bytes('right'))),
   }
   const { handlers } = ftpFiles({ ftp: () => ftp } as unknown as HostContext)
   const call = (signal = new AbortController().signal) => {

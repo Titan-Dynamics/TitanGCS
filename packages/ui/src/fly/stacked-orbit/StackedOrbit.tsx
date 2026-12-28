@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MAV_FRAME } from '@tgcs/core/mavlink/generated/enums.ts'
 import type { VehicleKey } from '@tgcs/core/api/link.ts'
+import { ALT_MODES } from '@tgcs/core/mission/items.ts'
 import { MIN_SEPARATION, planStackedOrbit, type OrbitPlan } from '@tgcs/core/mission/stacked-orbit.ts'
-import { Button, Checkbox, confirm, Labeled, NumberField, Segmented, showMessage } from '../../components/index.ts'
+import { sleep } from '@tgcs/core/util/time.ts'
+import { unitText } from '@tgcs/core/util/units.ts'
+import { Button, Checkbox, confirm, Labeled, NumberField, Segmented, showMessage, Table, Tr } from '../../components/index.ts'
 import { fastRef, link, readField, services, useLinks, useSetting, useUnits, useVehicleList, vehicleName } from '../../stores/index.ts'
 import { canStack, confirmText, retryBlocked, sendStack, stackKind, stackName, type Orbiter, type Plane } from './orbit.ts'
 import { useOrbit, useStackKind } from './state.ts'
@@ -33,7 +36,7 @@ const io: Orbiter = {
     return r.outcome === 'accepted' ? undefined : r.outcome === 'timeout' ? 'got no response' : 'rejected'
   },
   guided: (key, to) => link.call('vehicle.guided', { vehicle: key, ...to }),
-  wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+  wait: (ms) => sleep(ms),
 }
 
 /**
@@ -88,7 +91,7 @@ function Stack({ kind }: { kind: 'plane' | 'copter' | undefined }) {
     return () => { gone = true }
   }, [center, at])
   const groundAmsl = ground && ground.at === at ? ground.height : NaN
-  const alt = (m: number) => (Number.isNaN(m) ? '?' : `${(m * units.alt.multiplier).toFixed(0)} ${units.alt.name}`)
+  const alt = (m: number) => unitText(units, 'alt', m, 0, { none: '?' })
 
   const where = (key: VehicleKey) => {
     const f = fastRef(key).current
@@ -162,14 +165,13 @@ function Stack({ kind }: { kind: 'plane' | 'copter' | undefined }) {
           setSep(Number((v / units.alt.multiplier).toFixed(3)))
           forget()
         }} /></Labeled>
-        <div className="col g4"><span className="cap">Altitudes are</span><Segmented label="Altitudes are" look="card" value={frame} options={[{ value: 3, label: 'Relative', disabled: busy }, { value: 0, label: 'Absolute', disabled: busy }, { value: 10, label: 'Terrain', disabled: busy }]} onChange={(f) => {
+        <div className="col g4"><span className="cap">Altitudes are</span><Segmented label="Altitudes are" look="card" value={frame} options={ALT_MODES.map(({ mode, name }) => ({ value: mode as number, label: name, disabled: busy }))} onChange={(f) => {
           setFrame(f)
           forget()
         }} /></div>
       </div>
-      <div className="tb" role="table" aria-label="Aircraft" style={{ overflowX: 'auto' }}>
-        <div className="hd cap" role="row"><span style={{ width: 130 }}>Aircraft</span><span style={{ width: 110 }}>Mode</span><span style={{ width: 66 }}>Now</span><span style={{ width: 66 }}>Slot</span><span style={{ width: 54 }}>Params</span><span className="grow">Status</span></div>
-        {list.length === 0 && <div className="row t2">No aircraft is connected.</div>}
+      <Table label="Aircraft" columns="130px 110px 66px 66px 54px minmax(0, 1fr)" heads={['Aircraft', 'Mode', 'Now', 'Slot', 'Params', 'Status']}>
+        {list.length === 0 && <div role="row" className="t2"><span role="cell" style={{ gridColumn: '1 / -1' }}>No aircraft is connected.</span></div>}
         {list.map((v) => {
           const other = kind !== undefined && ticked.size > 0 && canStack(v) && stackKind(v) !== kind
           const can = canStack(v) && !other
@@ -178,20 +180,20 @@ function Stack({ kind }: { kind: 'plane' | 'copter' | undefined }) {
           const slot = plan.slots.find((s) => s.aircraft.key === v.key)
           const state = status[v.key]
           return (
-            <div className="row" role="row" key={v.key} style={gone ? { opacity: 0.5 } : undefined}>
-              <span style={{ width: 130 }}><Checkbox small checked={ticked.has(v.key) && can} disabled={!can || busy} tip={can ? vehicleName(v) : other ? 'Planes and copters are stacked apart' : 'Planes and copters only'} onChange={(on) => {
+            <Tr key={v.key} off={gone} cells={[
+              <Checkbox small checked={ticked.has(v.key) && can} disabled={!can || busy} tip={can ? vehicleName(v) : other ? 'Planes and copters are stacked apart' : 'Planes and copters only'} onChange={(on) => {
                 useOrbit.setState({ ticked: new Set(on ? [...ticked, v.key] : [...ticked].filter((k) => k !== v.key)) })
                 forget()
-              }}>{v.sysid} {vehicleName(v)}</Checkbox></span>
-              <span className="el s12" style={{ width: 110 }}>{readField<string>('mode', v.key) ?? '–'}{readField<boolean>('armed', v.key) ? '' : ' (disarmed)'}</span>
-              <span className="n s12" style={{ width: 66 }}>{alt(nowIn(v.key))}</span>
-              <span className="n cy" style={{ width: 66 }}>{slot ? alt(slot.target) : '–'}</span>
-              <span className="n s12 t2" style={{ width: 54 }}>{v.paramCount || '–'}</span>
-              <span className={`grow el s12 ${state?.ok ? 'gn' : state && state.text !== 'Sending...' ? 'yl' : 't2'}`} data-tip={state?.text}>{state?.text ?? (slot && why ? why : '')}</span>
-            </div>
+              }}>{v.sysid} {vehicleName(v)}</Checkbox>,
+              <span className="el s12">{readField<string>('mode', v.key) ?? '–'}{readField<boolean>('armed', v.key) ? '' : ' (disarmed)'}</span>,
+              <span className="n s12">{alt(nowIn(v.key))}</span>,
+              <span className="n cy">{slot ? alt(slot.target) : '–'}</span>,
+              <span className="n s12 t2">{v.paramCount || '–'}</span>,
+              <span className={`el s12 ${state?.ok ? 'gn' : state && state.text !== 'Sending...' ? 'yl' : 't2'}`} data-tip={state?.text}>{state?.text ?? (slot && why ? why : '')}</span>,
+            ]} />
           )
         })}
-      </div>
+      </Table>
       <div className="s12" role="status">
         <div>{busy ? 'Sending...' : plan.slots.length === 0 ? 'Tick the aircraft to stack.' : `${plan.slots.length} aircraft, ${alt(plan.slots[0]!.target)} to ${alt(top!.target)}.`}</div>
         {plan.errors.map((e) => <div key={e} className="rd b">{e}</div>)}

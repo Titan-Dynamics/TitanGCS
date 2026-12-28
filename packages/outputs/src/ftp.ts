@@ -2,9 +2,10 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, parse } from 'node:path'
 import { ftpMethods, type FtpProgress } from '@tgcs/core/api/ftp.ts'
-import { ftpCrc32, type FtpFileInfo, type MavFtp } from '@tgcs/core/ftp/index.ts'
+import type { FtpFileInfo, MavFtp } from '@tgcs/core/ftp/index.ts'
 import type { FeatureFactory } from '@tgcs/core/host/feature.ts'
 import { CancelledError } from '@tgcs/core/link/index.ts'
+import { crc32Small } from '@tgcs/core/util/crc.ts'
 
 /**
  * The vehicle chooses these names: only the last part counts, without what Windows doesn't allow in one. Undefined for one
@@ -79,7 +80,7 @@ export const ftpFiles: FeatureFactory<typeof ftpMethods> = (ctx) => ({
       const ftp = ctx.ftp(vehicle), total = data.length, name = path.slice(path.lastIndexOf('/') + 1)
       await ftp.uploadFile(path, data, { signal, onProgress: (_text, percent, done = 0) => { progress({ percent, text: `Uploading ${name}`, done, total }) } })
       progress({ percent: -1, text: 'Checking the copy', done: total, total })
-      if ((await ftp.calcFileCrc32(path, { signal })) !== ftpCrc32(0, data)) throw new Error("The copy on the vehicle isn't the same as the file. Upload it again.")
+      if ((await ftp.calcFileCrc32(path, { signal })) !== crc32Small(data)) throw new Error("The copy on the vehicle isn't the same as the file. Upload it again.")
     },
     'ftp.crc': ({ vehicle, path }, { signal }) => ctx.ftp(vehicle).calcFileCrc32(path, { signal }),
   },

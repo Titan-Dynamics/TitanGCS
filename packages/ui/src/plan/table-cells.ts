@@ -4,7 +4,6 @@ import type { PlanProblem } from '@tgcs/core/mission/editor.ts'
 import type { MissionType } from '@tgcs/core/mission/item.ts'
 
 export const PLAN_NAMES = ['Mission', 'Fence', 'Rally'] as const
-export const nameOfPlan = (type: MissionType): string => ['mission', 'fence', 'rally points'][type]!
 export type Coordinates = 'GEO' | 'UTM' | 'MGRS'
 
 /** One text box: a value of the item, or the parts of its position in another system. */

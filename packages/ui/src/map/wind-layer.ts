@@ -4,10 +4,12 @@ import {
   Matrix4, Mesh, PlaneGeometry, RawShaderMaterial, RepeatWrapping, RGFormat, Scene, Vector2, Vector3, Vector4,
 } from 'three'
 import { multiply } from '@tgcs/core/map3d/matrix.ts'
+import { smoothstep } from '@tgcs/core/util/math.ts'
 import { isTouch } from '../stores/form.ts'
-import { mapMode, rigged } from './camera.ts'
+import { mapMode, rigged } from './view-mode.ts'
 import { Relief } from './relief.ts'
 import { isReady, rendererOf } from './scene3d.ts'
+import { repaint } from './sight.ts'
 import { HEIGHTS, type WindMap } from './wind.ts'
 import { WIND_LEVELS, windFragment, windVertex } from './weather-shaders.ts'
 
@@ -46,7 +48,6 @@ function textureOf({ width, height, pixels }: WindMap): DataTexture {
 
 const part = (v: number): number => v - Math.floor(v)
 /** from 0 to 1 as v goes from a to b, slow at both ends */
-const smooth = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
 
 export interface WindLayer extends CustomLayerInterface { show(map: WindMap, height: number): void }
 
@@ -81,9 +82,8 @@ export function windLayer(map: GlMap, id: string): WindLayer {
   const drop = (image: DataTexture) => { if (image !== none) image.dispose() }
   const again = () => {
     timer = undefined
-    // a map that isn't shown is looked at again now and then
-    if (document.hidden || !map.getContainer().checkVisibility()) timer = setTimeout(again, 500)
-    else map.triggerRepaint()
+    // not while the map is out of sight: it is drawn as it is back, and goes on from there
+    repaint(map)
   }
   return {
     id, type: 'custom', renderingMode: '3d',
@@ -96,7 +96,7 @@ export function windLayer(map: GlMap, id: string): WindLayer {
       to = height
       any = true
       changed = performance.now()
-      map.triggerRepaint()
+      repaint(map)
     },
     render(gl, args) {
       if (!any) return
@@ -105,7 +105,7 @@ export function windLayer(map: GlMap, id: string): WindLayer {
       const wanted = rigged(mapMode(map))
       if (wanted === round) going = undefined
       else if (now - (going ??= now) >= GOES) { round = wanted; going = undefined; came = now }
-      u.strength.value = going === undefined ? smooth(0, COMES, now - came) : 1 - (now - going) / GOES
+      u.strength.value = going === undefined ? smoothstep(0, COMES, now - came) : 1 - (now - going) / GOES
       u.round.value = round ? 1 : 0
 
       // The eye, in the map's own measure and from its own view, so that nothing trembles against the ground.
@@ -128,7 +128,7 @@ export function windLayer(map: GlMap, id: string): WindLayer {
       const square = SQUARE * Math.max(w, h), down = (high - under - up) * meter
       const nearest = round ? NEAREST * meter : Math.max(meter, (high - under - 1.45 * up) * meter / (cos + half * sin))
       const first = Math.floor(Math.log2(square * nearest / focal)), unit = 2 ** first
-      const tilted = smooth(0.25, 0.55, sin)
+      const tilted = smoothstep(0.25, 0.55, sin)
       for (let i = 0; i < WIND_LEVELS; i++) {
         const side = unit * 2 ** i, far = side * focal / square
         // the middle of what is seen at that distance: straight ahead, or where the layer is
@@ -138,7 +138,7 @@ export function windLayer(map: GlMap, id: string): WindLayer {
         u.boxes.value[i]!.set(at[0] / unit, at[1] / unit, at[2] / unit)
         u.anchors.value[i]!.set(part((eye.x + at[0]) / side), part((eye.y + at[1]) / side), part((eye.z + at[2]) / side))
       }
-      const near = round ? 1 : smooth(OUT, IN, map.getZoom())
+      const near = round ? 1 : smoothstep(OUT, IN, map.getZoom())
       // seen from above all is as far away: two of the sizes are there
       u.levels.value = round ? SIZES_AROUND : sin > 0.2 ? WIND_LEVELS : SIZES_ABOVE
       // In a layer each place on the screen has one of them before it, and in the air around the vehicle one of each size.

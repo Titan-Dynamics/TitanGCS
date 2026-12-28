@@ -1,4 +1,5 @@
 import type { ParamsOf } from '../rpc/index.ts'
+import { parseSetting } from '../settings/text.ts'
 import type { servicesMethods } from './services.ts'
 
 export type ServicesConfig = ParamsOf<(typeof servicesMethods)['services.configure']>
@@ -12,7 +13,7 @@ export function servicesConfig(settings: { get(key: string): string | undefined 
   const text = (key: string) => settings.get(key) ?? ''
   const cache = text('mapCache')
   return {
-    offline: text('offline').toLowerCase() === 'true',
+    offline: parseSetting(settings.get('offline'), false),
     mapCache: cache === 'ServerOnly' || cache === 'CacheOnly' ? cache : 'ServerAndCache',
     customUrl: text('map_custom_url'),
     wmsUrl: text('WMSserver'), wmsLayer: text('WMSLayer'), wmtsUrl: text('WMSTserver'), wmtsLayer: text('wmts_layer_id'),

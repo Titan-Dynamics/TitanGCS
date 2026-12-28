@@ -1,15 +1,19 @@
 .tree{display:flex;flex-direction:column;gap:1px;padding:8px;overflow:auto;isolation:isolate}
+/* a group: its line, and what is in it in a Fold; with a search, what is found under the group's name */
+.tree .tgrp,.tree>.tlist{display:flex;flex-direction:column;gap:inherit;flex:none;min-width:0}
 .tr{height:26px;width:100%;flex:none;padding:0 10px 0 22px;border-radius:var(--r2);display:flex;align-items:center;gap:8px;color:var(--t2);font-size:12px;white-space:nowrap;position:relative;cursor:pointer}
-.tr.h{height:28px;padding-left:10px;color:var(--t1);font-weight:var(--w7);font-size:13px;margin-top:4px}
-.tr.h:first-child{margin-top:0}
-.tree.plain>.tr.h{height:32px;margin-top:0;padding-left:22px}
+.tr.h{height:28px;padding-left:10px;color:var(--t1);font-weight:var(--w7);font-size:13px}
+.tree.plain .tr.h{height:32px;padding-left:22px}
 .tr:hover{color:var(--t1)}
 /* the chosen line's ground and bar slide to the next one (theme/motion.ts, useGlide) */
 .tr.on{color:var(--t1);font-weight:var(--w6)}
 .tr.on::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--p3)}
 .tr.on::after{content:'';position:absolute;left:8px;top:6px;bottom:6px;width:3px;border-radius:2px;background:var(--cy)}
-.tree:not(.plain)>.tr.h.on{padding-left:22px}
+.tree:not(.plain) .tr.h.on{padding-left:22px}
 .tr.dis{color:var(--dis);cursor:default}
+/* greyed, yet it opens (dim): it says why as its tip */
+.tr.dis.dim{cursor:pointer}
+.tr.dis.dim:hover{color:var(--t2)}
 .tr:focus-visible{outline-offset:-2px}
 .tr>svg{margin-left:auto;color:var(--t3);transition:transform .18s var(--ease)}
 .tr[aria-expanded="true"]>svg{transform:rotate(90deg)}
@@ -19,3 +23,6 @@
 .tr>.end+.fold{margin-left:-4px}
 .tr>.fold>svg{transition:transform .18s var(--ease)}
 .tr[aria-expanded="true"]>.fold>svg{transform:rotate(90deg)}
+/* the search over it, and the names of the groups what is found is in */
+.tree>.fld{flex:none;margin-bottom:6px}
+.tree .cap{padding:8px 10px 3px}
