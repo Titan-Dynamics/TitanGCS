@@ -122,7 +122,14 @@ describe('the web server', () => {
     const first = await new Promise<string>((r) => t.once('message', (d: Buffer) => r(d.toString())))
     expect(JSON.parse(first)).toMatchObject({ lat: -35.36 })
     t.close()
-    await expect(open('/websocket/raw', 'https://evil.example')).rejects.toThrow('403')
+    // a site by its name or its address, and a page of another program here
+    for (const origin of ['https://evil.example', 'http://203.0.113.5', 'http://[2001:db8::1]', 'http://localhost:8080', `https://127.0.0.1:${port}`, 'null']) {
+      for (const path of ['/websocket/server', '/websocket/raw']) await expect(open(path, origin)).rejects.toThrow('403')
+    }
+    const own = await open('/websocket/raw', `http://127.0.0.1:${port}`)
+    own.send(Buffer.from('from its own page'))
+    await until(() => h.toVehicle.at(-1) === 'from its own page')
+    own.close()
     await expect(open('/other')).rejects.toThrow('403')
   })
   it('has the HUD and the map as moving pictures, asked for only while somebody looks', async () => {

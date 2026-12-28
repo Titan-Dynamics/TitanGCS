@@ -274,10 +274,10 @@ export const webWith = (o: WebOptions = {}): FeatureFactory<Pick<typeof outputsM
     s.on('upgrade', (q, c, head) => {
       c.on('error', () => {})
       const path = (q.url ?? '/').split('?')[0]!
-      const { origin } = q.headers
-      // a site's page may not listen in either
-      const own = origin === undefined || (URL.canParse(origin) && trustedHost(new URL(origin).host))
-      if (!trustedHost(q.headers.host) || !own || !['/', '/websocket/raw', '/websocket/server'].includes(path)) return void c.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
+      const { origin, host } = q.headers
+      // no other page may listen in either; a browser always says here which one it is
+      const own = origin === undefined || ownPage(origin, host)
+      if (!trustedHost(host) || !own || !['/', '/websocket/raw', '/websocket/server'].includes(path)) return void c.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
       sockets!.handleUpgrade(q, c, head, websocket)
     })
     await new Promise<void>((done, failed) => {
