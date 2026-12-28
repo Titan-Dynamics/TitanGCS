@@ -165,6 +165,14 @@ test.describe('three vehicles', () => {
         await choose('Ground master', 0)
         await choose('Air master', 0)
       }
+      if (kind === 'path') {
+        // the first of them is a plane, which the quads can't follow
+        await expect(start).toBeDisabled()
+        await expect(w.getByText('Planes and copters can’t mix')).toBeVisible()
+        await w.getByRole('combobox', { name: 'Leader' }).click()
+        await page.getByRole('option').nth(1).click()
+        await w.getByRole('checkbox', { name: / 1 takes part$/ }).click()
+      }
       await start.click()
       if (kind === 'waypoint') {
         // one of them flies; and it arms and takes off by itself

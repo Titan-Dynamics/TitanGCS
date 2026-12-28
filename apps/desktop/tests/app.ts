@@ -38,7 +38,11 @@ export async function launch(userData: string, query: string, o: { args?: string
     if (stopping) return
     if (main.exitCode === null && main.signalCode === null) {
       stopping = true
-      const late = setTimeout(() => main.kill('SIGKILL'), 5000) // nothing is left running
+      // nothing is left running; one that is killed has not saved where its window was
+      const late = setTimeout(() => {
+        console.warn('The app did not end in 15 s, and was killed')
+        main.kill('SIGKILL')
+      }, 15_000)
       await app.close().catch(() => undefined)
       await exited.finally(() => clearTimeout(late))
     } else await exited

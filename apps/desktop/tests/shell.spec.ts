@@ -197,8 +197,10 @@ test.describe('main to the page', () => {
     const kept = JSON.parse(await readFile(join(started.userData, 'settings.json'), 'utf8')) as Record<string, string>
     expect({ x: Number(kept['MainLocX']), y: Number(kept['MainLocY']) }).toEqual({ x: left.x, y: left.y })
     const back = await bounds(app)
-    // on Windows a test's window is outside of every screen, wherever it was left (main/windows.ts away)
-    expect(back).toEqual(process.platform === 'win32' ? { ...left, x: back.x, y: back.y } : left)
+    if (process.platform !== 'win32') return expect(back).toEqual(left)
+    // on Windows a test's window is outside of every screen, wherever it was left (main/windows.ts away), and at 125 or 150% the
+    // sizes it can have go by where it is
+    for (const side of ['width', 'height'] as const) expect(Math.abs(back[side] - left[side]), side).toBeLessThanOrEqual(2)
   })
   test('a page that crashes comes back', async ({ started: { app } }) => {
     // Playwright gives up a page that crashed: main looks for it
