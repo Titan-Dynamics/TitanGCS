@@ -30,6 +30,8 @@ export function colors(settings: Settings): { ground: string; text: string } {
   const [ground, text] = /^(#[\da-f]{6}) (#[\da-f]{6})$/i.exec(settings.get('ui_colors') ?? '')?.slice(1) ?? []
   return ground && text ? { ground, text } : nativeTheme.shouldUseDarkColors ? { ground: '#101112', text: '#FFFFFF' } : { ground: '#D9DDE1', text: '#0B0E12' }
 }
+/** the window's while the splash screen is there */
+const BLACK = '#000000'
 const buttons = (settings: Settings) => ({ color: '#00000000', symbolColor: colors(settings).text, height: 40 })
 
 /** The size asked for. Without a title bar of the system a window is made some pixels larger where the screen is scaled, 4 with each start at 150%. */
@@ -112,11 +114,11 @@ export class Windows {
     win.webContents.postMessage('tgcs:port', { name, restarted }, [port1])
   }
 
-  #create(query: Record<string, string>, bounds: Partial<Rectangle>, title: string, bar: BrowserWindowConstructorOptions = {}): BrowserWindow {
+  #create(query: Record<string, string>, bounds: Partial<Rectangle>, title: string, bar: BrowserWindowConstructorOptions = {}, splash = false): BrowserWindow {
     const win = new BrowserWindow({
       ...bounds, ...bar, ...away, title, show: false, ...(icon && { icon }),
       minWidth: query['view'] ? 320 : 800, minHeight: query['view'] ? 240 : 600,
-      backgroundColor: colors(this.#settings).ground,
+      backgroundColor: splash ? BLACK : colors(this.#settings).ground,
       webPreferences: {
         preload: join(import.meta.dirname, 'preload.cjs'),
         contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false,
@@ -126,37 +128,59 @@ export class Windows {
     })
     win.webContents.on('console-message', ({ level, message, sourceId, lineNumber }) =>
       this.#log.write(query['view'] ?? 'window', level === 'error' || level === 'warning' ? level : 'info', `${message}${level === 'error' && sourceId ? ` (${sourceId}:${lineNumber})` : ''}`))
-    if (!underTest) win.once('ready-to-show', () => win.show())
+    // the main one is there from the start (openMain)
+    if (!underTest && !splash) win.once('ready-to-show', () => win.show())
     else if (away) win.once('ready-to-show', () => win.showInactive())
     win.on('closed', () => {
       this.#served.get(win)?.close()
       this.#served.delete(win)
     })
-    const page = new URL(`${origin}/`)
-    for (const [k, v] of Object.entries(query)) page.searchParams.set(k, v)
-    void win.loadURL(page.href)
     return win
   }
+  #load(win: BrowserWindow, query: Record<string, string>, hash = ''): void {
+    const page = new URL(`${origin}/`)
+    for (const [k, v] of Object.entries(query)) page.searchParams.set(k, v)
+    page.hash = hash
+    void win.loadURL(page.href)
+  }
 
-  /** TP MainV2.cs, which has "(dev build)" on one that isn't a release, where this has its number, and maximized unless `always_fullscreen` is off, then where it was left, if a screen still shows that. */
-  openMain(query: Record<string, string>): void {
+  /** TP MainV2.cs, which has "(dev build)" on one that isn't a release, where this has its number, and maximized unless `always_fullscreen` is off, then where it was left, if a screen still shows that. It is there at once, black, and its page comes with what this returns. */
+  openMain(query: Record<string, string>): () => void {
     const s = this.#settings
     const [x, y] = [s.int('MainLocX'), s.int('MainLocY')]
     const [width, height] = [s.int('MainWidth') ?? 1440, s.int('MainHeight') ?? 900]
-    const win = this.#create(query, { width, height, ...(x !== undefined && y !== undefined && onScreen(x, y) ? { x, y } : {}) }, title(), ownTitleBar ? { titleBarStyle: 'hidden', titleBarOverlay: buttons(s) } : {})
+    // all black while the splash screen is there (renderer/splash.ts), its buttons too; the theme's as the page leaves #splash
+    let splash = !underTest
+    const win = this.#create(query, { width, height, ...(x !== undefined && y !== undefined && onScreen(x, y) ? { x, y } : {}) }, title(), ownTitleBar ? { titleBarStyle: 'hidden', titleBarOverlay: { ...buttons(s), ...(splash && { symbolColor: BLACK }) } } : {}, splash)
+    const dress = () => {
+      if (ownTitleBar) win.setTitleBarOverlay(buttons(s))
+      win.setBackgroundColor(colors(s).ground)
+    }
+    if (splash) {
+      const end = () => {
+        clearTimeout(late)
+        splash = false
+        if (!win.isDestroyed()) dress()
+      }
+      // as long as splash.css has it where the interface never comes
+      const late = setTimeout(end, 15_000)
+      win.webContents.once('did-navigate-in-page', end)
+      win.once('closed', () => clearTimeout(late))
+    }
     if (ownTitleBar) {
       sized(win, width, height)
       const stop = s.onChange((changed) => {
-        if (!('ui_colors' in changed)) return
-        win.setTitleBarOverlay(buttons(s))
-        win.setBackgroundColor(colors(s).ground)
+        if ('ui_colors' in changed && !splash) dress()
       })
       win.on('closed', stop)
     }
     // the page's own title is the name alone
     win.on('page-title-updated', (e) => e.preventDefault())
     // maximizing shows a window
-    if (!underTest && (s.bool('always_fullscreen', true) || (s.get('MainMaximised') ?? 'Maximized') === 'Maximized')) win.maximize()
+    if (!underTest) {
+      if (s.bool('always_fullscreen', true) || (s.get('MainMaximised') ?? 'Maximized') === 'Maximized') win.maximize()
+      else win.show()
+    }
     win.on('close', (e) => {
       if (!this.flashing.allows(win, () => win.close())) return e.preventDefault()
       const b = win.getNormalBounds()
@@ -179,6 +203,8 @@ export class Windows {
       if (!this.flashing.allows(win, () => app.quit())) e.preventDefault()
     })
     this.#main = win
+    const hash = splash ? 'splash' : ''
+    return () => this.#load(win, query, hash)
   }
 
   /** One of the app's windows, asked for from a window of its own, is shown by the main window's page. */
@@ -201,6 +227,7 @@ export class Windows {
     const [x, y, w, h] = (/^-?\d+(,-?\d+){3}$/.exec(this.#settings.get(key) ?? '')?.[0].split(',').map(Number) ?? []) as (number | undefined)[]
     const kept = x !== undefined && y !== undefined && w !== undefined && h !== undefined && w > 0 && h > 0
     const win = this.#create({ view, title }, kept ? { width: w, height: h, ...(onScreen(x, y) ? { x, y } : {}) } : { width: Math.round(width), height: Math.round(height) }, title)
+    this.#load(win, { view, title })
     this.#popOuts.set(view, win)
     win.on('close', () => {
       const b = win.getNormalBounds()

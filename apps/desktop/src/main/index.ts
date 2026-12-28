@@ -43,7 +43,6 @@ function resources(): string {
   if (app.isPackaged) return process.resourcesPath
   return ['..', '../..'].map((up) => join(import.meta.dirname, up, 'resources')).find((d) => existsSync(d)) ?? ''
 }
-keepCrashes()
 catchErrors(join(app.getPath('userData'), 'main-errors.log'))
 if (underTest && process.platform === 'darwin') {
   app.setActivationPolicy('prohibited')
@@ -96,10 +95,19 @@ if (!app.requestSingleInstanceLock({ args: ownArguments(), folder: process.cwd()
     app.setAboutPanelOptions({ applicationVersion: version(), version: '' })
     // not when it was started to open a file: the new one would not know of it
     let splash: ReturnType<typeof openSplash> | undefined
-    if (launches.empty && await updateAtStart(createUpdater(settings), settings, () => (splash = openSplash(colors(settings))), devBuild)) return
+    if (launches.empty && await updateAtStart(createUpdater(settings), settings, () => {
+      keepCrashes()
+      return (splash = openSplash(colors(settings)))
+    }, devBuild)) return
     if (quitting) return
     const flashing = new Flashing()
     const windows = new Windows(settings, log, launches, flashing)
+    // Processes start one after another, and each can take most of a second: first the window, then its page, then the others
+    app.once('browser-window-created', (_e, win) => win.webContents.once('did-finish-load', () => start()?.works()))
+    const load = windows.openMain(Object.fromEntries(new URLSearchParams(process.env['TGCS_QUERY'] ?? '')))
+    keepCrashes()
+    serveApp(join(folders(settings).dataDir, 'plugins'))
+    load()
     // the link host reads the ground for vehicles that ask for it (TERRAIN_REQUEST), from the services' elevation folder
     const link = new Host('link', 'linkhost.mjs', (n) => windows.hostDown(n), (n) => windows.hostRestarted(n), () => [folders(settings).dataDir, servicesConfig(settings).offline ? 'offline' : 'online'])
     const services = new Host('services', 'services.mjs', (n) => {
@@ -135,9 +143,6 @@ if (!app.requestSingleInstanceLock({ args: ownArguments(), folder: process.cwd()
     })
     for (const h of [link, services]) h.onOutput = (text, error) => log.write(h.name, error ? 'error' : 'info', text)
     windows.setHosts([link, services])
-    serveApp(join(folders(settings).dataDir, 'plugins'))
-    app.once('browser-window-created', (_e, win) => win.webContents.once('did-finish-load', () => start()?.works()))
-    windows.openMain(Object.fromEntries(new URLSearchParams(process.env['TGCS_QUERY'] ?? '')))
     starting = false
     splash?.close()
 

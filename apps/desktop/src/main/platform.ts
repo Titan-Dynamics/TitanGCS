@@ -22,8 +22,11 @@ function installed(): string | undefined {
   return existsSync(join(dirname(exe), 'Uninstall TitanGCS.exe')) ? exe : undefined
 }
 
-/** Dumps of crashes stay on this computer, and are cleared as the logs are. Before anything else starts. */
+let kept = false
+/** Dumps of crashes stay on this computer, and are cleared as the logs are: those of main and of the processes that start after this, which waits for one of its own. */
 export function keepCrashes(): void {
+  if (kept) return
+  kept = true
   const folder = join(app.getPath('userData'), 'crashes')
   app.setPath('crashDumps', folder)
   crashReporter.start({ uploadToServer: false })
