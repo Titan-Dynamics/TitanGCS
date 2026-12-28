@@ -143,6 +143,8 @@ test('the Params tab of FLY has the same list, its groups folded', async ({ star
   await page.keyboard.press('Escape')
   await list.getByRole('textbox', { name: 'BATT_CAPACITY' }).fill('4800')
   await page.keyboard.press('Enter')
+  // its values are fields: the list itself takes no focus
+  await expect(list.getByRole('grid')).not.toHaveAttribute('tabindex')
   const write = list.getByRole('button', { name: /^Write/ })
   await expect(write).toHaveText('Write1')
   await shot(page, 'params-tab')

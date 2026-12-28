@@ -93,7 +93,7 @@ function Channels() {
   const optionName = useOptionName(), rover = isRover(useSelectedVehicle()?.firmware), params = useParams()
   const options = useMemo(() => axisOptions(axes), [axes])
   const detect = (n: number) => (
-    <Detect about={`Detect the axis of channel ${n}`} say="Move it" none="None" ms={3000} watch={() => {
+    <Detect about={`Detect the axis of channel ${n}`} say="Move it" none="None" ms={2000} watch={() => {
       const travel = new Map<Axis, { min: number; max: number }>()
       return (r, last) => {
         const see = (a: Axis, v: number) => {

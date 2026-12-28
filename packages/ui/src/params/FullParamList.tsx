@@ -233,7 +233,7 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
   }
   const list = (
     <VirtualTable
-      ref={grid} rows={rows} columns={columns} rowKey={(r) => r.name} label="Parameters" rowHeight={phone ? 60 : row44 ? 44 : 34} selected={current?.name} onSelect={(r) => { select(r.name); if (phone) setSheet(true) }} onActivate={(r) => { if (!phone) edit(r) }} onKey={keys}
+      ref={grid} rows={rows} columns={columns} rowKey={(r) => r.name} label="Parameters" rowHeight={phone ? 60 : row44 ? 44 : 34} selected={current?.name} onSelect={(r) => { select(r.name); if (phone) setSheet(true) }} onActivate={(r) => { if (!phone) edit(r) }} onKey={keys} focusable={!embedded}
       onRowContextMenu={(r, e) => {
         select(r.name)
         onContextMenu(e)
