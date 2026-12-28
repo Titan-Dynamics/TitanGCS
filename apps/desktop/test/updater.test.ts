@@ -155,18 +155,15 @@ describe('the updater (TP Update.cs)', () => {
     await u.download(never, () => undefined)
     return { did, install: () => u.install() }
   }
-  it('stays on Windows until the installer has a window, which is in the app’s own light or dark', async () => {
+  it('stays on Windows until the installer has a window', async () => {
     let show: () => void = () => undefined
-    const w = await windows((_, shown) => { show = () => writeFileSync(shown, '') }, { light: () => true })
+    const w = await windows((_, shown) => { show = () => writeFileSync(shown, '') })
     const done = w.install()
     await new Promise((later) => setTimeout(later, 200))
-    expect(w.did).toEqual(['--updated /S --force-run --light'])
+    expect(w.did).toEqual(['--updated /S --force-run'])
     show()
     await done
     expect(w.did[1]).toBe('quit for the installer')
-    const dark = await windows((_, shown) => writeFileSync(shown, ''), { light: () => false })
-    await dark.install()
-    expect(dark.did[0]).toBe('--updated /S --force-run')
   })
   it('makes way for an installer that shows nothing, and stays when it ends without a word', async () => {
     const silent = await windows(() => undefined, { patience: 100 })

@@ -1,15 +1,14 @@
 # What the Windows installer has besides electron-builder's own script, which includes this file by its name.
 #
 # An update is started with /S, by the app or by an older one, and a silent installer has no window: for the 20 or 30 seconds
-# it takes, nothing was there. So an update shows one that looks as src/main/splash.ts does, where that one was, until the new
-# app has a window of its own. docs/adr/0006-packages-and-updates.md
+# it takes, nothing was there. So an update shows one that looks as src/main/update-page.ts does, where that one was, until the
+# new app has a window of its own. docs/adr/0006-packages-and-updates.md
 !ifndef BUILD_UNINSTALLER
 !include LogicLib.nsh
 !include WinMessages.nsh
 
 # "1" while an update shows its window
 Var updateShown
-Var updateLight
 
 # In .onInit, the one place where silent can be taken back
 !macro customInit
@@ -20,12 +19,6 @@ Var updateLight
     ${if} $hasPerMachineInstallation != "1"
     ${orIf} ${UAC_IsAdmin}
       StrCpy $updateShown "1"
-      ${GetParameters} $R0
-      ClearErrors
-      ${GetOptions} $R0 "--light" $R1
-      ${ifNot} ${Errors}
-        StrCpy $updateLight "1"
-      ${endIf}
       SetSilent normal
       # or the system would enlarge it, blurred
       System::Call 'user32::SetProcessDPIAware()'
@@ -61,7 +54,13 @@ Var updateLight
     ${endIf}
   ${loop}
 !macroend
-# splash.ts's measures, as large as this screen has them. $R0: its dots per inch
+# As the app's own window plays it: scripts/update-film.ts. $R0: this screen's dots per inch, and then the film's
+!macro film PERCENT
+  File "/oname=$PLUGINSDIR\update.avi" "${BUILD_RESOURCES_DIR}\update-${PERCENT}.avi"
+  IntOp $R0 ${PERCENT} * 96
+  IntOp $R0 $R0 / 100
+!macroend
+# update-page.ts's measures, as large as this screen has them
 !macro scaled VAR SIZE
   IntOp ${VAR} ${SIZE} * $R0
   IntOp ${VAR} ${VAR} / 96
@@ -87,12 +86,24 @@ Function showUpdate
   !insertmacro hideAll $HWNDPARENT $4
   !insertmacro hideAll $4 0
 
+  # the largest film that is no larger than this screen has things. The window is as large as it
+  InitPluginsDir
+  ${if} $R0 >= 192
+    !insertmacro film 200
+  ${elseIf} $R0 >= 144
+    !insertmacro film 150
+  ${elseIf} $R0 >= 120
+    !insertmacro film 125
+  ${else}
+    !insertmacro film 100
+  ${endIf}
+
   # no frame, but a place in the taskbar; in the middle of what the taskbar leaves, where the app's own was
   System::Call 'user32::SetWindowLong(p $HWNDPARENT, i -16, i 0x820A0000)'
   System::Call 'user32::SetWindowLong(p $HWNDPARENT, i -20, i 0x00050000)'
   SendMessage $HWNDPARENT ${WM_SETTEXT} 0 "STR:${PRODUCT_NAME}"
-  !insertmacro scaled $2 320
-  !insertmacro scaled $3 270
+  !insertmacro scaled $2 480
+  !insertmacro scaled $3 300
   System::Call '*(i, i, i, i) p.r0'
   System::Call 'user32::SystemParametersInfo(i 0x30, i 0, p r0, i 0)'
   System::Call '*$0(i.R2, i.R3, i.R4, i.R5)'
@@ -106,49 +117,31 @@ Function showUpdate
   # round corners, where the system has them
   System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 33, *i 2, i 4)'
   System::Call 'user32::SetWindowPos(p r4, p 0, i 0, i 0, i r2, i r3, i 0x14)'
+  SetCtlColors $HWNDPARENT FFFFFF 000000
+  SetCtlColors $4 FFFFFF 000000
 
-  !insertmacro control STATIC "" 0x3 118 26 84 84
-  StrCpy $6 $5
-  InitPluginsDir
-  File "/oname=$PLUGINSDIR\update.ico" "${BUILD_RESOURCES_DIR}\icon.ico"
-  System::Call 'user32::LoadImage(p 0, t "$PLUGINSDIR\update.ico", i 1, i R4, i R5, i 0x10) p.r0'
-  SendMessage $6 0x170 $0 0 # STM_SETICON
-  System::Call 'user32::SetWindowPos(p r6, p 0, i 0, i 0, i R4, i R5, i 0x16)'
-
-  !insertmacro control STATIC "Installing $%TGCS_FULL_VERSION%" 0x1 16 126 288 20
+  # over the film, which leaves its place out (WS_CLIPSIBLINGS)
+  !insertmacro control STATIC "Installing $%TGCS_FULL_VERSION%" 0x04000200 20 261 300 24
   StrCpy $7 $5
-  !insertmacro scaled $1 -14
-  System::Call 'gdi32::CreateFont(i r1, i 0, i 0, i 0, i 600, i 0, i 0, i 0, i 1, i 0, i 0, i 5, i 0, t "Segoe UI") p.r0'
+  !insertmacro scaled $1 -13
+  System::Call 'gdi32::CreateFont(i r1, i 0, i 0, i 0, i 600, i 0, i 0, i 0, i 1, i 0, i 0, i 5, i 0, t "Segoe UI Semibold") p.r0'
   SendMessage $7 ${WM_SETFONT} $0 1
+  SetCtlColors $7 FFFFFF 000000
 
-  !insertmacro control msctls_progress32 "" 0x8 32 158 256 4
+  # what Windows has for films: it plays by itself, over and over, while the files are put in place
+  System::Call '*(i 8, i 0x80) p.r0'
+  System::Call 'comctl32::InitCommonControlsEx(p r0)'
+  System::Free $0
+  !insertmacro control SysAnimate32 "" 0x04000000 0 0 480 300
   StrCpy $8 $5
-  # in the system's own style it takes no colors
-  System::Call 'uxtheme::SetWindowTheme(p r8, w " ", w " ")'
-
-  # windows.ts's colors without a theme's, which an older app can't tell: a dark ground and a light one
-  ${if} $updateLight == "1"
-    SetCtlColors $HWNDPARENT 0B0E12 D9DDE1
-    SetCtlColors $4 0B0E12 D9DDE1
-    SetCtlColors $6 0B0E12 D9DDE1
-    SetCtlColors $7 0B0E12 D9DDE1
-    SendMessage $8 0x409 0 0x120E0B # PBM_SETBARCOLOR, blue first
-    SendMessage $8 0x2001 0 0xBCB8B4 # PBM_SETBKCOLOR
-  ${else}
-    SetCtlColors $HWNDPARENT FFFFFF 101112
-    SetCtlColors $4 FFFFFF 101112
-    SetCtlColors $6 FFFFFF 101112
-    SetCtlColors $7 FFFFFF 101112
-    SendMessage $8 0x409 0 0xFFFFFF
-    SendMessage $8 0x2001 0 0x3D3C3B
-  ${endIf}
-  SendMessage $8 0x40A 1 20 # PBM_SETMARQUEE
+  SendMessage $8 0x467 0 "STR:$PLUGINSDIR\update.avi" # ACM_OPEN
 
   # before all other windows, and then as any other: Windows opens it behind them when the person has clicked elsewhere meanwhile
   System::Call 'user32::SetWindowPos(p $HWNDPARENT, p -1, i R6, i R7, i r2, i r3, i 0x60)'
   System::Call 'user32::SetWindowPos(p $HWNDPARENT, p -2, i 0, i 0, i 0, i 0, i 0x13)'
   System::Call 'user32::SetForegroundWindow(p $HWNDPARENT)'
-  System::Call 'user32::UpdateWindow(p $HWNDPARENT)'
+  System::Call 'user32::RedrawWindow(p $HWNDPARENT, p 0, p 0, i 0x181)' # with all that is in it, now
+  SendMessage $8 0x465 -1 0xFFFF0000 # ACM_PLAY, all of it
   # the app that started this waits for it, and closes its own: updater.ts
   ClearErrors
   FileOpen $0 "$EXEDIR\installer-shown" w

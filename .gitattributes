@@ -8,6 +8,7 @@
 *.stl binary
 *.png binary
 *.jpg binary
+*.avi binary
 *.ico binary
 *.icns binary
 *.wasm binary

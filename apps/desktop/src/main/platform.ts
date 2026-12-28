@@ -1,7 +1,7 @@
 /** What main does for the app as a whole, whichever window asks: updates, the import, staying awake. */
 import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
-import { app, crashReporter, nativeTheme, net, powerSaveBlocker } from 'electron'
+import { app, crashReporter, net, powerSaveBlocker } from 'electron'
 import type { Handlers } from '@tgcs/core/rpc/index.ts'
 import type { platformMethods } from '@tgcs/core/api/platform.ts'
 import { start } from './code.ts'
@@ -40,7 +40,6 @@ export function createUpdater(settings: Settings): Updater {
     address: () => settings.get('update_url') ?? updateAddress(TGCS_UPDATE_URL, app.isPackaged, underTest),
     version: version(), folder: join(app.getPath('userData'), 'update'), fetch: ((url: string, o: RequestInit) => net.fetch(url, o)) as typeof fetch,
     installed: installed(), code: code && { folder: code.folder, app: { shell: code.shell, version: code.version }, running: import.meta.dirname },
-    light: () => !nativeTheme.shouldUseDarkColors,
     restart(program, by = 'app') {
       if (underTest) return app.quit()
       // Windows' installer opens the new one itself, once this one is gone; an update of the code has no installer

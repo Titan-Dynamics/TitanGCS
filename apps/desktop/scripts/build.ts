@@ -79,7 +79,7 @@ const node = (entry: string, out: string): BuildOptions => ({
   // the releases page updates come from; without one a build has no updates
   // TGCS_CHANNEL: 'release' for one from main; any other is a development build, and its window says so
   define: { TGCS_VERSION: JSON.stringify(own.version), TGCS_UPDATE_URL: JSON.stringify(process.env['TGCS_UPDATE_URL'] ?? ''), TGCS_CHANNEL: JSON.stringify(process.env['TGCS_CHANNEL'] ?? ''), TGCS_BUILD: JSON.stringify(buildNumber) },
-  loader: { '.svg': 'text' },
+  loader: { '.webp': 'dataurl' },
   plugins: [nativeLoader], sourcemap: true, logLevel: 'warning', legalComments: 'none',
   // for CommonJS packages that are bundled and require Node's modules
   banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url); const __dirname = import.meta.dirname;" },

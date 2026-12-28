@@ -19,7 +19,7 @@ import { Settings } from './settings.ts'
 import { openSplash } from './splash.ts'
 import { updateAtStart } from './start-update.ts'
 import { devBuild, version } from './version.ts'
-import { colors, Windows } from './windows.ts'
+import { Windows } from './windows.ts'
 
 // the tests run beside an installed copy, with settings and logs of their own
 const userData = process.env['TGCS_USER_DATA']
@@ -97,7 +97,7 @@ if (!app.requestSingleInstanceLock({ args: ownArguments(), folder: process.cwd()
     let splash: ReturnType<typeof openSplash> | undefined
     if (launches.empty && await updateAtStart(createUpdater(settings), settings, () => {
       keepCrashes()
-      return (splash = openSplash(colors(settings)))
+      return (splash = openSplash())
     }, devBuild)) return
     if (quitting) return
     const flashing = new Flashing()

@@ -39,8 +39,6 @@ export interface UpdaterOptions {
   code?: { folder: string; app: Installed; running: string } | undefined
   /** starts the new one when this one is gone */
   restart: (program?: string, by?: 'app' | 'installer') => void
-  /** the app is light: Windows' installer shows a window of its own */
-  light?: () => boolean
   /** how long Windows' installer has for that window, in ms */
   patience?: number
   /** for the tests */
@@ -175,7 +173,7 @@ export class Updater {
   }
 
   async install(): Promise<void> {
-    const { installed, platform = process.platform, restart, code, light, patience = 15_000, start = (p, args) => spawn(p, args, { detached: true, stdio: 'ignore' }) } = this.#o
+    const { installed, platform = process.platform, restart, code, patience = 15_000, start = (p, args) => spawn(p, args, { detached: true, stdio: 'ignore' }) } = this.#o
     const file = this.#ready?.file
     if (!file || !existsSync(file)) throw new Error('The update has not been downloaded')
     if (this.#ready!.code) {
@@ -187,7 +185,7 @@ export class Updater {
       // electron-builder's installer: waits for the app to be gone, keeps the folder it is in, and starts it again
       const sign = join(dirname(file), shown)
       await rm(sign, { force: true })
-      const child = start(file, ['--updated', '/S', '--force-run', ...(light?.() ? ['--light'] : [])])
+      const child = start(file, ['--updated', '/S', '--force-run'])
       let ended = false
       child.once('exit', () => { ended = true })
       await new Promise<void>((done, fail) => child.once('spawn', done).once('error', fail))
