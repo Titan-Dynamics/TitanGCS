@@ -8,9 +8,10 @@ import { useTouchBarButtons } from '../shell/touch-bar.ts'
 import { services, useSetting } from '../stores/index.ts'
 import { quadPlanePicture, subPicture } from '../theme/vehicle-pictures.tsx'
 import { cameraAtStart, CameraCard, CameraOptionsCard } from './CameraCard.tsx'
+import { HeadingDial } from './HeadingDial.tsx'
 import { OptionCard } from './OptionCard.tsx'
 import { RadioOptionsCard, radioAtStart } from './RadioCard.tsx'
-import { addPlace, allPlaces, checkHeading, checkName, firstPlace, parsePlaces } from './locations.ts'
+import { addPlace, allPlaces, checkName, firstPlace, parsePlaces } from './locations.ts'
 import { releases, STABLE, startSwarm, startVehicle, stopSitl, useSitl, type SitlVehicle } from './run.ts'
 import { Terminal } from './Terminal.tsx'
 
@@ -98,12 +99,9 @@ export default function Sitl() {
   const add = async () => {
     const name = (await prompt({ title: 'Save Location', label: 'Enter a name for this location:', action: 'Save', check: checkName }))?.trim()
     if (!name) return
-    const text = await prompt({ title: 'Heading', label: 'Enter the heading (0-360):', value: String(heading), action: 'Save', check: checkHeading })
-    if (text === null) return
-    const list = addPlace(parsePlaces(saved), { Name: name, Lat: home.lat, Lng: home.lng, Heading: Number(text) })
+    const list = addPlace(parsePlaces(saved), { Name: name, Lat: home.lat, Lng: home.lng, Heading: heading })
     setSaved(JSON.stringify(list))
     setLast(name)
-    setHeading(Number(text))
   }
   const remove = async () => {
     if (!(await confirm({ title: 'Remove Location', text: `Remove location '${chosen.Name}'?`, action: 'Remove', danger: true }))) return
@@ -143,7 +141,9 @@ export default function Sitl() {
       <div className="pn rel" style={{ display: text && 'none' }}>
         <MapView provider={useSetting('MapType', '')[0]} remember="sitl_map" label="Home location" onClick={({ lat, lng }) => setHome({ lat, lng })}>
           <Show at={shown} />
-          <MapMarker at={home} draggable onDrop={({ lat, lng }) => setHome({ lat, lng })}><HomeMark tip="Home. Click on the map, or drag this, to put it somewhere else" /></MapMarker>
+          <MapMarker at={home} draggable onDrop={({ lat, lng }) => setHome({ lat, lng })}>
+            <div className="sitl-home"><HeadingDial heading={heading} onChange={setHeading} /><HomeMark tip="Home. Click on the map, or drag this, to put it somewhere else" /></div>
+          </MapMarker>
           <div className="over">
             <ZoomRail />
             <div className="sitl-where col g6"><Scale /><span className="pill n" style={{ height: 30, padding: '0 12px' }}>{home.lat.toFixed(5)} {home.lng.toFixed(5)}</span></div>
@@ -169,7 +169,7 @@ export default function Sitl() {
             <KeyValue name="Heading"><NumberField aria-label="Heading" onCard width={96} unit="°" min={0} max={360} value={heading} onChange={setHeading} /></KeyValue>
             <div className="fx g4">
               <Button size="small" className="grow" tip="Goes to a place or an address" onClick={() => void find()}>Find</Button>
-              <Button size="small" className="grow" tip="Keeps where home is now under a name you give" onClick={() => void add()}>Add</Button>
+              <Button size="small" className="grow" tip="Keeps home and its heading under a name you give" onClick={() => void add()}>Add</Button>
               <Button size="small" className="grow" disabled={!own.includes(chosen)} onClick={() => void remove()}>Remove</Button>
             </div>
           </Card>

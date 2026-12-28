@@ -29,4 +29,5 @@ export function checkName(text: string): string | undefined {
   if (!text.trim()) return 'Location name cannot be empty.'
   return same(text.trim(), firstPlace.Name) ? 'Cannot overwrite the default Apollo XI Field location.' : undefined
 }
-export const checkHeading = (text: string): string | undefined => (/^\s*\d+(\.\d+)?\s*$/.test(text) && Number(text) <= 360 ? undefined : 'Enter a heading from 0 to 360.')
+/** The heading from home to a point of the screen so far right of it and so far below it, in whole degrees, 0 to 359. */
+export const headingTo = (right: number, down: number): number => (Math.round((Math.atan2(right, -down) * 180) / Math.PI) + 360) % 360

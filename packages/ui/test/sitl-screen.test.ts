@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { added, blocks, mostLines } from '../src/sitl/output.ts'
-import { addPlace, allPlaces, checkHeading, checkName, firstPlace, givenPlaces, parsePlaces } from '../src/sitl/locations.ts'
+import { addPlace, allPlaces, checkName, firstPlace, givenPlaces, headingTo, parsePlaces } from '../src/sitl/locations.ts'
 
 const field = { Name: 'Field', Lat: -27.5, Lng: 153.1, Heading: 90 }
 describe('simulator locations: TP SITL.cs', () => {
@@ -27,12 +27,13 @@ describe('simulator locations: TP SITL.cs', () => {
     expect(all).toHaveLength(1 + 2 + 123)
     expect(all.filter((p) => p.Name.toLowerCase() === 'cmac')).toHaveLength(1)
   })
-  it('names and headings', () => {
+  it('names', () => {
     expect(checkName('  ')).toMatch(/empty/)
     expect(checkName(firstPlace.Name.toUpperCase())).toMatch(/overwrite/)
     expect(checkName('Field')).toBeUndefined()
-    expect(['0', '360', ' 12.5 '].map(checkHeading)).toEqual([undefined, undefined, undefined])
-    for (const bad of ['', '361', '-1', 'x']) expect(checkHeading(bad)).toBeDefined()
+  })
+  it('the heading is the way from home to the handle, and never 360', () => {
+    expect(([[0, -9], [9, 0], [0, 9], [-9, 0], [9, -9], [-0.01, -9]] as const).map(([right, down]) => headingTo(right, down))).toEqual([0, 90, 180, 270, 45, 0])
   })
 })
 
