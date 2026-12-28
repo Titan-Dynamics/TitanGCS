@@ -65,14 +65,14 @@ function VehicleState({ vehicle }: { vehicle: VehicleInfo }) {
   const pins = usePins()
   const bar = toolbarModes(configured, pins.pinned, modes)
   const [list, setList] = useState<Element>()
-  // The mode glows when it changes other than by its own list: a button of the bar, a key, the vehicle's switch or the vehicle
+  // The mode blinks when it changes other than by its own list: a button of the bar, a key, the vehicle's switch or the vehicle
   // itself. The name changes at once all the same
-  const picked = useRef<string>(undefined), was = useRef({ key: vehicle.key, mode }), [glows, setGlows] = useState(0)
+  const picked = useRef<string>(undefined), was = useRef({ key: vehicle.key, mode }), [blinks, setBlinks] = useState(0)
   useEffect(() => {
     const before = was.current
     was.current = { key: vehicle.key, mode }
     if (before.key !== vehicle.key || !before.mode || before.mode === mode) return
-    if (picked.current !== mode) setGlows((n) => n + 1)
+    if (picked.current !== mode) setBlinks((n) => n + 1)
     picked.current = undefined
   }, [vehicle.key, mode])
   const pin = (m: string) => <button key={m} type="button" className={cx('sg', m === mode && 'sel')} aria-pressed={m === mode} onClick={() => void setMode(vehicle.key, m)}>{m}</button>
@@ -90,7 +90,7 @@ function VehicleState({ vehicle }: { vehicle: VehicleInfo }) {
   return (
     <>
       <Chip data-guard data-coach="arm" className={armed ? 'armed' : 'disarmed'} data-tip={armed ? 'Disarm' : 'Arm'} onClick={() => void armOrDisarm(vehicle.key)}><Steady text={armed ? 'Armed' : 'Disarmed'} of={['Armed', 'Disarmed']} /></Chip>
-      <Chip className="mode" aria-label={`Flight mode: ${mode || 'unknown'}`} aria-haspopup="dialog" aria-expanded={list !== undefined} onClick={(e) => setList(list ? undefined : e.currentTarget)}><Fitted text={mode || '---'} /><Icon name="down" size={14} />{glows > 0 && <i key={glows} className="glow" aria-hidden />}</Chip>
+      <Chip className="mode" aria-label={`Flight mode: ${mode || 'unknown'}`} aria-haspopup="dialog" aria-expanded={list !== undefined} onClick={(e) => setList(list ? undefined : e.currentTarget)}><Fitted text={mode || '---'} /><Icon name="down" size={14} />{blinks > 0 && <i key={blinks} className="blink" aria-hidden />}</Chip>
       {list && (
         <ModeMenu anchor={list} modes={modes} configured={configured} places={places} from={switchParams(vehicle.firmware)} current={mode} pins={pins} onClose={() => setList(undefined)} onPick={(m) => {
           setList(undefined)
