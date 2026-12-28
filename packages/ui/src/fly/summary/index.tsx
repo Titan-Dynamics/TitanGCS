@@ -31,11 +31,10 @@ export function showSummary(e: FlightEnded): void {
   const name = useVehicles.getState().vehicles[e.vehicle]
   const about = `${name ? `${vehicleName(name)} ${e.sysid}` : `Vehicle ${e.sysid}`}, ${e.version}`
   const width = Math.min(900, window.innerWidth - 32)
-  const at = { x: Math.round((window.innerWidth - width) / 2), y: Math.max(16, Math.round((window.innerHeight - 560) / 2)) }
-  showNode(id, () => <Summary e={e} about={about} width={width} at={at} onClose={() => closeWindow(id)} />)
+  showNode(id, (step) => <Summary e={e} about={about} width={width} step={step} onClose={() => closeWindow(id)} />)
 }
 
-function Summary({ e, about, width, at, onClose }: { e: FlightEnded; about: string; width: number; at: { x: number; y: number }; onClose(): void }) {
+function Summary({ e, about, width, step, onClose }: { e: FlightEnded; about: string; width: number; step: number; onClose(): void }) {
   const units = useUnits()
   const [again, setAgain] = useSetting(AGAIN, true)
   const saved = useLinks((s) => Object.values(s.links).some((l) => l.vehicles.includes(e.vehicle) && l.tlog !== undefined))
@@ -45,7 +44,7 @@ function Summary({ e, about, width, at, onClose }: { e: FlightEnded; about: stri
   if (!alerts.length && e.summary['failsafe'] === true) alerts.push('failsafe')
   return (
     <Dialog
-      title={titleOf(e)} subtitle={about} width={width} modal={false} at={at} onClose={onClose}
+      title={titleOf(e)} subtitle={about} width={width} modal={false} step={step} onClose={onClose}
       footer={<>
         {saved && <Button variant="primary" tip="The Logs tab, where the telemetry log of this connection is" onClick={() => {
           writeSetting('FlightData_LogsPage', 1)

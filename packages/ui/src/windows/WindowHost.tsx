@@ -8,21 +8,21 @@ import { desktop } from '../stores/clients.ts'
 import { ErrorBoundary } from '../shell/ErrorBoundary.tsx'
 import { appWindows, inOwnWindow, popOutWindow, type AppWindow } from './registry.ts'
 
-interface Open { id: string; at: { x: number; y: number }; node: ReactNode }
+interface Open { id: string; node: ReactNode }
 /** The last one is in front. */
 const useOpen = create<{ open: readonly Open[]; order: readonly string[] }>(() => ({ open: [], order: [] }))
 
 const front = (id: string) => useOpen.setState((s) => (s.order.at(-1) === id ? s : { order: [...s.order.filter((o) => o !== id), id] }))
+/** after this many the next one opens in the middle again */
+const STEPS = 4
 /**
- * Shows any window that is not modal. One that is open already comes to the front, back into view wherever it was moved
- * to, as TP's Show() of an open form does. `node` is the whole window, a <Dialog modal={false}>.
+ * Shows any window that is not modal, in the middle. One that is open already comes to the front, back into view wherever it
+ * was moved to. `node` is the whole window, a <Dialog modal={false}> with that `step`.
  */
-export function showNode(id: string, node: (at: { x: number; y: number }) => ReactNode): void {
+export function showNode(id: string, node: (step: number) => ReactNode): void {
   const { open } = useOpen.getState()
   if (!open.some((o) => o.id === id)) {
-    const n = open.length % 8
-    const at = { x: 120 + n * 28, y: 72 + n * 28 }
-    useOpen.setState({ open: [...open, { id, at, node: node(at) }] })
+    useOpen.setState({ open: [...open, { id, node: node(open.length % STEPS) }] })
   } else document.querySelector(`[data-window="${CSS.escape(id)}"] dialog`)?.dispatchEvent(new Event(RAISE))
   front(id)
 }
@@ -37,10 +37,10 @@ export function showWindow(id: string): void {
   if (w.run) void w.run()
   // asked for from a window of its own, as from the Tools window once it was moved out: in the app's, not over what asked for it
   else if (inOwnWindow && !inBrowser) desktop.call('window.inMain', { id }).catch(console.error)
-  else showNode(id, (at) => <Shown w={w} at={at} />)
+  else showNode(id, (step) => <Shown w={w} step={step} />)
 }
-const Shown = ({ w, at }: { w: AppWindow; at: { x: number; y: number } }) => (
-  <Dialog title={w.title} width={w.width ?? 520} height={w.height} modal={false} at={at} onClose={() => closeWindow(w.id)}
+const Shown = ({ w, step }: { w: AppWindow; step: number }) => (
+  <Dialog title={w.title} width={w.width ?? 520} height={w.height} modal={false} step={step} onClose={() => closeWindow(w.id)}
     onPopOut={w.popOut && (() => {
       popOutWindow(w)
       closeWindow(w.id)

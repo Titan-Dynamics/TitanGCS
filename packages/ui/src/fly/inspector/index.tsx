@@ -184,8 +184,8 @@ const copyText = (l: Line): string =>
 /** A field's graph in a window of its own, which goes on when the inspector shows something else. TP MAVLinkGraphWindow.cs. */
 export function showGraph(k: FieldKey): void {
   const id = `graph:${k.vehicle} ${k.msgid} ${k.field}`
-  showNode(id, (at) => (
-    <Dialog title={fieldKeyTitle(k)} width={720} modal={false} at={at} onClose={() => closeWindow(id)}>
+  showNode(id, (step) => (
+    <Dialog title={fieldKeyTitle(k)} width={720} modal={false} step={step} onClose={() => closeWindow(id)}>
       <div className="col graph-window"><FieldGraph k={k} /></div>
     </Dialog>
   ))

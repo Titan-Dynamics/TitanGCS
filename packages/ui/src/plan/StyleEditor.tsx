@@ -116,7 +116,7 @@ function Editor({ onClose }: { onClose(): void }) {
   }
   const edit = (r: SegmentRule | MarkerRule) => change(list.map((o, i) => (i === which.at ? r : o)))
   return (
-    <Dialog title="Mission Style" modal={false} width={680} at={{ x: 90, y: 70 }} onClose={() => void cancel()} footer={<>
+    <Dialog title="Mission Style" modal={false} width={680} onClose={() => void cancel()} footer={<>
       <Button variant="primary" onClick={() => void ok()}>OK</Button><Button onClick={() => apply(style, '')}>Preview</Button><Button disabled={!dirty} onClick={() => void save()}>Save</Button><Button onClick={() => void saveAs()}>Save As</Button><Button onClick={() => void cancel()}>Cancel</Button>
     </>}>
       <div className="col g12">

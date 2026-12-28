@@ -48,8 +48,8 @@ let windows = 0
 /** Opens the log browser on a log, each in a window of its own. */
 export function browseLog(path: string): void {
   const id = `logbrowse ${++windows}`
-  showNode(id, (at) => (
-    <Dialog title="Log Browse" width="min(1500px, calc(100vw - 120px))" modal={false} at={{ x: Math.min(at.x, 110), y: Math.min(at.y, 70) }} onClose={() => closeWindow(id)}>
+  showNode(id, (step) => (
+    <Dialog title="Log Browse" width="min(1500px, calc(100vw - 120px))" modal={false} step={step} onClose={() => closeWindow(id)}>
       <ErrorBoundary name="Log Browse"><Suspense fallback={null}><LogBrowse path={path} /></Suspense></ErrorBoundary>
     </Dialog>
   ))

@@ -26,17 +26,20 @@ export interface DialogProps {
   height?: number
   /** false: the page behind stays usable, and the window is moved by its title */
   modal?: boolean
-  /** where a window that is not modal first stands */
-  at?: { x: number; y: number }
+  /** How many steps down and to the right of the middle a window that is not modal opens: one for each that is open already. */
+  step?: number
   /** for a question: announced at once by screen readers */
   alert?: boolean
   onKeyDown?: (e: KeyboardEvent<HTMLDialogElement>) => void
 }
+/** a step, in px */
+const STEP = 24
+
 /**
  * A window. It is open while it is rendered. The browser's own <dialog> keeps the focus in a modal one, puts it back
  * afterwards and makes the rest inert. A press on the scrim does nothing.
  */
-export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, width = 520, height, modal = true, at, alert, onKeyDown }: DialogProps) {
+export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, width = 520, height, modal = true, step = 0, alert, onKeyDown }: DialogProps) {
   const el = useRef<HTMLDialogElement>(null)
   const name = useId()
   const form = useForm((s) => s.form)
@@ -44,7 +47,13 @@ export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, w
   const page = !modal && form === 'phone'
   // a page of its own is the screen's size
   const sized = !modal && !page && height !== undefined
-  const [pos, setPos] = useState(at ?? { x: 120, y: 80 })
+  // In the middle, also as what is in it comes and makes it larger, until it is first pressed: from then on it stays where it is
+  const [pos, setPos] = useState<{ x: number; y: number }>()
+  const stay = () => {
+    const d = el.current!
+    if (!pos) setPos({ x: d.offsetLeft, y: d.offsetTop })
+    return pos ?? { x: d.offsetLeft, y: d.offsetTop }
+  }
   const drag = useRef<{ dx: number; dy: number }>(undefined)
   const close = useRef(onClose)
   useEffect(() => {
@@ -71,20 +80,34 @@ export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, w
       if (back instanceof HTMLElement && back.isConnected) back.focus()
     }
   }, [modal])
-  // one wider than what is left beside its place moves over
+  // the corner one is made larger by goes with the mouse only where the opposite one stays
   useLayoutEffect(() => {
-    if (!modal && el.current) setPos(({ x, y }) => ({ x: Math.max(16, Math.min(x, window.innerWidth - el.current!.offsetWidth - 16)), y }))
-  }, [modal])
+    if (sized && el.current) setPos({ x: el.current.offsetLeft, y: el.current.offsetTop })
+  }, [sized])
+  // one that grew past the bottom moves up
+  const placed = pos !== undefined && !sized
+  useEffect(() => {
+    const d = el.current
+    if (!placed || !d) return
+    let high = d.offsetHeight
+    const o = new ResizeObserver(() => {
+      const was = high
+      high = d.offsetHeight
+      setPos((p) => (p && high > was && p.y + was <= window.innerHeight ? { x: p.x, y: Math.max(16, Math.min(p.y, window.innerHeight - high - 16)) } : p))
+    })
+    o.observe(d)
+    return () => o.disconnect()
+  }, [placed])
   // A window that is not modal stays where it can be reached: a smaller app keeps its title on the screen, and one asked
   // for again while open (WindowHost's showNode sends it RAISE) is shown whole, wherever it was left, and has the focus
   useEffect(() => {
     const d = el.current
     if (modal || !d) return
-    const reachable = () => setPos(({ x, y }) => ({ x: Math.max(0, Math.min(x, window.innerWidth - 80)), y: Math.max(0, Math.min(y, window.innerHeight - 40)) }))
+    const reachable = () => setPos((p) => p && { x: Math.max(0, Math.min(p.x, window.innerWidth - 80)), y: Math.max(0, Math.min(p.y, window.innerHeight - 40)) })
     const raise = () => {
       if (!d.open) d.show()
       const { offsetWidth: w, offsetHeight: h } = d
-      setPos(({ x, y }) => ({ x: Math.max(0, Math.min(x, window.innerWidth - w - 16)), y: Math.max(0, Math.min(y, window.innerHeight - h - 16)) }))
+      setPos((p) => p && { x: Math.max(0, Math.min(p.x, window.innerWidth - w - 16)), y: Math.max(0, Math.min(p.y, window.innerHeight - h - 16)) })
       ;(d.querySelector<HTMLElement>('[data-autofocus]') ?? d).focus()
     }
     window.addEventListener('resize', reachable)
@@ -98,9 +121,13 @@ export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, w
   const move = (e: PointerEvent<HTMLElement>) => {
     if (drag.current) setPos({ x: Math.max(0, Math.min(window.innerWidth - 80, e.clientX - drag.current.dx)), y: Math.max(0, Math.min(window.innerHeight - 40, e.clientY - drag.current.dy)) })
   }
+  const wide = typeof width === 'number' ? `${width}px` : width
+  const place = modal ? {} : pos ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto', margin: 0 }
+    // twice the step, as half of it goes to the other side; a wide one goes no farther than it has room for
+    : { left: `max(0px, min(${step * STEP * 2}px, 100vw - 32px - ${wide}))`, top: step * STEP * 2 }
   return (
     <dialog
-      ref={el} data-part="dialog" className={modal ? 'win' : sized ? 'win free sized' : 'win free'} style={{ width, ...(sized ? { height } : {}), ...(modal ? {} : { left: pos.x, top: pos.y }) }} tabIndex={-1}
+      ref={el} data-part="dialog" className={modal ? 'win' : sized ? 'win free sized' : 'win free'} style={{ width, ...(sized ? { height } : {}), ...place, ...(step && !page ? { maxHeight: `calc(100vh - ${32 + step * STEP * 2}px)` } : {}) }} tabIndex={-1} onPointerDownCapture={modal ? undefined : stay}
       role={alert ? 'alertdialog' : undefined} aria-labelledby={name}
       onCancel={(e) => {
         if (e.target !== e.currentTarget) return
@@ -120,7 +147,8 @@ export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, w
         className="wt" data-part="dialog-title"
         onPointerDown={(e) => {
           if (modal || page || (e.target as Element).closest('button')) return
-          drag.current = { dx: e.clientX - pos.x, dy: e.clientY - pos.y }
+          const { x, y } = stay()
+          drag.current = { dx: e.clientX - x, dy: e.clientY - y }
           e.currentTarget.setPointerCapture(e.pointerId)
         }}
         onPointerMove={move} onPointerUp={() => {
