@@ -5,9 +5,10 @@ import { DEG } from '@tgcs/core/util/math.ts'
 import { fastRef, readParam, readSetting } from '../../stores/index.ts'
 import { token } from '../../theme/tokens.ts'
 import { pixelsPerMeter } from '../eye.ts'
-import type { Pose } from '../poses.ts'
-import type { Line3 } from '../scene3d.ts'
+import { posesOf, type Pose } from '../poses.ts'
+import type { Clear, Line3 } from '../scene3d.ts'
 import { lineColors } from '../VehicleLayer.tsx'
+import { leastNow } from './vehicles.ts'
 
 /** TP's setting for how long the vehicle's lines are, in pixels, and what it is until it is changed: by the maintainer 300, where TP has 500 */
 export const LENGTH = 'GMapMarkerBase_length', LINES = 300
@@ -43,6 +44,15 @@ export function vehicleLines(map: GlMap, p: Pose): Line3[] {
     })
   }
   return lines
+}
+/** The lines from a vehicle are not seen up to this many of its lengths from its middle, a little inside its edge, and whole from so many. */
+const EDGE = 0.35, WHOLE = 0.85
+/** Where a vehicle's lines fade in as they leave it, by how large it is drawn, which from afar is more than it is. By the maintainer. */
+export function linesFade(map: GlMap, key: string): Clear | undefined {
+  const poses = posesOf(map), p = poses.get(key), span = poses.spans.get(key)
+  if (!p || !span) return undefined
+  const long = Math.max(span, leastNow() / pixelsPerMeter(map, p))
+  return { at: p, none: long * EDGE, whole: long * WHOLE }
 }
 /** How near the vehicle lets others come, where it avoids them: warned of and then flown away from. Rings about it at its height. */
 export function avoidRings(map: GlMap, p: Pose): Line3[] {

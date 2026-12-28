@@ -16,7 +16,7 @@ import { readSetting, useSelectedKey } from '../stores/index.ts'
 import { useTraffic } from './airspace/traffic.ts'
 import { useMap } from './MapView.tsx'
 import { Aircraft } from './models/aircraft.ts'
-import { avoidRings, vehicleLines } from './models/lines.ts'
+import { avoidRings, linesFade, vehicleLines } from './models/lines.ts'
 import { Vehicles } from './models/vehicles.ts'
 import { posesOf } from './poses.ts'
 import { sameShapes } from './lines3d.ts'
@@ -114,20 +114,33 @@ export function ModelLayer({ hide, traffic = true }: { hide?: string | undefined
   // (Map Settings, Other Vehicles: Normal); not of the one looked from, whose view they would cross
   useEffect(() => {
     const poses = posesOf(map), scene = sceneOf(map)
-    let was: Shapes3 | undefined
-    const off = poses.use(() => {
-      const others = readSetting('GMapMarkerBase_InactiveStyle', 'Transparent')
-      const lines = poses.all().filter((p) => p.key !== hide)
-        .flatMap((p) => [...(p.key === selected || others === 'Normal' ? vehicleLines(map, p) : []), ...avoidRings(map, p)])
+    let was = new Map<string, Shapes3>()
+    const give = (now: Map<string, Shapes3>) => {
+      for (const id of was.keys()) {
+        if (now.has(id)) continue
+        scene.set(id, undefined)
+        scene.clear(id, undefined)
+      }
       // what has not moved is not given again
-      const now = lines.length ? { lines } : undefined
-      if (sameShapes(now, was)) return
+      for (const [id, shapes] of now) if (!sameShapes(shapes, was.get(id))) scene.set(id, shapes)
       was = now
-      scene.set('vehicle-lines', now)
+    }
+    const off = poses.use(() => {
+      const others = readSetting('GMapMarkerBase_InactiveStyle', 'Transparent'), now = new Map<string, Shapes3>()
+      const seen = poses.all().filter((p) => p.key !== hide), rings = seen.flatMap((p) => avoidRings(map, p))
+      for (const p of seen) {
+        const id = `vehicle-lines ${p.key}`, lines = p.key === selected || others === 'Normal' ? vehicleLines(map, p) : []
+        if (!lines.length) continue
+        now.set(id, { lines })
+        // each vehicle's apart, as they fade in round it
+        if (!was.has(id)) scene.clear(id, () => linesFade(map, p.key))
+      }
+      if (rings.length) now.set('avoid-rings', { lines: rings })
+      give(now)
     })
     return () => {
       off()
-      scene.set('vehicle-lines', undefined)
+      give(new Map())
     }
   }, [map, selected, hide])
   // over the markers and under their texts, as the vehicles' numbers are (VehicleLayer.tsx); the mouse goes through it

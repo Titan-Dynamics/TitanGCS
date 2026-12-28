@@ -11,6 +11,7 @@ import { useMapMode } from '../../map/view-mode.ts'
 import { useGround } from '../../map/heights.ts'
 import { missionHeights } from '../../map/MissionLayer.tsx'
 import { glide } from '../../map/glide.ts'
+import { linesFade } from '../../map/models/lines.ts'
 import { baseOf, posesOf } from '../../map/poses.ts'
 import { keys } from '../../map3d/settings.ts'
 import { sceneOf, type Point3 } from '../../map/scene3d.ts'
@@ -85,6 +86,7 @@ export function MissionOnMap() {
     if (vehicle === undefined || view === 'fpv') return
     const poses = posesOf(map), scene = sceneOf(map)
     let last = 0, waypoint: Point3 | undefined, guided: Point3 | undefined
+    scene.clear('going', () => linesFade(map, vehicle))
     const off = poses.use((now) => {
       const p = poses.get(vehicle), to = ends.current, ms = readSetting(keys.smooth, true) ? now - last : Infinity
       last = now
@@ -98,6 +100,7 @@ export function MissionOnMap() {
     return () => {
       off()
       scene.set('going', undefined)
+      scene.clear('going', undefined)
     }
   }, [map, vehicle, view])
   // Guided's place stands on the ground under it as a waypoint does (MissionLayer.tsx), in every view
