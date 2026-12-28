@@ -200,6 +200,14 @@ test.describe('main to the page', () => {
     // on Windows a test's window is outside of every screen, wherever it was left (main/windows.ts away)
     expect(back).toEqual(process.platform === 'win32' ? { ...left, x: back.x, y: back.y } : left)
   })
+  test('a page that crashes comes back', async ({ started: { app } }) => {
+    // Playwright gives up a page that crashed: main looks for it
+    const there = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.executeJavaScript('document.querySelector(".app main") ? performance.timeOrigin : 0') as Promise<number>).catch(() => 0)
+    const before = await there()
+    expect(before).toBeGreaterThan(0)
+    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]!.webContents.forcefullyCrashRenderer() })
+    await expect.poll(there, { timeout: 20_000 }).toBeGreaterThan(before)
+  })
   test('no window can be seen while testing', async ({ started: { app } }) => {
     // on Windows it is shown, for it is drawn at full speed only then: outside of every screen (main/windows.ts away)
     const seen = await app.evaluate(({ BrowserWindow, screen }) => BrowserWindow.getAllWindows().filter((w) => {

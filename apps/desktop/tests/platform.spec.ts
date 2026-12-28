@@ -25,6 +25,7 @@ test('a website is shown in a view of its own that can reach nothing of the app'
   const { launch } = await import('./app.ts')
   const { app, page, stop } = await launch(started.userData, '', { env: { TGCS_WEB_TOOLS: JSON.stringify({ titanlrs: url, backpack: 'http://127.0.0.1:9/' }) } })
   try {
+    const views = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.contentView.children.length), none = await views()
     await openSetup(page)
     await page.getByRole('button', { name: 'TitanLRS' }).click()
     const view = () => app.evaluate(({ BrowserWindow }) => {
@@ -47,6 +48,10 @@ test('a website is shown in a view of its own that can reach nothing of the app'
     await expect(page.getByText('No answer from 127.0.0.1.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
     await shot(page, 'web-tools-unreachable')
+    // the page crashes: the one that comes after it has no site of the old one over it
+    expect(await views()).toBeGreaterThan(none)
+    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]!.webContents.forcefullyCrashRenderer() })
+    await expect.poll(views).toBe(none)
   } finally {
     await stop()
   }

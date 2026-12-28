@@ -27,6 +27,7 @@ Tests: `D` is `apps/desktop/test/updater.test.ts`, `LG` is `logging.test.ts` the
 | The Touch Bar: screens and the search; arming and modes on FLY, Read and Write on PLAN, Start and Stop on SITL | ours | `main/touch-bar.ts`, `ui/src/shell/TouchBar.tsx`, `touch-bar.ts` | `tests/touch-bar.spec.ts`: what Electron is given, and what a touch does. How it looks: on the bar of a MacBook Pro 13 (M1), by `screencapture -b`, 2026-12-27: all of it fits, with six modes and with ten |
 | Permissions: the interface gets media, full screen and the clipboard; a website gets nothing but its own devices | ours | `security.ts`, `web-view.ts` | P, both tests |
 | What a window had open ends with it, also when its page is loaded again: its websites, its Inspector watches, its logs | ours | `web-view.ts`, `core/src/host/link-host.ts`, `services/src/logs/service.ts` | `web-view.test.ts`; `packages/core/test/host/safety.test.ts` "a window that is gone, ..."; `packages/services/test/log-service.test.ts` "closes the logs of a window that is gone" |
+| A page that crashes is loaded again; the fourth time in a minute, and for one that hangs, a question | ours | `main/crashes.ts` | `crashes.test.ts`; `tests/shell.spec.ts` "a page that crashes comes back"; P "a website is shown ..." |
 
 ## Long run
 

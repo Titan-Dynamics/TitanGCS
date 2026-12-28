@@ -5,6 +5,7 @@ import type { DesktopEvents } from '@tgcs/core/api/desktop.ts'
 import type { Server } from '@tgcs/core/rpc/index.ts'
 import { portOf } from '../shared/ports.ts'
 import { underTest } from './errors.ts'
+import { recover } from './crashes.ts'
 import { serveDesktop } from './desktop.ts'
 import type { Host, HostName } from './hosts.ts'
 import type { platformMethods } from '@tgcs/core/api/platform.ts'
@@ -135,11 +136,15 @@ export class Windows {
     else if (away) win.once('ready-to-show', () => win.showInactive())
     const web = new WebViews(win)
     this.#web.set(win, web)
-    win.on('closed', () => {
+    const gone = () => {
       web.close()
-      this.#web.delete(win)
       this.#served.get(win)?.close()
       this.#served.delete(win)
+    }
+    recover(win, query['view'] ?? 'the main window', this.#log, { gone, load: () => this.#load(win, query) })
+    win.on('closed', () => {
+      gone()
+      this.#web.delete(win)
     })
     return win
   }
@@ -147,7 +152,8 @@ export class Windows {
     const page = new URL(`${origin}/`)
     for (const [k, v] of Object.entries(query)) page.searchParams.set(k, v)
     page.hash = hash
-    void win.loadURL(page.href)
+    // one that crashes meanwhile is loaded again (recover), and one that is closed is not missed
+    win.loadURL(page.href).catch((e: unknown) => this.#log.write('main', 'error', `The page was not loaded: ${String(e)}`))
   }
 
   /** TP MainV2.cs, which has "(dev build)" on one that isn't a release, where this has its number, and maximized unless `always_fullscreen` is off, then where it was left, if a screen still shows that. It is there at once, and its page comes with what this returns. */
