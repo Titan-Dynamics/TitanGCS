@@ -42,8 +42,8 @@ const WINGED = new Set([
 ])
 /** and no larger than this share of the picture's height */
 const MOST_GLOW = 0.11
-/** the corners in place of that circle are this much of its size, by the maintainer: small, and larger and smaller as it is */
-const CORNERS = 0.3
+/** the corners in place of that circle are this much of its size, by the maintainer: larger and smaller as it is */
+const CORNERS = 0.5
 interface Glow { lat: number; lng: number; alt: number; color: readonly number[]; radius: number; away: number; /** its own color, 0 to 1, and how much of it is seen */ tint: readonly number[]; alpha: number; /** the ground under it, m above sea level */ ground: number; name: string; heading: number; /** degrees, right down for more */ bank: number; scale: number; /** how much of it is to be seen, 0 to 1 */ seen: number; grounded: boolean }
 
 /** The aircraft around, for the map's own picture. */

@@ -71,10 +71,10 @@ test('the track is drawn as a curve through where the vehicle was, its ends wher
   expect(smoothTrack(fixes.slice(0, 2))).toEqual(fixes.slice(0, 2))
 })
 
-test('a map that stayed goes where the last one was left only while no vehicle is connected', () => {
+test('a map that stayed goes where the last one was left, but for FLY’s with a vehicle', () => {
   const here = { lat: -35.36, lng: 149.16, zoom: 15 }, left = { lat: 34.17, lng: -118.48, zoom: 12 }
   expect(placeOnReturn(here, left, false)).toEqual(left)
-  // with a vehicle each map keeps its own place
+  // that one goes with the vehicle
   expect(placeOnReturn(here, left, true)).toBeUndefined()
   // where it is already, as far as a place is written down, it does not move
   expect(placeOnReturn(here, { lat: -35.36000004, lng: 149.15999996, zoom: 15.004 }, false)).toBeUndefined()

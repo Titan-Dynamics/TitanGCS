@@ -13,9 +13,10 @@ import { tileUrl } from '../stores/browser.ts'
 import { readSetting, services, useUnits, useVehicles, writeSetting } from '../stores/index.ts'
 import { useShown } from '../shell/shortcuts.ts'
 import { useSight } from '../shell/shown.ts'
+import { cameraEye } from './eye.ts'
 import { placeOnReturn } from './place.ts'
 import { drawInSight, mapSight, setMapSight } from './sight.ts'
-import { blenderControls, deepest, dress, setDeepest, viewZoom, zoomBy } from './camera.ts'
+import { blenderControls, deepest, dress, isDriven, setDeepest, viewZoom, zoomBy } from './camera.ts'
 import { scaleBar } from './scale.ts'
 import { sky } from './sky.ts'
 import { forget } from './terrain.ts'
@@ -59,6 +60,8 @@ export const pickProvider = (list: MapProvider[], id: string): MapProvider | und
   list.find((p) => p.id === id) ?? list.find((p) => p.default) ?? list[0]
 
 const TILE = 256
+/** the zoom a map opens at, as everyone else counts it */
+const OPENS = 16
 /** the deepest zoom of the coarse pictures that are drawn under the map's own, and how many tiles a map that can be tilted keeps */
 const COARSE = 10, KEPT = 700
 // MapLibre asks for 16 pictures at a time, and for 8 while the map moves, which one that follows a vehicle always does: a tilted
@@ -107,6 +110,17 @@ export interface MapViewProps {
   /** layers and controls: they find the map with useMap */
   children?: ReactNode
   label?: string
+}
+
+/**
+ * Writes down where a map is, for the next one to go on from. A camera that goes with a vehicle, in Chase and FPV, looks far past it:
+ * then it is where the camera is, from above.
+ */
+function keepPlace(map: GlMap, remember: string): void {
+  const driven = isDriven(map), { lat, lng } = driven ? cameraEye(map) : map.getCenter()
+  writeSetting(`${remember}_lat`, Number(lat.toFixed(7)))
+  writeSetting(`${remember}_lng`, Number(lng.toFixed(7)))
+  writeSetting(`${remember}_zoom`, driven ? OPENS : Number((map.getZoom() + 1).toFixed(2)))
 }
 
 /** a press that goes farther than this, in px, moves the map and is no click: as MapLibre has it (clickTolerance) */
@@ -165,7 +179,7 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, clo
     try {
       m = new GlMap({
         container: box.current!, style: providerStyle(undefined), attributionControl: false, doubleClickZoom: false, dragRotate: false, pitchWithRotate: false,
-        center: [readSetting(`${remember}_lng`, firstPlace.Lng), readSetting(`${remember}_lat`, firstPlace.Lat)], zoom: Math.max(0, readSetting(`${remember}_zoom`, 16) - 1),
+        center: [readSetting(`${remember}_lng`, firstPlace.Lng), readSetting(`${remember}_lat`, firstPlace.Lat)], zoom: Math.max(0, readSetting(`${remember}_zoom`, OPENS) - 1),
         maxZoom: 23, fadeDuration: 0, trackResize: false, maxPitch: tilt ? 85 : 0,
         // what was in view a moment ago is still there when the map comes back to it
         ...(tilt && { maxTileCacheSize: KEPT }),
@@ -196,12 +210,7 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, clo
       if (!/AJAXError|Failed to fetch|404/.test(e.error.message)) console.error(e.error)
     })
     let timer: ReturnType<typeof setTimeout> | undefined
-    const save = () => {
-      const { lng, lat } = m.getCenter()
-      writeSetting(`${remember}_lat`, Number(lat.toFixed(7)))
-      writeSetting(`${remember}_lng`, Number(lng.toFixed(7)))
-      writeSetting(`${remember}_zoom`, Number((m.getZoom() + 1).toFixed(2)))
-    }
+    const save = () => { keepPlace(m, remember) }
     // not while a vehicle is being followed: that moves the map many times a second. Nor while another screen is open: the place
     // is that screen's map's then, though this one may go on after its vehicle
     m.on('moveend', () => {
@@ -250,13 +259,9 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, clo
   }, [remember, tilt, cloudless, sight])
 
   // A map that stays while another screen is open (Shell.tsx): as its screen is left it says where it is, before the map of
-  // the one that is opened asks, and as it is back it goes there while no vehicle is connected (place.ts)
+  // the one that is opened asks, and as it is back it goes there, but for FLY's with a vehicle (place.ts)
   useLayoutEffect(() => {
-    if (!map || shown || !was.current) return
-    const { lng, lat } = map.getCenter()
-    writeSetting(`${remember}_lat`, Number(lat.toFixed(7)))
-    writeSetting(`${remember}_lng`, Number(lng.toFixed(7)))
-    writeSetting(`${remember}_zoom`, Number((map.getZoom() + 1).toFixed(2)))
+    if (map && !shown && was.current) keepPlace(map, remember)
   }, [map, shown, remember])
   useEffect(() => {
     const back = shown && !was.current
@@ -264,7 +269,7 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, clo
     if (!map || !back) return
     const { lng, lat } = map.getCenter()
     const left = { lat: readSetting(`${remember}_lat`, lat), lng: readSetting(`${remember}_lng`, lng), zoom: Math.max(0, readSetting(`${remember}_zoom`, map.getZoom() + 1) - 1) }
-    const to = placeOnReturn({ lat, lng, zoom: map.getZoom() }, left, Object.keys(useVehicles.getState().vehicles).length > 0)
+    const to = placeOnReturn({ lat, lng, zoom: map.getZoom() }, left, sight.screen === 'fly' && Object.keys(useVehicles.getState().vehicles).length > 0)
     if (to) map.jumpTo({ center: [to.lng, to.lat], zoom: to.zoom })
   }, [map, shown, remember])
 

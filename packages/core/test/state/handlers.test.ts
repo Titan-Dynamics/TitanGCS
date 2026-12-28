@@ -101,6 +101,9 @@ describe('attitude, position and speed', () => {
     near(cs, { lat: 34.2, altasl: 250.5, alt: 7 })
     read('GPS_RAW_INT', { fix_type: 3, lat: 100000000, lon: 200000000, alt: 5000 })
     near(cs, { lat: 10, lng: 20 })
+    // before the first fix the dead reckoning drifts away from 0, 0
+    read('GLOBAL_POSITION_INT', { lat: 40, lon: -70 })
+    near(cs, { lat: 10, lng: 20 })
   })
   it('GPS_RAW_INT unknown values keep the last ones, and no fix keeps the ground speed', () => {
     const { cs, read } = bind(new Rig())

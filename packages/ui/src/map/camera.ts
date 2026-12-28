@@ -24,6 +24,8 @@ export const TILT = 50
 const MAX_PITCH = 80
 /** the camera's angle of view from above, MapLibre's own at a tilt, and the tilt by which it has gone from the one to the other */
 const FLAT_FOV = 2, FOV = 36.87, FULL = 25
+/** how far a tilted map is drawn, in meters: as far in the 3D view as from a vehicle, so that as much is seen in both */
+export const FAR = 300_000
 /**
  * From further out than this zoom, as the map's bar has it, the map is seen from above only: tilted, the whole world is a slab
  * with the sky round it, and its edges walls. By the maintainer.
@@ -71,6 +73,7 @@ export const setDriven = (map: GlMap, on: boolean): void => {
   else c.overGround = undefined
   c.driven = on
 }
+export const isDriven = (map: GlMap): boolean => cameraOf(map).driven === true
 /** How high a driven camera is over the ground at `lat`, in meters: what the ground's detail is chosen by (holdDetail). */
 export const setOverGround = (map: GlMap, meters: number, lat: number): void => {
   cameraOf(map).overGround = meters / metersPerWorld(lat)
@@ -132,8 +135,10 @@ export function fit(map: GlMap): void {
     depthPixels(map, undefined)
     map.setVerticalFieldOfView(fov)
   }
-  const away = map.getContainer().clientHeight / 2 / Math.tan((fov * Math.PI) / 360)
-  depthPixels(map, pitch < FULL ? { near: away * 0.3, far: away * 4 } : undefined)
+  const high = map.getContainer().clientHeight, away = high / 2 / Math.tan((fov * Math.PI) / 360)
+  // Tilted it starts where MapLibre's own does. That one ends at some 26 times the camera's height, a few kilometers near the
+  // ground, and the air is whole there (fog.ts): the ground went into it, and came out at once as Chase or FPV was flown to
+  depthPixels(map, pitch < FULL ? { near: away * 0.3, far: away * 4 } : { near: high / 50, far: Math.max(FAR / metersPerPixel(map.getCenter().lat, map.getZoom()), away * 30) })
 }
 /**
  * The camera for the ground that is kept loaded round it (around.ts). From above the map's own is all but without perspective
@@ -165,6 +170,8 @@ export function dress(map: GlMap, clouds = true): void {
   })
   map.once('remove', off)
   map.on('pitch', () => fit(map))
+  // in pixels, how far it is drawn is another at each zoom
+  map.on('zoom', () => { if (map.getPitch() >= FULL) fit(map) })
   map.on('resize', () => fit(map))
   // each source the style has, now and as more come
   holdDetail(map)

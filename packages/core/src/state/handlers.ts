@@ -522,8 +522,9 @@ const handlers: { readonly [N in MavMessageName]?: Handler<N> } = {
   },
   GLOBAL_POSITION_INT(cs, m, x) {
     cs.alt = m.relative_alt / 1000
-    // the AHRS's dead reckoning may send 0 for the position
-    x.useLocation = !(m.lat === 0 || m.lon === 0 || m.lat === INT32_MAX || m.lon === INT32_MAX)
+    // the AHRS's dead reckoning may send 0 for the position, and what it has drifted from there, before the first fix: within a
+    // kilometer of 0, 0 is none
+    x.useLocation = !(m.lat === 0 || m.lon === 0 || m.lat === INT32_MAX || m.lon === INT32_MAX || (Math.abs(m.lat) < 1e5 && Math.abs(m.lon) < 1e5))
     if (!x.useLocation) return
     cs.lat = m.lat / 1e7
     cs.lng = m.lon / 1e7

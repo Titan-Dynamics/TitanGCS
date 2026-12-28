@@ -3,14 +3,14 @@
  */
 import { LngLat, type Map as GlMap } from 'maplibre-gl'
 import { DEG } from '@tgcs/core/util/math.ts'
-import { depthRange, setOverGround, setViewZoom } from '../../map/camera.ts'
+import { depthRange, FAR, setOverGround, setViewZoom } from '../../map/camera.ts'
 import { along } from '../../map/eye.ts'
 import { eyeDistance, zoomOf, type View } from '../../map/views.ts'
 
 /** how near the ground the camera may come, in meters */
 export const CLEAR = 0.3
-/** how far the map is drawn, and how far ahead of a camera that looks level the middle of MapLibre's view is, in meters */
-const FAR = 300_000, AHEAD = 600
+/** how far ahead of a camera that looks level the middle of MapLibre's view is, in meters */
+const AHEAD = 600
 
 /** the picture's height, in pixels */
 export const heightOf = (map: GlMap): number => map.getContainer().clientHeight || 1

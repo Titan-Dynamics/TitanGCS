@@ -328,6 +328,24 @@ test('home, measuring, the polygon’s card, the profile, the style and the dock
 
 test.describe('with a vehicle', () => {
   test.use({ query: 'fake=1' })
+  test('its map opens where FLY’s is, wherever it was left', async ({ started: { page, userData } }) => {
+    // how far from home the map was left, in degrees: the vehicle is within some 400 m of it
+    const off = async () => Math.abs(Number((JSON.parse(await readFile(join(userData, 'settings.json'), 'utf8')) as Record<string, string>)['maplast_lng']) - 153.3301)
+    const { at } = await open(page)
+    for (let i = 0; i < 2; i++) {
+      await page.mouse.move(at(-300, 0).x, at(0, 0).y)
+      await page.keyboard.down('Shift')
+      await page.mouse.down({ button: 'middle' })
+      await page.mouse.move(at(300, 0).x, at(0, 0).y, { steps: 5 })
+      await page.mouse.up({ button: 'middle' })
+      await page.keyboard.up('Shift')
+    }
+    await expect.poll(off, { timeout: 8000 }).toBeGreaterThan(0.015)
+    await go(page, 'FLY')
+    await go(page, 'PLAN')
+    await go(page, 'SETUP')
+    await expect.poll(off).toBeLessThan(0.006)
+  })
   test('its mission is shown, read again and written', async ({ started: { page, userData } }) => {
     const { click } = await open(page)
     await expect(rows(page)).toHaveCount(7)

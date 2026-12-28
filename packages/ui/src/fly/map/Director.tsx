@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Map as GlMap } from 'maplibre-gl'
 import type { VehicleKey } from '@tgcs/core/api/link.ts'
-import { deepest, depthRange, haltGlide, setDriven, settle } from '../../map/camera.ts'
+import { deepest, depthRange, fit, haltGlide, setDriven, settle } from '../../map/camera.ts'
 import { useMap } from '../../map/MapView.tsx'
 import { posesOf, type Pose } from '../../map/poses.ts'
 import { mapMode, rigged, setInside, setMapMode, type MapMode } from '../../map/view-mode.ts'
@@ -101,6 +101,7 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
   const land = (v: View | undefined) => {
     drive(false)
     free.land(v, latest.current.follow)
+    fit(map)
     lands = undefined
     shown = flight = undefined
   }
