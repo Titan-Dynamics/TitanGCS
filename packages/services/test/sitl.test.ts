@@ -258,13 +258,13 @@ describe.skipIf(process.platform === 'win32')('running', () => {
     expect(at.port % 10).toBe(0)
     const s = await client.call('sitl.status', {})
     // no camera is asked for
-    expect(s).toMatchObject({ running: true, vehicle: 'copter', model: '+', instances: [{ port: at.port, sysid: 1, running: true, camera: { on: false, live: false, mode: 'Digital 720p', port: 8554 } }] })
+    expect(s).toMatchObject({ running: true, vehicle: 'copter', model: 'quad', instances: [{ port: at.port, sysid: 1, running: true, camera: { on: false, live: false, mode: 'Digital 720p', port: 8554 } }] })
     const [{ vehicle, lines }] = s.printed as [{ vehicle: number; lines: string[] }]
     expect([s.printed.length, vehicle]).toEqual([1, 0])
-    expect(lines).toContain(`home ${join(dataDir, 'sitl', '+')}`)
-    expect(lines.find((l) => l.startsWith('args'))).toContain('-M+ -O1,2,3,4 -s1')
+    expect(lines).toContain(`home ${join(dataDir, 'sitl', 'quad')}`)
+    expect(lines.find((l) => l.startsWith('args'))).toContain('-Mquad -O1,2,3,4 -s1')
     expect(lines.find((l) => l.startsWith('args'))).toContain('wind.parm')
-    expect(readFileSync(join(dataDir, 'sitl', '+', 'wind.parm'), 'utf8')).toContain('SIM_WIND_SPD 0')
+    expect(readFileSync(join(dataDir, 'sitl', 'quad', 'wind.parm'), 'utf8')).toContain('SIM_WIND_SPD 0')
     await client.call('sitl.stop', {})
     // the map is back: nothing of it is kept
     expect(await client.call('sitl.status', {})).toMatchObject({ running: false, printed: [], run: s.run + 1 })
