@@ -18,6 +18,7 @@ import { OVERLAY } from '../../video/store.ts'
 import { pluginMenu, usePluginHud } from '../../plugins/parts.tsx'
 import { GpsDetails } from '../../shell/Gps.tsx'
 import { showWindow } from '../../windows/WindowHost.tsx'
+import { setAspect, useAspect, type Aspect } from './aspect.ts'
 import { hudData, itemText } from './data.ts'
 import { hudItems, ITEMS, TITAN_WIND } from './items.ts'
 import { hudView, hudViews, isAltGround, STYLE, TEXT, textSizes, VIGNETTE, type HudChoices } from './views.ts'
@@ -180,19 +181,7 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
 
 const popOutHud = () => void desktop.call('window.popOut', { view: 'hud', title: 'HUD', width: 640, height: 400 }).catch(console.error)
 
-export type Aspect = '4:3' | '16:9' | 'free'
 const aspects: { id: Aspect; label: string }[] = [{ id: '4:3', label: '4:3' }, { id: '16:9', label: '16:9' }, { id: 'free', label: 'Freeform' }]
-const aspectOf = (wide: boolean, free: boolean): Aspect => (free ? 'free' : wide ? '16:9' : '4:3')
-/** TP starts at 4:3. A new install of this planner starts freeform, sized at 16:9 of its side until the bar is moved (the maintainer's layout). */
-export function useAspect(): Aspect {
-  const [wide] = useSetting('HUD_SixteenXNine', true)
-  const [free] = useSetting('HUD_Freeform', true)
-  return aspectOf(wide, free)
-}
-function setAspect(a: Aspect): void {
-  if (a !== 'free') writeSetting('HUD_SixteenXNine', a === '16:9')
-  writeSetting('HUD_Freeform', a === 'free')
-}
 
 async function toggleCells(shown: boolean): Promise<void> {
   if (shown) return writeSetting('HUD_showbatterycell', false)
