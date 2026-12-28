@@ -239,7 +239,7 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
         onContextMenu(e)
       }}
       rowClass={(r) => (r.state === 'failed' ? 'failed' : undefined)} pinned={(r) => r.favorite} widths={embedded ? {} : widths} {...(!embedded && { onWidth: setWidth })}
-      empty={size === 0 ? (embedded && !vehicle ? <NoVehicle /> : <EmptyState title="No parameters yet.">Connect to a vehicle, or load a file.</EmptyState>) : <EmptyState title="No parameters match." />}
+      empty={size === 0 ? (vehicle ? <EmptyState title="No parameters yet." /> : <NoVehicle />) : <EmptyState title="No parameters match." />}
     />
   )
   return (

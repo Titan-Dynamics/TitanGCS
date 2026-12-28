@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { problemUrl } from '../src/help/links.ts'
 import { find, score } from '../src/search/find.ts'
+import { readRecent, withRecent } from '../src/search/recent.ts'
 
 const all = [
   { title: 'RTL_ALTITUDE', detail: 'RTL altitude', words: 'Target altitude above home for RTL mode.' }, { title: 'Set mode RTL', detail: '', words: 'RTL' },
@@ -18,6 +19,15 @@ it('wants every word, in any order, with or without the underscore', () => {
   expect(names('wp_loiter')).toEqual(['WP_LOITER_RAD'])
   expect(names('loiter battery')).toEqual([])
   expect(score(all[0]!, '  ')).toBe(0)
+})
+it('keeps what was last opened, the newest first and each once, and takes a setting that is none for an empty one', () => {
+  const two = withRecent(withRecent('', 'window/map-type'), 'setup/failsafe')
+  expect(readRecent(two)).toEqual(['setup/failsafe', 'window/map-type'])
+  expect(readRecent(withRecent(two, 'window/map-type'))).toEqual(['window/map-type', 'setup/failsafe'])
+  let many = ''
+  for (let i = 0; i < 30; i++) many = withRecent(many, `param/P${i}`)
+  expect(readRecent(many)).toHaveLength(12)
+  expect([readRecent('nonsense'), readRecent('{"a":1}'), readRecent('[1,"help/x"]')]).toEqual([[], [], ['help/x']])
 })
 it('a problem report has the details, and is only a page to open', () => {
   const url = new URL(problemUrl('TitanGCS 1.0\nmacOS'))

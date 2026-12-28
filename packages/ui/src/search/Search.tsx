@@ -19,7 +19,7 @@ import { useModes } from '../shell/modes.ts'
 import { navigate, screens } from '../shell/navigation.ts'
 import { isShown, isUsable, usePageContext, type Page } from '../shell/PagedScreen.tsx'
 import { keysText, shortcutList } from '../shell/shortcut-list.ts'
-import { writeSetting } from '../stores/index.ts'
+import { useSetting, writeSetting } from '../stores/index.ts'
 import { inBrowser } from '../stores/browser.ts'
 import { useField, useParams, useSelectedVehicle } from '../stores/vehicles.ts'
 import { useLeave } from '../theme/motion.ts'
@@ -29,9 +29,10 @@ import type { IconName } from '../theme/Icon.tsx'
 import { appWindows } from '../windows/registry.ts'
 import { showWindow } from '../windows/WindowHost.tsx'
 import { find, score, type Found } from './find.ts'
+import { readRecent, RECENT, withRecent } from './recent.ts'
 import { plannerSettings } from './settings.ts'
 
-const groups = ['Do', 'Parameters', 'Go to', 'Tools', 'Help'] as const
+const groups = ['Do', 'Parameters', 'Go to', 'Recent', 'Tools', 'Help'] as const
 interface Entry extends Found {
   id: string
   group: (typeof groups)[number]
@@ -45,7 +46,9 @@ interface Entry extends Found {
   param?: { value: number; meta: ParamMeta | undefined } | undefined
 }
 /** How many of a group show. */
-const MOST: Record<Entry['group'], number> = { 'Do': 5, 'Parameters': 6, 'Go to': 6, 'Tools': 4, 'Help': 3 }
+const MOST: Record<Entry['group'], number> = { 'Do': 5, 'Parameters': 6, 'Go to': 6, 'Recent': 5, 'Tools': 4, 'Help': 3 }
+/** An entry among the recent ones is there once more, by an id of its own. */
+const AGAIN = 'recent/'
 const screenNames = { fly: 'Flight data', plan: 'Mission, fence and rally points', setup: 'Install, set up and tune the vehicle', sitl: 'Simulation', help: 'Guides and logs', settings: 'TitanGCS settings' }
 /** what else finds a screen */
 const screenWords: Partial<Record<keyof typeof screenNames, string>> = {
@@ -106,15 +109,20 @@ function Finder({ vehicle, modes, onClose }: { vehicle: VehicleInfo | undefined;
   const metaOf = useMeta()
   const entries = useEntries(vehicle, modes)
   const fromParams = useMemo(() => [...params.values()].map((p) => paramEntry(p, metaOf(p.name))), [params, metaOf])
+  const [kept, keep] = useSetting(RECENT, '')
+  const recent = useMemo(() => readRecent(kept).flatMap((id): Entry[] => {
+    const e = entries.find((x) => x.id === id) ?? fromParams.find((x) => x.id === id)
+    return e ? [{ ...e, id: AGAIN + id, group: 'Recent' }] : []
+  }), [kept, entries, fromParams])
   // never behind what was typed: Enter runs what is chosen
   const { shown, more, best } = useMemo(() => {
-    const hits = query.trim() ? [...find(entries, query), ...find(fromParams, query)] : entries.filter((e) => e.id.startsWith('screen/') || e.id === 'arm' || e.id === 'theme')
+    const hits = query.trim() ? [...find(entries, query), ...find(fromParams, query)] : [...entries.filter((e) => e.id.startsWith('screen/') || e.id === 'arm' || e.id === 'theme'), ...recent]
     const inOrder = groups.map((g) => hits.filter((h) => h.group === g))
     const shown = inOrder.flatMap((list, i) => list.slice(0, MOST[groups[i]!]))
     // what fits best is chosen, though a command stands above it
     const scores = shown.map((e) => (e.off ? 0 : score(e, query)))
     return { shown, more: inOrder[1]!.length, best: query.trim() ? scores.indexOf(Math.max(...scores)) : 0 }
-  }, [query, entries, fromParams])
+  }, [query, entries, fromParams, recent])
   const [chosen, setChosen] = useState('')
   const picked = shown.findIndex((e) => e.id === chosen)
   const at = Math.max(0, picked < 0 ? best : picked)
@@ -133,6 +141,8 @@ function Finder({ vehicle, modes, onClose }: { vehicle: VehicleInfo | undefined;
 
   const run = (e: Entry | undefined) => {
     if (!e || e.off) return
+    // not what is done to a vehicle, nor the screens, which are always there
+    if (e.group !== 'Do' && !e.id.startsWith('screen/')) keep(withRecent(kept, e.id.replace(AGAIN, '')))
     onClose()
     e.run()
   }
@@ -176,7 +186,10 @@ function Finder({ vehicle, modes, onClose }: { vehicle: VehicleInfo | undefined;
               const list = shown.filter((e) => e.group === g)
               return list.length > 0 && (
                 <div key={g} role="group" aria-label={g}>
-                  <div className="cap">{g}</div>
+                  <div className="cap fx">{g}{g === 'Recent' && <><span className="grow" /><LinkButton onClick={() => {
+                    keep('')
+                    input.current?.focus()
+                  }}>Clear</LinkButton></>}</div>
                   {list.map((e) => {
                     const i = shown.indexOf(e)
                     return (
