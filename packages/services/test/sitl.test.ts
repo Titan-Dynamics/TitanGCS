@@ -258,7 +258,7 @@ describe.skipIf(process.platform === 'win32')('running', () => {
     expect(at.port % 10).toBe(0)
     const s = await client.call('sitl.status', {})
     // no camera is asked for
-    expect(s).toMatchObject({ running: true, vehicle: 'copter', model: 'quad', instances: [{ port: at.port, sysid: 1, running: true, camera: { on: false, live: false, mode: 'Digital 720p', port: 8554 } }] })
+    expect(s).toMatchObject({ running: true, vehicle: 'copter', model: 'quad', instances: [{ port: at.port, sysid: 1, running: true, camera: { on: false, live: false, mode: 'Analog 480p', port: 8554 } }] })
     const [{ vehicle, lines }] = s.printed as [{ vehicle: number; lines: string[] }]
     expect([s.printed.length, vehicle]).toEqual([1, 0])
     expect(lines).toContain(`home ${join(dataDir, 'sitl', 'quad')}`)

@@ -209,11 +209,11 @@ test('the HUD: its three styles, the marks that open their windows, its menu and
   await page.keyboard.press('Escape')
 
   const ratio = async () => { const b = await box(); return b.width / b.height }
-  expect(await ratio()).toBeCloseTo(16 / 9, 1)
-  await menu('Aspect Ratio', '4:3')
-  await expect.poll(ratio).toBeCloseTo(4 / 3, 1)
+  expect(await ratio()).toBeCloseTo(4 / 3, 1)
   await menu('Aspect Ratio', '16:9')
   await expect.poll(ratio).toBeCloseTo(16 / 9, 1)
+  await menu('Aspect Ratio', '4:3')
+  await expect.poll(ratio).toBeCloseTo(4 / 3, 1)
 
   // the ground's other color: TP's brown in place of the theme's green
   await menu('Alt Ground Color')

@@ -2,9 +2,9 @@
 import { useSetting, writeSetting } from '../../stores/index.ts'
 
 export type Aspect = '4:3' | '16:9' | 'free'
-/** 16:9 until another is chosen, by the maintainer */
+/** 4:3 until another is chosen, by the maintainer */
 export function useAspect(): Aspect {
-  const [wide] = useSetting('HUD_SixteenXNine', true)
+  const [wide] = useSetting('HUD_SixteenXNine', false)
   const [free] = useSetting('HUD_Freeform', false)
   return free ? 'free' : wide ? '16:9' : '4:3'
 }

@@ -25,7 +25,7 @@ export interface CameraOptions {
   /** the RTSP port */
   port: number
 }
-export const cameraDefaults: CameraOptions = { mode: 'Digital 720p', fps: 30, noise: 0, port: 8554 }
+export const cameraDefaults: CameraOptions = { mode: 'Analog 480p', fps: 30, noise: 33, port: 8554 }
 /** What a camera is, and how its stream goes. */
 export interface SitlCamera extends CameraOptions {
   on: boolean
