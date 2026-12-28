@@ -1,6 +1,12 @@
 .fld.select{justify-content:space-between;width:100%;cursor:pointer}
 .fld.select>.v{font-weight:var(--w6)}
 .fld.select:disabled{cursor:default;color:var(--dis);opacity:.7}
+.fld.select.lit{position:relative;overflow:hidden;background:var(--cy);color:var(--on-cy)}
+.fld.select.lit>svg{color:inherit}
+.fld.select.lit:focus-visible,.fld.select.lit.open{box-shadow:inset 0 0 0 1.5px var(--on-cy)}
+/* the shine that goes over it under the pointer, and stays past its end until the pointer is gone */
+.fld.select.lit::after{content:'';position:absolute;inset:0;pointer-events:none;translate:-110% 0;background:linear-gradient(105deg,transparent 25%,color-mix(in srgb,var(--knob),transparent 45%) 50%,transparent 75%)}
+.fld.select.lit:hover::after{translate:110% 0;transition:translate calc(var(--long)*2) ease-in-out}
 .fld.combo:not(.off),.fld.combo:not(.off)>svg{cursor:pointer}
 .opts{max-height:min(420px,60vh);min-width:120px}
 .mi.opt{cursor:pointer}

@@ -79,10 +79,12 @@ export interface SelectProps<T> extends FieldLook {
   label?: string
   placeholder?: string
   disabled?: boolean
+  /** filled with the theme's accent, and a shine goes over it under the pointer: for the one that stands out */
+  accent?: boolean
   style?: CSSProperties
 }
 /** One of a list. Typing goes to the option that starts with it. */
-export function Select<T extends string | number>({ value, options, onChange, label, placeholder = '', disabled, onCard, small, changed, width, style }: SelectProps<T>) {
+export function Select<T extends string | number>({ value, options, onChange, label, placeholder = '', disabled, accent, onCard, small, changed, width, style }: SelectProps<T>) {
   const id = useId()
   const button = useRef<HTMLButtonElement>(null)
   const [anchor, setAnchor] = useState<Element>()
@@ -128,7 +130,7 @@ export function Select<T extends string | number>({ value, options, onChange, la
       <button
         ref={button} type="button" role="combobox" aria-haspopup="listbox" aria-expanded={anchor !== undefined} aria-controls={anchor && id} aria-label={label}
         aria-activedescendant={anchor && active >= 0 ? `${id}-${active}` : undefined} disabled={disabled}
-        data-part="select" className={fieldClass({ onCard, small, changed }, 'select', anchor !== undefined && 'open')} style={{ width, ...style }}
+        data-part="select" className={fieldClass({ onCard, small, changed }, 'select', accent && 'lit', anchor !== undefined && 'open')} style={{ width, ...style }}
         onClick={() => (anchor ? setAnchor(undefined) : open())} onKeyDown={keys} onBlur={() => setAnchor(undefined)}
       >
         <span className={cx('el', chosen >= 0 ? 'v' : 't3')}>{options[chosen]?.label ?? (value === undefined ? placeholder : String(value))}</span>
