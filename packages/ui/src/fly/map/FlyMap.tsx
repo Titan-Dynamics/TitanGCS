@@ -472,7 +472,7 @@ function TipText({ vehicle, template }: { vehicle: VehicleInfo; template: string
 
 /**
  * The wind: its speed, and a mark on the rim where it blows to, larger the stronger it is. None when it is calm. TP
- * DataMapOverlay.DrawWind. By the maintainer with the sign for wind at its top left, under its rim, which says what the dial
+ * DataMapOverlay.DrawWind. By the maintainer with the sign for wind in it, at its bottom, which says what the dial
  * is of; and while the map shows the forecast's wind it is that one, at the middle of the map, with the height it is at under
  * it, and not the vehicle's own. A press shows the next of the units that a dashboard's wind has.
  */
@@ -502,7 +502,6 @@ function Wind() {
       // a press by the mouse leaves no focus on it, whose ring would show with the next key; Tab still does
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => setKey(nextUnit('speed', key, planner)!.key)}>
-      <Icon name="wind" size={20} stroke={2.4} className="fly-wind-sign" style={{ color: css('map.label') }} />
       <svg className="fly-wind" viewBox={`${-rim} ${-rim} ${rim * 2} ${rim * 2}`} aria-hidden>
         <circle r={rim - 5} style={{ fill: 'none', stroke: css('map.compassRing') }} strokeDasharray="1 3" />
         {speed >= 0.5 && (
@@ -511,10 +510,11 @@ function Wind() {
             <circle cy={rim - 5} r="2.5" opacity=".65" />
           </g>
         )}
-        <text textAnchor="middle" y={level ? -7 : 3} style={{ fill: css('map.label') }} fontSize={level ? 16 : 14} fontWeight="600">{text}</text>
-        <text textAnchor="middle" y={level ? 2 : 13} style={{ fill: css('map.compassUnit') }} fontSize="9" fontWeight="600">{unit.symbol}</text>
-        {level && <text className="fly-wind-height" textAnchor="middle" y="14" style={{ fill: 'var(--cy)' }} fontSize="9" fontWeight="600">{high}</text>}
+        <text textAnchor="middle" y={level ? -9 : -2} style={{ fill: css('map.label') }} fontSize={level ? 16 : 14} fontWeight="600">{text}</text>
+        <text textAnchor="middle" y={level ? 0 : 7} style={{ fill: css('map.compassUnit') }} fontSize="9" fontWeight="600">{unit.symbol}</text>
+        {level && <text className="fly-wind-height" textAnchor="middle" y="11" style={{ fill: 'var(--cy)' }} fontSize="9" fontWeight="600">{high}</text>}
       </svg>
+      <Icon name="wind" size={12} stroke={2.4} className="fly-wind-sign" style={{ color: css('map.label') }} />
     </button>
   )
 }
