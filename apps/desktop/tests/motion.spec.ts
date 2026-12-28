@@ -1,6 +1,6 @@
 /** How the interface moves (packages/ui/src/theme/motion.ts): nothing waits for a movement, nothing is left behind, and none of it with reduced motion. */
 import type { Page } from '@playwright/test'
-import { expect, go, look, resize, test } from './app.ts'
+import { expect, go, look, rail, resize, test } from './app.ts'
 
 test.use({ query: 'fake=1' })
 /** what moves and ends by itself, as "class::pseudo" */
@@ -105,6 +105,28 @@ test('a press at the very edge of a button counts, though the button gives', asy
     await page.mouse.up()
     await expect(panel).toHaveCount(open ? 0 : 1)
   }
+})
+
+test.describe('where screens give way to each other', () => {
+  test.use({ settings: { Interface_PageTransitions: 'slide' } })
+  test('each press on the list of screens counts, though the last one still moves', async ({ started: { page } }) => {
+    await resize(page, 1440, 900)
+    await page.getByRole('button', { name: 'Show the screens' }).waitFor() // the vehicle is there
+    const bar = await rail(page)
+    await expect.poll(() => moving(page)).toEqual([])
+    const at: { name: string; x: number; y: number }[] = []
+    for (const name of ['PLAN', 'SETUP', 'SETTINGS', 'FLY', 'SETUP', 'PLAN', 'SETTINGS', 'FLY']) {
+      const b = (await bar.getByRole('button', { name, exact: true }).boundingBox())!
+      at.push({ name, x: b.x + b.width / 2, y: b.y + b.height / 2 })
+    }
+    let moved = 0
+    for (const { name, x, y } of at) {
+      if (await page.evaluate(() => document.documentElement.dataset['turn'] !== undefined)) moved++
+      await page.mouse.click(x, y)
+      expect(await bar.locator('[aria-current]').textContent(), name).toBe(name)
+    }
+    expect(moved).toBeGreaterThan(3)
+  })
 })
 
 test('the theme changes whether or not it can be shown', async ({ started: { page } }) => {

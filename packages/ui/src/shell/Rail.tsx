@@ -9,6 +9,14 @@ import { useShellActions } from './actions.ts'
 import { listed, navigate, useNavigation } from './navigation.ts'
 import { inBrowser } from '../stores/browser.ts'
 
+const within = (e: MouseEvent, el: Element): boolean => {
+  const r = el.getBoundingClientRect()
+  return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
+}
+/** The button of the list a press is on while the window is a picture of itself (motion.ts turn). */
+const pictured = (e: MouseEvent, rail: Element | null): Element | undefined =>
+  e.target === document.documentElement && document.documentElement.dataset['turn'] ? [...rail?.querySelectorAll('.rl') ?? []].find((b) => within(e, b)) : undefined
+
 /**
  * The logo, and the screens under it. The theme says whether they are always there or hidden until asked for (`reveal`), and whether
  * they lie over the page or it makes room (`mode`). Hidden, they come in while the mouse is on the logo, at the window's left edge or on them, from the keyboard while the focus is, and with a press on the logo until one outside.
@@ -49,13 +57,29 @@ export function Rail({ mode, reveal }: { mode: 'push' | 'overlay'; reveal: 'alwa
     clearTimeout(timer.current)
     watch.current?.()
   }, [])
+  const box = useRef<HTMLElement>(null)
+  // a press on that picture reaches the page's root alone: it is given to the button it is on, so that the next screen need not wait for the last
+  useEffect(() => {
+    let pressed: Element | null | undefined
+    const down = (e: globalThis.PointerEvent) => { pressed = pictured(e, box.current) ?? (e.target as Element).closest('.rail>.rl') }
+    const click = (e: globalThis.MouseEvent) => {
+      const button = pressed
+      pressed = undefined
+      if (e.target === document.documentElement && button instanceof HTMLElement && within(e, button)) button.click()
+    }
+    window.addEventListener('pointerdown', down)
+    window.addEventListener('click', click)
+    return () => {
+      window.removeEventListener('pointerdown', down)
+      window.removeEventListener('click', click)
+    }
+  }, [])
   useEffect(() => {
     if (!over) return
-    const press = (e: globalThis.PointerEvent) => { if (!(e.target as Element).closest('.rails')) setOver(false) }
+    const press = (e: globalThis.PointerEvent) => { if (!(e.target as Element).closest('.rails') && !pictured(e, box.current)) setOver(false) }
     window.addEventListener('pointerdown', press)
     return () => { window.removeEventListener('pointerdown', press) }
   }, [over])
-  const box = useRef<HTMLElement>(null)
   useGlide(box, ':scope>[aria-current]', [{ of: '::before' }])
   const now = useNavigation((s) => s.screen)
   const tools = useShellActions((s) => s.tools)
