@@ -1,0 +1,78 @@
+import type { Map as GlMap } from 'maplibre-gl'
+import { token } from '../theme/tokens.ts'
+
+/** the longest the view stays for the pictures of the place to come, in ms */
+const WAITS = 250
+/** how far it is blurred for each px a millisecond that it goes */
+const BLUR = 4, FILTER = 'map-swipe'
+function svg(name: string, attributes: Record<string, string | number>, ...children: Element[]): Element {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', name)
+  for (const [key, value] of Object.entries(attributes)) el.setAttribute(key, String(value))
+  el.append(...children)
+  return el
+}
+/** what ends a swipe that is under way */
+const under = new WeakMap<GlMap, () => void>()
+
+/**
+ * Goes to a place as a finger would swipe the map there: the view as it was slides out, and that of the place in from the side it
+ * lies on, blurred along the way by how fast they go. To one that is in view the map moves.
+ */
+export function swipeTo(map: GlMap, at: { lng: number; lat: number }, zoom: number): void {
+  under.get(map)?.()
+  const canvas = map.getCanvas(), box = map.getCanvasContainer(), { clientWidth: w, clientHeight: h } = canvas
+  const to = { center: [at.lng, at.lat] as [number, number], zoom }, duration = parseFloat(token('motion.long')) * 1000, easing = token('motion.easeMove')
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return void map.jumpTo(to)
+  // how far from the middle it is, the shorter way round the world
+  const { lng } = map.getCenter(), p = map.project([lng + ((at.lng - lng + 540) % 360) - 180, at.lat]), east = p.x - w / 2, south = p.y - h / 2
+  if (Math.abs(east) < w / 2 && Math.abs(south) < h / 2 && Math.abs(map.getZoom() - zoom) < 3) return void map.easeTo({ ...to, duration })
+  const x = Math.abs(east) > Math.abs(south) ? Math.sign(east) * w : 0, y = x === 0 ? Math.sign(south) * h : 0
+
+  // the view as it is, over the map: what is drawn, which is there only right after, and the markers
+  const was = document.createElement('div'), picture = document.createElement('canvas')
+  was.className = 'was'
+  was.inert = true
+  was.style.cssText = `width:${w}px;height:${h}px`
+  picture.width = canvas.width
+  picture.height = canvas.height
+  map.redraw()
+  picture.getContext('2d')!.drawImage(canvas, 0, 0)
+  was.append(picture, ...[...box.querySelectorAll('.maplibregl-marker')].map((m) => m.cloneNode(true)))
+  box.append(was)
+  map.jumpTo(to)
+
+  // over all of both views: the element itself has no height
+  const blurred = svg('feGaussianBlur', { stdDeviation: 0 }), filter = svg('filter', { id: FILTER, filterUnits: 'userSpaceOnUse', x: -w, y: -h, width: 3 * w, height: 3 * h, 'color-interpolation-filters': 'sRGB' }, blurred)
+  let motion: Animation | undefined, frame = 0, then = 0, gone = 0
+  const blur = (now: number) => {
+    const part = motion?.effect?.getComputedTiming().progress ?? 1, by = then === 0 ? 0 : (BLUR * (part - gone) * Math.abs(x + y)) / Math.max(1, now - then)
+    blurred.setAttribute('stdDeviation', x === 0 ? `0 ${by}` : `${by} 0`)
+    then = now
+    gone = part
+    frame = requestAnimationFrame(blur)
+  }
+  const go = () => {
+    clearTimeout(timer)
+    map.off('render', ready)
+    // it goes along with the map, beside it
+    was.style.translate = `${-x}px ${-y}px`
+    motion = box.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration, easing })
+    motion.onfinish = end
+    was.append(svg('svg', { width: 0, height: 0 }, filter))
+    box.style.filter = `url(#${FILTER})`
+    blur(performance.now())
+  }
+  const ready = () => { if (map.areTilesLoaded()) go() }
+  const end = () => {
+    clearTimeout(timer)
+    map.off('render', ready)
+    cancelAnimationFrame(frame)
+    motion?.cancel()
+    box.style.filter = ''
+    was.remove()
+    under.delete(map)
+  }
+  const timer = setTimeout(go, WAITS)
+  map.on('render', ready)
+  under.set(map, end)
+}

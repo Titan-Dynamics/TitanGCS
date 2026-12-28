@@ -2,7 +2,7 @@ import { useRef, type PointerEvent, type SyntheticEvent } from 'react'
 import { headingTo } from './locations.ts'
 
 /** From home to the arrow, in pixels. */
-const REACH = 100
+const REACH = 140
 // the map, and home's own marker, would take these for a drag of theirs or a click on the map
 const keep = (e: SyntheticEvent) => { e.stopPropagation() }
 
@@ -26,7 +26,7 @@ export function HeadingDial({ heading, onChange }: { heading: number; onChange: 
       <span className="sitl-turn" style={{ transform: `translate(${x}px, ${y}px) rotate(${heading}deg)` }} data-tip="Drag to turn the heading"
         onPointerDown={(e) => { if (e.button === 0) e.currentTarget.setPointerCapture(e.pointerId) }} onPointerMove={turn}
         onMouseDown={keep} onTouchStart={keep} onClick={keep} onDoubleClick={keep}>
-        <svg aria-hidden="true" width="36" height="36" viewBox="-18 -18 36 36"><path d="M0-13 11 11 0 5-11 11Z" /></svg>
+        <svg aria-hidden="true" width="36" height="36" viewBox="-18 -18 36 36"><path d="M0-12 12 10H-12Z" /></svg>
       </span>
     </div>
   )

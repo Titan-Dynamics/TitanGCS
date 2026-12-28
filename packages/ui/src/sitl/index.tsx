@@ -1,8 +1,10 @@
 import './sitl.css'
-import { useEffect, useState, type ReactNode } from 'react'
+import type { Map as GlMap } from 'maplibre-gl'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Button, Card, Checkbox, Combobox, confirm, cx, Field, KeyValue, NumberField, ProgressBar, prompt, Segmented, Select, showMessage, Tabs, Tiles } from '../components/index.ts'
 import { MapMarker, MapView, Scale, useMap, ZoomRail, type LngLat } from '../map/index.ts'
 import { HomeMark } from '../map/MissionLayer.tsx'
+import { swipeTo } from '../map/swipe.ts'
 import { useShortcut } from '../shell/shortcuts.ts'
 import { useTouchBarButtons } from '../shell/touch-bar.ts'
 import { services, useSetting } from '../stores/index.ts'
@@ -11,7 +13,7 @@ import { cameraAtStart, CameraCard, CameraOptionsCard } from './CameraCard.tsx'
 import { HeadingDial } from './HeadingDial.tsx'
 import { OptionCard } from './OptionCard.tsx'
 import { RadioOptionsCard, radioAtStart } from './RadioCard.tsx'
-import { addPlace, allPlaces, checkName, firstPlace, parsePlaces } from './locations.ts'
+import { addPlace, allPlaces, builtInPlaces, checkName, firstPlace, parsePlaces } from './locations.ts'
 import { releases, STABLE, startSwarm, startVehicle, stopSitl, useSitl, type SitlVehicle } from './run.ts'
 import { Terminal } from './Terminal.tsx'
 
@@ -31,10 +33,14 @@ const tiles: readonly Tile[] = [
   { id: 5, name: 'Sub', about: 'Underwater', vehicle: 'sub', model: '', picture: subPicture },
 ]
 
-/** The map goes to a place when one is chosen, not when home is put somewhere on it. */
-function Show({ at }: { at: LngLat }) {
+/** The map opens on the place there is, and the screen has it from here. */
+function Opens({ at, map: to }: { at: LngLat; map: RefObject<GlMap | undefined> }) {
   const map = useMap()
-  useEffect(() => void map.jumpTo({ center: [at.lng, at.lat], zoom: 16 }), [map, at])
+  useEffect(() => {
+    map.jumpTo({ center: [at.lng, at.lat], zoom: 16 })
+    to.current = map
+    return () => { to.current = undefined }
+  }, [map])
   return null
 }
 
@@ -45,7 +51,7 @@ export default function Sitl() {
   const own = parsePlaces(saved), places = allPlaces(own)
   const chosen = places.find((p) => p.Name === last) ?? firstPlace
   const [home, setHome] = useState({ lat: chosen.Lat, lng: chosen.Lng })
-  const [shown, setShown] = useState<LngLat>(home)
+  const map = useRef<GlMap>(undefined)
   const [heading, setHeading] = useState(chosen.Heading)
   const [version, setVersion] = useSetting('sitl_download_version', STABLE)
   const [model, setModel] = useState('')
@@ -72,8 +78,9 @@ export default function Sitl() {
   const release = (releases[version] ?? releases[STABLE])[0]
   const at = { ...home, heading }, wind = { speed, direction, turbulence }
   const goTo = (p: { lat: number; lng: number }) => {
-    setHome(p)
-    setShown({ lat: p.lat, lng: p.lng })
+    // before anything of the screen changes: the view that goes is as it was
+    if (map.current) swipeTo(map.current, p, 16)
+    setHome({ lat: p.lat, lng: p.lng })
   }
   const choose = (name: string, list = places) => {
     const p = list.find((x) => x.Name === name) ?? firstPlace
@@ -140,7 +147,7 @@ export default function Sitl() {
       )}
       <div className="pn rel" style={{ display: text && 'none' }}>
         <MapView provider={useSetting('MapType', '')[0]} remember="sitl_map" label="Home location" onClick={({ lat, lng }) => setHome({ lat, lng })}>
-          <Show at={shown} />
+          <Opens at={home} map={map} />
           <MapMarker at={home} draggable onDrop={({ lat, lng }) => setHome({ lat, lng })}>
             <div className="sitl-home"><HeadingDial heading={heading} onChange={setHeading} /><HomeMark tip="Home. Click on the map, or drag this, to put it somewhere else" /></div>
           </MapMarker>
@@ -165,7 +172,7 @@ export default function Sitl() {
             value: t.id, title: t.name, text: t.about, label: t.name, art: <svg className="sitl-art" width="56" height="56" viewBox="0 0 64 64" fill="currentColor">{t.picture}</svg>,
           }))} />
           <Card title="Home Location">
-            <KeyValue name="Location"><Select label="Location" onCard width={204} value={chosen.Name} onChange={(n) => choose(n)} options={places.map((p) => ({ value: p.Name, label: p.Name, ...(p !== firstPlace && { group: own.includes(p) ? 'Saved' : 'ArduPilot' }) }))} /></KeyValue>
+            <KeyValue name="Location"><Select label="Location" onCard width={204} value={chosen.Name} onChange={(n) => choose(n)} options={places.map((p) => ({ value: p.Name, label: p.Name, ...(!builtInPlaces.includes(p) && { group: own.includes(p) ? 'Saved' : 'ArduPilot' }) }))} /></KeyValue>
             <KeyValue name="Heading"><NumberField aria-label="Heading" onCard width={96} unit="°" min={0} max={360} value={heading} onChange={setHeading} /></KeyValue>
             <div className="fx g4">
               <Button size="small" className="grow" tip="Goes to a place or an address" onClick={() => void find()}>Find</Button>

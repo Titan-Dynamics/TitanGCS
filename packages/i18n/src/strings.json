@@ -616,7 +616,7 @@
   "Cannot allocate memory": ["No se puede asignar memoria", "Impossible d’allouer de la mémoire", "Nicht genug Arbeitsspeicher"],
   "Cannot assign requested address": ["No se puede asignar la dirección solicitada", "Impossible d’attribuer l’adresse demandée", "Angeforderte Adresse nicht zuweisbar"],
   "Cannot exec a shared library directly": ["No se puede ejecutar directamente una biblioteca compartida", "Impossible d’exécuter directement une bibliothèque partagée", "Shared Library nicht direkt ausführbar"],
-  "Cannot overwrite the default Apollo XI Field location.": ["No se puede sobrescribir el lugar por defecto Apollo XI Field.", "Impossible de remplacer le lieu par défaut Apollo XI Field.", "Der Standardort Apollo XI Field lässt sich nicht überschreiben."],
+  "Cannot overwrite the default {0} location.": ["No se puede sobrescribir el lugar por defecto {0}.", "Impossible de remplacer le lieu par défaut {0}.", "Der Standardort {0} lässt sich nicht überschreiben."],
   "Cannot send after transport endpoint shutdown": ["No se puede enviar tras cerrar el extremo de transporte", "Envoi impossible après l’arrêt du point de transport", "Senden nach Abschalten des Transportendpunkts nicht möglich"],
   "Cannot write the telemetry log: {0}": ["No se puede escribir el log de telemetría: {0}", "Impossible d’écrire le log de télémétrie : {0}", "Telemetrie-Log kann nicht geschrieben werden: {0}"],
   "Can’t reach": ["Sin contacto con", "Impossible de joindre", "Keine Verbindung zu"],

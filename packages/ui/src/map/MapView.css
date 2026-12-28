@@ -11,6 +11,8 @@
 /* a column of them leaves the map the room beside its parts */
 .map>.over>.col{pointer-events:none}
 .map>.over>.col>*{pointer-events:auto}
+.map .was{position:absolute;left:0;top:0;z-index:7;overflow:hidden}
+.map .was>canvas{display:block;width:100%;height:100%}
 .map .canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 /* where on the ground the pointer is (PointerMark.tsx): a ring and a dot, laid on the ground by its transform */
 .map>.aim{position:absolute;left:-16px;top:-16px;z-index:1;width:32px;height:32px;box-sizing:border-box;border-radius:50%;border:3px solid var(--tk-map-label);box-shadow:0 0 0 2px color-mix(in srgb,var(--tk-map-halo) 40%,transparent);pointer-events:none;opacity:0;transition:opacity var(--normal) var(--ease),border-color var(--quick)}

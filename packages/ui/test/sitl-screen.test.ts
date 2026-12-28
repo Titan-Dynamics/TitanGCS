@@ -5,7 +5,7 @@ import { addPlace, allPlaces, checkName, firstPlace, givenPlaces, headingTo, par
 const field = { Name: 'Field', Lat: -27.5, Lng: 153.1, Heading: 90 }
 describe('simulator locations: TP SITL.cs', () => {
   it('reads what TP keeps, and nothing from what is not a list of places', () => {
-    expect(parsePlaces('[{"Name":"Field","Lat":-27.5,"Lng":153.1,"Heading":90},{"Name":"No heading","Lat":1,"Lng":2},{"Name":"Bad"},null,{"Name":"apollo xi field","Lat":1,"Lng":2}]'))
+    expect(parsePlaces('[{"Name":"Field","Lat":-27.5,"Lng":153.1,"Heading":90},{"Name":"No heading","Lat":1,"Lng":2},{"Name":"Bad"},null,{"Name":"apollo xi field","Lat":1,"Lng":2},{"Name":"Mt.Si View Park","Lat":47.5,"Lng":-121.8}]'))
       .toEqual([field, { Name: 'No heading', Lat: 1, Lng: 2, Heading: 0 }])
     for (const bad of ['', '{', '{}', 'null', '3']) expect(parsePlaces(bad)).toEqual([])
   })
@@ -23,13 +23,13 @@ describe('simulator locations: TP SITL.cs', () => {
     expect(new Set(names).size).toBe(names.length)
     for (const p of givenPlaces) expect(Math.abs(p.Lat) <= 90 && Math.abs(p.Lng) <= 180 && p.Heading >= 0 && p.Heading <= 360, p.Name).toBe(true)
     const all = allPlaces([field, { ...field, Name: 'cmac' }])
-    expect(all.slice(0, 3).map((p) => p.Name)).toEqual([firstPlace.Name, 'Field', 'cmac'])
-    expect(all).toHaveLength(1 + 2 + 123)
+    expect(all.slice(0, 5).map((p) => p.Name)).toEqual(['Apollo XI Field', 'Mt.Si View Park', 'Markham Field', 'Field', 'cmac'])
+    expect(all).toHaveLength(3 + 2 + 123)
     expect(all.filter((p) => p.Name.toLowerCase() === 'cmac')).toHaveLength(1)
   })
   it('names', () => {
     expect(checkName('  ')).toMatch(/empty/)
-    expect(checkName(firstPlace.Name.toUpperCase())).toMatch(/overwrite/)
+    for (const name of [firstPlace.Name.toUpperCase(), 'mt.si view park']) expect(checkName(name)).toMatch(/overwrite/)
     expect(checkName('Field')).toBeUndefined()
   })
   it('the heading is the way from home to the handle, and never 360', () => {

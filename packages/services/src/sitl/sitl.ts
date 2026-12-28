@@ -40,7 +40,7 @@ const STATUS_MS = 200
 export const MODELS = ['', 'quadplane', 'xplane', 'xplane-heli', 'firefly', '+', 'quad', 'copter', 'x', 'hexa', 'octa', 'tri', 'y6', 'heli', 'heli-dual',
   'heli-compound', 'singlecopter', 'coaxcopter', 'rover', 'crrcsim', 'jsbsim', 'flightaxis', 'gazebo', 'last_letter', 'tracker', 'balloon', 'plane',
   'calibration', 'plane-jet', 'sailboat', 'motorboat', 'morse-rover', 'rover-skid', 'plane-3d']
-export const HOME = { name: 'Apollo XI Field', lat: 34.174424, lng: -118.480992, heading: 324 }
+export const HOME = { name: 'Apollo XI Field', lat: 34.174424, lng: -118.480992, heading: 323 }
 /** What TP's four pictures start; vectored is ArduSub's own default. */
 const DEFAULT_MODEL: Record<Vehicle, string> = { copter: 'quad', plane: 'plane', rover: 'rover', sub: 'vectored' }
 
