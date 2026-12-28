@@ -87,7 +87,7 @@
       "compass": "{palette.cyan}",
       "vehicle": {
         "primary": "{palette.pink}",
-        "secondary": "{palette.cyan}",
+        "secondary": "#A02EA8",
         "heading": "{palette.pink}",
         "bearing": "{palette.mint}",
         "course": "#FFFFFF",
