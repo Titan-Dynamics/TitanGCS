@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { coordText, copyText, nextSystem, parseCoords } from '../src/fly/map/coords.ts'
+import { coordParts, coordText, copyText, nextSystem, parseCoords, placeOf, readPlace } from '../src/map/coords.ts'
 import { easeInOutCubic } from '@tgcs/core/util/math.ts'
 import { arc, blend, eyeDistance, eyeOf, zoomOf, type View } from '../src/map/views.ts'
 
@@ -18,6 +18,47 @@ test('the coordinate boxes take lat;long and lat;long;alt and nothing else', () 
   expect(parseCoords('-35.1; 149.2')).toEqual({ lat: -35.1, lng: 149.2 })
   expect(parseCoords('-35.1;149.2;50')).toEqual({ lat: -35.1, lng: 149.2, alt: 50 })
   for (const bad of ['', '1', '1,2', '1;', 'a;b', '95;10', '10;190', '1;2;3;4']) expect(parseCoords(bad)).toBeUndefined()
+})
+
+test('a position is typed in any system, and comes out where it was', () => {
+  const near = { lat: 0, lng: 0 }
+  // north, south of the equator, and in the band whose letter is S
+  for (const p of [{ lat: 55.5, lng: 12.25 }, { lat: -35.3632610, lng: 149.1652300 }, { lat: 37.4219983, lng: -122.0840001 }, { lat: -51.7, lng: -57.85 }]) {
+    const parts = coordParts(p, near)
+    expect(placeOf(parts, 'GEO')).toEqual(p)
+    for (const [system, digits] of [['UTM', 6], ['MGRS', 4]] as const) {
+      const back = placeOf(parts, system)!
+      expect(back.lat, system).toBeCloseTo(p.lat, digits)
+      expect(back.lng, system).toBeCloseTo(p.lng, digits)
+    }
+  }
+  // N and S for the halves of the world, as others write them: an S where its band can't be is south
+  const canberra = { ...coordParts({ lat: -35.363261, lng: 149.16523 }, near), zone: '55S' }
+  expect(placeOf(canberra, 'UTM')!.lat).toBeCloseTo(-35.363261, 6)
+  expect(placeOf({ ...coordParts({ lat: 55.5, lng: 12.25 }, near), zone: '33 n' }, 'UTM')!.lat).toBeCloseTo(55.5, 6)
+})
+test('what is no position yet is none', () => {
+  // empty but for the zone of the place it was asked for at
+  const empty = coordParts(undefined, { lat: 37.4, lng: -122 })
+  expect(empty).toEqual({ zone: '10S', mgrs: '' })
+  for (const s of ['GEO', 'UTM', 'MGRS'] as const) expect(placeOf(empty, s)).toBeUndefined()
+  expect(placeOf({ ...empty, lat: 1 }, 'GEO')).toBeUndefined()
+  for (const zone of ['', '10', 'S', '61S', '10I']) expect(placeOf({ ...empty, x: 580_000, y: 4_140_000, zone }, 'UTM'), zone).toBeUndefined()
+  for (const mgrs of ['10S', '10SEG123', 'hello']) expect(placeOf({ ...empty, mgrs }, 'MGRS'), mgrs).toBeUndefined()
+  // no zones at the poles
+  expect(coordParts({ lat: 88, lng: 10 }, { lat: 0, lng: 0 })).toEqual({ lat: 88, lng: 10, zone: '', mgrs: '' })
+})
+test('a position is pasted as the maps copy it, and as others write it', () => {
+  const p = { lat: 37.4219983, lng: -122.0840001 }
+  for (const s of ['GEO', 'UTM', 'MGRS'] as const) {
+    const back = readPlace(` ${copyText(p, s)}\n`)!
+    expect(back.lat, s).toBeCloseTo(p.lat, 4)
+    expect(back.lng, s).toBeCloseTo(p.lng, 4)
+  }
+  for (const text of ['37.4219983,-122.0840001', '37.4219983;-122.0840001', '37.4219983  -122.0840001']) expect(readPlace(text), text).toEqual(p)
+  expect(readPlace('10S EG 81060 42040')).toEqual(readPlace('10SEG8106042040'))
+  // a number alone is for its own box, also with a comma for its point
+  for (const text of ['', '37.42', '37,42', '95 10', 'here', '1 2 3']) expect(readPlace(text), text).toBeUndefined()
 })
 
 test('a view goes over into another by the short way, the size it draws at evenly', () => {

@@ -55,6 +55,52 @@ function shapefile(lat: number, lng: number): Buffer {
 }
 const saved = async (userData: string) => JSON.parse(await readFile(join(userData, 'settings.json'), 'utf8')) as Record<string, string>
 
+test('a POI is added at coordinates, and edited in any system', async ({ started: { page, userData } }) => {
+  const { at } = await open(page)
+  const p = at(-150, 120), field = (name: string) => page.getByRole('dialog').getByLabel(name, { exact: true })
+  const poi = page.getByRole('img', { name: 'POI Shed' }), ok = page.getByRole('dialog').getByRole('button', { name: 'OK' })
+  const system = (name: string) => page.getByRole('dialog').getByRole('radio', { name, exact: true }).click()
+  await page.mouse.click(p.x, p.y, { button: 'right' })
+  await page.getByRole('menuitem', { name: 'POI', exact: true }).press('ArrowRight')
+  await page.getByRole('menuitem', { name: 'Add by coords' }).press('Enter')
+  // empty, until there is a position
+  await expect(field('Latitude')).toBeFocused()
+  await expect(field('Latitude')).toHaveValue('')
+  await expect(ok).toBeDisabled()
+  await field('Name').fill('Shed')
+  await field('Latitude').fill('-27.7660')
+  await field('Longitude').fill('153.3310')
+  await field('Longitude').press('Enter')
+  await expect(poi).toBeVisible()
+  const held = async () => ((await saved(userData))['poi.txt'] ?? '').split('\t')
+  await expect.poll(async () => (await held()).slice(0, 3)).toEqual(['-27.766', '153.331', 'Shed'])
+
+  // as MGRS, a kilometer north. What is no position isn't taken
+  const edit = async () => {
+    await poi.click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Edit' }).press('Enter')
+  }
+  await edit()
+  await system('MGRS')
+  const was = await field('MGRS').inputValue()
+  expect(was).toMatch(/^56JNQ\d{10}$/)
+  await field('MGRS').fill('56JNP1')
+  await expect(ok).toBeDisabled()
+  await field('MGRS').fill(`${was.slice(0, 10)}${String(Number(was.slice(10)) + 1000).padStart(5, '0')}`)
+  await ok.click()
+  await expect.poll(async () => Number((await held())[0])).toBeCloseTo(-27.757, 3)
+
+  // the next one opens as that did, and a name alone moves nothing
+  const [lat, lng] = await held()
+  await edit()
+  await expect(field('MGRS')).toBeVisible()
+  await system('UTM')
+  await expect(field('Zone')).toHaveValue('56J')
+  await expect(field('Easting')).toHaveValue(/^53\d{4}(\.\d+)?$/)
+  await answer(page, ['Name', 'Barn'])
+  await expect.poll(async () => (await held()).slice(0, 3)).toEqual([lat, lng, 'Barn'])
+})
+
 test('each item of the map’s menu', async ({ started: { app, page, userData } }) => {
   const { at } = await open(page)
   // an item of a menu inside a menu does not stay still long enough to be pressed where the window draws a few frames a second
@@ -244,6 +290,8 @@ test('each item of the map’s menu', async ({ started: { app, page, userData } 
   await answer(page, ['Name', 'Shed'])
   await expect(poi).toBeVisible()
   await files(app, [points], points)
+  await menu('POI', 'Add by coords')
+  await page.getByRole('dialog', { name: 'Add POI' }).getByRole('button', { name: 'Cancel' }).click()
   await menu('POI', 'Export')
   await expect(page.getByText('1 POI exported to points.txt')).toBeVisible()
   await menu('POI', 'Clear all')

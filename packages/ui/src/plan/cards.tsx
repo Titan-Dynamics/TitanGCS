@@ -8,7 +8,7 @@ import { areaText, distanceText, polygonArea, polygonPerimeter } from '@tgcs/cor
 import { MAV_CMD } from '@tgcs/core/mavlink/generated/enums.ts'
 import { unitText } from '@tgcs/core/util/units.ts'
 import { Button, Field, Icon, IconButton, Labeled, LinkButton, NumberField, Popover, Select, showMessage, Tag } from '../components/index.ts'
-import { coordSystem, coordText, nextSystem } from '../fly/map/coords.ts'
+import { coordSystem, coordText, nextSystem } from '../map/coords.ts'
 import { readField, useParams, useSetting, useUnits } from '../stores/index.ts'
 import { columnText, CommandSelect, setColumn } from './cells.tsx'
 import { editor, plan, usePlan } from './context.ts'

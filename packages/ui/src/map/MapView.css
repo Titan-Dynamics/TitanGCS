@@ -41,6 +41,8 @@
 .maplibregl-marker:has(>.wpm.ghost){pointer-events:none}
 /* TP GMapMarkerRallyPt.cs */
 .wpm.rally{width:24px;height:24px;background:var(--tk-map-rally-background);color:var(--tk-map-rally-text);border:2px solid var(--tk-map-rally-border);line-height:20px;box-shadow:0 0 0 1px var(--tk-map-shadow)}
+/* the parts of a position, across what they are in (CoordFields.tsx) */
+.coords>.lf{flex:1}.coords>.zone{flex:0 0 64px}.coords .fld{width:100%}
 /* the colors a point is offered (poi/PoiLayer.tsx): a grid of them, the one chosen ringed; the last is any other */
 .poi-colors{display:grid;grid-template-columns:repeat(9,26px);gap:8px}
 .poi-color{width:26px;height:26px;padding:0;border:0;border-radius:var(--r2);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t1) 25%,transparent);cursor:pointer;appearance:none;background:none}

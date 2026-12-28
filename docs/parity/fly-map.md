@@ -40,7 +40,7 @@ As `GCSViews/FlightData.cs` ArrangeMapMenu leaves TP's at `b96e9ae08`, item for 
 | | TP | Ours |
 |---|---|---|
 | 1 | Go here, Set altitude, Go to coords | the same |
-| 2 | POI: Add here (TP's Insert here), Import, Export, Clear all (`Controls/PoiMenu.cs`), the last two only with POIs; a POI's own menu: Go here, Edit, Delete | the same |
+| 2 | POI: Insert here, Import, Export, Clear all (`Controls/PoiMenu.cs`), the last two only with POIs; a POI's own menu: Go here, Edit, Delete | the same, with Insert here as Add here, and Add by coords. A POI's position is typed or pasted as GEO, UTM or MGRS (`map/CoordFields.tsx`), the map's until another is chosen (`POI_CoordinateSystem`). `fly-map.test.ts`, `plan-menu.spec.ts` |
 | 3 | Camera/gimbal: Point here, Point at coords, Trigger now, Show photo overlap, then Video full sized, Video mini, Video pop out | the same |
 | 4 | Home: Set EKF origin here, Set home here | the same |
 | 5 | Misc: Jump to tag, and the Stats and External Guided plugins' items (TP's own build has Stats) | Jump to tag. Neither plugin is ported, so there is no Stats: its item asks for a folder and does nothing with it (`docs/parity/plugins.md`). Two of ours, only where they are of use: Takeoff with a copter, and Stacked orbit here while several vehicles are connected |

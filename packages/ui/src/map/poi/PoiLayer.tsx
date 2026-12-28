@@ -1,7 +1,10 @@
 import { poiInk } from '@tgcs/core/poi/poi.ts'
-import { useState, type CSSProperties, type MouseEvent } from 'react'
-import { Button, Dialog, Field, Labeled, Menu, NumberField, type MenuEntry } from '../../components/index.ts'
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
+import { Button, Dialog, Field, Labeled, Menu, type MenuEntry } from '../../components/index.ts'
 import { ask } from '../../components/dialogs.tsx'
+import { useSetting } from '../../stores/index.ts'
+import { CoordFields } from '../CoordFields.tsx'
+import { coordSystem, coordText } from '../coords.ts'
 import { MapMarker } from '../layers.tsx'
 import type { LngLat } from '../MapView.tsx'
 import { hex, parseColor, readColor } from '@tgcs/core/theme/color.ts'
@@ -14,25 +17,35 @@ const useAccent = () => hex(parseColor(useToken('map.poi'))!.rgb)
 const offered = ['Red', 'OrangeRed', 'DarkOrange', 'Gold', 'Yellow', 'LimeGreen', 'Green', 'Turquoise', 'DeepSkyBlue', 'RoyalBlue', 'BlueViolet', 'Magenta', 'HotPink', 'White', 'Silver', 'Black']
   .map((name) => ({ name: name.replace(/([a-z])([A-Z])/g, '$1 $2'), color: hex(readColor(name)!) }))
 const same = (a: string, b: string): boolean => a.toUpperCase() === b.toUpperCase()
-/** Asks for a point's name, color and position. TP PoiDialog.cs. */
-function PoiDialog({ title, poi, onAnswer }: { title: string; poi: Poi; onAnswer(p: Poi | null): void }) {
+/** The coordinate system POIs are in: the map's, until another is chosen for them. */
+function useSystem() {
+  const [map] = useSetting('Map2D_CoordinateSystem', 'GEO'), [own, set] = useSetting('POI_CoordinateSystem', '')
+  return [coordSystem(own || map), set] as const
+}
+/** Asks for a point's name, color and position. `empty`: the position is to be typed, and `poi` has only where the map was pressed. */
+function PoiDialog({ title, poi, empty = false, onAnswer }: { title: string; poi: Poi; empty?: boolean; onAnswer(p: Poi | null): void }) {
   const accent = useAccent()
   const [name, setName] = useState(poi.name)
   const [color, setColor] = useState(poi.color ?? accent)
-  const [at, setAt] = useState<LngLat>(poi)
+  const [at, setAt] = useState<LngLat | undefined>(empty ? undefined : { lat: poi.lat, lng: poi.lng })
+  const [system, setSystem] = useSystem()
+  const ok = useRef<HTMLButtonElement>(null)
   const done = () => {
+    if (!at) return
     // one left in the accent stays in it, whatever the theme is later
     const picked = color.toUpperCase() === (poi.color ?? accent).toUpperCase() ? poi.color : color.toUpperCase()
-    onAnswer({ ...at, name, color: picked })
+    onAnswer({ lat: at.lat, lng: at.lng, name, color: picked })
+  }
+  // Enter in a field is OK, once the field has taken what was typed, and where it could
+  const enter = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement) || e.target.type !== 'text' || e.currentTarget.querySelector('[aria-invalid="true"]')) return
+    setTimeout(() => ok.current?.click())
   }
   return (
-    <Dialog title={title} width={380} onClose={() => onAnswer(null)} footer={<><Button variant="primary" onClick={done}>OK</Button><Button onClick={() => onAnswer(null)}>Cancel</Button></>}>
-      <div className="col g10">
-        <Labeled label="Name"><Field value={name} onChange={setName} data-autofocus onCard placeholder="POI" onKeyDown={(e) => { if (e.key === 'Enter') done() }} /></Labeled>
-        <div className="fx g10">
-          <Labeled label="Latitude"><NumberField value={at.lat} onChange={(lat) => setAt({ ...at, lat })} min={-90} max={90} step={0.0001} decimals={7} onCard width={130} /></Labeled>
-          <Labeled label="Longitude"><NumberField value={at.lng} onChange={(lng) => setAt({ ...at, lng })} min={-180} max={180} step={0.0001} decimals={7} onCard width={130} /></Labeled>
-        </div>
+    <Dialog title={title} width={380} onClose={() => onAnswer(null)} footer={<><Button ref={ok} variant="primary" disabled={!at} onClick={done}>OK</Button><Button onClick={() => onAnswer(null)}>Cancel</Button></>}>
+      <div className="col g10" onKeyDown={enter}>
+        <Labeled label="Name"><Field value={name} onChange={setName} data-autofocus={!empty || undefined} onCard placeholder="POI" /></Labeled>
+        <CoordFields at={at} near={poi} system={system} onSystem={setSystem} onChange={setAt} first={empty} />
         <Labeled label="Color">
           <div className="poi-colors" role="radiogroup" aria-label="Color">
             {[{ name: 'Default', color: accent }, ...offered].map((o) => (
@@ -46,10 +59,11 @@ function PoiDialog({ title, poi, onAnswer }: { title: string; poi: Poi; onAnswer
     </Dialog>
   )
 }
-export async function insertPoi(at: LngLat): Promise<void> {
+/** `empty`: its position is typed, and `at` is only where the map was pressed. */
+export async function insertPoi(at: LngLat, empty = false): Promise<void> {
   // one of the grid's colors, any of them, by the maintainer: points made one after another are told apart
   const poi: Poi = { lat: at.lat, lng: at.lng, name: '', color: offered[Math.floor(Math.random() * offered.length)]!.color }
-  const p = await ask<Poi | null>((answer) => <PoiDialog title="Add POI" poi={poi} onAnswer={answer} />)
+  const p = await ask<Poi | null>((answer) => <PoiDialog title="Add POI" poi={poi} empty={empty} onAnswer={answer} />)
   if (p) addPoi(p)
 }
 async function editPoi(index: number, poi: Poi): Promise<void> {
@@ -61,6 +75,7 @@ export const poiMenu = (at: LngLat): MenuEntry => ({
   label: 'POI', items: [
     // TP's says Insert here; Add here by the maintainer
     { label: 'Add here', onSelect: () => void insertPoi(at) },
+    { label: 'Add by coords', onSelect: () => void insertPoi(at, true) },
     { label: 'Import', onSelect: () => void importPois() },
     { label: 'Export', disabled: !hasPois(), onSelect: () => void exportPois() },
     { label: 'Clear all', disabled: !hasPois(), onSelect: () => void clearPois() },
@@ -69,14 +84,14 @@ export const poiMenu = (at: LngLat): MenuEntry => ({
 
 /** The points of interest. Each can be dragged, and has a menu of its own; `first` is what that has before Edit and Delete. */
 export function PoiLayer({ first }: { first?: { label: string; run(p: Poi): void } }) {
-  const pois = usePois(), color = useAccent()
+  const pois = usePois(), color = useAccent(), [system] = useSystem()
   const [menu, setMenu] = useState<{ x: number; y: number; index: number }>()
   const open = menu && pois[menu.index]
   return (
     <>
       {pois.map((p, index) => (
         <MapMarker key={`${p.lat},${p.lng},${p.name}`} at={p} draggable anchor="left" onDrop={(at) => changePoi(index, { ...p, lat: at.lat, lng: at.lng })}>
-          <div className="wpm poi" style={{ marginLeft: -9 }} data-tip={`${p.name}\n${p.lat.toFixed(7)}  ${p.lng.toFixed(7)}`} role="img" aria-label={`POI ${p.name}`}
+          <div className="wpm poi" style={{ marginLeft: -9 }} data-tip={`${p.name}\n${coordText(p, system) ?? coordText(p, 'GEO')}`} role="img" aria-label={`POI ${p.name}`}
             onDoubleClick={(e) => e.stopPropagation()}
             onContextMenu={(e: MouseEvent) => {
               e.preventDefault()
