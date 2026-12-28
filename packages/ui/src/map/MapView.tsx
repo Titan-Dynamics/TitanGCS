@@ -15,6 +15,7 @@ import { scaleBar } from './scale.ts'
 import { sky } from './sky.ts'
 import { forget } from './terrain.ts'
 import { PointerMark } from './PointerMark.tsx'
+import { firstPlace } from '../sitl/locations.ts'
 import { amount, token, useTokens } from '../theme/tokens.ts'
 
 const Context = createContext<GlMap | undefined>(undefined)
@@ -155,7 +156,7 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
     try {
       m = new GlMap({
         container: box.current!, style: providerStyle(undefined), attributionControl: false, doubleClickZoom: false, dragRotate: false, pitchWithRotate: false,
-        center: [readSetting(`${remember}_lng`, 149.16523), readSetting(`${remember}_lat`, -35.363261)], zoom: Math.max(0, readSetting(`${remember}_zoom`, 16) - 1),
+        center: [readSetting(`${remember}_lng`, firstPlace.Lng), readSetting(`${remember}_lat`, firstPlace.Lat)], zoom: Math.max(0, readSetting(`${remember}_zoom`, 16) - 1),
         maxZoom: 23, fadeDuration: 0, trackResize: false, maxPitch: tilt ? 85 : 0,
         // what was in view a moment ago is still there when the map comes back to it
         ...(tilt && { maxTileCacheSize: KEPT }),
