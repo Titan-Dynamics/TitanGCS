@@ -21,4 +21,6 @@
 .lk{color:var(--cy);font-weight:var(--w6);flex:none}
 .lk:hover:not(:disabled){text-decoration:underline;text-underline-offset:2px}
 .spin{width:12px;height:12px;border-radius:50%;border:2px solid var(--p4);border-top-color:var(--t1);animation:spin .8s linear infinite;flex:none}
+/* in the middle of what is on its way */
+.spin.big{width:32px;height:32px;border-width:3px}
 @keyframes spin{to{transform:rotate(1turn)}}

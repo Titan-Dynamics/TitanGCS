@@ -24,7 +24,6 @@ function WebToolPage(props: WebToolProps) {
  * hidden while anything of ours is on top: a dialog, a menu, the list of devices the site asks for.
  */
 function ElectronPage({ tool, title, unreachable, first, margin = '-16px -18px -18px' }: WebToolProps) {
-  const { url } = webTools[tool]
   const place = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<{ state: 'loading' | 'loaded' | 'failed'; error?: string | undefined }>({ state: 'loading' })
   const [devices, setDevices] = useState<{ kind: string; devices: WebDevice[] }>()
@@ -67,8 +66,8 @@ function ElectronPage({ tool, title, unreachable, first, margin = '-16px -18px -
   return (
     // the site alone, over all of the page's room: by the maintainer, no title and no buttons over it
     <div className="col grow" style={{ minHeight: 0, margin }}>
-      <div ref={place} className="grow rel" style={{ minHeight: 0 }} role="group" aria-label={title}>
-        {state.state === 'loading' && <EmptyState icon="link" title={`Loading ${title}`}>{new URL(url).host}</EmptyState>}
+      <div ref={place} className="grow rel" style={{ minHeight: 0, display: 'grid', placeItems: 'center' }} role="group" aria-label={title}>
+        {state.state === 'loading' && <i className="spin big" role="status" aria-label={`Loading ${title}`} />}
         {state.state === 'failed' && (
           <EmptyState icon="warn" title={state.error ?? 'The page did not load.'} actions={<Button onClick={reload}>Retry</Button>}>
             {unreachable ?? 'Check that this computer is on the internet.'}
