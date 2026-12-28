@@ -97,21 +97,24 @@ export function trafficConfig(read: (key: string, fallback: string) => string): 
 }
 
 export { sprite } from './trafficModels.ts'
+/** An aircraft's color while no vehicle is connected, which it could be near to. */
 export const planeColor = (p: Pick<Plane, 'onGround' | 'threat'>): string => (p.onGround ? token('map.traffic.grounded') : p.threat === 2 ? token('map.traffic.danger') : token('map.traffic.plane'))
 const colorsOf = (part: 'traffic.away' | 'radar'): TrafficColors => {
   const of = (which: keyof TrafficColors) => rgbOf(`map.${part}.${which}` satisfies TokenName).map((c) => c / 255) as unknown as TrafficColors['near']
   return { near: of('near'), middle: of('middle'), far: of('far'), ground: of('ground') }
 }
-/** What the map's views from the side color an aircraft by, how far it is: the theme's (core/src/map3d/traffic.ts trafficColor). */
+/** What the map colors an aircraft and its light by, how far it is: the theme's (core/src/map3d/traffic.ts trafficColor). */
 export const awayColors = (): TrafficColors => colorsOf('traffic.away')
 /** The same for the radar, which has its own, brighter. */
 export const radarColors = (): TrafficColors => colorsOf('radar')
 /**
- * The color on the radar of an aircraft so far from the vehicle, in meters, whatever view the map is in: by how far it is, and
- * that of a near one wherever the vehicle or its feed says it is about to collide.
+ * The color of an aircraft so far from the vehicle, in meters, on the map and on the radar: by how far it is, and that of a near
+ * one wherever the vehicle or its feed says it is about to collide.
  */
+export const nearnessColor = (p: Pick<Plane, 'onGround' | 'threat'>, away: number, colors: TrafficColors) => (!p.onGround && p.threat === 2 ? colors.near : trafficColor(away, p.onGround, colors))
+/** The same on the radar, whatever view the map is in. */
 export function threatColor(p: Pick<Plane, 'onGround' | 'threat'>, away: number, colors = radarColors()): string {
-  const rgb = !p.onGround && p.threat === 2 ? colors.near : trafficColor(away, p.onGround, colors)
+  const rgb = nearnessColor(p, away, colors)
   // neon: pure, and of the wider range of colors that most screens of today have, beyond what rgb() can say
   if (amount('map.radar.neon') > 0 && !p.onGround) return `color(display-p3 ${pure(rgb).map((c) => c.toFixed(3)).join(' ')})`
   return `rgb(${rgb.map((c) => Math.round(c * 255)).join()})`

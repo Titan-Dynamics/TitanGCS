@@ -1,12 +1,11 @@
 /**
  * The aircraft around (ModelLayer.tsx), in the map's own picture: each its model at its height, and in the views from the side
- * its light, red near the vehicle, then yellow, then green, and gray on the ground. TP Overlays/AdsbOverlay.cs.
+ * its light, both red near the vehicle, then yellow, then green, and gray on the ground.
  */
 import { MercatorCoordinate, type Map as GlMap } from 'maplibre-gl'
 import { BufferAttribute, BufferGeometry, Mesh, type Matrix3, type Matrix4, type RawShaderMaterial, type Vector2, type Vector3, type Vector4 } from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { multiply, type Mat4 } from '@tgcs/core/map3d/matrix.ts'
-import { trafficColor } from '@tgcs/core/map3d/traffic.ts'
 import { distanceOf } from '@tgcs/core/mission/geodesy.ts'
 import { smoothstep } from '@tgcs/core/util/math.ts'
 import { predict } from '@tgcs/core/outputs/adsb/index.ts'
@@ -15,7 +14,7 @@ import { useVehicles } from '../../stores/index.ts'
 import { amount, rgbOf, token } from '../../theme/tokens.ts'
 import { ABOVE_GROUND, drawnHalf } from '../airspace/sprites.ts'
 import { aircraftModel } from '../airspace/models.ts'
-import { awayColors, bankOf, leavingTraffic, nearestTraffic, planeColor, shownHeading, sprite, trafficFrom, useTraffic } from '../airspace/traffic.ts'
+import { awayColors, bankOf, leavingTraffic, nearestTraffic, nearnessColor, planeColor, shownHeading, sprite, trafficFrom, useTraffic } from '../airspace/traffic.ts'
 import { pixelsPerMeter } from '../eye.ts'
 import type { ModelOptions } from '../ModelLayer.tsx'
 import { mapMode, rigged } from '../view-mode.ts'
@@ -66,8 +65,8 @@ export class Aircraft {
     for (const g of this.#solids.values()) for (const x of [g.lit, g.edge, ...g.discs]) x.dispose()
     this.#square?.dispose()
   }
-  /** The aircraft around, the farthest first. */
-  #traffic(options: ModelOptions): Glow[] {
+  /** The aircraft around, the farthest first. `near`: a vehicle is connected, and each has the color of how near it is. */
+  #traffic(options: ModelOptions, near: boolean): Glow[] {
     if (!options.traffic) return []
     const now = Date.now()
     // how far each is from the selected vehicle, or from the middle of the map without one: what TP's 3D map colors it by
@@ -78,10 +77,10 @@ export class Aircraft {
     // as many as Max, the nearest
     return [...nearestTraffic(useTraffic.getState().planes, from, now).map((p) => ({ p, seen: 1 })), ...(going?.planes ?? []).map((p) => ({ p, seen: going!.seen }))].filter(({ p }) => p.obstacle === undefined).map(({ p, seen }) => {
       const at = predict(p, now), ground = this.#map.queryTerrainElevation([at.lng, at.lat]), away = distanceOf(from, at)
-      const { name, scale } = sprite(p.category, p.type), tint = planeColor(p)
+      const { name, scale } = sprite(p.category, p.type), color = nearnessColor(p, away, colors), plain = solidColor(planeColor(p))
       return {
-        lat: at.lat, lng: at.lng, alt: Math.max(at.alt, (ground ?? at.alt) + ABOVE_GROUND), color: trafficColor(away, p.onGround, colors), radius: ADSB_SIZE / 2 / (p.onGround ? 5 : 1), away,
-        ...solidColor(tint), ground: ground ?? at.alt, name, heading: p.trackKnown ? shownHeading(p.id, p.heading) : 0, scale, seen,
+        lat: at.lat, lng: at.lng, alt: Math.max(at.alt, (ground ?? at.alt) + ABOVE_GROUND), color, radius: ADSB_SIZE / 2 / (p.onGround ? 5 : 1), away,
+        tint: near ? color : plain.tint, alpha: plain.alpha, ground: ground ?? at.alt, name, heading: p.trackKnown ? shownHeading(p.id, p.heading) : 0, scale, seen,
         // a winged one leans into its turns; a helicopter, a balloon, a parachute and a truck stay level (by the maintainer)
         bank: p.trackKnown && !p.onGround && WINGED.has(name) ? bankOf(p.id, p.speed) : 0,
       }
@@ -143,11 +142,11 @@ export class Aircraft {
     const shown: Mesh[] = []
     // 0 from above to 1 at a tilt, slow at both ends
     const grown = smoothstep(0, GLOW_FROM, this.#map.getPitch())
-    const traffic = this.#traffic(options), sheets: Mesh[] = [], near3 = rigged(mapMode(this.#map))
+    // their colors and their lights say how near the vehicle each is: with none connected there are none, by the maintainer
+    const near = Object.keys(useVehicles.getState().vehicles).length > 0
+    const traffic = this.#traffic(options, near), sheets: Mesh[] = [], near3 = rigged(mapMode(this.#map))
     const edgeColor = (readColor(token('map.casing')) ?? [0, 0, 0]).map((v) => v / 255)
     let discs = 0
-    // their lights say how near the vehicle each is: with none connected there are none, by the maintainer
-    const near = Object.keys(useVehicles.getState().vehicles).length > 0
     let glows = 0
     const cornered = amount('map.traffic.corners') > 0, casing = rgbOf('map.casing'), dpr = window.devicePixelRatio
     traffic.forEach((g, i) => {
