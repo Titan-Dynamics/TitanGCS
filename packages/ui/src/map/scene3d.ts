@@ -78,6 +78,22 @@ export function rendererOf(map: GlMap, gl: WebGL2RenderingContext | WebGLRenderi
   return r
 }
 
+const compiled = new WeakMap<Scene, boolean>()
+/**
+ * Whether a scene's programs are there. They are made aside, and the map is drawn again until they are: drawn at once, the weather's
+ * held up the whole app for two to four seconds as it was turned on. Asked with the target set that it is drawn to, as a program is made for it.
+ */
+export function isReady(map: GlMap, renderer: WebGLRenderer, scene: Scene, camera: Camera): boolean {
+  const has = compiled.get(scene)
+  if (has) return true
+  if (has === undefined) renderer.compile(scene, camera)
+  // three.js has this for its own compileAsync, and its types don't: that one says so a frame later, which would leave out a frame where the programs are there already
+  const now = ((renderer.info.programs ?? []) as unknown as { isReady(): boolean }[]).every((p) => p.isReady())
+  compiled.set(scene, now)
+  if (!now) map.triggerRepaint()
+  return now
+}
+
 interface Group { anchor: MercatorCoordinate; meshes: Mesh<BufferGeometry, RawShaderMaterial>[] }
 const rgb = (color: string): [number, number, number] => (parseColor(color)?.rgb ?? [128, 128, 128]).map((v) => v / 255) as [number, number, number]
 

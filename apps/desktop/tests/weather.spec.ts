@@ -13,7 +13,7 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', msg => { if (/INVALID_OPERATION|shader error/i.test(msg.text())) errors.push(msg.text()) })
-  await page.route('https://api.open-meteo.com/**', async route => {
+  await page.context().route('https://api.open-meteo.com/**', async route => {
     if (offline) return route.abort()
     asked++
     const count = new URL(route.request().url()).searchParams.get('latitude')!.split(',').length
@@ -25,17 +25,17 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
     await route.fulfill({ json: rows, headers: { 'access-control-allow-origin': '*' } })
   })
   // a pixel of cloud at -16 °C, wherever there is a satellite
-  await page.route('https://gibs.earthdata.nasa.gov/**', route => offline ? route.abort() : route.fulfill({
+  await page.context().route('https://gibs.earthdata.nasa.gov/**', route => offline ? route.abort() : route.fulfill({
     contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPYv38/AAR+Aj7seFJRAAAAAElFTkSuQmCC', 'base64'),
     headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'layer-time-actual', 'layer-time-actual': new Date(Math.floor(Date.now() / 600_000 - 4) * 600_000).toISOString().replace('.000Z', 'Z') },
   }))
-  await page.route('https://view.eumetsat.int/**', route => route.abort())
+  await page.context().route('https://view.eumetsat.int/**', route => route.abort())
   // heavy rain, wherever there is a radar, and that is everywhere
   let radar = 0
-  await page.route('https://api.rainviewer.com/**', route => offline ? route.abort() : route.fulfill({
+  await page.context().route('https://api.rainviewer.com/**', route => offline ? route.abort() : route.fulfill({
     json: { host: 'https://tilecache.rainviewer.com', radar: { past: [{ time: Math.floor(Date.now() / 600_000) * 600, path: '/v2/radar/abc' }] } }, headers: { 'access-control-allow-origin': '*' },
   }))
-  await page.route('https://tilecache.rainviewer.com/**', route => {
+  await page.context().route('https://tilecache.rainviewer.com/**', route => {
     if (offline) return route.abort()
     radar++
     const body = route.request().url().includes('/coverage/') ? 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4//8/AwAI/AL+p5qgoAAAAABJRU5ErkJggg==' : 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4/47hPwAHygLtsx9GygAAAABJRU5ErkJggg=='

@@ -2,7 +2,7 @@ import type { Satellite } from './satellite.ts'
 
 /**
  * Lightning in the weather's clouds. Nobody measures the single flashes: they are made up, and where they are is where the
- * satellites see tops as cold as a thunderstorm's (stormOf in satellite.ts), or radars its rain and hail (stormsOf in rain-map.ts).
+ * satellites see tops as cold as a thunderstorm's (stormOf in satellite.ts), or radars its rain and hail (stormsOf in radar.ts).
  */
 export interface Flash { x: number; y: number; light: number }
 
@@ -11,16 +11,14 @@ const SURE = 128
 /** how long a flash is, and the least and the most from one to the next, in ms: never more than three lights in a second, which can harm */
 const LASTS = 650, SOONEST = 1100, LATEST = 5500
 
-const known = new WeakMap<Satellite, Float32Array>()
 /** Where there are storms in a picture: x and y of the world, one after the other. */
 export function stormsIn(s: Satellite): Float32Array {
-  let found = known.get(s)
-  if (!found) {
+  if (!s.storms) {
     const at: number[] = []
     for (let i = 0; i < s.size * s.size; i++) if (s.pixels[i * 4 + 3]! >= SURE) at.push(s.left + (i % s.size + 0.5) / s.size * s.span, s.top + (Math.floor(i / s.size) + 0.5) / s.size * s.span)
-    known.set(s, found = Float32Array.from(at))
+    s.storms = Float32Array.from(at)
   }
-  return found
+  return s.storms
 }
 
 /** How bright a flash is some ms after it began: two strokes, each gone in a moment. */

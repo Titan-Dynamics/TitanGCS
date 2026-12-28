@@ -1,4 +1,3 @@
-import { mayAsk, refused } from './weather-limits.ts'
 import type { Grid } from './weather.ts'
 
 /**
@@ -30,7 +29,7 @@ const COLORS = (
 ).split(' ')
 
 /** `pixels` are how strong the echo is, in STEPS of a dBZ, and whether a radar covers the place, over the square of the world at `left` and `top` */
-export interface Radar { time: number; utc: string; left: number; top: number; span: number; size: number; pixels: Uint8Array<ArrayBuffer> }
+export interface Radar { time: number; utc: string; left: number; top: number; span: number; size: number; pixels: Uint8Array<ArrayBuffer>; /** where its thunderstorms are, once they were looked for (stormsOf) */ storms?: Float32Array }
 
 const known = new Map<number, number>()
 const table = COLORS.map((c, i) => ({ dbz: FIRST + i, rgba: [0, 2, 4, 6].map((k) => parseInt(c.slice(k, k + 2), 16)) }))
@@ -71,9 +70,12 @@ export function radarTiles(grid: Pick<Grid, 'left' | 'top' | 'step' | 'size'>): 
   return { level, x: Math.floor((grid.left + half) * n) - 1, y: Math.min(n - 3, Math.max(0, Math.floor((grid.top + half) * n) - 1)), count: 3 }
 }
 
-async function pixelsOf(url: string, signal: AbortSignal): Promise<Uint8ClampedArray | undefined> {
+/** whether the service may be asked for so many tiles, and that it refused: counted by the interface (weather-limits.ts) */
+export interface RadarLimits { mayAsk(count: number): Promise<boolean>; refused(): void }
+
+async function pixelsOf(url: string, limits: RadarLimits, signal: AbortSignal): Promise<Uint8ClampedArray | undefined> {
   const response = await fetch(url, { signal, credentials: 'omit' })
-  if (response.status === 429) refused('radar')
+  if (response.status === 429) limits.refused()
   if (!response.ok) return
   const image = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
   const context = new OffscreenCanvas(TILE, TILE).getContext('2d', { willReadFrequently: true })!
@@ -84,19 +86,15 @@ async function pixelsOf(url: string, signal: AbortSignal): Promise<Uint8ClampedA
 /** The echoes of the newest frame by tile: the areas lie over each other, and one that moves on has most of its tiles already. */
 const echoes = new Map<string, Promise<Uint8Array | undefined>>()
 let newest = ''
-function echoesOf(path: string, at: string, signal: AbortSignal): Promise<Uint8Array | undefined> {
+function echoesOf(path: string, at: string, limits: RadarLimits, signal: AbortSignal): Promise<Uint8Array | undefined> {
   if (newest !== path) { echoes.clear(); newest = path }
   const had = echoes.get(at)
   if (had) return had
   const load = (async () => {
-    const rgba = await pixelsOf(`${path}/${at}/2/0_0.png`, signal)
+    const rgba = await pixelsOf(`${path}/${at}/2/0_0.png`, limits, signal)
     if (!rgba) return
     const out = new Uint8Array(TILE * TILE)
-    let since = performance.now()
-    for (let i = 0; i < out.length; i++) {
-      out[i] = Math.min(255, dbzOf(rgba[i * 4]!, rgba[i * 4 + 1]!, rgba[i * 4 + 2]!, rgba[i * 4 + 3]!) * STEPS)
-      if (i % TILE === 0 && performance.now() - since > 5) { await new Promise((r) => { setTimeout(r) }); since = performance.now() }
-    }
+    for (let i = 0; i < out.length; i++) out[i] = Math.min(255, dbzOf(rgba[i * 4]!, rgba[i * 4 + 1]!, rgba[i * 4 + 2]!, rgba[i * 4 + 3]!) * STEPS)
     return out
   })()
   const forget = () => { if (echoes.get(at) === load) echoes.delete(at) }
@@ -108,7 +106,7 @@ function echoesOf(path: string, at: string, signal: AbortSignal): Promise<Uint8A
 /** where there are radars hardly ever changes */
 const covers = new Map<string, Promise<Uint8ClampedArray | undefined>>()
 
-export async function loadRadar(grid: Grid, signal: AbortSignal, now = Date.now()): Promise<Radar | undefined> {
+export async function loadRadar(grid: Grid, limits: RadarLimits, signal: AbortSignal, now = Date.now()): Promise<Radar | undefined> {
   const answer = await fetch(FRAMES, { signal, credentials: 'omit', cache: 'no-cache' })
   const frame = answer.ok ? frameOf(await answer.json(), now) : undefined
   if (!frame) return
@@ -116,14 +114,14 @@ export async function loadRadar(grid: Grid, signal: AbortSignal, now = Date.now(
   const places = Array.from({ length: count * count }, (_, i) => `${TILE}/${level}/${((x + i % count) % n + n) % n}/${y + Math.floor(i / count)}`)
   // all of them or none: one with tiles missing would be kept as if it were whole
   const missing = places.reduce((sum, at) => sum + (newest === frame.path && echoes.has(at) ? 0 : 1) + (covers.has(at) ? 0 : 1), 0)
-  if (missing && !mayAsk('radar', missing)) return
+  if (missing && !await limits.mayAsk(missing)) return
   const got = await Promise.all(places.map(async (at, i) => {
     let covered = covers.get(at)
     if (!covered) {
-      covers.set(at, covered = pixelsOf(`https://tilecache.rainviewer.com/v2/coverage/0/${at}/0/0_0.png`, signal))
+      covers.set(at, covered = pixelsOf(`https://tilecache.rainviewer.com/v2/coverage/0/${at}/0/0_0.png`, limits, signal))
       covered.then((v) => { if (!v) covers.delete(at) }, () => covers.delete(at))
     }
-    const [echo, seen] = await Promise.all([echoesOf(frame.path, at, signal).catch(() => undefined), covered.catch(() => undefined)])
+    const [echo, seen] = await Promise.all([echoesOf(frame.path, at, limits, signal).catch(() => undefined), covered.catch(() => undefined)])
     // a tile that is missing is not one without rain
     if (!echo) return false
     for (let j = 0; j < TILE; j++) for (let k = 0; k < TILE; k++) {
@@ -144,4 +142,14 @@ export function echoAt({ left, top, span, size, pixels }: Radar, x: number, y: n
   if (i < 0 || j < 0 || i >= size || j >= size) return
   const k = (j * size + i) * 2
   return pixels[k + 1]! >= 128 ? pixels[k]! / STEPS : undefined
+}
+
+/** Where a picture has thunderstorms: x and y of the world, one after the other. */
+export function stormsOf(r: Radar): Float32Array {
+  if (!r.storms) {
+    const at: number[] = []
+    for (let i = 0; i < r.size * r.size; i++) if (r.pixels[i * 2]! >= STORM * STEPS) at.push(r.left + (i % r.size + 0.5) / r.size * r.span, r.top + (Math.floor(i / r.size) + 0.5) / r.size * r.span)
+    r.storms = Float32Array.from(at)
+  }
+  return r.storms
 }

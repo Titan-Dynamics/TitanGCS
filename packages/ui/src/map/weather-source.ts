@@ -1,7 +1,8 @@
-import { isWide, loadSatellite, type Satellite } from './satellite.ts'
-import { loadRadar, type Radar } from './radar.ts'
+import { airOfWorld, isWide, type Satellite } from './satellite.ts'
+import type { Radar } from './radar.ts'
 import { mayAsk, refused } from './weather-limits.ts'
 import { parseField, weatherUrl, type Field, type Grid } from './weather.ts'
+import type { AskPicture, FromWeather, ToWeather } from './weather.worker.ts'
 
 // What was fetched is kept for its area and shared by the maps, so that a zoom out and in again, or FLY and PLAN, ask once.
 // The satellites have a new frame every 10 to 15 minutes.
@@ -67,11 +68,28 @@ export function forecastOf(grid: Grid): Promise<Field> {
   }, (f) => Date.now() - fetched.get(f)! >= FORECAST_FRESH)
 }
 
+// The satellites' and the radars' pictures are read in a worker: some million places each, which held up the map by a frame or five
+let worker: Worker | undefined, last = 0
+const waiting = new Map<number, (picture: Satellite | Radar | undefined) => void>()
+function pictureOf(what: AskPicture): Promise<Satellite | Radar | undefined> {
+  if (!worker) {
+    const w = worker = new Worker(new URL('./weather.worker.ts', import.meta.url), { type: 'module', name: 'Weather' })
+    w.onmessage = ({ data }: MessageEvent<FromWeather>) => {
+      if ('refused' in data) refused('radar')
+      else if ('asks' in data) w.postMessage({ id: data.id, may: mayAsk('radar', data.asks) } satisfies ToWeather)
+      else { waiting.get(data.id)?.(data.picture); waiting.delete(data.id) }
+    }
+    w.onerror = () => { for (const done of waiting.values()) done(undefined); waiting.clear() }
+  }
+  const id = ++last
+  return new Promise((done) => { waiting.set(id, done); worker!.postMessage({ id, ...what } satisfies ToWeather) })
+}
+
 /** The satellites' picture of an area, or nothing where there is none; the forecast's temperatures tell cloud from ground. */
 export function satelliteOf(grid: Grid): Promise<Satellite | undefined> {
   return keep(satellites, weatherUrl(grid.points), FRESH, async () => {
     const forecast = isWide(grid) ? undefined : await forecastOf(grid).catch(() => undefined)
-    return loadSatellite(grid, forecast?.rows, AbortSignal.timeout(20_000))
+    return await pictureOf({ satellite: grid, rows: forecast?.rows, around: isWide(grid) ? await airOfWorld() : undefined }) as Satellite | undefined
   }, (s) => s === undefined)
 }
 
@@ -80,5 +98,5 @@ const radars = new Map<string, Kept<Radar | undefined>>()
 export const RADAR_FRESH = 5 * 60_000
 /** What the radars measured in an area; each is some megabytes. */
 export function radarOf(grid: Grid): Promise<Radar | undefined> {
-  return keep(radars, weatherUrl(grid.points), RADAR_FRESH, () => loadRadar(grid, AbortSignal.timeout(20_000)), (r) => r === undefined, 5)
+  return keep(radars, weatherUrl(grid.points), RADAR_FRESH, () => pictureOf({ radar: grid }) as Promise<Radar | undefined>, (r) => r === undefined, 5)
 }

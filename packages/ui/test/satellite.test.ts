@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { cloudOf, coverAt, loadSatellite, lowByNight, maskedCloud, newestOf, scattered, satelliteFor, sharesOf, sunOver, temperatures, thickOf, tilesOf, usualAir } from '../src/map/satellite.ts'
+import { airOfWorld, cloudOf, coverAt, loadSatellite, lowByNight, maskedCloud, newestOf, scattered, satelliteFor, sharesOf, sunOver, temperatures, thickOf, tilesOf, usualAir } from '../src/map/satellite.ts'
 import { skyReading, weatherGrid, type Reading } from '../src/map/weather.ts'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -115,7 +115,7 @@ it('puts the satellites together on a wide map, each where it sees best', async 
     return url.includes('eumetsat') ? { ok: true, blob: async () => 255 } : tiles(url)
   })
   const wide = weatherGrid(0.9257, 0.5803, 0.46)
-  const satellite = await loadSatellite(wide, wide.points.map(() => rows[0]!), new AbortController().signal, now)
+  const satellite = await loadSatellite(wide, wide.points.map(() => rows[0]!), new AbortController().signal, now, await airOfWorld(now))
   expect(satellite!.frames.map((f) => f.name)).toEqual(expect.arrayContaining(['Himawari', 'GOES-West', 'Meteosat']))
   expect(coverAt(satellite!, 0.9257, 0.5803)).toBeGreaterThan(90)
 })

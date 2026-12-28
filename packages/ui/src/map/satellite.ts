@@ -42,7 +42,7 @@ const satellites: ({ name: string; lng: number } & (Gibs | { workspace: string }
 ]
 
 /** `pixels` are cloud, whether it was seen, and how much of it is thick or low and not a veil high up, and whether it is a storm's, 0 to 255 each, `size` a side, over the square of the world at `left` and `top` */
-export interface Satellite { frames: { name: string; source: string; utc: string }[]; level: number; left: number; top: number; span: number; size: number; pixels: Uint8Array<ArrayBuffer> }
+export interface Satellite { frames: { name: string; source: string; utc: string }[]; level: number; left: number; top: number; span: number; size: number; pixels: Uint8Array<ArrayBuffer>; /** where its thunderstorms are, once they were looked for (lightning.ts) */ storms?: Float32Array }
 
 /** The cloud over a place in percent: of the four pixels each way around it, 10 km with the map close. */
 export function coverAt({ left, top, span, size, pixels }: Satellite, x: number, y: number): number | undefined {
@@ -69,17 +69,6 @@ export function sharesOf(lat: number, lng: number): number[] {
   if (best < LOWEST) return heights.map(() => 0)
   const shares = heights.map((h) => Math.max(0, h - best + SEAM)), sum = shares.reduce((a, b) => a + b)
   return shares.map((s) => s / sum)
-}
-
-/** Goes through rows a few at a time, so that the map goes on being drawn: this is done while flying. */
-async function rowByRow(rows: number, each: (row: number) => void): Promise<void> {
-  let since = performance.now()
-  for (let j = 0; j < rows; j++) {
-    each(j)
-    if (performance.now() - since < 5) continue
-    await new Promise((r) => { setTimeout(r) })
-    since = performance.now()
-  }
 }
 
 const smooth = (a: number, b: number, v: number) => {
@@ -247,9 +236,12 @@ async function askAround(now: number): Promise<void> {
     try { localStorage.setItem(KEY, JSON.stringify(got)) } catch { /* it is asked for again at the next start */ }
   } else around = { time: now - OLDEST + EVERY, temps: undefined } // again in a while
 }
-async function airAround(now: number): Promise<Air> {
+/** That air at each of those places, from the interface, which can keep it; nothing if it can't be had. */
+export async function airOfWorld(now = Date.now()): Promise<number[] | undefined> {
   if (!around || now - around.time > OLDEST) await (asking ??= askAround(now).finally(() => { asking = undefined }))
-  const temps = around?.temps
+  return around?.temps
+}
+function airAround(temps: number[] | undefined, now: number): Air {
   if (!temps) return (_, y) => usualAir(latOf(y), now)
   return (x, y) => {
     const u = (x - Math.floor(x)) * COLUMNS, v = Math.min(ROWS - 1, Math.max(0, (latOf(y) - SOUTHMOST) / NORTH))
@@ -298,8 +290,7 @@ async function fromGibs(satellite: Gibs & { lng: number }, air: Air, unsure: num
   // the newest is still being put out at times, with tiles missing: the one before it is whole
   const got = await frame(newest) ?? await frame(newest - EVERY) ?? await frame(newest - 2 * EVERY, true)
   if (!got) return
-  const scale = TILE * t.n, degrees = new Float32Array(width * height)
-  await rowByRow(height, (j) => { degrees.set(temperatures(got.heat.subarray(j * width * 4, (j + 1) * width * 4), width), j * width) })
+  const scale = TILE * t.n, degrees = temperatures(got.heat, width)
   // the sun's height, for each few pixels
   const columns = width / STRIDE
   const heights = Float32Array.from({ length: columns * height / STRIDE }, (_, i) => {
@@ -310,10 +301,10 @@ async function fromGibs(satellite: Gibs & { lng: number }, air: Air, unsure: num
   // darkest of each 40 km.
   const blocks = width / BLOCK, darkest = new Float32Array(blocks * height / BLOCK).fill(255)
   const brightAt = (i: number) => got.light[i * 4]! / Math.max(0.3, heights[Math.floor(i / width / STRIDE) * columns + Math.floor(i % width / STRIDE)]!)
-  if (both) await rowByRow(height, (j) => { for (let i = j * width; i < (j + 1) * width; i++) {
-    const b = Math.floor(j / BLOCK) * blocks + Math.floor(i % width / BLOCK)
+  if (both) for (let i = 0; i < width * height; i++) {
+    const b = Math.floor(i / width / BLOCK) * blocks + Math.floor(i % width / BLOCK)
     if (!Number.isNaN(degrees[i]!)) darkest[b] = Math.min(darkest[b]!, brightAt(i))
-  } })
+  }
   // in between them from one to the next, or their edges show
   const lines = height / BLOCK
   const darkestAt = (i: number) => {
@@ -335,7 +326,7 @@ async function fromGibs(satellite: Gibs & { lng: number }, air: Air, unsure: num
     thick[i] = Math.max(thickOf(d, at, bright, day, unsure), fog, few)
     return Math.max(cloudOf(d, at, bright * day, unsure), fog, few)
   }
-  await rowByRow(height, (j) => { for (let i = j * width; i < (j + 1) * width; i++) cloud[i] = cloudAt(i) })
+  for (let i = 0; i < cloud.length; i++) cloud[i] = cloudAt(i)
   return { time: got.time, cloud, thick, storm }
 }
 
@@ -389,11 +380,11 @@ async function fromEumetsat(workspace: string, t: Tiles, wanted: Wanted, signal:
 }
 
 /** The pictures of several satellites as one: each place from the one that sees it best, of those that answered. */
-async function together(pictures: { index: number; cloud: Float32Array; thick: Float32Array; storm: Float32Array }[], t: Tiles): Promise<{ cloud: Float32Array; thick: Float32Array; storm: Float32Array }> {
+function together(pictures: { index: number; cloud: Float32Array; thick: Float32Array; storm: Float32Array }[], t: Tiles): { cloud: Float32Array; thick: Float32Array; storm: Float32Array } {
   const width = t.across * TILE, scale = TILE * t.n, rad = Math.PI / 180
   const across = pictures.map(({ index }) => Float32Array.from({ length: width }, (_, i) => Math.cos(((t.x * TILE + i + 0.5) / scale * 360 - 180 - satellites[index]!.lng) * rad)))
   const cloud = new Float32Array(pictures[0]!.cloud.length).fill(NaN), thick = new Float32Array(cloud.length), storm = new Float32Array(cloud.length)
-  await rowByRow(t.down * TILE, (j) => {
+  for (let j = 0; j < t.down * TILE; j++) {
     const up = Math.cos(latOf((t.y * TILE + j + 0.5) / scale) * rad)
     for (let i = 0; i < width; i++) {
       const k = j * width + i
@@ -410,19 +401,19 @@ async function together(pictures: { index: number; cloud: Float32Array; thick: F
       }
       if (weight > 0) { cloud[k] = sum / weight; thick[k] = deep / weight; storm[k] = wild / weight }
     }
-  })
+  }
   return { cloud, thick, storm }
 }
 
 /**
  * The newest frame over a grid, or nothing where there is none: the forecast's clouds are drawn then.
- * Without the forecast's `rows` the ground is taken to be as warm as is usual there.
+ * Without the forecast's `rows`, or `world` where it is of all satellites, the ground is taken to be as warm as is usual there.
  */
-export async function loadSatellite(grid: Grid, rows: Reading[] | undefined, signal: AbortSignal, now = Date.now()): Promise<Satellite | undefined> {
+export async function loadSatellite(grid: Grid, rows: Reading[] | undefined, signal: AbortSignal, now = Date.now(), world?: number[]): Promise<Satellite | undefined> {
   const t = tilesOf(grid), wide = isWide(grid), width = t.across * TILE, height = t.down * TILE, scale = TILE * t.n
   const middle = grid.points[Math.floor(grid.points.length / 2)]!, one = wide ? undefined : satelliteFor(middle.lat, middle.lng)
   if (!wide && !one) return
-  const air = wide ? airAround(now) : Promise.resolve<Air>((x, y) => !rows ? usualAir(latOf(y), now) : airAt(rows, grid.size, (x - grid.left) / grid.step, (y - grid.top) / grid.step))
+  const air: Air = wide ? airAround(world, now) : (x, y) => (!rows ? usualAir(latOf(y), now) : airAt(rows, grid.size, (x - grid.left) / grid.step, (y - grid.top) / grid.step))
   // each satellite is asked for the tiles that have a place in them that it shows
   const shares = (x: number, y: number) => sharesOf(latOf(y), x * 360 - 180)
   const parts = Array.from({ length: 5 }, (_, i) => i / 4)
@@ -430,19 +421,19 @@ export async function loadSatellite(grid: Grid, rows: Reading[] | undefined, sig
     if (one && satellite !== one) return
     const wanted: Wanted = (x, y) => !wide || parts.some((a) => parts.some((b) => shares((t.x + x + a) / t.n, (t.y + y + b) / t.n)[index]! > 0))
     if (!Array.from({ length: t.across * t.down }, (_, i) => wanted(i % t.across, Math.floor(i / t.across))).includes(true)) return
-    const picture = 'workspace' in satellite ? await fromEumetsat(satellite.workspace, t, wanted, signal, now) : await fromGibs(satellite, await air, wide || !rows ? 12 : 0, wide, t, wanted, signal, now)
+    const picture = 'workspace' in satellite ? await fromEumetsat(satellite.workspace, t, wanted, signal, now) : await fromGibs(satellite, air, wide || !rows ? 12 : 0, wide, t, wanted, signal, now)
     return picture && { ...picture, satellite, index }
   }
   const loaded = await Promise.all(satellites.map((s, i) => load(s, i).catch(() => undefined)))
   const pictures = loaded.filter((p) => p !== undefined)
   if (!pictures.length) return
-  const { cloud, thick, storm } = one ? pictures[0]! : await together(pictures, t)
+  const { cloud, thick, storm } = one ? pictures[0]! : together(pictures, t)
   // the picture without what the tiles have around it
   const size = Math.min(1024, Math.max(32, Math.ceil(t.span * scale))), pixels = new Uint8Array(size * size * 4)
   // how high the best satellite is over a row and a column
   const up = Float32Array.from({ length: size }, (_, j) => heightOf({ lng: 0 }, latOf(t.top + (j + 0.5) / size * t.span), 0))
   const over = Float32Array.from({ length: size }, (_, i) => Math.max(...satellites.map((s) => heightOf(s, 0, (t.left + (i + 0.5) / size * t.span) * 360 - 180))))
-  await rowByRow(size, (j) => { for (let i = 0; i < size; i++) {
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
     const x = (t.left + (i + 0.5) / size * t.span) * scale - t.x * TILE - 0.5, y = (t.top + (j + 0.5) / size * t.span) * scale - t.y * TILE - 0.5
     const x0 = Math.floor(x), y0 = Math.floor(y)
     let sum = 0, deep = 0, wild = 0, seen = 0
@@ -460,7 +451,7 @@ export async function loadSatellite(grid: Grid, rows: Reading[] | undefined, sig
     // toward the poles it goes over into the forecast
     if (wide) seen *= smooth(LOWEST, LOWEST + 0.12, up[j]! * over[i]!)
     pixels[(j * size + i) * 4 + 1] = Math.round(255 * seen)
-  } })
+  }
   const frames = pictures.map((p) => ({ name: p.satellite.name, source: 'workspace' in p.satellite ? 'EUMETSAT' : 'NASA GIBS', utc: zulu(p.time).slice(11, 16) }))
   // the two Meteosats have one name, and mostly one time
   return { frames: frames.filter((f, i) => frames.findIndex((g) => g.name === f.name && g.utc === f.utc) === i), level: t.level, left: t.left, top: t.top, span: t.span, size, pixels }

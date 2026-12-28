@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { RainMap, stormsOf } from '../src/map/rain-map.ts'
-import { dbzOf, echoAt, frameOf, radarTiles, rainOf, type Radar } from '../src/map/radar.ts'
+import { RainMap } from '../src/map/rain-map.ts'
+import { dbzOf, echoAt, frameOf, radarTiles, rainOf, stormsOf, type Radar } from '../src/map/radar.ts'
 import { localArea, regionArea, worldArea } from '../src/map/weather.ts'
 
 const now = Date.parse('2026-12-28T04:00:00Z')

@@ -1,16 +1,17 @@
 import { MercatorCoordinate, type CustomLayerInterface, type Map as GlMap } from 'maplibre-gl'
 import {
-  Camera, DataTexture, DataUtils, DoubleSide, GLSL3, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter,
-  Matrix4, Mesh, PlaneGeometry, RawShaderMaterial, RedFormat, RGBAFormat, Scene, Vector2, Vector3,
+  Camera, DataTexture, DataUtils, DoubleSide, GLSL3, GreaterDepth, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter,
+  Matrix4, Mesh, NoBlending, PlaneGeometry, RawShaderMaterial, RedFormat, RGBAFormat, Scene, Vector2, Vector3, WebGLRenderTarget,
 } from 'three'
 import { dotnetRandom } from '@tgcs/core/map3d/clouds.ts'
 import { multiply } from '@tgcs/core/map3d/matrix.ts'
-import { rendererOf } from './scene3d.ts'
+import { isReady, rendererOf } from './scene3d.ts'
 import { CloudMap } from './cloud-map.ts'
 import { RainMap } from './rain-map.ts'
+import { Relief } from './relief.ts'
 import type { WeatherSky } from './clouds.ts'
 import { vector, type Field, type Layers } from './weather.ts'
-import { sheetFragment, sheetVertex, trailFragment, trailVertex } from './weather-shaders.ts'
+import { overFragment, overVertex, sheetFragment, sheetVertex, trailFragment, trailVertex } from './weather-shaders.ts'
 
 const half = DataUtils.toHalfFloat
 function texture(size: number, channels: 1 | 4) {
@@ -20,6 +21,9 @@ function texture(size: number, channels: 1 | 4) {
   image.needsUpdate = true
   return { pixels, image }
 }
+
+/** the ground's points each way, and how many of the screen's pixels each way are one of the shadows', which are soft */
+const POINTS = 65, COARSE = 2
 
 /** how much of a texture is once around the world, 0 for one of less than that */
 const worldIn = (span: number) => (span >= 1 ? 1 / span : 0)
@@ -38,46 +42,46 @@ function ribbons(count: number, segments: number) {
 // TP Scene/CloudField.cs and Rendering/Shaders.cs supply the tileable density
 // pattern. The field and the particles use the same local Mercator frame.
 export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky | undefined, layers: Layers, id = 'weather', radar?: RainMap): CustomLayerInterface {
-  const flow = texture(grid.size, 4), rain = texture(grid.size, 1), ground = texture(17, 1)
+  const flow = texture(grid.size, 4), rain = texture(grid.size, 1), ground = new Relief(map, false, POINTS)
   rows.forEach((r, i) => {
     const v = vector(r)
     flow.pixels.set([half(v.x), half(v.y), half(r.cloud / 100), 0], i * 4)
     rain.pixels[i] = half(r.rain * 60 / r.minutes)
   })
-  const scene = new Scene(), camera = new Camera()
+  const lying = new Scene(), scene = new Scene(), camera = new Camera()
   const wet = layers.rain && (radar !== undefined || rows.some(r => r.rain > 0))
   const clouds = layers.clouds && sky !== undefined
   const uniforms = {
     place: { value: new Matrix4() }, screen: { value: new Vector2() }, seconds: { value: 0 }, grid: { value: new Vector3() },
-    ground: { value: ground.image }, flow: { value: flow.image }, rainMap: { value: rain.image },
+    ground: { value: ground.texture }, groundAt: { value: new Vector3() }, rise: { value: new Vector2() }, flow: { value: flow.image }, rainMap: { value: rain.image },
     around: { value: new Vector2(worldIn(grid.step * grid.size), 0) }, sun: { value: new Vector2() }, ...CloudMap.uniforms(), ...RainMap.uniforms(),
     anchor: { value: new Vector2() }, colored: { value: 1 }, lift: { value: 0 }, tilt: { value: 0 },
     enabled: { value: new Vector3(1, +clouds, +wet) },
   }
-  const meshes: Mesh<PlaneGeometry | InstancedBufferGeometry, RawShaderMaterial>[] = []
-  const shaders = { sheet: [sheetVertex, sheetFragment], trail: [trailVertex, trailFragment] } as const
-  function add(geometry: PlaneGeometry | InstancedBufferGeometry, kind: keyof typeof shaders) {
-    const material = new RawShaderMaterial({
-      uniforms, glslVersion: GLSL3, vertexShader: shaders[kind][0], fragmentShader: shaders[kind][1],
-      depthWrite: false, side: DoubleSide, transparent: true,
-    })
+  const gone: { dispose(): void }[] = [ground, rain.image, flow.image]
+  function add(to: Scene, geometry: PlaneGeometry | InstancedBufferGeometry, material: RawShaderMaterial) {
     material.forceSinglePass = true
-    const mesh = new Mesh(geometry, material)
-    mesh.frustumCulled = false
-    mesh.renderOrder = meshes.length
-    meshes.push(mesh)
-    scene.add(mesh)
+    to.add(Object.assign(new Mesh(geometry, material), { frustumCulled: false }))
+    gone.push(geometry, material)
   }
-  if (clouds || wet) add(new PlaneGeometry(1, 1, 16, 16), 'sheet')
-  if (wet) add(ribbons(5800, 1), 'trail')
+  // What lies on the ground, the clouds' shadows and the rain's colors, is drawn in a picture of its own, with its own depth, and
+  // laid over all of the ground: its few points are not the ground's, and drawn into it they went through every hill.
+  const lies = clouds || wet, picture = new WebGLRenderTarget(1, 1), over = new Scene()
+  gone.push(picture)
+  const laid = new RawShaderMaterial({
+    glslVersion: GLSL3, vertexShader: overVertex, fragmentShader: overFragment, uniforms: { picture: { value: picture.texture }, depth: { value: 0.999999 } },
+    transparent: true, premultipliedAlpha: true, depthWrite: false, depthFunc: GreaterDepth,
+  })
+  add(lying, new PlaneGeometry(1, 1, POINTS - 1, POINTS - 1), new RawShaderMaterial({ uniforms, glslVersion: GLSL3, vertexShader: sheetVertex, fragmentShader: sheetFragment, side: DoubleSide, blending: NoBlending }))
+  add(over, new PlaneGeometry(2, 2), laid)
+  if (wet) add(scene, ribbons(5800, 1), new RawShaderMaterial({ uniforms, glslVersion: GLSL3, vertexShader: trailVertex, fragmentShader: trailFragment, depthWrite: false, side: DoubleSide, transparent: true }))
 
   let timer: ReturnType<typeof setTimeout> | undefined
-  let terrainAt = -Infinity, lastScale = 0
   const faded = matchMedia('(prefers-reduced-motion: reduce)')
   return {
     id, type: 'custom', renderingMode: '3d',
     render(gl, args) {
-      if (!meshes.length || document.hidden) return
+      if (!lies || document.hidden) return
       const now = performance.now()
       const c = MercatorCoordinate.fromLngLat(map.getCenter(), map.getCenterElevation())
       const world = 512 * 2 ** map.getZoom()
@@ -111,19 +115,23 @@ export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky 
       }
       u.lift.value = .001 + .003 * u.tilt.value
       u.seconds.value = faded.matches ? 0 : now / 1000
-      // Terrain reads are bounded and never per particle. The shader interpolates
-      // the height mesh, leaving depth testing to hide trails behind ridgelines.
-      if (scale !== lastScale || now - terrainAt > (map.isMoving() ? 220 : 2000)) {
-        terrainAt = now
-        lastScale = scale
-        for (let i = 0; i < ground.pixels.length; i++) {
-          const p = new MercatorCoordinate(c.x + (i % 17 - 8) * scale / 16, c.y + (Math.floor(i / 17) - 8) * scale / 16)
-          const height = p.y >= 0 && p.y <= 1 ? map.queryTerrainElevation(p.toLngLat().wrap()) : null
-          ground.pixels[i] = half(height == null ? 0 : (height * p.meterInMercatorCoordinateUnits() - c.z) / scale)
-        }
-        ground.image.needsUpdate = true
-      }
-      rendererOf(map, gl).render(scene, camera)
+      // Terrain reads are bounded and never per particle.
+      const meter = c.meterInMercatorCoordinateUnits(), looking = ground.update(c.x, c.y, scale / 2, meter)
+      u.groundAt.value.set(...ground.place(c.x, c.y, scale))
+      u.rise.value.set(meter / scale, c.z / scale)
+      const renderer = rendererOf(map, gl)
+      picture.setSize(Math.ceil(gl.drawingBufferWidth / COARSE), Math.ceil(gl.drawingBufferHeight / COARSE))
+      renderer.setRenderTarget(picture)
+      if (!isReady(map, renderer, lying, camera)) return renderer.setRenderTarget(null)
+      renderer.setClearColor(0, 0)
+      renderer.clear()
+      renderer.render(lying, camera)
+      renderer.setRenderTarget(null)
+      // a flat map has no depth, and nothing that could be before what lies on it
+      laid.depthTest = map.getTerrain() !== null
+      renderer.render(over, camera)
+      if (wet && isReady(map, renderer, scene, camera)) renderer.render(scene, camera)
+      if (looking) map.triggerRepaint()
       // MapLibre coalesces requests from the vehicle, controls and weather.
       if (!faded.matches && wet && !timer) {
         timer = setTimeout(() => {
@@ -134,11 +142,7 @@ export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky 
     },
     onRemove() {
       clearTimeout(timer)
-      for (const mesh of meshes) {
-        mesh.material.dispose()
-        mesh.geometry.dispose()
-      }
-      for (const image of [ground.image, rain.image, flow.image]) image.dispose()
+      for (const each of gone) each.dispose()
     },
   }
 }

@@ -56,8 +56,8 @@ const sum = OCTAVES.map(([, , w], i) => `${(w * spread).toFixed(4)}*octave(${i},
 const common = `precision highp float;
 uniform mat4 place;
 uniform sampler2D flow, rainMap, ground;
-uniform vec3 grid;
-uniform vec2 anchor, screen;
+uniform vec3 grid, groundAt;
+uniform vec2 anchor, screen, rise; // rise: a meter, and how high the middle is
 uniform float seconds, tilt, lift;
 uniform vec3 enabled; // overview amount, cloud, rain
 uniform vec2 around; // the world's width in the forecast's grid and in the picture, 0 where they are less than all of it
@@ -73,7 +73,7 @@ float edge(vec2 p) {
   vec2 d = abs(p);
   return 1.0 - smoothstep(0.35, 0.5, max(d.x,d.y));
 }
-float surface(vec2 p) { return texture(ground, 0.5 + p * (16.0/17.0)).r; }
+float surface(vec2 p) { return texture(ground, p * groundAt.z + groundAt.xy).r * rise.x - rise.y; }
 `
 
 export const sheetVertex = common + `
@@ -314,7 +314,7 @@ void main() {
     rgb = mix(rgb,wet,a);
     alpha += a*(1.-alpha);
   }
-  color = vec4(rgb/max(alpha,.001),alpha*edge(local));
+  color = vec4(rgb,alpha)*edge(local);
 }`
 
 export const deckVertex = `precision highp float;

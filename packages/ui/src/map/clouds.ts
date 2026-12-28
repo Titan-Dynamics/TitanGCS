@@ -25,7 +25,7 @@ import { Lightning } from './lightning.ts'
 import { weatherRain, RainMap } from './rain-map.ts'
 import { Relief } from './relief.ts'
 import type { Reading } from './weather.ts'
-import { rendererOf } from './scene3d.ts'
+import { isReady, rendererOf } from './scene3d.ts'
 
 /** a sheet in meters east and north of the eye's place, at a height above sea level */
 const vertex = `precision highp float;
@@ -223,6 +223,10 @@ class Clouds implements CustomLayerInterface {
       const renderer = rendererOf(map, gl)
       deck.picture.setSize(Math.ceil(gl.drawingBufferWidth / COARSE), Math.ceil(gl.drawingBufferHeight / COARSE))
       renderer.setRenderTarget(deck.picture)
+      if (!isReady(map, renderer, deck.scene, this.#camera)) {
+        sky.over = 0
+        return renderer.setRenderTarget(null)
+      }
       renderer.setClearColor(0, 0)
       renderer.clear()
       renderer.render(deck.scene, this.#camera)

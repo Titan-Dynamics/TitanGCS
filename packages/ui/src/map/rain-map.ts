@@ -1,23 +1,11 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGFormat, Vector3, type IUniform } from 'three'
 import type { Map as GlMap } from 'maplibre-gl'
 import { squareAt } from './cloud-map.ts'
-import { echoAt, STORM, STEPS, type Radar } from './radar.ts'
+import { echoAt, stormsOf, type Radar } from './radar.ts'
 
 /** the radar's pictures there are, the widest first */
 export interface Rains { world?: Radar | undefined; region?: Radar | undefined; local?: Radar | undefined }
 const TIERS = ['world', 'region', 'local'] as const
-
-const storms = new WeakMap<Radar, Float32Array>()
-/** Where a picture has thunderstorms: x and y of the world, one after the other. */
-export function stormsOf(r: Radar): Float32Array {
-  let found = storms.get(r)
-  if (!found) {
-    const at: number[] = []
-    for (let i = 0; i < r.size * r.size; i++) if (r.pixels[i * 2]! >= STORM * STEPS) at.push(r.left + (i % r.size + 0.5) / r.size * r.span, r.top + (Math.floor(i / r.size) + 0.5) / r.size * r.span)
-    storms.set(r, found = Float32Array.from(at))
-  }
-  return found
-}
 
 /** the rain of each map while it is shown */
 export const weatherRain = new WeakMap<GlMap, RainMap>()
