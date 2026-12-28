@@ -21,8 +21,8 @@ const type = z.union([z.literal(0), z.literal(1), z.literal(2)])
 const place = z.object({ lat: z.number(), lng: z.number(), alt: z.number() })
 export const planMethods = {
   'plan.read': method(z.object({ vehicle, type, ftp: z.boolean() })).returns<MissionItem[], TransferProgress>(),
-  /** `items` as the vehicle keeps them: an ArduPilot mission has home first. */
-  'plan.write': method(z.object({ vehicle, type, items: z.array(missionItem), method: z.enum(['Standard', 'Fast', 'MAVFTP']) })).returns<void, TransferProgress>(),
+  /** `items` as the vehicle keeps them: an ArduPilot mission has home first. 'unchecked': the file went over, and Cancel came before it was read back. */
+  'plan.write': method(z.object({ vehicle, type, items: z.array(missionItem), method: z.enum(['Standard', 'Fast', 'MAVFTP']) })).returns<'written' | 'unchecked', TransferProgress>(),
   /** Takes a mission as the vehicle's without sending it: TP's Ctrl+M. */
   'plan.take': method(z.object({ vehicle, type, items: z.array(missionItem) })).returns<void>(),
   /** The plan's home, which the state shows distances from until the vehicle has its own, and where the antenna tracker stands. Nothing is sent. */

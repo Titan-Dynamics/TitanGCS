@@ -120,13 +120,15 @@ export const writePlan = (method?: TransferMethod): Promise<void> => once(async 
   // what is written is what was there when it was asked for, whatever is done to the plan meanwhile
   const items = type === 1 ? editor.items(1).map((i) => ({ ...i, frame: 0 })) : [...(type === 0 ? [editor.homeItem] : []), ...editor.items(type)]
   const { key } = vehicle
-  const done = await transfer('Write', type, async (o) => {
-    await link.call('plan.write', { vehicle: key, type, items, method: way }, o)
+  // the vehicle has it once this is set, though Cancel is pressed after that
+  let written: 'written' | 'unchecked' | undefined
+  await transfer('Write', type, async (o) => {
+    written = await link.call('plan.write', { vehicle: key, type, items, method: way }, o)
     if (o.signal.aborted) return
     // the home the vehicle goes by now; one it doesn't know yet is no failure of the mission's
     await link.call('vehicle.getHome', { vehicle: key }, { signal: o.signal }).catch(() => undefined)
   })
-  if (!done) return
+  if (!written) return
   if (type === 0) {
     const values = radiusParams((n) => readParam(n, key) !== undefined, settings.wpRadius, settings.loiterRadius)
       // one that is there already isn't sent again
@@ -140,7 +142,7 @@ export const writePlan = (method?: TransferMethod): Promise<void> => once(async 
       }
     }
   }
-  toast({ tone: 'success', title: `The ${missionNoun(type)} ${type === 2 ? 'were' : 'was'} written` })
+  toast({ tone: written === 'written' ? 'success' : 'caution', title: `The ${missionNoun(type)} ${type === 2 ? 'were' : 'was'} written`, ...(written === 'unchecked' && { text: 'Not checked: canceled' }) })
 })()
 
 /** Ctrl+M: the app takes the plan as what the vehicle has, and sends nothing. TP: "what the vehicle holds isn't known". */

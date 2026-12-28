@@ -2775,6 +2775,7 @@
   "Not built yet": ["Aún sin hacer", "Pas encore fait", "Noch nicht gebaut"],
   "Not calibrated": ["Sin calibrar", "Non calibré", "Nicht kalibriert"],
   "Not calibrated yet.": ["Aún sin calibrar.", "Pas encore calibré.", "Noch nicht kalibriert."],
+  "Not checked: canceled": ["Sin comprobar: cancelado", "Non vérifié : annulé", "Nicht geprüft: abgebrochen"],
   "Not connected": ["Sin conexión", "Non connecté", "Nicht verbunden"],
   "Not Default": ["No por defecto", "Hors défaut", "Nicht Standard"],
   "NOT ENOUGH RANGE TO GET HOME: {0} km left, home is {1} km away": ["ALCANCE INSUFICIENTE PARA LLEGAR A HOME: quedan {0} km, Home está a {1} km", "AUTONOMIE INSUFFISANTE POUR RENTRER : {0} km restants, Home est à {1} km", "REICHWEITE REICHT NICHT BIS HOME: noch {0} km, Home ist {1} km entfernt"],

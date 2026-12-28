@@ -62,6 +62,7 @@ export const planFeature: FeatureFactory<typeof planMethods> = (host) => {
       'plan.write': async ({ vehicle, type, items, method }, ctx) => {
         const [link, v] = host.at(vehicle)
         const total = items.length
+        let checked = true
         const say = reporter(ctx, { method, total })
         const step = ({ percent, text }: { percent: number; text: string }) => say({ percent, text, done: percent >= 100 ? total : Math.round((percent * total) / 100) })
         const standard = () => writeMission(link, v, type, items, ctx.signal, step)
@@ -79,8 +80,13 @@ export const planFeature: FeatureFactory<typeof planMethods> = (host) => {
             await ftp.uploadFile(path, packMission(items, type), { signal: ctx.signal, onProgress: (text, percent) => say({ text, percent }) })
             // the vehicle answers the last packet before it has looked at the mission, and says nothing if it refuses it
             say({ text: 'Checking what the vehicle has', percent: 100 })
-            const { items: back } = unpackMission(await ftp.getFile(path, { burst: true, readSize: FTP_READ, signal: ctx.signal }))
-            if (!sameItems(back, items, type)) throw new Error('The vehicle did not take the file')
+            const back = await ftp.getFile(path, { burst: true, readSize: FTP_READ, signal: ctx.signal }).catch((e: unknown) => {
+              // the vehicle has the file by now: Cancel leaves out the look at it, and nothing else
+              if (ctx.signal.aborted) return undefined
+              throw e
+            })
+            checked = back !== undefined
+            if (back && !sameItems(unpackMission(back).items, items, type)) throw new Error('The vehicle did not take the file')
             keep(v, type, items)
           } catch (e) {
             say({ method: 'Standard', percent: 0, done: 0, text: failed(ctx, e, 'Writing') })
@@ -89,6 +95,7 @@ export const planFeature: FeatureFactory<typeof planMethods> = (host) => {
         } else await standard()
         say({ percent: 100, done: total })
         host.emit('mission', { key: v.key, type })
+        return checked ? 'written' : 'unchecked'
       },
       'plan.take': ({ vehicle, type, items }) => {
         const [, v] = host.at(vehicle)

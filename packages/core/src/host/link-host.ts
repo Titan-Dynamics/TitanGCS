@@ -364,7 +364,7 @@ export class LinkHost {
       link.send('SET_GPS_GLOBAL_ORIGIN', { target_system: v.sysid, latitude: Math.trunc(lat * 1e7), longitude: Math.trunc(lng * 1e7), altitude: Math.trunc(alt) * 1000 }, v)
     },
     'vehicle.triggerCamera': ({ vehicle }) => triggerCamera(...this.#at(vehicle)),
-    'vehicle.getHome': ({ vehicle }) => getHome(...this.#at(vehicle)),
+    'vehicle.getHome': ({ vehicle }, ctx) => getHome(...this.#at(vehicle), ctx.signal),
 
     'ftp.list': async ({ vehicle, path }, ctx) => (await this.#ftpOf(vehicle).listDirectory(path, ftpOptions(ctx)))
       .map(({ name, fullPath, isDirectory, size, modified }) => ({ name, fullPath, isDirectory, size, modified })),

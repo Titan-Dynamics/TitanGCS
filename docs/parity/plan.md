@@ -89,6 +89,7 @@ Proof: looked at (PLAN with a mission, a fence and a polygon; the FLY map). Test
 | `FlightPlanner.cs` ~6770, Write Fast gives every item the altitude frame chosen now, whatever its row says | Each item keeps its own |
 | `FlightPlanner.cs` saveWPsFast doesn't wait for the vehicle's acknowledgement | It is waited for, and a refusal is shown with its reason |
 | A MAVFTP upload isn't checked | It is read back and compared |
+| Cancel as the home is read, or as the file is read back, ended a write the vehicle had taken with nothing said and the radii not sent | It is said to be written, and the radii go (U) |
 | `MAVLinkInterface.cs` 6773, a rally point is compared in the wrong units after it is sent; 6680 and 6708 ask again with the fence's message | Compared in its own units, asked for with its own message |
 | getRallyPoints leaves out the last point | All are read |
 | A count the vehicle refuses is followed by the items all the same | It stops and says why |

@@ -360,9 +360,10 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
     },
     'plan.write': async ({ vehicle, type, items, method }, ctx) => {
       await planSteps(ctx, 'Writing', items.length, method)
-      if (ctx.signal.aborted) return
+      if (ctx.signal.aborted) throw new Error('Canceled')
       setPlan(vehicle, type, items)
       server.emit('mission', { key: vehicle, type })
+      return 'written' as const
     },
     'plan.take': ({ vehicle, type, items }) => {
       setPlan(vehicle, type, items)
