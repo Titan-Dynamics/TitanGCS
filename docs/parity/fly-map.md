@@ -97,7 +97,7 @@ shown the wind's dial has it, at the middle of the map, with its height, and not
 the dial shows the next of a dashboard's units.
 
 The rain's colors, a radar's or the forecast's, are on the clouds and not on the ground too. Only a map seen straight from above has them on the
-ground, as it goes down through the clouds, and any map does while Cloud cover is off.
+ground, as it goes down through the clouds, and any map does while Cloud Cover is off.
 
 The pattern of the clouds has no repeats: each of its tiles is another part of the texture (`tiled` in `weather-shaders.ts`). Over hills the
 clouds rise with the ground (`relief.ts`), and the ground doesn't cut them off. Small scattered clouds are found by how much brighter

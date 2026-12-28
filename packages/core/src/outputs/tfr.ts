@@ -48,9 +48,9 @@ export const covers = (lat: number, lng: number): boolean => ([
 ] as const).some(([south, north, west, east]) => lat >= south && lat <= north && lng >= west && lng <= east)
 
 export function tfrStatus(updated: number | undefined, failed: boolean): string {
-  if (updated === undefined) return failed ? 'The FAA can’t be reached, so no TFRs are shown.' : 'TFRs load from the FAA while the map is over the US.'
+  if (updated === undefined) return failed ? 'The FAA Can’t Be Reached, So No TFRs Are Shown.' : 'TFRs Load From The FAA While The Map Is Over The US.'
   const time = shortDateText(updated)
-  return failed ? `The FAA can’t be reached: the TFRs shown are from ${time}.` : `TFRs from the FAA at ${time}, refreshed every 15 minutes.`
+  return failed ? `The FAA Can’t Be Reached: The TFRs Shown Are From ${time}.` : `TFRs From The FAA At ${time}, Refreshed Every 15 Minutes.`
 }
 
 /** The notices and their outlines, without times. There are always some (Washington, DC), so an answer with none is an error. */

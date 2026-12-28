@@ -150,13 +150,13 @@ function eyeFor(map: GlMap): Eye | undefined {
   return { lat: eye.lat, lng: eye.lng, height, scale: high / 2 / Math.tan((fov * Math.PI) / 360), ...(mapMode(map) === '2d' && { within: Math.round(height * 4) }) }
 }
 /** A map that can be tilted has its terrain and sky from the start, and its camera's angle follows its tilt. */
-export function dress(map: GlMap): void {
+export function dress(map: GlMap, clouds = true): void {
   // before the ground is first drawn: its shaders are given the air (fog.ts)
   hookFog(map, () => airOf(map))
   setTerrain(map, true)
   keepAround(map, () => eyeFor(map))
   map.setSky(sky())
-  addClouds(map)
+  addClouds(map, clouds)
   // the haze is a setting
   let was = haze()
   const off = onSettings(() => {

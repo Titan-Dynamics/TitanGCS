@@ -140,7 +140,7 @@ const traffic = (emit: Emit): Handlers<typeof trafficMethods> => {
     },
     'traffic.center': (at) => { around = at },
     'traffic.state': state,
-    'tfr.notices': () => ({ notices: [], status: 'No restrictions near here' }),
+    'tfr.notices': () => ({ notices: [], status: 'No Restrictions Near Here' }),
     'nofly.zones': () => [],
     'airports.near': ({ lat, lng }) => [{ name: 'Canberra (YSCB)', radius: 5000, lat: -35.3069, lng: 149.195 }].filter((a) => Math.hypot(a.lat - lat, a.lng - lng) < 1),
   }

@@ -102,6 +102,8 @@ export interface MapViewProps {
   onPointer?: (at: LngLat | undefined) => void
   /** it can be tilted and turned into the 3D map (camera.ts) */
   tilt?: boolean
+  /** no clouds are over it, not the weather's either, whatever Map Settings has */
+  cloudless?: boolean
   /** layers and controls: they find the map with useMap */
   children?: ReactNode
   label?: string
@@ -143,7 +145,7 @@ function stillClicks(el: HTMLElement): () => void {
   }
 }
 /** A map of the chosen provider, seen from above until it is tilted. Layers go inside it. */
-export function MapView({ provider = '', remember = 'maplast', tilt = false, onClick, onDoubleClick, onContextMenu, onPointer, children, label = 'Map' }: MapViewProps) {
+export function MapView({ provider = '', remember = 'maplast', tilt = false, cloudless = false, onClick, onDoubleClick, onContextMenu, onPointer, children, label = 'Map' }: MapViewProps) {
   const box = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<GlMap>()
   const [blocked, setBlocked] = useState(false)
@@ -211,7 +213,7 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
     })
     const controls = tilt ? blenderControls(m) : undefined
     m.once('style.load', () => {
-      if (tilt) dress(m)
+      if (tilt) dress(m, !cloudless)
       setMap(m)
     })
     // The programs of what is drawn only on a map tilted to its horizon, the sky's first: made ready once the map is there, by one
@@ -245,7 +247,7 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
       forget(m)
       m.remove()
     }
-  }, [remember, tilt, sight])
+  }, [remember, tilt, cloudless, sight])
 
   // A map that stays while another screen is open (Shell.tsx): as its screen is left it says where it is, before the map of
   // the one that is opened asks, and as it is back it goes there while no vehicle is connected (place.ts)
@@ -296,7 +298,7 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
       onContextMenu(map.unproject([e.clientX - r.left, e.clientY - r.top]), e)
     }}>
       <div className="gl" ref={box} />
-      {map && <Context value={map}>{tilt && shown && <Weather />}{children}{tilt && <PointerMark />}</Context>}
+      {map && <Context value={map}>{tilt && shown && <Weather cloudless={cloudless} />}{children}{tilt && <PointerMark />}</Context>}
       {blocked && <span className="pill ghost s12 blocked" role="status">{chosen?.name} blocks this app. Choose another map in Map Type.</span>}
       {failed && <span className="pill ghost s12 blocked" role="status">No map: WebGL could not be started on this computer.</span>}
       <span className="credit">{chosen?.attribution}</span>

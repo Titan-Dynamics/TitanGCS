@@ -61,9 +61,9 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
     const at = (i: number) => i * both.length / 2
     return route.fulfill({ body: levels.flatMap((l, i) => [`${2 * i + 1}:${at(2 * i)}:d=1:UGRD:${l}:x:`, `${2 * i + 2}:${at(2 * i + 1)}:d=1:VGRD:${l}:x:`]).join('\n') + `\n99:${at(2 * levels.length)}:d=1:HGT:x:x:\n`, headers })
   })
-  const toggle = async () => {
+  const toggle = async (...kinds: string[]) => {
     await page.getByRole('button', { name: 'Map Settings' }).click()
-    await page.getByRole('dialog', { name: 'Map Settings' }).getByText('Weather', { exact: true }).click()
+    for (const kind of kinds) await page.getByRole('dialog', { name: 'Map Settings' }).getByText(kind, { exact: true }).click()
     await page.keyboard.press('Escape')
   }
   // what the weather on the map is from; of it only the height of the wind is written there, in the wind's dial
@@ -72,7 +72,7 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
   await expect(map).toHaveCount(0)
   const height = page.locator('.fly-wind-height')
   await expect(height).toHaveCount(0)
-  await toggle()
+  await toggle('Wind', 'Cloud Cover', 'Rain')
   await expect(map).toHaveAttribute('data-weather', all)
   // the vehicle is up
   await expect(height).toHaveText('100 m')
@@ -114,25 +114,30 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
   await page.waitForTimeout(1800)
   await shot(page, 'weather-sky')
   console.log('3D page frames/s', await framesPerSecond(page))
+  // PLAN has the weather too, but never its clouds
+  const plan = page.getByRole('application', { name: 'Plan map' }).locator('[data-weather]')
+  await go(page, 'PLAN')
+  await expect(plan).toHaveAttribute('data-weather', all.replace(' satellites', ''))
+  await go(page, 'FLY')
   await page.getByRole('button', { name: 'Map Settings' }).click()
   const settings = page.getByRole('dialog', { name: 'Map Settings' })
-  for (const label of ['Rain', 'Cloud cover']) {
+  for (const label of ['Rain', 'Cloud Cover']) {
     await settings.getByText(label, { exact: true }).click()
     if (label === 'Rain') await expect(map).toHaveAttribute('data-weather', 'wind forecast satellites')
-    if (label === 'Cloud cover') await expect(map).toHaveAttribute('data-weather', 'wind')
+    if (label === 'Cloud Cover') await expect(map).toHaveAttribute('data-weather', 'wind')
   }
   await page.keyboard.press('Escape')
   await shot(page, 'weather-manual-sky')
   await go(page, 'PLAN')
-  await expect(page.getByRole('application', { name: 'Plan map' }).locator('[data-weather]')).toHaveAttribute('data-weather', 'wind')
+  await expect(plan).toHaveAttribute('data-weather', 'wind')
   await shot(page, 'weather-plan')
   await go(page, 'FLY')
-  await toggle()
+  await toggle('Wind')
   await expect(map).toHaveCount(0)
   await expect(height).toHaveCount(0)
   await expect(dial).toHaveAccessibleName('Wind 22 km/h from 48 degrees')
   offline = true
-  await toggle()
+  await toggle('Wind')
   // what was fetched is kept, also with the overlay turned off and on
   await expect(map).toHaveAttribute('data-weather', 'wind')
   // an index and a piece for each height, once

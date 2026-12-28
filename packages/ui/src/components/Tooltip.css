@@ -1,3 +1,5 @@
 .tip{position:fixed;inset:auto;margin:0;border:0;background:var(--raised);color:var(--t1);border-radius:var(--r2);padding:4px 8px;font-size:12px;box-shadow:var(--shade-toast);max-width:300px;pointer-events:none;white-space:pre-line;animation:tip-in var(--quick) var(--ease)}
 @keyframes tip-in{from{opacity:0;transform:scale(.96)}}
 .tip-of{display:contents}
+.info{display:flex;flex:none;border:0;background:none;color:var(--t3);padding:6px;margin:-6px}
+.info:hover{color:var(--t1)}

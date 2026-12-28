@@ -1,11 +1,17 @@
 import './Tooltip.css'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { showLayer } from './layer.ts'
+import { Icon } from '../theme/Icon.tsx'
 import { place } from './Popover.tsx'
 
 /** Gives what is in it a tooltip. Most components here take `tip` or `label` instead; a plain element takes `data-tip`. */
 export function Tooltip({ text, children }: { text: string; children: ReactNode }) {
   return <span className="tip-of" data-tip={text}>{children}</span>
+}
+
+/** An (i) with more about what it stands beside: as a tooltip, and at once by a press, which a finger has alone. */
+export function Info({ text }: { text: string }) {
+  return <button type="button" className="info" aria-label={text} data-tip={text}><Icon name="info" size={16} /></button>
 }
 
 /** Rendered once, by the app: shows the `data-tip` of what the pointer rests on or the keyboard reaches. */
@@ -35,12 +41,15 @@ export function TooltipHost() {
     const over = (e: PointerEvent) => show(e.target, 500)
     const focus = (e: FocusEvent) => (e.target as Element).matches(':focus-visible') && show(e.target, 500)
     document.addEventListener('pointerover', over)
+    const press = (e: MouseEvent) => e.target instanceof Element && e.target.closest('.info') && show(e.target, 0)
     document.addEventListener('focusin', focus)
+    document.addEventListener('click', press)
     for (const type of ['pointerdown', 'keydown', 'wheel', 'focusout']) document.addEventListener(type, hide, { passive: true })
     return () => {
       hide()
       document.removeEventListener('pointerover', over)
       document.removeEventListener('focusin', focus)
+      document.removeEventListener('click', press)
       for (const type of ['pointerdown', 'keydown', 'wheel', 'focusout']) document.removeEventListener(type, hide)
     }
   }, [])

@@ -88,7 +88,7 @@ function isArmed(instance: number): boolean {
 /** The map's clouds, while its weather and their part of it are on: also with the map away, as on the SITL screen. */
 let sky: ShownSky | undefined
 function followSky(): void {
-  const next = readSetting('Map_Weather', false) && readSetting('Weather_Clouds', true) ? useShownSky.getState().sky : undefined
+  const next = readSetting('Weather_Clouds', false) ? useShownSky.getState().sky : undefined
   if (next === sky) return
   sky = next
   tell({ t: 'sky', sky })

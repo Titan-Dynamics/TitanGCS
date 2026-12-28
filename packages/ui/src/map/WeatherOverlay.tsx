@@ -29,16 +29,15 @@ function viewOf(map: GlMap): [x: number, y: number, span: number] {
 
 const covers = (s: Satellite, x: number, y: number) => Math.abs(x - s.left - s.span / 2 - Math.round(x - s.left - s.span / 2)) < s.span / 2 && Math.abs(y - s.top - s.span / 2) < s.span / 2
 
-export function Weather() {
-  const [enabled] = useSetting('Map_Weather', false)
-  return enabled ? <Conditions /> : null
+/** `cloudless`: never with clouds, whatever is chosen. */
+export function Weather({ cloudless }: { cloudless: boolean }) {
+  const [wind] = useSetting('Weather_Wind', false), [rain] = useSetting('Weather_Rain', false), [covered] = useSetting('Weather_Clouds', false)
+  const clouds = covered && !cloudless
+  return wind || rain || clouds ? <Conditions wind={wind} rain={rain} clouds={clouds} /> : null
 }
 
-function Conditions() {
+function Conditions({ wind, rain, clouds }: { wind: boolean; rain: boolean; clouds: boolean }) {
   const map = useMap()
-  const [wind] = useSetting('Weather_Wind', true)
-  const [rain] = useSetting('Weather_Rain', true)
-  const [clouds] = useSetting('Weather_Clouds', true)
   const [field, setField] = useState<Field | null>()
   // what the satellites see, of each area; null when they were asked and none answered
   const [tiers, setTiers] = useState<Tiers | null>()

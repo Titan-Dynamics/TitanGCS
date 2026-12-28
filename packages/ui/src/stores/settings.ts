@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { create } from 'zustand'
 import { formatSetting, parseSetting, type SettingValue as Value, type Wide } from '@tgcs/core/settings/text.ts'
 import { desktop } from './clients.ts'
+import { movedSettings } from './moved-settings.ts'
 
 export { formatSetting, parseSetting }
 
@@ -34,7 +35,9 @@ function merge(changed: Record<string, string | null>): void {
 }
 export async function loadSettings(): Promise<void> {
   desktop.on('settings', merge)
-  useSettings.setState({ values: await desktop.call('settings.all', {}) })
+  const values = await desktop.call('settings.all', {})
+  useSettings.setState({ values })
+  for (const [key, value] of Object.entries(movedSettings(values))) writeSetting(key, value)
 }
 export const onSettings = (cb: () => void): (() => void) => useSettings.subscribe(cb)
 export const settingsFrom = (prefix: string): Record<string, string> => Object.fromEntries(Object.entries(useSettings.getState().values).filter(([k]) => k.startsWith(prefix)))

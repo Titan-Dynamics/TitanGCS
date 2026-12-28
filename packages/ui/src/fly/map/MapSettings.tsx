@@ -1,7 +1,7 @@
 import { TfrStatus } from '../../map/airspace/Airspace.tsx'
 import { ADSB_MOST, ADSB_MOST_DEFAULT, ADSB_MODELS } from '../../map/airspace/traffic.ts'
 import { showWindow } from '../../windows/WindowHost.tsx'
-import { Button, Checkbox, ColorField, Dialog, NumberField, prompt, Select, showError } from '../../components/index.ts'
+import { Button, Checkbox, ColorField, Dialog, Info, NumberField, prompt, Select, showError } from '../../components/index.ts'
 import { lineColors } from '../../map/index.ts'
 import { LENGTH, LINES } from '../../map/ModelLayer.tsx'
 import { ProviderPicker } from '../../map/ProviderPicker.tsx'
@@ -23,7 +23,7 @@ import { css } from '../../theme/tokens.ts'
 export const WIND_UNIT = 'Map2D_WindUnit'
 export const TRACK = 'Map_ShowTrack'
 const lines = [
-  ['Flight Path', TRACK, 'map.track'], ['Current Heading', 'GMapMarkerBase_DisplayHeading', lineColors.heading], ['Direction to WP', 'GMapMarkerBase_DisplayTarget', lineColors.target],
+  ['Flight Path', TRACK, 'map.track'], ['Current Heading', 'GMapMarkerBase_DisplayHeading', lineColors.heading], ['Direction To WP', 'GMapMarkerBase_DisplayTarget', lineColors.target],
   ['Target Heading', 'GMapMarkerBase_DisplayNavBearing', lineColors.bearing], ['Ground Track', 'GMapMarkerBase_DisplayCOG', lineColors.course],
   ['Turn Radius', 'GMapMarkerBase_DisplayRadius', lineColors.radius],
 ] as const
@@ -31,7 +31,7 @@ const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{sa
 const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
   'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'mapCache',
-  'Map_Weather', 'Weather_Wind', WIND_HEIGHT, 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', 'showtfr', 'enableadsb', ADSB_MODELS,
+  'Weather_Wind', WIND_HEIGHT, 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', 'showtfr', 'enableadsb', ADSB_MODELS,
   keys3D.fov, keys3D.clouds, HAZE, keys3D.scale, keys3D.stlPath, keys3D.smooth, COLOR, COLOR2, TRACKPAD,
 ]
 /**
@@ -55,7 +55,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   const [system, setSystem] = useSetting('Map2D_CoordinateSystem', 'GEO')
   const [track, setTrack] = useSetting('NUM_tracklength', 200)
   const [access, setAccess] = useSetting('mapCache', 'ServerAndCache')
-  const [weather] = useSetting('Map_Weather', false), [wind] = useSetting('Weather_Wind', true), [windHeight, setWindHeight] = useSetting(WIND_HEIGHT, 'Auto')
+  const [wind] = useSetting('Weather_Wind', false), [windHeight, setWindHeight] = useSetting(WIND_HEIGHT, 'Auto')
   const [traffic, setTraffic] = useSetting('enableadsb', false)
   const [most, setMost] = useSetting(ADSB_MOST, ADSB_MOST_DEFAULT)
   const saved = useSettingsFrom('mapicondesc_default')['mapicondesc_default'] ?? tooltipDefault
@@ -87,9 +87,9 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <Amount label="Model Scale" setting={keys3D.scale} first={in3D.scale} min={0.1} max={10} step={0.1} decimals={2} unit="m" />
             <ModelColors />
             <Line label="Other Vehicles"><Select label="Other Vehicles" value={others === 'Normal' ? others : 'Transparent'} onChange={setOthers} width={150} options={['Normal', 'Transparent'].map((v) => ({ value: v, label: v }))} /></Line>
-            <Checkbox checked={tip !== ''} onChange={(on) => void tooltip(on)}>Show a tooltip on the vehicle</Checkbox>
-            <Toggle label="Smooth movement" setting={keys3D.smooth} />
-            <Toggle label="Trackpad controls" setting={TRACKPAD} />
+            <Checkbox checked={tip !== ''} onChange={(on) => void tooltip(on)}>Show A Tooltip On The Vehicle</Checkbox>
+            <Toggle label="Smooth Movement" setting={keys3D.smooth} />
+            <Toggle label="Trackpad Controls" setting={TRACKPAD} />
           </Group>
         </div>
         <div className="col g16">
@@ -103,31 +103,30 @@ export function MapSettings({ onClose }: { onClose(): void }) {
               <Button className="grow" onClick={() => { onClose(); showWindow('propagation') }}>Propagation</Button>
             </div>
           </Group>
+          <Group title="Weather" info="Sends map locations to Open-Meteo and RainViewer (both non-commercial use only) and NASA or EUMETSAT. Clouds are from satellites, up to an hour old, and rain from radars, up to 45 minutes old, or a forecast where there are none. Lightning is not measured. Wind is NOAA's forecast: on Auto it is higher the further out the map is.">
+            <div className="fx g12 wrap">
+              <Toggle label="Wind" setting="Weather_Wind" off />
+              <Toggle label="Cloud Cover" setting="Weather_Clouds" off />
+              <Toggle label="Rain" setting="Weather_Rain" off />
+            </div>
+            {wind && <Under><span>Wind Height:</span><Select label="Wind Height" value={windHeight} onChange={setWindHeight} width={150} options={['Auto', ...HEIGHTS.map((h) => String(h.height))].map((v) => ({ value: v, label: v === 'Auto' ? v : `${v} m` }))} /></Under>}
+          </Group>
           <Group title="Overlays">
-            <Toggle label="Weather" setting="Map_Weather" off />
-            {weather && <div className="fx g12" style={{ flexWrap: 'wrap' }}>
-              <Toggle label="Wind" setting="Weather_Wind" />
-              <Toggle label="Cloud cover" setting="Weather_Clouds" />
-              <Toggle label="Rain" setting="Weather_Rain" />
-            </div>}
-            {weather && wind && <Line label="Wind Height"><Select label="Wind Height" value={windHeight} onChange={setWindHeight} width={150} options={['Auto', ...HEIGHTS.map((h) => String(h.height))].map((v) => ({ value: v, label: v === 'Auto' ? v : `${v} m` }))} /></Line>}
-            <p className="s12 t3">Sends map locations to Open-Meteo and RainViewer (both non-commercial use only) and NASA or EUMETSAT. Clouds are from satellites, up to an hour old, and rain from radars, up to 45 minutes old, or a forecast where there are none. Lightning is not measured. Wind is NOAA's forecast: on Auto it is higher the further out the map is.</p>
             <Toggle label="Airports" setting="showairports" />
-            <Toggle label="No-fly zones" setting="ShowNoFly" />
+            <Toggle label="No-Fly Zones" setting="ShowNoFly" />
             <div className="fx g12" style={{ alignItems: 'center' }}>
-              <Checkbox checked={traffic} onChange={(on) => void (on ? askTraffic() : Promise.resolve(true)).then((yes) => yes && setTraffic(on))}>ADS-B traffic</Checkbox>
+              <Checkbox checked={traffic} onChange={(on) => void (on ? askTraffic() : Promise.resolve(true)).then((yes) => yes && setTraffic(on))}>ADS-B Traffic</Checkbox>
               {/* how many at most, the nearest to the vehicle or to the middle of the map (by the maintainer) */}
               {traffic && <NumberField small aria-label="Most aircraft" start="Max" data-tip="Most aircraft shown, the nearest" value={most} min={1} max={2000} step={10} decimals={0} width={100} onChange={setMost} />}
             </div>
-            {traffic && <Toggle label="Always show 3D models" setting={ADSB_MODELS} off />}
-            <Toggle label="TFRs (US temporary flight restrictions)" setting="showtfr" />
+            {traffic && <Under><Toggle label="Always Show 3D Models" setting={ADSB_MODELS} off /></Under>}
+            <Toggle label="TFRs (US Temporary Flight Restrictions)" setting="showtfr" />
             <TfrStatus />
           </Group>
-          <Group title="On the Map">
-            <Toggle label="Click on a waypoint to go there" setting="Map2D_ClickWaypointGoThere" />
-            <p className="s12 t3">Makes it the current waypoint and switches to Auto, after asking.</p>
-            <Toggle label="Wind compass" setting="Map2D_ShowWind" />
-            <Toggle label="Mission progress" setting="Map2D_ShowMissionProgress" />
+          <Group title="On The Map">
+            <div className="fx g6"><Toggle label="Click On Waypoint To Go There" setting="Map2D_ClickWaypointGoThere" /><Info text="Makes it the current waypoint and switches to Auto, after asking." /></div>
+            <Toggle label="Wind Compass" setting="Map2D_ShowWind" />
+            <Toggle label="Mission Progress" setting="Map2D_ShowMissionProgress" />
             <Toggle label="Position" setting="Map2D_ShowPosition" />
             <Line label="Coordinates"><Select label="Coordinates" value={coordSystem(system)} onChange={setSystem} width={110} options={COORD_SYSTEMS.map((v) => ({ value: v, label: v }))} /></Line>
           </Group>
@@ -189,5 +188,12 @@ function Toggle({ label, setting, off = false }: { label: string; setting: strin
   const [on, set] = useSetting(setting, !off)
   return <Checkbox checked={on} onChange={set}>{label}</Checkbox>
 }
-const Group = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="col g8"><h3 className="h3">{title}</h3>{children}</section>
+const Group = ({ title, info, children }: { title: string; info?: string; children: React.ReactNode }) => <section className="col g8"><div className="fx g6"><h3 className="h3">{title}</h3>{info && <Info text={info} />}</div>{children}</section>
 const Line = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="fx g10"><span className="grow">{label}</span>{children}</div>
+/** What belongs to the checkbox above it, with a line down from that one's middle that bends to it, as round as the theme's corners. */
+const Under = ({ children }: { children: React.ReactNode }) => (
+  <div className="fx g8" style={{ position: 'relative', paddingLeft: 24 }}>
+    <i className="abs" style={{ left: 7, top: -9, width: 13, height: 'calc(50% + 10px)', boxSizing: 'border-box', border: 'solid var(--t3)', borderWidth: '0 0 1px 1px', borderBottomLeftRadius: 'var(--r4)' }} />
+    {children}
+  </div>
+)

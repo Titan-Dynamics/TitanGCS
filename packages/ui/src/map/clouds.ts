@@ -274,7 +274,7 @@ function deckOf() {
   return { scene, material, picture, over, depth, dispose: () => { for (const d of [material, geometry, picture, laid, sheet]) d.dispose() } }
 }
 
-const layers = new WeakMap<GlMap, Clouds>()
+const maps = new WeakSet<GlMap>()
 /** what else is drawn at a height, in MapLibre's own picture: seen before the clouds, so drawn after them */
 export const OVER = ['vehicle-models', 'scene-3d']
 /**
@@ -290,15 +290,15 @@ export function outOfPlace(order: readonly string[]): { ids: string[]; before: s
 /**
  * The map's clouds. The weather's layers are kept over everything that lies on the ground and under what else is drawn at a
  * height: MapLibre draws its haze over all that comes before the last layer on the ground, the clouds with it, and what is
- * nearer than the clouds is drawn after them.
+ * nearer than the clouds is drawn after them. `own`: whether it has clouds at all.
  */
-export function addClouds(map: GlMap): void {
-  if (layers.has(map)) return
-  const clouds = new Clouds(map)
-  layers.set(map, clouds)
+export function addClouds(map: GlMap, own = true): void {
+  if (maps.has(map)) return
+  maps.add(map)
+  const clouds = own ? new Clouds(map) : undefined
   const place = () => {
     try {
-      if (!map.getLayer(clouds.id)) map.addLayer(clouds)
+      if (clouds && !map.getLayer(clouds.id)) map.addLayer(clouds)
       const wrong = outOfPlace(map.getLayersOrder())
       for (const id of wrong?.ids ?? []) map.moveLayer(id, wrong!.before)
     } catch { /* the map is gone, or between two styles */ }
@@ -306,6 +306,7 @@ export function addClouds(map: GlMap): void {
   place()
   // other layers come and go with the screen's parts
   map.on('styledata', place)
+  if (!own) return
   // as many as Map Settings has, at once: nothing else may draw the map for a while
   let density = readSetting('map3d_cloud_density', DEFAULT_DENSITY)
   const off = onSettings(() => {
