@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import type { ElectronApplication, Page } from '@playwright/test'
 import { away, expect, go, look, resize, shot, test } from './app.ts'
+import { colorful } from './seen.ts'
 
 /** A 256 pixel tile of one color with a darker edge. */
 function tile(r: number, g: number, b: number): Buffer {
@@ -302,6 +303,15 @@ test.describe('terrain', () => {
     await expect(page.getByRole('img', { name: /^Clearance, red 0 to pink/ })).toBeVisible()
     await page.waitForTimeout(500)
     await shot(page, 'maps-clearance')
+
+    // tilted, with the map going along with the vehicle: the ground has its colors from the foot of the view to far off
+    await win.getByRole('radio', { name: /Height of the ground/ }).check()
+    await win.getByRole('button', { name: 'Close' }).click()
+    await page.getByRole('radio', { name: '3D', exact: true }).click()
+    const map = (await page.getByRole('application', { name: 'Map', exact: true }).boundingBox())!
+    for (const down of [0.3, 0.6, 0.9])
+      await expect.poll(() => colorful(page, { x: map.x + map.width * 0.8, y: map.y + map.height * down, width: 30, height: 20 }), { timeout: 15_000 }).toBeGreaterThan(40)
+    await shot(page, 'maps-terrain-3d')
   })
 
   test('tiles and GeoTIFF pictures from a folder become maps', async ({ started: { page, app, userData } }) => {

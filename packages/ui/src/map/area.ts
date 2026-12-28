@@ -2,8 +2,11 @@
 import type { Map as GlMap } from 'maplibre-gl'
 import { create } from 'zustand'
 import type { MapArea } from '@tgcs/core/api/services.ts'
+import { METERS_PER_DEGREE } from '@tgcs/core/mission/geodesy.ts'
+import { DEG } from '@tgcs/core/util/math.ts'
 import { navigate } from '../shell/navigation.ts'
 import { services } from '../stores/index.ts'
+import { placeOf, viewHeight } from './camera.ts'
 
 /** `map` is the one on the screen that is open; `selected` is outlined on it. */
 export const useMapArea = create<{ map: GlMap | undefined; selected: MapArea | undefined; show: MapArea | undefined }>(() => ({ map: undefined, selected: undefined, show: undefined }))
@@ -14,6 +17,14 @@ export const maps = new Set<GlMap>()
 export function viewArea(map: GlMap): MapArea {
   const b = map.getBounds()
   return { west: Math.max(b.getWest(), -180), south: b.getSouth(), east: Math.min(b.getEast(), 180), north: b.getNorth() }
+}
+/** What is in view, as far as three times the view's height from its place: a tilted one goes on to the horizon. */
+export function nearArea(map: GlMap): MapArea {
+  const { lat, lng } = placeOf(map), up = (Math.max(100, viewHeight(map)) * 3) / METERS_PER_DEGREE, across = up / Math.max(0.05, Math.cos(lat * DEG))
+  const near = { west: Math.max(-180, lng - across), east: Math.min(180, lng + across), south: Math.max(-85, lat - up), north: Math.min(85, lat + up) }, all = viewArea(map)
+  const seen = { west: Math.max(near.west, all.west), east: Math.min(near.east, all.east), south: Math.max(near.south, all.south), north: Math.min(near.north, all.north) }
+  // a camera that looks level has its view somewhere before it
+  return seen.west < seen.east && seen.south < seen.north ? seen : near
 }
 /** Outlines an area on the map and zooms to it, going to FLY when no map is in front. TP FlightPlanner.ShowAreaOnMap. */
 export function showAreaOnMap(area: MapArea, outline = true): void {

@@ -5,6 +5,7 @@
 import { addProtocol, type Map as GlMap, type RasterDEMSourceSpecification, type RasterDEMTileSource } from 'maplibre-gl'
 import type { ElevationSource } from '@tgcs/core/api/services.ts'
 import { ELEVATION_SOURCE, elevationSource } from '@tgcs/core/api/services-config.ts'
+import { NO_HEIGHT } from '@tgcs/core/propagation/index.ts'
 import { tileBounds } from '@tgcs/core/util/mercator.ts'
 import { sleep, within } from '@tgcs/core/util/time.ts'
 import { readSetting, services } from '../stores/index.ts'
@@ -32,12 +33,19 @@ export const LOWEST = 9
 const tiles = (): string[] => [`dem://${version}/{z}/{x}/{y}`]
 export const demSource = (from = elevationSource(readSetting(ELEVATION_SOURCE, ''))): RasterDEMSourceSpecification =>
   ({ type: 'raster-dem', tiles: tiles(), tileSize: 256, encoding: 'terrarium', minzoom: LOWEST, maxzoom: FINEST[from] })
+/**
+ * The same heights for the terrain's colors (PropagationLayer.tsx), in which sea and what isn't known have none (NO_HEIGHT). A
+ * source of its own, too, as one that the ground is made of is loaded coarser than what is seen of it.
+ */
+export const COLORS = 'terrain-colors'
+const colorTiles = (): string[] => [`dem://${version}/known/{z}/{x}/{y}`]
+export const colorSource = (): RasterDEMSourceSpecification => ({ ...demSource(), tiles: colorTiles() })
 
-/** Heights as Terrarium has them: red and green the whole meters above -32768, blue the 256ths. Sea and what isn't known are 0 m. */
-export function terrarium(heights: Float32Array): Uint8ClampedArray<ArrayBuffer> {
+/** Heights as Terrarium has them: red and green the whole meters above -32768, blue the 256ths. Sea and what isn't known are at `none`. */
+export function terrarium(heights: Float32Array, none = 0): Uint8ClampedArray<ArrayBuffer> {
   const out = new Uint8ClampedArray(heights.length * 4)
   for (let i = 0; i < heights.length; i++) {
-    const h = heights[i]!, v = (Number.isFinite(h) ? h : 0) + 32768, whole = Math.floor(v)
+    const h = heights[i]!, v = (Number.isFinite(h) ? h : none) + 32768, whole = Math.floor(v)
     out[i * 4] = whole >> 8
     out[i * 4 + 1] = whole & 255
     out[i * 4 + 2] = Math.floor((v - whole) * 256)
@@ -50,7 +58,10 @@ function refresh(): void {
   again = undefined
   version++
   for (const m of maps) {
-    try { m.getSource<RasterDEMTileSource>(DEM)?.setTiles(tiles()) } catch { /* gone */ }
+    try {
+      m.getSource<RasterDEMTileSource>(DEM)?.setTiles(tiles())
+      m.getSource<RasterDEMTileSource>(COLORS)?.setTiles(colorTiles())
+    } catch { /* gone */ }
   }
 }
 
@@ -92,8 +103,11 @@ export function fill(heights: Float32Array, side: number): boolean {
   return true
 }
 
-/** A tile's heights as a picture; none where they are all still on their way, and the coarser tile's stand in for them. */
-async function heights(z: number, x: number, y: number): Promise<ImageBitmap | null> {
+/**
+ * A tile's heights as a picture; none where they are all still on their way, and the coarser tile's stand in for them. `known`:
+ * those alone that are there, and no others in the place of the rest.
+ */
+async function heights(z: number, x: number, y: number, known = false): Promise<ImageBitmap | null> {
   const key = `${z}/${x}/${y}`, had = whole.get(key)
   if (had) return createImageBitmap(new ImageData(had, SIDE, SIDE))
   const area = tileBounds(z, x, y)
@@ -101,9 +115,9 @@ async function heights(z: number, x: number, y: number): Promise<ImageBitmap | n
   const grid = await services.call('elevation.grid', { area, columns: SIDE, rows: SIDE }).catch(() => undefined)
   if (grid?.loading) {
     again ??= setTimeout(refresh, AGAIN_MS)
-    if (!fill(grid.heights, SIDE)) return null
+    if (known ? !grid.heights.some(Number.isFinite) : !fill(grid.heights, SIDE)) return null
   }
-  const bytes = terrarium(grid?.heights ?? new Float32Array(SIDE * SIDE))
+  const bytes = grid ? terrarium(grid.heights, known ? NO_HEIGHT : 0) : terrarium(new Float32Array(SIDE * SIDE).fill(NaN), known ? NO_HEIGHT : 0)
   if (grid && !grid.loading && grid.heights.every(Number.isFinite)) {
     whole.set(key, bytes)
     if (whole.size > MOST) whole.delete(whole.keys().next().value!)
@@ -135,6 +149,7 @@ function register(): void {
   services.on('elevation', changed)
   addProtocol(DEM, async ({ url }) => {
     const [z, x, y] = url.split('/').slice(-3).map(Number) as [number, number, number]
+    if (url.includes('/known/')) return { data: (await heights(z, x, y, true)) ?? NONE }
     if (z <= LOWEST) {
       const key = `${z}/${x}/${y}`, data = heights(z, x, y)
       const there = data.then(() => sleep(AFTER_MS), () => undefined).then(() => { if (coming.get(key) === there) coming.delete(key) })

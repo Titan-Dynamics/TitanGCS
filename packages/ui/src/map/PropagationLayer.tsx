@@ -1,12 +1,12 @@
 import './propagation.css'
-import { useEffect, useMemo, useState } from 'react'
-import type { CanvasSource } from 'maplibre-gl'
-import type { MapArea, TerrainGrid } from '@tgcs/core/api/services.ts'
-import { heightRange, rainbow, shadeClearance, shadeHeight } from '@tgcs/core/propagation/index.ts'
-import { mercatorY } from '@tgcs/core/util/mercator.ts'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ExpressionSpecification, Map as GlMap } from 'maplibre-gl'
+import { clearanceColors, heightColors, heightRange, rainbowGradient, type ColorAt } from '@tgcs/core/propagation/index.ts'
 import { readField, services, useField, useSelectedKey, useSetting, useUnits } from '../stores/index.ts'
+import { nearArea } from './area.ts'
 import { circlePoints, collection, GeoLayer, lineFeature } from './layers.tsx'
 import { useMap, type LngLat } from './MapView.tsx'
+import { COLORS, colorSource, LOWEST } from './terrain.ts'
 import { slot } from '../theme/tokens.ts'
 
 interface Home { lat: number; lng: number; alt: number }
@@ -34,14 +34,61 @@ export function PropagationLayer({ home: given }: { home?: Home | undefined }) {
   </>
 }
 
-interface Held extends TerrainGrid { area: MapArea; columns: number; rows: number }
-/** past the edges of the view, so that the colors are there while it is moved */
-const MARGIN = 192
+const ID = 'terrain-colors'
+/** The lowest and the highest ground near by in view, which the colors go between, as the map comes to rest or goes on; `far`: from too far out for heights. */
+function useHeights(map: GlMap, wanted: boolean): { range: ReturnType<typeof heightRange>; far: boolean } {
+  const [range, setRange] = useState<ReturnType<typeof heightRange>>()
+  const [far, setFar] = useState(false)
+  useEffect(() => {
+    const abort = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined, busy = false, again = false
+    const look = async () => {
+      // the map's tiles of 256 pixels are a zoom deeper than it is
+      const out = map.getZoom() < LOWEST - 1
+      setFar(out)
+      if (!wanted || out) return
+      const g = await services.call('elevation.grid', { area: nearArea(map), columns: 64, rows: 64 }, { signal: abort.signal })
+      if (abort.signal.aborted) return
+      setRange((was) => {
+        const now = heightRange(g.heights) ?? was
+        return now && was && now.low === was.low && now.high === was.high ? was : now
+      })
+      if (g.loading) soon(RETRY_MS)
+    }
+    // one after the other, and not once the map is still: one that goes with a vehicle never is
+    const run = () => {
+      timer = undefined
+      busy = true
+      again = false
+      look().catch(failed).finally(() => {
+        busy = false
+        if (again && !timer) soon()
+      })
+    }
+    const soon = (ms = 300) => { if (!abort.signal.aborted) timer ??= setTimeout(run, ms) }
+    const moved = () => {
+      if (busy) again = true
+      else soon()
+    }
+    run()
+    map.on('move', moved)
+    map.on('resize', moved)
+    const off = services.on('elevation', moved)
+    return () => {
+      abort.abort()
+      clearTimeout(timer)
+      map.off('move', moved)
+      map.off('resize', moved)
+      off()
+    }
+  }, [map, wanted])
+  return { range, far }
+}
 
+/** The ground in colors by its height, from the tiles of heights it is made of: near and far, from above and tilted, and at each altitude at once. */
 function TerrainColors({ mode }: { mode: 'clearance' | 'height' }) {
   const map = useMap()
   const unit = useUnits().alt
-  const [cell] = useSetting('Propagation_Resolution', 4)
   const [clearance] = useSetting('Propagation_Clearance', 5)
   const [band] = useSetting('Propagation_Setalt', false)
   const [low] = useSetting('Propagation_Minalt', 100)
@@ -49,88 +96,51 @@ function TerrainColors({ mode }: { mode: 'clearance' | 'height' }) {
   const [scale] = useSetting('Propagation_ShowScale', false)
   // a tenth of a meter is finer than the colors
   const altitude = Math.round(useField('altasl', 0) * 10) / 10
-  const [grid, setGrid] = useState<Held>()
+  const { range: seen, far } = useHeights(map, mode === 'height' && !band)
+  const range = band ? { low, high } : seen
+  const colors = useMemo(() => (mode === 'clearance' ? clearanceColors(altitude, clearance) : range && heightColors(range.low, range.high, band)), [mode, altitude, clearance, range?.low, range?.high, band])
+  const latest = useRef(colors)
 
   useEffect(() => {
-    let abort: AbortController | undefined
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const load = () => {
-      abort?.abort()
-      clearTimeout(timer)
-      const a = (abort = new AbortController())
-      const { clientWidth: w, clientHeight: h } = map.getCanvas()
-      const corners = [[-MARGIN, -MARGIN], [w + MARGIN, -MARGIN], [-MARGIN, h + MARGIN], [w + MARGIN, h + MARGIN]].map(([x, y]) => map.unproject([x!, y!]))
-      const area = {
-        west: Math.min(...corners.map((c) => c.lng)), east: Math.max(...corners.map((c) => c.lng)),
-        south: Math.max(-85, Math.min(...corners.map((c) => c.lat))), north: Math.min(85, Math.max(...corners.map((c) => c.lat))),
-      }
-      const size = Math.max(1, cell)
-      const pixels = 512 * 2 ** map.getZoom()
-      const columns = Math.min(2000, Math.max(1, Math.round((((area.east - area.west) / 360) * pixels) / size)))
-      const rows = Math.min(2000, Math.max(1, Math.round(((mercatorY(area.south) - mercatorY(area.north)) * pixels) / size)))
-      services.call('elevation.grid', { area, columns, rows }, { signal: a.signal }).then((g) => {
-        if (a.signal.aborted) return
-        setGrid({ ...g, area, columns, rows })
-        if (g.loading) timer = setTimeout(load, RETRY_MS)
-      }, failed)
-    }
-    const soon = () => {
-      clearTimeout(timer)
-      timer = setTimeout(load, 120)
-    }
-    load()
-    map.on('moveend', soon)
-    map.on('resize', soon)
-    const off = services.on('elevation', soon)
-    return () => {
-      map.off('moveend', soon)
-      map.off('resize', soon)
-      off()
-      clearTimeout(timer)
-      abort?.abort()
-    }
-  }, [map, cell])
-
-  const range = useMemo(() => (band ? { low, high } : grid && heightRange(grid.heights)) ?? undefined, [band, low, high, grid])
-  useEffect(() => {
-    if (!grid) return
-    const pixels = mode === 'clearance' ? shadeClearance(grid.heights, altitude, clearance) : range && shadeHeight(grid.heights, range.low, range.high, band)
-    const canvas = document.createElement('canvas')
-    canvas.width = grid.columns
-    canvas.height = grid.rows
-    if (pixels) canvas.getContext('2d')!.putImageData(new ImageData(pixels, grid.columns, grid.rows), 0, 0)
-    const { west, east, north, south } = grid.area
-    const place = () => {
+    const remove = () => {
       if (map.getLayer(ID)) map.removeLayer(ID)
-      if (map.getSource(ID)) map.removeSource(ID)
-      map.addSource(ID, { type: 'canvas', canvas, animate: false, coordinates: [[west, north], [east, north], [east, south], [west, south]] })
+      if (map.getSource(COLORS)) map.removeSource(COLORS)
+    }
+    const place = () => {
+      remove()
+      map.addSource(COLORS, colorSource())
       // over the base map and under everything else
       const above = map.getStyle().layers.find((l) => l.id !== 'ground' && !l.id.startsWith('base:'))?.id
-      map.addLayer({ id: ID, type: 'raster', source: ID, paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, above)
+      map.addLayer({ id: ID, type: 'color-relief', source: COLORS, paint: { 'color-relief-color': ramp(latest.current) } }, above)
     }
     place()
-  }, [map, grid, mode, altitude, clearance, range, band])
-  useEffect(() => () => {
-    try {
-      if (map.getLayer(ID)) map.removeLayer(ID)
-      if (map.getSource<CanvasSource>(ID)) map.removeSource(ID)
-    } catch { /* the map is gone */ }
+    // another source of heights has them at other zooms
+    const off = services.on('elevation', place)
+    return () => {
+      off()
+      try { remove() } catch { /* the map is gone */ }
+    }
   }, [map])
+  useEffect(() => {
+    latest.current = colors
+    if (map.getLayer(ID)) map.setPaintProperty(ID, 'color-relief-color', ramp(colors))
+  }, [map, colors])
 
   const shown = (m: number) => `${Math.round(m * unit.multiplier)} ${unit.name}`
-  if (grid?.tooWide) return <div className="pill ghost s12 terrain-scale">Zoom in to color the terrain</div>
+  if (far) return <div className="pill ghost s12 terrain-scale">Zoom in to color the terrain</div>
   if (!scale || (mode === 'height' && !range)) return null
   return (
     <div className="terrain-scale" role="img" aria-label={mode === 'clearance' ? `Clearance, red 0 to pink ${shown(clearance)}` : `Elevation, red ${shown(range!.high)} to pink ${shown(range!.low)}`}
-      style={{ background: gradient }}>
+      style={{ background: rainbowGradient }}>
       <span className="n">{mode === 'clearance' ? shown(0) : shown(range!.high)}</span>
       <span>{mode === 'clearance' ? 'Rel to Terrain' : 'Elevation (AMSL)'}</span>
       <span className="n">{mode === 'clearance' ? shown(clearance) : shown(range!.low)}</span>
     </div>
   )
 }
-const ID = 'terrain-colors'
-const gradient = `linear-gradient(90deg, ${Array.from({ length: 21 }, (_, i) => `rgb(${rainbow(Math.min(i / 20, 0.999)).join(' ')}) ${i * 5}%`).join(', ')})`
+/** The colors as MapLibre takes them; none before the heights are known. */
+const ramp = (colors: readonly ColorAt[] = [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0)']]): ExpressionSpecification =>
+  ['interpolate', ['linear'], ['elevation'], ...colors.flat()] as ExpressionSpecification
 
 const rfLayers = [{ id: 'rf-line', type: 'line' as const, paint: { 'line-color': slot('map.range.edge'), 'line-width': 3, 'line-dasharray': [3, 2] }, layout: { 'line-join': 'round' as const } }]
 function RfCoverage({ home }: { home: Home }) {

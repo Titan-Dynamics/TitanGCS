@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { distance, newpos } from '../src/mission/geodesy.ts'
-import { coverage, heightRange, rainbow, shadeClearance, shadeHeight, type Ground, type Sight } from '../src/propagation/index.ts'
+import { clearanceColors, coverage, heightColors, heightRange, NO_HEIGHT, type ColorAt, type Ground, type Sight } from '../src/propagation/index.ts'
 
 const home = { lat: -35.363261, lng: 149.16523, alt: 100 }
 const flat: Ground = () => Promise.resolve(100)
@@ -54,29 +54,37 @@ describe('RF coverage, as TP SightGen', () => {
   })
 })
 
-describe('terrain colors, as TP GMapMarkerElevation', () => {
-  const pixel = (a: Uint8ClampedArray, i: number) => [...a.subarray(i * 4, i * 4 + 4)]
-  it('has the colors of its rainbow', () => {
-    expect([0, 0.2, 0.4, 0.6, 0.8].map(rainbow)).toEqual([[255, 0, 0], [255, 255, 0], [0, 255, 0], [0, 255, 255], [0, 0, 255]])
-  })
+describe('terrain colors', () => {
+  /** the color of a height, mixed as the map mixes it */
+  const colorOf = (colors: readonly ColorAt[], h: number): number[] => {
+    const parts = (c: string) => /\((.*)\)/.exec(c)![1]!.split(',').map(Number)
+    const next = colors.findIndex(([at]) => at > h)
+    if (next <= 0) return parts(next ? colors.at(-1)![1] : colors[0]![1])
+    const [a, from] = colors[next - 1]!, [b, to] = colors[next]!, share = (h - a) / (b - a)
+    return parts(from).map((v, i) => v + (parts(to)[i]! - v) * share)
+  }
+  const rising = (colors: readonly ColorAt[]) => colors.every(([h], i) => i === 0 || h > colors[i - 1]![0])
   it('is red on ground as high as the vehicle and clear where it is over it by the clearance', () => {
-    const a = shadeClearance(Float32Array.of(100, 120, 95, 97.5, NaN, 0), 100, 5)
-    expect(pixel(a, 0)).toEqual([255, 9, 0, 100])
-    expect(pixel(a, 1)).toEqual(pixel(a, 0))
-    expect(pixel(a, 2)).toEqual([0, 0, 0, 0])
-    // half way: entry 127
-    expect(pixel(a, 3)).toEqual([...rainbow(1 - 127 / 256), 100])
-    expect(pixel(a, 4)[3]).toBe(0)
-    expect(pixel(a, 5)[3]).toBe(0)
+    const colors = clearanceColors(100, 5)
+    expect(colorOf(colors, 100)).toEqual([255, 0, 0, 0.39])
+    expect(colorOf(colors, 120)).toEqual([255, 0, 0, 0.39])
+    expect(colorOf(colors, 95)).toEqual([255, 0, 255, 0.39])
+    // half way, between cyan and green
+    expect(colorOf(colors, 97.5)).toEqual([0, 255, expect.closeTo(127.5, 3), 0.39])
+    for (const h of [94.9, 0, NO_HEIGHT]) expect(colorOf(colors, h)[3]).toBe(0)
   })
   it('goes from pink at the lowest to red at the highest, and leaves out what is beyond a band', () => {
     const heights = Float32Array.of(0, 250, 500, NaN)
     expect(heightRange(heights)).toEqual({ low: 0, high: 500 })
-    const a = shadeHeight(heights, 0, 500, false)
-    expect(pixel(a, 0)[3]).toBe(100)
-    expect(pixel(a, 2)).toEqual([...rainbow(1 - 254 / 256), 100])
-    expect(pixel(a, 3)[3]).toBe(0)
-    expect([0, 1, 2].map((i) => pixel(shadeHeight(heights, 100, 400, true), i)[3])).toEqual([0, 100, 0])
+    const colors = heightColors(0, 500, false)
+    // ground past what is in view near by has the last color of its side
+    for (const h of [-400, 0]) expect(colorOf(colors, h)).toEqual([255, 0, 255, 0.39])
+    for (const h of [500, 3000]) expect(colorOf(colors, h)).toEqual([255, 0, 0, 0.39])
+    expect(colorOf(colors, NO_HEIGHT)[3]).toBe(0)
+    expect([0, 250, 500].map((h) => colorOf(heightColors(100, 400, true), h)[3])).toEqual([0, 0.39, 0])
     expect(heightRange(Float32Array.of(NaN))).toBeUndefined()
+  })
+  it('has its heights in order on ground that is level, and with no clearance', () => {
+    for (const colors of [heightColors(12, 12, false), heightColors(12, 12, true), clearanceColors(100, 0)]) expect(rising(colors)).toBe(true)
   })
 })

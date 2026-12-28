@@ -39,6 +39,7 @@ The same policy forbids bulk download and "prefetch features". TP offers them fo
 - A cancelled deletion leaves the area in the list.
 - Propagation settings apply at once. TP waits until the map is moved.
 - Where both terrain colorings are on in an old settings file, clearance is drawn.
+- The terrain's colors are drawn from the map's own height tiles, so they reach the horizon in 3D and need no cell size.
 - Polar maps end at 85.05 degrees, as Web Mercator does.
 - The list of maps is by name, None first. TP keeps the order they are registered in.
 - GeoTIFF files are found by Scan Again, without a restart, as `.tif` and `.tiff`.

@@ -11,20 +11,16 @@ const Section = ({ title, text, children }: { title: string; text: string; child
 export default function Propagation() {
   const [clearance, setClearance] = useSetting('Propagation_Elemap', false)
   const [height, setHeight] = useSetting('Propagation_Termap', false)
-  const [cell, setCell] = useSetting('Propagation_Resolution', 4)
   const [step, setStep] = useSetting('Propagation_Rotational', 1)
   const [band, setBand] = useSetting('Propagation_Setalt', false)
   const mode = clearance ? 'clearance' : height ? 'height' : 'off'
   return (
     <div className="col g16">
-      <Section title="Terrain Colors" text="Colors the ground around the vehicle.">
+      <Section title="Terrain Colors" text="Colors the ground by its height.">
         <Radios label="Terrain colors" value={mode} onChange={(value) => {
           setClearance(value === 'clearance')
           setHeight(value === 'height')
         }} options={[{ value: 'off', label: 'Off' }, { value: 'clearance', label: 'Height above the ground (the vehicle’s clearance)' }, { value: 'height', label: 'Height of the ground (above sea level)' }]} />
-        <KeyValue name="Cell size" tip="Smaller cells are finer and slower.">
-          <Select label="Cell size" value={cell} onChange={setCell} width={120} options={[2, 4, 6, 8, 10].map((v) => ({ value: v, label: `${v} px` }))} />
-        </KeyValue>
         <Checkbox checked={band} onChange={setBand}>Color only between these altitudes</Checkbox>
         <SettingNumber name="Lowest" setting="Propagation_Minalt" first={100} unit="m" min={-500} max={9000} step={10} decimals={0} disabled={!band} />
         <SettingNumber name="Highest" setting="Propagation_Maxalt" first={400} unit="m" min={-500} max={9000} step={10} decimals={0} disabled={!band} />

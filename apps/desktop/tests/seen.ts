@@ -13,6 +13,19 @@ export async function pixels(page: Page, at: Locator, color: readonly [number, n
     return n
   }, [picture, color, near] as const)
 }
+/** How colorful a piece of the window is, 0 to 255: 0 is gray. */
+export async function colorful(page: Page, clip: { x: number; y: number; width: number; height: number }): Promise<number> {
+  const picture = (await page.screenshot({ clip })).toString('base64')
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: 'image/png' }))
+    const c = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+    c.drawImage(image, 0, 0)
+    const d = c.getImageData(0, 0, image.width, image.height).data
+    let sum = 0
+    for (let i = 0; i < d.length; i += 4) sum += Math.max(d[i]!, d[i + 1]!, d[i + 2]!) - Math.min(d[i]!, d[i + 1]!, d[i + 2]!)
+    return sum / (d.length / 4)
+  }, picture)
+}
 /** A part's middle on each frame for so long (ms). */
 export const path = (at: Locator, ms: number): Promise<{ x: number; y: number }[]> => at.evaluate((el, time) => new Promise<{ x: number; y: number }[]>((done) => {
   const seen: { x: number; y: number }[] = [], end = performance.now() + time

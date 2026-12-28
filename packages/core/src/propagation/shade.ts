@@ -1,54 +1,33 @@
-/** The colors that terrain gets on the map. TP ExtLibs/Maps/Propagation.cs and GMapMarkerElevation.cs */
+/** The colors that terrain gets on the map, by its height. */
 
-/** 0 to 1 from red over green and blue to pink, as red, green, blue. GMapMarkerElevation.Rainbow */
-export function rainbow(progress: number): [number, number, number] {
-  const div = Math.abs(progress % 1) * 5
-  const up = Math.trunc((div % 1) * 255)
-  const down = 255 - up
-  switch (Math.trunc(div)) {
-    case 0: return [255, up, 0]
-    case 1: return [down, 255, 0]
-    case 2: return [0, 255, up]
-    case 3: return [0, down, 255]
-    default: return [up, 0, 255]
-  }
-}
-const OPACITY = 100
-const palette = Uint8Array.from({ length: 256 * 4 }, (_, i) => {
-  const entry = i >> 2
-  if (entry === 0 || entry === 255) return 0
-  return i % 4 === 3 ? OPACITY : rainbow(1 - entry / 256)[i % 4]!
-})
+/** From pink at the lowest over blue, cyan, green and yellow to red at the highest, each a fifth of the way from the last. */
+const RAINBOW = [[255, 0, 255], [0, 0, 255], [0, 255, 255], [0, 255, 0], [255, 255, 0], [255, 0, 0]] as const
+const OPACITY = 0.39, CLEAR = 'rgba(0,0,0,0)'
+/** A place whose height is not known, or that is sea, has this one, which no ground has: it gets no color. */
+export const NO_HEIGHT = -32768
+/** under any ground there is, in meters */
+const DEPTHS = -20_000
+/** how far apart in meters two colors are that meet without a passage */
+const EDGE = 0.02
 
-/** Pixels for a grid of heights, where NaN is not known. `color` gives an entry of the palette; 0 and 255 are see-through. */
-function paint(heights: Float32Array, color: (height: number) => number): Uint8ClampedArray<ArrayBuffer> {
-  const out = new Uint8ClampedArray(heights.length * 4)
-  for (let i = 0; i < heights.length; i++) {
-    const h = heights[i]!
-    if (Number.isNaN(h)) continue
-    const c = color(h) * 4
-    out[i * 4] = palette[c]!
-    out[i * 4 + 1] = palette[c + 1]!
-    out[i * 4 + 2] = palette[c + 2]!
-    out[i * 4 + 3] = palette[c + 3]!
-  }
-  return out
-}
-/** Red where the vehicle would touch the ground at its altitude, through to nothing where it passes it by `clearance` or more. */
-export function shadeClearance(heights: Float32Array, altitude: number, clearance: number): Uint8ClampedArray<ArrayBuffer> {
-  return paint(heights, (h) => {
-    const share = clearance > 0 ? Math.min(1, Math.max(0, (altitude - h) / clearance)) : altitude > h ? 1 : 0
-    return Math.trunc((1 - share) * 254)
-  })
+/** A height in meters above sea level and its color. Between two it is mixed, and past the last it is the last one's. */
+export type ColorAt = readonly [height: number, color: string]
+const rainbow = (low: number, high: number): ColorAt[] =>
+  RAINBOW.map(([r, g, b], i) => [low + (Math.max(high - low, 10 * EDGE) * i) / (RAINBOW.length - 1), `rgba(${r},${g},${b},${OPACITY})`])
+
+/** Red where the vehicle would touch the ground at its altitude, to pink and then nothing where it passes it by `clearance` or more. */
+export function clearanceColors(altitude: number, clearance: number): ColorAt[] {
+  const low = altitude - Math.max(0, clearance)
+  return [[low - EDGE, CLEAR], ...rainbow(low, altitude)]
 }
 /** Pink at the lowest, red at the highest. With a band, what is outside of it isn't colored. */
-export function shadeHeight(heights: Float32Array, low: number, high: number, band: boolean): Uint8ClampedArray<ArrayBuffer> {
-  return paint(heights, (h) => {
-    const share = high > low ? (h - low) / (high - low) : 0.5
-    if (band) return share < 0 || share > 1 ? 0 : 1 + Math.trunc(share * 253)
-    return 1 + Math.trunc(Math.min(1, Math.max(0, share)) * 253)
-  })
+export function heightColors(low: number, high: number, band: boolean): ColorAt[] {
+  const colors = rainbow(low, high), [bottom, pink] = colors[0]!, top = colors.at(-1)![0]
+  return band ? [[bottom - EDGE, CLEAR], ...colors, [top + EDGE, CLEAR]] : [[DEPTHS, CLEAR], [DEPTHS + EDGE, pink], ...colors]
 }
+/** The rainbow as a CSS gradient, red first. */
+export const rainbowGradient = `linear-gradient(90deg,${RAINBOW.toReversed().map((c) => `rgb(${c.join(' ')})`).join(',')})`
+
 export function heightRange(heights: Float32Array): { low: number; high: number } | undefined {
   let low = Infinity
   let high = -Infinity
