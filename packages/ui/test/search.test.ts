@@ -1,9 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createElement } from 'react'
+import { renderToString } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { problemUrl } from '../src/help/links.ts'
 import { find, score } from '../src/search/find.ts'
 import { readRecent, withRecent } from '../src/search/recent.ts'
+import { Change } from '../src/search/Search.tsx'
 
 const all = [
   { title: 'RTL_ALTITUDE', detail: 'RTL altitude', words: 'Target altitude above home for RTL mode.' }, { title: 'Set mode RTL', detail: '', words: 'RTL' },
@@ -28,6 +31,11 @@ it('keeps what was last opened, the newest first and each once, and takes a sett
   for (let i = 0; i < 30; i++) many = withRecent(many, `param/P${i}`)
   expect(readRecent(many)).toHaveLength(12)
   expect([readRecent('nonsense'), readRecent('{"a":1}'), readRecent('[1,"help/x"]')]).toEqual([[], [], ['help/x']])
+})
+it('has nothing to write a read-only parameter with, so that Enter can\'t either', () => {
+  const editor = (readOnly: boolean) => renderToString(createElement(Change, { name: 'FORMAT_VERSION', value: 120, meta: { readOnly } as never, onDone() {} }))
+  expect(editor(true)).not.toMatch(/<input|<button/)
+  expect(editor(false)).toMatch(/<input.*<button/)
 })
 it('a problem report has the details, and is only a page to open', () => {
   const url = new URL(problemUrl('TitanGCS 1.0\nmacOS'))

@@ -218,7 +218,7 @@ function Finder({ vehicle, modes, onClose }: { vehicle: VehicleInfo | undefined;
           </div>
         </div>
         <div className="foot s12"><span className="fx g4"><span className="kbd">↑</span><span className="kbd">↓</span> Move</span><span className="fx g4"><span className="kbd">Enter</span> Run</span>
-          {now?.param && <span className="fx g4"><span className="kbd">Tab</span> Change a value right here</span>}</div>
+          {now?.param && !now.param.meta?.readOnly && <span className="fx g4"><span className="kbd">Tab</span> Change a value right here</span>}</div>
       </div>
     </div>
   )
@@ -227,8 +227,11 @@ function Shown({ of: { value, meta } }: { of: NonNullable<Entry['param']> }) {
   const option = meta?.values ? optionsOf(meta, value).now : ''
   return <span className="fx g6" style={{ whiteSpace: 'nowrap' }}><span className="cy n" style={{ fontWeight: 600 }}>{roundFloat(Math.fround(value))}</span>{(option || meta?.units) && <span className="t2 s12 el" style={{ maxWidth: 150 }}>{option || meta?.units}</span>}</span>
 }
+interface ChangeProps { name: string; value: number; meta: ParamMeta | undefined; onDone(): void }
+/** One that the documentation has as read-only is not written from here, as it is not in Parameters. */
+export const Change = (p: ChangeProps) => (p.meta?.readOnly ? <span className="t3 s12">Changed by the vehicle only.</span> : <Editor {...p} />)
 /** Written by its button or Enter, never while typing. */
-function Change({ name, value, meta, onDone }: { name: string; value: number; meta: ParamMeta | undefined; onDone(): void }) {
+function Editor({ name, value, meta, onDone }: ChangeProps) {
   const shown = String(roundFloat(Math.fround(value)))
   const [text, setText] = useState(shown)
   const number = text.trim() === '' ? NaN : Number(text.replace(',', '.'))
@@ -249,7 +252,7 @@ function Change({ name, value, meta, onDone }: { name: string; value: number; me
         }} />}
       {rangeOf(meta) && <span className={out ? 'yl s12' : 't3 s12'}>{out ? `Outside its range, ${rangeOf(meta)}` : `Range ${rangeOf(meta)}`}</span>}
       {meta?.rebootRequired && <span className="t3 s12">Takes effect after a reboot.</span>}
-      <div className="fx g6"><Button variant="primary" disabled={!Number.isFinite(number) || number === Number(shown) || meta?.readOnly === true} onClick={write}>Write</Button><Button onClick={() => {
+      <div className="fx g6"><Button variant="primary" disabled={!Number.isFinite(number) || number === Number(shown)} onClick={write}>Write</Button><Button onClick={() => {
         setText(shown)
         onDone()
       }}>Cancel</Button></div>

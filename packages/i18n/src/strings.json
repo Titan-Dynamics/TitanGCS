@@ -650,6 +650,7 @@
   "Change what it is set to": ["Cambiar su ajuste", "Changer son réglage", "Einstellung ändern"],
   "Change what {0} says": ["Cambiar lo que dice {0}", "Modifier l’annonce : {0}", "Ansage für {0} ändern"],
   "Changed by": ["Cambiado por", "Modifié par", "Geändert durch"],
+  "Changed by the vehicle only.": ["Solo la cambia el vehículo.", "Modifié par le véhicule seulement.", "Nur vom Fahrzeug geändert."],
   "Changed in the log": ["Cambios en el log", "Modifié dans le log", "Im Log geändert"],
   "changed, press No again.": ["cambió, pulsar No otra vez.", "a changé, appuyer de nouveau sur Non.", "geändert, erneut Nein drücken."],
   "Changes to the built-in preset must be saved as a new profile.": ["Los cambios en el preajuste integrado deben guardarse como un perfil nuevo.", "Les modifications du préréglage intégré doivent être enregistrées dans un nouveau profil.", "Änderungen an der eingebauten Vorlage müssen als neues Profil gespeichert werden."],
