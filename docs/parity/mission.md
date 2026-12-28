@@ -29,6 +29,7 @@ The survey grid was also run against `Grid.CreateGrid`, turned statement by stat
 
 | TP | What goes wrong | Ours |
 |---|---|---|
+| A fly-to, a change of altitude, Follow Me, and home as it is read on arming, all while a mission is written | Each takes the other's answers: the upload ends as refused, with a part of the mission on the vehicle, or an item counts as taken that was not | A plane's fly-to and a change of altitude are refused until it is written, and home is read after it (`mission-turns.test.ts`) |
 | `FlightPlanner.cs` 3718 | A UTM zone with N is read as south: `ToLower().Contains("N")` is never true | N is north |
 | `FlightPlanner.cs` 4711 | `.ral` positions go through a float: up to a meter off | Read as doubles |
 | `ExtLibs/Utilities/MissionFile.cs` 114, 203 | `.mission` files are written without an item type, so TP skips its own items when it reads them | `SimpleItem` is written; files without a type are read |

@@ -5,7 +5,7 @@ import type { MavMessages } from '../mavlink/generated/messages.ts'
 import { enumName } from '../mavlink/names.ts'
 import { getModesList } from '../state/modes.ts'
 import { LinkError, TimeoutError, type Link } from './link.ts'
-import { setItem } from './missions.ts'
+import { notWhileWriting, sendItem } from './missions.ts'
 import type { Vehicle } from './vehicle.ts'
 
 /** MAV_RESULT's name: 'TEMPORARILY_REJECTED', or 'result 12' */
@@ -244,13 +244,16 @@ export function getHome(link: Link, v: Vehicle, signal?: AbortSignal): Promise<{
 export async function guidedTo(link: Link, v: Vehicle, to: { lat: number; lng: number; alt: number; frame: number }, signal?: AbortSignal): Promise<void> {
   check(link)
   if (to.alt === 0 || to.lat === 0 || to.lng === 0) throw new LinkError('Fly to needs a position and an altitude that is not 0')
+  const plane = v.firmware === 'ArduPlane'
+  // before its mode is changed for it
+  if (plane) notWhileWriting(v)
   if (String(v.state.mode).toUpperCase() !== 'GUIDED') {
     const r = await setMode(link, v, 'GUIDED')
     if (r.outcome === 'rejected') throw new LinkError(`The vehicle refused GUIDED: ${r.text}`)
     signal?.throwIfAborted()
   }
-  if (v.firmware === 'ArduPlane') {
-    const r = await setItem(link, v, { command: MAV_CMD.WAYPOINT, p1: 0, p2: 0, p3: 0, p4: 0, ...to }, 0, 0, { current: 2, signal })
+  if (plane) {
+    const r = await sendItem(link, v, { command: MAV_CMD.WAYPOINT, p1: 0, p2: 0, p3: 0, p4: 0, ...to }, 2, signal)
     if (r !== 0) throw new LinkError('Guided mode failed')
   } else positionTarget(link, v, { ...to, position: true })
 }
@@ -259,7 +262,7 @@ export async function guidedTo(link: Link, v: Vehicle, to: { lat: number; lng: n
 export async function setAlt(link: Link, v: Vehicle, alt: number, signal?: AbortSignal): Promise<CommandResult> {
   check(link)
   try {
-    const r = await setItem(link, v, { command: MAV_CMD.WAYPOINT, frame: MAV_FRAME.GLOBAL_RELATIVE_ALT, p1: 0, p2: 0, p3: 0, p4: 0, lat: 0, lng: 0, alt }, 0, 0, { current: 3, signal })
+    const r = await sendItem(link, v, { command: MAV_CMD.WAYPOINT, frame: MAV_FRAME.GLOBAL_RELATIVE_ALT, p1: 0, p2: 0, p3: 0, p4: 0, lat: 0, lng: 0, alt }, 3, signal)
     if (r !== 0) return { outcome: 'rejected', result: r, text: 'Alt change failed' }
   } catch (e) {
     return onTimeout(e)

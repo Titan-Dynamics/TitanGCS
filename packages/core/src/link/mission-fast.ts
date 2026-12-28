@@ -6,7 +6,7 @@ import { GCS_COMPONENT } from '../mavlink/frame.ts'
 import { LOCATION_COMMANDS, MAV_MISSION_RESULT } from '../mavlink/generated/enums.ts'
 import type { MissionItem, MissionType } from '../mission/item.ts'
 import { CancelledError, LinkError, type Link } from './link.ts'
-import { check, resultName, setCount } from './missions.ts'
+import { check, resultName, setCount, writeTurn } from './missions.ts'
 import type { Vehicle } from './vehicle.ts'
 
 const AHEAD = 10
@@ -17,7 +17,7 @@ const TRIES = 10
 
 export function writeMissionFast(link: Link, v: Vehicle, items: readonly MissionItem[], signal?: AbortSignal, onSent?: (count: number) => void): Promise<void> {
   const type: MissionType = 0
-  return link.exclusive(`${v.key}:mission`, async () => {
+  return writeTurn(link, v, type, async () => {
     check(link, v, type)
     if (link.readOnly) throw new LinkError('This link is read only')
     if (signal?.aborted) throw new CancelledError()

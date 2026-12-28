@@ -19,8 +19,34 @@ export function check(link: Link, v: Vehicle, type: MissionType): void {
 const forUs = (link: Link, f: MavFrame) => f.isTargetedTo(link.config.gcsSysid, GCS_COMPONENT)
 const to = (v: Vehicle) => ({ target_system: v.sysid, target_component: v.compid })
 
+/** Everything of a vehicle's plan that takes more than one message, one after another. */
+export const planTurn = <T>(link: Link, v: Vehicle, f: () => Promise<T>): Promise<T> => link.exclusive(`${v.key}:mission`, f)
+
+/** the vehicles that a mission is being written to, or is about to be */
+const writing = new WeakSet<Vehicle>()
+const itemTurn = <T>(link: Link, v: Vehicle, f: () => Promise<T>): Promise<T> => link.exclusive(`${v.key}:item`, f)
+/** Writes to a vehicle's plan. The mission's own answers are the same as those to a single item (`sendItem`), which waits outside. */
+export const writeTurn = <T>(link: Link, v: Vehicle, type: MissionType, f: () => Promise<T>): Promise<T> => planTurn(link, v, async () => {
+  if (type !== 0) return f()
+  writing.add(v)
+  try {
+    return await itemTurn(link, v, f)
+  } finally {
+    writing.delete(v)
+  }
+})
+/** Not later either: a fly-to that waits for a long mission to be written would go out when nobody expects it. */
+export function notWhileWriting(v: Vehicle): void {
+  if (writing.has(v)) throw new LinkError('A mission is being written')
+}
+/** The item that has a plane fly to a point (2), or a vehicle change its altitude (3), at once. */
+export async function sendItem(link: Link, v: Vehicle, item: MissionItem, current: 2 | 3, signal?: AbortSignal): Promise<number> {
+  notWhileWriting(v)
+  return itemTurn(link, v, () => setItem(link, v, item, 0, 0, { current, signal }))
+}
+
 export function readMission(link: Link, v: Vehicle, type: MissionType, signal?: AbortSignal, onProgress?: OnProgress): Promise<MissionItem[]> {
-  return link.exclusive(`${v.key}:mission`, async () => {
+  return planTurn(link, v, async () => {
     check(link, v, type)
     onProgress?.({ percent: 0, text: 'Getting WP count' })
     const count = await link.request<number>({
@@ -58,7 +84,7 @@ export function readItem(link: Link, v: Vehicle, type: MissionType, seq: number,
 
 /** TP mav_mission.upload */
 export function writeMission(link: Link, v: Vehicle, type: MissionType, items: readonly MissionItem[], signal?: AbortSignal, onProgress?: OnProgress): Promise<void> {
-  return link.exclusive(`${v.key}:mission`, async () => {
+  return writeTurn(link, v, type, async () => {
     check(link, v, type)
     if (link.readOnly) throw new LinkError('This link is read only')
     const refused = await setCount(link, v, type, items.length, signal)
@@ -115,7 +141,7 @@ export function setCount(link: Link, v: Vehicle, type: MissionType, count: numbe
   })
 }
 
-/** TP setWPAsync. Also the guided (current 2) and altitude (current 3) forms. */
+/** TP setWPAsync. Also the guided (current 2) and altitude (current 3) forms, which `sendItem` sends. */
 export function setItem(link: Link, v: Vehicle, item: MissionItem, seq: number, type: MissionType, o: { int?: boolean; current?: number; total?: number; signal?: AbortSignal | undefined } = {}): Promise<number> {
   const k = LOCATION_COMMANDS.has(item.command) ? 1e7 : 1
   const body = {
@@ -134,7 +160,8 @@ export function setItem(link: Link, v: Vehicle, item: MissionItem, seq: number, 
         if (o.current === 2 && d.type === 0) v.guided = item
         done(d.type)
       }),
-      ...(['MISSION_REQUEST', 'MISSION_REQUEST_INT'] as const).map((name) =>
+      // a guided or altitude item is answered by an acknowledgement alone: a request is of an upload
+      ...(o.current ? [] : ['MISSION_REQUEST', 'MISSION_REQUEST_INT'] as const).map((name) =>
         link.subscribe(name, v, (d, f) => {
           if (!forUs(link, f) || d.mission_type !== type) return
           if (d.seq === seq + 1) done(MAV_MISSION_RESULT.MAV_MISSION_ACCEPTED)
@@ -155,7 +182,7 @@ function requestedSeq(link: Link, v: Vehicle, signal?: AbortSignal): Promise<num
 export async function clearMission(link: Link, v: Vehicle, type: MissionType): Promise<number> {
   check(link, v, type)
   if (link.readOnly) throw new LinkError('This link is read only')
-  const r = await link.exclusive(`${v.key}:mission`, () => link.request<number>({
+  const r = await writeTurn(link, v, type, () => link.request<number>({
     what: `clear ${missionNoun(type)}`, timeout: 1000, retries: 3,
     send: () => link.send('MISSION_CLEAR_ALL', { ...to(v), mission_type: type }, v),
     expect: (done) => [link.subscribe('MISSION_ACK', v, (d, f) => {

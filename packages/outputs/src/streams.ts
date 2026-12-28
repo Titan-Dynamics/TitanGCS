@@ -6,7 +6,7 @@ import type { Endpoint, OutputId, OutputStart, OutputState, outputsMethods, Tone
 import type { FeatureFactory, HostContext } from '@tgcs/core/host/feature.ts'
 import { LinkError, type Link, type Vehicle } from '@tgcs/core/link/index.ts'
 import { positionTarget } from '@tgcs/core/link/commands.ts'
-import { setItem, writeMission } from '@tgcs/core/link/missions.ts'
+import { sendItem, writeMission } from '@tgcs/core/link/missions.ts'
 import { MAV_CMD, MAV_FRAME } from '@tgcs/core/mavlink/generated/enums.ts'
 import { CotRound, cotXml, type CotSettings, type CotVehicle } from '@tgcs/core/outputs/cot.ts'
 import { undulation, type GeoidCoefficients } from '@tgcs/core/outputs/geoid.ts'
@@ -255,7 +255,7 @@ async function followMe(ctx: HostContext, o: Args<'followme'>, tell: () => void,
     const at = { lat: to.lat, lng: to.lng, alt: height, frame: MAV_FRAME.GLOBAL_RELATIVE_ALT }
     if (v.firmware !== 'ArduPlane') return positionTarget(link, v, { ...at, position: true })
     busy = true
-    setItem(link, v, { command: MAV_CMD.WAYPOINT, p1: 0, p2: 0, p3: 0, p4: 0, ...at }, 0, 0, { current: 2 })
+    sendItem(link, v, { command: MAV_CMD.WAYPOINT, p1: 0, p2: 0, p3: 0, p4: 0, ...at }, 2)
       .then((r) => { problem = r === 0 ? '' : 'The vehicle refused the position' }, (e: unknown) => { problem = e instanceof Error ? e.message : String(e) })
       .finally(() => { busy = false })
   })

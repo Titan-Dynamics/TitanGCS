@@ -3,7 +3,7 @@ import type { ScriptAsks } from '../api/scripts.ts'
 import type { HostContext } from '../host/feature.ts'
 import { arm, doCommand, doCommandInt, getHome, guidedTo, setAlt, setMode, setWPCurrent } from '../link/commands.ts'
 import { itemFromWire, LinkError, type Link } from '../link/link.ts'
-import { resultName, setCount, setItem } from '../link/missions.ts'
+import { planTurn, resultName, sendItem, setCount, setItem, writeTurn } from '../link/missions.ts'
 import { loadParams, readParam, writeParam } from '../link/params.ts'
 import type { Vehicle } from '../link/vehicle.ts'
 import * as enums from '../mavlink/generated/enums.ts'
@@ -126,29 +126,33 @@ export class ScriptCalls {
     setCurrent: async ([seq], signal) => (await setWPCurrent(...this.#need(), Number(seq), signal)).outcome === 'accepted',
     count: (_, signal) => {
       const [link, v] = this.#need()
-      return link.request<number>({
+      return planTurn(link, v, () => link.request<number>({
         what: 'mission count', timeout: 700, retries: 6, signal,
         send: () => link.send('MISSION_REQUEST_LIST', { target_system: v.sysid, target_component: v.compid, mission_type: 0 }, v),
         expect: (done) => [link.subscribe('MISSION_COUNT', v, (d) => { if (d.mission_type === 0) done(d.count) })],
-      })
+      }))
     },
     item: ([seq], signal) => {
       const [link, v] = this.#need()
       const n = Number(seq)
-      return link.request<MissionItem>({
+      return planTurn(link, v, () => link.request<MissionItem>({
         what: `mission item ${n}`, timeout: 1500, retries: 5, signal,
         send: () => link.send('MISSION_REQUEST_INT', { target_system: v.sysid, target_component: v.compid, seq: n, mission_type: 0 }, v),
         expect: (done) => [
           link.subscribe('MISSION_ITEM_INT', v, (d) => { if (d.seq === n && d.mission_type === 0) done(itemFromWire(d, true)) }),
           link.subscribe('MISSION_ITEM', v, (d) => { if (d.seq === n && d.mission_type === 0) done(itemFromWire(d, false)) }),
         ],
-      })
+      }))
     },
     setCount: async ([count], signal) => {
-      const r = await setCount(...this.#need(), 0, Number(count), signal)
+      const [link, v] = this.#need()
+      const r = await writeTurn(link, v, 0, () => setCount(link, v, 0, Number(count), signal))
       if (r !== undefined && r !== 0) throw new LinkError(`The vehicle refused the mission: ${resultName(r)}`)
     },
-    setItem: async ([item, seq, current], signal) => resultName(await setItem(...this.#need(), item as MissionItem, Number(seq), 0, { int: true, current: Number(current), signal })),
+    setItem: async ([item, seq, current], signal) => {
+      const [link, v] = this.#need(), i = item as MissionItem, c = Number(current)
+      return resultName(await (c === 2 || c === 3 ? sendItem(link, v, i, c, signal) : writeTurn(link, v, 0, () => setItem(link, v, i, Number(seq), 0, { int: true, current: c, signal }))))
+    },
     ack: () => {
       const [link, v] = this.#need()
       link.send('MISSION_ACK', { target_system: v.sysid, target_component: v.compid, type: 0, mission_type: 0 }, v)

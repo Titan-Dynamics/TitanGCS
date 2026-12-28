@@ -11,6 +11,7 @@ import { distanceOf } from '../mission/geodesy.ts'
 import type { MissionItem } from '../mission/item.ts'
 import { areaContains } from '../mission/fence-check.ts'
 import { CancelledError, LinkError, type Link, type OnProgress } from './link.ts'
+import { planTurn } from './missions.ts'
 import { writeParam } from './params.ts'
 import type { Vehicle } from './vehicle.ts'
 
@@ -34,7 +35,7 @@ function fetchPoint<N extends 'FENCE_POINT' | 'RALLY_POINT'>(link: Link, v: Vehi
 }
 
 export function readLegacy(link: Link, v: Vehicle, type: 1 | 2, signal?: AbortSignal, onProgress?: OnProgress): Promise<MissionItem[]> {
-  return link.exclusive(`${v.key}:mission`, async () => {
+  return planTurn(link, v, async () => {
     const name = type === 1 ? 'FENCE_POINT' : 'RALLY_POINT'
     let count = total(v, type === 1 ? 'FENCE_TOTAL' : 'RALLY_TOTAL')
     if (type === 1 && count <= 1) count = 0
@@ -59,7 +60,7 @@ export function readLegacy(link: Link, v: Vehicle, type: 1 | 2, signal?: AbortSi
 }
 
 export function writeLegacy(link: Link, v: Vehicle, type: 1 | 2, items: readonly MissionItem[], signal?: AbortSignal, onProgress?: OnProgress): Promise<void> {
-  return link.exclusive(`${v.key}:mission`, async () => {
+  return planTurn(link, v, async () => {
     if (link.readOnly) throw new LinkError('This link is read only')
     const wait = (i: number, n: number, text: string) => {
       if (signal?.aborted) throw new CancelledError()
