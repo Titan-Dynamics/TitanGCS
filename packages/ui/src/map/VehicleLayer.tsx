@@ -14,8 +14,7 @@ export const lineColors = { heading: 'map.vehicle.heading', bearing: 'map.vehicl
  * What is drawn over the map for the vehicles, each where it is on the screen at its height: its number, while several are
  * connected. The vehicle itself is a model in the map's own picture, with its lines (ModelLayer.tsx), of the STL file that Map
  * Settings names where there is one: TP's picture of one's own for it (custom_aircraft_icon, GMapMarkerCustom) is not here, by
- * the maintainer. TP GMapMarkerPlane and the rest; the others are at half opacity, or not there, by the InactiveDisplayStyle
- * setting.
+ * the maintainer. The others are at half opacity, or as the selected one, by Other Vehicles in Map Settings.
  */
 export function VehicleLayer() {
   const map = useMap()
@@ -45,7 +44,7 @@ export function VehicleLayer() {
     const draw = (v: VehicleInfo) => {
       const at = place(v), on = v.key === selected
       const p = at && project3(map, at)
-      if (!at || !p || (!on && others === 'Hidden')) return
+      if (!at || !p) return
       ctx.save()
       ctx.translate(p.x, p.y)
       if (!on && others !== 'Normal') ctx.globalAlpha = 0.5

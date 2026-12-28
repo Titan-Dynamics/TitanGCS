@@ -142,11 +142,10 @@ export class Vehicles {
     const { scale, selected, hide } = options
     const colors = [rgb(options.colors.primary, 'map.vehicle.primary'), rgb(options.colors.secondary, 'map.vehicle.secondary')]
     const out: Drawn[] = []
-    // TP's InactiveDisplayStyle: the others as the selected one, at half opacity, or not there
+    // Map Settings, Other Vehicles: as the selected one, or at half opacity
     const others = readSetting('GMapMarkerBase_InactiveStyle', 'Transparent')
     for (const p of poses.all().sort((a, b) => Number(a.key === selected) - Number(b.key === selected))) {
       const own = p.key === selected
-      if (!own && others === 'Hidden') continue
       const shapes = this.#geometry(p.name, options)
       if (!shapes) continue
       const { box } = shapes

@@ -2423,6 +2423,7 @@
   "Mode {0}": ["Modo {0}", "Mode {0}", "Modus {0}"],
   "Model": ["Modelo", "Modèle", "Modell"],
   "Model File": ["Archivo del modelo", "Fichier du modèle", "Modelldatei"],
+  "Model Scale": ["Escala del modelo", "Échelle du modèle", "Modellgröße"],
   "Modes": ["Modos", "Modes", "Modi"],
   "Modes A and S, and ADS-B, without altitude": ["Modos A y S, y ADS-B, sin altitud", "Modes A et S, et ADS-B, sans altitude", "Modi A und S und ADS-B, ohne Höhe"],
   "Modes A, C and S, and ADS-B": ["Modos A, C y S, y ADS-B", "Modes A, C et S, et ADS-B", "Modi A, C und S und ADS-B"],

@@ -35,13 +35,13 @@ const keys = [
  * Height, by the maintainer: the chase camera starts behind the vehicle by the model's size, and is moved by dragging and the wheel.
  */
 const amounts = [
-  ['Camera FoV', keys3D.fov, in3D.fov, { min: 30, max: 120, step: 5, decimals: 0, unit: '°' }], ['Model Scale', keys3D.scale, in3D.scale, { min: 0.1, max: 10, step: 0.1, decimals: 2, unit: 'm' }],
+  ['Camera FoV', keys3D.fov, in3D.fov, { min: 30, max: 120, step: 5, decimals: 0, unit: '°' }],
   ['Cloud Density', keys3D.clouds, in3D.clouds, { min: 0, max: 100, step: 10, decimals: 0, unit: '%' }],
   ['Haze', HAZE, HAZE_DEFAULT, { min: 0, max: 100, step: 10, decimals: 0, unit: '%' }],
 ] as const
 
 /**
- * The one map's settings: TP's Map2DSettingsDialog.cs and, under 3D, what the tilted map takes of its Map3DSettingsDialog.cs.
+ * The one map's settings: TP's Map2DSettingsDialog.cs and what the tilted map takes of its Map3DSettingsDialog.cs.
  * A change shows at once, where TP applies them as the window closes; Reset puts back the defaults.
  */
 export function MapSettings({ onClose }: { onClose(): void }) {
@@ -77,13 +77,12 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <Line label="Line Length"><NumberField value={length} onChange={setLength} min={0} max={2000} step={10} width={110} unit="px" aria-label="Line Length" /></Line>
           </Group>
           <Group title="Vehicle">
-            <Line label="Other Vehicles"><Select label="Other Vehicles" value={others} onChange={setOthers} width={150} options={['Normal', 'Transparent', 'Hidden'].map((v) => ({ value: v, label: v }))} /></Line>
-            <Checkbox checked={tip !== ''} onChange={(on) => void tooltip(on)}>Show a tooltip on the vehicle</Checkbox>
-          </Group>
-          <Group title="3D">
             {amounts.map(([label, key, first, o]) => <Amount key={key} label={label} setting={key} first={first} {...o} />)}
-            <ModelColors />
             <Line label="Model File"><ModelFile /></Line>
+            <Amount label="Model Scale" setting={keys3D.scale} first={in3D.scale} min={0.1} max={10} step={0.1} decimals={2} unit="m" />
+            <ModelColors />
+            <Line label="Other Vehicles"><Select label="Other Vehicles" value={others === 'Normal' ? others : 'Transparent'} onChange={setOthers} width={150} options={['Normal', 'Transparent'].map((v) => ({ value: v, label: v }))} /></Line>
+            <Checkbox checked={tip !== ''} onChange={(on) => void tooltip(on)}>Show a tooltip on the vehicle</Checkbox>
             <Toggle label="Smooth movement" setting={keys3D.smooth} />
             <Toggle label="Trackpad controls" setting={TRACKPAD} />
           </Group>

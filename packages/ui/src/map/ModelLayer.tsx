@@ -111,13 +111,13 @@ export function ModelLayer({ hide, traffic = true }: { hide?: string | undefined
     repaint(map)
   }, [map, scale, primary, secondary, stlPath, selected, hide, traffic])
   // Their lines, with every frame as they move: the selected one's, and the others' where they are drawn as it is
-  // (InactiveDisplayStyle Normal); not of the one looked from, whose view they would cross
+  // (Map Settings, Other Vehicles: Normal); not of the one looked from, whose view they would cross
   useEffect(() => {
     const poses = posesOf(map), scene = sceneOf(map)
     let was: Shapes3 | undefined
     const off = poses.use(() => {
       const others = readSetting('GMapMarkerBase_InactiveStyle', 'Transparent')
-      const lines = poses.all().filter((p) => p.key !== hide && (p.key === selected || others !== 'Hidden'))
+      const lines = poses.all().filter((p) => p.key !== hide)
         .flatMap((p) => [...(p.key === selected || others === 'Normal' ? vehicleLines(map, p) : []), ...avoidRings(map, p)])
       // what has not moved is not given again
       const now = lines.length ? { lines } : undefined
