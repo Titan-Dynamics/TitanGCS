@@ -143,7 +143,7 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
         <Ghost />
         <PoiLayer />
         <VehicleLayer />
-        <ModelLayer />
+        <ModelLayer traffic={false} />
         {extensions.map((x, i) => x.Layer && <ErrorBoundary key={i} name="A part of PLAN"><x.Layer /></ErrorBoundary>)}
         <MarkedArea /><Drawn /><Measure /><Boxes />
         <ProfileMark profile={profile} />

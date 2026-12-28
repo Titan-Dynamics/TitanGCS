@@ -91,13 +91,16 @@ function useAirportHover(list: readonly Airport[]): { at: LngLat; text: string }
   return useMemo(() => tip && { at: tip, text: tip.name }, [tip])
 }
 
-/** What the sky and the ground allow: airports, no-fly zones and US TFRs, each by its setting. PLAN has the airports always, as TP does. */
+/**
+ * What the sky and the ground allow: airports, no-fly zones and US TFRs, each by its setting. PLAN has the airports always, as
+ * TP does, and no aircraft.
+ */
 export function Airspace({ plan = false }: { plan?: boolean }) {
   const airports = useSetting('showairports', true)[0], zones = useSetting('ShowNoFly', true)[0], tfrs = useSetting('showtfr', true)[0]
   const map = useMap()
-  // the aircraft are asked for around it where no vehicle says where it is
+  // the aircraft are asked for around FLY's map where no vehicle says where it is
   const center = useCenter(1000)
-  useEffect(() => { void link.call('traffic.center', { lat: center.lat, lng: center.lng }).catch(() => {}) }, [center, map])
+  useEffect(() => { if (!plan) void link.call('traffic.center', { lat: center.lat, lng: center.lng }).catch(() => {}) }, [center, map, plan])
   return <>
     <AirportsLayer on={airports || plan} />
     <NoFlyLayer on={zones} />

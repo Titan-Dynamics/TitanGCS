@@ -179,7 +179,7 @@ const CORNERS = 0.225
 const GLOW_FROM = 30
 interface Glow { lat: number; lng: number; alt: number; color: readonly number[]; radius: number; away: number; /** its own color, 0 to 1, and how much of it is seen */ tint: readonly number[]; alpha: number; /** the ground under it, m above sea level */ ground: number; name: string; heading: number; /** degrees, right down for more */ bank: number; scale: number; /** how much of it is to be seen, 0 to 1 */ seen: number }
 
-export interface ModelOptions { scale: number; color: string; stlPath: string; selected: string | undefined; hide: string | undefined }
+export interface ModelOptions { scale: number; color: string; stlPath: string; selected: string | undefined; hide: string | undefined; /** the aircraft around are drawn */ traffic: boolean }
 interface Drawn { lat: number; lng: number; alt: number; turn: Mat4; geometry: BufferGeometry; color: readonly number[]; opacity: number; /** to a meter of the model's own, and the least it is on the screen */ k: number; least: number }
 
 class Models implements CustomLayerInterface {
@@ -208,7 +208,7 @@ class Models implements CustomLayerInterface {
   readonly #solids = new Map<string, { lit: BufferGeometry; edge: BufferGeometry; discs: BufferGeometry[]; low: number }>()
   #square: BufferGeometry | undefined
   #gone = false
-  options: ModelOptions = { scale: defaults.scale, color: defaults.color, stlPath: '', selected: undefined, hide: undefined }
+  options: ModelOptions = { scale: defaults.scale, color: defaults.color, stlPath: '', selected: undefined, hide: undefined, traffic: true }
 
   /** `over`: a canvas over the map and its markers, as large as the map */
   constructor(map: GlMap, over: HTMLCanvasElement) {
@@ -296,6 +296,7 @@ class Models implements CustomLayerInterface {
   }
   /** The aircraft around, the farthest first. */
   #traffic(): Glow[] {
+    if (!this.options.traffic) return []
     const now = Date.now()
     // how far each is from the selected vehicle, or from the middle of the map without one: what TP's 3D map colors it by
     const middle = this.#map.getCenter(), from = trafficFrom({ lat: middle.lat, lng: middle.lng })
@@ -540,8 +541,11 @@ function avoidRings(map: GlMap, p: Pose): Line3[] {
   })
 }
 
-/** `hide`: the vehicle that is looked from: its model fades out as the camera comes to it, and its lines are not drawn. */
-export function ModelLayer({ hide }: { hide?: string | undefined }) {
+/**
+ * `hide`: the vehicle that is looked from: its model fades out as the camera comes to it, and its lines are not drawn.
+ * `traffic`: the aircraft around are drawn; not on PLAN's map, which has none in TP (FlightPlanner.cs).
+ */
+export function ModelLayer({ hide, traffic = true }: { hide?: string | undefined; traffic?: boolean }) {
   const map = useMap()
   const over = useRef<HTMLCanvasElement>(null)
   const scenes = useSceneVehicles()
@@ -562,6 +566,7 @@ export function ModelLayer({ hide }: { hide?: string | undefined }) {
   // While ADSB is on and has aircraft, the map is drawn every frame where it is seen, so that they fly on smoothly between
   // its words, as they do with a vehicle that moves: with none, nothing else draws it again (by the maintainer)
   useEffect(() => {
+    if (!traffic) return
     let frame = 0
     const tick = () => {
       frame = requestAnimationFrame(tick)
@@ -582,11 +587,11 @@ export function ModelLayer({ hide }: { hide?: string | undefined }) {
       off()
       cancelAnimationFrame(frame)
     }
-  }, [map])
+  }, [map, traffic])
   useEffect(() => {
-    if (layer.current) layer.current.options = { scale, color, stlPath, selected, hide }
+    if (layer.current) layer.current.options = { scale, color, stlPath, selected, hide, traffic }
     map.triggerRepaint()
-  }, [map, scale, color, stlPath, selected, hide])
+  }, [map, scale, color, stlPath, selected, hide, traffic])
   // Their lines, with every frame as they move: the selected one's, and the others' where they are drawn as it is (TP's
   // InactiveDisplayStyle Normal); not of the one looked from, whose view they would cross
   useEffect(() => {
