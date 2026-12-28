@@ -46,7 +46,7 @@ export interface ImageOptions {
   dir: string
   /** the user's own program, folder of programs, or built ArduPilot tree */
   own: string | undefined
-  /** the simulators that come with the app: `<platform>-<arch>/`, `default_params/`, `aircraft/` and vehicleinfo.py. Only macOS has them. */
+  /** the simulators that come with the app: `<platform>-<arch>/`, `default_params/`, `aircraft/` and vehicleinfo.py. Only macOS has the programs. */
   bundled?: string | undefined
   offline: boolean
   platform: NodeJS.Platform
@@ -160,11 +160,13 @@ const autotestOf = async (own: string): Promise<string | undefined> => {
 /** The default parameters for a model, as one file's text; empty when it has none or they can't be had. */
 export async function defaultParams(kind: Kind, model: string, o: ImageOptions): Promise<string> {
   const tree = o.own ? await autotestOf(o.own) : undefined
-  const bundled = !o.own && (await bundledProgram(kind, o)) ? o.bundled : undefined
+  const programs = !o.own && (await bundledProgram(kind, o)) !== undefined
+  const shipped = async (file: string): Promise<string | undefined> => o.bundled
+    && readFile(file === 'vehicleinfo.py' ? join(o.bundled, file) : join(o.bundled, 'default_params', basename(file)), 'utf8').catch(() => undefined)
   // a tree's own go with the program that was built from it, and so do those that come with the app
   const read = async (file: string, url: string): Promise<string | undefined> => {
     if (tree) return readFile(join(tree, file), 'utf8').catch(() => undefined)
-    if (bundled) return readFile(file === 'vehicleinfo.py' ? join(bundled, file) : join(bundled, 'default_params', basename(file)), 'utf8').catch(() => undefined)
+    if (programs) return shipped(file)
     const path = join(o.dir, file)
     if (!o.offline) {
       try {
@@ -173,7 +175,8 @@ export async function defaultParams(kind: Kind, model: string, o: ImageOptions):
         o.signal.throwIfAborted()
       }
     }
-    return readFile(path, 'utf8').catch(() => undefined)
+    // without its parameters a quadplane is a plane: the app's own copy, where the server gives none and none was had before
+    return readFile(path, 'utf8').catch(() => shipped(file))
   }
   o.progress({ percent: -1, text: 'Getting the default parameters' })
   const info = await read(tree ? join('pysim', 'vehicleinfo.py') : 'vehicleinfo.py', `${ROOT}vehicleinfo.py`)

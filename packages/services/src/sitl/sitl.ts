@@ -42,7 +42,7 @@ export const MODELS = ['', 'quadplane', 'xplane', 'xplane-heli', 'firefly', '+',
   'calibration', 'plane-jet', 'sailboat', 'motorboat', 'morse-rover', 'rover-skid', 'plane-3d']
 export const HOME = { name: 'Apollo XI Field', lat: 34.174424, lng: -118.480992, heading: 324 }
 /** What TP's four pictures start; vectored is ArduSub's own default. */
-const DEFAULT_MODEL: Record<Vehicle, string> = { copter: '+', plane: 'plane', rover: 'rover', sub: 'vectored' }
+const DEFAULT_MODEL: Record<Vehicle, string> = { copter: 'quad', plane: 'plane', rover: 'rover', sub: 'vectored' }
 
 /** Words as a shell splits them, with quotes; nothing is expanded. */
 export function splitArgs(text: string): string[] {
@@ -142,7 +142,7 @@ export class Sitl {
     return {
       run: this.#run, running: this.#running.length > 0, ...this.#what,
       printed: [...this.#printed].map(([vehicle, p]) => ({ vehicle, lines: linesOf(p) })).filter((p) => p.lines.length > 0),
-      instances: this.#running.map((v) => ({ instance: v.instance, port: FIRST_PORT + 10 * v.instance, sysid: v.sysid, running: v.ready, camera: v.camera.status })),
+      instances: this.#running.map((v) => ({ instance: v.instance, port: FIRST_PORT + 10 * v.instance, ...(v.radio && { radio: v.radio.port }), sysid: v.sysid, running: v.ready, camera: v.camera.status })),
     }
   }
 

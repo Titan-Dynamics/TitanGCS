@@ -130,6 +130,11 @@ describe('simulator programs', () => {
     const o = options({ bundled, platform: 'darwin', arch: 'arm64' })
     for (const release of ['DEV', 'OFFICIAL', 'asDownloaded'] as const) expect(await simulatorImage('copter', release, o)).toBe(program)
     expect(await defaultParams('copter', '+', o)).toBe('A 1\n')
+    // where only the parameters are the app's, they stand in for those that can't be had, and not for those that can
+    const windows = { ...o, platform: 'win32' as const, arch: 'x64' }
+    expect(await defaultParams('copter', '+', { ...windows, fetch: fakeFetch(() => new Response('', { status: 503 })).fetch })).toBe('A 1\n')
+    expect(await defaultParams('copter', '+', { ...windows, offline: true })).toBe('A 1\n')
+    expect(await defaultParams('copter', '+', { ...windows, dir: tempDir(), fetch: fakeFetch((url) => new Response(String(url).endsWith('.py') ? info : 'A 2')).fetch })).toBe('A 2\n')
     expect(await programFor('copter', 'tracker', o)).toBe('tracker')
     expect(await programFor('copter', 'tracker', { ...o, platform: 'win32', arch: 'x64' })).toBe('copter')
     await expect(simulatorImage('copter', 'DEV', { ...o, arch: 'x64' })).rejects.toThrow('Build it from the ArduPilot source')

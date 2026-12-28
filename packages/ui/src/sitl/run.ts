@@ -28,12 +28,26 @@ export interface StartOptions { vehicle: SitlVehicle; model: string; home: Home;
 const idle: SitlStatus = { run: 0, running: false, printed: [] }
 /** `printed` is all of it: the status has only what came last */
 export const useSitl = create<{ status: SitlStatus; printed: readonly Printed[]; starting: { what: string; /** several vehicles */ swarm: boolean; percent: number; text: string; cancel(): void } | undefined }>(() => ({ status: idle, printed: [], starting: undefined }))
-services.on('sitl', (status) => useSitl.setState((s) => ({ status, printed: added(status.run === s.status.run ? s.printed : [], status.printed) })))
-services.onAttach(() => void services.call('sitl.status', {}).then((status) => useSitl.setState({ status, printed: added([], status.printed) }), () => undefined))
 
-/** the simulator's own connections, by the port each is on */
-const ports = new Set<number>()
-export const simulated = () => Object.values(useLinks.getState().links).filter((l) => (l.kind === 'tcp' || l.kind === 'udpcl') && [...ports].some((p) => l.label.endsWith(`127.0.0.1:${p}`)))
+/**
+ * The simulator's ports: `ports`, those this window connected to, and `running`, those of what runs, by its status. A link that a
+ * person opened to it is on one of these, and so is every link once the window was loaded again.
+ */
+const ports = new Set<number>(), running = new Set<number>()
+const linksOn = (...at: number[]) => Object.values(useLinks.getState().links).filter((l) => (l.kind === 'tcp' || l.kind === 'udpcl') && at.some((p) => l.label.endsWith(`127.0.0.1:${p}`)))
+/** The connections to the simulator. */
+export const simulated = () => linksOn(...ports, ...running)
+
+function took(status: SitlStatus, before: readonly Printed[]): void {
+  // a vehicle is also reached 2 and 3 after its first port (its SERIAL1 and SERIAL2)
+  for (const i of status.instances ?? []) for (const p of [i.port, i.port + 2, i.port + 3, i.radio]) if (p !== undefined) running.add(p)
+  useSitl.setState({ status, printed: added(before, status.printed) })
+}
+services.on('sitl', (status) => {
+  const s = useSitl.getState()
+  took(status, status.run === s.status.run ? s.printed : [])
+})
+services.onAttach(() => void services.call('sitl.status', {}).then((status) => took(status, []), () => undefined))
 
 async function join(port: number, label: string, getParams: boolean, kind: 'tcp' | 'udpcl' = 'tcp'): Promise<boolean> {
   ports.add(port)
@@ -65,18 +79,19 @@ async function leave(): Promise<void> {
   heard = false
   await Promise.all([leaveHud(), ...simulated().map((l) => disconnect(l.id))])
   ports.clear()
+  running.clear()
 }
 
 /** Whether a vehicle was heard on a link to the simulator that runs. */
 let heard = false
 /**
- * Once every link to it was disconnected after a vehicle was heard on one, it is stopped as Stop does. A connect that fails leaves
+ * Once every link this window opened to it was disconnected after a vehicle was heard on one, it is stopped as Stop does. A connect that fails leaves
  * it running, and so does a link that is lost: a vehicle that reboots drops its own, which TP opens again by itself and a person
  * does here. TP SITL.Layout.cs WatchLinks.
  */
 useLinks.subscribe(() => {
   if (ports.size === 0 || useSitl.getState().starting) return
-  const links = simulated()
+  const links = linksOn(...ports)
   if (links.some((l) => l.vehicles.length > 0)) heard = true
   else if (heard && links.length === 0) void stopSitl()
 })
@@ -130,4 +145,6 @@ export async function stopSitl(): Promise<void> {
   useSitl.getState().starting?.cancel()
   await leave()
   await services.call('sitl.stop', {}).catch((e: unknown) => showMessage('Error', `The simulator was not stopped\n${String(e)}`))
+  // it said its ports until it had ended
+  running.clear()
 }

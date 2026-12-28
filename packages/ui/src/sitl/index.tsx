@@ -161,7 +161,7 @@ export default function Sitl() {
         )}
         <div className={cx('cards', active && 'off')}><fieldset disabled={active}>
           {/* one at a time, kept for the next time: TP SITL.Layout.cs Pick */}
-          <Tiles label="Vehicle" least={170} value={tile.id} onPick={(id: number) => setVehicle(id)} options={tiles.map((t) => ({
+          <Tiles label="Vehicle" least={170} value={tile.id} onPick={(id: number) => { setVehicle(id); /* a model is one vehicle's */ setModel('') }} options={tiles.map((t) => ({
             value: t.id, title: t.name, text: t.about, label: t.name, art: <svg className="sitl-art" width="56" height="56" viewBox="0 0 64 64" fill="currentColor">{t.picture}</svg>,
           }))} />
           <Card title="Home Location">

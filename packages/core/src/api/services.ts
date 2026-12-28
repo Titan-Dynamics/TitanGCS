@@ -48,7 +48,7 @@ export interface ElevationModel {
 export interface TerrainGrid { heights: Float32Array; loading: boolean; tooWide: boolean }
 export interface SortedLogs { moved: number; deleted: number; skipped: { path: string; reason: string }[] }
 export interface TlogEntry { path: string; name: string; size: number; modified: number }
-export interface SitlInstance { instance: number; port: number; sysid: number; running: boolean; camera: SitlCamera }
+export interface SitlInstance { instance: number; port: number; /** its simulated transmitter's, UDP */ radio?: number; sysid: number; running: boolean; camera: SitlCamera }
 /** What one simulator printed, oldest first. `vehicle` is its number in a swarm, from 1, and 0 for one alone. */
 export interface SitlOutput { vehicle: number; lines: string[] }
 export interface SitlStatus {
