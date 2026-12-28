@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Sight } from '../src/shell/shown.ts'
 import { driftDelay, pixelsOnSheet, type Lens } from '../src/map/drift.ts'
 import { Scene3D, type Line3 } from '../src/map/scene3d.ts'
-import { frameLoop, keepInSight, mapSight, repaint, setMapSight, type Frames } from '../src/map/sight.ts'
+import { drawInSight, frameLoop, keepInSight, mapSight, repaint, setMapSight, type Frames } from '../src/map/sight.ts'
 
 /** A screen that is put in and out of sight by the test. */
 function screen(on = true) {
@@ -160,6 +160,27 @@ describe('a map out of sight', () => {
     repaint(map)
     expect(map.triggerRepaint).toHaveBeenCalledTimes(1)
     loop.stop()
+  })
+  it('is not drawn for what MapLibre asks itself, but once as it is back, and for a picture of it', () => {
+    const { map, sight } = fakeMap(screen()), draw = vi.mocked(map.triggerRepaint), off = drawInSight(map)
+    map.triggerRepaint()
+    expect(draw).toHaveBeenCalledTimes(1)
+    sight.turn(false)
+    // a line that is changed, a tile that came
+    map.triggerRepaint()
+    map.triggerRepaint()
+    expect(draw).toHaveBeenCalledTimes(1)
+    sight.turn(true)
+    expect(draw).toHaveBeenCalledTimes(2)
+    sight.turn(false)
+    const release = keepInSight(map)
+    map.triggerRepaint()
+    expect(draw).toHaveBeenCalledTimes(4)
+    release()
+    map.triggerRepaint()
+    off()
+    sight.turn(true)
+    expect(draw).toHaveBeenCalledTimes(4)
   })
   it('stays in sight until the last picture is done, and tells nothing that was in sight already', () => {
     const { map, sight } = fakeMap(screen(false)), heard: boolean[] = []

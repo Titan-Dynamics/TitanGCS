@@ -14,7 +14,7 @@ import { readSetting, services, useUnits, useVehicles, writeSetting } from '../s
 import { useShown } from '../shell/shortcuts.ts'
 import { useSight } from '../shell/shown.ts'
 import { placeOnReturn } from './place.ts'
-import { mapSight, setMapSight } from './sight.ts'
+import { drawInSight, mapSight, setMapSight } from './sight.ts'
 import { blenderControls, deepest, dress, setDeepest, viewZoom, zoomBy } from './camera.ts'
 import { scaleBar } from './scale.ts'
 import { sky } from './sky.ts'
@@ -176,6 +176,7 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
     setFailed(false)
     // before anything is put on it, which rests while it is out of sight
     setMapSight(m, sight)
+    const rest = drawInSight(m)
     m.touchZoomRotate.disableRotation()
     // two fingers dragged up would tilt it without its terrain: the 3D button and the middle button do (camera.ts)
     m.touchPitch.disable()
@@ -234,6 +235,7 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
     sizes.observe(box.current!)
     return () => {
       sizes.disconnect()
+      rest()
       // the next map, of this screen or another, goes on from here
       if (timer !== undefined && was.current) save()
       clearTimeout(timer)
@@ -244,8 +246,6 @@ export function MapView({ provider = '', remember = 'maplast', tilt = false, onC
       m.remove()
     }
   }, [remember, tilt, sight])
-  // Out of sight nothing draws it (sight.ts): as it is back it is drawn again, as everything on it is now
-  useEffect(() => (map ? mapSight(map).onChange((on) => { if (on) map.triggerRepaint() }) : undefined), [map])
 
   // A map that stays while another screen is open (Shell.tsx): as its screen is left it says where it is, before the map of
   // the one that is opened asks, and as it is back it goes there while no vehicle is connected (place.ts)
