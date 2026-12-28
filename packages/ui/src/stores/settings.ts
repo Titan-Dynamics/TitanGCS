@@ -1,26 +1,12 @@
 import { useCallback, useMemo } from 'react'
 import { create } from 'zustand'
+import { formatSetting, parseSetting, type SettingValue as Value, type Wide } from '@tgcs/core/settings/text.ts'
 import { desktop } from './clients.ts'
+
+export { formatSetting, parseSetting }
 
 /** TP's settings as main has them: text under TP's keys. Loaded before the first render. */
 const useSettings = create<{ values: Record<string, string> }>(() => ({ values: {} }))
-type Value = string | number | boolean
-/** `useSetting('x', 0)` is a number, not the type 0. */
-type Wide<T> = T extends boolean ? boolean : T extends number ? number : T extends string ? string : never
-
-/** The text as the fallback's type; the fallback when it cannot be read as one, as TP's GetBoolean and GetInt32 do. */
-export function parseSetting<T extends Value>(text: string | undefined, fallback: T): Wide<T> {
-  const same = fallback as unknown as Wide<T>
-  if (text === undefined) return same
-  if (typeof fallback === 'boolean') {
-    const t = text.trim().toLowerCase()
-    return (t === 'true' ? true : t === 'false' ? false : fallback) as Wide<T>
-  }
-  if (typeof fallback === 'number') return (text.trim() !== '' && Number.isFinite(Number(text)) ? Number(text) : fallback) as Wide<T>
-  return text as Wide<T>
-}
-/** TP writes "True" and "False". */
-export const formatSetting = (v: Value): string => (typeof v === 'boolean' ? (v ? 'True' : 'False') : String(v))
 
 export const readSetting = <T extends Value>(key: string, fallback: T): Wide<T> => parseSetting(useSettings.getState().values[key], fallback)
 
