@@ -119,6 +119,14 @@ test.describe('the joystick', () => {
     await dialog.getByRole('button', { name: 'OK' }).click()
     await expect(view.getByRole('row', { name: 'Button row 1', exact: true })).toContainText('Servo 9 to 1500')
 
+    // None for what it does frees the row
+    await view.getByRole('combobox', { name: 'Row 2 button', exact: true }).click()
+    await page.getByRole('option', { name: '1', exact: true }).click()
+    await view.getByRole('combobox', { name: 'Row 2 function', exact: true }).click()
+    await page.getByRole('option', { name: 'None', exact: true }).click()
+    await expect(view.getByRole('combobox', { name: 'Row 2 button', exact: true })).toContainText('None')
+    await expect(view.getByRole('combobox', { name: 'Row 2 function', exact: true })).toHaveCount(0)
+
     // Save is lit while there are changes to keep
     const save = view.getByRole('button', { name: 'Save', exact: true })
     await expect(save).toHaveAttribute('aria-pressed', 'true')

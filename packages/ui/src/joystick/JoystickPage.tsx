@@ -128,7 +128,8 @@ function Channels() {
   )
 }
 
-const FUNCTIONS: readonly Option<ButtonFunction>[] = functionInfo.map((f) => ({ value: f.function, label: f.name, group: f.group }))
+/** None frees the row, its button too: one that does nothing is not kept */
+const FUNCTIONS: readonly Option<ButtonFunction | 'None'>[] = [{ value: 'None', label: 'None' }, ...functionInfo.map((f) => ({ value: f.function, label: f.name, group: f.group }))]
 function Buttons() {
   const { config, type, connected, axes } = useJoystick()
   const count = useJoystickLive((s) => s.reading?.buttons.length ?? 0)
@@ -165,7 +166,7 @@ function Buttons() {
                 return n >= 0 ? () => setButton(slot, { buttonno: n }) : undefined
               }
             }} /></>,
-            set && <Select label={`Row ${slot + 1} function`} small value={b.function} options={FUNCTIONS} width="100%" onChange={(f: ButtonFunction) => setButton(slot, { ...noButton, buttonno: b.buttonno, function: f })} />,
+            set && <Select label={`Row ${slot + 1} function`} small value={b.function} options={FUNCTIONS} width="100%" onChange={(f: ButtonFunction | 'None') => setButton(slot, f === 'None' ? noButton : { ...noButton, buttonno: b.buttonno, function: f })} />,
             // what it is set to, which opens its settings
             set && hasSettings(b.function) && <Button size="small" className="set" aria-label={`Row ${slot + 1} settings`} tip="Change what it is set to" onClick={() => void edit(slot, b)}>{describeButton(b, (n) => mounts.find((m) => m.value === n)?.label)}</Button>,
           ]} />
