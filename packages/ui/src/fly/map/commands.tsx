@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { CommandResult, VehicleInfo } from '@tgcs/core/api/link.ts'
 import { MAV_CMD, MAV_FRAME } from '@tgcs/core/mavlink/generated/enums.ts'
-import { ALT_MODES } from '@tgcs/core/mission/items.ts'
+import { ALT_MODES, altModeOf } from '@tgcs/core/mission/items.ts'
 import { Button, confirm, Dialog, Field, Pad, prompt, Segmented, Select, showError, showMessage, Slide } from '../../components/index.ts'
 import { Popover } from '../../components/Popover.tsx'
 import { ask } from '../../components/dialogs.tsx'
@@ -39,16 +39,19 @@ async function run(title: string, command: () => Promise<CommandResult | void>):
 }
 
 interface GuidedAlt { /** meters */ alt: number; frame: number }
-/**
- * The altitude chosen for each vehicle, until it is sent somewhere with another: TP's MAV.GuidedMode.z, which Fly To Here
- * Alt sets and any guided target replaces.
- */
+/** What Set altitude chose for each vehicle, until it is sent somewhere with another. */
 const chosen = new Map<string, GuidedAlt & { over: VehicleInfo['guided'] }>()
-export function guidedAlt(v: VehicleInfo): GuidedAlt | undefined {
+/** That of the place the vehicle was last sent to, or what was chosen since. */
+function guidedAlt(v: VehicleInfo): GuidedAlt | undefined {
   const c = chosen.get(v.key)
   const same = c && c.over?.alt === v.guided?.alt && c.over?.lat === v.guided?.lat && c.over?.lng === v.guided?.lng && c.over?.frame === v.guided?.frame
   if (c && same) return c
   return v.guided && v.guided.alt !== 0 ? { alt: v.guided.alt, frame: v.guided.frame } : undefined
+}
+/** The one it flies at, in whole display units; undefined on the ground. */
+function flownAlt(v: VehicleInfo): GuidedAlt | undefined {
+  const now = readField<number>('alt', v.key) ?? 0, { multiplier } = readUnits().alt
+  return readField<boolean>('armed', v.key) === true && now > 2 ? { alt: Math.round(now * multiplier) / multiplier, frame: REL } : undefined
 }
 
 /** A place on the screen: where the press was that asks for something. */
@@ -97,52 +100,59 @@ function AltPad({ value, frame, unit, onAnswer }: Parameters<typeof AltDialog>[0
   )
 }
 
-/** Set altitude. TP flyToHereAltToolStripMenuItem_Click: asks for it, where the press was, and sends a vehicle already in Guided to it. */
-export async function flyToHereAlt(from: Point | undefined = pressed): Promise<GuidedAlt | undefined> {
-  const v = await target()
-  if (!v) return undefined
-  const { alt: unit } = readUnits()
-  const text = readSetting('guided_alt', ((v.firmware === 'ArduCopter2' ? 10 : 100) * unit.multiplier).toFixed(0))
-  const answer = await ask<{ alt: string; frame: number } | null>((done) =>
-    <AltDialog value={text} frame={readSetting('guided_alt_frame', REL as number)} unit={unit.name} at={from} onAnswer={done} />)
+/** Asks how high to go, where the press was: the vehicle's last target's, or what was typed last. */
+async function askAlt(v: VehicleInfo, from: Point | undefined = pressed): Promise<GuidedAlt | undefined> {
+  const { alt: unit } = readUnits(), last = guidedAlt(v)
+  const text = last ? (last.alt * unit.multiplier).toFixed(0) : readSetting('guided_alt', ((v.firmware === 'ArduCopter2' ? 10 : 100) * unit.multiplier).toFixed(0))
+  const frame = (last && altModeOf(last.frame)) ?? readSetting('guided_alt_frame', REL as number)
+  const answer = await ask<{ alt: string; frame: number } | null>((done) => <AltDialog value={text} frame={frame} unit={unit.name} at={from} onAnswer={done} />)
   if (!answer) return undefined
   writeSetting('guided_alt', answer.alt)
   writeSetting('guided_alt_frame', answer.frame)
-  // the newest: it may have been sent somewhere while the window was open
-  const now = useVehicles.getState().vehicles[v.key] ?? v
-  const alt = Number(answer.alt) / unit.multiplier
-  const next = { alt, frame: answer.frame, over: now.guided }
-  chosen.set(v.key, next)
-  if (alt !== 0 && readField<string>('mode', v.key) === 'Guided' && now.guided && (now.guided.lat !== 0 || now.guided.lng !== 0))
-    await run('Set altitude', () => link.call('vehicle.guided', { vehicle: v.key, lat: now.guided!.lat, lng: now.guided!.lng, alt, frame: answer.frame }))
-  return next
+  return { alt: Number(answer.alt) / unit.multiplier, frame: answer.frame }
 }
 
-/** Go here. TP goHereToolStripMenuItem_Click: asks for the altitude first if there is none yet, where the press was. */
-export async function flyToHere(at: LngLat, from: Point | undefined = pressed): Promise<void> {
+/** Set altitude, in the ring under a finger: sends a vehicle in Guided to it where it is, and is kept for the next Go here. */
+export async function setAltitude(): Promise<void> {
+  const v = await target()
+  const to = v && (await askAlt(v))
+  if (!to) return
+  // the newest: it may have been sent somewhere while the window was open
+  const { guided } = useVehicles.getState().vehicles[v.key] ?? v
+  chosen.set(v.key, { ...to, over: guided })
+  if (to.alt !== 0 && readField<string>('mode', v.key) === 'Guided' && guided && (guided.lat !== 0 || guided.lng !== 0))
+    await run('Set altitude', () => link.call('vehicle.guided', { vehicle: v.key, lat: guided.lat, lng: guided.lng, ...to }))
+}
+
+/**
+ * Go here: asks for the altitude every time, where the press was. `quick`, a double click, does not: it goes at the last
+ * target's, or at the one the vehicle flies at. On the ground with neither there is none to go by, and it asks.
+ */
+export async function flyToHere(at: LngLat, from?: Point, quick = false): Promise<void> {
   const v = await target()
   if (!v) return
   if (isTouch()) return begin(v, at)
-  const to = guidedAlt(v) ?? (await flyToHereAlt(from))
+  const to = (quick ? guidedAlt(v) ?? flownAlt(v) : undefined) ?? (await askAlt(v, from))
   if (!to || to.alt === 0) return
-  await run('Go here', () => link.call('vehicle.guided', { vehicle: v.key, lat: at.lat, lng: at.lng, alt: to.alt, frame: to.frame }))
+  await sendTo(v.key, at, to.alt, to.frame)
 }
 
 /** On touch nothing goes there yet: the point is shown with the altitude, to be moved, and a slide sends it. */
-function begin(v: VehicleInfo, at: LngLat): void {
-  const known = guidedAlt(v), unit = readUnits().alt
+function begin(v: VehicleInfo, at: LngLat, alt?: number): void {
   // flying, it starts with the altitude it is at: one kept from another day would send it down
-  const now = readField<number>('alt', v.key) ?? 0, flies = readField<boolean>('armed', v.key) === true && now > 2
-  const alt = known?.alt ?? (flies ? Math.round(now * unit.multiplier) : Number(readSetting('guided_alt', ''))) / unit.multiplier
+  const known = guidedAlt(v) ?? flownAlt(v)
   navigate('fly')
-  useTouchState.setState({ ring: undefined, up: false, going: { at, alt: alt || (v.firmware === 'ArduCopter2' ? 10 : 100), frame: known?.frame ?? (flies ? REL : readSetting('guided_alt_frame', REL as number)) } })
+  useTouchState.setState({ ring: undefined, up: false, going: {
+    at, alt: alt || known?.alt || Number(readSetting('guided_alt', '')) / readUnits().alt.multiplier || (v.firmware === 'ArduCopter2' ? 10 : 100),
+    frame: known?.frame ?? readSetting('guided_alt_frame', REL as number),
+  } })
 }
 /** What the slide of Go here sends. */
 export async function sendTo(vehicle: string, at: LngLat, alt: number, frame: number): Promise<boolean> {
   return run('Go here', () => link.call('vehicle.guided', { vehicle, lat: at.lat, lng: at.lng, alt, frame }))
 }
 
-/** Go to coords: 'lat;long;alt' in the planner's unit, or 'lat;long' at the altitude of the last Fly To. */
+/** Go to coords: 'lat;long;alt' in the planner's unit, or 'lat;long', which asks for the altitude. */
 export async function flyToCoords(): Promise<void> {
   const v = await target()
   if (!v) return
@@ -152,14 +162,10 @@ export async function flyToCoords(): Promise<void> {
   })
   const p = text === null ? undefined : parseCoords(text)
   if (!p) return
-  const known = guidedAlt(v)
-  const to = p.alt === undefined ? known ?? (await flyToHereAlt())
-    : { alt: p.alt / readUnits().alt.multiplier, frame: known?.frame ?? readSetting('guided_alt_frame', REL as number) }
+  const typed = p.alt === undefined ? undefined : p.alt / readUnits().alt.multiplier
+  if (isTouch()) return begin(v, p, typed)
+  const to = typed === undefined ? await askAlt(v) : { alt: typed, frame: guidedAlt(v)?.frame ?? readSetting('guided_alt_frame', REL as number) }
   if (!to || to.alt === 0) return
-  if (isTouch()) {
-    navigate('fly')
-    return useTouchState.setState({ going: { at: p, alt: to.alt, frame: to.frame } })
-  }
   await run('Go to coords', () => link.call('vehicle.guided', { vehicle: v.key, lat: p.lat, lng: p.lng, alt: to.alt, frame: to.frame }))
 }
 

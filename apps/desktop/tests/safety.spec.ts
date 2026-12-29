@@ -200,18 +200,25 @@ test.describe('feet and knots', () => {
     }
     const last = async (name: string) => (await sent(page, name)).at(-1) as Sent & { z?: number }
     const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog'))
-    // Set altitude is in the menu in Guided, where it is of use
-    await page.getByRole('button', { name: /^Flight mode: / }).click()
-    // the option's own name has its Dock button's in it
-    await page.getByRole('dialog', { name: 'Flight modes' }).getByRole('option').filter({ has: page.getByText('Guided', { exact: true }) }).click()
-    await expect(page.getByRole('button', { name: 'Flight mode: Guided' })).toBeVisible()
-    await menu('Set altitude')
-    await expect(dialog).toContainText('ft')
-    await dialog.getByRole('textbox').fill('300')
-    await page.keyboard.press('Enter')
-    await expect(dialog).toHaveCount(0)
-    await menu('Go here')
-    await expect.poll(async () => (await last('vehicle.guided'))?.alt).toBeCloseTo(91.44, 2)
+    // Go here asks how high each time, from either menu, and nothing is sent before it is answered
+    const go = async (button: 'left' | 'right', frame: string, feet: string) => {
+      const before = (await sent(page, 'vehicle.guided')).length
+      await page.getByRole('application', { name: 'Map', exact: true }).click({ button, position: { x: 300, y: 300 } })
+      await page.getByRole('menuitem', { name: 'Go here' }).click()
+      await expect(dialog).toContainText('ft')
+      expect(await sent(page, 'vehicle.guided')).toHaveLength(before)
+      await dialog.getByRole('combobox', { name: 'Altitude frame' }).click()
+      await page.getByRole('option', { name: frame, exact: true }).click()
+      await dialog.getByRole('textbox').fill(feet)
+      await page.keyboard.press('Enter')
+      await expect(dialog).toHaveCount(0)
+      await expect.poll(async () => (await sent(page, 'vehicle.guided')).length).toBe(before + 1)
+      return last('vehicle.guided') as unknown as Promise<{ alt: number; frame: number }>
+    }
+    for (const [button, frame, feet, is] of [['right', 'Terrain', '300', [10, 91.44]], ['left', 'Absolute', '400', [0, 121.92]], ['right', 'Relative', '200', [3, 60.96]]] as const) {
+      const to = await go(button, frame, feet)
+      expect([to.frame, Number(to.alt.toFixed(2))]).toEqual(is)
+    }
     await menu('Go to coords')
     await dialog.getByRole('textbox').fill('-35.36;149.16;200')
     await page.keyboard.press('Enter')

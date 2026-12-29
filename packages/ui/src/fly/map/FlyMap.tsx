@@ -28,7 +28,7 @@ import { AreaSelect, drawnSince, MapView, PropagationLayer, MapMarker, recordTra
 import { HEIGHTS, windIn } from '../../map/wind.ts'
 import { useShownWind } from '../../map/use-wind.ts'
 import { fastRef, readField, selectVehicle, useAllFields, useField, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList } from '../../stores/index.ts'
-import { flyToCoords, flyToHere, flyToHereAlt, jumpToTag, pointCameraAtCoords, pointCameraHere, setHomeHere, setOriginHere, takeoff, triggerCamera, type Point } from './commands.tsx'
+import { flyToCoords, flyToHere, jumpToTag, pointCameraAtCoords, pointCameraHere, setHomeHere, setOriginHere, takeoff, triggerCamera, type Point } from './commands.tsx'
 import { coordSystem, coordText, copyText, nextSystem } from '../../map/coords.ts'
 import { MapSettings, TRACK, WIND_UNIT } from './MapSettings.tsx'
 import { sitlHere } from '../../sitl/home.ts'
@@ -91,7 +91,6 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
   const where = useSetting('Map2D_ShowPosition', true)[0]
   const several = useVehicleList().length > 1, stack = useStackKind()
   const copter = useSelectedVehicle()?.firmware === 'ArduCopter2'
-  const guided = /^guided/i.test(useField('mode', ''))
   // TP's Dowding plugin adds its two where it is installed, which it is not in TP's own build: here while Dowding is enabled
   const [dowding] = useSetting('Dowding_enabled', false)
   return (
@@ -111,7 +110,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
           clearTimeout(pressed.current)
           if (performance.now() - closing.current.at < CLOSED_MS) return
           // a waypoint's own click is the one that counts there
-          if (!(e.originalEvent.target as Element).closest('.wpm')) keep(at)(flyToHere(at, { x: e.originalEvent.clientX, y: e.originalEvent.clientY }))
+          if (!(e.originalEvent.target as Element).closest('.wpm')) keep(at)(flyToHere(at, { x: e.originalEvent.clientX, y: e.originalEvent.clientY }, true))
         }, onContextMenu: (at, e) => {
           clearTimeout(pressed.current)
           setMenu({ at, x: e.clientX, y: e.clientY })
@@ -167,7 +166,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
         </div>}
       </MapView>
       </GimbalStage>
-      {menu && <Menu anchor={menu} entries={menu.quick ? quickMenu(menu.at, menu, keep(menu.at)) : mapMenu(menu.at, overlap, several, copter, dowding, { from: menu, keep: keep(menu.at), guided, stack })} label="Map" onClose={() => setMenu(undefined)} />}
+      {menu && <Menu anchor={menu} entries={menu.quick ? quickMenu(menu.at, menu, keep(menu.at)) : mapMenu(menu.at, overlap, several, copter, dowding, { from: menu, keep: keep(menu.at), stack })} label="Map" onClose={() => setMenu(undefined)} />}
       {settings && <MapSettings onClose={() => setSettings(false)} />}
     </>
   )
@@ -324,13 +323,10 @@ function Held({ at }: { at: LngLat | undefined }) {
 }
 /**
  * `from`: where on the screen the menu was asked for; what it asks next is asked there. `keep`: until that is answered.
- * `guided`: the vehicle is in Guided, where an altitude can be set: by the maintainer Set altitude is offered there alone,
- * and not always as in TP, which only keeps it for the next Go here otherwise. The ring under a finger has it always.
  */
-export function mapMenu(at: LngLat, overlap: boolean, several: boolean, copter: boolean, dowding: boolean, { from, keep = (what) => void what, guided = true, stack }: { from?: Point; keep?: (what: Promise<unknown>) => void; stack?: string | undefined; guided?: boolean } = {}): MenuEntry[] {
+export function mapMenu(at: LngLat, overlap: boolean, several: boolean, copter: boolean, dowding: boolean, { from, keep = (what) => void what, stack }: { from?: Point; keep?: (what: Promise<unknown>) => void; stack?: string | undefined } = {}): MenuEntry[] {
   return [
     { label: 'Go here', shortcut: DOUBLE, onSelect: () => keep(flyToHere(at, from)) },
-    ...(guided ? [{ label: 'Set altitude', onSelect: () => keep(flyToHereAlt(from)) }] : []),
     { label: 'Go to coords', onSelect: () => void flyToCoords() },
     poiMenu(at),
     'divider',

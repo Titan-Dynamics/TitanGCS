@@ -26,12 +26,11 @@ test('a copter is armed, takes off, is sent across the map, comes back and lands
 
   // Fly To Here at an altitude of its own: it climbs and goes there
   const before = await where.textContent()
-  await map.dblclick({ position: { x: box.width * 0.7, y: box.height * 0.35 } })
+  await map.click({ button: 'right', position: { x: box.width * 0.7, y: box.height * 0.35 } })
+  await page.getByRole('menuitem', { name: 'Go here' }).click()
   const alt = page.getByRole('dialog', { name: 'Enter Guided Mode Alt' })
-  if (await alt.waitFor({ timeout: 3000 }).then(() => true, () => false)) {
-    await alt.getByRole('textbox', { name: 'Altitude' }).fill('30')
-    await alt.getByRole('button', { name: 'OK' }).click()
-  }
+  await alt.getByRole('textbox', { name: 'Altitude' }).fill('30')
+  await alt.getByRole('button', { name: 'OK' }).click()
   await expect(page.getByRole('img', { name: 'Guided target' })).toBeVisible({ timeout: 10_000 })
   await expect.poll(() => readHeight(page), { timeout: 60_000 }).toBeGreaterThan(28)
   expect(await where.textContent()).not.toBe(before)

@@ -16,13 +16,14 @@ for (const view of ['3D', 'Chase'])
     await page.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: view, exact: true }).click()
     await page.waitForTimeout(2000)
     const b = (await page.getByRole('application', { name: 'Map', exact: true }).boundingBox())!, x = b.x + b.width * 0.35, y = b.y + b.height * 0.7
-    const asked = page.getByRole('button', { name: 'OK', exact: true })
+    const asked = page.getByRole('dialog', { name: 'Enter Guided Mode Alt' })
+    const goes = () => page.evaluate(() => (globalThis as unknown as { fakeSent: [string, { alt: number; frame: number }][] }).fakeSent.filter(([m]) => m === 'vehicle.guided').map(([, p]) => p))
     // each of the two moves it, or only one of them
     for (const [first, second] of [[80, 80], [80, 0], [0, 80]] as const) {
       await press(page, x, y, 1, first)
       await press(page, x, y, 2, second)
       await page.waitForTimeout(600)
-      await expect(asked).toHaveCount(0)
+      expect(await goes()).toEqual([])
       await page.keyboard.press('Escape')
       await page.waitForTimeout(900)
     }
@@ -31,8 +32,14 @@ for (const view of ['3D', 'Chase'])
     const fps = await framesPerSecond(page)
     await press(page, x, y, 1)
     await press(page, x, y, 2)
-    if (fps >= SMOOTH || view === 'Chase') await expect(asked).toBeVisible()
-    else test.info().annotations.push({ type: 'not judged', description: `two clicks as a double click: the window draws ${fps} frames a second` })
+    if (fps >= SMOOTH || view === 'Chase') {
+      // it goes there at the height it flies at, and asks nothing
+      await expect.poll(async () => (await goes()).length).toBe(1)
+      const [to] = await goes()
+      expect(to!.frame).toBe(3)
+      expect(to!.alt).toBeGreaterThan(2)
+      await expect(asked).toHaveCount(0)
+    } else test.info().annotations.push({ type: 'not judged', description: `two clicks as a double click: the window draws ${fps} frames a second` })
   })
 
 test('Chase: a drag is no click, wherever the click after it lands', async ({ started: { page } }) => {
