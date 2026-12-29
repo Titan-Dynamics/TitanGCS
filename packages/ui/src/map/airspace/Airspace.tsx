@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { MapLayerMouseEvent } from 'maplibre-gl'
+import type { Map as GlMap, MapLayerMouseEvent } from 'maplibre-gl'
+import type { MapArea } from '@tgcs/core/api/services.ts'
 import { distanceOf, type LatLng } from '@tgcs/core/mission/geodesy.ts'
 import { nearHongKong, type NoFlyZone } from '@tgcs/core/outputs/nofly.ts'
 import { inEffect, isOver, type TfrNotice } from '@tgcs/core/outputs/tfr.ts'
@@ -8,6 +9,7 @@ import { shortDateText } from '@tgcs/core/util/time.ts'
 import { confirm } from '../../components/index.ts'
 import { desktop, link, useSetting, writeSetting } from '../../stores/index.ts'
 import { usePoll } from '../../stores/follow.ts'
+import { nearArea } from '../area.ts'
 import { circlePoints, collection, GeoLayer, lineFeature, polygonFeature } from '../layers.tsx'
 import { useMap, type LngLat } from '../MapView.tsx'
 import { Tip } from './AdsbLayer.tsx'
@@ -30,8 +32,29 @@ function useCenter(step: number): LatLng {
   }, [map, step])
   return center
 }
-/** What the link host knows of around a place; asked again every `every` ms. What was there stays while it is asked. */
-function useAround<T>(ask: ((at: LatLng) => Promise<T[]>) | undefined, at: LatLng, every?: number): T[] {
+/** how far a tilted map is asked for, m, though it goes on to the horizon */
+const FAR = 100_000
+/** What is in view, once that has moved by half of itself, or is half as large again: what is asked for has as much again around it. */
+function useView(): { area: MapArea; pixel: number } {
+  const map = useMap()
+  const [view, setView] = useState(() => viewOf(map))
+  useEffect(() => {
+    const moved = () => {
+      const now = viewOf(map)
+      setView((was) => (isFar(was.area, now.area) ? now : was))
+    }
+    map.on('moveend', moved)
+    return () => { map.off('moveend', moved) }
+  }, [map])
+  return view
+}
+const viewOf = (map: GlMap) => ({ area: nearArea(map, FAR), pixel: 360 / (512 * 2 ** map.getZoom()) })
+function isFar(was: MapArea, now: MapArea): boolean {
+  const wide = was.east - was.west, high = was.north - was.south, grown = (now.east - now.west) / wide
+  return grown > 1.5 || grown < 0.5 || Math.abs(now.west + now.east - was.west - was.east) > wide || Math.abs(now.south + now.north - was.south - was.north) > high
+}
+/** What the link host knows of around a place, or in a view; asked again every `every` ms. What was there stays while it is asked. */
+function useAround<T, At = LatLng>(ask: ((at: At) => Promise<T[]>) | undefined, at: At, every?: number): T[] {
   const [found, setFound] = useState<T[]>([])
   const on = ask !== undefined
   useEffect(() => {
@@ -139,9 +162,9 @@ export function NoFlyLayer({ on }: { on: boolean }) {
       writeSetting('hknfzforceshow', yes)
     })
   }, [near, asked])
-  const hongKong = asked && show && force
-  const ask = useMemo(() => (on ? async ({ lat, lng }: LatLng) => link.call('nofly.zones', { lat, lng, dataDir: await dataDir(), hongKong }) : undefined), [on, hongKong])
-  const list = useAround<NoFlyZone>(ask, center)
+  const hongKong = near && asked && show && force
+  const ask = useMemo(() => (on ? async (view: { area: MapArea; pixel: number }) => link.call('nofly.zones', { ...view, dataDir: await dataDir(), hongKong }) : undefined), [on, hongKong])
+  const list = useAround<NoFlyZone, { area: MapArea; pixel: number }>(ask, useView())
   const data = useMemo(() => collection(list.map((z) => (z.area ? polygonFeature : lineFeature)(z.points, { text: [z.name, z.description.replace(/<[^>]*>/g, ' ').slice(0, 300)].filter(Boolean).join('\n') }))), [list])
   const tip = useHover('nofly')
   return <><GeoLayer id="nofly" data={data} layers={zoneLayers} />{tip && <Tip {...tip} />}</>

@@ -3,8 +3,9 @@ import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promi
 import { join } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
 import { airportsNear } from '@tgcs/core/outputs/airports.ts'
-import { HK_KEEP, HK_URL, nearHongKong, NoFlyZones, readHongKong, readKmz } from '@tgcs/core/outputs/nofly.ts'
+import { HK_KEEP, HK_URL, NoFlyZones, readHongKong, readKmz } from '@tgcs/core/outputs/nofly.ts'
 import { AREAS_URL, covers, KEEP_FOR, noticeUrl, parseAreas, parseNotice, REFRESH_EVERY, RETRY_AFTER, tfrStatus, type TfrNotice } from '@tgcs/core/outputs/tfr.ts'
+import type { MapArea } from '@tgcs/core/api/services.ts'
 import type { trafficMethods } from '@tgcs/core/api/traffic.ts'
 import type { FeatureFactory } from '@tgcs/core/host/feature.ts'
 
@@ -90,12 +91,12 @@ class Zones {
   #files: Promise<NoFlyZones> | undefined
   #hk: { zones: NoFlyZones; until: number } | undefined
 
-  async near(p: { lat: number; lng: number }, dataDir: string, hongKong: boolean) {
+  async near(area: MapArea, pixel: number, dataDir: string, hongKong: boolean) {
     const files = await (this.#files ??= this.#read(join(dataDir, 'NoFly')))
-    const own = files.near(p)
-    if (!hongKong || !nearHongKong(p)) return own
+    const own = files.near(area, pixel)
+    if (!hongKong) return own
     if (!this.#hk || Date.now() > this.#hk.until) this.#hk = await this.#hongKong(join(dataDir, 'hknfz.json'))
-    return [...own, ...this.#hk.zones.near(p)]
+    return [...own, ...this.#hk.zones.near(area, pixel)]
   }
   async #read(folder: string): Promise<NoFlyZones> {
     const zones = new NoFlyZones()
@@ -139,7 +140,7 @@ export const places: FeatureFactory<Pick<typeof trafficMethods, 'tfr.notices' | 
   return {
     handlers: {
       'tfr.notices': ({ lat, lng, dataDir }) => tfrs.notices(lat, lng, dataDir),
-      'nofly.zones': ({ lat, lng, dataDir, hongKong }) => zones.near({ lat, lng }, dataDir, hongKong),
+      'nofly.zones': ({ area, pixel, dataDir, hongKong }) => zones.near(area, pixel, dataDir, hongKong),
       'airports.near': async (p) => airportsNear(await (airports ??= readAirports()), p),
     },
   }

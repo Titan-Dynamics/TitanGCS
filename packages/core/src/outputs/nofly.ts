@@ -1,7 +1,7 @@
 /** No-fly zones: the files that come with the app, the user's own, and Hong Kong's from its aviation department. TP NoFly/NoFly.cs, ExtLibs/Utilities/nfz/hknfz.cs. */
 import { openKml, readKmlOverlay } from '../mission/kml.ts'
+import type { MapArea } from '../api/services.ts'
 import { distanceOf, type LatLng } from '../mission/geodesy.ts'
-import { clamp } from '../util/math.ts'
 
 export interface NoFlyZone {
   name: string
@@ -11,12 +11,10 @@ export interface NoFlyZone {
   area: boolean
 }
 interface Held extends NoFlyZone { south: number; north: number; west: number; east: number }
-/** TP: those this near the middle of the map are shown */
-export const ZONES_NEAR = 100_000
 export const HK_URL = 'https://esua.cad.gov.hk/web/droneMap/api/nfz?apiKey=a04e6ffec803f6c08126423c32316712'
 export const HK_KEEP = 12 * 3_600_000
 /** Near Hong Kong, whose zones are only asked for there */
-export const nearHongKong = (p: LatLng): boolean => distanceOf(p, { lat: 22.32, lng: 114.17 }) < ZONES_NEAR + 40_000
+export const nearHongKong = (p: LatLng): boolean => distanceOf(p, { lat: 22.32, lng: 114.17 }) < 140_000
 
 export function readKmz(bytes: Uint8Array): NoFlyZone[] {
   const { polygons, routes } = readKmlOverlay(openKml(bytes).kml)
@@ -47,9 +45,22 @@ export class NoFlyZones {
       this.#held.push({ ...z, south, north, west, east })
     }
   }
-  /** Those with a part this near: by their box, so that a large one isn't missed for its corners being far. */
-  near(p: LatLng): NoFlyZone[] {
-    return this.#held.filter((z) => distanceOf(p, { lat: clamp(p.lat, z.south, z.north), lng: clamp(p.lng, z.west, z.east) }) < ZONES_NEAR)
-      .map(({ name, description, points, area }) => ({ name, description, points, area }))
+  /**
+   * Those in an area, and in as much again on each side of it. `pixel`: how many degrees one is on the map. A zone that is less
+   * than that is left out, and so are the points of the others that are nearer than half of it to the one before.
+   */
+  near(a: MapArea, pixel: number): NoFlyZone[] {
+    const wide = a.east - a.west, high = a.north - a.south
+    return this.#held.filter((z) => z.east >= a.west - wide && z.west <= a.east + wide && z.north >= a.south - high && z.south <= a.north + high
+      && (z.east - z.west >= pixel || z.north - z.south >= pixel))
+      .map(({ name, description, points, area }) => ({ name, description, points: thinned(points, pixel / 2), area }))
   }
+}
+function thinned(points: LatLng[], least: number): LatLng[] {
+  let last = points[0]!
+  return points.filter((p, i) => {
+    if (i > 0 && i < points.length - 1 && Math.abs(p.lat - last.lat) < least && Math.abs(p.lng - last.lng) < least) return false
+    last = p
+    return true
+  })
 }

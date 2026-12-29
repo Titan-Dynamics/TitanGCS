@@ -18,9 +18,9 @@ export function viewArea(map: GlMap): MapArea {
   const b = map.getBounds()
   return { west: Math.max(b.getWest(), -180), south: b.getSouth(), east: Math.min(b.getEast(), 180), north: b.getNorth() }
 }
-/** What is in view, as far as three times the view's height from its place: a tilted one goes on to the horizon. */
-export function nearArea(map: GlMap): MapArea {
-  const { lat, lng } = placeOf(map), up = (Math.max(100, viewHeight(map)) * 3) / METERS_PER_DEGREE, across = up / Math.max(0.05, Math.cos(lat * DEG))
+/** What is in view, as far as three times the view's height from its place, or `least` m: a tilted one goes on to the horizon. */
+export function nearArea(map: GlMap, least = 300): MapArea {
+  const { lat, lng } = placeOf(map), up = Math.max(least, viewHeight(map) * 3) / METERS_PER_DEGREE, across = up / Math.max(0.05, Math.cos(lat * DEG))
   const near = { west: Math.max(-180, lng - across), east: Math.min(180, lng + across), south: Math.max(-85, lat - up), north: Math.min(85, lat + up) }, all = viewArea(map)
   const seen = { west: Math.max(near.west, all.west), east: Math.min(near.east, all.east), south: Math.max(near.south, all.south), north: Math.min(near.north, all.north) }
   // a camera that looks level has its view somewhere before it

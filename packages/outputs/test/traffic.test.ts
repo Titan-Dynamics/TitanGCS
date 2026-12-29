@@ -104,9 +104,9 @@ describe('airspace', () => {
   it('has the zones and airports that come with the app', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'nofly-'))
     const { handlers: h } = places({} as HostContext)
-    const zones = await h['nofly.zones']({ lat: -33.96, lng: 18.6, dataDir: dir, hongKong: false }, rest)
+    const zones = await h['nofly.zones']({ area: { west: 18.1, east: 19.1, south: -34.5, north: -33.5 }, pixel: 0.0005, dataDir: dir, hongKong: false }, rest)
     expect(zones.length).toBeGreaterThan(3)
-    expect(await h['nofly.zones']({ lat: 0, lng: -150, dataDir: dir, hongKong: false }, rest)).toEqual([])
+    expect(await h['nofly.zones']({ area: { west: -151, east: -149, south: -1, north: 1 }, pixel: 0.0005, dataDir: dir, hongKong: false }, rest)).toEqual([])
     expect((await h['airports.near']({ lat: 51.5, lng: -0.1 }, rest)).map((a) => a.name)).toContain('London Heathrow Airport')
   })
 })

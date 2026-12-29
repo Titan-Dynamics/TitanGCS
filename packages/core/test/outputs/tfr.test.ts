@@ -73,12 +73,24 @@ describe('USTFRTests', () => {
 describe('no-fly zones and airports', () => {
   const kml = `<kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><Snippet/><Polygon><outerBoundaryIs><LinearRing><coordinates>18,-34,0 19,-34,0 19,-33,0 18,-34,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
     <Placemark><MultiGeometry><LineString><coordinates>28,-26,0 28.1,-26,0</coordinates></LineString></MultiGeometry></Placemark></Document></kml>`
-  it('come from a KMZ, those near the place', () => {
+  const at = (lat: number, lng: number, size = 0.5) => ({ west: lng - size, east: lng + size, south: lat - size, north: lat + size })
+  it('come from a KMZ, those in view or beside it', () => {
     const zones = new NoFlyZones()
     zones.add(readKmz(zipSync({ 'doc.kml': strToU8(kml) })))
-    expect(zones.near({ lat: -33.9, lng: 18.4 })).toMatchObject([{ area: true, points: [{ lat: -34, lng: 18 }, {}, {}, {}] }])
-    expect(zones.near({ lat: -26.2, lng: 28 })).toMatchObject([{ area: false }])
-    expect(zones.near({ lat: 51, lng: 0 })).toEqual([])
+    expect(zones.near(at(-33.9, 18.4), 0.001)).toMatchObject([{ area: true, points: [{ lat: -34, lng: 18 }, {}, {}, {}] }])
+    expect(zones.near(at(-26.2, 28), 0.001)).toMatchObject([{ area: false }])
+    expect(zones.near(at(51, 0), 0.001)).toEqual([])
+    // from far off all that is in view, but for what is smaller than a pixel
+    expect(zones.near(at(-30, 23, 15), 0.05)).toHaveLength(2)
+    expect(zones.near(at(-30, 23, 15), 0.2)).toMatchObject([{ area: true }])
+  })
+  it('have no more points than can be told apart', () => {
+    const zones = new NoFlyZones(), points = Array.from({ length: 1001 }, (_, i) => ({ lat: 0, lng: i / 1000 }))
+    zones.add([{ name: '', description: '', points, area: false }])
+    expect(zones.near(at(0, 0.5), 0.0001)[0]!.points).toHaveLength(1001)
+    const few = zones.near(at(0, 0.5), 0.1)[0]!.points
+    expect(few.length).toBeLessThan(25)
+    expect([few[0], few.at(-1)]).toEqual([points[0], points[1000]])
   })
   it('come from Hong Kong’s GeoJSON', () => {
     expect(readHongKong('{"features":[{"type":"Feature","properties":{"name":"VHHH","description":"d"},"geometry":{"type":"Polygon","coordinates":[[[113.9,22.3],[114,22.3],[114,22.4],[113.9,22.3]]]}},{"geometry":null}]}'))

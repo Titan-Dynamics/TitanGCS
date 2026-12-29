@@ -22,8 +22,8 @@ export const trafficMethods = {
   'traffic.state': method(z.object({})).returns<TrafficState>(),
   /** Asks the FAA when those held are old, and only for a place in or near the US. `dataDir` keeps them. */
   'tfr.notices': method(z.object({ ...place, dataDir: z.string() })).returns<{ notices: TfrNotice[]; status: string }>(),
-  /** Within 100 km. `hongKong`: also those of its aviation department, from the internet. */
-  'nofly.zones': method(z.object({ ...place, dataDir: z.string(), hongKong: z.boolean() })).returns<NoFlyZone[]>(),
+  /** In and around an area; `pixel` is how many degrees one is on the map. `hongKong`: also those of its aviation department, from the internet. */
+  'nofly.zones': method(z.object({ area: z.object({ west: z.number(), south: z.number(), east: z.number(), north: z.number() }), pixel: z.number().min(0), dataDir: z.string(), hongKong: z.boolean() })).returns<NoFlyZone[]>(),
   'airports.near': method(z.object(place)).returns<Airport[]>(),
 } as const
 export interface TrafficEvents {
