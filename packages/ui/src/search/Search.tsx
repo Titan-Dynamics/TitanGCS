@@ -31,6 +31,7 @@ import { showWindow } from '../windows/WindowHost.tsx'
 import { find, score, type Found } from './find.ts'
 import { readRecent, RECENT, withRecent } from './recent.ts'
 import { plannerSettings } from './settings.ts'
+import { welcome } from '../welcome/Welcome.tsx'
 
 const groups = ['Do', 'Parameters', 'Go to', 'Recent', 'Tools', 'Help'] as const
 interface Entry extends Found {
@@ -74,6 +75,7 @@ function useEntries(vehicle: VehicleInfo | undefined, modes: readonly { name: st
       for (const m of modes) list.push({ id: `mode/${m.name}`, group: 'Do', kind: 'Flight mode', icon: 'rtl', title: `Set mode ${m.name}`, detail: '', words: m.name, about: `Asks the vehicle to change to ${m.name}, at once.`, run: () => void setMode(vehicle.key, m.name) })
       list.push({ id: 'arm', group: 'Do', kind: 'Command', icon: 'bolt', title: armed ? 'Disarm' : 'Arm', detail: armed || armingAsks() ? 'Asks first' : '', words: 'motors safety', run: () => void askArm(vehicle, armed) })
     }
+    if (!inBrowser) list.push({ id: 'welcome', group: 'Do', kind: 'Command', icon: 'fly', title: 'Welcome', detail: '', words: 'intro demo flight tour first start', run: () => void welcome() })
     list.push({ id: 'theme', group: 'Do', kind: 'Command', icon: other === 'light' ? 'sun' : 'moon', title: `Use the ${other} theme`, detail: '', words: 'dark light appearance', run: () => writeSetting(modeKey, other) })
     for (const s of screens) if (s !== 'sitl' || !inBrowser) list.push({ id: `screen/${s}`, group: 'Go to', kind: 'Screen', icon: s === 'settings' ? 'gear' : s, title: s.toUpperCase(), detail: screenNames[s], words: screenWords[s] ?? '', run: () => navigate(s) })
     for (const t of flyTabs) if (isDisplayed(t.id)) list.push({ id: `tab/${t.id}`, group: 'Go to', kind: 'Tab', icon: 'fly', title: t.label, detail: 'FLY tab', run: () => openFlyTab(t.id) })

@@ -7,8 +7,9 @@ import { ardupilotPlaces } from './ardupilot-places.ts'
 export interface Place { Name: string; Lat: number; Lng: number; Heading: number }
 export const firstPlace: Place = { Name: 'Apollo XI Field', Lat: 34.174424, Lng: -118.480992, Heading: 323 }
 /** Their names are taken: one saved under the same name is this one. */
-export const builtInPlaces: readonly Place[] = [firstPlace,
-  { Name: 'Mt.Si View Park', Lat: 47.501568, Lng: -121.794673, Heading: 80 },
+/** a valley floor with a mountain beside it: where the demo flight is (demo.ts) */
+export const valleyPlace: Place = { Name: 'Mt.Si View Park', Lat: 47.501568, Lng: -121.794673, Heading: 80 }
+export const builtInPlaces: readonly Place[] = [firstPlace, valleyPlace,
   { Name: 'Markham Field', Lat: 26.125254, Lng: -80.348084, Heading: 315 }]
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()

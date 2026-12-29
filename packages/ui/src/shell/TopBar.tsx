@@ -90,7 +90,7 @@ function VehicleState({ vehicle }: { vehicle: VehicleInfo }) {
   return (
     <>
       <Chip data-guard data-coach="arm" className={armed ? 'armed' : 'disarmed'} data-tip={armed ? 'Disarm' : 'Arm'} onClick={() => void armOrDisarm(vehicle.key)}><Steady text={armed ? 'Armed' : 'Disarmed'} of={['Armed', 'Disarmed']} /></Chip>
-      <Chip className="mode" aria-label={`Flight mode: ${mode || 'unknown'}`} aria-haspopup="dialog" aria-expanded={list !== undefined} onClick={(e) => setList(list ? undefined : e.currentTarget)}><Fitted text={mode || '---'} /><Icon name="down" size={14} />{blinks > 0 && <i key={blinks} className="blink" aria-hidden />}</Chip>
+      <Chip className="mode" data-coach="mode" aria-label={`Flight mode: ${mode || 'unknown'}`} aria-haspopup="dialog" aria-expanded={list !== undefined} onClick={(e) => setList(list ? undefined : e.currentTarget)}><Fitted text={mode || '---'} /><Icon name="down" size={14} />{blinks > 0 && <i key={blinks} className="blink" aria-hidden />}</Chip>
       {list && (
         <ModeMenu anchor={list} modes={modes} configured={configured} places={places} from={switchParams(vehicle.firmware)} current={mode} pins={pins} onClose={() => setList(undefined)} onPick={(m) => {
           setList(undefined)
@@ -119,7 +119,7 @@ function ConnectionChip({ vehicle, open, onClick }: { vehicle: VehicleInfo | und
   // what comes over the link, and not that it is open: an open link with nothing on it lights none
   const quality = useField('linkqualitygcs', 0, vehicle?.key)
   return (
-    <Chip className="conn" aria-label={vehicle ? `Connection: ${vehicleName(vehicle)}` : 'Connection'} aria-expanded={open} onClick={onClick}>
+    <Chip className="conn" data-coach="connection" aria-label={vehicle ? `Connection: ${vehicleName(vehicle)}` : 'Connection'} aria-expanded={open} onClick={onClick}>
       {/* none of it comes any more: as the HUD says LINK LOST, and as often */}
       <LinkBars quality={vehicle && !lost ? quality : 0} {...(vehicle && (lost || quality <= 0) && { flash: BLINK_MS })} />
       {vehicle ? <span className="bb">{vehicleName(vehicle)}</span> : <span className="t2">{vehicles.length ? 'Choose a vehicle' : 'Not connected'}</span>}

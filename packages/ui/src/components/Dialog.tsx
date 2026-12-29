@@ -30,6 +30,10 @@ export interface DialogProps {
   step?: number
   /** for a question: announced at once by screen readers */
   alert?: boolean
+  /** without the line that has its title and the close button: the title only names it */
+  bare?: boolean
+  /** a press beside it closes it too */
+  dismiss?: boolean
   onKeyDown?: (e: KeyboardEvent<HTMLDialogElement>) => void
 }
 /** a step, in px */
@@ -37,9 +41,9 @@ const STEP = 24
 
 /**
  * A window. It is open while it is rendered. The browser's own <dialog> keeps the focus in a modal one, puts it back
- * afterwards and makes the rest inert. A press on the scrim does nothing.
+ * afterwards and makes the rest inert. A press on the scrim does nothing, unless it is to (`dismiss`).
  */
-export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, width = 520, height, modal = true, step = 0, alert, onKeyDown }: DialogProps) {
+export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, width = 520, height, modal = true, step = 0, alert, bare, dismiss, onKeyDown }: DialogProps) {
   const el = useRef<HTMLDialogElement>(null)
   const name = useId()
   const form = useForm((s) => s.form)
@@ -55,6 +59,12 @@ export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, w
     return pos ?? { x: d.offsetLeft, y: d.offsetTop }
   }
   const drag = useRef<{ dx: number; dy: number }>(undefined)
+  // beside it, on the scrim, which is the window's own to the browser: only a press that began and ended there closes it
+  const beside = (e: { clientX: number; clientY: number; currentTarget: Element; target: EventTarget }): boolean => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return e.target === e.currentTarget && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+  }
+  const pressed = useRef(false)
   const close = useRef(onClose)
   useEffect(() => {
     close.current = onClose
@@ -128,7 +138,8 @@ export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, w
   return (
     <dialog
       ref={el} data-part="dialog" className={modal ? 'win' : sized ? 'win free sized' : 'win free'} style={{ width, ...(sized ? { height } : {}), ...place, ...(step && !page ? { maxHeight: `calc(100vh - ${32 + step * STEP * 2}px)` } : {}) }} tabIndex={-1} onPointerDownCapture={modal ? undefined : stay}
-      role={alert ? 'alertdialog' : undefined} aria-labelledby={name}
+      role={alert ? 'alertdialog' : undefined} {...(bare ? { 'aria-label': title } : { 'aria-labelledby': name })}
+      {...(dismiss && { onPointerDown: (e) => { pressed.current = beside(e) }, onClick: (e) => { if (pressed.current && beside(e)) onClose?.() } })}
       onCancel={(e) => {
         if (e.target !== e.currentTarget) return
         e.preventDefault()
@@ -143,7 +154,7 @@ export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, w
         }
       }}
     >
-      <header
+      {!bare && <header
         className="wt" data-part="dialog-title"
         onPointerDown={(e) => {
           if (modal || page || (e.target as Element).closest('button')) return
@@ -161,7 +172,7 @@ export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, w
         <span className="grow" />
         {onPopOut && form === 'desktop' && <IconButton icon="pop" label="Pop Out" onClick={onPopOut} />}
         {onClose && !page && <IconButton icon="x" label="Close" onClick={onClose} />}
-      </header>
+      </header>}
       {children !== undefined && <div className="wb">{children}</div>}
       {footer !== undefined && <footer className="wf">{footer}</footer>}
     </dialog>

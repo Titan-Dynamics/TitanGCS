@@ -1,0 +1,35 @@
+/* The welcome: the app’s mark and name and a word about it, with the units beside them, and four tiles two by two */
+/* it stands in a glow of the accent */
+.win:has(>.wb>.wtop){box-shadow:0 0 0 1px color-mix(in srgb,var(--cy) 40%,transparent),0 0 18px color-mix(in srgb,var(--cy) 34%,transparent),0 0 64px 4px color-mix(in srgb,var(--cy) 36%,transparent)}
+.wtop{display:flex;align-items:center;gap:28px}
+/* in the corner, over the units */
+.ib.wx{position:absolute;top:6px;right:6px;z-index:1;width:26px;height:26px}
+.wtop>.col{flex:1 1 0;min-width:0}
+.whead{display:flex;align-items:center;gap:14px;padding-top:6px}
+.whead>svg{flex:none;color:var(--cy)}
+.whead h1{margin:0;font-size:33px;line-height:1.1;font-weight:var(--w7)}
+.wsub{color:var(--cy);font-size:16.5px;font-weight:var(--w6)}
+.wsay{margin:0;text-wrap:pretty;color:var(--t2);font-size:15.5px;line-height:1.5}
+/* the units, one under the other */
+.wunits{flex:none;display:flex;flex-direction:column;gap:6px;padding-top:12px}
+.wunits>.kv{flex:none;gap:14px;font-size:15px}
+.wgrid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+/* a tile is its picture, three by two as its file is; its name and what it has stand on its foot, which is darkened for them */
+.wtile{position:relative;isolation:isolate;min-width:0;aspect-ratio:3/2;border-radius:var(--r3);overflow:hidden;cursor:pointer;box-shadow:var(--line-card);transition:box-shadow var(--quick)}
+.wtile.on{box-shadow:0 0 0 2px var(--cy)}
+.wpic{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;user-select:none;transition:scale var(--long) var(--ease)}
+.wtile:hover>img.wpic{scale:1.03}
+.wcap{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:10px;padding:34px 14px 12px;pointer-events:none;font-size:17.5px;font-weight:var(--w7);color:var(--tk-map-label);text-shadow:0 0 4px var(--tk-map-halo);
+  background:linear-gradient(to top,color-mix(in srgb,var(--tk-map-halo) 88%,transparent),color-mix(in srgb,var(--tk-map-halo) 55%,transparent) 50%,transparent);
+  --track:color-mix(in srgb,var(--tk-map-label) 34%,transparent)}
+.wcap :is(button,.btn){pointer-events:auto;text-shadow:none}
+.wcap>.col{min-width:0}
+.wtext{font-size:12px;line-height:1.35;font-weight:var(--w5);opacity:.68}
+.wname{flex:none;align-self:flex-end}
+/* the themes: every cut is the whole picture of its theme, of which its own part is seen, so that together they are one */
+.wcuts{overflow:hidden}
+.wcuts>button{position:absolute;inset:0;border:0;padding:0;background:center/cover no-repeat;cursor:pointer;outline:0;transition:clip-path var(--normal) var(--ease-move)}
+/* the line round the chosen one, over what darkens the foot and under what stands there */
+.wcap>*{position:relative;z-index:2}
+.wring{position:absolute;inset:0;z-index:1;background:var(--cy);pointer-events:none;transition:clip-path var(--normal) var(--ease-move)}
+@media (max-width:620px){.wgrid{grid-template-columns:1fr}.wtop{flex-direction:column;align-items:stretch}}

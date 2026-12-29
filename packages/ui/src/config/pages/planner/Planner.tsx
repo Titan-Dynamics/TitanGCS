@@ -1,9 +1,10 @@
 import './planner.css'
 import { languageOf, languages } from '@tgcs/i18n'
 import { useEffect, useState } from 'react'
-import { Button, Card, Checkbox, KeyValue, NumberField, Segmented, Select, SettingCheck, SettingSelect, showError } from '../../../components/index.ts'
+import { Button, Card, Checkbox, KeyValue, Segmented, Select, SettingCheck, showError } from '../../../components/index.ts'
 import { setAspect, useAspect } from '../../../fly/hud/aspect.ts'
 import { MapSettings } from '../../../fly/map/MapSettings.tsx'
+import { GcsId, UnitSettings } from './parts.tsx'
 import { UpdatesCard, useAppInfo } from '../../../help/UpdatesCard.tsx'
 import { protect } from '../../../shell/password.tsx'
 import { inBrowser } from '../../../stores/browser.ts'
@@ -15,8 +16,6 @@ import { showWindow } from '../../../windows/WindowHost.tsx'
 import { loadProfile, resetSettings, saveProfile } from './profiles.ts'
 import { SpeechCard } from './SpeechCard.tsx'
 
-const lengths = [{ value: 'Meters', label: 'Meters' }, { value: 'Feet', label: 'Feet' }]
-const speeds = [['meters_per_second', 'Meters per second'], ['fps', 'Feet per second'], ['kph', 'Kilometers per hour'], ['mph', 'Miles per hour'], ['knots', 'Knots']].map(([value, label]) => ({ value: value!, label: label! }))
 
 /** TP ConfigPlanner.cs CMB_rate*: its lists, its defaults. */
 const common = [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
@@ -114,7 +113,6 @@ function General() {
 
 /** TP GCSViews/ConfigurationView/ConfigPlanner.cs. A change is kept, and takes effect, at once. */
 export default function Planner() {
-  const [gcs, setGcs] = useSetting('gcsid', 255)
   return (
     <>
       <h1 className="h1">TitanGCS Settings</h1>
@@ -130,12 +128,10 @@ export default function Planner() {
             <SettingCheck setting="Params_BG">Load active vehicle's params in background</SettingCheck>
             <SettingCheck setting="param_background_others" first>Load other vehicle's params in background</SettingCheck>
             <SettingCheck setting="CHK_resetapmonconnect" tip="Pulses DTR as a serial port opens. Leave off for an ESP32 or ELRS TX, which it would reset">Reboot board on serial connect (DTR)</SettingCheck>
-            <KeyValue name="GCS ID"><NumberField aria-label="GCS ID" onCard width={130} min={1} max={4294967295} value={gcs} onChange={(v) => setGcs(Math.trunc(v))} /></KeyValue>
+            <GcsId onCard />
           </Card>
           <Card title="Default units">
-            <SettingSelect name="Distance" setting="distunits" first="Meters" options={lengths} onCard />
-            <SettingSelect name="Speed" setting="speedunits" first="meters_per_second" options={speeds} onCard />
-            <SettingSelect name="Altitude" setting="altunits" first="Meters" options={lengths} onCard />
+            <UnitSettings onCard />
             <span className="t3 s12">Software pages show raw values, not these units.</span>
           </Card>
         </div>

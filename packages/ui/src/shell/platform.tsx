@@ -5,7 +5,7 @@ import { confirm, showError, showMessage } from '../components/dialogs.tsx'
 import { withProgress, type Work } from '../components/progress.tsx'
 import { toast } from '../components/toasts.ts'
 import { inBrowser } from '../stores/browser.ts'
-import { offerDemo } from '../sitl/DemoFlight.tsx'
+import { welcome as showWelcome } from '../welcome/Welcome.tsx'
 import { desktop, link, services } from '../stores/clients.ts'
 import { readSetting, writeSetting } from '../stores/settings.ts'
 import { readField, useLinks, useVehicles } from '../stores/vehicles.ts'
@@ -74,7 +74,7 @@ async function welcome(): Promise<void> {
   if (Object.keys(useLinks.getState().links).length > 0) return
   writeSetting('welcomed', true)
   // what it starts goes on by itself
-  await offerDemo()
+  await showWelcome()
 }
 
 export function startPlatform(): void {
