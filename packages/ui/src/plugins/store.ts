@@ -13,6 +13,7 @@ import { link, services } from '../stores/clients.ts'
 import { onSettings, readSetting, writeSetting } from '../stores/settings.ts'
 import { readUnits } from '../stores/units.ts'
 import { onFields, readFields, useVehicles } from '../stores/vehicles.ts'
+import { inOwnWindow } from '../windows/registry.ts'
 import { calls } from './calls.ts'
 import { shareObjects } from './share.ts'
 
@@ -94,9 +95,18 @@ export function onPatch(plugin: string, screen: string, cb: (patch: unknown) => 
 }
 export const press = (c: Pick<Contribution, 'plugin'>, cb: Callback | undefined, ...args: unknown[]): void => { manager?.press(c.plugin, cb, ...args) }
 
+// The plugins run in the main window. The manager in a window of its own shows what that one says, and asks it to read the folder again.
+const windows = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('tgcs:plugins')
+const said = (): Pick<Plugins, 'path' | 'plugins' | 'broken'> => { const { path, plugins, broken } = usePlugins.getState(); return { path, plugins, broken } }
+if (windows && inOwnWindow) {
+  windows.onmessage = (e: MessageEvent<{ state?: Pick<Plugins, 'path' | 'plugins' | 'broken'> }>) => { if (e.data.state) usePlugins.setState(e.data.state) }
+  windows.postMessage({ ask: 'state' })
+}
+
 let found: PluginFile[] = bundled.map((b) => ({ id: b.id, main: `bundled:${b.id}`, manifest: b.manifest }))
 /** Reads the folder again, and starts what is new. */
 export async function findPlugins(): Promise<void> {
+  if (inOwnWindow) return void windows?.postMessage({ ask: 'find' })
   const { path, folders } = await services.call('plugins.list', {})
   const broken: PluginFolder[] = []
   const own: PluginFile[] = []
@@ -136,6 +146,13 @@ export function startPlugins(): void {
     usePlugins.setState({ plugins: [...(manager?.status.values() ?? [])], contributions })
   }
   let readingList: Contribution[] | undefined
+  if (windows) {
+    windows.onmessage = (e: MessageEvent<{ ask?: 'state' | 'find' }>) => {
+      if (e.data.ask === 'find') void findPlugins().catch(console.error)
+      else if (e.data.ask === 'state') windows.postMessage({ state: said() })
+    }
+    usePlugins.subscribe((s, old) => { if (s.plugins !== old.plugins || s.broken !== old.broken || s.path !== old.path) windows.postMessage({ state: said() }) })
+  }
   manager = new PluginManager({
     createWorker, changed, watch, call: (file, method, args, signal) => calls[method]({ file, signal, tell: (cb, ...a) => { manager?.press(file.id, cb, ...a) } }, ...(args as never[])),
     patch: (plugin, screen, patch) => { patched.get(`${plugin}:${screen}`)?.(patch) },

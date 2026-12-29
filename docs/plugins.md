@@ -13,7 +13,6 @@ missing, and we can discuss adding it to the API.
 |---|---|
 | API type definitions (`PluginHost`, manifest schema) | `packages/plugins/src/api.ts` |
 | Example plugin: Glide Range | `packages/plugins/src/bundled/glide.ts` |
-| Test coverage | `docs/parity/plugins.md` |
 
 ## Capabilities
 
@@ -84,8 +83,8 @@ items and dashboard values keep updating while its own screen is hidden.
   approval. If a later version requests more, the user is prompted again.
 - **UI contributions are rendered by the app.** Controls, menu entries, markers, HUD items and tiles are declared as data and
   drawn with the app's components, so they match the active theme. A plugin's custom HTML page is rendered in a sandboxed
-  iframe with no origin. It can run a script file of the plugin, which reaches nothing of the app; it talks to the worker by
-  messages.
+  iframe served from an origin of the plugin's own. It can run a script file of the plugin, which reaches nothing of the app
+  or of other plugins; it talks to the worker by messages.
 - **Cleanup.** When a plugin is disabled or terminated, its screens, markers, HUD items, dashboard values and subscriptions
   are removed, and pending commands are not retried.
 - **Unattended sends.** A plugin with `vehicle.send`, `params.write` or `mission.write` can send from its loop without user
@@ -99,7 +98,7 @@ the folder. The Glide Range example below shows a complete plugin.
 
 ### Installing
 
-Open SETTINGS > Plugins (Ctrl+P, or Cmd+P on macOS) and click Open Folder. Put the plugin there in either form:
+Open the Plugin Manager (Ctrl+P, or Cmd+P on macOS; also SETTINGS > Plugins, and Search) and click Open Folder. Put the plugin there in either form:
 
 | Form | Use |
 |---|---|
@@ -167,7 +166,8 @@ The schema is strict: an unknown key fails validation and the plugin is listed a
 | `logs.read` | `logs.list`, `logs.open` |
 | `sitl` | `sitl.status`, `sitl.start`, `sitl.stop` |
 | `tak` | `map.tak`, and `share: true` in `map.set` |
-| `microphone` | `audio.record` |
+| `microphone` | `audio.record`, and `getUserMedia({ audio })` in the plugin's page |
+| `camera` | `getUserMedia({ video })` in the plugin's page |
 
 `host.cs`, `params.get`, network access, and all other UI, map, HUD and dashboard calls need no permission.
 
@@ -253,10 +253,15 @@ plugin.onRender(() => { /* screen.page() replaced the HTML: look elements up aga
 - `plugin.send(data)` goes to `screen.onMessage`; `screen.send(data)` goes to `plugin.onMessage`. Data is structured-cloned.
   Messages sent before the script has registered `onMessage` are queued for it. A hidden page receives none: resend state on
   the `show` event.
-- The page has no origin. It cannot reach the app, `host`, cookies or storage, and the browser refuses it device access
-  (`getUserMedia`, clipboard read). Use `host` in the worker for those, for example `host.audio.record()`.
-- The app's content policy applies: scripts, styles and fonts load only from the plugin's own files, images also from `data:`
-  and `blob:`, and the page cannot `fetch` from other servers. Use `fetch` in the worker and pass the result with `screen.send`.
+- The page has an origin of its own, one per plugin. It cannot reach the app, `host` or another plugin's page. It has its own
+  `localStorage`, IndexedDB and Cache storage.
+- Device access follows the manifest: with the `microphone` permission the page can call
+  `navigator.mediaDevices.getUserMedia({ audio: true })`, with `camera` `{ video: true }`. Without the permission the browser
+  refuses. The system asks the user the first time.
+- The page's content policy: scripts, styles, fonts and workers load only from the plugin's own files; images also from
+  `data:` and `blob:`. The page can `fetch` and open WebSockets to any server, but as a browser page: the server must allow
+  it (CORS). Use `fetch` in the worker for servers that do not.
+- In the browser and Android builds, and for plugins bundled with the app, the page has no origin and no script.
 - The page shares the interface's thread. Keep heavy work in the worker, or in a `Worker` the plugin starts from there.
 - A pointer pressed in the page and released over the app arrives as `pointercancel` on the pressed element. Handle
   `pointerup` and `pointercancel` alike.

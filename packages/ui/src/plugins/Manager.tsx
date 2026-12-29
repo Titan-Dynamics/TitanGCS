@@ -27,27 +27,29 @@ export default function Manager() {
   const failed = plugins.filter((p) => p.errors.length)
   return (
     <div className="plugins col g8">
-      <div className="row s12 t3"><span className="name">Name</span><span className="at">Version</span><span className="at">State</span><span className="at">Enabled</span></div>
-      <div className="list" role="list" aria-label="Plugins">
-        {plugins.map((p) => (
-          <div className="row" role="listitem" key={p.id} aria-label={p.manifest.name}>
-            <span className="name col">
-              <span className="fw6 el">{p.manifest.name}<span className="t3 s12">{p.manifest.author && `  ${p.manifest.author}`}{!isBundled(p) && `  ${p.id}`}</span>{p.manifest.repository !== undefined && <button type="button" className="repo s12" onClick={() => void desktop.call('shell.openExternal', { url: p.manifest.repository! }).catch((e: unknown) => showError('Plugins', e))}>Repository</button>}</span>
-              <span className="s11 t2 el" data-tip={mayDo(p).join('\n') || undefined}>{mayDo(p).join(' · ') || 'Only the interface'}</span>
-            </span>
-            <span className="at n s12">{p.manifest.version}</span>
-            <span className={`at s12 ${p.state === 'running' ? 'gn' : p.state === 'failed' || p.state === 'not answering' ? 'rd' : 't2'}`}>{states[p.state]}</span>
-            <span className="at"><Checkbox label={`Enable ${p.manifest.name}`} checked={isOn(p)} onChange={(on) => void change(p, on)} /></span>
-          </div>
-        ))}
-        {plugins.length === 0 && <p className="t3">There are no plugins</p>}
-      </div>
       <div className="fx g8">
         <Button size="small" disabled={!path} onClick={() => void desktop.call('shell.showItem', { path }).catch((e: unknown) => showError('Plugins', e))}>Open Folder</Button>
         <Button size="small" onClick={() => void refresh()}>Refresh</Button>
         {failed.length + broken.length > 0 && <Button size="small" variant="danger-text" onClick={() => setOpen(true)}>Errors</Button>}
         <span className="grow" />
         {broken.length > 0 && <span className="s12 yl">{broken.length === 1 ? 'One plugin couldn’t be read' : `${broken.length} plugins couldn’t be read`}</span>}
+      </div>
+      <div className="table">
+        <div className="row head s12 t3"><span>Enabled</span><span>Name</span><span>Author</span><span>Version</span><span>State</span><span>Permissions</span><span>Repository</span></div>
+        <div className="list" role="list" aria-label="Plugins">
+          {plugins.map((p) => (
+            <div className="row" role="listitem" key={p.id} aria-label={p.manifest.name}>
+              <span><Checkbox label={`Enable ${p.manifest.name}`} checked={isOn(p)} onChange={(on) => void change(p, on)} /></span>
+              <span className="fw6 el" data-tip={isBundled(p) ? undefined : p.id}>{p.manifest.name}</span>
+              <span className="s12 t2 el">{p.manifest.author}</span>
+              <span className="n s12">{p.manifest.version}</span>
+              <span className={`s12 ${p.state === 'running' ? 'gn' : p.state === 'failed' || p.state === 'not answering' ? 'rd' : 't2'}`}>{states[p.state]}</span>
+              <span className="may s12 t2" data-tip={mayDo(p).join('\n') || undefined}>{p.manifest.permissions.length ? p.manifest.permissions.join(', ') : 'None'}</span>
+              <span>{p.manifest.repository !== undefined && <button type="button" className="repo s12" onClick={() => void desktop.call('shell.openExternal', { url: p.manifest.repository! }).catch((e: unknown) => showError('Plugins', e))}>Repository</button>}</span>
+            </div>
+          ))}
+          {plugins.length === 0 && <p className="t3">There are no plugins</p>}
+        </div>
       </div>
       {open && (
         <Dialog title="Errors" width={620} onClose={() => setOpen(false)} footer={<Button variant="primary" onClick={() => setOpen(false)}>OK</Button>}>

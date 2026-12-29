@@ -20,6 +20,7 @@ export const permissions = {
   sitl: 'Start and stop the simulator',
   tak: 'Read what TAK sends, and share what it draws on the maps with TAK',
   microphone: 'Record from the microphone',
+  camera: 'Use the camera',
 } as const
 export type Permission = keyof typeof permissions
 

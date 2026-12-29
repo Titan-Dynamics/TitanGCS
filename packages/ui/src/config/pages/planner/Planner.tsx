@@ -13,6 +13,7 @@ import { chooseTheme, chosenTheme, modeKey, openThemesFolder, themeKey, useTheme
 import { useAutoHide, usePageTransitionChoice } from '../../../theme/panels.ts'
 import { showWindow } from '../../../windows/WindowHost.tsx'
 import { loadProfile, resetSettings, saveProfile } from './profiles.ts'
+import { PluginsCard } from '../../../plugins/Card.tsx'
 import { SpeechCard } from './SpeechCard.tsx'
 
 const lengths = [{ value: 'Meters', label: 'Meters' }, { value: 'Feet', label: 'Feet' }]
@@ -122,6 +123,7 @@ export default function Planner() {
         <div className="col">
           <General />
           <Appearance />
+          <PluginsCard />
         </div>
         <div className="col">
           <Rates />

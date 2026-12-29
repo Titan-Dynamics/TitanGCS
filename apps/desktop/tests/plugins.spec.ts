@@ -48,6 +48,12 @@ export default {
 `,
 })
 const row = (page: Page, name: string) => page.getByRole('listitem', { name })
+/** To a screen, with the manager's window shut: it lies over the page. */
+const to = async (page: Page, screen: Parameters<typeof go>[1]) => {
+  const manager = page.getByRole('dialog', { name: 'Plugin Manager' })
+  if (await manager.isVisible()) await manager.getByRole('button', { name: 'Close' }).click()
+  await go(page, screen)
+}
 test.use({ query: 'fake=1' })
 
 test('Plugins: folder, permissions, tab, command, HUD, off again', async ({ started }) => {
@@ -98,7 +104,7 @@ test('Plugins: folder, permissions, tab, command, HUD, off again', async ({ star
   await page.getByRole('button', { name: 'Errors' }).click()
   await expect(page.getByRole('dialog', { name: 'Errors' })).toContainText('did not answer')
   await page.getByRole('button', { name: 'OK' }).click()
-  await go(page, 'FLY')
+  await to(page, 'FLY')
 
   await page.getByRole('tab', { name: 'Orbit', exact: true }).click()
   await expect(page.getByRole('tabpanel', { name: 'Orbit' })).toContainText('Altitudenumber')
@@ -128,7 +134,7 @@ test('Plugins: folder, permissions, tab, command, HUD, off again', async ({ star
   await page.keyboard.press('ControlOrMeta+p')
   await row(page, 'Orbit Helper').getByRole('checkbox').click({ force: true })
   await expect(row(page, 'Orbit Helper')).toContainText('Off')
-  await go(page, 'FLY')
+  await to(page, 'FLY')
   await expect(page.getByRole('tab', { name: 'Orbit' })).toHaveCount(0)
 })
 
@@ -155,7 +161,7 @@ test('Glide Range: a screen of its own with its page, the ground in reach on bot
   await page.keyboard.press('ControlOrMeta+p')
   await row(page, 'Glide Range').getByRole('checkbox').click({ force: true })
   await expect(row(page, 'Glide Range')).toContainText('Running')
-  await go(page, 'FLY')
+  await to(page, 'FLY')
 
   // while FLY is open it already runs: where a glide ends and what is to spare over home are on the map, and its value is there for a tile
   const markers = page.locator('.pl-marker')
@@ -200,12 +206,12 @@ test('Glide Range: a screen of its own with its page, the ground in reach on bot
   await page.screenshot({ path: test.info().outputPath('glide-screen.png') })
 
   // its warning is among the vehicle's messages, with its severity and after its name
-  await go(page, 'FLY')
+  await to(page, 'FLY')
   await page.getByRole('tab', { name: 'Messages', exact: true }).click()
   const warned = page.getByRole('listbox', { name: 'Messages' }).getByRole('option').filter({ hasText: 'Glide Range: Home is out of glide range' })
   await expect(warned.first()).toContainText('WARN')
 
-  await go(page, 'PLAN')
+  await to(page, 'PLAN')
   await expect(markers.filter({ hasText: 'Glide end', visible: true })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('glide-plan.png') })
 
@@ -213,14 +219,30 @@ test('Glide Range: a screen of its own with its page, the ground in reach on bot
   await page.keyboard.press('ControlOrMeta+p')
   await row(page, 'Glide Range').getByRole('checkbox').click({ force: true })
   await expect(row(page, 'Glide Range')).toContainText('Off')
-  await go(page, 'FLY')
+  await to(page, 'FLY')
   await expect((await rail(page)).getByRole('button', { name: 'Glide', exact: true })).toHaveCount(0)
   await expect(markers).toHaveCount(0)
 })
 
+test('the manager in a window of its own shows the main window’s plugins, and turns them on there', async ({ started }) => {
+  const { app, page } = started
+  await page.keyboard.press('ControlOrMeta+p')
+  const opened = app.waitForEvent('window')
+  await page.getByRole('dialog', { name: 'Plugin Manager' }).getByRole('button', { name: 'Pop Out' }).click()
+  const own = await opened
+  const glide = own.getByRole('listitem', { name: 'Glide Range' })
+  await expect(glide).toContainText('Off')
+  await glide.getByRole('checkbox').click({ force: true })
+  await expect(glide).toContainText('Running')
+  // it runs in the main window, whose settings say so
+  await to(page, 'SETTINGS')
+  await expect(page.locator('.card').filter({ hasText: 'Plugin Manager' })).toContainText(/Running\s*1/)
+})
+
 test.describe('the microphone', () => {
   // Chromium's made-up microphone: nothing of this computer's is opened, and the system asks nothing
-  test.use({ args: ['--use-fake-device-for-media-stream'] })
+  test.use({ args: ['--use-fake-device-for-media-stream'], provokes: /Permissions policy violation: microphone/ })
+  // the page without the permission is refused, and the browser says so
   test('a plugin with the permission records, and gets what was heard at 16 kHz', async ({ started }) => {
     const { page, userData } = started
     write(userData, 'ears', {
@@ -244,10 +266,41 @@ test.describe('the microphone', () => {
     await expect(page.getByText('Record from the microphone').last()).toBeVisible()
     await page.getByRole('button', { name: 'Run', exact: true }).click()
     await expect(row).toContainText('Running')
-    await go(page, 'FLY')
+    await to(page, 'FLY')
     await page.getByRole('tab', { name: 'Ears', exact: true }).click()
     await page.getByRole('button', { name: 'Listen' }).click()
     await expect(page.getByRole('tabpanel', { name: 'Ears' })).toContainText('Hearda second')
+  })
+  test('a plugin’s page has the microphone itself with the permission, and not without it', async ({ started }) => {
+    const { page, userData } = started
+    const files = (permissions: string[]) => ({
+      'plugin.json': JSON.stringify({ name: permissions.length ? 'Hears' : 'Deaf', version: '1.0.0', main: 'index.js', permissions }),
+      'index.js': `export default { loaded(host) { host.ui.addTab('${permissions.length ? 'hears' : 'deaf'}', '${permissions.length ? 'Hears' : 'Deaf'}').page('<button id="go">Go</button><p id="out"></p>', '', 'page.js') } }`,
+      'page.js': `document.getElementById('go').onclick = async () => {
+  const out = document.getElementById('out')
+  try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); out.textContent = 'tracks ' + s.getAudioTracks().length; for (const t of s.getTracks()) t.stop() } catch (e) { out.textContent = 'refused ' + e.name }
+}`,
+    })
+    write(userData, 'hears', files(['microphone']))
+    write(userData, 'deaf', files([]))
+    // one at a time: the tabs of two would not both fit beside the app's own
+    for (const [name, said] of [['Hears', 'tracks 1'], ['Deaf', 'refused NotAllowedError']] as const) {
+      await page.keyboard.press('ControlOrMeta+p')
+      const row = page.getByRole('listitem', { name })
+      await row.getByRole('checkbox').click({ force: true })
+      await page.getByRole('button', { name: 'Run', exact: true }).click()
+      await expect(row).toContainText('Running')
+      await to(page, 'FLY')
+      await page.getByRole('tab', { name, exact: true }).click()
+      const frame = page.frameLocator(`iframe[title="${name}"]`)
+      await frame.locator('#go').click()
+      await expect(frame.locator('#out')).toHaveText(said)
+      // out of the plugin's page, whose keys are its own
+      await page.getByRole('tab', { name: 'Dashboard', exact: true }).click()
+      await page.keyboard.press('ControlOrMeta+p')
+      await row.getByRole('checkbox').click({ force: true })
+      await expect(row).toContainText('Off')
+    }
   })
 })
 
@@ -268,8 +321,10 @@ const talk = document.getElementById('talk')
 talk.addEventListener('pointerdown', () => { told.push(word); show(); plugin.send({ said: word }) })
 for (const type of ['pointerup', 'pointercancel']) talk.addEventListener(type, () => { told.push(type); show() })
 plugin.onMessage((m) => { document.getElementById('from').textContent += m.back + ' ' })
-// nothing of the app is in its reach
+// nothing of the app is in its reach, and it has storage of its own
 try { told.push(String(parent.document)) } catch { told.push('apart') }
+localStorage.setItem('mine', '1')
+told.push(location.origin.startsWith('app://plugin-') && localStorage.length === 1 ? 'own' : 'not own: ' + location.origin)
 show()
 `,
   })
@@ -278,15 +333,15 @@ show()
   await row.getByRole('checkbox').click({ force: true })
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(row).toContainText('Running')
-  await go(page, 'FLY')
+  await to(page, 'FLY')
   await page.getByRole('tab', { name: 'Scripted', exact: true }).click()
   const frame = page.frameLocator('iframe[title="Scripted"]')
-  await expect(frame.locator('#told')).toHaveText('apart')
+  await expect(frame.locator('#told')).toHaveText('apart own')
   await frame.getByRole('button', { name: 'Talk' }).hover()
   await page.mouse.down()
-  await expect(frame.locator('#told')).toHaveText('apart held')
+  await expect(frame.locator('#told')).toHaveText('apart own held')
   await expect(frame.locator('#from')).toContainText('HELD')
   await page.mouse.move(300, 300)
   await page.mouse.up()
-  await expect(frame.locator('#told')).toHaveText(/^apart held pointer(up|cancel)$/)
+  await expect(frame.locator('#told')).toHaveText(/^apart own held pointer(up|cancel)$/)
 })

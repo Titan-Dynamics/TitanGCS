@@ -5,7 +5,8 @@ import type { Callback } from '@tgcs/plugins/protocol.ts'
 import { tokenVar } from '@tgcs/core/theme/index.ts'
 import { useTokens } from '../theme/tokens.ts'
 import helper from './page.js?url'
-import { onPatch, onTold, press, type Contribution } from './store.ts'
+import { inBrowser } from '../stores/browser.ts'
+import { onPatch, onTold, press, usePlugins, type Contribution } from './store.ts'
 
 interface Held { title: string; onEvent: Callback }
 // made as the first page is shown: there is no `location` where this is only read (the tests)
@@ -15,18 +16,29 @@ const FRAME = (): string => (frameDoc ??= `<!doctype html><meta charset="utf-8">
  * A tab's, a page's or a screen's own page (`c` is which): the plugin's HTML and CSS in a frame that is no part of the app: it has no origin, so nothing of the app's is in its reach, and the
  * only script in it is ours (page.js), which puts the page in, tells what is pressed and takes out what could run. The plugin's code stays in its worker.
  */
-/** A page's script is a file of a plugin, and nothing else. */
-const scriptOf = (page: { script?: string }): string | undefined => {
-  if (!page.script) return undefined
-  try {
-    const url = new URL(page.script)
-    return url.origin === location.origin && url.pathname.startsWith('/plugins/') ? url.href : undefined
-  } catch {
-    return undefined
-  }
+const hex = (text: string): string => [...new TextEncoder().encode(text)].map((b) => b.toString(16).padStart(2, '0')).join('')
+/**
+ * Where a plugin's page is, and its files beside it: an origin of the plugin's own (main/protocols.ts), which the desktop app answers.
+ * Undefined for a plugin that came with the app, and in a browser: there the page has no origin at all, and no script of its own.
+ */
+export function pageOrigin(main: string, manifestMain: string, app = location.href): { origin: string; root: string } | undefined {
+  if (inBrowser || !URL.canParse(main)) return undefined
+  const at = new URL(main), tail = `/${manifestMain.split('/').map(encodeURIComponent).join('/')}`
+  if (at.origin !== new URL(app).origin || !at.pathname.startsWith('/plugins/') || !at.pathname.endsWith(tail)) return undefined
+  const folder = decodeURIComponent(at.pathname.slice('/plugins/'.length, -tail.length))
+  return folder ? { origin: `app://plugin-${hex(folder)}`, root: at.href.slice(0, at.href.length - tail.length + 1) } : undefined
 }
+/** A page's script is a file of its plugin, by its address at the page's origin; and nothing else. */
+const scriptOf = (page: { script?: string }, at: { origin: string; root: string } | undefined): string | undefined =>
+  page.script && at && page.script.startsWith(at.root) ? `${at.origin}/${page.script.slice(at.root.length)}` : undefined
 export function PageView({ c, page }: { c: Contribution; page: { html: string; css: string; script?: string } }) {
   const frame = useRef<HTMLIFrameElement>(null), ready = useRef(false)
+  const file = usePlugins((s) => s.plugins.find((p) => p.id === c.plugin))
+  const at = useMemo(() => file && pageOrigin(file.main, file.manifest.main), [file?.main, file?.manifest.main])
+  // what of this computer the page may ask the browser for: what the plugin's permissions name, which the app holds it to (main/security.ts)
+  const allow = at ? ['microphone', 'camera'].filter((p) => file?.manifest.permissions.includes(p as never)).join('; ') : ''
+  const where = useRef(at)
+  where.current = at
   const tokens = useTokens((s) => s.all)
   const vars = useMemo(() => Object.fromEntries(Object.entries(tokens).map(([name, value]) => [tokenVar(name), String(value)])), [tokens])
   const now = useRef({ vars, page, c })
@@ -41,7 +53,7 @@ export function PageView({ c, page }: { c: Contribution; page: { html: string; c
       if (e.source !== frame.current?.contentWindow || e.data?.tgcs !== 1) return
       if (e.data.ready) {
         ready.current = true
-        send({ vars: now.current.vars, css: now.current.page.css, html: now.current.page.html, script: scriptOf(now.current.page) })
+        send({ vars: now.current.vars, css: now.current.page.css, html: now.current.page.html, script: scriptOf(now.current.page, where.current) })
         shown()
       } else if (e.data.event) press(now.current.c, (now.current.c.value as Held).onEvent, e.data.event)
     }
@@ -60,7 +72,9 @@ export function PageView({ c, page }: { c: Contribution; page: { html: string; c
       offTold()
     }
   }, [c.plugin, c.kind, c.key])
-  useEffect(() => { send({ css: page.css, html: page.html, script: scriptOf(page) }) }, [page])
+  useEffect(() => { send({ css: page.css, html: page.html, script: scriptOf(page, where.current) }) }, [page])
   useEffect(() => { send({ vars }) }, [vars])
+  // its own origin, where it has one: `allow-same-origin` is that origin, never the app's
+  if (at) return <iframe ref={frame} className="pl-page" title={(c.value as Held).title} sandbox="allow-scripts allow-same-origin" allow={allow || undefined} src={`${at.origin}/__page?helper=${encodeURIComponent(new URL(helper, location.href).href)}`} />
   return <iframe ref={frame} className="pl-page" title={(c.value as Held).title} sandbox="allow-scripts" srcDoc={FRAME()} />
 }

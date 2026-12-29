@@ -8,7 +8,7 @@ import type { HudOptions } from '../hud/data.ts'
 import { MapObjects } from '../map/objects.tsx'
 import { SHOW_COT } from '../map/tak.tsx'
 import { useShortcut } from '../shell/shortcuts.ts'
-import { navigate } from '../shell/navigation.ts'
+import { showWindow } from '../windows/WindowHost.tsx'
 import { PageView } from './PageView.tsx'
 import { added, askToPaint, paintPlugins, press, useAdded, type Contribution, type Held } from './store.ts'
 import { faded, token } from '../theme/tokens.ts'
@@ -28,7 +28,7 @@ export const pluginMenu = (kind: 'mapMenu' | 'hudMenu', ...args: unknown[]): Men
 
 /** Ctrl+P: the plugins, in SETTINGS. */
 export function PluginShortcuts(): ReactNode {
-  useShortcut('Ctrl+P', 'Open the plugin manager', () => navigate('settings', 'plugins'))
+  useShortcut('Ctrl+P', 'Open the plugin manager', () => showWindow('plugins'))
   return null
 }
 
