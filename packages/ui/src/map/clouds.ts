@@ -32,6 +32,8 @@ import type { Reading } from './weather.ts'
 import { isReady, rendererOf } from './scene3d.ts'
 import { mapSight, repaint } from './sight.ts'
 import { haze } from './sky.ts'
+import { LENS, lookLayers, lookOf, SCENE } from './cinema/cinema.ts'
+import { LOOK, SUN as SUN_AT, TIME } from './cinema/look.ts'
 
 /** a sheet in meters east and north of the eye's place, at a height above sea level */
 const vertex = `precision highp float;
@@ -113,7 +115,13 @@ class Clouds implements CustomLayerInterface {
   }
   render(gl: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput): void {
     const weather = weatherSky.get(this.#map)
-    if (weather) return this.#renderDeck(gl, args, weather)
+    // the tilted map's look has clouds of its own (cinema/cinema.ts): these are what there is of them from above
+    const plain = 1 - lookOf(this.#map)
+    if (plain <= 0) {
+      if (weather) weather.over = 0
+      return
+    }
+    if (weather) return this.#renderDeck(gl, args, weather, plain)
     const density = readSetting('map3d_cloud_density', DEFAULT_DENSITY)
     if (!(density > 0)) return
     const map = this.#map, eye = cameraEye(map)
@@ -151,7 +159,7 @@ class Clouds implements CustomLayerInterface {
       u['eyeZ']!.value = eye.alt
       ;(u['offset']!.value as Vector2).set(wrap((e - l.windX * time) / l.scaleX), wrap((n - l.windY * time) / l.scaleY))
       u['cover']!.value = Math.min(1, density / 100)
-      u['opacity']!.value = l.opacity * SOFT * under[i]!
+      u['opacity']!.value = l.opacity * SOFT * under[i]! * (1 - lookOf(map))
       ;(u['fade']!.value as Vector2).set(radius * CLOUD_FADE.start, radius * CLOUD_FADE.end)
       ;(u['fog']!.value as Vector2).set(fog.start, fog.end)
       ;(u['fogColor']!.value as Vector3).set(...color)
@@ -175,7 +183,7 @@ class Clouds implements CustomLayerInterface {
    * the same from over and under it (cloud-map.ts) and for a simulated vehicle's camera (sitl/camera/clouds.ts), and thins out as the
    * view comes to its height, from where it would be a wall.
    */
-  #renderDeck(gl: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput, sky: WeatherSky): void {
+  #renderDeck(gl: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput, sky: WeatherSky, plain: number): void {
     const { clouds, low, base } = sky
     const map = this.#map, eye = cameraEye(map), now = performance.now()
     // a newer height is come to by and by
@@ -213,8 +221,8 @@ class Clouds implements CustomLayerInterface {
       u.depths.value.set(slope, m[14]! - slope * m[15]!, Math.min(SOFT_EDGE, low * 0.4) * meter / reach, ground ? hillsAt(1 / (512 * 2 ** map.getZoom() * meter)) : 0)
       u.eye.value.set((e.x - Math.round(e.x - c.x) - c.x) / reach, (e.y - c.y) / reach, eye.alt * meter / reach)
       u.high.value = Math.max(VEIL, this.#height + 1500) * meter / reach
-      u.veiled.value = veiled
-      u.strength.value = shown
+      u.veiled.value = veiled * plain
+      u.strength.value = shown * plain
       const range = fogRange(radius), far = 1 / Math.max(0.1, haze())
       // From high over them the look goes through thin air: what is under the view is clear from any height, and the haze is far off.
       const above = Math.max(0, -under)
@@ -294,7 +302,7 @@ export const OVER = ['vehicle-models', 'scene-3d']
  */
 export function outOfPlace(order: readonly string[]): { ids: string[]; before: string | undefined } | undefined {
   const before = order.find((id) => OVER.includes(id)), has = (id: string) => order.filter((o) => o === id)
-  const ids = [...order.filter((id) => id.startsWith('weather-')), ...has('clouds'), ...has('wind')]
+  const ids = [...order.filter((id) => id.startsWith('weather-')), ...has('clouds'), ...has(SCENE), ...has('wind')]
   const end = before === undefined ? order.length : order.indexOf(before)
   return ids.every((id, i) => order[end - ids.length + i] === id) ? undefined : { ids, before }
 }
@@ -306,12 +314,15 @@ export function outOfPlace(order: readonly string[]): { ids: string[]; before: s
 export function addClouds(map: GlMap, own = true): void {
   if (maps.has(map)) return
   maps.add(map)
-  const clouds = own ? new Clouds(map) : undefined
+  const clouds = own ? new Clouds(map) : undefined, look = own ? lookLayers(map, () => weatherSky.get(map)) : []
   const place = () => {
     try {
       if (clouds && !map.getLayer(clouds.id)) map.addLayer(clouds)
+      for (const l of look) if (!map.getLayer(l.id)) map.addLayer(l)
       const wrong = outOfPlace(map.getLayersOrder())
       for (const id of wrong?.ids ?? []) map.moveLayer(id, wrong!.before)
+      // the lens is over all that is in the picture
+      if (look.length && map.getLayersOrder().at(-1) !== LENS) map.moveLayer(LENS)
     } catch { /* the map is gone, or between two styles */ }
   }
   place()
@@ -319,9 +330,10 @@ export function addClouds(map: GlMap, own = true): void {
   map.on('styledata', place)
   if (!own) return
   // as many as Map Settings has, at once: nothing else may draw the map for a while
-  let density = readSetting('map3d_cloud_density', DEFAULT_DENSITY)
+  const chosen = () => [readSetting('map3d_cloud_density', DEFAULT_DENSITY), readSetting(LOOK, ''), readSetting(SUN_AT, ''), readSetting(TIME, '')].join()
+  let was = chosen()
   const off = onSettings(() => {
-    if (density === (density = readSetting('map3d_cloud_density', DEFAULT_DENSITY))) return
+    if (was === (was = chosen())) return
     try { repaint(map) } catch { /* gone */ }
   })
   map.once('remove', off)

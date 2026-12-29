@@ -1,7 +1,7 @@
 import { TfrStatus } from '../../map/airspace/Airspace.tsx'
 import { ADSB_MOST, ADSB_MOST_DEFAULT, ADSB_MODELS } from '../../map/airspace/traffic.ts'
 import { showWindow } from '../../windows/WindowHost.tsx'
-import { Button, Checkbox, ColorField, Dialog, Info, NumberField, prompt, Select, showError } from '../../components/index.ts'
+import { Button, Checkbox, ColorField, Dialog, Info, NumberField, prompt, Select, showError, Slider } from '../../components/index.ts'
 import { lineColors } from '../../map/index.ts'
 import { LENGTH, LINES } from '../../map/ModelLayer.tsx'
 import { ProviderPicker } from '../../map/ProviderPicker.tsx'
@@ -10,6 +10,7 @@ import { HEIGHTS } from '../../map/wind.ts'
 import { WIND_HEIGHT } from '../../map/use-wind.ts'
 import { TRACKPAD } from '../../map/camera.ts'
 import { HAZE, HAZE_DEFAULT } from '../../map/sky.ts'
+import { LOOK, LOOKS, SUN, SUNS, TIME, TIME_DEFAULT } from '../../map/cinema/look.ts'
 import { COLOR, COLOR2, defaults as in3D, hasOwnColors, keys as keys3D, toArgb, useMap3D } from '../../map3d/settings.ts'
 import { COORD_SYSTEMS, coordSystem } from './coords.ts'
 import { css } from '../../theme/tokens.ts'
@@ -32,7 +33,7 @@ const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
   'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'mapCache',
   'Weather_Wind', WIND_HEIGHT, 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', 'showtfr', 'enableadsb', ADSB_MODELS,
-  keys3D.fov, keys3D.clouds, HAZE, keys3D.scale, keys3D.stlPath, keys3D.smooth, COLOR, COLOR2, TRACKPAD,
+  keys3D.fov, keys3D.clouds, HAZE, keys3D.scale, keys3D.stlPath, keys3D.smooth, COLOR, COLOR2, TRACKPAD, LOOK, SUN, TIME,
 ]
 /**
  * TP Map3DSettingsDialog.cs: what the map takes of the 3D map's settings, under TP's keys. Not its Camera Dist and Camera
@@ -55,6 +56,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   const [system, setSystem] = useSetting('Map2D_CoordinateSystem', 'GEO')
   const [track, setTrack] = useSetting('NUM_tracklength', 200)
   const [access, setAccess] = useSetting('mapCache', 'ServerAndCache')
+  const [look, setLook] = useSetting(LOOK, LOOKS[0] as string), [sun, setSun] = useSetting(SUN, SUNS[0] as string), [time, setTime] = useSetting(TIME, TIME_DEFAULT)
   const [wind] = useSetting('Weather_Wind', false), [windHeight, setWindHeight] = useSetting(WIND_HEIGHT, 'Auto')
   const [traffic, setTraffic] = useSetting('enableadsb', false)
   const [most, setMost] = useSetting(ADSB_MOST, ADSB_MOST_DEFAULT)
@@ -97,6 +99,9 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <Line label="Type"><ProviderPicker /></Line>
             <Line label="Track Length"><NumberField value={track} onChange={setTrack} min={100} max={200000} step={100} width={110} aria-label="Track Length" /></Line>
             <Line label="Map Access"><Select label="Map Access" value={access} onChange={setAccess} width={150} options={['ServerAndCache', 'ServerOnly', 'CacheOnly'].map((v) => ({ value: v, label: v }))} /></Line>
+            <Line label="3D Look"><Select label="3D Look" value={look === 'Plain' ? look : LOOKS[0]} onChange={setLook} width={150} options={LOOKS.map((v) => ({ value: v, label: v }))} /></Line>
+            {look !== 'Plain' && <Under><span>Sun:</span><Select label="Sun" value={(SUNS as readonly string[]).includes(sun) ? sun : SUNS[0]} onChange={setSun} width={150} options={SUNS.map((v) => ({ value: v, label: v }))} /></Under>}
+            {look !== 'Plain' && sun === 'Set Time' && <Under><span>{`${String(Math.floor(time)).padStart(2, '0')}:${String(Math.round((time % 1) * 60)).padStart(2, '0')}`}</span><Slider label="Time of Day" value={time} min={0} max={24} step={0.25} onChange={setTime} /></Under>}
             <div className="fx g8">
               <Button className="grow" onClick={() => void openCache()}>Cache Folder</Button>
               <Button className="grow" onClick={() => { onClose(); showWindow('offline-maps') }}>Offline Maps</Button>

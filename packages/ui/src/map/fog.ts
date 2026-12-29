@@ -16,7 +16,7 @@ import type { Map as GlMap } from 'maplibre-gl'
 import { TERRAIN } from './internals.ts'
 
 /** The air as it is now: its color 0 to 1, meters in one of the map's own units, 1 / meters through which sea level's air dims by e, 1 / meters over which it thins by e, and the eye's height, meters above sea level. */
-export interface Air { color: readonly [number, number, number]; metersPerUnit: number; invReach: number; invHeight: number; eye: number; /** where the map stops drawing the ground, in its own units: the air is whole there, and its edge not seen */ far: number }
+export interface Air { color: readonly [number, number, number]; metersPerUnit: number; invReach: number; invHeight: number; eye: number; /** where the map stops drawing the ground, in its own units: the air is whole there, and its edge not seen */ far: number; /** how much of it there is, 0..1: the tilted map's look has its own (cinema/look.ts) */ amount?: number }
 /** the share of the way to the ground's far edge from which the ground goes into the air's color, whole at the edge */
 const EDGE_FROM = 0.55, EDGE_TO = 0.97
 
@@ -83,7 +83,7 @@ export function hookFog(map: GlMap, airNow: () => Air | undefined): void {
       air = airNow()
     }
     gl.uniform4f(at.fog, air?.metersPerUnit ?? 0, air?.invReach ?? 0, air?.invHeight ?? 0, air?.eye ?? 0)
-    gl.uniform4f(at.color, air?.color[0] ?? 0, air?.color[1] ?? 0, air?.color[2] ?? 0, air ? 1 : 0)
+    gl.uniform4f(at.color, air?.color[0] ?? 0, air?.color[1] ?? 0, air?.color[2] ?? 0, air ? air.amount ?? 1 : 0)
     const far = air && Number.isFinite(air.far) && air.far > 0 ? air.far : 1e30
     gl.uniform2f(at.edge, far * EDGE_FROM, far * EDGE_TO)
   }

@@ -10,6 +10,7 @@ import { CloudMap } from './cloud-map.ts'
 import { RainMap } from './rain-map.ts'
 import { Relief } from './relief.ts'
 import { repaint } from './sight.ts'
+import { lookOf } from './cinema/look.ts'
 import type { WeatherSky } from './clouds.ts'
 import { vector, type Field, type Layers } from './weather.ts'
 import { overFragment, overVertex, sheetFragment, sheetVertex, trailFragment, trailVertex } from './weather-shaders.ts'
@@ -104,7 +105,8 @@ export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky 
       // and FPV the ground should only receive the cloud shadows.
       const horizon = map.getPitch() + map.getVerticalFieldOfView() / 2 - 90
       u.enabled.value.x = Math.max(0, Math.min(1, (.25 * map.getVerticalFieldOfView() - horizon) / 20))
-      u.enabled.value.y = +clouds
+      // the tilted map's look casts the clouds' shadows itself (cinema/cinema.ts)
+      u.enabled.value.y = +(clouds && lookOf(map) < 0.5)
       radar?.lay(u, c.x, c.y, scale)
       // The rain's colors are at one height: on the clouds. Only a map seen straight from above has them on the ground, as it goes
       // down through the clouds: there no height shows, and the map is to be read as a radar's.

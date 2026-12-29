@@ -6,6 +6,7 @@ import { rgbOf, type TokenName } from '../theme/tokens.ts'
 import { cameraEye } from './eye.ts'
 import type { Air } from './fog.ts'
 import { glCameraOf } from './internals.ts'
+import { lookOf } from './cinema/look.ts'
 
 /**
  * The setting for how much of the way to the horizon is in haze, in percent: 100 has it over the last three tenths of the
@@ -35,5 +36,5 @@ export function airOf(map: GlMap): Air {
   const color = rgbOf('map.sky3d.horizon').map((v) => (v * 0.5 + 127.5) / 255) as unknown as Air['color']
   // where MapLibre stops drawing the ground, in its own units (6.22 Camera.projectedCamera.farZ, as camera.ts depthRange reaches its camera)
   const far = glCameraOf(map)?.projectedCamera?.farZ ?? Infinity
-  return { color, metersPerUnit: metersPerPixel(map.getCenter().lat, map.getZoom()), invReach: 1 / (50_000 * (1 - 0.75 * haze())), invHeight: 1 / AIR_HEIGHT, eye: cameraEye(map).alt, far }
+  return { color, metersPerUnit: metersPerPixel(map.getCenter().lat, map.getZoom()), invReach: 1 / (50_000 * (1 - 0.75 * haze())), invHeight: 1 / AIR_HEIGHT, eye: cameraEye(map).alt, far, amount: 1 - lookOf(map) }
 }

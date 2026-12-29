@@ -6,7 +6,7 @@ export const rainSteps = [
   [20,1,.78,0], [35,1,.58,0], [50,1,.38,0], [80,1,0,0], [120,.78,0,0], [200,.47,0,0], [360,.16,0,0],
 ] as const
 // How hard it rains at a place: what a radar measured, and where none covers it the forecast.
-const radarMap = `
+export const radarMap = `
 uniform sampler2D echo0, echo1, echo2;
 uniform vec3 echoes[3], heard;
 vec2 echoOf(sampler2D map, vec2 at, float pixel, float there) {
