@@ -6,7 +6,7 @@ import { FOOT_ALPHA, MIDDLE, MIDDLE_ALPHA, UNDER, wallHeight } from '@tgcs/core/
 import type { MissionItem } from '@tgcs/core/mission/item.ts'
 import { toAsl } from '@tgcs/core/mission/items.ts'
 import { flatDistance, type LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
-import { LEGACY_STYLE, markerColor, markerStyle, readMissionStyle, segmentStyle, type InsertMarker, type MissionOverlay, type MissionStyle } from '@tgcs/core/mission/overlay.ts'
+import { markerColor, markerStyle, readMissionStyle, segmentStyle, type InsertMarker, type MissionOverlay, type MissionStyle } from '@tgcs/core/mission/overlay.ts'
 import { readField, readParam, useSelectedKey, useSetting } from '../stores/index.ts'
 import { useGround } from './heights.ts'
 import { posesOf } from './poses.ts'
@@ -54,8 +54,6 @@ export interface MissionLayerProps {
   onInsertDrop?: (i: InsertMarker, at: LngLat) => void
   /** one that can't be dragged though the mission would let it */
   fixed?: (number: number) => boolean
-  /** without the arrowheads, as legacy.ts has it */
-  plain?: boolean
   /** an arrowhead in the middle of each leg, where the style has one: on FLY's map, and not on PLAN's, by the maintainer */
   arrows?: boolean
 }
@@ -70,10 +68,10 @@ export function HomeMark({ tip }: { tip?: string }) {
   return <div className="wpm home" role="img" aria-label="Home" data-tip={tip} style={byKind ? { background: markerColor(markerStyle(16, style).marker) } : undefined}>H</div>
 }
 /** A mission as it is flown. TP WPOverlay2.cs; what it shows is worked out by core/mission/overlay.ts. */
-export function MissionLayer({ overlay, current, selected, onClick, onDoubleClick, onContextMenu, onDragStart, onDrag, onDrop, onInsert, onInsertDrop, fixed, plain = false, arrows = true }: MissionLayerProps) {
+export function MissionLayer({ overlay, current, selected, onClick, onDoubleClick, onContextMenu, onDragStart, onDrag, onDrop, onInsert, onInsertDrop, fixed, arrows = true }: MissionLayerProps) {
   const map = useMap()
   const byKind = useAmount('map.waypoint.byKind') > 0
-  const own = useMissionStyle(), style = plain ? LEGACY_STYLE : own
+  const style = useMissionStyle()
   const circles = useMemo(() => collection(overlay.markers.flatMap((m) => {
     const color = markerStyle(m.command, style).circle
     return m.radius > 0 && color !== 'transparent' ? [lineFeature([...circlePoints(m, m.radius), circlePoints(m, m.radius)[0]!], { color })] : []

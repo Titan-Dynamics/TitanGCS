@@ -4,7 +4,6 @@ import { LinkHost } from '@tgcs/core/host/link-host.ts'
 import { createClient, type Port } from '@tgcs/core/rpc/index.ts'
 import { portPair } from '@tgcs/core/rpc/pair.ts'
 import { nodeFeatures } from '@tgcs/outputs'
-import { debug } from '@tgcs/outputs/debug.ts'
 import { shareWith } from '@tgcs/outputs/share.ts'
 import { relayVideo, type VideoClient } from '@tgcs/outputs/share-video.ts'
 import { terrainWith } from '@tgcs/outputs/terrain.ts'
@@ -72,7 +71,7 @@ const sharing = shareWith({
 function start(): LinkHost {
   const heights = ground()
   const h = new LinkHost(nodePlatform((message) => { console.error(message) }), {
-    ...nodeFeatures, debug, share: sharing.feature,
+    ...nodeFeatures, share: sharing.feature,
     ...(heights && { terrain: terrainWith(heights) }),
     // the tests must not find the real aircraft beside them
     connect: connectFeature({ quiet: process.env['TGCS_TEST'] === '1', discover: process.env['TGCS_DISCOVER'] === '1' }),

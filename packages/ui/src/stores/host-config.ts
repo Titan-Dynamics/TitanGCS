@@ -1,6 +1,5 @@
 import { loadTiles, SETTING, writeTiles } from '@tgcs/core/dashboard/tiles.ts'
 import { plannerUnits } from '@tgcs/core/dashboard/units.ts'
-import { create } from 'zustand'
 import { inBrowser } from './browser.ts'
 import { desktop, link } from './clients.ts'
 import { onSettings, readSetting, settingsFrom, writeSetting } from './settings.ts'
@@ -23,9 +22,6 @@ function config(logDir: string) {
 }
 
 const tilesNow = () => writeTiles(loadTiles({ ...settingsFrom('dashboardItem'), ...settingsFrom(SETTING) }, plannerUnits(readUnits())))
-
-/** Every message received goes to the Console, until the app closes: TP doesn't keep it either. */
-export const useDebugMavlink = create(() => ({ on: false }))
 
 /** Keeps the link host's configuration as the settings have it. The main window does this; the host tells every vehicle. */
 export async function configureLinkHost(): Promise<void> {
@@ -50,7 +46,6 @@ export async function configureLinkHost(): Promise<void> {
     const shown = inBrowser ? undefined : changes('dashboard.', { tiles: tilesNow() })
     if (shown?.tiles !== undefined) link.call('share.dashboard', { tiles: shown.tiles }).catch(failed)
   }
-  useDebugMavlink.subscribe(({ on }) => void link.call('debug.mavlink', { on }).catch(failed))
   // a value the vehicle names itself keeps the field it was first given, as in TP's config.xml
   const keep = (names: Record<string, string>) => {
     for (const [field, name] of Object.entries(names)) if (readSetting(field, '') !== name) writeSetting(field, name)
@@ -61,7 +56,6 @@ export async function configureLinkHost(): Promise<void> {
     link.call('state.customFields', { known }).then(keep, failed)
     for (const k of Object.keys(sent)) delete sent[k]
     send()
-    if (useDebugMavlink.getState().on) link.call('debug.mavlink', { on: true }).catch(failed)
   })
   let folder = readSetting('logdirectory', '')
   onSettings(() => {

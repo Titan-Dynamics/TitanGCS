@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { Checkbox, KeyValue, Radios, Select, SettingCheck, SettingNumber } from '../../components/index.ts'
+import { Checkbox, Radios, SettingCheck, SettingNumber } from '../../components/index.ts'
 import { useSetting } from '../../stores/index.ts'
 
 const Section = ({ title, text, children }: { title: string; text: string; children: ReactNode }) => {
@@ -11,7 +11,6 @@ const Section = ({ title, text, children }: { title: string; text: string; child
 export default function Propagation() {
   const [clearance, setClearance] = useSetting('Propagation_Elemap', false)
   const [height, setHeight] = useSetting('Propagation_Termap', false)
-  const [step, setStep] = useSetting('Propagation_Rotational', 1)
   const [band, setBand] = useSetting('Propagation_Setalt', false)
   const mode = clearance ? 'clearance' : height ? 'height' : 'off'
   return (
@@ -24,16 +23,12 @@ export default function Propagation() {
         <Checkbox checked={band} onChange={setBand}>Color only between these altitudes</Checkbox>
         <SettingNumber name="Lowest" setting="Propagation_Minalt" first={100} unit="m" min={-500} max={9000} step={10} decimals={0} disabled={!band} />
         <SettingNumber name="Highest" setting="Propagation_Maxalt" first={400} unit="m" min={-500} max={9000} step={10} decimals={0} disabled={!band} />
-        <SettingCheck setting="Propagation_ShowScale">Show the color scale</SettingCheck>
       </Section>
       <Section title="RF Coverage" text="Where the vehicle can see the ground antenna at home, by line of sight, at the height it is at now.">
         <SettingCheck setting="Propagation_RFmap">Show the RF coverage</SettingCheck>
         <SettingNumber name="Antenna height" setting="Propagation_Height" first={2} unit="m" min={0} max={2000} step={0.1} decimals={1} />
         <SettingNumber name="Range" setting="Propagation_Range" first={2} unit="km" min={0.1} max={100} step={0.5} decimals={1} />
         <SettingNumber name="Clearance" setting="Propagation_Clearance" first={5} unit="m" min={0} max={2000} step={1} decimals={1} tip="Height the line of sight must clear the ground by. Also the top of the clearance colors." />
-        <KeyValue name="Azimuth step" tip="Degrees between the directions looked in. Smaller steps are finer and slower.">
-          <Select label="Azimuth step" value={step} onChange={setStep} width={120} options={[0.5, 1, 2, 5, 10].map((v) => ({ value: v, label: `${v}°` }))} />
-        </KeyValue>
       </Section>
       <Section title="Range Left" text="Rings at the distance the battery has left.">
         <SettingCheck setting="Propagation_home_kmleft">Around home</SettingCheck>

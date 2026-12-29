@@ -293,7 +293,6 @@ test.describe('terrain', () => {
     await page.keyboard.press('ControlOrMeta+w')
     const win = page.getByRole('dialog', { name: 'Propagation' })
     await win.getByRole('radio', { name: /Height of the ground/ }).check()
-    await win.getByRole('checkbox', { name: 'Show the color scale' }).check()
     await win.getByRole('checkbox', { name: 'Show the RF coverage' }).check()
     await win.getByRole('checkbox', { name: 'Around home' }).check()
     await expect(page.getByRole('img', { name: /^Elevation, red \d+ m to pink \d+ m$/ })).toBeVisible()

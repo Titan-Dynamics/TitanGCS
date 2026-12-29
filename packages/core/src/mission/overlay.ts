@@ -207,14 +207,6 @@ export const DEFAULT_STYLE: MissionStyle = {
     { description: 'ROI', filter: 'RegionsOfInterest', marker: 'purple', circle: 'transparent' },
   ],
 }
-/** The older look's own, TP's setting UseWPOverlay2 off: ExtLibs/Maps/WPOverlay.cs. */
-export const LEGACY_STYLE: MissionStyle = {
-  segments: [{ color: 'yellow', width: 4, dash: 'Solid', arrow: false }, { required: SEGMENT.ALTERNATE, width: 2, dash: 'Dash' }],
-  markers: [
-    { filter: 'All', marker: 'green', circle: 'white' }, { filter: 'Loiters', circle: 'lightblue' }, { filter: 'SpecificIds', commands: [MAV_CMD.SPLINE_WAYPOINT], circle: 'green' },
-    { filter: 'RegionsOfInterest', marker: 'red', circle: 'transparent' },
-  ],
-}
 /** What a marker of TP's is filled with, from its pictures: ExtLibs/GMap.NET.Drawing/Resources. */
 const MARKER_COLORS: Readonly<Record<string, string>> = {
   green: '#00E13C', blue: '#5781FC', lightblue: '#55D7D7', orange: '#FF9900', pink: '#E14F9E', purple: '#7E55FC', red: '#FC6355', yellow: '#FCF357',

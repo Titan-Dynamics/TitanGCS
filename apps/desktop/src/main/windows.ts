@@ -156,7 +156,7 @@ export class Windows {
     win.loadURL(page.href).catch((e: unknown) => this.#log.write('main', 'error', `The page was not loaded: ${String(e)}`))
   }
 
-  /** TP MainV2.cs, which has "(dev build)" on one that isn't a release, where this has its number, and maximized unless `always_fullscreen` is off, then where it was left, if a screen still shows that. It is there at once, and its page comes with what this returns. */
+  /** Maximized the first time, then as it was left, where a screen still shows that. It is there at once, and its page comes with what this returns. */
   openMain(query: Record<string, string>): () => void {
     const s = this.#settings
     const [x, y] = [s.int('MainLocX'), s.int('MainLocY')]
@@ -190,7 +190,7 @@ export class Windows {
     win.on('page-title-updated', (e) => e.preventDefault())
     // maximizing shows a window
     if (!underTest) {
-      if (s.bool('always_fullscreen', true) || (s.get('MainMaximised') ?? 'Maximized') === 'Maximized') win.maximize()
+      if ((s.get('MainMaximised') ?? 'Maximized') === 'Maximized') win.maximize()
       else win.show()
     }
     win.on('close', (e) => {

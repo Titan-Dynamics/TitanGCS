@@ -4,9 +4,6 @@ import { writeFence, writeMissionJson, writeRally, writeWaypoints } from '@tgcs/
 import { newItem } from '@tgcs/core/mission/items.ts'
 import { toUtm } from '@tgcs/core/mission/geodesy.ts'
 import { commandTable } from '@tgcs/core/mission/commands.ts'
-import { missionOverlay } from '@tgcs/core/mission/overlay.ts'
-import { SEGMENT } from '@tgcs/core/mission/segments.ts'
-import { legacyOverlay } from '../src/map/legacy.ts'
 import { editor, usePlanScreen } from '../src/plan/context.ts'
 import { inBox, outlineAt, pressWhileDrawing } from '../src/plan/drawing.ts'
 import { addBelow, clearAll, drawnPolygonToFence, duplicate, pickRow, removeRows, setFenceKind, showPlan, verifyHeights } from '../src/plan/edit.ts'
@@ -325,17 +322,6 @@ describe('read and write', () => {
     expect(editor.isChanged(0)).toBe(false)
     editor.undo()
     expect(editor.rows[0]!.lat).toBe(5)
-  })
-})
-
-describe('the legacy overlay', () => {
-  it('goes from waypoint to waypoint, and dashed from home and back', () => {
-    const home = { lat: -35, lng: 149, alt: 0 }
-    const items = [newItem(MAV_CMD.TAKEOFF, { alt: 20 }), wp(-35.01, 149), newItem(MAV_CMD.DO_SET_ROI, { lat: -35.02, lng: 149.02 }), wp(-35.01, 149.01), newItem(MAV_CMD.DO_JUMP, { p1: 2, p2: 3 })]
-    const now = missionOverlay(home, items, { vehicle: 'Copter', wpRadius: 2, loiterRadius: 60, units: editor.settings.units })
-    const { segments, markers } = legacyOverlay(now, home, items)
-    expect(segments.map((s) => [s.flags, s.path[0]!.lng, s.path.at(-1)!.lng])).toEqual([[SEGMENT.ALTERNATE, 149, 149], [SEGMENT.ALTERNATE, 149.01, 149], [0, 149, 149.01]])
-    expect(markers).toBe(now.markers)
   })
 })
 

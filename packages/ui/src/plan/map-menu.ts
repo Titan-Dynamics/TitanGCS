@@ -2,7 +2,7 @@
 import type { LatLng } from '@tgcs/core/mission/geodesy.ts'
 import type { MenuEntry } from '../components/index.ts'
 import { poiMenu } from '../map/poi/PoiLayer.tsx'
-import { readSetting, useVehicles, writeSetting } from '../stores/index.ts'
+import { useVehicles } from '../stores/index.ts'
 import { editor, plan, usePlanScreen, type PlanEntry } from './context.ts'
 import * as edit from './edit.ts'
 import { entriesIn } from './extensions.ts'
@@ -77,7 +77,6 @@ export const zoomEntries = (): MenuEntry[] => [
   { label: 'Zoom to Home', disabled: !editor.home, onSelect: zoomToHome },
 ]
 export function toolEntries(at: LatLng): MenuEntry[] {
-  const legacy = !readSetting('UseWPOverlay2', true)
   return [
     { label: 'Measure Distance', onSelect: () => void measure() },
     { label: 'Rotate Map', onSelect: () => void rotateMap() },
@@ -90,8 +89,7 @@ export function toolEntries(at: LatLng): MenuEntry[] {
     { label: 'Reverse WPs', disabled: editor.type !== 0 || editor.rows.length < 2, onSelect: () => editor.reverse() },
     ...partEntries('mapTool', at),
     'divider',
-    { label: 'Edit Style', disabled: legacy, onSelect: () => openStyleEditor() },
-    { label: 'Use Legacy Overlay', checked: legacy, onSelect: () => writeSetting('UseWPOverlay2', legacy) },
+    { label: 'Edit Style', onSelect: () => openStyleEditor() },
   ]
 }
 

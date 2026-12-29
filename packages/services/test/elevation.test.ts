@@ -218,7 +218,7 @@ describe('propagation', () => {
     const dir = tempDir()
     put(join(dir, 'N10E020.hgt'), hgt(() => 50))
     const start = performance.now()
-    const r = await sight(service(dir), { home: { lat: 10.5, lng: 20.5, alt: 50 }, altitude: 150, antenna: 2, range: 10_000, clearance: 5, step: 1 }, new AbortController().signal)
+    const r = await sight(service(dir), { home: { lat: 10.5, lng: 20.5, alt: 50 }, altitude: 150, antenna: 2, range: 10_000, clearance: 5 }, new AbortController().signal)
     expect(r.outline).toHaveLength(361)
     expect(r.missing).toBe(false)
     expect(performance.now() - start).toBeLessThan(5000)

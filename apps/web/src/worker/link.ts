@@ -7,7 +7,6 @@ import { LinkHost } from '@tgcs/core/host/link-host.ts'
 import { createClient } from '@tgcs/core/rpc/index.ts'
 import { portPair } from '@tgcs/core/rpc/pair.ts'
 import { nodeFeatures } from '@tgcs/outputs'
-import { debug } from '@tgcs/outputs/debug.ts'
 import { createLog } from '@tgcs/outputs/telemetry-log.ts'
 import { terrainWith } from '@tgcs/outputs/terrain.ts'
 import { Elevation } from '@tgcs/services/elevation/elevation.ts'
@@ -21,7 +20,7 @@ const host = new LinkHost({
   createLog: (dir) => createLog(dir, (message) => console.error(message)),
   readFile: async (path) => new Uint8Array(await (await fileAt(path)).arrayBuffer()),
 }, {
-  ...nodeFeatures, debug,
+  ...nodeFeatures,
   // a cell that is not here yet is fetched meanwhile, and the vehicle asks again
   terrain: terrainWith(async (lat, lng) => (await elevation.altitude(lat, lng, 'later'))?.alt ?? null),
   connect: connectFeature({ // the name src/host.ts gave this worker

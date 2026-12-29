@@ -63,9 +63,8 @@ describe('Cursor on Target', () => {
   const settings: CotSettings = { ...defaultCotSettings, rows: [{ sysid: '1', uid: 'HAWK', takv: true, callsign: 'Hawk <1>', vmf: 'x' }] }
   it('writes an event', () => {
     const [e] = new CotRound().build([v()], settings, now, () => 19)
-    expect(cotXml(e!, false)).toBe('<?xml version="1.0" encoding="utf-8" standalone="yes"?>\n<event version="2.0" uid="HAWK" type="a-f-A-M-F-Q" time="2026-12-17T09:05:03.12Z" start="2026-12-17T09:04:58.12Z" stale="2026-12-17T09:07:03.12Z" how="m-g"><detail><takv /><contact callsign="Hawk &lt;1&gt;" /><uid vmf="x" /><track course="90.00" speed="12.35" /></detail><point lat="-35.3632610" lon="149.1652300" hae="603.00" ce="1.3" le="9999999.0" /></event>')
-    expect(cotXml(e!, true).split('\n').slice(1, 4)).toEqual(['<event', '  version="2.0"', '  uid="HAWK"'])
-    expect(cotXml(new CotRound().build([v()], { ...settings, details: false }, now, () => 0)[0]!, false)).toContain('uid="HAWK"')
+    expect(cotXml(e!)).toBe('<?xml version="1.0" encoding="utf-8" standalone="yes"?>\n<event version="2.0" uid="HAWK" type="a-f-A-M-F-Q" time="2026-12-17T09:05:03.12Z" start="2026-12-17T09:04:58.12Z" stale="2026-12-17T09:07:03.12Z" how="m-g"><detail><takv /><contact callsign="Hawk &lt;1&gt;" /><uid vmf="x" /><track course="90.00" speed="12.35" /></detail><point lat="-35.3632610" lon="149.1652300" hae="603.00" ce="1.3" le="9999999.0" /></event>')
+    expect(cotXml(new CotRound().build([v()], { ...settings, details: false }, now, () => 0)[0]!)).toContain('uid="HAWK"')
   })
   it('leaves out what is no vehicle, has no position, is played back or silent', () => {
     expect(new CotRound().build([v({ autopilot: 8 }), v({ playback: true }), v({ lat: 0, lng: 0 }), v({ lastPacket: now - 10_001 })], settings, now, () => 0)).toEqual([])

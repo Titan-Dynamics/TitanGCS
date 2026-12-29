@@ -21,7 +21,7 @@ const all = (page: Page) => page.locator('.planner').evaluate((root) => Object.f
  * themes (shell.spec, and the theme's own tests), of which one with its own colors takes Light or dark away.
  * Interface as Touch is another frame, which apps/web/tests/touch.spec.ts has.
  */
-const apart = [/^Profile in use$/, /^Language$/, /^Theme$/, /^Interface$/, /^Password protect/, /^Write every MAVLink message/, /^radio /, /^Voice$/, / file$/]
+const apart = [/^Profile in use$/, /^Language$/, /^Theme$/, /^Interface$/, /^Password protect/, /^radio /, /^Voice$/, / file$/]
 
 test('each setting is kept and takes effect', async ({ started, relaunch }) => {
   // some forty settings, each a press or two in a window that is slow to answer while it is not shown

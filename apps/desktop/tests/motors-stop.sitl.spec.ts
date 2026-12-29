@@ -52,7 +52,7 @@ for (const [what, how] of [['its window is closed', 'close'], ['the app is quit'
   test(`a motor test stops when ${what}`, async ({ sitl }) => {
     test.setTimeout(180_000)
     const userData = await mkdtemp(join(tmpdir(), 'tgcs-e2e-'))
-    await writeFile(join(userData, 'settings.json'), JSON.stringify({ offline: 'True', always_fullscreen: 'False', MainMaximised: 'Normal', MainWidth: '1440', MainHeight: '900' }))
+    await writeFile(join(userData, 'settings.json'), JSON.stringify({ offline: 'True', MainMaximised: 'Normal', MainWidth: '1440', MainHeight: '900' }))
     const { app, page, stop } = await launch(userData, '')
     const main = app.process()
     let seen: Awaited<ReturnType<typeof watch>> | undefined

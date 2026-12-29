@@ -66,7 +66,7 @@ test.describe('the command line', () => {
   test('connects, and a second start of the app opens what it was given', SMOKE, async () => {
     const v = await vehicle()
     const userData = await mkdtemp(join(tmpdir(), 'tgcs-e2e-'))
-    const settings = { offline: 'True', always_fullscreen: 'False', MainMaximised: 'Normal', TCP_host: '127.0.0.1', TCP_port: String(v.port), plan_cards_open: 'True' }
+    const settings = { offline: 'True', MainMaximised: 'Normal', TCP_host: '127.0.0.1', TCP_port: String(v.port), plan_cards_open: 'True' }
     await writeFile(join(userData, 'settings.json'), JSON.stringify(settings))
     await writeFile(join(userData, 'nothing.xyz'), '')
     const started = await launch(userData, '', { args: ['-port', 'TCP', '-baud', '0'] })

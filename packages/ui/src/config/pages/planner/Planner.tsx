@@ -7,7 +7,6 @@ import { MapSettings } from '../../../fly/map/MapSettings.tsx'
 import { UpdatesCard, useAppInfo } from '../../../help/UpdatesCard.tsx'
 import { protect } from '../../../shell/password.tsx'
 import { inBrowser } from '../../../stores/browser.ts'
-import { useDebugMavlink } from '../../../stores/host-config.ts'
 import { desktop, useSetting, writeSetting } from '../../../stores/index.ts'
 import { FORM, forms } from '../../../stores/form.ts'
 import { chooseTheme, chosenTheme, modeKey, openThemesFolder, themeKey, useThemes } from '../../../stores/themes.ts'
@@ -84,7 +83,6 @@ function Appearance() {
       <KeyValue name="Light or dark"><Select label="Light or dark" onCard width={170} value={mode} onChange={setMode} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System' }]} /></KeyValue>
       <KeyValue name="HUD"><Select label="HUD shape" onCard width={170} value={aspect} onChange={setAspect} options={[{ value: '16:9', label: '16:9' }, { value: '4:3', label: '4:3' }, { value: 'free', label: 'Fill the space' }]} /></KeyValue>
       <Checkbox checked={autoHide} onChange={setAutoHide} tip="A press on the logo shows it. Choosing a theme sets it to the theme's.">Auto hide left panel when connected</Checkbox>
-      <SettingCheck setting="always_fullscreen" first>Always start full screen</SettingCheck>
       {!inBrowser && <SettingCheck setting="show_splash" first>Show splash screen</SettingCheck>}
     </Card>
   )
@@ -94,7 +92,6 @@ function General() {
   const info = useAppInfo()
   const [folder, setFolder] = useSetting('logdirectory', '')
   const [protectedNow] = useSetting('password_protect', false)
-  const debug = useDebugMavlink((s) => s.on)
   const [map, setMap] = useState(false)
   const browse = async () => {
     const path = await desktop.call('file.choosePath', { title: 'Log Folder', filters: [], directory: true }).catch((e: unknown) => showError('Log Folder', e))
@@ -108,7 +105,6 @@ function General() {
       <SettingCheck setting="ask_mode_change">Ask before changing mode</SettingCheck>
       <Checkbox checked={protectedNow} onChange={(on) => void protect(on)}>Password protect SETUP and SETTINGS</Checkbox>
       <SettingCheck setting="analyticsoptout" tip="Which screens and tools are used, under a random id. With this ticked nothing is sent.">Opt out of anonymous statistics</SettingCheck>
-      <Checkbox checked={debug} onChange={(on) => useDebugMavlink.setState({ on })} tip="Until TitanGCS is closed">Write every MAVLink message to the Console</Checkbox>
       {/* the window of FLY's map */}
       <div className="fx g6 wrap"><Button size="small" onClick={() => setMap(true)}>Map Settings</Button><Button size="small" onClick={() => showWindow('all-settings')}>All Settings</Button></div>
       {map && <MapSettings onClose={() => setMap(false)} />}
@@ -130,7 +126,6 @@ export default function Planner() {
         <div className="col">
           <Rates />
           <Card title="Connection">
-            <SettingCheck setting="auto_connect_usb" first>Auto-connect over USB</SettingCheck>
             <SettingCheck setting="loadwpsonconnect" first>Load waypoints on connect</SettingCheck>
             <SettingCheck setting="Params_BG">Load active vehicle's params in background</SettingCheck>
             <SettingCheck setting="param_background_others" first>Load other vehicle's params in background</SettingCheck>

@@ -4,26 +4,26 @@ import { clearanceColors, coverage, heightColors, heightRange, NO_HEIGHT, type C
 
 const home = { lat: -35.363261, lng: 149.16523, alt: 100 }
 const flat: Ground = () => Promise.resolve(100)
-const s: Sight = { home, altitude: 200, antenna: 2, range: 2000, clearance: 5, step: 10 }
+const s: Sight = { home, altitude: 200, antenna: 2, range: 2000, clearance: 5 }
 
 describe('RF coverage, as TP SightGen', () => {
   // newpos and distance take the earth's radius as 6378.1 and 6371 km, as TP's do: 2000 m are 1997.77
   it('reaches the whole range over flat ground, all around, and closes the outline', async () => {
     const { outline, missing } = await coverage(s, flat)
     expect(missing).toBe(false)
-    expect(outline).toHaveLength(37)
+    expect(outline).toHaveLength(361)
     expect(outline.at(-1)).toEqual(outline[0])
     for (const p of outline) expect(distance(home, p)).toBeCloseTo(1997.77, 1)
     const east = newpos(home, 90, 2000)
-    expect(outline[9]).toEqual({ lat: expect.closeTo(east.lat, 6), lng: expect.closeTo(east.lng, 6) })
+    expect(outline[90]).toEqual({ lat: expect.closeTo(east.lat, 6), lng: expect.closeTo(east.lng, 6) })
   })
   it('ends where the ground comes within the clearance of the vehicle', async () => {
     // a wall to the east, 1000 m out, higher than the vehicle less its clearance
     const wall: Ground = (_, lng) => Promise.resolve(distance(home, { lat: home.lat, lng }) >= 1000 && lng > home.lng ? 196 : 100)
-    const { outline } = await coverage({ ...s, step: 90 }, wall)
-    expect(distance(home, outline[1]!)).toBeGreaterThan(985)
-    expect(distance(home, outline[1]!)).toBeLessThan(1000)
-    expect(distance(home, outline[3]!)).toBeCloseTo(1997.77, 1)
+    const { outline } = await coverage(s, wall)
+    expect(distance(home, outline[90]!)).toBeGreaterThan(985)
+    expect(distance(home, outline[90]!)).toBeLessThan(1000)
+    expect(distance(home, outline[270]!)).toBeCloseTo(1997.77, 1)
   })
   it('ends where a hill hides the vehicle, farther out the higher it is', async () => {
     // a ridge 20 m over home, 500 m out: the line over it, from 2 m, rises 18 m in 500 m
@@ -31,7 +31,7 @@ describe('RF coverage, as TP SightGen', () => {
       const d = distance(home, { lat, lng })
       return Promise.resolve(d > 490 && d < 511 ? 120 : 100)
     }
-    const reach = async (altitude: number) => distance(home, (await coverage({ ...s, altitude, step: 90 }, ridge)).outline[0]!)
+    const reach = async (altitude: number) => distance(home, (await coverage({ ...s, altitude }, ridge)).outline[0]!)
     // seen while (altitude - clearance - 102) / d is no less than 18 / 500
     expect(await reach(140)).toBeGreaterThan((33 / 18) * 490 - 11)
     expect(await reach(140)).toBeLessThan((33 / 18) * 511)

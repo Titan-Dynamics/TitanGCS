@@ -117,7 +117,7 @@ async function cot(ctx: HostContext, o: Args<'cot'>, tell: () => void): Promise<
   let settings: CotSettings = o.settings, sent = 0, last = ''
   const send = (events: ReturnType<CotRound['build']>) => {
     for (const e of events) {
-      last = `${cotXml(e, settings.indent)}\n`
+      last = `${cotXml(e)}\n`
       end.write(last)
       sent++
     }

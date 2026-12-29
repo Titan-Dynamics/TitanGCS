@@ -10,7 +10,6 @@ import { paramsMethods } from './params.ts'
 import { vehicleLogsMethods } from './logs.ts'
 import { planMethods } from './plan.ts'
 import { connectMethods, type ConnectEvents } from './connect.ts'
-import { debugMethods } from './debug.ts'
 import { speechMethods, type SpeechEvents } from './speech.ts'
 import { calibrationMethods, type CalibrationEvents } from './calibration.ts'
 import { dronecanMethods, type DroneCanEvents } from './dronecan.ts'
@@ -271,7 +270,6 @@ export const linkMethods = {
   ...vehicleLogsMethods,
   ...planMethods,
   ...speechMethods,
-  ...debugMethods,
   ...calibrationMethods,
   ...rtkMethods,
   ...sikMethods,

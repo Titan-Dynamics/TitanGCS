@@ -267,13 +267,6 @@ test('each item of the map’s menu', async ({ started: { app, page, userData } 
   const style = page.getByRole('dialog', { name: 'Mission Style' })
   await expect(style).toBeVisible()
   await style.getByRole('button', { name: 'Cancel' }).click()
-  await menu('Map Tool', 'Use Legacy Overlay')
-  await expect.poll(async () => (await saved(userData))['UseWPOverlay2']).toBe('False')
-  await page.mouse.click(place.x, place.y, { button: 'right' })
-  await item('Map Tool').click()
-  await expect(item('Use Legacy Overlay')).toHaveAttribute('aria-checked', 'true')
-  await expect(item('Edit Style')).toHaveAttribute('aria-disabled', 'true')
-  await item('Use Legacy Overlay').click()
 
   await menu('Tracker Home')
   await answer(page, '33')

@@ -31,12 +31,11 @@ export interface CotRow {
 export interface CotSettings {
   type: string
   details: boolean
-  indent: boolean
   /** seconds, 1 at least */
   interval: number
   rows: CotRow[]
 }
-export const defaultCotSettings: CotSettings = { type: 'a-f-A-M-F-Q', details: true, indent: true, interval: 10, rows: [] }
+export const defaultCotSettings: CotSettings = { type: 'a-f-A-M-F-Q', details: true, interval: 10, rows: [] }
 export type CotSkip = 'none' | 'not a vehicle' | 'playback' | 'no position' | 'silent'
 
 export const SILENT_SECONDS = 10
@@ -130,14 +129,12 @@ const escape = (s: string): string =>
   s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/[&<>"\r\n\t]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\r': '&#xD;', '\n': '&#xA;', '\t': '&#x9;' })[c]!)
 
 type Element = [name: string, attributes: Record<string, string | undefined>, children?: Element[]]
-/** As .NET's XmlWriter: on one line, or indented with a line for each attribute. */
-function write([name, attributes, children = []]: Element, indent: boolean, depth: number): string {
-  const line = (n: number) => (indent ? `\n${'  '.repeat(n)}` : '')
-  const inside = Object.entries(attributes).flatMap(([k, v]) => (v === undefined ? [] : [`${indent ? line(depth + 1) : ' '}${k}="${escape(v)}"`])).join('')
+function write([name, attributes, children = []]: Element): string {
+  const inside = Object.entries(attributes).flatMap(([k, v]) => (v === undefined ? [] : [` ${k}="${escape(v)}"`])).join('')
   if (!children.length) return `<${name}${inside} />`
-  return `<${name}${inside}>${children.map((c) => line(depth + 1) + write(c, indent, depth + 1)).join('')}${line(depth)}</${name}>`
+  return `<${name}${inside}>${children.map(write).join('')}</${name}>`
 }
-export function cotXml(e: CotEvent, indent: boolean): string {
+export function cotXml(e: CotEvent): string {
   const { takv, contact, vmf, course, speed } = e.detail
   const detail: Element[] = [
     ...(takv ? [['takv', {}] as Element] : []), ...(contact ? [['contact', contact] as Element] : []), ...(vmf !== undefined ? [['uid', { vmf }] as Element] : []),
@@ -145,5 +142,5 @@ export function cotXml(e: CotEvent, indent: boolean): string {
   ]
   // m-g: made by a machine, from GPS
   return `<?xml version="1.0" encoding="utf-8" standalone="yes"?>\n${write(['event', { version: '2.0', uid: e.uid, type: e.type, time: e.time, start: e.start, stale: e.stale, how: 'm-g' },
-    [['detail', {}, detail], ['point', e.point]]], indent, 0)}`
+    [['detail', {}, detail], ['point', e.point]]])}`
 }

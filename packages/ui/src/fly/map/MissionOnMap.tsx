@@ -15,7 +15,6 @@ import { linesFade } from '../../map/models/lines.ts'
 import { baseOf, posesOf } from '../../map/poses.ts'
 import { keys } from '../../map3d/settings.ts'
 import { sceneOf, type Point3 } from '../../map/scene3d.ts'
-import { legacyOverlay } from '../../map/legacy.ts'
 import { readSetting, useField, useItems, useParam, useSelectedKey, useSelectedVehicle, useSetting, useUnits } from '../../stores/index.ts'
 import { goToWaypoint } from './commands.tsx'
 import { token } from '../../theme/tokens.ts'
@@ -51,11 +50,7 @@ export function MissionOnMap() {
   // WPNAV_RADIUS is in centimeters, the others in meters
   const wpRadius = vehicleClass === 'Copter' ? (metric ? copterRadius : copterRadius / 100) : planeRadius
   const loiterRadius = useRadius(['WP_LOITER_RAD', 'WP_LOITER_RAD'])
-  const [now] = useSetting('UseWPOverlay2', true)
-  const overlay = useMemo(() => {
-    const all = missionOverlay(home, items, { vehicle: vehicleClass, wpRadius, loiterRadius, units })
-    return now ? all : legacyOverlay(all, home, items)
-  }, [home, items, vehicleClass, wpRadius, loiterRadius, units, now])
+  const overlay = useMemo(() => missionOverlay(home, items, { vehicle: vehicleClass, wpRadius, loiterRadius, units }), [home, items, vehicleClass, wpRadius, loiterRadius, units])
   const fenceItems = useMemo(() => fence.map((f) => f.item), [fence]), rallyItems = useMemo(() => rally.map((r) => r.item), [rally])
   const guided = useSelectedVehicle()?.guided
   const target = guided && mode.toLowerCase() === 'guided' && (guided.lat !== 0 || guided.lng !== 0) ? guided : undefined
@@ -115,7 +110,7 @@ export function MissionOnMap() {
   return (
     <>
       <FenceLayer items={fenceItems} home={home} />
-      <MissionLayer overlay={overlay} plain={!now} {...(flying && { current })} {...(click && { onClick: (n: number) => { if (n > 0) void goToWaypoint(n) } })} />
+      <MissionLayer overlay={overlay} {...(flying && { current })} {...(click && { onClick: (n: number) => { if (n > 0) void goToWaypoint(n) } })} />
       <RallyLayer items={rallyItems} altitude={altitude} />
       {target && <MapMarker at={target} z={2} alt={going?.guided?.alt}><div className="wpm active" role="img" aria-label="Guided target" data-tip={`Guided Mode\n${altitude(target)}`}>G</div></MapMarker>}
     </>

@@ -39,7 +39,7 @@ export default function Cot() {
       <Card title="What is sent">
         <SettingText name="Type" setting="CoT_type" first="a-f-A-M-F-Q" onCard />
         <SettingNumber name="Every" setting="CoT_updateRate" first={10} onCard width={230} unit="s" min={1} max={3600} decimals={0} />
-        <div className="fx g20"><SettingCheck setting="CoT_CB_advancedMode" first>Additional details</SettingCheck><SettingCheck setting="CoT_chk_indent" first>Indented</SettingCheck></div>
+        <SettingCheck setting="CoT_CB_advancedMode" first>Additional details</SettingCheck>
       </Card>
       <Vehicles />
       {state.running && <Card title="Last sent"><Last text={state.last} /></Card>}

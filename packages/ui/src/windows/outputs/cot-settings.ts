@@ -15,7 +15,7 @@ export function readRows(text: string): CotRow[] {
   } catch { return [] }
 }
 export const cotSettingsOf = (read: Read): CotSettings => ({
-  type: read('CoT_type', defaultCotSettings.type), details: read('CoT_CB_advancedMode', true), indent: read('CoT_chk_indent', true),
+  type: read('CoT_type', defaultCotSettings.type), details: read('CoT_CB_advancedMode', true),
   interval: Math.min(3600, Math.max(1, read('CoT_updateRate', 10))), rows: readRows(read('CoTUID', '[]')),
 })
 /** Where to, or why that won't do, in TP's words. */

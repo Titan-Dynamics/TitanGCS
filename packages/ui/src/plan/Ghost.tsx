@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { MapMouseEvent } from 'maplibre-gl'
 import { toAsl } from '@tgcs/core/mission/items.ts'
-import { LEGACY_STYLE, markerColor, markerStyle } from '@tgcs/core/mission/overlay.ts'
+import { markerColor, markerStyle } from '@tgcs/core/mission/overlay.ts'
 import type { LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
 import { useMapMode } from '../map/view-mode.ts'
 import { useGround } from '../map/heights.ts'
 import { MapMarker, useMap, useMissionStyle, type LngLat } from '../map/index.ts'
 import { sceneOf } from '../map/scene3d.ts'
-import { readField, useSetting } from '../stores/index.ts'
+import { readField } from '../stores/index.ts'
 import { useTouch } from '../stores/form.ts'
 import { token, useAmount } from '../theme/tokens.ts'
 import { usePlan, usePlanScreen } from './context.ts'
@@ -90,8 +90,7 @@ export function Ghost() {
   }, [map, line, rally])
 
   const byKind = useAmount('map.waypoint.byKind') > 0
-  const [current] = useSetting('UseWPOverlay2', true)
-  const own = useMissionStyle(), style = current ? own : LEGACY_STYLE
+  const style = useMissionStyle()
   if (!at || !item || top === undefined) return null
   return (
     <MapMarker at={at} alt={top}>

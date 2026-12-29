@@ -20,7 +20,7 @@ const CONTROL: ReadonlySet<string> = new Set<Name>([
 /** The device's own business, which the laptop has settings of its own for: answered, and nothing is done. */
 const OWN: Readonly<Record<string, unknown>> = {
   'share.dashboard': undefined, 'vehicle.select': undefined, 'host.configure': undefined, 'connect.configure': undefined, 'speech.configure': undefined, 'warnings.configure': undefined, 'warnings.colors': { colors: {} }, 'traffic.configure': undefined,
-  'traffic.center': undefined, 'web.configure': undefined, 'remoteid.identity': undefined, 'signing.load': undefined, 'ports.list': [], 'output.states': [], 'connect.network': [], 'debug.mavlink': undefined, 'plan.places': undefined, 'plan.take': undefined, 'state.customFields': {}, 'scripts.state': { run: null, output: '' },
+  'traffic.center': undefined, 'web.configure': undefined, 'remoteid.identity': undefined, 'signing.load': undefined, 'ports.list': [], 'output.states': [], 'connect.network': [], 'plan.places': undefined, 'plan.take': undefined, 'state.customFields': {}, 'scripts.state': { run: null, output: '' },
 } satisfies Partial<Record<Name, unknown>>
 const EVENTS: ReadonlySet<string> = new Set<keyof LinkEvents>(['link', 'linkRemoved', 'vehicle', 'vehicleRemoved', 'fast', 'state', 'message', 'params', 'mission', 'watched', 'camera', 'map3d', 'ais'])
 
@@ -68,7 +68,7 @@ export const forDevice = (port: Port, state: () => { role: Role; controller: str
  * not listed here.
  */
 const LAPTOP: ReadonlySet<string> = new Set<Name>([
-  ...['link.list', 'link.connect', 'link.disconnect', 'link.setProtocol', 'ports.list', 'connect.configure', 'connect.scan', 'connect.network', 'radio.open', 'radio.data', 'radio.closed', 'host.configure', 'debug.mavlink'] as const,
+  ...['link.list', 'link.connect', 'link.disconnect', 'link.setProtocol', 'ports.list', 'connect.configure', 'connect.scan', 'connect.network', 'radio.open', 'radio.data', 'radio.closed', 'host.configure'] as const,
   ...['vehicle.list', 'vehicle.state', 'vehicle.messages', 'vehicle.modes', 'vehicle.select', 'vehicle.sendSystemTime', 'state.customFields', 'map3d.vehicles', 'ais.vessels', 'inspector.rates', 'inspector.watch', 'inspector.last'] as const,
   ...['share.state', 'share.start', 'share.stop', 'share.remove', 'share.handOver', 'share.refuse', 'share.dashboard', 'share.takeBack', 'web.configure', 'web.state', 'web.image', 'web.plan', 'web.georef'] as const,
   // what stops, and what a running one is told: none runs while a device has control

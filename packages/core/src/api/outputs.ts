@@ -33,7 +33,7 @@ export interface MirrorState { links: MirrorLink[]; log: string[] }
 export type Tone = 'good' | 'caution' | 'bad' | 'off'
 
 export const cotSettings = z.object({
-  type: z.string(), details: z.boolean(), indent: z.boolean(), interval: z.number().min(1).max(3600),
+  type: z.string(), details: z.boolean(), interval: z.number().min(1).max(3600),
   rows: z.array(z.object({ sysid: z.string(), uid: z.string(), takv: z.boolean().optional(), callsign: z.string().optional(), endpoint: z.string().optional(), vmf: z.string().optional() })),
 })
 const rate = z.number().min(0.01).max(50)

@@ -8,8 +8,7 @@ import { missionOverlay } from '@tgcs/core/mission/overlay.ts'
 import { areaText, distanceText, polygonArea } from '@tgcs/core/mission/polygons.ts'
 import { unitText } from '@tgcs/core/util/units.ts'
 import { circlePoints, collection, FenceLayer, GeoLayer, lineFeature, MapMarker, MissionLayer, polygonFeature, RallyLayer, useInView, useMap, useZoom, type LngLat } from '../map/index.ts'
-import { useParams, useSetting, useUnits } from '../stores/index.ts'
-import { legacyOverlay } from '../map/legacy.ts'
+import { useParams, useUnits } from '../stores/index.ts'
 import { mac } from '../shell/shortcuts.ts'
 import { slot } from '../theme/tokens.ts'
 import { editor, usePlan, usePlanScreen, type PolygonRef } from './context.ts'
@@ -48,11 +47,7 @@ export function Mission({ onOpen, onMenu }: Handlers) {
     moving.has((r as { key?: number }).key ?? -1) ? { ...r, lat: r.lat + live.at.lat - live.from.lat, lng: r.lng + live.at.lng - live.from.lng } : r)
   const shownHome = live?.number === 0 && home ? { ...home, ...live.at } : home
   const { wpRadius, loiterRadius } = settings
-  const [current] = useSetting('UseWPOverlay2', true)
-  const overlay = useMemo(() => {
-    const now = missionOverlay(shownHome, items, { vehicle: vehicleClass, wpRadius, loiterRadius, units })
-    return current ? now : legacyOverlay(now, shownHome, items)
-  }, [shownHome, items, vehicleClass, wpRadius, loiterRadius, units, current])
+  const overlay = useMemo(() => missionOverlay(shownHome, items, { vehicle: vehicleClass, wpRadius, loiterRadius, units }), [shownHome, items, vehicleClass, wpRadius, loiterRadius, units])
   const selected = useMemo(() => {
     if (!edits) return new Set<number>()
     const keys = group.size ? group : new Set([row])
@@ -61,7 +56,7 @@ export function Mission({ onOpen, onMenu }: Handlers) {
   const keyOf = (number: number) => editor.rows[number - 1]?.key
   return (
     <>
-      <MissionLayer overlay={overlay} plain={!current} arrows={false} {...(edits && {
+      <MissionLayer overlay={overlay} arrows={false} {...(edits && {
         selected, fixed: (n: number) => n > 0 && ownsRow(keyOf(n) ?? -1),
         onClick: (n: number, e: MouseEvent) => {
           const key = keyOf(n)

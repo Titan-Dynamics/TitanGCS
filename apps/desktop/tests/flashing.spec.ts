@@ -87,7 +87,7 @@ test('while a radio is written to: quitting, closing and reloading ask, and seri
 test('while the services write to a board the link host keeps off the serial ports, and one who insists may quit', async () => {
   // not the fixture's: that one takes an app that ends for a crash
   const userData = await mkdtemp(join(tmpdir(), 'tgcs-e2e-'))
-  await writeFile(join(userData, 'settings.json'), JSON.stringify({ offline: 'True', always_fullscreen: 'False', MainMaximised: 'Normal' }))
+  await writeFile(join(userData, 'settings.json'), JSON.stringify({ offline: 'True', MainMaximised: 'Normal' }))
   const { app, page, stop } = await launch(userData, '')
   await page.locator('.app').waitFor()
   const flash = (on: boolean) => app.evaluate((_, busy) => (globalThis as unknown as { tgcsHosts: { services: { onFlashing(b: boolean): void } } }).tgcsHosts.services.onFlashing(busy), on)

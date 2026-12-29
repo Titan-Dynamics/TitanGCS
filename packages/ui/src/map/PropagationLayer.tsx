@@ -93,7 +93,6 @@ function TerrainColors({ mode }: { mode: 'clearance' | 'height' }) {
   const [band] = useSetting('Propagation_Setalt', false)
   const [low] = useSetting('Propagation_Minalt', 100)
   const [high] = useSetting('Propagation_Maxalt', 400)
-  const [scale] = useSetting('Propagation_ShowScale', false)
   // a tenth of a meter is finer than the colors
   const altitude = Math.round(useField('altasl', 0) * 10) / 10
   const { range: seen, far } = useHeights(map, mode === 'height' && !band)
@@ -128,7 +127,7 @@ function TerrainColors({ mode }: { mode: 'clearance' | 'height' }) {
 
   const shown = (m: number) => `${Math.round(m * unit.multiplier)} ${unit.name}`
   if (far) return <div className="pill ghost s12 terrain-scale">Zoom in to color the terrain</div>
-  if (!scale || (mode === 'height' && !range)) return null
+  if (mode === 'height' && !range) return null
   return (
     <div className="terrain-scale" role="img" aria-label={mode === 'clearance' ? `Clearance, red 0 to pink ${shown(clearance)}` : `Elevation, red ${shown(range!.high)} to pink ${shown(range!.low)}`}
       style={{ background: rainbowGradient }}>
@@ -147,7 +146,6 @@ function RfCoverage({ home }: { home: Home }) {
   const [antenna] = useSetting('Propagation_Height', 2)
   const [km] = useSetting('Propagation_Range', 2)
   const [clearance] = useSetting('Propagation_Clearance', 5)
-  const [step] = useSetting('Propagation_Rotational', 1)
   const [outline, setOutline] = useState<LngLat[]>([])
   const { lat, lng, alt } = home
   useEffect(() => {
@@ -160,7 +158,7 @@ function RfCoverage({ home }: { home: Home }) {
       const altitude = Math.round((readField('altasl') ?? 0) * 10) / 10
       if (altitude !== drawn || again) {
         const r = await services.call('elevation.sight', {
-          home: { lat, lng, alt }, altitude, antenna, range: km * 1000, clearance, step: step > 0 ? step : 1,
+          home: { lat, lng, alt }, altitude, antenna, range: km * 1000, clearance,
         }, { signal: abort.signal })
         if (abort.signal.aborted) return
         setOutline(r.outline)
@@ -175,7 +173,7 @@ function RfCoverage({ home }: { home: Home }) {
       abort.abort()
       clearTimeout(timer)
     }
-  }, [lat, lng, alt, antenna, km, clearance, step])
+  }, [lat, lng, alt, antenna, km, clearance])
   const data = useMemo(() => collection(outline.length > 1 ? [lineFeature(outline)] : []), [outline])
   return <GeoLayer id="rf" data={data} layers={rfLayers} />
 }

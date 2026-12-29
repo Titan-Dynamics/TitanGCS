@@ -188,7 +188,7 @@ export const servicesMethods = {
   /** Where a vehicle at an altitude is in sight of home's antenna: TP's RF coverage. Meters and degrees. */
   'elevation.sight': method(z.object({
     home: z.object({ lat: z.number(), lng: z.number(), alt: z.number() }), altitude: z.number(), antenna: z.number(), range: z.number().min(0).max(100_000),
-    clearance: z.number(), step: z.number().min(0.1).max(90),
+    clearance: z.number(),
   })).returns<Coverage>(),
   /** A place by its name, over the internet; null when nothing is called that. */
   'geocode.search': method(z.object({ query: z.string().trim().min(1) })).returns<{ name: string; lat: number; lng: number } | null>(),
