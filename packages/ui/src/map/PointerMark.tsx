@@ -7,8 +7,8 @@ import { useMap, type LngLat } from './MapView.tsx'
 /** the ring's inner radius across its widest, in pixels, and how far from the pointer the ground found under it may be */
 const RADIUS = 13, NEAR = 12
 
-/** the place each map's mark is held at, and what hears of a change */
-const pins = new WeakMap<GlMap, { at?: LngLat | undefined; heard: Set<() => void> }>()
+/** the place each map's mark is held at, whether the pointer is on something else than the ground, and what hears of a change */
+const pins = new WeakMap<GlMap, { at?: LngLat | undefined; hidden?: boolean; heard: Set<() => void> }>()
 const pinOf = (map: GlMap) => {
   let p = pins.get(map)
   if (!p) pins.set(map, (p = { heard: new Set() }))
@@ -23,6 +23,14 @@ export function pinMark(map: GlMap, at: LngLat | undefined): void {
   const p = pinOf(map)
   if (p.at?.lat === at?.lat && p.at?.lng === at?.lng) return
   p.at = at
+  for (const h of p.heard) h()
+}
+
+/** Takes the mark away while the pointer is on something that a press takes: a vehicle. One that is held stays. */
+export function hideMark(map: GlMap, hidden: boolean): void {
+  const p = pinOf(map)
+  if (!!p.hidden === hidden) return
+  p.hidden = hidden
   for (const h of p.heard) h()
 }
 
@@ -44,8 +52,8 @@ export function PointerMark() {
     let point: { x: number; y: number } | undefined, frame = 0
     /** Puts it under the pointer, or at the place it is held at; false where there is no ground there, or no pointer. */
     const put = (): boolean => {
-      const held = pinOf(map).at
-      if (!held && !point) return false
+      const { at: held, hidden } = pinOf(map)
+      if (!held && (!point || hidden)) return false
       const ground = held ?? map.unproject([point!.x, point!.y]), at = map.project([ground.lng, ground.lat]), to = held ? at : point!
       // over the sky there is no ground under it: the place given then is elsewhere on the screen
       if (!(Math.hypot(at.x - to.x, at.y - to.y) < NEAR)) return false

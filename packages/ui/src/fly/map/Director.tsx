@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Map as GlMap } from 'maplibre-gl'
 import type { VehicleKey } from '@tgcs/core/api/link.ts'
-import { deepest, depthRange, fit, haltGlide, setDriven, settle } from '../../map/camera.ts'
+import { deepest, depthRange, fit, haltGlide, setDriven, settle, zoomTo } from '../../map/camera.ts'
 import { useMap } from '../../map/MapView.tsx'
 import { posesOf, type Pose } from '../../map/poses.ts'
 import { mapMode, rigged, setInside, setMapMode, type MapMode } from '../../map/view-mode.ts'
@@ -9,7 +9,7 @@ import { eyeOf, type View } from '../../map/views.ts'
 import { useMap3D } from '../../map3d/settings.ts'
 import { useVehicles } from '../../stores/vehicles.ts'
 import { chaseControls, chaseOf } from './chase.ts'
-import { chaseView, flightBack, flightBetween, fpvView, freeView, step, type Flight } from './flight.ts'
+import { chaseView, flightAcross, flightBack, flightBetween, fpvView, freeView, step, type Flight } from './flight.ts'
 import { followOf } from './follow.ts'
 import { showView, viewOf } from './show.ts'
 
@@ -22,7 +22,7 @@ export { useCentered } from './follow.ts'
  */
 export const RECENTER = 15
 const centering = new WeakMap<GlMap, () => void>()
-/** Brings a FLY map back to its vehicle: from above and north up, its view at rest, but a 3D one that was moved away as it is. */
+/** Brings a FLY map back to its vehicle: from above and north up, its view at rest, but in 3D as it is tilted and turned (back). */
 export const recenter = (map: GlMap): void => centering.get(map)?.()
 
 /** No vehicle is connected. While others are, one of them is next, and the view stays for it. */
@@ -57,6 +57,8 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
   let last = 0
   /** where the vehicle was last seen: a flight out of Chase or FPV goes to over there once it is disconnected */
   let left: Pose | undefined
+  /** the vehicle the camera was with at the last look, while any is connected */
+  let whose: VehicleKey | undefined
 
   /** The map's own ways of moving it are off while the camera is driven; its limits are those of a camera that can be anywhere. */
   const drive = (on: boolean) => {
@@ -116,24 +118,36 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
   /**
    * The map's view at rest: the vehicle in the middle, from above, north up, at RECENTER. Always flown to, by the maintainer:
    * as a change of view is from where the camera goes with the vehicle, and from a view of the map's own, which can be far
-   * from it, out, over the ground and in again, for longer the further it is. A 3D view that was moved away stays one, as near
-   * and as it is turned and tilted: the next press goes to the view at rest. With no vehicle: from above and north up, where
-   * the map is.
+   * from it, out, over the ground and in again, for longer the further it is. A 3D view stays one, as it is turned and tilted:
+   * one that was moved away comes back as near as it is, and the next press takes it to RECENTER. With no vehicle: the same,
+   * where the map is.
    */
   const back = () => {
-    const p = poses.get(latest.current.vehicle), m = mapMode(map), to = m === '3d' && free.apart ? '3d' : '2d'
+    const p = poses.get(latest.current.vehicle), m = mapMode(map), to = m === '3d' ? '3d' : '2d', away = free.apart
     free.rejoin()
     if (!p) {
+      if (m === '3d') return zoomTo(map, RECENTER - 1)
       if (m !== '2d') setMapMode(map, '2d')
       return settle(map)
     }
     const from = shown ?? viewOf(map)
-    lands = to === '3d' ? map.getZoom() : RECENTER - 1
+    lands = to === '3d' && away ? map.getZoom() : RECENTER - 1
     drive(true)
     // the flight is begun here: at the next look the view is not a new one
     if (m !== to) setMapMode(map, to)
     was = to
     flight = flightBack(map, from, () => target(to, p, from), !rigged(m), flight !== undefined)
+  }
+  /** Another vehicle was selected: the camera flies to it, in the view it has of this one. */
+  const across = (m: MapMode, p: Pose) => {
+    free.rejoin()
+    const from = shown ?? viewOf(map), via = m === 'fpv' ? 'chase' : m
+    // as near as it is, and as it is turned and tilted
+    if (!flight) lands = rigged(m) ? undefined : map.getZoom()
+    if (m === 'fpv') chase.reset()
+    setInside(map, false)
+    drive(true)
+    flight = flightAcross(map, from, m, () => target(via, p, from), flight !== undefined)
   }
   /** The camera is taken from the map, and flown from `from` to the view of `m`. */
   const take = (from: MapMode, m: MapMode, now: number) => {
@@ -179,7 +193,10 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
     const m = mapMode(map), p = seen ?? (alone ? left : undefined)
     const dt = last ? Math.min(1, (now - last) / 1000) : 0
     last = now
+    if (alone) whose = undefined
     if (m !== was) change(m, p, now)
+    else if (seen && whose !== undefined && whose !== latest.current.vehicle) across(m, seen)
+    if (seen) whose = latest.current.vehicle
     if (!p) return gone(m)
     // In Chase or FPV and the camera is still the map's: the vehicle was not there as the view was chosen, or it was gone for a
     // while and is back. The map's own limits, ways of moving it and depth would work against the view that is put up
@@ -212,7 +229,8 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
  * view going over from the one into the other. And the free views keep the vehicle itself in the middle, at its height: a
  * map moved a little comes back at once when it is let go, and one moved further (follow.ts RING) is the person's from then, until
  * they move it back so that the vehicle is as near the middle again, which in 3D changes nothing, or the button brings it back (recenter), which says
- * whether the map goes with the vehicle. A zoom changes none of that. By
+ * whether the map goes with the vehicle. A zoom changes none of that. To another vehicle that is selected it flies too, in
+ * the view it has, also a map that was moved away. By
  * the maintainer: TP's map follows the vehicle while its Follow button is on, which any drag turns off (FlightData.cs
  * SetFollow, MainMap_MouseMove).
  * `follow`: the vehicle may move the map now; not while a finger holds a place on it.

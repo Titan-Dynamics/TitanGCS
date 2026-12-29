@@ -79,7 +79,7 @@ describe('airspace', () => {
       return Promise.resolve(url.includes('geoserver') ? outline : `<X><TFRAreaGroup><abdMergedArea>${corner('28.0N', '080.0W')}${corner('28.0N', '079.0W')}${corner('29.0N', '079.0W')}</abdMergedArea><ScheduleGroup><dateExpire>2026-12-20T00:00:00</dateExpire></ScheduleGroup></TFRAreaGroup></X>`)
     }
     const t = new Tfrs(get, () => now)
-    expect((await t.notices(51, 0, dir)).status).toContain('While The Map Is Over The US')
+    expect((await t.notices(51, 0, dir)).status).toContain('while the map is over the US')
     expect(asked).toEqual([])
     const notices = async (at = t) => {
       await at.notices(28, -80, dir)
@@ -97,7 +97,7 @@ describe('airspace', () => {
     down = true
     now += 3_600_000
     const later = new Tfrs(get, () => now)
-    expect(await notices(later)).toMatchObject({ notices: [{ id: '6/3494' }], status: expect.stringContaining('Can’t Be Reached') as string })
+    expect(await notices(later)).toMatchObject({ notices: [{ id: '6/3494' }], status: expect.stringContaining('can’t be reached') as string })
     now += 86_400_000
     expect((await notices(later)).notices).toEqual([])
   })

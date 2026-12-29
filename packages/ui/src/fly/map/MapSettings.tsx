@@ -26,9 +26,9 @@ import { css } from '../../theme/tokens.ts'
 export const WIND_UNIT = 'Map2D_WindUnit'
 export const TRACK = 'Map_ShowTrack'
 const lines = [
-  ['Flight Path', TRACK, 'map.track'], ['Current Heading', 'GMapMarkerBase_DisplayHeading', lineColors.heading], ['Direction To WP', 'GMapMarkerBase_DisplayTarget', lineColors.target],
-  ['Target Heading', 'GMapMarkerBase_DisplayNavBearing', lineColors.bearing], ['Ground Track', 'GMapMarkerBase_DisplayCOG', lineColors.course],
-  ['Turn Radius', 'GMapMarkerBase_DisplayRadius', lineColors.radius],
+  ['Flight path', TRACK, 'map.track'], ['Current heading', 'GMapMarkerBase_DisplayHeading', lineColors.heading], ['Direction to WP', 'GMapMarkerBase_DisplayTarget', lineColors.target],
+  ['Target heading', 'GMapMarkerBase_DisplayNavBearing', lineColors.bearing], ['Ground track', 'GMapMarkerBase_DisplayCOG', lineColors.course],
+  ['Turn radius', 'GMapMarkerBase_DisplayRadius', lineColors.radius],
 ] as const
 const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{satcount} HDOP:{gpshdop} Volts:{battery_voltage}'
 /** what Reset puts back: every control of the window */
@@ -44,7 +44,7 @@ const keys = [
  */
 const amounts = [
   ['Camera FoV', keys3D.fov, in3D.fov, { min: 30, max: 120, step: 5, decimals: 0, unit: '°' }],
-  ['Cloud Density', keys3D.clouds, in3D.clouds, { min: 0, max: 100, step: 10, decimals: 0, unit: '%' }],
+  ['Cloud density', keys3D.clouds, in3D.clouds, { min: 0, max: 100, step: 10, decimals: 0, unit: '%' }],
   ['Haze', HAZE, HAZE_DEFAULT, { min: 0, max: 100, step: 10, decimals: 0, unit: '%' }],
 ] as const
 
@@ -73,7 +73,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
     writeSetting('mapicondesc_default', text)
   }
   return (
-    <Dialog title="Map Settings" width={640} onClose={onClose}
+    <Dialog title="Map settings" width={640} onClose={onClose}
       footer={<><Button variant="primary" onClick={onClose}>Close</Button><Button onClick={() => { for (const k of keys) writeSetting(k, null) }}>Reset</Button></>}>
       {/* one under the other where two have no room, as on a phone */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 270px), 1fr))', gap: 20, alignItems: 'start' }}>
@@ -85,62 +85,62 @@ export function MapSettings({ onClose }: { onClose(): void }) {
                 <Toggle label={label} setting={key} />
               </div>
             ))}
-            <Line label="Line Length"><NumberField value={length} onChange={setLength} min={0} max={2000} step={10} width={110} unit="px" aria-label="Line Length" /></Line>
+            <Line label="Line length"><NumberField value={length} onChange={setLength} min={0} max={2000} step={10} width={110} unit="px" aria-label="Line length" /></Line>
           </Group>
           <Group title="Vehicle">
             {/* with Cloud Cover the clouds are the weather's own */}
             {amounts.map(([label, key, first, o]) => <Amount key={key} label={label} setting={key} first={first} disabled={covered && key === keys3D.clouds} {...o} />)}
-            <Line label="Model File"><ModelFile /></Line>
-            <Amount label="Real Scale" setting={keys3D.scale} first={in3D.scale} min={0.1} max={10} step={0.1} decimals={2} unit="m" />
+            <Line label="Model file"><ModelFile /></Line>
+            <Amount label="Real scale" setting={keys3D.scale} first={in3D.scale} min={0.1} max={10} step={0.1} decimals={2} unit="m" />
             <ModelColors />
-            <Line label="Other Vehicles"><Select label="Other Vehicles" value={others === 'Normal' ? others : 'Transparent'} onChange={setOthers} width={150} options={['Normal', 'Transparent'].map((v) => ({ value: v, label: v }))} /></Line>
-            <Checkbox checked={tip !== ''} onChange={(on) => void tooltip(on)}>Show A Tooltip On The Vehicle</Checkbox>
-            <Toggle label="Smooth Movement" setting={keys3D.smooth} />
-            <Toggle label="Trackpad Controls" setting={TRACKPAD} />
+            <Line label="Other vehicles"><Select label="Other vehicles" value={others === 'Normal' ? others : 'Transparent'} onChange={setOthers} width={150} options={['Normal', 'Transparent'].map((v) => ({ value: v, label: v }))} /></Line>
+            <Checkbox checked={tip !== ''} onChange={(on) => void tooltip(on)}>Show a tooltip on the vehicle</Checkbox>
+            <Toggle label="Smooth movement" setting={keys3D.smooth} />
+            <Toggle label="Trackpad controls" setting={TRACKPAD} />
           </Group>
         </div>
         <div className="col g16">
           <Group title="Map">
             <Line label="Type"><ProviderPicker /></Line>
             <Line label="Elevation" info="Not the terrain sent to vehicles."><Select label="Elevation" value={elevationSource(elevation)} onChange={setElevation} width={150} options={ELEVATION_SOURCES.map((v) => ({ value: v, label: v }))} /></Line>
-            <Line label="Track Length"><NumberField value={track} onChange={setTrack} min={100} max={200000} step={100} width={110} aria-label="Track Length" /></Line>
-            <Line label="Map Access"><Select label="Map Access" value={access} onChange={setAccess} width={150} options={['ServerAndCache', 'ServerOnly', 'CacheOnly'].map((v) => ({ value: v, label: v }))} /></Line>
+            <Line label="Track length"><NumberField value={track} onChange={setTrack} min={100} max={200000} step={100} width={110} aria-label="Track length" /></Line>
+            <Line label="Map access"><Select label="Map access" value={access} onChange={setAccess} width={150} options={[{ value: 'ServerAndCache', label: 'Server and cache' }, { value: 'ServerOnly', label: 'Server only' }, { value: 'CacheOnly', label: 'Cache only' }]} /></Line>
             <div className="fx g8">
-              <Button className="grow" onClick={() => void openCache()}>Cache Folder</Button>
-              <Button className="grow" onClick={() => { onClose(); showWindow('offline-maps') }}>Offline Maps</Button>
+              <Button className="grow" onClick={() => void openCache()}>Cache folder</Button>
+              <Button className="grow" onClick={() => { onClose(); showWindow('offline-maps') }}>Offline maps</Button>
               <Button className="grow" onClick={() => { onClose(); showWindow('propagation') }}>Propagation</Button>
             </div>
           </Group>
           <Group title="Weather" info="Sends map locations to Open-Meteo and RainViewer (both non-commercial use only) and NASA or EUMETSAT. Clouds are from satellites, up to an hour old, and rain from radars, up to 45 minutes old, or a forecast where there are none. Lightning is not measured. Wind is NOAA's forecast: on Auto it is higher the further out the map is.">
             <div className="fx g12 wrap">
               <Toggle label="Wind" setting="Weather_Wind" off />
-              <Toggle label="Cloud Cover" setting="Weather_Clouds" off />
+              <Toggle label="Cloud cover" setting="Weather_Clouds" off />
               <Toggle label="Rain" setting="Weather_Rain" off />
             </div>
-            {wind && <Under><span>Wind Height:</span><Select label="Wind Height" value={windHeight} onChange={setWindHeight} width={150} options={['Auto', ...HEIGHTS.map((h) => String(h.height))].map((v) => ({ value: v, label: v === 'Auto' ? v : `${v} m` }))} /></Under>}
+            {wind && <Under><span>Wind height:</span><Select label="Wind height" value={windHeight} onChange={setWindHeight} width={150} options={['Auto', ...HEIGHTS.map((h) => String(h.height))].map((v) => ({ value: v, label: v === 'Auto' ? v : `${v} m` }))} /></Under>}
           </Group>
           <Group title="Overlays">
             <Toggle label="Airports" setting="showairports" />
-            <Toggle label="No-Fly Zones" setting="ShowNoFly" />
+            <Toggle label="No-fly zones" setting="ShowNoFly" />
             <Toggle label="Cursor on Target" setting={SHOW_COT} />
             <div className="fx g12" style={{ alignItems: 'center' }}>
-              <Checkbox checked={traffic} onChange={(on) => void (on ? askTraffic() : Promise.resolve(true)).then((yes) => yes && setTraffic(on))}>ADS-B Traffic</Checkbox>
+              <Checkbox checked={traffic} onChange={(on) => void (on ? askTraffic() : Promise.resolve(true)).then((yes) => yes && setTraffic(on))}>ADS-B traffic</Checkbox>
               {/* how many at most, the nearest to the vehicle or to the middle of the map (by the maintainer) */}
               {traffic && <NumberField small aria-label="Most aircraft" start="Max" data-tip="Most aircraft shown, the nearest" value={most} min={1} max={2000} step={10} decimals={0} width={100} onChange={setMost} />}
             </div>
-            {traffic && <Under><Toggle label="Always Show 3D Models" setting={ADSB_MODELS} off /></Under>}
-            <Toggle label="TFRs (US Temporary Flight Restrictions)" setting="showtfr" />
+            {traffic && <Under><Toggle label="Always show 3D models" setting={ADSB_MODELS} off /></Under>}
+            <Toggle label="TFRs (US temporary flight restrictions)" setting="showtfr" />
             <TfrStatus />
           </Group>
-          <Group title="On The Map">
-            <div className="fx g6"><Toggle label="Click On Waypoint To Go There" setting="Map2D_ClickWaypointGoThere" /><Info text="Makes it the current waypoint and switches to Auto, after asking." /></div>
-            <Toggle label="Wind Compass" setting="Map2D_ShowWind" />
-            <Toggle label="Mission Progress" setting="Map2D_ShowMissionProgress" />
+          <Group title="On the map">
+            <div className="fx g6"><Toggle label="Click on waypoint to go there" setting="Map2D_ClickWaypointGoThere" /><Info text="Makes it the current waypoint and switches to Auto, after asking." /></div>
+            <Toggle label="Wind compass" setting="Map2D_ShowWind" />
+            <Toggle label="Mission progress" setting="Map2D_ShowMissionProgress" />
             <Toggle label="Position" setting="Map2D_ShowPosition" />
             <Line label="Coordinates"><Select label="Coordinates" value={coordSystem(system)} onChange={setSystem} width={110} options={COORD_SYSTEMS.map((v) => ({ value: v, label: v }))} /></Line>
           </Group>
           <Group title="Swarm">
-            <Toggle label="Click A Vehicle To Select It" setting="ClickSwapMAV" off />
+            <Toggle label="Click on vehicle to select" setting="ClickSwapMAV" off />
           </Group>
         </div>
       </div>
@@ -157,7 +157,7 @@ async function openCache(): Promise<void> {
 }
 /** TP AskAdsbServer: the server, and a TCP one's port. False if canceled. */
 async function askTraffic(): Promise<boolean> {
-  const answer = await prompt({ title: 'ADS-B Server', label: 'Server IP or API base URL (see ardupilot.org/planner/docs/common-adsb.html). Live data from adsb.fi is for personal, non-commercial use.', value: readSetting('adsbserverv2', readSetting('adsbserver', '')) || 'https://opendata.adsb.fi', action: 'OK' })
+  const answer = await prompt({ title: 'ADS-B server', label: 'Server IP or API base URL (see ardupilot.org/planner/docs/common-adsb.html). Live data from adsb.fi is for personal, non-commercial use.', value: readSetting('adsbserverv2', readSetting('adsbserver', '')) || 'https://opendata.adsb.fi', action: 'OK' })
   if (!answer) return false
   const server = answer.trim().replace(/\/$/, '')
   if (!/^http/i.test(server)) {
@@ -178,7 +178,7 @@ function Amount({ label, setting, first, ...o }: { label: string; setting: strin
  */
 function ModelColors() {
   const { primary, secondary, stlPath } = useMap3D(), off = hasOwnColors(stlPath)
-  return ([['Primary Color', primary, COLOR], ['Secondary Color', secondary, COLOR2]] as const).map(([label, value, key]) => (
+  return ([['Primary color', primary, COLOR], ['Secondary color', secondary, COLOR2]] as const).map(([label, value, key]) => (
     <Line key={key} label={label} off={off}><ColorField aria-label={label} width={110} value={value} disabled={off} onChange={(c) => writeSetting(key, toArgb(c))} /></Line>
   ))
 }
@@ -186,12 +186,12 @@ function ModelColors() {
 function ModelFile() {
   const [path, set] = useSetting(keys3D.stlPath, '')
   const pick = async () => {
-    const chosen = await desktop.call('file.choosePath', { title: 'Select Model File', filters: [{ name: '3D Models', extensions: ['glb', 'stl'] }], directory: false })
+    const chosen = await desktop.call('file.choosePath', { title: 'Select model file', filters: [{ name: '3D Models', extensions: ['glb', 'stl'] }], directory: false })
     if (chosen) set(chosen)
   }
   return (
     <>
-      <Button size="small" onClick={() => void pick()}><span className="el" style={{ maxWidth: 110 }}>{path.split(/[\\/]/).pop() || 'Choose File…'}</span></Button>
+      <Button size="small" onClick={() => void pick()}><span className="el" style={{ maxWidth: 110 }}>{path.split(/[\\/]/).pop() || 'Choose file…'}</span></Button>
       <Button size="small" disabled={!path} onClick={() => set(null)}>Default</Button>
     </>
   )

@@ -16,13 +16,14 @@ for (const view of ['3D', 'Chase'])
     await page.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: view, exact: true }).click()
     await page.waitForTimeout(2000)
     const b = (await page.getByRole('application', { name: 'Map', exact: true }).boundingBox())!, x = b.x + b.width * 0.35, y = b.y + b.height * 0.7
-    const asked = page.getByRole('button', { name: 'OK', exact: true })
+    const asked = page.getByRole('dialog', { name: 'Enter Guided Mode Alt' })
+    const goes = () => page.evaluate(() => (globalThis as unknown as { fakeSent: [string, { alt: number; frame: number }][] }).fakeSent.filter(([m]) => m === 'vehicle.guided').map(([, p]) => p))
     // each of the two moves it, or only one of them
     for (const [first, second] of [[80, 80], [80, 0], [0, 80]] as const) {
       await press(page, x, y, 1, first)
       await press(page, x, y, 2, second)
       await page.waitForTimeout(600)
-      await expect(asked).toHaveCount(0)
+      expect(await goes()).toEqual([])
       await page.keyboard.press('Escape')
       await page.waitForTimeout(900)
     }
@@ -31,8 +32,14 @@ for (const view of ['3D', 'Chase'])
     const fps = await framesPerSecond(page)
     await press(page, x, y, 1)
     await press(page, x, y, 2)
-    if (fps >= SMOOTH || view === 'Chase') await expect(asked).toBeVisible()
-    else test.info().annotations.push({ type: 'not judged', description: `two clicks as a double click: the window draws ${fps} frames a second` })
+    if (fps >= SMOOTH || view === 'Chase') {
+      // it goes there at the height it flies at, and asks nothing
+      await expect.poll(async () => (await goes()).length).toBe(1)
+      const [to] = await goes()
+      expect(to!.frame).toBe(3)
+      expect(to!.alt).toBeGreaterThan(2)
+      await expect(asked).toHaveCount(0)
+    } else test.info().annotations.push({ type: 'not judged', description: `two clicks as a double click: the window draws ${fps} frames a second` })
   })
 
 test('Chase: a drag is no click, wherever the click after it lands', async ({ started: { page } }) => {
@@ -49,4 +56,40 @@ test('Chase: a drag is no click, wherever the click after it lands', async ({ st
   }
   await press(page, x, y, 1)
   await expect(menu).toBeVisible()
+})
+
+test.describe('Click on vehicle to select', () => {
+  test.use({ query: 'fake=3', settings: { ClickSwapMAV: 'True' } })
+  test('over another vehicle the pointer is a hand and the ground’s mark is gone, and two clicks select it and send nothing', async ({ started: { page } }) => {
+    const map = page.getByRole('application', { name: 'Map', exact: true }), b = (await map.boundingBox())!
+    const on = () => map.locator('.maplibregl-canvas-container').evaluate((e) => [getComputedStyle(e).cursor, document.querySelector('.map [data-part="pointer-mark"]')!.hasAttribute('data-on')])
+    const sent = (name: string) => page.evaluate((n) => (globalThis as unknown as { fakeSent: [string, { vehicle: string }][] }).fakeSent.filter(([m]) => m === n).map(([, p]) => p.vehicle), name)
+    await page.waitForTimeout(2000)
+    for (let i = 0; i < 2; i++) {
+      await page.getByRole('button', { name: 'Zoom out' }).click()
+      await page.waitForTimeout(500)
+    }
+    const first = (await sent('vehicle.select')).at(-1)
+    /** a place on the map's own picture where the pointer is that: the others are somewhere on it */
+    const find = async (cursor: string) => {
+      for (let y = b.y + 90; y < b.y + b.height - 40; y += 45)
+        for (let x = b.x + 30; x < b.x + b.width - 60; x += 45) {
+          await page.mouse.move(x, y)
+          if ((await on())[0] === cursor && (await page.evaluate(([px, py]) => document.elementFromPoint(px!, py!) instanceof HTMLCanvasElement, [x, y]))) return { x, y }
+        }
+      throw new Error(`the pointer is nowhere: ${cursor}`)
+    }
+    // the bare ground
+    await find('default')
+    await expect.poll(on).toEqual(['default', true])
+    const at = await find('pointer')
+    await expect.poll(on).toEqual(['pointer', false])
+    await press(page, at.x, at.y, 1)
+    await press(page, at.x, at.y, 2)
+    await expect.poll(async () => (await sent('vehicle.select')).at(-1)).not.toBe(first)
+    await page.waitForTimeout(800)
+    expect(await sent('vehicle.guided')).toEqual([])
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(page.getByRole('dialog', { name: 'Enter Guided Mode Alt' })).toHaveCount(0)
+  })
 })

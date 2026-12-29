@@ -28,6 +28,8 @@ export function missionHeights(overlay: MissionOverlay, ground: (p: LngLat) => n
     return [m.number, m.number === 0 ? under ?? m.alt : toAsl(m.alt, m.frame, reference ?? under ?? 0, under)]
   }))
 }
+/** That of a place a vehicle is sent to, in Guided: by its frame too, over the ground there for Terrain. `home`: the ground at home. */
+export const targetHeight = (to: MissionItem, home: number, ground: (p: LngLat) => number | undefined): number => toAsl(to.alt, to.frame, home, ground(to))
 /** TP's rules, or the person's own in place of all of them (TP's setting missionstyle). */
 export function useMissionStyle(): MissionStyle {
   const [json] = useSetting('missionstyle', '')

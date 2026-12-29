@@ -62,8 +62,8 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
     return route.fulfill({ body: levels.flatMap((l, i) => [`${2 * i + 1}:${at(2 * i)}:d=1:UGRD:${l}:x:`, `${2 * i + 2}:${at(2 * i + 1)}:d=1:VGRD:${l}:x:`]).join('\n') + `\n97:${high}:d=1:HGT:cloud ceiling:x:\n98:${high + 124}:d=1:HGT:surface:x:\n99:${high + 248}:d=1:HGT:x:x:\n`, headers })
   })
   const toggle = async (...kinds: string[]) => {
-    await page.getByRole('button', { name: 'Map Settings' }).click()
-    for (const kind of kinds) await page.getByRole('dialog', { name: 'Map Settings' }).getByText(kind, { exact: true }).click()
+    await page.getByRole('button', { name: 'Map settings' }).click()
+    for (const kind of kinds) await page.getByRole('dialog', { name: 'Map settings' }).getByText(kind, { exact: true }).click()
     await page.keyboard.press('Escape')
   }
   // what the weather on the map is from; of it only the height of the wind is written there, in the wind's dial
@@ -72,7 +72,7 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
   await expect(map).toHaveCount(0)
   const height = page.locator('.fly-wind-height')
   await expect(height).toHaveCount(0)
-  await toggle('Wind', 'Cloud Cover', 'Rain')
+  await toggle('Wind', 'Cloud cover', 'Rain')
   await expect(map).toHaveAttribute('data-weather', all)
   // the vehicle is up
   await expect(height).toHaveText('100 m')
@@ -119,12 +119,12 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
   await go(page, 'PLAN')
   await expect(plan).toHaveAttribute('data-weather', all.replace(' satellites', ''))
   await go(page, 'FLY')
-  await page.getByRole('button', { name: 'Map Settings' }).click()
-  const settings = page.getByRole('dialog', { name: 'Map Settings' })
-  for (const label of ['Rain', 'Cloud Cover']) {
+  await page.getByRole('button', { name: 'Map settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Map settings' })
+  for (const label of ['Rain', 'Cloud cover']) {
     await settings.getByText(label, { exact: true }).click()
     if (label === 'Rain') await expect(map).toHaveAttribute('data-weather', 'wind forecast satellites')
-    if (label === 'Cloud Cover') await expect(map).toHaveAttribute('data-weather', 'wind')
+    if (label === 'Cloud cover') await expect(map).toHaveAttribute('data-weather', 'wind')
   }
   await page.keyboard.press('Escape')
   await shot(page, 'weather-manual-sky')

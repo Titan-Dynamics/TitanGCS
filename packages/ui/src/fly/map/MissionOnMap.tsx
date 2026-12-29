@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { missionLegs } from '@tgcs/core/mission/estimate.ts'
 import type { MissionItem } from '@tgcs/core/mission/item.ts'
+import { ALT_MODES, altModeOf } from '@tgcs/core/mission/items.ts'
 import type { LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
 import { missionOverlay } from '@tgcs/core/mission/overlay.ts'
 import type { VehicleClass } from '@tgcs/core/state/current-state.ts'
@@ -9,7 +10,7 @@ import { cx } from '../../components/cx.ts'
 import { FenceLayer, MapMarker, MissionLayer, RallyLayer, useMap } from '../../map/index.ts'
 import { useMapMode } from '../../map/view-mode.ts'
 import { useGround } from '../../map/heights.ts'
-import { missionHeights } from '../../map/MissionLayer.tsx'
+import { missionHeights, targetHeight } from '../../map/MissionLayer.tsx'
 import { glide } from '../../map/glide.ts'
 import { linesFade } from '../../map/models/lines.ts'
 import { baseOf, posesOf } from '../../map/poses.ts'
@@ -68,7 +69,7 @@ export function MissionOnMap() {
     const height = to && missionHeights(overlay, ground).get(current)
     return {
       waypoint: to && height !== undefined ? { lat: to.lat, lng: to.lng, alt: height } : undefined,
-      guided: target && { lat: target.lat, lng: target.lng, alt: baseOf(vehicle) + target.alt },
+      guided: target && { lat: target.lat, lng: target.lng, alt: targetHeight(target, baseOf(vehicle), ground) },
     }
   }, [vehicle, flying, overlay, current, ground, target])
   // Not in the view from the vehicle: they would start at the eye itself, where a line is no line. Given every frame, and drawn
@@ -112,7 +113,7 @@ export function MissionOnMap() {
       <FenceLayer items={fenceItems} home={home} />
       <MissionLayer overlay={overlay} {...(flying && { current })} {...(click && { onClick: (n: number) => { if (n > 0) void goToWaypoint(n) } })} />
       <RallyLayer items={rallyItems} altitude={altitude} />
-      {target && <MapMarker at={target} z={2} alt={going?.guided?.alt}><div className="wpm active" role="img" aria-label="Guided target" data-tip={`Guided Mode\n${altitude(target)}`}>G</div></MapMarker>}
+      {target && <MapMarker at={target} z={2} alt={going?.guided?.alt}><div className="wpm active" role="img" aria-label="Guided target" data-tip={`Guided Mode\n${altitude(target)} ${ALT_MODES.find((m) => m.mode === altModeOf(target.frame))?.name ?? ''}`}>G</div></MapMarker>}
     </>
   )
 }

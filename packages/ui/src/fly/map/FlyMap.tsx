@@ -1,3 +1,4 @@
+import type { MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { TakLayer } from '../../map/tak.tsx'
 import { DowdingLayer, dowdingMenu } from '../dowding/index.tsx'
@@ -7,12 +8,12 @@ import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import type { CurrentState } from '@tgcs/core/state/current-state.ts'
 import { unitText } from '@tgcs/core/util/units.ts'
 import { Checkbox, Disc, Icon, Menu, Segmented, toClipboard, type MenuEntry } from '../../components/index.ts'
-import { useInside, useMapMode, type MapMode } from '../../map/view-mode.ts'
+import { rigged, useInside, useMapMode, type MapMode } from '../../map/view-mode.ts'
 import { LEAST, ModelLayer } from '../../map/ModelLayer.tsx'
 import { baseOf, posesOf } from '../../map/poses.ts'
 import { smoothTrack } from '../../map/track-math.ts'
 import { trailFade } from '../../map/trail.ts'
-import { cameraEye } from '../../map/eye.ts'
+import { cameraEye, pixelsPerMeter } from '../../map/eye.ts'
 import { northEastOf } from '@tgcs/core/mission/geodesy.ts'
 import { DEG } from '@tgcs/core/util/math.ts'
 import { chaseRest } from './chase.ts'
@@ -28,8 +29,8 @@ import { useShortcut } from '../../shell/shortcuts.ts'
 import { AreaSelect, drawnSince, MapView, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, useZoom, VehicleLayer, ZoomRail, type LngLat, type MapViewProps, type TrackPoint } from '../../map/index.ts'
 import { HEIGHTS, windIn } from '../../map/wind.ts'
 import { useShownWind } from '../../map/use-wind.ts'
-import { fastRef, readField, selectVehicle, useAllFields, useField, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList } from '../../stores/index.ts'
-import { flyToCoords, flyToHere, flyToHereAlt, jumpToTag, pointCameraAtCoords, pointCameraHere, setHomeHere, setOriginHere, takeoff, triggerCamera, type Point } from './commands.tsx'
+import { fastRef, readField, selectVehicle, useAllFields, useField, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList, useVehicles } from '../../stores/index.ts'
+import { flyToCoords, flyToHere, jumpToTag, pointCameraAtCoords, pointCameraHere, setHomeHere, setOriginHere, takeoff, triggerCamera, type Point } from './commands.tsx'
 import { coordSystem, coordText, copyText, nextSystem } from '../../map/coords.ts'
 import { MapSettings, TRACK, WIND_UNIT } from './MapSettings.tsx'
 import { sitlHere } from '../../sitl/home.ts'
@@ -40,7 +41,7 @@ import { AdsbLayer } from '../../map/airspace/AdsbLayer.tsx'
 import { Radar } from '../../map/airspace/Radar.tsx'
 import { AisLayer } from '../../map/airspace/AisLayer.tsx'
 import { clickTaken, takeClick } from '../../map/clicks.ts'
-import { pinMark } from '../../map/PointerMark.tsx'
+import { hideMark, pinMark } from '../../map/PointerMark.tsx'
 import { insertPoi, PoiLayer, poiMenu } from '../../map/poi/PoiLayer.tsx'
 import { KmlLayer } from '../../plan/kml-overlay.tsx'
 import { MissionOnMap, MissionProgressBar } from './MissionOnMap.tsx'
@@ -66,7 +67,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
   const pressed = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(pressed.current), [])
   // A press that closes a menu, the ring under a finger, the large radar, or the box that asks for an altitude, does only that: it opens no menu where it fell, and
-  // is not the first of a double press that flies there. Known as it comes down, before the menu has heard of it.
+  // is not the first of a double press that flies there; nor is one that selects a vehicle. Known as it comes down, before the menu has heard of it.
   const closing = useRef({ now: false, at: -Infinity })
   useEffect(() => {
     const down = (e: PointerEvent) => {
@@ -90,9 +91,8 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
   const vehicle = useSelectedKey()
   const wind = useSetting('Map2D_ShowWind', true)[0]
   const where = useSetting('Map2D_ShowPosition', true)[0]
-  const several = useVehicleList().length > 1, stack = useStackKind()
+  const connected = useVehicles((s) => Object.keys(s.vehicles).length > 0), several = useVehicleList().length > 1, stack = useStackKind()
   const copter = useSelectedVehicle()?.firmware === 'ArduCopter2'
-  const guided = /^guided/i.test(useField('mode', ''))
   // TP's Dowding plugin adds its two where it is installed, which it is not in TP's own build: here while Dowding is enabled
   const [dowding] = useSetting('Dowding_enabled', false)
   return (
@@ -112,7 +112,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
           clearTimeout(pressed.current)
           if (performance.now() - closing.current.at < CLOSED_MS) return
           // a waypoint's own click is the one that counts there
-          if (!(e.originalEvent.target as Element).closest('.wpm')) keep(at)(flyToHere(at, { x: e.originalEvent.clientX, y: e.originalEvent.clientY }))
+          if (!(e.originalEvent.target as Element).closest('.wpm')) keep(at)(flyToHere(at, { x: e.originalEvent.clientX, y: e.originalEvent.clientY }, true))
         }, onContextMenu: (at, e) => {
           clearTimeout(pressed.current)
           setMenu({ at, x: e.clientX, y: e.clientY })
@@ -135,7 +135,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
         <AdsbLayer />
         <AisLayer />
         <VehicleLayer />
-        <Vehicles />
+        <Vehicles onSelect={() => { closing.current.at = performance.now() }} />
         <Views vehicle={vehicle} following={following} />
         {/* touch has the HUD on the screen already */}
         {!touch && <FpvHud />}
@@ -144,15 +144,15 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
         {touch ? <div className="over"><div className="tmap-right col g8">
           <button type="button" className="tmap" onClick={() => setSettings(true)}><Icon name="layers" size={22} />Map</button>
           <Recenter touch />
-          <TouchViews vehicle={vehicle !== undefined} />
+          <TouchViews vehicle={connected} />
         </div></div> : <div className="over">
           {/* the mission's strip, as wide as the map, where there is one; under it the map's own controls in a line, its
               settings after all the others (fly.css) */}
           <div className="fly-top">
             <MissionProgressBar />
             <div className="fly-view">
-              <ViewSwitch vehicle={vehicle !== undefined}><Recenter /></ViewSwitch>
-              <Disc icon="gear" label="Map Settings" onClick={() => setSettings(true)} />
+              <ViewSwitch vehicle={connected}><Recenter /></ViewSwitch>
+              <Disc icon="gear" label="Map settings" onClick={() => setSettings(true)} />
             </div>
           </div>
           <Free over><ZoomRail /></Free>
@@ -169,14 +169,14 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
         </div>}
       </MapView>
       </GimbalStage>
-      {menu && <Menu anchor={menu} entries={menu.quick ? quickMenu(menu.at, menu, keep(menu.at)) : mapMenu(menu.at, overlap, several, copter, dowding, { from: menu, keep: keep(menu.at), guided, stack })} label="Map" onClose={() => setMenu(undefined)} />}
+      {menu && <Menu anchor={menu} entries={menu.quick ? quickMenu(menu.at, menu, keep(menu.at)) : mapMenu(menu.at, overlap, several, copter, dowding, { from: menu, keep: keep(menu.at), stack })} label="Map" onClose={() => setMenu(undefined)} />}
       {settings && <MapSettings onClose={() => setSettings(false)} />}
     </>
   )
 }
 
 /**
- * Back to the vehicle, from above and north up: the map's view at rest; from a 3D view that was moved away, in 3D first (Director.tsx recenter). By the maintainer in place of
+ * Back to the vehicle, from above and north up: the map's view at rest. In 3D it stays 3D: back to the vehicle first, then to that zoom (Director.tsx recenter). By the maintainer in place of
  * TP's Follow and of the compass that turned the map north up: the map goes with the vehicle until it is moved away from it.
  */
 function Recenter({ touch = false }: { touch?: boolean }) {
@@ -190,7 +190,8 @@ function Recenter({ touch = false }: { touch?: boolean }) {
     : <Disc icon="follow" label="Re-center" pressed={rest} className={mark ? 'centered' : undefined} onClick={() => recenter(map)} />
 }
 /**
- * From above, from the side, behind the vehicle and from it: the one map's views. The last two go with a vehicle. `children`:
+ * From above, from the side, behind the vehicle and from it: the one map's views. The last two go with a vehicle, and are
+ * there while one is connected. `children`:
  * what is before them. After them the HUD's tick, which comes and goes with the view from the vehicle, and then the tick for
  * the aircraft around, always.
  */
@@ -212,7 +213,7 @@ function ViewSwitch({ vehicle, children }: { vehicle: boolean; children?: ReactN
       {children}
       <Segmented<'2d' | '3d' | 'chase' | 'fpv'> look="accent" label="View" value={mode} onChange={setMode} options={[
           { value: '2d', label: '2D', tip: 'From above' }, { value: '3d', label: '3D', tip: 'Or drag with the middle button' },
-          { value: 'chase', label: 'Chase', disabled: !vehicle, tip: 'Behind the vehicle. Drag to go round it, scroll to come closer' }, { value: 'fpv', label: 'FPV', disabled: !vehicle, tip: `From the vehicle (${keysText('Alt+F')})` },
+          ...(vehicle ? [{ value: 'chase' as const, label: 'Chase', tip: 'Behind the vehicle. Drag to go round it, scroll to come closer' }, { value: 'fpv' as const, label: 'FPV', tip: `From the vehicle (${keysText('Alt+F')})` }] : []),
         ]} />
       {/* the HUD's tick, before the aircraft's: it comes and goes with the view from the vehicle, making and giving up its room (fly.css) */}
       <span className={mode === 'fpv' ? 'fly-comes on' : 'fly-comes'} inert={mode !== 'fpv'} aria-hidden={mode !== 'fpv' || undefined}><Checkbox checked={hud} onChange={setHud}>HUD</Checkbox></span>
@@ -228,7 +229,7 @@ function TouchViews({ vehicle }: { vehicle: boolean }) {
   return (
     <>
       <button type="button" className="tmap" aria-label="View" onClick={(e) => setAnchor(e.currentTarget)}><Icon name="cube" size={22} />{VIEWS.find(([m]) => m === mode)![1]}</button>
-      {anchor && <Menu anchor={anchor} label="View" onClose={() => setAnchor(undefined)} entries={VIEWS.map(([m, label]) => ({ label, checked: m === mode, disabled: !vehicle && (m === 'chase' || m === 'fpv'), onSelect: () => { setMode(m); setAnchor(undefined) } }))} />}
+      {anchor && <Menu anchor={anchor} label="View" onClose={() => setAnchor(undefined)} entries={VIEWS.filter(([m]) => vehicle || !rigged(m)).map(([m, label]) => ({ label, checked: m === mode, onSelect: () => { setMode(m); setAnchor(undefined) } }))} />}
     </>
   )
 }
@@ -303,7 +304,7 @@ function Views({ vehicle, following }: { vehicle: string | undefined; following:
  */
 /** how long a press waits for a second one, which with the first flies there, and what Go here says of that */
 const DOUBLE_MS = 250, DOUBLE = 'Double click'
-/** a double press this soon after a press that closed a menu has that press for its first */
+/** a double press this soon after a press that closed a menu or selected a vehicle has that press for its first */
 const CLOSED_MS = 700
 /**
  * What a press on the map opens: the three of its menu that are done most. By the maintainer; TP's map has its menu on
@@ -326,13 +327,10 @@ function Held({ at }: { at: LngLat | undefined }) {
 }
 /**
  * `from`: where on the screen the menu was asked for; what it asks next is asked there. `keep`: until that is answered.
- * `guided`: the vehicle is in Guided, where an altitude can be set: by the maintainer Set altitude is offered there alone,
- * and not always as in TP, which only keeps it for the next Go here otherwise. The ring under a finger has it always.
  */
-export function mapMenu(at: LngLat, overlap: boolean, several: boolean, copter: boolean, dowding: boolean, { from, keep = (what) => void what, guided = true, stack }: { from?: Point; keep?: (what: Promise<unknown>) => void; stack?: string | undefined; guided?: boolean } = {}): MenuEntry[] {
+export function mapMenu(at: LngLat, overlap: boolean, several: boolean, copter: boolean, dowding: boolean, { from, keep = (what) => void what, stack }: { from?: Point; keep?: (what: Promise<unknown>) => void; stack?: string | undefined } = {}): MenuEntry[] {
   return [
     { label: 'Go here', shortcut: DOUBLE, onSelect: () => keep(flyToHere(at, from)) },
-    ...(guided ? [{ label: 'Set altitude', onSelect: () => keep(flyToHereAlt(from)) }] : []),
     { label: 'Go to coords', onSelect: () => void flyToCoords() },
     poiMenu(at),
     'divider',
@@ -420,27 +418,60 @@ function Track() {
   return null
 }
 
-/** What goes with the vehicles: the tooltip of the selected one (TP's setting mapicondesc), and a press that selects one (ClickSwapMAV). */
-function Vehicles() {
+/**
+ * What goes with the vehicles: the tooltip of the selected one (TP's setting mapicondesc), and a press that selects one
+ * (ClickSwapMAV), over which the pointer is a hand and the ground's mark is gone.
+ */
+function Vehicles({ onSelect }: { onSelect(): void }) {
   const map = useMap()
   const list = useVehicleList()
   const [swap] = useSetting('ClickSwapMAV', false)
   const [template] = useSetting('mapicondesc', '')
-  const vehicle = useSelectedVehicle()
+  const vehicle = useSelectedVehicle(), select = useRef(onSelect)
+  useEffect(() => { select.current = onSelect })
   useEffect(() => {
     if (!swap) return
-    const click = (e: { point: { x: number; y: number }; originalEvent: Event }) => {
-      // where each is drawn: at its height
-      const hit = list.map((v) => ({ v, f: fastRef(v.key).current })).filter(({ f }) => f && (f.lat !== 0 || f.lng !== 0))
-        .map(({ v, f }) => ({ v, p: project3(map, { lat: f!.lat, lng: f!.lng, alt: baseOf(v.key) + f!.alt }) })).map(({ v, p }) => ({ v, away: p ? Math.hypot(p.x - e.point.x, p.y - e.point.y) : Infinity }))
-        // as far for a finger, whose vehicles are drawn smaller
-        .filter((h) => h.away <= LEAST / 2 + 4).sort((a, b) => a.away - b.away)[0]
-      if (!hit) return
-      takeClick(e.originalEvent)
-      void selectVehicle(hit.v.key)
+    const poses = posesOf(map), picture = map.getCanvasContainer(), chosen = () => useVehicles.getState().selected
+    /** the one drawn there, at its height: within its picture, and as far for a finger, whose vehicles are drawn smaller */
+    const under = (at: { x: number; y: number }) => list.flatMap(({ key }) => {
+      const p = poses.get(key), q = p && project3(map, p)
+      if (!q) return []
+      const wide = key === chosen() ? 0 : (poses.spans.get(key) ?? 0) * pixelsPerMeter(map, p), away = Math.hypot(q.x - at.x, q.y - at.y)
+      return away <= Math.max(LEAST, wide) / 2 + 4 ? [{ key, away }] : []
+    }).sort((a, b) => a.away - b.away)[0]?.key
+    let mouse: { x: number; y: number } | undefined
+    // they fly out from under a mouse that rests, and in: with every frame
+    const look = () => {
+      const key = mouse && under(mouse), other = key !== undefined && key !== chosen()
+      picture.toggleAttribute('data-vehicle', other)
+      hideMark(map, other)
     }
+    const move = (e: MapMouseEvent) => {
+      mouse = e.originalEvent.buttons || (e.originalEvent.target as Element).closest('.maplibregl-marker') ? undefined : e.point
+      look()
+    }
+    const out = () => {
+      mouse = undefined
+      look()
+    }
+    const click = (e: MapMouseEvent) => {
+      const key = under(e.point)
+      if (key === undefined) return
+      takeClick(e.originalEvent)
+      select.current()
+      void selectVehicle(key)
+    }
+    const off = poses.use(look)
+    map.on('mousemove', move)
+    map.on('mouseout', out)
     map.on('click', click)
-    return () => { map.off('click', click) }
+    return () => {
+      off()
+      map.off('mousemove', move)
+      map.off('mouseout', out)
+      map.off('click', click)
+      out()
+    }
   }, [map, list, swap])
   if (!vehicle || !template) return null
   return <VehicleTip key={vehicle.key} vehicle={vehicle.key}><TipText vehicle={vehicle} template={template} /></VehicleTip>

@@ -85,6 +85,14 @@ export function flightBack(map: GlMap, from: View, to: () => View, far: boolean,
   return { from, start: performance.now(), moving: flying, far, ms }
 }
 /**
+ * The flight to another vehicle, to the view of `m` that `to` gives: out, over the ground and in again, at twice the speed of
+ * the one back, and into FPV by way of Chase's place behind it.
+ */
+export function flightAcross(map: GlMap, from: View, m: MapMode, to: () => View, flying: boolean): Flight {
+  const ms = Math.min(2 * FLIGHT, Math.max(FLIGHT, (1000 * over(map, from, to()).long) / 2.4))
+  return { from, start: performance.now(), moving: flying, far: true, ms, ...(m === 'fpv' && { via: 'chase' as const }) }
+}
+/**
  * A flight at `now`, on its way into the view of `m` that `target` gives: the `view` it shows; `inside`, on the way into FPV
  * but for a way to Chase's place first, whether the camera is as near arriving in the vehicle as the HUD over it takes to fade
  * in, and none on any other; and the flight from here on, `next`: this one until it is there, then the rest of the way from

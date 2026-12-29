@@ -4,6 +4,7 @@ import { collection, GeoLayer, lineFeature, MapMarker, useMap, type LngLat } fro
 import { useField, useSetting, useSelectedVehicle, useVehicleList } from '../../stores/index.ts'
 import { useTouchState } from '../../shell/touch/state.ts'
 import { slot } from '../../theme/tokens.ts'
+import { setAltitude } from '../map/commands.tsx'
 import { mapMenu } from '../map/FlyMap.tsx'
 import { usePhotos } from '../photos/photos.ts'
 
@@ -28,7 +29,7 @@ export function Ring({ at }: { at: LngLat }) {
   const [menu, setMenu] = useState<{ title: string; entries: MenuEntry[]; anchor: Element }>()
   const all = mapMenu(at, overlap, several, copter, dowding)
   const named = (name: string) => all.find((e): e is MenuItem => label(e) === name)
-  const inRing = ['Go here', 'Set altitude', 'Camera/gimbal', 'POI', 'Home']
+  const inRing = ['Go here', 'Camera/gimbal', 'POI', 'Home']
   const rest = all.filter((e) => !inRing.includes(label(e))).filter((e, i, l) => e !== 'divider' || (i > 0 && l[i - 1] !== 'divider'))
   // the point comes under the middle of the ring, once the room for it is there
   useEffect(() => {
@@ -47,7 +48,7 @@ export function Ring({ at }: { at: LngLat }) {
     entry?.onSelect?.()
   }
   const parts: [string, IconName, MenuItem | undefined][] = [
-    ['Go here', 'tgt', named('Go here')], ['Set altitude', 'up', named('Set altitude')], ['Camera', 'cam', named('Camera/gimbal')], ['POI', 'pin', named('POI')], ['Home', 'home', named('Home')], ['More', 'more', undefined],
+    ['Go here', 'tgt', named('Go here')], ['Set altitude', 'up', { label: 'Set altitude', onSelect: () => void setAltitude() }], ['Camera', 'cam', named('Camera/gimbal')], ['POI', 'pin', named('POI')], ['Home', 'home', named('Home')], ['More', 'more', undefined],
   ]
   return (
     <div className="over tring-over" onPointerDown={(e) => { if (e.target === e.currentTarget) close() }}>
