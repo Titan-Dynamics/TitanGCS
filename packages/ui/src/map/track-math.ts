@@ -17,30 +17,69 @@ export function addPoint<P extends LngLat>(track: readonly P[], at: P, limit: nu
 }
 
 interface Point { lat: number; lng: number; alt: number }
+/** `drawn`: where the vehicle was drawn as a map eased its movement, and not what it said */
+export interface Flown extends Point { drawn?: true }
+
+/** a vehicle that is drawn nearer than this to where it was has not moved, in meters; and how long a map that says nothing still draws it, in ms */
+const MOVED = 0.25, DRAWN = 1000
+/** Where a vehicle was drawn over the track's last points, frame by frame: the line right behind it is the way it was seen to come. */
+export class DrawnWay {
+  #points: Flown[] = []
+  #at = -Infinity
+  add({ lat, lng, alt }: Point, now: number): void {
+    const last = this.#points.at(-1)
+    this.#at = now
+    if (!last || Math.hypot(flatDistance(last, { lat, lng }), alt - last.alt) >= MOVED) this.#points.push({ lat, lng, alt, drawn: true })
+  }
+  /** Where it is drawn, unless no map does. */
+  newest(now: number): Flown | undefined {
+    return now - this.#at < DRAWN ? this.#points.at(-1) : undefined
+  }
+  /** After a point of the track. */
+  since(from: Flown): Flown[] {
+    return this.#points.slice(this.#points.indexOf(from) + 1)
+  }
+  /** Lets go of what is before the track's last points. */
+  trim(track: readonly Flown[]): void {
+    this.#points.splice(0, Math.max(0, this.#points.indexOf(track.at(-3)!)))
+  }
+  clear(): void {
+    this.#points = []
+  }
+}
+/** The track with where the vehicle is drawn, or with what it says where no map eases it; undefined when that adds nothing. */
+export function growTrack(track: readonly Flown[], way: DrawnWay | undefined, said: Point, limit: number, now: number): Flown[] | undefined {
+  const drawn = way?.newest(now), next = addPoint<Flown>(track, drawn ?? said, limit, (p) => (p.drawn ? p : { lat: p.lat, lng: p.lng, alt: p.alt }))
+  if (next && drawn) way?.trim(next)
+  else if (next) way?.clear()
+  return next
+}
+
 /**
  * The track as it is drawn: each point eased over the two before and after it, which takes the steps of the fixes and the
- * tremble of the heights out of it, and a curve through those, `parts` pieces between two. A long track is left as it is
- * between its points, which are close enough.
+ * tremble of the heights out of it, and a curve through those, `parts` pieces between two. A long track is left as it is between
+ * its points, which are close enough. One where the vehicle was drawn is eased less right behind it, for the line not to be
+ * another there with each new point. `next`: the point after the last one, which the curve ends on its way to.
  */
-export function smoothTrack(points: readonly Point[], parts = 3): Point[] {
+export function smoothTrack(points: readonly Flown[], next?: Point, parts = 3): Point[] {
   const n = points.length
   if (n < 3) return points.map((p) => ({ lat: p.lat, lng: p.lng, alt: p.alt }))
   const at = (i: number) => points[Math.max(0, Math.min(n - 1, i))]!
-  const weights = [1, 2, 3, 2, 1]
+  const wide = [1, 2, 3, 2, 1], narrow = [0, 1, 2, 1, 0]
   // the ends stay where they are: the line begins and ends at what was flown
   const eased = points.map((p, i): Point => {
     if (i === 0 || i === n - 1) return { lat: p.lat, lng: p.lng, alt: p.alt }
-    const sum = { lat: 0, lng: 0, alt: 0 }
+    const weights = p.drawn && i === n - 2 ? narrow : wide, all = weights === narrow ? 4 : 9, sum = { lat: 0, lng: 0, alt: 0 }
     weights.forEach((w, k) => {
       const q = at(i + k - 2)
       sum.lat += q.lat * w
       sum.lng += q.lng * w
       sum.alt += q.alt * w
     })
-    return { lat: sum.lat / 9, lng: sum.lng / 9, alt: sum.alt / 9 }
+    return { lat: sum.lat / all, lng: sum.lng / all, alt: sum.alt / all }
   })
   if (parts < 2 || n > 1500) return eased
-  const e = (i: number) => eased[Math.max(0, Math.min(n - 1, i))]!
+  const e = (i: number) => (i === n && next ? next : eased[Math.max(0, Math.min(n - 1, i))]!)
   const out: Point[] = []
   for (let i = 0; i < n - 1; i++) {
     const [a, b, c, d] = [e(i - 1), e(i), e(i + 1), e(i + 2)]

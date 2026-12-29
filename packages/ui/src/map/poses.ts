@@ -13,6 +13,7 @@ import { clamp, DEG } from '@tgcs/core/util/math.ts'
 import { fastRef, readField, readParam, readSetting } from '../stores/index.ts'
 import { groundOf } from './heights.ts'
 import { frameLoop, mapSight, type FrameLoop } from './sight.ts'
+import { drawnAt } from './track.ts'
 import { useLinks, useVehicles } from '../stores/vehicles.ts'
 
 export interface Pose {
@@ -132,13 +133,15 @@ export class Poses {
       if (view.place !== place) Object.assign(view, { place, at: now })
       const ground = this.#map.queryTerrainElevation([f.lng, f.lat]) ?? 0
       const scene = this.scenes.find((s) => s.key === key)
-      const t = view.tracker
+      const t = view.tracker, armed = readField<boolean>('armed', key) === true
       t.update(this.#frame, {
         position: this.#position(key), time: view.at, velocity: { x: readField('vx', key) ?? 0, y: readField('vy', key) ?? 0, z: readField('vz', key) ?? 0 },
         roll: f.roll, pitch: f.pitch, yaw: f.yaw, navBearing: f.nav_bearing, gpsHeading: f.groundcourse,
-        targetBearing: f.target_bearing, turn: turnOf(f.groundspeed, f.roll), armed: readField<boolean>('armed', key) === true,
+        targetBearing: f.target_bearing, turn: turnOf(f.groundspeed, f.roll), armed,
       }, ground + (this.stands.get(key) ?? 0), smooth, now, scene?.tailsitter)
       const at = this.#frame.toLatLng(t.x, t.y)
+      if (!smooth) drawnAt(key, undefined)
+      else if (armed) drawnAt(key, { lat: at.lat, lng: at.lng, alt: t.z - baseOf(key) })
       view.pose = {
         key, lat: at.lat, lng: at.lng, alt: t.z, roll: t.roll, pitch: t.pitch, yaw: t.yaw, bearing: t.navBearing, target: t.targetBearing, course: t.gpsHeading, turn: t.turn, model: { ...t.model },
         name: scene?.model ?? modelFor(vehicles[key]!.type, readParam('Q_ENABLE', key)?.value === 1),
