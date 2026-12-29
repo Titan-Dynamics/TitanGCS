@@ -34,21 +34,20 @@ Tests named below: `warnings`, `checklist` and `multi-plot` are in `packages/cor
 | NIC, NACp, temperature, faults; the status is lost after 5 s | `FlightData.cs` `updateTransponder` | `host`: notices when it stops; `ui`: has text for every accuracy |
 | **Flight summary**: after a flight of 60 s and 100 m that ended by disarming, once for a vehicle on two links, never in playback | `FlightTracking.cs` | `host`: flights; `sitl`: both tests; `e2e`: the summary comes after a flight |
 | Its facts, in the units shown; "(Vehicle N)" with several | `FlightInfo.cs` `SummaryText` | `ui`: the flight summary; `core/test/state` FlightInfoTests |
-| "Show me again" (`SHOWAGAIN_FlightSummary`) | `Common.MessageShowAgain` | `e2e`: the summary comes after a flight, until it is told not to |
+| Turned off by "Show a flight summary on disarm" in CONFIG (`SHOWAGAIN_FlightSummary`) | `Common.MessageShowAgain` | `e2e`: the summary comes after a flight; none comes when turned off |
 | **Warnings**: every comparison and a second condition, in the units shown; reads and writes `warnings.xml` | `CustomWarning.cs`, `WarningEngine.cs` | `warnings` |
 | Spoken by `speechenable`, shown on the HUD (`messageHigh`), again after their time | `WarningEngine.cs`, `MainV2.cs` `WarningEngine_WarningMessage` | `warnings`: says it, and again...; `host`: warnings. That sound comes out is not proven |
 | Coloring of a dashboard reading, black or white on it | `FlightData.cs` | `host`: tells a color once...; `sitl`; `e2e`: with a warning |
 | They run whatever screen is open | `WarningEngine.cs` `MainLoop` | `host`, `sitl`: they run in the link host |
 | Warning Manager, opened from Tools | `WarningsManager.cs`, `temp.Layout.cs` | `e2e`: Warning Manager |
 
-Added to what TP has: the flight summary shows where it flew, the time in each mode and the times of the alerts; "View Log" opens the Logs tab when the connection has a telemetry log. The transponder says when its status does not take what was sent.
+Added here: the flight summary shows where it flew, the time in each mode and the times of the alerts. By the maintainer it has no buttons but its X. The transponder says when its status does not take what was sent.
 
 ## Not proven
 
 - A real transponder, and a second autopilot that answers `SET_MESSAGE_INTERVAL` for its status: only a scripted vehicle.
 - Windows and Linux: everything here was run on macOS only.
 - The windows popped out into windows of their own.
-- The mock's "Download Dataflash log" is not in the summary: there was no window to open for it when this was written.
 
 ## Bugs in TP fixed here
 

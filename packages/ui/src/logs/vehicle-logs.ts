@@ -174,11 +174,3 @@ export async function streamLog(): Promise<void> {
     set({ job: undefined })
   }
 }
-/** The vehicle's last log, for "Download Dataflash log" after a flight. */
-export async function downloadLast(): Promise<string | undefined> {
-  await listLogs()
-  const vehicle = useVehicles.getState().selected
-  // the numbers start again once the vehicle has as many logs as it keeps
-  const last = vehicle === undefined ? undefined : useDataflash.getState().lists[vehicle]?.logs.toSorted((a, b) => (b.time ?? 0) - (a.time ?? 0) || b.id - a.id)[0]
-  return last && (await downloadLogs([last]))[0]
-}

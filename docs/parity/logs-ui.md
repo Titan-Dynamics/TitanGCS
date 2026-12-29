@@ -34,7 +34,7 @@ Tests: `apps/desktop/tests/logs.spec.ts` (logs.spec), `apps/desktop/tests/logs.s
 | A download goes on where it was cut off | the row says "Started" | logs.sitl: cancelled, listed again, finished whole |
 | Refused while armed | said, and nothing is sent | logs.sitl |
 | Erase, with its question | Erase All Logs | logs.sitl |
-| Download All; Download Dataflash log after a flight (`fly/summary`) | same | not proven |
+| Download All | same | not proven |
 | Altitude of the flight in the downloaded log | | logs.sitl: 20 m takeoff, CTUN.Alt up to 20 m |
 | Remote DataFlash Log (`Log/` stream over MAVLink) | `logs/RemoteLog.tsx`: Start, Stop, size and what is missing | not proven in the app |
 | Telemetry logs: graph | Graph Log | logs.sitl: the altitude of the same flight |

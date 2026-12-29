@@ -148,26 +148,30 @@ test.describe('with a warning', () => {
   })
 })
 
-test('the summary comes after a flight, until it is told not to', async ({ started: { page } }) => {
-  const flight = async (arm: boolean) => {
-    await page.getByRole('button', { name: arm ? 'Disarmed' : 'Armed', exact: true }).first().click()
-    const yes = page.getByRole('alertdialog').getByRole('button', { name: /^(Arm|Disarm|Yes|OK)$/ }).first()
-    if (await yes.waitFor({ timeout: 1000 }).then(() => true, () => false)) await yes.click()
-  }
-  await flight(false)
+const disarm = async (page: Page) => {
+  await page.getByRole('button', { name: 'Armed', exact: true }).first().click()
+  const yes = page.getByRole('alertdialog').getByRole('button', { name: /^(Disarm|Yes|OK)$/ }).first()
+  if (await yes.waitFor({ timeout: 1000 }).then(() => true, () => false)) await yes.click()
+}
+test('the summary comes after a flight, and goes by its X', async ({ started: { page } }) => {
+  await disarm(page)
   const summary = page.getByRole('dialog', { name: /summary/i })
   await expect(summary).toBeVisible()
   await expect(summary).toContainText('mAh/km')
   await expect(summary).toContainText('Mission completed')
   await page.waitForTimeout(500)
   await shot(page, 'summary')
-  await summary.getByRole('checkbox', { name: 'Show me again' }).click()
-  await summary.getByRole('button', { name: 'OK' }).click()
+  await summary.getByRole('button', { name: 'Close' }).click()
   await expect(summary).toBeHidden()
-  await flight(true)
-  await flight(false)
-  await page.waitForTimeout(1000)
-  await expect(summary).toBeHidden()
+})
+test.describe('with the summary turned off in CONFIG', () => {
+  test.use({ settings: { SHOWAGAIN_FlightSummary: 'False' } })
+  test('none comes after a flight', async ({ started: { page } }) => {
+    await disarm(page)
+    await expect(page.getByRole('button', { name: 'Disarmed', exact: true }).first()).toBeVisible()
+    await page.waitForTimeout(1000)
+    await expect(page.getByRole('dialog', { name: /summary/i })).toHaveCount(0)
+  })
 })
 
 test('in a narrow window, and in light', async ({ started: { page } }) => {

@@ -4,18 +4,15 @@ import { LngLatBounds } from 'maplibre-gl'
 import type { FlightEnded } from '@tgcs/core/api/fly-extras.ts'
 import { alertName } from '@tgcs/core/state/flight-info.ts'
 import { timeOfDay } from '@tgcs/core/util/time.ts'
-import { Button, Checkbox, Dialog } from '../../components/index.ts'
+import { Dialog } from '../../components/index.ts'
 import { circlePoints, collection, GeoLayer, lineFeature, MapView, polygonFeature, useMap } from '../../map/index.ts'
-import { link, readSetting, selectVehicle, useLinks, useSetting, useUnits, useVehicles, vehicleName, writeSetting } from '../../stores/index.ts'
+import { link, readSetting, useUnits, useVehicles, vehicleName } from '../../stores/index.ts'
 import { Icon } from '../../theme/Icon.tsx'
 import { closeWindow, showNode } from '../../windows/WindowHost.tsx'
-import { openFlyTab } from '../open-tab.ts'
-import { downloadLast } from '../../logs/vehicle-logs.ts'
-import { browseLog } from '../../logs/open.tsx'
 import { clock, factsOf, modeColor, modeTotals, titleOf } from './facts.ts'
 import { slot } from '../../theme/tokens.ts'
 
-/** TP's Common.MessageShowAgain key */
+/** whether it is shown, which CONFIG's Planner page has a tick for (SpeechCard.tsx) */
 const AGAIN = 'SHOWAGAIN_FlightSummary'
 const timeOf = (ms: number) => timeOfDay(ms, { seconds: false })
 
@@ -36,32 +33,11 @@ export function showSummary(e: FlightEnded): void {
 
 function Summary({ e, about, width, step, onClose }: { e: FlightEnded; about: string; width: number; step: number; onClose(): void }) {
   const units = useUnits()
-  const [again, setAgain] = useSetting(AGAIN, true)
-  const saved = useLinks((s) => Object.values(s.links).some((l) => l.vehicles.includes(e.vehicle) && l.tlog !== undefined))
-  const present = useVehicles((s) => s.vehicles[e.vehicle] !== undefined)
   const facts = factsOf(e, units), totals = modeTotals(e.modes)
   const alerts = e.alerts.map((a) => `${alertName(a.name)} at ${timeOf(a.time)}`)
   if (!alerts.length && e.summary['failsafe'] === true) alerts.push('failsafe')
   return (
-    <Dialog
-      title={titleOf(e)} subtitle={about} width={width} modal={false} step={step} onClose={onClose}
-      footer={<>
-        {saved && <Button variant="primary" tip="The Logs tab, where the telemetry log of this connection is" onClick={() => {
-          writeSetting('FlightData_LogsPage', 1)
-          openFlyTab('tabTLogs')
-          onClose()
-        }}>View Log</Button>}
-        {present && <Button tip="Get the vehicle's log of this flight and open it in the log browser" onClick={() => {
-          writeSetting('FlightData_LogsPage', 0)
-          openFlyTab('tabTLogs')
-          onClose()
-          void selectVehicle(e.vehicle).then(downloadLast).then((path) => path && browseLog(path))
-        }}>Download Dataflash log</Button>}
-        <Button variant={saved ? 'default' : 'primary'} onClick={onClose}>OK</Button>
-        <span className="grow" />
-        <Checkbox checked={again} onChange={setAgain}>Show me again</Checkbox>
-      </>}
-    >
+    <Dialog title={titleOf(e)} subtitle={about} width={width} modal={false} step={step} onClose={onClose}>
       <div className="flight-summary">
         {e.path.length > 1 && (
           <div className="flown">
