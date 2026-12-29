@@ -6,7 +6,7 @@ import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import type { CurrentState } from '@tgcs/core/state/current-state.ts'
 import { unitText } from '@tgcs/core/util/units.ts'
 import { Checkbox, Disc, Icon, Menu, Segmented, toClipboard, type MenuEntry } from '../../components/index.ts'
-import { useInside, useMapMode, type MapMode } from '../../map/view-mode.ts'
+import { rigged, useInside, useMapMode, type MapMode } from '../../map/view-mode.ts'
 import { LEAST, ModelLayer } from '../../map/ModelLayer.tsx'
 import { baseOf, posesOf } from '../../map/poses.ts'
 import { smoothTrack } from '../../map/track-math.ts'
@@ -27,7 +27,7 @@ import { useShortcut } from '../../shell/shortcuts.ts'
 import { AreaSelect, drawnSince, MapView, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, useZoom, VehicleLayer, ZoomRail, type LngLat, type MapViewProps, type TrackPoint } from '../../map/index.ts'
 import { HEIGHTS, windIn } from '../../map/wind.ts'
 import { useShownWind } from '../../map/use-wind.ts'
-import { fastRef, readField, selectVehicle, useAllFields, useField, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList } from '../../stores/index.ts'
+import { fastRef, readField, selectVehicle, useAllFields, useField, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList, useVehicles } from '../../stores/index.ts'
 import { flyToCoords, flyToHere, jumpToTag, pointCameraAtCoords, pointCameraHere, setHomeHere, setOriginHere, takeoff, triggerCamera, type Point } from './commands.tsx'
 import { coordSystem, coordText, copyText, nextSystem } from '../../map/coords.ts'
 import { MapSettings, TRACK, WIND_UNIT } from './MapSettings.tsx'
@@ -89,7 +89,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
   const vehicle = useSelectedKey()
   const wind = useSetting('Map2D_ShowWind', true)[0]
   const where = useSetting('Map2D_ShowPosition', true)[0]
-  const several = useVehicleList().length > 1, stack = useStackKind()
+  const connected = useVehicles((s) => Object.keys(s.vehicles).length > 0), several = useVehicleList().length > 1, stack = useStackKind()
   const copter = useSelectedVehicle()?.firmware === 'ArduCopter2'
   // TP's Dowding plugin adds its two where it is installed, which it is not in TP's own build: here while Dowding is enabled
   const [dowding] = useSetting('Dowding_enabled', false)
@@ -141,7 +141,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
         {touch ? <div className="over"><div className="tmap-right col g8">
           <button type="button" className="tmap" onClick={() => setSettings(true)}><Icon name="layers" size={22} />Map</button>
           <Recenter touch />
-          <TouchViews vehicle={vehicle !== undefined} />
+          <TouchViews vehicle={connected} />
         </div></div> : <div className="over">
           {/* the mission's strip, as wide as the map, where there is one; under it the map's own controls in a line, its
               settings after all the others (fly.css) */}
@@ -187,7 +187,8 @@ function Recenter({ touch = false }: { touch?: boolean }) {
     : <Disc icon="follow" label="Re-center" pressed={rest} className={mark ? 'centered' : undefined} onClick={() => recenter(map)} />
 }
 /**
- * From above, from the side, behind the vehicle and from it: the one map's views. The last two go with a vehicle. `children`:
+ * From above, from the side, behind the vehicle and from it: the one map's views. The last two go with a vehicle, and are
+ * there while one is connected. `children`:
  * what is before them. After them the HUD's tick, which comes and goes with the view from the vehicle, and then the tick for
  * the aircraft around, always.
  */
@@ -209,7 +210,7 @@ function ViewSwitch({ vehicle, children }: { vehicle: boolean; children?: ReactN
       {children}
       <Segmented<'2d' | '3d' | 'chase' | 'fpv'> look="accent" label="View" value={mode} onChange={setMode} options={[
           { value: '2d', label: '2D', tip: 'From above' }, { value: '3d', label: '3D', tip: 'Or drag with the middle button' },
-          { value: 'chase', label: 'Chase', disabled: !vehicle, tip: 'Behind the vehicle. Drag to go round it, scroll to come closer' }, { value: 'fpv', label: 'FPV', disabled: !vehicle, tip: `From the vehicle (${keysText('Alt+F')})` },
+          ...(vehicle ? [{ value: 'chase' as const, label: 'Chase', tip: 'Behind the vehicle. Drag to go round it, scroll to come closer' }, { value: 'fpv' as const, label: 'FPV', tip: `From the vehicle (${keysText('Alt+F')})` }] : []),
         ]} />
       {/* the HUD's tick, before the aircraft's: it comes and goes with the view from the vehicle, making and giving up its room (fly.css) */}
       <span className={mode === 'fpv' ? 'fly-comes on' : 'fly-comes'} inert={mode !== 'fpv'} aria-hidden={mode !== 'fpv' || undefined}><Checkbox checked={hud} onChange={setHud}>HUD</Checkbox></span>
@@ -225,7 +226,7 @@ function TouchViews({ vehicle }: { vehicle: boolean }) {
   return (
     <>
       <button type="button" className="tmap" aria-label="View" onClick={(e) => setAnchor(e.currentTarget)}><Icon name="cube" size={22} />{VIEWS.find(([m]) => m === mode)![1]}</button>
-      {anchor && <Menu anchor={anchor} label="View" onClose={() => setAnchor(undefined)} entries={VIEWS.map(([m, label]) => ({ label, checked: m === mode, disabled: !vehicle && (m === 'chase' || m === 'fpv'), onSelect: () => { setMode(m); setAnchor(undefined) } }))} />}
+      {anchor && <Menu anchor={anchor} label="View" onClose={() => setAnchor(undefined)} entries={VIEWS.filter(([m]) => vehicle || !rigged(m)).map(([m, label]) => ({ label, checked: m === mode, onSelect: () => { setMode(m); setAnchor(undefined) } }))} />}
     </>
   )
 }
