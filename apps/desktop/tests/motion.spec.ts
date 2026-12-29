@@ -23,7 +23,7 @@ test.describe('where the page makes room for the Connection panel', () => {
     await resize(page, 1440, 900)
     await page.locator('.conn').click()
     const panel = page.getByRole('complementary', { name: 'Connection' })
-    await page.getByRole('button', { name: 'Connection Options…' }).click()
+    await page.getByRole('button', { name: 'More options' }).click()
     const options = page.getByRole('dialog', { name: 'Connection Options' })
     await options.getByRole('checkbox', { name: /Listen only/ }).waitFor()
     const left = await page.evaluate(() => {
@@ -145,7 +145,7 @@ test('with reduced motion everything is there at once', async ({ started: { page
   await resize(page, 1440, 900)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.locator('.conn').click()
-  await page.getByRole('button', { name: 'Connection Options…' }).click()
+  await page.getByRole('button', { name: 'More options' }).click()
   expect(await page.evaluate(() => {
     document.querySelector<HTMLElement>('dialog [aria-label=Close]')!.click()
     return new Promise((done) => setTimeout(() => done(document.querySelectorAll('.leaving').length)))

@@ -39,7 +39,7 @@ test('a link that was lost says why, and is dismissed or opened again', SMOKE, a
   const v = await vehicle()
   try {
     await chip(page).click()
-    await page.getByRole('button', { name: 'Connection Options…' }).click()
+    await page.getByRole('button', { name: 'More options' }).click()
     await page.getByRole('checkbox', { name: 'Get the parameters when connecting' }).click()
     await shot(page, 'connection-options')
     await page.getByRole('button', { name: 'OK', exact: true }).click()
@@ -153,7 +153,7 @@ test('a board that was unplugged gives way to the next vehicle; one that was arm
   const [first, second, third] = [await vehicle(), await vehicle(), await vehicle(true)]
   try {
     await chip(page).click()
-    await page.getByRole('button', { name: 'Connection Options…' }).click()
+    await page.getByRole('button', { name: 'More options' }).click()
     await page.getByRole('checkbox', { name: 'Get the parameters when connecting' }).click()
     await page.getByRole('button', { name: 'OK', exact: true }).click()
     await addLink(page, 'TCP', `127.0.0.1:${first.port}`)
@@ -187,7 +187,7 @@ test('UDP and TCP at once, and one that was added can be taken away', async ({ s
   const timer = setInterval(() => s.send(heartbeat(), port, '127.0.0.1', () => undefined), 200)
   try {
     await chip(page).click()
-    await page.getByRole('button', { name: 'Connection Options…' }).click()
+    await page.getByRole('button', { name: 'More options' }).click()
     await page.getByRole('checkbox', { name: 'Get the parameters when connecting' }).click()
     await page.getByRole('button', { name: 'OK', exact: true }).click()
     await addLink(page, 'TCP', `127.0.0.1:${v.port}`)

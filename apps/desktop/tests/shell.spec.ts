@@ -241,7 +241,7 @@ test.describe('connecting', () => {
   test('a connect that fails says why', async ({ started: { page } }) => {
     await page.getByRole('button', { name: 'Connection', exact: true }).click()
     const panel = page.getByRole('complementary', { name: 'Connection' })
-    await expect(panel.getByText('Nothing connected')).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Add link' })).toBeVisible()
     const port = await closedPort()
     await addLink(page, 'TCP', `127.0.0.1:${port}`)
     const error = page.getByRole('alertdialog')
