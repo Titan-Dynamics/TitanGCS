@@ -70,12 +70,12 @@ test.describe('Click on vehicle to select', () => {
       await page.waitForTimeout(500)
     }
     const first = (await sent('vehicle.select')).at(-1)
-    /** a place where the pointer is that: the others are somewhere on the map */
+    /** a place on the map's own picture where the pointer is that: the others are somewhere on it */
     const find = async (cursor: string) => {
       for (let y = b.y + 90; y < b.y + b.height - 40; y += 45)
         for (let x = b.x + 30; x < b.x + b.width - 60; x += 45) {
           await page.mouse.move(x, y)
-          if ((await on())[0] === cursor) return { x, y }
+          if ((await on())[0] === cursor && (await page.evaluate(([px, py]) => document.elementFromPoint(px!, py!) instanceof HTMLCanvasElement, [x, y]))) return { x, y }
         }
       throw new Error(`the pointer is nowhere: ${cursor}`)
     }
