@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { missionOverlay } from '@tgcs/core/mission/overlay.ts'
+import { targetHeight } from '../src/map/MissionLayer.tsx'
 import { goingTo, legTo, pathTo } from '../src/map/path.ts'
 import { placeOnReturn } from '../src/map/place.ts'
 import { addPoint } from '../src/map/track-math.ts'
@@ -51,6 +52,14 @@ test('where the vehicle is going: the end of the leg to the waypoint it flies to
   expect(legTo(overlay, 2)?.path[0]).toMatchObject({ lat: 0.01, lng: 0 })
   // none while no waypoint is flown to, nor for one that isn't there
   expect([goingTo(overlay, 0), goingTo(overlay, 9)]).toEqual([undefined, undefined])
+})
+
+test('a place flown to in Guided is as high as its altitude frame says: above home, the sea, or the ground there', () => {
+  // from the field at Mount Si to the top of it
+  const peak = { command: 16, p1: 0, p2: 0, p3: 0, p4: 0, lat: 47.5077, lng: -121.7408, alt: 200 }, field = 126, ground = () => 1199
+  expect([3, 6].map((frame) => targetHeight({ ...peak, frame }, field, ground))).toEqual([326, 326])
+  expect([0, 5].map((frame) => targetHeight({ ...peak, frame, alt: 1500 }, field, ground))).toEqual([1500, 1500])
+  expect([10, 11].map((frame) => targetHeight({ ...peak, frame }, field, ground))).toEqual([1399, 1399])
 })
 
 test('the track is drawn as a curve through where the vehicle was, its ends where they were', async () => {
