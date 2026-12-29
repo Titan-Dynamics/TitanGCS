@@ -7,6 +7,7 @@ import { baseOf, posesOf } from './poses.ts'
 import { project3 } from './scene3d.ts'
 import { frameLoop, mapSight } from './sight.ts'
 import { token, useTokens, type TokenName } from '../theme/tokens.ts'
+import { pixelRatio } from '../stores/form.ts'
 
 export const lineColors = { heading: 'map.vehicle.heading', bearing: 'map.vehicle.bearing', course: 'map.vehicle.course', target: 'map.vehicle.target', radius: 'map.vehicle.radius' } as const satisfies Record<string, TokenName>
 
@@ -63,7 +64,7 @@ export function VehicleLayer() {
     const paint = () => {
       const { clientWidth: w, clientHeight: h } = el
       const c = map.getCenter()
-      const now = [w, h, c.lng, c.lat, map.getZoom(), map.getBearing(), map.getPitch(), map.getRoll(), map.getVerticalFieldOfView(), window.devicePixelRatio, ...vehicles.map((v) => {
+      const now = [w, h, c.lng, c.lat, map.getZoom(), map.getBearing(), map.getPitch(), map.getRoll(), map.getVerticalFieldOfView(), pixelRatio(), ...vehicles.map((v) => {
         const at = place(v)
         return at && `${at.lat},${at.lng},${at.alt.toFixed(1)},${at.yaw.toFixed(1)}`
       })].join()
@@ -71,7 +72,7 @@ export function VehicleLayer() {
       if (now === last && all === tokens) return
       last = now
       tokens = all
-      const dpr = window.devicePixelRatio
+      const dpr = pixelRatio()
       if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
         el.width = Math.round(w * dpr)
         el.height = Math.round(h * dpr)

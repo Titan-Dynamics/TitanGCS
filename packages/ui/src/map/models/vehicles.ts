@@ -12,7 +12,7 @@ import { toast } from '../../components/index.ts'
 import { ownModel } from '../../map3d/own-model.ts'
 import { hasOwnColors } from '../../map3d/settings.ts'
 import { MapSources, modelUrl, type ModelShapes } from '../../map3d/sources.ts'
-import { isTouch } from '../../stores/form.ts'
+import { isTouch, pixelRatio } from '../../stores/form.ts'
 import { desktop, readSetting } from '../../stores/index.ts'
 import { rgbOf, type TokenName } from '../../theme/tokens.ts'
 import { cameraEye, modelSeen } from '../eye.ts'
@@ -188,7 +188,7 @@ export class Vehicles {
       const meter = at.meterInMercatorCoordinateUnits()
       // east, north and up in meters to the map's own, which has south for more
       const world = multiply(main, [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, at.x, at.y, at.z, 1])
-      const each = pixels(world, 1, width, height) / window.devicePixelRatio
+      const each = pixels(world, 1, width, height) / pixelRatio()
       if (!(each > 0)) continue
       const box = d.shapes.box, span = Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z)
       const k = Math.max(d.k, d.least / (each * span))

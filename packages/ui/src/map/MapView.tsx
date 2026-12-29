@@ -11,6 +11,7 @@ import { sleep } from '@tgcs/core/util/time.ts'
 import { IconButton, Pill } from '../components/index.ts'
 import { tileUrl } from '../stores/browser.ts'
 import { ELEVATION_SOURCE } from '@tgcs/core/api/services-config.ts'
+import { pixelRatio, useForm } from '../stores/form.ts'
 import { readSetting, services, useSetting, useUnits, useVehicles, writeSetting } from '../stores/index.ts'
 import { useShown } from '../shell/shortcuts.ts'
 import { useSight } from '../shell/shown.ts'
@@ -276,6 +277,9 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
   }, [map, shown, remember])
 
   useEffect(() => {
+  // as fine as the screen and no finer, where the page is scaled
+  const scale = useForm((s) => s.scale)
+  useEffect(() => { if (map && map.getPixelRatio() !== pixelRatio()) map.setPixelRatio(pixelRatio()) }, [map, scale])
     if (!map || !chosen) return
     setBlocked(false)
     // only the base is exchanged: what others have added stays, with its order

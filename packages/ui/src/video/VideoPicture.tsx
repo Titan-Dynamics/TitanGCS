@@ -2,6 +2,7 @@ import { useEffect, useRef, type CSSProperties } from 'react'
 import type { VideoChannel } from '@tgcs/core/api/services-video.ts'
 import { player, type Picture } from './player.ts'
 import { token } from '../theme/tokens.ts'
+import { pixelRatio } from '../stores/form.ts'
 
 export type Fit = 'fill' | 'cover' | 'contain'
 /** Where a picture of this size goes in a box, so that presses can be found on it as well. */
@@ -17,7 +18,7 @@ export function VideoPicture({ channel, fit, style, keep = false, className }: {
   useEffect(() => {
     const el = ref.current!, ctx = el.getContext('2d', { alpha: false, desynchronized: true })!, p = player(channel)
     const draw = (picture: Picture | null): void => {
-      const dpr = window.devicePixelRatio || 1, w = Math.round(el.clientWidth * dpr), h = Math.round(el.clientHeight * dpr)
+      const dpr = pixelRatio(), w = Math.round(el.clientWidth * dpr), h = Math.round(el.clientHeight * dpr)
       if (!w || !h) return
       if (el.width !== w || el.height !== h) { el.width = w; el.height = h }
       if (!picture) {

@@ -15,6 +15,7 @@ import { mapMode, rigged } from '../view-mode.ts'
 import { frameLoop, mapSight } from '../sight.ts'
 import { useScreenShown } from '../../shell/shown.ts'
 import { token } from '../../theme/tokens.ts'
+import { isTouch, pixelRatio } from '../../stores/form.ts'
 
 /**
  * What goes with the aircraft around, which are drawn in the map's own picture at their height (ModelLayer.tsx): their facts
@@ -44,7 +45,7 @@ export function AdsbLayer() {
     const paint = () => {
       const { planes } = useTraffic.getState()
       if (!planes.length && !drawn) return
-      const { clientWidth: w, clientHeight: h } = el, dpr = window.devicePixelRatio
+      const { clientWidth: w, clientHeight: h } = el, dpr = pixelRatio()
       if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) Object.assign(el, { width: Math.round(w * dpr), height: Math.round(h * dpr) })
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, w, h)
@@ -82,7 +83,7 @@ export function AdsbLayer() {
         // where the map draws it, lifted off the ground as it is (ModelLayer), and on most of its picture: up close that is far
         // wider than the 22 pixels from its middle that are enough from afar
         const at = predict(p, now), ground = map.queryTerrainElevation([at.lng, at.lat]), to = { ...at, alt: Math.max(at.alt, (ground ?? at.alt) + ABOVE_GROUND) }
-        const q = project3(map, to), reach = Math.max(22, drawnHalf(sprite(p.category, p.type).scale, pixelsPerMeter(map, to), rigged(mapMode(map))) * 0.7)
+        const q = project3(map, to), reach = Math.max(isTouch() ? 32 : 22, drawnHalf(sprite(p.category, p.type).scale, pixelsPerMeter(map, to), rigged(mapMode(map))) * 0.7)
         const away = q ? Math.hypot(q.x - e.point.x, q.y - e.point.y) : Infinity
         return { id: p.id, away, near: away < reach }
       }).filter((p) => p.near).sort((a, b) => a.away - b.away)[0]?.id

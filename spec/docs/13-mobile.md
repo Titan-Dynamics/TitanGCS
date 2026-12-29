@@ -43,6 +43,8 @@ Mouse and keyboard keep today's layout and behavior. Nothing here may change the
 **Sizes** (CSS px): 60 to 72 for map buttons and number keys, 56 for commands and buttons in sheets, 48 the least for anything
 that is pressed, 44 only for Close and for tabs. 8 between targets. Text is 13 or more, and 12 for the names on buttons. Nothing to
 press lies under the camera, the rounded corners or the system's bars (`env(safe-area-inset-*)`, `viewport-fit=cover`).
+**A phone shows all of it at three quarters** of these sizes, by the maintainer: `PHONE` in `packages/ui/src/stores/form.ts` scales the page, so the
+sizes in the styles stay as they are here. A tablet has them whole.
 
 **What it takes to send something**
 

@@ -12,6 +12,7 @@ import {
   type At, type Line3, type LineArrays, type Point3, type Shapes3, type Wall3, type WallArrays,
 } from './lines3d.ts'
 import { repaint } from './sight.ts'
+import { pixelRatio } from '../stores/form.ts'
 
 export type { Line3, Point3, Shapes3, Wall3 } from './lines3d.ts'
 
@@ -291,7 +292,7 @@ export class Scene3D implements CustomLayerInterface {
   }
   render(gl: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput): void {
     this.main = Array.from(args.defaultProjectionData.mainMatrix)
-    const dpr = window.devicePixelRatio
+    const dpr = pixelRatio()
     const shown: Mesh[] = []
     for (const [id, g] of this.#groups) {
       if (g.dirty || g.dpr !== dpr) this.#write(g, dpr)

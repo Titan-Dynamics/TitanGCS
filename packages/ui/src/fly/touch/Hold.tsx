@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { buzz } from '../../components/Slide.tsx'
 import { useMap, type LngLat } from '../../map/MapView.tsx'
+import { useForm } from '../../stores/form.ts'
 
 /** Held this long the map has its commands; a finger that moved this far first is dragging it. spec/docs/13-mobile.md */
 const HELD = 450, MOVED = 12
@@ -29,7 +30,7 @@ export function Hold({ onHold, skip = '.poi, .tgo' }: { onHold(at: LngLat, x: nu
         call.current({ lat: at.lat, lng: at.lng }, x, y)
       }, HELD)
     }
-    const move = (e: PointerEvent) => { if (from?.id === e.pointerId && Math.hypot(e.clientX - from.x, e.clientY - from.y) >= MOVED) stop() }
+    const move = (e: PointerEvent) => { if (from?.id === e.pointerId && Math.hypot(e.clientX - from.x, e.clientY - from.y) * useForm.getState().scale >= MOVED) stop() }
     box.addEventListener('pointerdown', down)
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', stop)

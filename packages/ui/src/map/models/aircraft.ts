@@ -21,6 +21,7 @@ import type { ModelOptions } from '../ModelLayer.tsx'
 import { mapMode, rigged } from '../view-mode.ts'
 import { pixels, rot } from './math.ts'
 import { bodyDepthMaterial, bodyMaterial, discMaterial, edgeMaterial, glowMaterial } from './shaders.ts'
+import { pixelRatio } from '../../stores/form.ts'
 
 /** An aircraft's color, 0 to 1, and how much of it is seen. */
 function solidColor(text: string): { tint: readonly number[]; alpha: number } {
@@ -154,7 +155,7 @@ export class Aircraft {
     const edgeColor = (readColor(token('map.casing')) ?? [0, 0, 0]).map((v) => v / 255)
     let discs = 0
     let glows = 0
-    const cornered = amount('map.traffic.corners') > 0, casing = rgbOf('map.casing'), dpr = window.devicePixelRatio
+    const cornered = amount('map.traffic.corners') > 0, casing = rgbOf('map.casing'), dpr = pixelRatio()
     traffic.forEach((g, i) => {
       const at = MercatorCoordinate.fromLngLat([g.lng, g.lat], g.alt)
       const meter = at.meterInMercatorCoordinateUnits()

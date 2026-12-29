@@ -9,6 +9,7 @@ import { HudEase } from './smooth.ts'
 import { amount, useTokens } from '../theme/tokens.ts'
 import { flashes, isOpen } from './titan/frame.ts'
 import { BLINK_MS } from './titan/rules.ts'
+import { pixelRatio } from '../stores/form.ts'
 
 const names: Record<Zone['id'], string> = { ekf: 'EKF Status', vibe: 'Vibration', gps1: 'GPS 1', gps2: 'GPS 2', prearm: 'Prearm Status' }
 
@@ -78,7 +79,7 @@ export function Hud({ data, options = defaultHudOptions, onZone, onContextMenu, 
     const draw = () => {
       const { clientWidth: w, clientHeight: h } = el
       if (!w || !h) return
-      const dpr = window.devicePixelRatio || 1
+      const dpr = pixelRatio()
       const pw = Math.round(w * dpr), ph = Math.round(h * dpr)
       if (el.width !== pw || el.height !== ph) {
         el.width = pw

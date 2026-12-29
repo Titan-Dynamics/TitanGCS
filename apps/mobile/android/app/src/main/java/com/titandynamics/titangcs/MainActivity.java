@@ -15,6 +15,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativeLinksPlugin.class);
         super.onCreate(savedInstanceState);
+        // without it the page's viewport makes it wider and not smaller, and a phone's is drawn at a part of its size
+        bridge.getWebView().getSettings().setUseWideViewPort(true);
         // there is no server behind the page: what apps/web's answers at /relay/ is answered here
         bridge.setWebViewClient(
             new BridgeWebViewClient(bridge) {
