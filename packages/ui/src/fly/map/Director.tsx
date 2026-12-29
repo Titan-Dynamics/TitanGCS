@@ -7,6 +7,7 @@ import { posesOf, type Pose } from '../../map/poses.ts'
 import { mapMode, rigged, setInside, setMapMode, type MapMode } from '../../map/view-mode.ts'
 import { eyeOf, type View } from '../../map/views.ts'
 import { useMap3D } from '../../map3d/settings.ts'
+import { useVehicles } from '../../stores/vehicles.ts'
 import { chaseControls, chaseOf } from './chase.ts'
 import { chaseView, flightBack, flightBetween, fpvView, freeView, step, type Flight } from './flight.ts'
 import { followOf } from './follow.ts'
@@ -23,6 +24,11 @@ export const RECENTER = 15
 const centering = new WeakMap<GlMap, () => void>()
 /** Brings a FLY map back to its vehicle: from above and north up, its view at rest, but a 3D one that was moved away as it is. */
 export const recenter = (map: GlMap): void => centering.get(map)?.()
+
+/** No vehicle is connected. While others are, one of them is next, and the view stays for it. */
+const none = (s: { vehicles: object }): boolean => Object.keys(s.vehicles).length === 0
+/** With none there is nothing for Chase and FPV to go with: the map is seen from above again. */
+const leave = (map: GlMap): void => { if (rigged(mapMode(map))) setMapMode(map, '2d') }
 
 /** What the director reads of the component as it is at the moment. */
 interface Latest { settings: ReturnType<typeof useMap3D>; vehicle: VehicleKey | undefined; follow: boolean }
@@ -49,6 +55,8 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
   let lands: number | undefined
   /** when the last look was */
   let last = 0
+  /** where the vehicle was last seen: a flight out of Chase or FPV goes to over there once it is disconnected */
+  let left: Pose | undefined
 
   /** The map's own ways of moving it are off while the camera is driven; its limits are those of a camera that can be anywhere. */
   const drive = (on: boolean) => {
@@ -141,6 +149,8 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
     // Between two free views the map tilts by itself (camera.ts); any other change is flown. One that comes while a flight is
     // on its way starts a new one from where the camera is: the old one's end has changed under it
     if (p && (rigged(m) || rigged(was) || flight)) take(was, m, now)
+    // it was never seen, and the camera is still the map's
+    else if (!p && rigged(was) && !rigged(m)) settle(map)
     if (m === 'chase') chase.reset()
     // behind the vehicle and from it the camera is with it
     if (p && rigged(m)) free.part(false)
@@ -163,7 +173,10 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
   }
   /** A look, each frame, once the vehicles' places are worked out (poses.ts). */
   const frame = (now: number) => {
-    const m = mapMode(map), p = poses.get(latest.current.vehicle)
+    const alone = none(useVehicles.getState()), seen = poses.get(latest.current.vehicle)
+    if (alone) leave(map)
+    if (seen || !(flight || rigged(was))) left = seen
+    const m = mapMode(map), p = seen ?? (alone ? left : undefined)
     const dt = last ? Math.min(1, (now - last) / 1000) : 0
     last = now
     if (m !== was) change(m, p, now)
@@ -209,6 +222,9 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
   const settings = useMap3D()
   const latest = useRef({ settings, vehicle, follow })
   useEffect(() => { latest.current = { settings, vehicle, follow } })
+  // also while the map is out of sight, where the director doesn't look
+  const alone = useVehicles(none)
+  useEffect(() => { if (alone) leave(map) }, [map, alone])
   useEffect(() => {
     const director = direct(map, latest)
     map.on('move', director.moved)

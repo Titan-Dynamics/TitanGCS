@@ -1,4 +1,4 @@
-/** Chase: a press on the map is the map's, a drag goes round the vehicle, and the camera is Chase's also where the vehicle says where it is only later. */
+/** Chase: a press on the map is the map's, a drag goes round the vehicle, the camera is Chase's also where the vehicle says where it is only later, and the map is in 2D again once it is disconnected. */
 import { createServer, type AddressInfo, type Server, type Socket } from 'node:net'
 import { encodeV2 } from '@tgcs/core/mavlink/frame.ts'
 import type { Page } from '@playwright/test'
@@ -65,3 +65,18 @@ test('Chase, chosen before the vehicle says where it is: a click opens the mapâ€
   await page.waitForTimeout(700)
   await expect(menu).toHaveCount(0)
 })
+
+for (const from of ['Chase', 'FPV'])
+  test(`${from}: once the vehicle is disconnected the map is in 2D, and its own`, async ({ started: { page } }) => {
+    placed = true
+    await connect(page)
+    const driven = () => mapOf(page).locator('.maplibregl-canvas-container').evaluate((e) => e.style.touchAction === 'none')
+    await view(page, from).click()
+    await expect.poll(driven, { timeout: 10_000 }).toBe(true)
+    await page.waitForTimeout(2500)
+    await page.getByRole('button', { name: /^Connection: / }).click()
+    await page.getByRole('button', { name: /^(Disconnect|Dismiss)$/ }).first().click()
+    await expect(view(page, '2D')).toBeChecked()
+    await expect(view(page, from)).toBeDisabled()
+    await expect.poll(driven, { timeout: 10_000 }).toBe(false)
+  })
