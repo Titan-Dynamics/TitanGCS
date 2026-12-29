@@ -101,7 +101,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
         <div className="col g16">
           <Group title="Map">
             <Line label="Type"><ProviderPicker /></Line>
-            <Line label="Elevation" info="For the map and PLAN, not the terrain sent to vehicles."><Select label="Elevation" value={elevationSource(elevation)} onChange={setElevation} width={150} options={ELEVATION_SOURCES.map((v) => ({ value: v, label: v }))} /></Line>
+            <Line label="Elevation" info="For display only, not the terrain sent to vehicles."><Select label="Elevation" value={elevationSource(elevation)} onChange={setElevation} width={150} options={ELEVATION_SOURCES.map((v) => ({ value: v, label: v }))} /></Line>
             <Line label="Track Length"><NumberField value={track} onChange={setTrack} min={100} max={200000} step={100} width={110} aria-label="Track Length" /></Line>
             <Line label="Map Access"><Select label="Map Access" value={access} onChange={setAccess} width={150} options={['ServerAndCache', 'ServerOnly', 'CacheOnly'].map((v) => ({ value: v, label: v }))} /></Line>
             <div className="fx g8">
