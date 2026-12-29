@@ -63,13 +63,14 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
   // a double press, which flies there
   const pressed = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(pressed.current), [])
-  // A press that closes a menu, the large radar, or the box that asks for an altitude, does only that: it opens no menu where it fell, and
+  // A press that closes a menu, the ring under a finger, the large radar, or the box that asks for an altitude, does only that: it opens no menu where it fell, and
   // is not the first of a double press that flies there. Known as it comes down, before the menu has heard of it.
   const closing = useRef({ now: false, at: -Infinity })
   useEffect(() => {
     const down = (e: PointerEvent) => {
       if (!(e.target instanceof Element) || !e.target.closest('.map')) return
-      const open = document.querySelector('.pop.menu:not(.leaving), .radar.large') !== null
+      clearTimeout(pressed.current)
+      const open = document.querySelector('.pop.menu:not(.leaving), .tring-over, .radar.large') !== null
       closing.current = { now: open, at: open ? performance.now() : closing.current.at }
     }
     window.addEventListener('pointerdown', down, true)
@@ -96,20 +97,20 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
     <>
       <GimbalStage>
       <MapView provider={provider} label="Map" tilt
-        {...(!touch && { onDoubleClick: (at, e) => {
-          clearTimeout(pressed.current)
-          if (performance.now() - closing.current.at < CLOSED_MS) return
-          // a waypoint's own click is the one that counts there. Always, by the maintainer: TP has a setting for it
-          // (DoubleClickFlyToHere)
-          if (!(e.originalEvent.target as Element).closest('.wpm')) keep(at)(flyToHere(at, { x: e.originalEvent.clientX, y: e.originalEvent.clientY }))
-        }, onClick: (at, e) => {
+        onClick={(at, e) => {
           const press = e.originalEvent
-          if (closing.current.now) return
+          if (closing.current.now || touch?.still) return
           if (press.ctrlKey) return keep(at)(flyToHere(at, { x: press.clientX, y: press.clientY }))
           // not on a marker, and not one that a vehicle or an aircraft took, which is known once every listener has had it
           if (!(press.target instanceof HTMLCanvasElement)) return
           clearTimeout(pressed.current)
           pressed.current = setTimeout(() => { if (!clickTaken(press)) setMenu({ at, x: press.clientX, y: press.clientY, quick: true }) }, DOUBLE_MS)
+        }}
+        {...(!touch && { onDoubleClick: (at, e) => {
+          clearTimeout(pressed.current)
+          if (performance.now() - closing.current.at < CLOSED_MS) return
+          // a waypoint's own click is the one that counts there
+          if (!(e.originalEvent.target as Element).closest('.wpm')) keep(at)(flyToHere(at, { x: e.originalEvent.clientX, y: e.originalEvent.clientY }))
         }, onContextMenu: (at, e) => {
           clearTimeout(pressed.current)
           setMenu({ at, x: e.clientX, y: e.clientY })

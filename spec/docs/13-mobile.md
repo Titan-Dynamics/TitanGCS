@@ -65,7 +65,8 @@ sizes in the styles stay as they are here. A tablet has them whole.
   another touch. A press that slid off the button does nothing.
 - **Press and hold** the map for 450 ms opens the ring (`PressAndHold`), with one vibration. Moving 12 px first is a drag of the map. The map
   moves so that the point is under the middle of the ring. Its commands are those of the map's right-click menu; "More" has the rest of them.
-- **Double-tap to fly there does not exist on touch**, whatever `Double-click to go there` says.
+- **A tap on the map is a left click**: in FLY it opens the few things done most at that point, in PLAN it adds there. What it opens sends nothing by itself.
+- **Double-tap to fly there does not exist on touch**: it zooms in.
 
 **What replaces what**
 
@@ -78,7 +79,7 @@ sizes in the styles stay as they are here. A tablet has them whole.
 | `Dialog` | A sheet, with its button at the thumb |
 | `NumberField` | A stepper, and the number opens the pad (`Altitude`) |
 | Drag tabs | All, then Edit |
-| Click to place a waypoint | The map moves under a crosshair, then Add (`PlanAdd`) |
+| Click to place a waypoint | A tap, or the map moves under a crosshair, then Add (`PlanAdd`) |
 | Pop-out windows | A page of its own, with Back |
 
 Do these in the shared parts first (`packages/ui/src/components`: `Menu` is used in 10 files, `Dialog` in 31, `Popover` in 10,

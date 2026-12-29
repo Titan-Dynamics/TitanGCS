@@ -1,6 +1,6 @@
 /** The app on a phone and a tablet, with a made-up vehicle. */
 import { expect, shot, test } from './app.ts'
-import { slide } from './touch.ts'
+import { hold, slide } from './touch.ts'
 
 const sizes = { phone: [412, 915], 'phone on its side': [915, 412], tablet: [1280, 800], 'tablet upright': [800, 1280], 'small tablet': [960, 600] } as const
 for (const [name, [width, height]] of Object.entries(sizes)) {
@@ -80,6 +80,54 @@ test.describe('commands', () => {
     await expect(state).toContainText('Loiter')
   })
 })
+test.describe('a tap on the map', () => {
+  test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true })
+  test('is a click: FLY’s menu for that point, and a waypoint in PLAN; one that closes something does only that', async ({ app: { page, url } }) => {
+    await page.goto(`${url}?fake=1&quiet=1`)
+    const map = page.getByRole('application', { name: 'Map', exact: true }), menu = page.getByRole('menu', { name: 'Map' })
+    await expect(page.locator('[data-part="vehicle-state"]')).toContainText('Auto')
+    await map.locator('canvas').first().waitFor()
+    const place = async (of = map) => { const b = (await of.boundingBox())!; return [b.x + b.width * 0.6, b.y + b.height * 0.3] as const }
+    const [x, y] = await place()
+    await page.touchscreen.tap(x, y)
+    await expect(menu.getByRole('menuitem', { name: 'Go here' })).toBeVisible()
+    await shot(page, 'touch-tap-fly')
+    await page.touchscreen.tap(x, 60)
+    await expect(menu).toHaveCount(0)
+    await page.waitForTimeout(500)
+    await expect(menu).toHaveCount(0)
+    // the ring of a finger held there, and a tap beside it
+    await hold(page, x, y)
+    const ring = page.getByRole('group', { name: 'Commands for this point' })
+    await expect(ring).toBeVisible()
+    await page.touchscreen.tap(20, y)
+    await expect(ring).toHaveCount(0)
+    await page.waitForTimeout(500)
+    await expect(menu).toHaveCount(0)
+    // it goes nowhere before the slide
+    await page.touchscreen.tap(x, y)
+    await menu.getByRole('menuitem', { name: 'Go here' }).tap()
+    await expect(page.getByRole('button', { name: /^Slide to / })).toBeVisible()
+
+    await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'PLAN', exact: true }).tap()
+    const plan = page.getByRole('application', { name: 'Plan map' }), waypoints = plan.locator('[data-part="waypoint"]')
+    await plan.locator('canvas').first().waitFor()
+    await page.waitForTimeout(500)
+    const before = await waypoints.count(), [px, py] = await place(plan)
+    await page.touchscreen.tap(px, py)
+    await expect(waypoints).toHaveCount(before + 1)
+    await shot(page, 'touch-tap-plan')
+  })
+})
+for (const [name, width, form, scale] of [['a phone', 412, 'phone', 0.75], ['a wide phone', 480, 'phone', 0.75], ['a tablet', 800, 'tablet', 1]] as const)
+  test.describe(name, () => {
+    test.use({ viewport: { width, height: 1100 }, hasTouch: true, isMobile: true })
+    test(`has its page at ${scale} of its size, and keeps its layout`, async ({ app: { page } }) => {
+      await expect(page.locator('html')).toHaveAttribute('data-form', form)
+      await expect.poll(() => page.evaluate(() => [Math.round(visualViewport!.scale * 100) / 100, Math.round(innerWidth * visualViewport!.scale)])).toEqual([scale, width])
+      await expect(page.locator('html')).toHaveAttribute('data-form', form)
+    })
+  })
 test('with a mouse it is the desktop’s, also in a small window', async ({ app: { page } }) => {
   await expect(page.locator('html')).toHaveAttribute('data-form', 'desktop')
   await expect(page.locator('.tfoot')).toHaveCount(0)

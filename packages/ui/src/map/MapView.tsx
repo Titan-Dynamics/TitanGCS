@@ -128,7 +128,8 @@ function keepPlace(map: GlMap, remember: string | undefined): void {
 const STILL = 3
 /**
  * A click on the map is a press that stays where it is, and a double click is two of them. The system says one after a drag too, and
- * a double one after two that begin at the same place. MapLibre leaves out the first alone.
+ * a double one after two that begin at the same place. MapLibre leaves out the first alone. A finger never stays quite where it is,
+ * and the system says no click after a drag of it.
  */
 function stillClicks(el: HTMLElement): () => void {
   let from: { x: number; y: number } | undefined, moved = false, before = false
@@ -137,7 +138,7 @@ function stillClicks(el: HTMLElement): () => void {
     moved = false
     from = { x: e.clientX, y: e.clientY }
   }
-  const move = (e: PointerEvent) => { if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) >= STILL) moved = true }
+  const move = (e: PointerEvent) => { if (from && e.pointerType !== 'touch' && Math.hypot(e.clientX - from.x, e.clientY - from.y) >= STILL) moved = true }
   const up = () => { from = undefined }
   // what is drawn over the map, a marker, has its own ways
   const click = (e: MouseEvent) => { if ((moved || (e.type === 'dblclick' && before)) && (e.target === el || e.target instanceof HTMLCanvasElement)) e.stopPropagation() }
@@ -276,10 +277,10 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
     if (to) map.jumpTo({ center: [to.lng, to.lat], zoom: to.zoom })
   }, [map, shown, remember])
 
-  useEffect(() => {
   // as fine as the screen and no finer, where the page is scaled
   const scale = useForm((s) => s.scale)
   useEffect(() => { if (map && map.getPixelRatio() !== pixelRatio()) map.setPixelRatio(pixelRatio()) }, [map, scale])
+  useEffect(() => {
     if (!map || !chosen) return
     setBlocked(false)
     // only the base is exchanged: what others have added stays, with its order

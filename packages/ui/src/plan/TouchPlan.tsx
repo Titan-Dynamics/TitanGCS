@@ -1,19 +1,17 @@
 import './touch-plan.css'
 import { useEffect, useState } from 'react'
-import { create } from 'zustand'
 import { bearing, distance } from '@tgcs/core/mission/geodesy.ts'
 import { ALT_MODES } from '@tgcs/core/mission/items.ts'
 import type { MissionProfile } from '@tgcs/core/mission/profile.ts'
 import { unitText } from '@tgcs/core/util/units.ts'
 import { Button, cx, Icon, IconButton, Select } from '../components/index.ts'
 import { useTouchPlan } from './touch-plan.ts'
-import { useMiddle } from './touch-map.ts'
+import { addPlace, useMiddle } from './touch-map.ts'
 import { useForm } from '../stores/form.ts'
 import { useCanSend } from '../shell/touch/sheets.tsx'
 import { useTouchState } from '../shell/touch/state.ts'
-import { chooseCommand, optionsFor } from './cells.tsx'
+import { optionsFor } from './cells.tsx'
 import { editor, plan, usePlan } from './context.ts'
-import { addHere, pickRow } from './edit.ts'
 import { PlanBar } from './PlanBar.tsx'
 import { PlanList } from './PlanList.tsx'
 import { PlanMap } from './PlanMap.tsx'
@@ -38,7 +36,7 @@ export function TouchPlan({ profile }: { profile: MissionProfile | undefined }) 
         {!ask && (adding ? (
           <div className="trow">
             <button type="button" className="tcmd" onClick={() => useTouchPlan.setState({ adding: false })}>Done</button>
-            <button type="button" className="tcmd main tplan-add" onClick={() => void addMiddle()}><Icon name="plus" size={20} />Add {what} {number}</button>
+            <button type="button" className="tcmd main tplan-add" onClick={addMiddle}><Icon name="plus" size={20} />Add {what} {number}</button>
           </div>
         ) : (
           <div className="trow">
@@ -52,20 +50,13 @@ export function TouchPlan({ profile }: { profile: MissionProfile | undefined }) 
   )
 }
 
-const useNext = create<{ command: string }>(() => ({ command: 'WAYPOINT' }))
-async function addMiddle(): Promise<void> {
+const addMiddle = () => {
   const c = plan().map?.getCenter()
-  if (!c) return
-  const before = new Set(editor.rows.map((r) => r.key))
-  await addHere({ lat: c.lat, lng: c.lng })
-  const row = editor.rows.find((r) => !before.has(r.key))
-  const { command } = useNext.getState()
-  if (row && editor.type === 0 && command !== 'WAYPOINT') await chooseCommand(row.key, command)
-  if (row) pickRow(row.key)
+  if (c) void addPlace({ lat: c.lat, lng: c.lng })
 }
 /** What the next one is: how far from the last, which command, how high. */
 function Adding({ what, number }: { what: string; number: number }) {
-  const { units, settings: s, type } = usePlan(), at = useMiddle(), { command } = useNext()
+  const { units, settings: s, type } = usePlan(), at = useMiddle(), { command } = useTouchPlan()
   const last = editor.rows.findLast((r) => r.lat !== 0 || r.lng !== 0), n = last ? editor.index(last.key) + 1 : 0
   const from = last ?? editor.home, alt = Math.round(s.defaultAlt * units.alt.multiplier)
   const a = from && { lat: from.lat, lng: from.lng, alt: 0 }, b = at && { ...at, alt: 0 }
@@ -74,7 +65,7 @@ function Adding({ what, number }: { what: string; number: number }) {
     <section className="tplan-adding" aria-label={`Add ${what}`}>
       <div className="fx g8">
         <span className="col grow"><span className="h1">{what} {number}</span><span className="t2 n">{a && b ? `${unitText(units, 'dist', distance(a, b))} from ${last ? n : 'home'}, ${Math.round((bearing(a, b) + 360) % 360)}°` : 'Move the map under the mark'}</span></span>
-        {type === 0 && <Select label="Command" width={170} value={command} options={optionsFor(editor.commands)} onChange={(c) => useNext.setState({ command: c })} />}
+        {type === 0 && <Select label="Command" width={170} value={command} options={optionsFor(editor.commands)} onChange={(c) => useTouchPlan.setState({ command: c })} />}
       </div>
       {type !== 1 && <div className="fx g8">
         <IconButton icon="minus" label="Lower" filled iconSize={22} disabled={alt <= 0} onClick={() => step(-10)} /><span className="tnum n">{alt} {units.alt.name}</span><IconButton icon="plus" label="Higher" filled iconSize={22} onClick={() => step(10)} />

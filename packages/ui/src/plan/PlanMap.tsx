@@ -11,14 +11,14 @@ import { PoiLayer } from '../map/poi/PoiLayer.tsx'
 import { Airspace } from '../map/airspace/Airspace.tsx'
 import { useSetting } from '../stores/index.ts'
 import { mac } from '../shell/shortcuts.ts'
-import { isTouch, useForm, useTouch } from '../stores/form.ts'
+import { useForm, useTouch } from '../stores/form.ts'
 import { Hold } from '../fly/touch/Hold.tsx'
 import { useTouchPlan } from './touch-plan.ts'
 import { ErrorBoundary } from '../shell/ErrorBoundary.tsx'
 import { editor, plan, usePlan, usePlanScreen } from './context.ts'
 import { Estimate, HomePill, PointerCard, PolygonCard, WaypointCard } from './cards.tsx'
 import { outlineAt, pressWhileDrawing, useDrawing } from './drawing.ts'
-import { addHere } from './edit.ts'
+import { addPlace } from './touch-map.ts'
 import { extensions } from './extensions.ts'
 import { Ghost } from './Ghost.tsx'
 import { loadKml, loadPlan, loadShape, savePlan, takeFiles } from './files.ts'
@@ -56,8 +56,7 @@ function click(at: LngLat, e: MapMouseEvent): void {
   if (extensions.some((x) => x.onMapClick?.(plan(), place))) return
   const hit = outlineAt(outlines(e), e.point)
   if (hit) return plan().selectPolygon(hit)
-  // with a finger the map is moved, and Add has the place under its crosshair
-  if (!isTouch()) void addHere(place)
+  void addPlace(place)
 }
 
 /** Hands the map to the screen's state while it is there. */
@@ -121,7 +120,8 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
     }}>
       <MapView provider={provider} label="Plan map" tilt cloudless onPointer={(at) => usePointer.setState({ at: at && { lat: at.lat, lng: at.lng } })}
         onClick={(at, e) => {
-          if (!opened.current) click(at, e)
+          // nor the one that a finger held on the map ends with, which opened the menu
+          if (!opened.current && !menu) click(at, e)
         }}
         onDoubleClick={(_, e) => { if (useDrawing.getState().corners && !onMarker(e)) finishDrawing() }}
         onContextMenu={(at, e) => {
