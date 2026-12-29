@@ -6,6 +6,8 @@
 /* the plain pointer over the map, where MapLibre has a hand; the closed hand is left for while it is dragged */
 .map .maplibregl-canvas-container.maplibregl-interactive:not(.maplibregl-track-pointer){cursor:default}
 .map .maplibregl-canvas-container.maplibregl-interactive:active{cursor:grabbing}
+/* over a vehicle that a click selects (fly/map/FlyMap.tsx Vehicles) */
+.map .maplibregl-canvas-container.maplibregl-interactive[data-vehicle]{cursor:pointer}
 .map>.over{position:absolute;inset:0;z-index:10;pointer-events:none}
 .map>.over>*{pointer-events:auto}
 /* a column of them leaves the map the room beside its parts */

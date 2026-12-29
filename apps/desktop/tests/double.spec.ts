@@ -57,3 +57,39 @@ test('Chase: a drag is no click, wherever the click after it lands', async ({ st
   await press(page, x, y, 1)
   await expect(menu).toBeVisible()
 })
+
+test.describe('Click on vehicle to select', () => {
+  test.use({ query: 'fake=3', settings: { ClickSwapMAV: 'True' } })
+  test('over another vehicle the pointer is a hand and the ground’s mark is gone, and two clicks select it and send nothing', async ({ started: { page } }) => {
+    const map = page.getByRole('application', { name: 'Map', exact: true }), b = (await map.boundingBox())!
+    const on = () => map.locator('.maplibregl-canvas-container').evaluate((e) => [getComputedStyle(e).cursor, document.querySelector('.map [data-part="pointer-mark"]')!.hasAttribute('data-on')])
+    const sent = (name: string) => page.evaluate((n) => (globalThis as unknown as { fakeSent: [string, { vehicle: string }][] }).fakeSent.filter(([m]) => m === n).map(([, p]) => p.vehicle), name)
+    await page.waitForTimeout(2000)
+    for (let i = 0; i < 2; i++) {
+      await page.getByRole('button', { name: 'Zoom out' }).click()
+      await page.waitForTimeout(500)
+    }
+    const first = (await sent('vehicle.select')).at(-1)
+    /** a place where the pointer is that: the others are somewhere on the map */
+    const find = async (cursor: string) => {
+      for (let y = b.y + 90; y < b.y + b.height - 40; y += 45)
+        for (let x = b.x + 30; x < b.x + b.width - 60; x += 45) {
+          await page.mouse.move(x, y)
+          if ((await on())[0] === cursor) return { x, y }
+        }
+      throw new Error(`the pointer is nowhere: ${cursor}`)
+    }
+    // the bare ground
+    await find('default')
+    await expect.poll(on).toEqual(['default', true])
+    const at = await find('pointer')
+    await expect.poll(on).toEqual(['pointer', false])
+    await press(page, at.x, at.y, 1)
+    await press(page, at.x, at.y, 2)
+    await expect.poll(async () => (await sent('vehicle.select')).at(-1)).not.toBe(first)
+    await page.waitForTimeout(800)
+    expect(await sent('vehicle.guided')).toEqual([])
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(page.getByRole('dialog', { name: 'Enter Guided Mode Alt' })).toHaveCount(0)
+  })
+})

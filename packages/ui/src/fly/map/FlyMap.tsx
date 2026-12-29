@@ -1,3 +1,4 @@
+import type { MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { DowdingLayer, dowdingMenu } from '../dowding/index.tsx'
 import { speechConversion } from '@tgcs/core/state/speech.ts'
@@ -11,7 +12,7 @@ import { LEAST, ModelLayer } from '../../map/ModelLayer.tsx'
 import { baseOf, posesOf } from '../../map/poses.ts'
 import { smoothTrack } from '../../map/track-math.ts'
 import { trailFade } from '../../map/trail.ts'
-import { cameraEye } from '../../map/eye.ts'
+import { cameraEye, pixelsPerMeter } from '../../map/eye.ts'
 import { northEastOf } from '@tgcs/core/mission/geodesy.ts'
 import { DEG } from '@tgcs/core/util/math.ts'
 import { chaseRest } from './chase.ts'
@@ -39,7 +40,7 @@ import { AdsbLayer } from '../../map/airspace/AdsbLayer.tsx'
 import { Radar } from '../../map/airspace/Radar.tsx'
 import { AisLayer } from '../../map/airspace/AisLayer.tsx'
 import { clickTaken, takeClick } from '../../map/clicks.ts'
-import { pinMark } from '../../map/PointerMark.tsx'
+import { hideMark, pinMark } from '../../map/PointerMark.tsx'
 import { insertPoi, PoiLayer, poiMenu } from '../../map/poi/PoiLayer.tsx'
 import { KmlLayer } from '../../plan/kml-overlay.tsx'
 import { MissionOnMap, MissionProgressBar } from './MissionOnMap.tsx'
@@ -65,7 +66,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
   const pressed = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(pressed.current), [])
   // A press that closes a menu, the ring under a finger, the large radar, or the box that asks for an altitude, does only that: it opens no menu where it fell, and
-  // is not the first of a double press that flies there. Known as it comes down, before the menu has heard of it.
+  // is not the first of a double press that flies there; nor is one that selects a vehicle. Known as it comes down, before the menu has heard of it.
   const closing = useRef({ now: false, at: -Infinity })
   useEffect(() => {
     const down = (e: PointerEvent) => {
@@ -132,7 +133,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
         <AdsbLayer />
         <AisLayer />
         <VehicleLayer />
-        <Vehicles />
+        <Vehicles onSelect={() => { closing.current.at = performance.now() }} />
         <Views vehicle={vehicle} following={following} />
         {/* touch has the HUD on the screen already */}
         {!touch && <FpvHud />}
@@ -301,7 +302,7 @@ function Views({ vehicle, following }: { vehicle: string | undefined; following:
  */
 /** how long a press waits for a second one, which with the first flies there, and what Go here says of that */
 const DOUBLE_MS = 250, DOUBLE = 'Double click'
-/** a double press this soon after a press that closed a menu has that press for its first */
+/** a double press this soon after a press that closed a menu or selected a vehicle has that press for its first */
 const CLOSED_MS = 700
 /**
  * What a press on the map opens: the three of its menu that are done most. By the maintainer; TP's map has its menu on
@@ -415,27 +416,60 @@ function Track() {
   return null
 }
 
-/** What goes with the vehicles: the tooltip of the selected one (TP's setting mapicondesc), and a press that selects one (ClickSwapMAV). */
-function Vehicles() {
+/**
+ * What goes with the vehicles: the tooltip of the selected one (TP's setting mapicondesc), and a press that selects one
+ * (ClickSwapMAV), over which the pointer is a hand and the ground's mark is gone.
+ */
+function Vehicles({ onSelect }: { onSelect(): void }) {
   const map = useMap()
   const list = useVehicleList()
   const [swap] = useSetting('ClickSwapMAV', false)
   const [template] = useSetting('mapicondesc', '')
-  const vehicle = useSelectedVehicle()
+  const vehicle = useSelectedVehicle(), select = useRef(onSelect)
+  useEffect(() => { select.current = onSelect })
   useEffect(() => {
     if (!swap) return
-    const click = (e: { point: { x: number; y: number }; originalEvent: Event }) => {
-      // where each is drawn: at its height
-      const hit = list.map((v) => ({ v, f: fastRef(v.key).current })).filter(({ f }) => f && (f.lat !== 0 || f.lng !== 0))
-        .map(({ v, f }) => ({ v, p: project3(map, { lat: f!.lat, lng: f!.lng, alt: baseOf(v.key) + f!.alt }) })).map(({ v, p }) => ({ v, away: p ? Math.hypot(p.x - e.point.x, p.y - e.point.y) : Infinity }))
-        // as far for a finger, whose vehicles are drawn smaller
-        .filter((h) => h.away <= LEAST / 2 + 4).sort((a, b) => a.away - b.away)[0]
-      if (!hit) return
-      takeClick(e.originalEvent)
-      void selectVehicle(hit.v.key)
+    const poses = posesOf(map), picture = map.getCanvasContainer(), chosen = () => useVehicles.getState().selected
+    /** the one drawn there, at its height: within its picture, and as far for a finger, whose vehicles are drawn smaller */
+    const under = (at: { x: number; y: number }) => list.flatMap(({ key }) => {
+      const p = poses.get(key), q = p && project3(map, p)
+      if (!q) return []
+      const wide = key === chosen() ? 0 : (poses.spans.get(key) ?? 0) * pixelsPerMeter(map, p), away = Math.hypot(q.x - at.x, q.y - at.y)
+      return away <= Math.max(LEAST, wide) / 2 + 4 ? [{ key, away }] : []
+    }).sort((a, b) => a.away - b.away)[0]?.key
+    let mouse: { x: number; y: number } | undefined
+    // they fly out from under a mouse that rests, and in: with every frame
+    const look = () => {
+      const key = mouse && under(mouse), other = key !== undefined && key !== chosen()
+      picture.toggleAttribute('data-vehicle', other)
+      hideMark(map, other)
     }
+    const move = (e: MapMouseEvent) => {
+      mouse = e.originalEvent.buttons || (e.originalEvent.target as Element).closest('.maplibregl-marker') ? undefined : e.point
+      look()
+    }
+    const out = () => {
+      mouse = undefined
+      look()
+    }
+    const click = (e: MapMouseEvent) => {
+      const key = under(e.point)
+      if (key === undefined) return
+      takeClick(e.originalEvent)
+      select.current()
+      void selectVehicle(key)
+    }
+    const off = poses.use(look)
+    map.on('mousemove', move)
+    map.on('mouseout', out)
     map.on('click', click)
-    return () => { map.off('click', click) }
+    return () => {
+      off()
+      map.off('mousemove', move)
+      map.off('mouseout', out)
+      map.off('click', click)
+      out()
+    }
   }, [map, list, swap])
   if (!vehicle || !template) return null
   return <VehicleTip key={vehicle.key} vehicle={vehicle.key}><TipText vehicle={vehicle} template={template} /></VehicleTip>
