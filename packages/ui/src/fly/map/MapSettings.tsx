@@ -103,7 +103,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <Line label="Type"><ProviderPicker /></Line>
             <Line label="Elevation" info="Not the terrain sent to vehicles."><Select label="Elevation" value={elevationSource(elevation)} onChange={setElevation} width={150} options={ELEVATION_SOURCES.map((v) => ({ value: v, label: v }))} /></Line>
             <Line label="Track Length"><NumberField value={track} onChange={setTrack} min={100} max={200000} step={100} width={110} aria-label="Track Length" /></Line>
-            <Line label="Map Access"><Select label="Map Access" value={access} onChange={setAccess} width={150} options={['ServerAndCache', 'ServerOnly', 'CacheOnly'].map((v) => ({ value: v, label: v }))} /></Line>
+            <Line label="Map Access"><Select label="Map Access" value={access} onChange={setAccess} width={150} options={[{ value: 'ServerAndCache', label: 'Server and Cache' }, { value: 'ServerOnly', label: 'Server Only' }, { value: 'CacheOnly', label: 'Cache Only' }]} /></Line>
             <div className="fx g8">
               <Button className="grow" onClick={() => void openCache()}>Cache Folder</Button>
               <Button className="grow" onClick={() => { onClose(); showWindow('offline-maps') }}>Offline Maps</Button>

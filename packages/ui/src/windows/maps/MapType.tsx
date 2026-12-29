@@ -1,7 +1,6 @@
-import { Button, KeyValue, Select } from '../../components/index.ts'
+import { Button, KeyValue } from '../../components/index.ts'
 import { ProviderPicker } from '../../map/ProviderPicker.tsx'
 import { useProviders } from '../../map/MapView.tsx'
-import { useSetting } from '../../stores/index.ts'
 import { setUpMap } from './setup.tsx'
 import { showError } from '../../components/index.ts'
 
@@ -11,12 +10,9 @@ const own = [['Custom', 'A tile server of your own, or imported tiles'], ['WMS C
 /** The map of FLY and PLAN, and the servers that are the user's own. TP keeps these in the map type box of the planner. */
 export default function MapType() {
   const providers = useProviders()
-  const [access, setAccess] = useSetting('mapCache', 'ServerAndCache')
   return (
     <div className="col g12">
       <KeyValue name="Map"><ProviderPicker width={260} /></KeyValue>
-      <KeyValue name="Map Access"><Select label="Map Access" value={access} onChange={setAccess} width={260}
-        options={[{ value: 'ServerAndCache', label: 'Server and Cache' }, { value: 'ServerOnly', label: 'Server Only' }, { value: 'CacheOnly', label: 'Cache Only' }]} /></KeyValue>
       <div className="col g6" role="group" aria-label="Your own maps">
         <span className="cap">Your own maps</span>
         {own.map(([id, text]) => (
