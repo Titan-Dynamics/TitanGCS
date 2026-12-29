@@ -1,5 +1,6 @@
 import { createServer, type Server, type Socket } from 'node:net'
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { netError } from '../src/base.ts'
 import { TcpTransport } from '../src/index.ts'
 import { bytes, freeTcpPort, text, until, watch } from './util.ts'
 
@@ -90,6 +91,9 @@ it('reports a connection the other end closed, or cut', async () => {
     await until(() => w.states.length === 3)
     expect(w.states[2]).toEqual({ error: `The connection to 127.0.0.1:${port} was closed by the other end.` })
   }
+})
+it('says the same of a write the other end left during, as Windows names it', () => {
+  for (const code of ['ECONNRESET', 'EPIPE', 'ECONNABORTED']) expect(netError({ code }, 'here').message).toBe('The connection to here was closed by the other end.')
 })
 it('can be closed while it connects', async () => {
   const t = make('192.0.2.1', 5760) // an address nobody has

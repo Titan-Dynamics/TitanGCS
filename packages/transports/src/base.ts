@@ -113,6 +113,7 @@ const NET_ERRORS: Readonly<Record<string, string>> = {
   ENETUNREACH: "% can't be reached. Check the network connection.",
   ECONNRESET: 'The connection to % was closed by the other end.',
   EPIPE: 'The connection to % was closed by the other end.',
+  ECONNABORTED: 'The connection to % was closed by the other end.',
 }
 /** How long a connection may take: what Windows allows TP's TcpClient. */
 export const CONNECT_TIMEOUT = 21_000

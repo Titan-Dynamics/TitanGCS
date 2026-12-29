@@ -45,7 +45,7 @@ since() {
 
 case $channel in
   dev)
-    tag=$(releases | head -n 1)
+    tag=$(releases | awk 'NR == 1')
     [ -z "$tag" ] || since "$tag"
     ;;
   main)
