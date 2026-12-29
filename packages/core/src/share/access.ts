@@ -20,7 +20,7 @@ const CONTROL: ReadonlySet<string> = new Set<Name>([
 /** The device's own business, which the laptop has settings of its own for: answered, and nothing is done. */
 const OWN: Readonly<Record<string, unknown>> = {
   'share.dashboard': undefined, 'vehicle.select': undefined, 'host.configure': undefined, 'connect.configure': undefined, 'speech.configure': undefined, 'warnings.configure': undefined, 'warnings.colors': { colors: {} }, 'traffic.configure': undefined,
-  'traffic.center': undefined, 'web.configure': undefined, 'remoteid.identity': undefined, 'signing.load': undefined, 'ports.list': [], 'output.states': [], 'connect.network': [], 'plan.places': undefined, 'plan.take': undefined, 'state.customFields': {}, 'scripts.state': { run: null, output: '' },
+  'traffic.center': undefined, 'web.configure': undefined, 'remoteid.identity': undefined, 'signing.load': undefined, 'ports.list': [], 'output.states': [], 'cot.objects': [], 'connect.network': [], 'plan.places': undefined, 'plan.take': undefined, 'state.customFields': {}, 'scripts.state': { run: null, output: '' },
 } satisfies Partial<Record<Name, unknown>>
 const EVENTS: ReadonlySet<string> = new Set<keyof LinkEvents>(['link', 'linkRemoved', 'vehicle', 'vehicleRemoved', 'fast', 'state', 'message', 'params', 'mission', 'watched', 'camera', 'map3d', 'ais'])
 
@@ -79,9 +79,9 @@ const LAPTOP: ReadonlySet<string> = new Set<Name>([
   // what it goes by. An emergency is told at once, whoever has control
   ...['rc.rate', 'rtk.status', 'rtk.start', 'rtk.survey', 'rtk.usePosition', 'rtk.septentrio', 'rtk.clearMessages', 'rtk.positions', 'rtk.savePositions', 'traffic.configure', 'traffic.center', 'traffic.state'] as const,
   ...['remoteid.identity', 'remoteid.gps', 'remoteid.emergency', 'remoteid.state', 'remoteid.lines'] as const,
-  // the laptop's own
-  ...['playback.open', 'playback.set', 'speech.configure', 'speech.preview', 'speech.traffic', 'warnings.configure', 'warnings.colors', 'scripts.state', 'scripts.read', 'scripts.save', 'bluetooth.program', 'tfr.notices', 'nofly.zones', 'airports.near'] as const,
-  ...['mirror.add', 'mirror.state', 'mirror.clearLog', 'output.states', 'output.adapters', 'signing.load', 'signing.add', 'signing.remove', 'signing.setAside', 'signing.import', 'tracker.start', 'tracker.trim', 'tracker.find', 'tracker.stop', 'tracker.state'] as const,
+  // the laptop's own. vehicle.note: a line in its list of the vehicle's messages, of which nothing is sent
+  ...['vehicle.note', 'playback.open', 'playback.set', 'speech.configure', 'speech.preview', 'speech.traffic', 'warnings.configure', 'warnings.colors', 'scripts.state', 'scripts.read', 'scripts.save', 'bluetooth.program', 'tfr.notices', 'nofly.zones', 'airports.near'] as const,
+  ...['mirror.add', 'mirror.state', 'mirror.clearLog', 'output.states', 'output.adapters', 'cot.objects', 'cot.share', 'cot.listen', 'signing.load', 'signing.add', 'signing.remove', 'signing.setAside', 'signing.import', 'tracker.start', 'tracker.trim', 'tracker.find', 'tracker.stop', 'tracker.state'] as const,
   ...['dowding.verify', 'dowding.start', 'dowding.stop', 'dowding.state', 'dowding.trackerConnect', 'dowding.trackerStop', 'dowding.trackerHome', 'dowding.cotStart', 'dowding.cotStop'] as const,
 ])
 /** Whether it may command an aircraft, or write to one. A Mirror that only listens does not. */

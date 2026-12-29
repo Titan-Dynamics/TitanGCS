@@ -23,6 +23,7 @@
     "test:e2e": "node apps/desktop/scripts/e2e.ts",
     "gen:mavlink": "node tools/mavgen/mavgen.ts",
     "gen:i18n": "node tools/resx-to-json/resx-to-json.ts",
+    "gen:plugins": "node tools/plugins/examples.ts",
     "strings": "node tools/strings/strings.ts",
     "check": "tsc -b && eslint . && vitest run --project unit"
   },

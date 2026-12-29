@@ -1,0 +1,8 @@
+{
+  "name": "Terrain Radar",
+  "version": "1.0.0",
+  "author": "Titan Dynamics",
+  "main": "index.js",
+  "permissions": ["vehicle.read"],
+  "api": 2
+}

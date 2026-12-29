@@ -1,11 +1,12 @@
 import { memo, useMemo, useState, type CSSProperties } from 'react'
 import { barPart, type DashboardTile } from '@tgcs/core/dashboard/tiles.ts'
 import { unitsOf, type PlannerUnits } from '@tgcs/core/dashboard/units.ts'
-import { baseOf, decimalsIn, symbolIn } from '@tgcs/core/dashboard/values.ts'
+import { baseOf, decimalsIn, PLUGIN, symbolIn } from '@tgcs/core/dashboard/values.ts'
 import { formatG } from '@tgcs/core/mission/dotnet.ts'
 import type { TileLayout } from '@tgcs/core/theme/index.ts'
 import { cx, MenuButton } from '../../components/index.ts'
 import { useDrawn } from '../../hud/drawn.ts'
+import { usePluginReading } from '../../plugins/store.ts'
 import { useScreenShown } from '../../shell/shown.ts'
 import { readField, useSelectedKey } from '../../stores/index.ts'
 import { onFields } from '../../stores/vehicles.ts'
@@ -35,7 +36,9 @@ const ARROW = 11
 export const Tile = memo(function Tile({ at, tile, left, top, width, height, sizes: alike, theme, layout, planner, customNames, live, lifted, onUnit }: Props) {
   const of = tileValue(tile, customNames, planner), { value, field, unit } = of, measure = value !== undefined && of.measure
   const vehicle = useSelectedKey(), inSight = useScreenShown()
-  const readRaw = (): unknown => (field === undefined ? 0 : readField<unknown>(field, vehicle) ?? 0)
+  // a plugin's value is read from the plugin, not from the vehicle's state: it renders for each of the plugin's, and is read here as that
+  const own = usePluginReading(tile.value), ofPlugin = value?.name.startsWith(PLUGIN) === true
+  const readRaw = (): unknown => (ofPlugin ? own : field === undefined ? 0 : readField<unknown>(field, vehicle) ?? 0)
   // it renders again only where its text, its level or its bar would be drawn otherwise, and not at all while out of sight
   const raw = useDrawn(readRaw, (r) => shownKey(tileShows(tile, of, r, planner, live)), onFields, inSight)
   const mark = useWarningColor(field)

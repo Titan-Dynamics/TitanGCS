@@ -248,6 +248,7 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
     'vehicle.list': () => [...crafts.values()].map((c) => c.info),
     'vehicle.state': ({ vehicle }) => stateOf(find(vehicle)),
     'vehicle.messages': ({ vehicle }) => find(vehicle).messages,
+    'vehicle.note': ({ vehicle, severity, text }) => say(find(vehicle), severity, text),
     'vehicle.modes': ({ vehicle }) => [...(getModesList(find(vehicle).plane ? 'ArduPlane' : 'ArduCopter2') ?? [])],
     'vehicle.select': ({ vehicle }) => void find(vehicle),
     'vehicle.command': () => none,
@@ -415,8 +416,16 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
     for (const c of crafts.values()) server.emit('fast', fastOf(c))
     for (const { vehicle, names } of watched.values()) {
       const c = crafts.get(vehicle)
-      if (!c || !names.includes('ATTITUDE')) continue
+      if (!c) continue
       const f = fastOf(c)
+      // what a plugin that follows the vehicle asks for
+      if (names.includes('GLOBAL_POSITION_INT')) {
+        server.emit('watched', { key: vehicle, time: f.time, msgid: 33, name: 'GLOBAL_POSITION_INT', data: {
+          time_boot_ms: 0, lat: Math.round(f.lat * 1e7), lon: Math.round(f.lng * 1e7), alt: Math.round(f.altasl * 1000), relative_alt: Math.round(f.alt * 1000),
+          vx: Math.round(f.groundspeed * 100 * Math.cos(f.yaw * DEG)), vy: Math.round(f.groundspeed * 100 * Math.sin(f.yaw * DEG)), vz: 0, hdg: Math.round(f.yaw * 100),
+        } } as never)
+      }
+      if (!names.includes('ATTITUDE')) continue
       server.emit('watched', { key: vehicle, time: f.time, msgid: 30, name: 'ATTITUDE', data: { roll: f.roll * DEG, pitch: f.pitch * DEG, yaw: f.yaw * DEG, rollspeed: 0.1 * Math.sin(now()), pitchspeed: 0, yawspeed: 0.05 } } as never)
     }
   }, 40)

@@ -2919,6 +2919,40 @@
               ],
               "default": "#35C2FF"
             },
+            "cot": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "friend": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": "#80E0FF"
+                },
+                "hostile": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": "#FF8080"
+                },
+                "neutral": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": "#AAFFAA"
+                },
+                "unknown": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": "#FFFF80"
+                }
+              }
+            },
             "sky3d": {
               "type": "object",
               "additionalProperties": false,

@@ -1,20 +1,20 @@
 /** The plugins in the main window: which run, what they may do, what they added. TP PluginLoader.cs, MainV2.cs LoadPlugins. */
 import { create } from 'zustand'
 import type { PluginFolder } from '@tgcs/core/api/plugins.ts'
-import type { CommandResult, VehicleInfo, WatchedMessage } from '@tgcs/core/api/link.ts'
+import type { VehicleInfo, WatchedMessage } from '@tgcs/core/api/link.ts'
+import { PLUGIN, setOtherValues } from '@tgcs/core/dashboard/values.ts'
 import { fieldInfo } from '@tgcs/core/state/field-info.ts'
 import { unitMultiplier } from '@tgcs/core/util/units.ts'
-import { manifest, type HudPart, type Manifest, type Permission, type VehicleRef } from '@tgcs/plugins'
-import { bundled } from '@tgcs/plugins/bundled/index.ts'
+import { API, manifest, type HudPart, type Manifest, type Permission, type VehicleRef } from '@tgcs/plugins'
 import { PluginManager, type Contribution, type PluginFile, type PluginStatus, type PluginWorker } from '@tgcs/plugins/host.ts'
 import type { Callback, FromPlugin } from '@tgcs/plugins/protocol.ts'
-import { confirm, prompt, showMessage } from '../components/dialogs.tsx'
-import { toast } from '../components/toasts.ts'
-import { say } from '../speech/speaker.ts'
 import { link, services } from '../stores/clients.ts'
 import { onSettings, readSetting, writeSetting } from '../stores/settings.ts'
 import { readUnits } from '../stores/units.ts'
-import { onFields, readFields, readParam, useVehicles } from '../stores/vehicles.ts'
+import { onFields, readFields, useVehicles } from '../stores/vehicles.ts'
+import { inOwnWindow } from '../windows/registry.ts'
+import { calls } from './calls.ts'
+import { shareObjects } from './share.ts'
 
 /** A callback as the store holds it: `{ $cb }` in place of each function of api.ts. */
 export type Held<T> = T extends (...a: never[]) => unknown ? Callback : T extends readonly (infer X)[] ? Held<X>[] : T extends object ? { [K in keyof T]: Held<T[K]> } : T
@@ -30,60 +30,15 @@ export const useAdded = (kind: Contribution['kind']): Contribution[] => usePlugi
 
 const DISABLED = 'DisabledPlugins', ALLOWED = 'PluginsAllowed'
 const list = (key: string) => readSetting(key, '').split(';').filter(Boolean)
-const optIn = new Set(bundled.filter((b) => b.optIn).map((b) => b.id))
-export const isBundled = (f: PluginFile): boolean => f.main.startsWith('bundled:')
 /** With what it may do: a plugin that asks for more later is asked about again. */
 const agreed = (f: PluginFile): string => [f.id, ...[...f.manifest.permissions].sort(), ...[...f.manifest.settings].sort()].join(',')
-export const isOn = (f: PluginFile): boolean => !list(DISABLED).includes(f.id.toLowerCase()) && ((isBundled(f) && !optIn.has(f.id)) || list(ALLOWED).includes(agreed(f)))
+export const isOn = (f: PluginFile): boolean => !list(DISABLED).includes(f.id.toLowerCase()) && list(ALLOWED).includes(agreed(f))
 export function turn(f: PluginFile, on: boolean): void {
   const id = f.id.toLowerCase()
   const disabled = list(DISABLED).filter((d) => d !== id)
   if (!on) disabled.push(id)
   writeSetting(DISABLED, disabled.length ? disabled.join(';') : null)
-  if (on && (!isBundled(f) || optIn.has(f.id))) writeSetting(ALLOWED, [...list(ALLOWED).filter((a) => a.split(',')[0] !== f.id), agreed(f)].join(';'))
-}
-
-// ---- what they ask for
-
-const keyOf = (key: unknown): string => {
-  const k = typeof key === 'string' ? key : useVehicles.getState().selected
-  if (k === undefined) throw new Error('No vehicle is connected')
-  return k
-}
-const owned = (f: PluginFile, key: unknown): string => {
-  const k = String(key)
-  return f.manifest.settings.includes(k) ? k : `plugin_${f.id}_${k}`
-}
-async function onPlan() {
-  const { editor } = await import('../plan/context.ts')
-  if (editor.type !== 0) throw new Error('The PLAN screen shows the fence or the rally points, not the mission')
-  return editor
-}
-// any: the arguments a plugin sent, which the link host's own schemas check
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const calls: Record<string, (c: { file: PluginFile; signal: AbortSignal }, ...a: any[]) => unknown> = {
-  send: (_, name: string, fields: Record<string, unknown>, v) => link.call('vehicle.sendMessage', { vehicle: keyOf(v), name, fields }),
-  command: ({ signal }, command: number, params: number[], v): Promise<CommandResult> => link.call('vehicle.command', { vehicle: keyOf(v), command, params, requireAck: true }, { signal }),
-  setMode: (_, mode: string, v) => link.call('vehicle.setMode', { vehicle: keyOf(v), mode }),
-  arm: ({ signal }, arm: boolean, force: boolean, v) => link.call('vehicle.arm', { vehicle: keyOf(v), arm, force }, { signal }),
-  flyTo: ({ signal }, at: { lat: number; lng: number }, alt: number, v) => link.call('vehicle.guided', { vehicle: keyOf(v), lat: at.lat, lng: at.lng, alt, frame: 3 }, { signal }),
-  getParam: (_, name: string) => readParam(name)?.value,
-  setParam: async ({ signal }, name: string, value: number) => {
-    const [r] = await link.call('params.write', { vehicle: keyOf(undefined), values: [{ name, value }] }, { signal })
-    if (!r?.ok) throw new Error(r?.error ?? `${name} was not written`)
-  },
-  planItems: async () => (await onPlan()).items(0),
-  planAdd: async (_, items: never[], at?: number) => void (await onPlan()).addItems(items, at),
-  getSetting: ({ file: f }, key) => {
-    const v = readSetting(owned(f, key), '\u0000')
-    return v === '\u0000' ? undefined : v
-  },
-  setSetting: ({ file: f }, key, value: string | null) => { writeSetting(owned(f, key), value) },
-  message: (_, title: string, text: string) => showMessage(title, text),
-  confirm: (_, title: string, text: string, action: string) => confirm({ title, text, action }),
-  prompt: (_, title: string, label: string, value = '') => prompt({ title, label, value }),
-  toast: (_, title: string, text?: string, tone?: 'good' | 'caution' | 'bad') => { toast({ title, ...(text && { text }), ...(tone && { tone: tone === 'good' ? 'success' as const : tone === 'bad' ? 'error' as const : 'caution' as const }) }) },
-  speak: (_, text: string) => { say(text, 'plugin') },
+  if (on) writeSetting(ALLOWED, [...list(ALLOWED).filter((a) => a.split(',')[0] !== f.id), agreed(f)].join(';'))
 }
 
 // ---- running them
@@ -107,11 +62,49 @@ function watch(id: string, names: readonly string[]): void {
   if (names.length) watches.set(id, { names: new Set(names), vehicles })
   else watches.delete(id)
 }
+
+// ---- the dashboard's values and the pages of screens
+
+/** A plugin's value as the dashboard's tiles keep it. */
+export const valueName = (c: Pick<Contribution, 'plugin' | 'key'>): string => `${PLUGIN}${c.plugin}:${c.key}`
+let readings = new Map<string, number>()
+/** What a plugin last said its value is; undefined for none, and for a value that is no plugin's. */
+export const usePluginReading = (name: string): number | undefined => usePlugins(() => readings.get(name))
+function values(): void {
+  const names = new Map((manager ? [...manager.status.values()] : []).map((p) => [p.id, p.manifest.name]))
+  setOtherValues(added('value').map((c) => {
+    const { label, unit, decimals } = c.value as { label: string; unit: string; decimals: number }
+    return { name: valueName(c), label: String(label), group: names.get(c.plugin) ?? c.plugin, unit: String(unit), decimals: Math.max(0, Math.min(6, Math.trunc(Number(decimals)) || 0)) }
+  }))
+}
+const patched = new Map<string, (patch: unknown) => void>()
+/** The changes a plugin makes to the page of its screen while that is shown. */
+const told = new Map<string, (data: unknown) => void>()
+/** What a plugin says to the script of its page, while that page is shown. */
+export function onTold(plugin: string, screen: string, cb: (data: unknown) => void): () => void {
+  const key = `${plugin}:${screen}`
+  told.set(key, cb)
+  return () => { if (told.get(key) === cb) told.delete(key) }
+}
+export function onPatch(plugin: string, screen: string, cb: (patch: unknown) => void): () => void {
+  const key = `${plugin}:${screen}`
+  patched.set(key, cb)
+  return () => { if (patched.get(key) === cb) patched.delete(key) }
+}
 export const press = (c: Pick<Contribution, 'plugin'>, cb: Callback | undefined, ...args: unknown[]): void => { manager?.press(c.plugin, cb, ...args) }
 
-let found: PluginFile[] = bundled.map((b) => ({ id: b.id, main: `bundled:${b.id}`, manifest: b.manifest }))
+// The plugins run in the main window. The manager in a window of its own shows what that one says, and asks it to read the folder again.
+const windows = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('tgcs:plugins')
+const said = (): Pick<Plugins, 'path' | 'plugins' | 'broken'> => { const { path, plugins, broken } = usePlugins.getState(); return { path, plugins, broken } }
+if (windows && inOwnWindow) {
+  windows.onmessage = (e: MessageEvent<{ state?: Pick<Plugins, 'path' | 'plugins' | 'broken'> }>) => { if (e.data.state) usePlugins.setState(e.data.state) }
+  windows.postMessage({ ask: 'state' })
+}
+
+let found: PluginFile[] = []
 /** Reads the folder again, and starts what is new. */
 export async function findPlugins(): Promise<void> {
+  if (inOwnWindow) return void windows?.postMessage({ ask: 'find' })
   const { path, folders } = await services.call('plugins.list', {})
   const broken: PluginFolder[] = []
   const own: PluginFile[] = []
@@ -119,10 +112,11 @@ export async function findPlugins(): Promise<void> {
     const read = manifest.safeParse(f.manifest)
     if (f.error !== undefined) broken.push(f)
     else if (!read.success) broken.push({ ...f, error: `plugin.json: ${read.error.issues.map((i) => `${i.path.join('.')} ${i.message}`.trim()).join('; ')}` })
-    else if (found.some((b) => isBundled(b) && b.id === f.folder) || /[;,]/.test(f.folder)) broken.push({ ...f, error: 'Another name is needed for its folder' })
-    else own.push({ id: f.folder, main: new URL(`/plugins/${encodeURIComponent(f.folder)}/${read.data.main.split('/').map(encodeURIComponent).join('/')}`, location.href).href, manifest: read.data })
+    else if (read.data.api > API) broken.push({ ...f, error: `It is written for a later TitanGCS (plugin interface ${read.data.api}; this one has ${API})` })
+    else if (/[;,]/.test(f.folder)) broken.push({ ...f, error: 'Another name is needed for its folder' })
+    else own.push({ id: f.folder, main: new URL(`/plugins/${`${f.files ?? f.folder}/${read.data.main}`.split('/').map(encodeURIComponent).join('/')}`, location.href).href, manifest: read.data })
   }
-  found = [...found.filter(isBundled), ...own]
+  found = own
   usePlugins.setState({ path, broken })
   manager?.set(found, isOn)
 }
@@ -139,11 +133,28 @@ export function startPlugins(): void {
       const old = byKind.get(k)
       if (old?.length === l.length && old.every((c, i) => c === l[i])) next.set(k, old)
     }
+    const defined = byKind.get('value') !== next.get('value')
+    if (byKind.get('objects') !== next.get('objects')) shareObjects(next.get('objects') ?? [])
     byKind = next
+    if (next.get('reading') !== readingList) {
+      readingList = next.get('reading')
+      readings = new Map((readingList ?? []).map((c) => [valueName(c), Number(c.value)]))
+    }
+    if (defined) values()
     usePlugins.setState({ plugins: [...(manager?.status.values() ?? [])], contributions })
   }
+  let readingList: Contribution[] | undefined
+  if (windows) {
+    windows.onmessage = (e: MessageEvent<{ ask?: 'state' | 'find' }>) => {
+      if (e.data.ask === 'find') void findPlugins().catch(console.error)
+      else if (e.data.ask === 'state') windows.postMessage({ state: said() })
+    }
+    usePlugins.subscribe((s, old) => { if (s.plugins !== old.plugins || s.broken !== old.broken || s.path !== old.path) windows.postMessage({ state: said() }) })
+  }
   manager = new PluginManager({
-    createWorker, changed, watch, call: (file, method, args, signal) => calls[method]!({ file, signal }, ...(args as never[])),
+    createWorker, changed, watch, call: (file, method, args, signal) => calls[method]({ file, signal, tell: (cb, ...a) => { manager?.press(file.id, cb, ...a) } }, ...(args as never[])),
+    patch: (plugin, screen, patch) => { patched.get(`${plugin}:${screen}`)?.(patch) },
+    tell: (plugin, screen, data) => { told.get(`${plugin}:${screen}`)?.(data) },
     log: (id, text) => { console.info(`plugin ${id}:`, text) },
   })
   link.on('watched', (m: WatchedMessage) => {

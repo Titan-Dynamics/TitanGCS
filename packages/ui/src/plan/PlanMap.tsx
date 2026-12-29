@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { TakLayer } from '../map/tak.tsx'
+import { PluginLayers } from '../plugins/parts.tsx'
 import type { MapMouseEvent } from 'maplibre-gl'
 import { Button, Disc, Icon, IconButton, Menu, Pill, type IconName, type MenuEntry } from '../components/index.ts'
 import { mapMode, setMapMode } from '../map/view-mode.ts'
@@ -142,6 +144,8 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
         <RallyPlan {...handlers} />
         <Ghost />
         <PoiLayer />
+        <PluginLayers map="plan" />
+        <TakLayer map="plan" />
         <VehicleLayer />
         <ModelLayer traffic={false} />
         {extensions.map((x, i) => x.Layer && <ErrorBoundary key={i} name="A part of PLAN"><x.Layer /></ErrorBoundary>)}

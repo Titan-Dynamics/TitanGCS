@@ -4,7 +4,7 @@ import {
   barPart, colorFor, COLORS, defaults, fromOld, insertTile, levelOf, loadTiles, moveTile, readableOn, readTiles, removeTile, resetTiles, SETTING, tileOf, writeTiles, type DashboardTile,
 } from '../../src/dashboard/tiles.ts'
 import { defaultUnit, findUnit, fromBase, NONE, numberText, plannerUnits, toBase, type PlannerUnits, type Quantity } from '../../src/dashboard/units.ts'
-import { allValues, baseOf, baseOfShown, CUSTOM, decimalsIn, fieldOf, hasUnits, isMeasure, symbolIn, unitFor, valueOf, valueText } from '../../src/dashboard/values.ts'
+import { allValues, baseOf, baseOfShown, CUSTOM, decimalsIn, fieldOf, hasUnits, isMeasure, PLUGIN, setOtherValues, symbolIn, unitFor, valueOf, valueText } from '../../src/dashboard/values.ts'
 import { contrast, readColor, type Rgb } from '../../src/theme/color.ts'
 import { displayUnits, SI_UNITS } from '../../src/util/units.ts'
 import { clockText } from '../../src/util/time.ts'
@@ -223,5 +223,23 @@ describe('tiles', () => {
       expect(c).toBeGreaterThanOrEqual(3)
       expect(c).toBeLessThan(3.6)
     }
+  })
+})
+
+describe('a plugin’s values', () => {
+  it('are listed under the plugin’s name while it runs, read as they are, and gone with it', () => {
+    const name = `${PLUGIN}demo:glide`
+    expect(valueOf(name)).toBeUndefined()
+    setOtherValues([{ name, label: 'Glide Ratio', group: 'Plugin Demo', unit: ':1', decimals: 1 }])
+    const value = valueOf(name)!
+    expect(value).toMatchObject({ label: 'Glide Ratio', group: 'Plugin Demo', symbol: ':1' })
+    expect(allValues(new Map()).filter((v) => v.group === 'Plugin Demo').map((v) => v.name)).toEqual([name])
+    expect(isMeasure(value)).toBe(true)
+    expect(hasUnits(value)).toBe(false)
+    expect(fieldOf(name, new Map())).toBe(name)
+    expect(valueText(value, baseOf(value, 12.44, plannerUnits(SI_UNITS)), undefined, decimalsIn(value, undefined))).toBe('12.4')
+    setOtherValues([])
+    expect(valueOf(name)).toBeUndefined()
+    expect(allValues(new Map()).some((v) => v.name === name)).toBe(false)
   })
 })

@@ -4,7 +4,7 @@ import type { Manifest, VehicleRef } from './api.ts'
 /** Stands for a function of the plugin. */
 export interface Callback { $cb: number }
 /** What a plugin added to the interface. Of one kind and key there is one; undefined takes it away. */
-export type Kind = 'action' | 'mapMenu' | 'hudMenu' | 'planMenu' | 'tab' | 'page' | 'panel' | 'shortcut' | 'layer' | 'markers' | 'hide' | 'icon' | 'paint'
+export type Kind = 'mapMenu' | 'hudMenu' | 'planMenu' | 'tab' | 'panel' | 'objects' | 'hide' | 'icon' | 'paint' | 'screen' | 'html' | 'hudItem' | 'value' | 'reading'
 
 export type ToPlugin =
   | { t: 'start'; main: string; manifest: Manifest }
@@ -26,6 +26,9 @@ export type FromPlugin =
   | { t: 'error'; text: string; fatal: boolean }
   | { t: 'painted'; picture: ImageBitmap }
   | { t: 'log'; text: string }
+  /** a change to the page of one of its screens, which is not kept */
+  | { t: 'patch'; screen: string; patch: unknown }
+  | { t: 'tell'; screen: string; data: unknown }
   | { t: 'pong' }
   /** it read `cs`: from now on it is sent every change */
   | { t: 'cs' }

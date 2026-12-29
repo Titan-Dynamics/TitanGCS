@@ -34,7 +34,8 @@ test.describe('content policy', () => {
   test('it refuses inline script and other origins', async ({ started: { page } }) => {
     const policy = await page.evaluate(async () => (await fetch(location.href)).headers.get('content-security-policy'))
     expect(policy).toContain("default-src 'none'")
-    expect(policy).not.toContain('unsafe')
+    // WebAssembly, which plugins use, is the one thing of that name it allows: no inline script and no eval
+    expect(policy?.replace("'wasm-unsafe-eval'", '')).not.toContain('unsafe')
     expect(await page.evaluate(async () => {
       const s = document.createElement('script')
       s.textContent = 'window.ran = true'

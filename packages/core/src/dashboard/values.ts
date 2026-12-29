@@ -299,9 +299,18 @@ export function bare(text: string): string {
 }
 const canShow = (name: string) => Object.hasOwn(fieldInfo, name) && (['mode', 'mlrs_mode', 'mlrs_band'].includes(name) || ['float', 'int', 'bool'].includes(fieldInfo[name]!.type))
 
+/** Values that are not the vehicle's: those of the plugins that run, each under its plugin's name. Their readings are the plugins' too (ui plugins/store.ts). */
+export const PLUGIN = 'plugin:'
+export interface OtherValue { name: string; label: string; group: string; unit: string; decimals: number }
+let others = new Map<string, DashboardValue>()
+export function setOtherValues(list: readonly OtherValue[]): void {
+  others = new Map(list.map((v) => [v.name, { ...fixed(v.name, v.label, v.unit, v.decimals), group: v.group, ownText: v.label }]))
+}
+
 const made = new Map<string, DashboardValue | undefined>()
 /** The value by its name; undefined for one the state doesn't have, or that can't be shown. */
 export function valueOf(name: string): DashboardValue | undefined {
+  if (name.startsWith(PLUGIN)) return others.get(name)
   if (!made.has(name)) made.set(name, name.startsWith(CUSTOM) ? custom(name.slice(CUSTOM.length)) : make(name))
   return made.get(name)
 }
@@ -323,7 +332,7 @@ export function fieldOf(name: string, customNames: ReadonlyMap<string, string>):
 }
 /** Every value that can be shown, by its group in the order they are listed, then the known ones, then by label. */
 export function allValues(customNames: ReadonlyMap<string, string>): DashboardValue[] {
-  const names = [...Object.keys(fieldInfo).filter((n) => !n.startsWith('customfield') && !unlisted.has(n)), ...[...customNames.values()].map((n) => CUSTOM + n)]
+  const names = [...Object.keys(fieldInfo).filter((n) => !n.startsWith('customfield') && !unlisted.has(n)), ...[...customNames.values()].map((n) => CUSTOM + n), ...others.keys()]
   const rank = (v: DashboardValue) => knownBy.get(v.name)?.rank ?? known.length
   return names.flatMap((n) => valueOf(n) ?? []).sort((a, b) =>
     groupRank(a.group) - groupRank(b.group) || stringCompareTo(a.group, b.group) || rank(a) - rank(b) || stringCompareTo(a.label, b.label) || (a.name < b.name ? -1 : 1))

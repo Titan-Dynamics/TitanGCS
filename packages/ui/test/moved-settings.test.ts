@@ -7,3 +7,14 @@ test("the weather's one switch goes over into its three", () => {
   // off as a whole: none comes on by itself
   expect(movedSettings({ Map_Weather: 'False', Weather_Wind: 'True' })).toEqual({ Map_Weather: null, Weather_Wind: null, Weather_Clouds: null, Weather_Rain: null })
 })
+
+test('a list of connections saved before TAK was in it gets TAK\'s row once, and not again after it was removed', () => {
+  const old = JSON.stringify([{ Label: 'Mavlink default port', Enabled: true, Port: 14550, Protocol: 'Udp', Format: 'MAVLink', Direction: 'Inbound', ConfigString: '' }])
+  const moved = movedSettings({ AutoConnect: old })
+  expect(moved['AutoConnect_tak']).toBe(true)
+  expect((JSON.parse(moved['AutoConnect'] as string) as { Label: string; Format: string; Port: number; ConfigString: string }[]).map((e) => [e.Label, e.Format, e.ConfigString, e.Port]))
+    .toEqual([['Mavlink default port', 'MAVLink', '', 14550], ['TAK multicast', 'CoT', '239.2.3.1', 6969]])
+  expect(movedSettings({ AutoConnect: old, AutoConnect_tak: 'True' })).toEqual({})
+  // none saved: the first ones, which have it
+  expect(movedSettings({})).toEqual({})
+})

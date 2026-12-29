@@ -64,7 +64,7 @@ async function tcpVehicle(): Promise<{ port: number; sockets: Set<Socket> }> {
 }
 
 describe('the AutoConnect list', () => {
-  it('starts as TP\'s', () => {
+  it('starts as TP\'s, with TAK\'s multicast group', () => {
     expect(autoDefaults.map((e) => [e.Label, e.Enabled, e.Port, e.Protocol, e.Format, e.Direction])).toEqual([
       ['Mavlink default port', true, 14550, 'Udp', 'MAVLink', 'Inbound'],
       ['Mavlink alt port', true, 14551, 'Udp', 'MAVLink', 'Inbound'],
@@ -77,6 +77,8 @@ describe('the AutoConnect list', () => {
       ['HereLink Wifi', false, 8554, 'Tcp', 'Video', 'Outbound'],
       ['HereLink GCS', false, 8554, 'Tcp', 'Video', 'Outbound'],
       ['Serial', false, 57600, 'Serial', 'MAVLink', 'Outbound'],
+      // ours: TAK's group of the network
+      ['TAK multicast', true, 6969, 'Udp', 'CoT', 'Inbound'],
     ])
   })
   it('is read as TP writes it, and goes back to the defaults when it is spoiled', () => {

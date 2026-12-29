@@ -3,7 +3,7 @@
 .conn-panel .sec{height:20px;margin-top:6px;display:flex;align-items:center;flex:none}
 .conn-panel .sec>.cap{flex:1 1 0}
 .conn-panel .vcard{gap:7px;padding:9px 10px 10px 12px}
-.conn-panel .lcard{gap:6px;padding:9px 10px 10px 12px}
+.conn-panel .lcard,.conn-panel .ocard{gap:6px;padding:9px 10px 10px 12px}
 .conn-panel .lpart{height:32px;border-top:1px solid var(--sep);padding-top:5px}
 /* one to switch to: the whole of it */
 .conn-panel [data-pick]{cursor:pointer;transition:background-color var(--quick)}

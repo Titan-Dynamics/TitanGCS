@@ -27,7 +27,8 @@ export const mirror: FeatureFactory<Pick<typeof outputsMethods, 'mirror.add' | '
     links: [...mirrors.values()].map(({ id, to, write, end }) => {
       const { type, direction } = describe(to), { tone } = end.status, s = end.state
       const waits = direction === 'Inbound'
-      const status = typeof s === 'object' ? s.error : s === 'closed' ? 'Closed' : s === 'open' ? (to.kind === 'serial' ? 'Open' : 'Connected') : waits ? 'Waiting' : 'Connecting'
+      // UDP to an address has no connection to be in: whether anything listens there isn't known
+      const status = typeof s === 'object' ? s.error : s === 'closed' ? 'Closed' : s === 'open' ? (to.kind === 'serial' ? 'Open' : to.kind === 'udpcl' ? 'Sending' : 'Connected') : waits ? 'Waiting' : 'Connecting'
       return { id, type, direction, address: nameOf(to), status, tone, write, bytesIn: end.transport.stats.bytesIn, bytesOut: end.transport.stats.bytesOut }
     }),
   })

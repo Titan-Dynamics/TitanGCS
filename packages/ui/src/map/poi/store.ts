@@ -12,6 +12,8 @@ export function usePois(): readonly Poi[] {
   const [text] = useSetting(KEY, '')
   return useMemo(() => mergePois([], text).pois, [text])
 }
+/** as they are now, for what is not drawn by React */
+export const pois = (): readonly Poi[] => read()
 export const hasPois = (): boolean => readSetting(KEY, '') !== ''
 export const addPoi = (p: Poi): void => save([...read(), { ...p, name: poiName(p.name) }])
 /** Both as usePois gives them: by their place in the list. */

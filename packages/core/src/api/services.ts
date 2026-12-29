@@ -6,7 +6,7 @@ import { firmwareMethods, type FirmwareEvents } from './services-firmware.ts'
 import type { Progress } from './link.ts'
 import type { Coverage } from '../propagation/index.ts'
 import { logsServicesMethods } from './services-logs.ts'
-import { pluginServicesMethods } from './plugins.ts'
+import { pluginServicesMethods, type PluginServicesEvents } from './plugins.ts'
 import { geotagMethods } from './services-geotag.ts'
 import { sshLogsMethods } from './services-ssh-logs.ts'
 import { sshMethods } from './services-ssh.ts'
@@ -222,7 +222,7 @@ export const servicesMethods = {
   'sitl.homeAltitude': method(z.object({ lat: z.number(), lng: z.number() })).returns<number>(),
   'sitl.stop': method(z.object({})).returns<void>(),
 } as const
-export interface ServicesEvents extends VideoServicesEvents, ParamsServicesEvents, FirmwareEvents {
+export interface ServicesEvents extends VideoServicesEvents, ParamsServicesEvents, FirmwareEvents, PluginServicesEvents {
   sitl: SitlStatus
   /** the list of offline areas changed */
   offlineAreas: OfflineArea[]

@@ -26,4 +26,10 @@ describe('POI file', () => {
     // 200 is not over it
     expect(poiInk('#C8C8C8')).toBe('#FFFFFF')
   })
+  test('one that is shared as CoT says so after its color, with or without one', () => {
+    const pois = [{ lat: 1, lng: 2, name: 'a', cot: true }, { lat: 3, lng: 4, name: 'b', color: '#FF0000', cot: true }, { lat: 5, lng: 6, name: 'c' }]
+    const text = writePois(pois)
+    expect(text).toBe('1\t2\ta\t\tCoT\r\n3\t4\tb\t#FF0000\tCoT\r\n5\t6\tc\r\n')
+    expect(mergePois([], text).pois).toEqual(pois)
+  })
 })

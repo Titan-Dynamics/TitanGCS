@@ -9,7 +9,7 @@ export interface PluginWorker {
   terminate(): void
 }
 export interface PluginFile {
-  /** its folder's name, or the bundled one's id */
+  /** its folder's name */
   id: string
   /** what the worker imports */
   main: string
@@ -20,15 +20,26 @@ export interface PluginStatus extends PluginFile { state: PluginState; errors: s
 export interface Contribution { plugin: string; kind: Kind; key: string; value: unknown }
 
 /** What each call needs. A name that is not here is no call. */
-export const CALLS: Readonly<Record<string, Permission | null>> = {
+export const CALLS = {
   send: 'vehicle.send', command: 'vehicle.send', setMode: 'vehicle.send', arm: 'vehicle.send', flyTo: 'vehicle.send',
-  getParam: null, setParam: 'params.write', planItems: 'plan', planAdd: 'plan', getSetting: null, setSetting: null,
-  message: null, confirm: null, prompt: null, toast: null, speak: null,
-}
+  pois: null, elevation: null, getParam: null, setParam: 'params.write', planItems: 'plan', planAdd: 'plan', planSet: 'plan', getSetting: null, setSetting: null,
+  missionRead: 'mission.write', missionWrite: 'mission.write',
+  sitlStatus: 'sitl', sitlStart: 'sitl', sitlStop: 'sitl', tak: 'tak',
+  logsList: 'logs.read', logsOpen: 'logs.read', logsRows: 'logs.read', logsClose: 'logs.read',
+  // any server: a plugin does online what it needs to
+  fetch: null, fetchOpen: null, socketOpen: null, socketSend: null, socketClose: null,
+  audioStart: 'microphone', audioStop: 'microphone', audioCancel: 'microphone',
+  message: null, confirm: null, prompt: null, toast: null, speak: null, notify: null,
+} as const satisfies Record<string, Permission | null>
+export type CallName = keyof typeof CALLS
 export interface Services {
   createWorker(file: PluginFile): PluginWorker
   /** `signal`: the plugin was turned off or ended, and what it asked for is not tried again */
-  call(plugin: PluginFile, method: string, args: unknown[], signal: AbortSignal): unknown
+  call(plugin: PluginFile, method: CallName, args: unknown[], signal: AbortSignal): unknown
+  /** a change to the page of a plugin's screen */
+  patch?(plugin: string, screen: string, patch: unknown): void
+  /** what a plugin says to the script of its screen's page */
+  tell?(plugin: string, screen: string, data: unknown): void
   /** the messages a plugin wants now; none when it is gone */
   watch(plugin: string, names: string[]): void
   log(plugin: string, text: string): void
@@ -161,6 +172,8 @@ export class PluginManager {
         }
         return
       case 'log': return this.#s.log(id, m.text)
+      case 'patch': return this.#s.patch?.(id, m.screen, m.patch)
+      case 'tell': return this.#s.tell?.(id, m.screen, m.data)
       case 'stopped': return r.stopped?.()
       case 'watch':
         if (m.names.length && !r.file.manifest.permissions.includes('vehicle.read')) return this.#error(id, 'Reading messages needs the permission vehicle.read in plugin.json')
@@ -172,16 +185,20 @@ export class PluginManager {
         return
       case 'set': {
         const key = `${id}:${m.kind}:${m.key}`
+        // what goes to TAK leaves the app: as a call does, it needs its permission
+        const shares = m.kind === 'objects' && (m.value as { share?: boolean } | undefined)?.share === true
+        if (shares && !r.file.manifest.permissions.includes('tak')) return this.#error(id, 'Sharing with TAK needs the permission tak in plugin.json')
         if (m.value === undefined) this.contributions.delete(key)
         else this.contributions.set(key, { plugin: id, kind: m.kind, key: m.key, value: m.value })
         return this.#s.changed()
       }
       case 'call': {
-        const needs = Object.hasOwn(CALLS, m.method) ? CALLS[m.method] : undefined
+        const method = Object.hasOwn(CALLS, m.method) ? m.method as CallName : undefined
+        const needs = method && CALLS[method]
         const reply = (value: unknown, error?: string) => { if (this.#running.get(id) === r) r.worker.post({ t: 'reply', call: m.call, value, ...(error !== undefined && { error }) }) }
-        if (needs === undefined) return reply(undefined, `There is no call ${m.method}`)
+        if (method === undefined) return reply(undefined, `There is no call ${m.method}`)
         if (needs && !r.file.manifest.permissions.includes(needs)) return reply(undefined, `${m.method} needs the permission ${needs} in plugin.json`)
-        void (async () => this.#s.call(r.file, m.method, m.args, r.over.signal))().then((v) => { reply(v) }, (e: unknown) => { reply(undefined, e instanceof Error ? e.message : String(e)) })
+        void (async () => this.#s.call(r.file, method, m.args, r.over.signal))().then((v) => { reply(v) }, (e: unknown) => { reply(undefined, e instanceof Error ? e.message : String(e)) })
       }
     }
   }

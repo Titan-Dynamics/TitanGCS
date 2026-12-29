@@ -1,17 +1,19 @@
 /** Where the plugins' additions show: tabs, pages, menus, the map and the HUD. */
 import './plugins.css'
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import type { Control, HudPart, MapMenuItem, Marker, MenuItem } from '@tgcs/plugins'
+import type { Control, HudPart, HudPlace, MapMenuItem, MapName, MapObject, MenuItem, Tone } from '@tgcs/plugins'
 import type { Callback } from '@tgcs/plugins/protocol.ts'
 import { Button, Card, Checkbox, EmptyState, Field, Labeled, ProgressBar, Select, type MenuEntry } from '../components/index.ts'
 import type { HudOptions } from '../hud/data.ts'
-import { GeoLayer, MapMarker } from '../map/layers.tsx'
-import type { Page } from '../shell/PagedScreen.tsx'
-import { shortcutList } from '../shell/shortcut-list.ts'
+import { MapObjects } from '../map/objects.tsx'
+import { SHOW_COT } from '../map/tak.tsx'
 import { useShortcut } from '../shell/shortcuts.ts'
 import { showWindow } from '../windows/WindowHost.tsx'
+import { PageView } from './PageView.tsx'
 import { added, askToPaint, paintPlugins, press, useAdded, type Contribution, type Held } from './store.ts'
-import { slot } from '../theme/tokens.ts'
+import { faded, token } from '../theme/tokens.ts'
+import { useSetting, writeSetting } from '../stores/settings.ts'
+import { readList, writeList } from '../fly/hud/items.ts'
 
 // ---- menus and the Actions tab
 
@@ -23,20 +25,12 @@ export const pluginMenu = (kind: 'mapMenu' | 'hudMenu', ...args: unknown[]): Men
   })
   return list.length ? ['divider', ...list.map((c) => entry(c, c.value as HeldMenu))] : []
 }
-export const pressAction = (c: Contribution): void => press(c, (c.value as { onSelect: Callback }).onSelect)
 
-type HeldShortcut = { keys: string; description: string; onSelect: Callback }
-function One({ c }: { c: Contribution }) {
-  const { keys, description, onSelect } = c.value as HeldShortcut
-  useShortcut(keys, description, () => press(c, onSelect))
-  return null
-}
-/** The plugins' keys; one the app has itself stays the app's. */
+/** Ctrl+P: the plugins, in SETTINGS. */
 export function PluginShortcuts(): ReactNode {
   useShortcut('Ctrl+P', 'Open the plugin manager', () => showWindow('plugins'))
-  return useAdded('shortcut').filter((c) => !appKeys.has(c.key)).map((c) => <One key={`${c.plugin}:${c.key}`} c={c} />)
+  return null
 }
-const appKeys = new Set(shortcutList.map((s) => s.keys))
 
 // ---- tabs and pages
 
@@ -75,8 +69,12 @@ function One1({ c, x }: { c: Contribution; x: Held<Control> }): ReactNode {
     case 'card': return <Card title={x.title}><Controls c={c} list={x.items} /></Card>
   }
 }
-function PanelView({ plugin, id }: { plugin: string; id: string }) {
+export function PanelView({ plugin, id }: { plugin: string; id: string }) {
   const c = useAdded('panel').find((p) => p.plugin === plugin && p.key === id)
+  // its own page, where it gave one: `id` is the kind of what it is in, and that one's key
+  const kind = id.slice(0, id.indexOf(':')) as 'tab' | 'screen', owner = useAdded(kind).find((o) => o.plugin === plugin && `${kind}:${o.key}` === id)
+  const html = useAdded('html').find((h) => h.plugin === plugin && h.key === id)
+  if (html && owner) return <PageView key={`${plugin}:${id}`} c={owner} page={html.value as { html: string; css: string }} />
   return <div className="pl-panel col g8">{c ? <Controls c={c} list={c.value as Held<Control>[]} /> : <EmptyState icon="clock" title="Nothing to show yet" />}</div>
 }
 // a component of its own for each, the same one every time, or React would begin it anew
@@ -93,42 +91,19 @@ export function pluginTab(id: string): { id: string; label: string; View: Compon
   const c = added('tab').find((t) => tabId(t) === id)
   return c && { id, label: (c.value as { title: string }).title, View: viewOf(c) }
 }
-/** SETUP's pages with the plugins': those a plugin adds to TP's SETUP or to its CONFIG, which is in SETUP here. */
-export function usePluginPages(own: readonly Page[]): readonly Page[] {
-  const pages = useAdded('page')
-  return useMemo(() => [...own, ...pages.flatMap((c, i): Page[] => {
-    const p = c.value as { screen: string; title: string; needs: 'vehicle' | 'link' | 'none' }
-    return p.screen === 'setup' || p.screen === 'config' ? [{ id: `plugin_${c.plugin}_${c.key}`, title: p.title, section: 'Plugins', order: 10_000 + i, needs: p.needs, View: viewOf(c) }] : []
-  })], [own, pages])
-}
-
 // ---- the map
 
-const prop = (name: string, otherwise: string | number) => ['coalesce', ['get', name], otherwise]
-export function PluginLayers() {
-  const layers = useAdded('layer')
-  const markers = useAdded('markers')
-  return (
-    <>
-      {layers.map((c) => <PluginLayer key={`${c.plugin}:${c.key}`} c={c} />)}
-      {markers.flatMap((c) => (c.value as Held<Marker>[]).map((m) => (
-        <MapMarker key={`${c.plugin}:${c.key}:${m.id}`} at={m.at} z={3}>
-          <button type="button" className="pl-marker" aria-label={m.label ?? m.id} data-tip={m.label} style={{ pointerEvents: m.onClick || m.label ? 'auto' : 'none' }} onClick={() => press(c, m.onClick)}>
-            <i style={{ background: m.color ?? 'var(--cy)' }} />{m.label && <span>{m.label}</span>}
-          </button>
-        </MapMarker>
-      )))}
-    </>
-  )
-}
-function PluginLayer({ c }: { c: Contribution }) {
-  const id = `plugin-${c.plugin}-${c.key}`
-  const layers = useMemo(() => [
-    { id: `${id}-fill`, type: 'fill' as const, filter: ['==', ['geometry-type'], 'Polygon'] as never, paint: { 'fill-color': prop('fill', slot('map.plugin')) as never, 'fill-opacity': prop('opacity', 0.2) as never } },
-    { id: `${id}-line`, type: 'line' as const, filter: ['!=', ['geometry-type'], 'Point'] as never, paint: { 'line-color': prop('color', slot('map.plugin')) as never, 'line-width': prop('width', 2) as never } },
-    { id: `${id}-point`, type: 'circle' as const, filter: ['==', ['geometry-type'], 'Point'] as never, paint: { 'circle-color': prop('color', slot('map.plugin')) as never, 'circle-radius': prop('width', 5) as never } },
-  ], [id])
-  return <GeoLayer id={id} data={c.value as GeoJSON.FeatureCollection} layers={layers} />
+const isOn = (on: readonly MapName[] | undefined, map: MapName): boolean => !on || on.includes(map)
+interface HeldObjects { objects: MapObject[]; on?: MapName[]; onSelect?: Callback }
+/** What the plugins put on a map: inside its MapView. */
+export function PluginLayers({ map = 'fly' }: { map?: MapName }) {
+  // one layer with what TAK sends: the map's settings turn both off (Overlays, Cursor on Target)
+  const [show] = useSetting(SHOW_COT, true)
+  const all = useAdded('objects')
+  return show && all.map((c) => {
+    const { objects, on, onSelect } = c.value as HeldObjects
+    return isOn(on, map) && <MapObjects key={`${c.plugin}:${c.key}`} id={`plugin-${map}-${c.plugin}-${c.key}`} objects={objects} onSelect={onSelect && ((id) => press(c, onSelect, id))} />
+  })
 }
 
 // ---- the HUD
@@ -138,6 +113,18 @@ export function usePluginHud(options: HudOptions) {
   const hide = useAdded('hide')
   const icons = useAdded('icon')
   const paints = useAdded('paint').length > 0
+  const items = useAdded('hudItem'), [hiddenItems] = useSetting(HIDDEN_ITEMS, '')
+  const shown = useMemo(() => {
+    const hidden = new Set(readList(hiddenItems))
+    return items.filter((c) => !hidden.has(itemName(c)))
+  }, [items, hiddenItems])
+  const itemsMenu = useMemo<MenuEntry[]>(() => (items.length ? [{
+    label: 'Plugin Items', items: items.map((c) => ({
+      label: (c.value as HeldItem).label, checked: shown.includes(c),
+      // the list as it is now: two can be flipped in one opening
+      onSelect: () => writeSetting(HIDDEN_ITEMS, writeList(shown.includes(c) ? [...readList(hiddenItems), itemName(c)] : readList(hiddenItems).filter((n) => n !== itemName(c)))),
+    })),
+  }] : []), [items, shown, hiddenItems])
   const size = useRef({ width: 0, height: 0 })
   const [pictures, setPictures] = useState(0)
   useEffect(() => {
@@ -149,18 +136,19 @@ export function usePluginHud(options: HudOptions) {
     return () => clearInterval(t)
   }, [paints])
   // another function for each picture: the HUD draws again when it changes
-  const onPaint = useMemo(() => paints ? (ctx: CanvasRenderingContext2D, width: number, height: number) => {
+  const onPaint = useMemo(() => paints || shown.length ? (ctx: CanvasRenderingContext2D, width: number, height: number) => {
     size.current = { width, height }
-    paintPlugins(ctx, width, height)
+    if (paints) paintPlugins(ctx, width, height)
+    drawItems(ctx, width, height, shown.map((c) => c.value as HeldItem))
     void pictures
-  } : undefined, [paints, pictures])
+  } : undefined, [paints, pictures, shown])
   const merged = useMemo<HudOptions>(() => (!hide.length && !icons.length ? options : {
     ...options,
     hide: new Set([...options.hide, ...hide.flatMap((c) => c.value as HudPart[])]),
     icons: Object.fromEntries(icons.map((c) => [c.key, c.value])),
   }), [options, hide, icons])
   return {
-    options: merged, onPaint,
+    options: merged, onPaint, itemsMenu,
     /** whether a plugin took the press */
     onZone: (zone: string): boolean => {
       const c = icons.find((i) => i.key === zone)
@@ -169,4 +157,35 @@ export function usePluginHud(options: HudOptions) {
       return true
     },
   }
+}
+
+/** The plugins' items that are ticked off in the HUD's menu, as HudItems keeps the HUD's own. */
+const HIDDEN_ITEMS = 'HUD_PluginItemsHidden'
+const itemName = (c: Contribution): string => `${c.plugin}:${c.key}`
+interface HeldItem { label: string; place: HudPlace; text: string; tone?: Tone }
+const tones = { good: 'status.good', caution: 'status.caution', bad: 'status.warning' } as const
+/** Each as a line "label text" at its edge, clear of the tapes at the sides; those of one place under each other. */
+export function drawItems(ctx: CanvasRenderingContext2D, width: number, height: number, items: readonly HeldItem[]): void {
+  if (!items.length) return
+  const px = Math.max(11, Math.min(16, height * 0.04)), line = px * 1.35
+  ctx.save()
+  ctx.font = `${px}px ${token('font.mono')}`
+  ctx.textBaseline = 'middle'
+  ctx.lineWidth = 3
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = faded(token('surface.window'), 0.55)
+  const places = new Map<HudPlace, HeldItem[]>()
+  for (const i of items) places.set(i.place, [...(places.get(i.place) ?? []), i])
+  for (const [place, list] of places) {
+    const right = place.endsWith('right'), x = width * (right ? 0.82 : 0.18)
+    const top = place.startsWith('top') ? height * 0.1 : place.startsWith('bottom') ? height * 0.86 - line * (list.length - 1) : height / 2 - (line * (list.length - 1)) / 2
+    ctx.textAlign = right ? 'right' : 'left'
+    list.forEach((i, n) => {
+      const text = `${i.label} ${i.text}`
+      ctx.fillStyle = token(i.tone ? tones[i.tone] : 'hud.text')
+      ctx.strokeText(text, x, top + n * line)
+      ctx.fillText(text, x, top + n * line)
+    })
+  }
+  ctx.restore()
 }

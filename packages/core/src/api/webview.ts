@@ -18,6 +18,7 @@ export const webTools = {
   'guide-copter': { url: 'https://ardupilot.org/copter/', devices: [] },
   'guide-rover': { url: 'https://ardupilot.org/rover/', devices: [] },
   'guide-titangcs': { url: `${repository}/blob/HEAD/README.md`, devices: [] },
+  'guide-plugins': { url: `${repository}/blob/HEAD/docs/plugins.md`, devices: [] },
   'guide-titanlrs': { url: 'https://github.com/Titan-Dynamics/TitanLRS', devices: [] },
 } as const satisfies Record<string, { url: string; devices: readonly ('serial' | 'usb' | 'hid')[] }>
 export type WebTool = keyof typeof webTools

@@ -14,6 +14,7 @@ import { chooseTheme, chosenTheme, modeKey, openThemesFolder, themeKey, useTheme
 import { useAutoHide, usePageTransitionChoice } from '../../../theme/panels.ts'
 import { showWindow } from '../../../windows/WindowHost.tsx'
 import { loadProfile, resetSettings, saveProfile } from './profiles.ts'
+import { PluginsCard } from '../../../plugins/Card.tsx'
 import { SpeechCard } from './SpeechCard.tsx'
 
 
@@ -73,7 +74,7 @@ function Appearance() {
   const aspect = useAspect()
   return (
     <Card title="Appearance">
-      <KeyValue name="Theme"><Button size="small" title="Open the themes folder" onClick={openThemesFolder}>Open Folder</Button><Select label="Theme" onCard accent width={170} value={chosenTheme(theme)} onChange={chooseTheme} options={themes.map((t) => ({ value: t.id, label: t.problem ? `${t.name} (error)` : t.name }))} /></KeyValue>
+      <KeyValue name="Theme"><Button title="Open the themes folder" onClick={openThemesFolder}>Open Folder</Button><Select label="Theme" onCard accent width={170} value={chosenTheme(theme)} onChange={chooseTheme} options={themes.map((t) => ({ value: t.id, label: t.problem ? `${t.name} (error)` : t.name }))} /></KeyValue>
       {refused && <span className="s12 yl" role="alert">{refused}</span>}
       <Language />
       <KeyValue name="Interface"><Select label="Interface" onCard width={170} value={form} onChange={setForm} options={forms.map((f) => ({ value: f, label: f }))} /></KeyValue>
@@ -100,12 +101,12 @@ function General() {
   return (
     <Card title="General">
       <Profile />
-      {!inBrowser && <KeyValue name="Log folder"><span className="el s12" style={{ maxWidth: 150, direction: 'rtl' }} data-tip={shown}>{`\u200E${shown}`}</span><Button size="small" onClick={() => void browse()}>Browse</Button></KeyValue>}
+      {!inBrowser && <KeyValue name="Log folder"><span className="el s12" style={{ maxWidth: 150, direction: 'rtl' }} data-tip={shown}>{`\u200E${shown}`}</span><Button onClick={() => void browse()}>Browse</Button></KeyValue>}
       <SettingCheck setting="ask_mode_change">Ask before changing mode</SettingCheck>
       <Checkbox checked={protectedNow} onChange={(on) => void protect(on)}>Password protect SETUP and SETTINGS</Checkbox>
       <SettingCheck setting="analyticsoptout" tip="Which screens and tools are used, under a random id. With this ticked nothing is sent.">Opt out of anonymous statistics</SettingCheck>
       {/* the window of FLY's map */}
-      <div className="fx g6 wrap"><Button size="small" onClick={() => setMap(true)}>Map Settings</Button><Button size="small" onClick={() => showWindow('all-settings')}>All Settings</Button></div>
+      <div className="fx g6 wrap"><Button onClick={() => setMap(true)}>Map Settings</Button><Button onClick={() => showWindow('all-settings')}>All Settings</Button></div>
       {map && <MapSettings onClose={() => setMap(false)} />}
     </Card>
   )
@@ -120,6 +121,7 @@ export default function Planner() {
         <div className="col">
           <General />
           <Appearance />
+          <PluginsCard />
         </div>
         <div className="col">
           <Rates />

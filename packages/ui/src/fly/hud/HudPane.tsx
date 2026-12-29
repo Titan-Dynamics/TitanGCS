@@ -150,6 +150,7 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
     ...(view.menu?.(choices) ?? []),
     { label: 'Aspect Ratio', items: aspects.map((a) => ({ label: a.label, checked: aspect === a.id, onSelect: () => setAspect(a.id) })) },
     ...itemsMenu,
+    ...plugins.itemsMenu,
     { label: 'User Items', onSelect: () => setPicking(true) },
     ...(onSwap ? [{ label: 'Swap With Map', onSelect: onSwap }] : []),
     ...(view.oneGround ? [] : [{ label: 'Alt Ground Color', checked: choices.altGround, onSelect: () => writeSetting(ALT, !choices.altGround) }]),

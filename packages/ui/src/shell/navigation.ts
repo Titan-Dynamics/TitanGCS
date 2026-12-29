@@ -2,12 +2,13 @@ import { create } from 'zustand'
 
 /**
  * TP's top menu, in its order: FLY is its DATA, SITL its SIMULATION. By the maintainer its CONFIG is a section of SETUP, and what
- * was CONFIG's Planner page is the screen `settings`, which has a button of its own at the foot of the rail.
+ * was CONFIG's Planner page is the screen `settings`, which has a button of its own at the foot of the rail. `plugin` is whichever
+ * screen of a plugin was chosen, its page that screen's id: each is listed under the app's own (plugins/Screen.tsx).
  */
-export const screens = ['fly', 'plan', 'setup', 'sitl', 'help', 'settings'] as const
+export const screens = ['fly', 'plan', 'setup', 'sitl', 'help', 'plugin', 'settings'] as const
 export type Screen = (typeof screens)[number]
 /** those listed at the top of the rail */
-export const listed = screens.filter((s): s is Exclude<Screen, 'settings'> => s !== 'settings')
+export const listed = screens.filter((s): s is Exclude<Screen, 'settings' | 'plugin'> => s !== 'settings' && s !== 'plugin')
 export const useNavigation = create<{ screen: Screen; /** which of each screen's own pages to show */ pages: Partial<Record<Screen, string>> }>(() => ({ screen: 'fly', pages: {} }))
 
 let guard: { ask(screen: Screen): Promise<boolean>; needed(screen: Screen): boolean } | undefined

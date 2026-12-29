@@ -1,6 +1,6 @@
 import { app, session, systemPreferences } from 'electron'
 import { underTest } from './errors.ts'
-import { devUrl, origin } from './protocols.ts'
+import { devUrl, origin, pluginPermissions } from './protocols.ts'
 
 /** What the interface itself may use; everything else is refused. The websites of web-view.ts have sessions, and rules, of their own. */
 const allowed = new Set(['media', 'fullscreen', 'clipboard-sanitized-write', 'speaker-selection'])
@@ -19,7 +19,18 @@ export const isController = (d: { collections?: readonly { usagePage?: number; u
 /** No page leaves the app, opens a window or is granted anything but the above. */
 export function lockDown(): void {
   const s = session.defaultSession
+  /** A plugin's page, which has its own origin, may use the microphone and the camera where its plugin.json names them. */
+  const pluginMay = (url: string | undefined, types: readonly string[]): boolean => {
+    const has = pluginPermissions(url)
+    return types.length > 0 && types.every((t) => has.includes(t === 'audio' ? 'microphone' : 'camera'))
+  }
   s.setPermissionRequestHandler((_contents, permission, done, details) => {
+    if (permission === 'media' && pluginPermissions(details.requestingUrl).length) {
+      const types = 'mediaTypes' in details ? details.mediaTypes ?? [] : []
+      if (!pluginMay(details.requestingUrl, types)) return done(false)
+      if (underTest) return done(app.commandLine.hasSwitch('use-fake-device-for-media-stream'))
+      return void systemAllows(types).then(done, () => done(false))
+    }
     if (!allowed.has(permission) || !ours(details.requestingUrl)) return done(false)
     // a test must not open the real camera, nor the system's question about it
     if (permission !== 'media') return done(true)
@@ -29,7 +40,7 @@ export function lockDown(): void {
   })
   // A test finds no controller of the computer it runs on: it makes its own
   const hid = (permission: string): boolean => permission === 'hid' && !underTest
-  s.setPermissionCheckHandler((_contents, permission, requester) => (allowed.has(permission) || (permission as string) === 'usb' || hid(permission)) && ours(requester.replace(/\/$/, '')))
+  s.setPermissionCheckHandler((_contents, permission, requester, details) => (permission === 'media' && pluginMay(requester, [(details as { mediaType?: string }).mediaType === 'video' ? 'video' : 'audio'])) || (allowed.has(permission) || (permission as string) === 'usb' || hid(permission)) && ours(requester.replace(/\/$/, '')))
   // WinUSB telemetry devices (ui/src/connection/radios.ts): Windows only, as in TP. And game controllers by HID, which lists one as
   // soon as it is plugged in (ui/src/joystick/devices.ts): of all HID devices only those, and they are listed, not opened
   s.setDevicePermissionHandler((d) => ours(d.origin.replace(/\/$/, '')) && (d.deviceType === 'hid' ? !underTest && isController(d.device as { collections?: { usagePage?: number; usage?: number }[] }) : process.platform === 'win32' && d.deviceType === 'usb'))

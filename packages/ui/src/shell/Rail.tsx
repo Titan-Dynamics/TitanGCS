@@ -8,6 +8,7 @@ import { cx } from '../components/cx.ts'
 import { useShellActions } from './actions.ts'
 import { listed, navigate, useNavigation } from './navigation.ts'
 import { inBrowser } from '../stores/browser.ts'
+import { PluginIcon, usePluginPage, usePluginScreens } from '../plugins/Screen.tsx'
 
 const within = (e: MouseEvent, el: Element): boolean => {
   const r = el.getBoundingClientRect()
@@ -82,6 +83,7 @@ export function Rail({ mode, reveal }: { mode: 'push' | 'overlay'; reveal: 'alwa
   }, [over])
   useGlide(box, ':scope>[aria-current]', [{ of: '::before' }])
   const now = useNavigation((s) => s.screen)
+  const plugins = usePluginScreens(), pluginPage = usePluginPage()
   const tools = useShellActions((s) => s.tools)
   const light = useLook((s) => s.light), other = light ? 'dark' : 'light'
   return (
@@ -97,6 +99,9 @@ export function Rail({ mode, reveal }: { mode: 'push' | 'overlay'; reveal: 'alwa
     <nav className={cx('rail', over && 'over')} ref={box} data-part="nav" aria-label="Screens">
       {listed.filter((s) => s !== 'sitl' || !inBrowser).map((s) => (
         <button key={s} type="button" className="rl" data-part="nav-item" aria-current={s === now ? 'page' : undefined} onClick={() => navigate(s)}><Icon name={s satisfies IconName} size={20} />{s.toUpperCase()}</button>
+      ))}
+      {plugins.map((p) => (
+        <button key={p.id} type="button" className="rl" data-part="nav-item" data-tip={p.title} aria-label={p.title} aria-current={now === 'plugin' && pluginPage === p.id ? 'page' : undefined} onClick={p.open}><PluginIcon shape={p.icon} size={20} /><span className="el rl-name">{p.title.toUpperCase()}</span></button>
       ))}
       <span className="grow" />
       <button type="button" className="rl sm" disabled={!tools} onClick={tools}><Icon name="tools" size={19} />TOOLS</button>

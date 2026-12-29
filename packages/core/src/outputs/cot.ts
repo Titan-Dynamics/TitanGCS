@@ -1,5 +1,5 @@
 /** Cursor on Target events. TP Controls/CotOutput.cs and ExtLibs/Utilities/CoT. */
-import { MAV_AUTOPILOT } from '../mavlink/generated/enums.ts'
+import { MAV_AUTOPILOT, MAV_TYPE } from '../mavlink/generated/enums.ts'
 
 /** One vehicle as it is now, in SI units. `connection` and the ids make it one track. */
 export interface CotVehicle {
@@ -7,6 +7,8 @@ export interface CotVehicle {
   sysid: number
   compid: number
   autopilot: number
+  /** MAV_TYPE: what kind of vehicle, for its type in TAK */
+  mavType?: number
   lat: number
   lng: number
   altMsl: number
@@ -29,13 +31,27 @@ export interface CotRow {
   vmf?: string | undefined
 }
 export interface CotSettings {
+  /** CoT's type of every vehicle; empty: each by its own kind (cotTypeOf) */
   type: string
   details: boolean
   /** seconds, 1 at least */
   interval: number
   rows: CotRow[]
 }
-export const defaultCotSettings: CotSettings = { type: 'a-f-A-M-F-Q', details: true, interval: 10, rows: [] }
+/**
+ * Ours, as a UAS is told to TAK: each vehicle by its kind and once a second, where TP sends every one as a fixed-wing drone every
+ * ten seconds. The rate stays what it is set to, whether the vehicle moves or not.
+ */
+export const defaultCotSettings: CotSettings = { type: '', details: true, interval: 1, rows: [] }
+const T = MAV_TYPE
+const ROTARY: readonly number[] = [T.QUADROTOR, T.COAXIAL, T.HELICOPTER, T.HEXAROTOR, T.OCTOROTOR, T.TRICOPTER, T.DODECAROTOR, T.DECAROTOR]
+/**
+ * CoT's type of a friendly unmanned vehicle, by MIL-STD-2525's tree as CoT spells it: a-f (friend), A air, M military, F fixed
+ * wing or H rotary wing, Q unmanned (drone); on the ground, on the water and under it there is no more than the place. A VTOL
+ * plane is a fixed wing, as its firmware is.
+ */
+export const cotTypeOf = (mavType: number | undefined): string =>
+  (mavType === undefined ? 'a-f-A-M-F-Q' : ROTARY.includes(mavType) ? 'a-f-A-M-H-Q' : mavType === T.GROUND_ROVER ? 'a-f-G' : mavType === T.SURFACE_BOAT ? 'a-f-S' : mavType === T.SUBMARINE ? 'a-f-U' : 'a-f-A-M-F-Q')
 export type CotSkip = 'none' | 'not a vehicle' | 'playback' | 'no position' | 'silent'
 
 export const SILENT_SECONDS = 10
@@ -75,8 +91,10 @@ function eventOf(v: CotVehicle, s: CotSettings, now: number, geoid: number): Cot
     if (row.callsign || row.endpoint) detail.contact = { callsign: row.callsign || undefined, endpoint: row.endpoint || undefined }
     if (row.vmf) detail.vmf = row.vmf
   }
+  // ours: a name on TAK's map for one that was given none, where TP's has its UID alone
+  if (!detail.contact?.callsign) detail.contact = { ...detail.contact, callsign: `UAS ${v.sysid}` }
   return {
-    uid: row?.uid || `NOsysid${v.sysid}`, type: s.type, time: cotTime(now), start: cotTime(now - 5000), stale: cotTime(now + staleSeconds(s.interval) * 1000), detail,
+    uid: row?.uid || `NOsysid${v.sysid}`, type: s.type.trim() || cotTypeOf(v.mavType), time: cotTime(now), start: cotTime(now - 5000), stale: cotTime(now + staleSeconds(s.interval) * 1000), detail,
     // CoT's heights are above the ellipsoid. TAK takes the EGM96 geoid off again, and so shows the vehicle's own altitude.
     point: { lat: number(v.lat, 7), lon: number(v.lng, 7), hae: number(v.altMsl + geoid, 2), ce: error(v.horizontalAccuracy), le: error(v.verticalAccuracy) },
   }
@@ -128,12 +146,14 @@ const escape = (s: string): string =>
   // eslint-disable-next-line no-control-regex -- what XML 1.0 can't hold at all
   s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/[&<>"\r\n\t]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\r': '&#xD;', '\n': '&#xA;', '\t': '&#x9;' })[c]!)
 
-type Element = [name: string, attributes: Record<string, string | undefined>, children?: Element[]]
-function write([name, attributes, children = []]: Element): string {
+/** `text`: what is written inside it, where it has no children */
+export type Element = [name: string, attributes: Record<string, string | undefined>, children?: Element[], text?: string]
+export function write([name, attributes, children = [], text]: Element): string {
   const inside = Object.entries(attributes).flatMap(([k, v]) => (v === undefined ? [] : [` ${k}="${escape(v)}"`])).join('')
-  if (!children.length) return `<${name}${inside} />`
-  return `<${name}${inside}>${children.map(write).join('')}</${name}>`
+  if (!children.length && text === undefined) return `<${name}${inside} />`
+  return `<${name}${inside}>${text === undefined ? children.map(write).join('') : escape(text)}</${name}>`
 }
+export const XML_HEAD = '<?xml version="1.0" encoding="utf-8" standalone="yes"?>\n'
 export function cotXml(e: CotEvent): string {
   const { takv, contact, vmf, course, speed } = e.detail
   const detail: Element[] = [
@@ -141,6 +161,6 @@ export function cotXml(e: CotEvent): string {
     ['track', { course, speed }],
   ]
   // m-g: made by a machine, from GPS
-  return `<?xml version="1.0" encoding="utf-8" standalone="yes"?>\n${write(['event', { version: '2.0', uid: e.uid, type: e.type, time: e.time, start: e.start, stale: e.stale, how: 'm-g' },
+  return `${XML_HEAD}${write(['event', { version: '2.0', uid: e.uid, type: e.type, time: e.time, start: e.start, stale: e.stale, how: 'm-g' },
     [['detail', {}, detail], ['point', e.point]]])}`
 }

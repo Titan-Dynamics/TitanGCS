@@ -15,19 +15,22 @@ export function readRows(text: string): CotRow[] {
   } catch { return [] }
 }
 export const cotSettingsOf = (read: Read): CotSettings => ({
-  type: read('CoT_type', defaultCotSettings.type), details: read('CoT_CB_advancedMode', true),
-  interval: Math.min(3600, Math.max(1, read('CoT_updateRate', 10))), rows: readRows(read('CoTUID', '[]')),
+  // each vehicle's UID and callsign alone: TP's takv, endpoint and vmf are no longer asked for, nor sent
+  type: read('CoT_type', defaultCotSettings.type), details: true,
+  interval: Math.min(3600, Math.max(1, read('CoT_updateRate', defaultCotSettings.interval))), rows: readRows(read('CoTUID', '[]')).map(({ sysid, uid, callsign }) => ({ sysid, uid, callsign })),
 })
+/** An empty field says it of itself: the window shows no line for it. */
+export const NO_HOST = 'Enter the address to send to.'
 /** Where to, or why that won't do, in TP's words. */
 export function cotTarget(read: Read): Endpoint | string {
   const mode = read('CoT_mode', 'TakMulticast')
   const port = (key: string, first: number) => read(key, first)
   const good = (p: number) => Number.isInteger(p) && p >= 1 && p <= 65535
-  const badPort = 'Enter a port from 1 to 65535.', noHost = 'Enter the address to send to.'
+  const badPort = 'Enter a port from 1 to 65535.', noHost = NO_HOST
   if (mode === 'TakMulticast') {
     const group = read('CoT_mcast_group', '239.2.3.1').trim(), p = port('CoT_mcast_port', 6969), first = Number(group.split('.')[0])
     if (!/^\d+(\.\d+){3}$/.test(group) || first < 224 || first > 239 || group.split('.').some((n) => Number(n) > 255)) return 'Enter a multicast group, 224.0.0.0 to 239.255.255.255.'
-    return good(p) ? { kind: 'multicast', group, port: p, adapter: read('CoT_mcast_adapter', '') } : badPort
+    return good(p) ? { kind: 'multicast', group, port: p, adapter: read('CoT_mcast_adapter', '') || '*' } : badPort
   }
   if (mode === 'UdpClient' || mode === 'TcpClient') {
     const udp = mode === 'UdpClient', host = read(udp ? 'CoT_udp_host' : 'CoT_tcp_host', '').trim(), p = port(udp ? 'CoT_udp_port' : 'CoT_tcp_port', udp ? 4242 : 8087)

@@ -1,4 +1,5 @@
 import { ELEVATION_SOURCES } from '@tgcs/core/api/services.ts'
+import { SHOW_COT } from '../../map/tak.tsx'
 import { ELEVATION_SOURCE, elevationSource } from '@tgcs/core/api/services-config.ts'
 import { TfrStatus } from '../../map/airspace/Airspace.tsx'
 import { ADSB_MOST, ADSB_MOST_DEFAULT, ADSB_MODELS } from '../../map/airspace/traffic.ts'
@@ -34,7 +35,7 @@ const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{sa
 const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
   'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'MapType', ELEVATION_SOURCE, 'mapCache',
-  'Weather_Wind', WIND_HEIGHT, 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', 'showtfr', 'enableadsb', ADSB_MOST, ADSB_MODELS, 'ClickSwapMAV',
+  'Weather_Wind', WIND_HEIGHT, 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', SHOW_COT, 'showtfr', 'enableadsb', ADSB_MOST, ADSB_MODELS, 'ClickSwapMAV',
   ...all3D.filter((k) => k !== keys3D.hud), HAZE, TRACKPAD,
 ]
 /**
@@ -121,6 +122,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
           <Group title="Overlays">
             <Toggle label="Airports" setting="showairports" />
             <Toggle label="No-fly zones" setting="ShowNoFly" />
+            <Toggle label="Cursor on Target" setting={SHOW_COT} />
             <div className="fx g12" style={{ alignItems: 'center' }}>
               <Checkbox checked={traffic} onChange={(on) => void (on ? askTraffic() : Promise.resolve(true)).then((yes) => yes && setTraffic(on))}>ADS-B traffic</Checkbox>
               {/* how many at most, the nearest to the vehicle or to the middle of the map (by the maintainer) */}

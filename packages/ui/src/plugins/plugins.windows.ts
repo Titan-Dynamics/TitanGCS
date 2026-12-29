@@ -1,7 +1,12 @@
+import { createElement, type ComponentType } from 'react'
 import { lazy } from '../components/lazy.ts'
 import type { AppWindow } from '../windows/registry.ts'
 
-export const windows: AppWindow[] = [{
-  id: 'plugins', title: 'Plugins', width: 760, View: lazy(() => import('./Manager.tsx')),
-  tool: { group: 'Developer', text: 'Turn plugins on and off, and see what they may do' }, keywords: 'plugin extension add-on manager permissions',
-}]
+const later = (load: () => Promise<{ default: ComponentType }>): ComponentType => {
+  const View = lazy(load)
+  return () => createElement(View)
+}
+/** Ctrl+P, the button in SETTINGS, the Tools window and Search everything open it. TP Plugin/PluginUI.cs. */
+export const windows: AppWindow[] = [
+  { id: 'plugins', title: 'Plugin Manager', width: 1040, height: 480, popOut: { width: 1080, height: 520 }, keywords: 'plugins extensions add-ons enable disable permissions', View: later(() => import('./Manager.tsx')), tool: { group: 'TitanGCS', text: 'The plugins there are, what each may do, and which run' } },
+]

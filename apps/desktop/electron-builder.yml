@@ -45,7 +45,7 @@ mac:
   extendInfo:
     NSBluetoothAlwaysUsageDescription: TitanGCS connects to telemetry radios over Bluetooth.
     NSCameraUsageDescription: TitanGCS shows video from a capture device behind the HUD.
-    NSMicrophoneUsageDescription: TitanGCS records the sound of a capture device with its video.
+    NSMicrophoneUsageDescription: TitanGCS records the sound of a capture device with its video, and a plugin that listens may record from the microphone.
     NSLocalNetworkUsageDescription: TitanGCS connects to vehicles and video streams on your network.
     NSBonjourServices: [_mavlink._udp, _rtsp._udp]
     # the LRS backpack's own page, and vehicles' video and tiles, are plain http
