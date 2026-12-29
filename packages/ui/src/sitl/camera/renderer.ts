@@ -8,7 +8,9 @@ import { Clipmap } from './clipmap.ts'
 import { deckAt, SkyClouds } from './clouds.ts'
 import { bindProgram, filter, program, sharpen, target, type GL, type Program, type Target, type Values } from './gl.ts'
 import { HEIGHT, IMAGE, mercator, TILE } from './layers.ts'
+import { DROP_FLOATS, MOST_DROPS } from './lens.ts'
 import { NOISE, noisePicture } from './noise.ts'
+import { RainOnLens, streakFragment, streakVertex, waterFragment, waterVertex, wetFragment, type Rain } from './rain.ts'
 import * as shaders from './shaders.ts'
 import type { TileStore } from './tiles.ts'
 
@@ -26,10 +28,11 @@ const CLOUDS = 5
 const SUN_ELEVATION = 40, CLOUD_BASE = 2400, CLOUD_COVER = 0.42
 /**
  * The lens: vertical field of view at its center (degrees), barrel distortion, color fringing; the sensor: saturation, noise, how
- * much a bright light smears down its column, darker corners, s to read it out.
+ * much a bright light smears down its column, darker corners, s to read it out; how wide open it is for a drop on the glass, in
+ * halves of the picture's height.
  */
-const analog = { view: 76, k1: 0.2, k2: 0.04, fringe: 0.0045, saturation: 0.86, grain: 0.03, smear: 0.035, vignette: 0.36, readout: 0.01 }
-const digital = { view: 64, k1: 0.12, k2: 0.015, fringe: 0.0018, saturation: 1.1, grain: 0.016, smear: 0, vignette: 0.18, readout: 0.016 }
+const analog = { view: 76, k1: 0.2, k2: 0.04, fringe: 0.0045, saturation: 0.86, grain: 0.03, smear: 0.035, vignette: 0.36, readout: 0.01, open: 0.022 }
+const digital = { view: 64, k1: 0.12, k2: 0.015, fringe: 0.0018, saturation: 1.1, grain: 0.016, smear: 0, vignette: 0.18, readout: 0.016, open: 0.016 }
 const cameras: Record<CameraMode, typeof digital> = { 'Analog 480p': analog, 'Digital 720p': digital, 'Digital 1080p': { ...digital, grain: 0.014 } }
 
 export interface View {
@@ -43,6 +46,7 @@ export interface View {
 }
 type Vec3 = [number, number, number]
 type Axes = readonly [Vec3, Vec3, Vec3]
+const mixed = (a: Vec3, b: Vec3, t: number) => a.map((v, i) => v + (b[i]! - v) * t) as Vec3
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 /** Right, up and back of a camera that looks along the body's nose: east, north, up. */
@@ -70,7 +74,7 @@ function groundMesh(): { points: Float32Array; index: Uint32Array } {
   return { points, index }
 }
 
-type Name = 'sky' | 'clouds' | 'ground' | 'bright' | 'shrink' | 'blur' | 'camera' | 'analog' | 'pack'
+type Name = 'sky' | 'clouds' | 'ground' | 'bright' | 'shrink' | 'blur' | 'camera' | 'analog' | 'pack' | 'water' | 'wet' | 'streaks'
 /** What the cameras of all vehicles share. */
 export class Shared {
   readonly gl: GL
@@ -82,6 +86,8 @@ export class Shared {
   readonly samples: number
   readonly #triangle: WebGLVertexArrayObject
   readonly #ground: WebGLVertexArrayObject
+  readonly #drops: { array: WebGLVertexArrayObject; buffer: WebGLBuffer }
+  readonly #nothing: WebGLVertexArrayObject
 
   constructor(gl: GL) {
     this.gl = gl
@@ -92,6 +98,7 @@ export class Shared {
       bright: program(gl, s.quadVertex, s.brightFragment, 'in_pos'), shrink: program(gl, s.quadVertex, s.shrinkFragment, 'in_pos'),
       blur: program(gl, s.quadVertex, s.blurFragment, 'in_pos'), camera: program(gl, s.cameraVertex, s.cameraFragment, 'in_pos'),
       analog: program(gl, s.quadVertex, s.analogFragment, 'in_pos'), pack: program(gl, s.quadVertex, s.packFragment, 'in_pos'),
+      water: program(gl, waterVertex, waterFragment, 'in_drop'), wet: program(gl, s.quadVertex, wetFragment, 'in_pos'), streaks: program(gl, streakVertex, streakFragment, 'in_none'),
     }
     const counts = [...(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) as Int32Array)]
     this.samples = Math.min(...counts.filter((n) => n > 1), Infinity)
@@ -106,6 +113,17 @@ export class Shared {
     const mesh = groundMesh()
     this.#triangle = this.#vertices(new Float32Array([-1, -1, 3, -1, -1, 3]))
     this.#ground = this.#vertices(mesh.points, mesh.index)
+    this.#nothing = gl.createVertexArray()
+    this.#drops = { array: gl.createVertexArray(), buffer: gl.createBuffer() }
+    gl.bindVertexArray(this.#drops.array)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.#drops.buffer)
+    gl.bufferData(gl.ARRAY_BUFFER, MOST_DROPS * DROP_FLOATS * 4, gl.DYNAMIC_DRAW)
+    for (const i of [0, 1]) {
+      gl.enableVertexAttribArray(i)
+      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, DROP_FLOATS * 4, i * 16)
+      gl.vertexAttribDivisor(i, 1)
+    }
+    gl.bindVertexArray(null)
   }
   #vertices(points: Float32Array, index?: Uint32Array): WebGLVertexArrayObject {
     const gl = this.gl, array = gl.createVertexArray()
@@ -126,6 +144,19 @@ export class Shared {
     this.gl.bindVertexArray(this.#triangle)
     this.gl.drawArrays(this.gl.TRIANGLES, 0, 3)
   }
+  /** Drops on a lens (LensWater.write). */
+  drops(of: Float32Array, count: number): void {
+    const gl = this.gl
+    gl.bindVertexArray(this.#drops.array)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.#drops.buffer)
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, of, 0, count * DROP_FLOATS)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
+  }
+  /** Drops in the air, which the shader has the places of. */
+  streaks(count: number): void {
+    this.gl.bindVertexArray(this.#nothing)
+    this.gl.drawArraysInstanced(this.gl.TRIANGLE_STRIP, 0, 4, count)
+  }
   /** The rings of the ground up to so far, the furthest first. */
   ground(reach: number): void {
     const gl = this.gl, ring = Math.min(RINGS - 1, Math.max(1, Math.ceil(Math.log(reach / RING_FIRST) / Math.log(RING_LAST / RING_FIRST) * (RINGS - 1))))
@@ -135,6 +166,8 @@ export class Shared {
   }
 }
 
+/** what a picture is drawn in, one after the other */
+type Frames = { draw: WebGLFramebuffer; buffer: WebGLRenderbuffer | null; scene: Target; clouds: Target; glow1: [Target, Target]; glow2: [Target, Target]; soft1: [Target, Target]; soft2: [Target, Target]; water: Target; wet: Target; camera: Target; link: Target; pack: Target }
 interface Waiting { buffer: WebGLBuffer; done: WebGLSync | null; at: number; dt: number }
 export interface Picture { data: Uint8Array<ArrayBuffer>; width: number; height: number; /** when it was drawn, ms */ at: number }
 
@@ -144,7 +177,7 @@ export class Renderer {
   readonly #image: Clipmap
   readonly #height: Clipmap
   #mode: CameraMode = 'Digital 720p'
-  #frames: { draw: WebGLFramebuffer; buffer: WebGLRenderbuffer | null; scene: Target; clouds: Target; glow1: [Target, Target]; glow2: [Target, Target]; camera: Target; link: Target; pack: Target } | undefined
+  #frames: Frames | undefined
   /** the half width and height of the picture, as tangents of angles, and of the scene the lens takes it from */
   #half: [number, number] = [1, 1]
   #sceneHalf: [number, number] = [1, 1]
@@ -162,6 +195,7 @@ export class Renderer {
   #rolling = 0
   #rollSpeed = 0
   #clock = 0
+  readonly #rain = new RainOnLens()
 
   constructor(shared: Shared, store: TileStore) {
     this.#shared = shared
@@ -200,6 +234,7 @@ export class Renderer {
     }
     this.#frames = {
       draw, buffer, scene, clouds: light(2), glow1: [light(4), light(4)], glow2: [light(16), light(16)],
+      soft1: [light(4), light(4)], soft2: [light(16), light(16)], water: target(gl, w / 2, h / 2, gl.RGBA16F), wet: target(gl, w / 2, h / 2, gl.RGBA16F),
       camera: target(gl, w, h, gl.RGBA8), link: target(gl, w, h, gl.RGBA8), pack: target(gl, w / 4, (h * 3) / 2, gl.RGBA8),
     }
     this.#buffers = Array.from({ length: 3 }, () => {
@@ -223,9 +258,9 @@ export class Renderer {
 
   /**
    * Draws the picture, which read() has a moment later. `dt`: s since the last. `weak`: how bad the analog signal is, 0..1.
-   * `wind`: m/s the air moves east and north. False when three are still being read back: this one is left out.
+   * `wind`: m/s the clouds move east and north. False when three are still being read back: this one is left out.
    */
-  render(view: View, dt: number, weak: number, wind: readonly [number, number], at: number): boolean {
+  render(view: View, dt: number, weak: number, wind: readonly [number, number], at: number, rain: Rain = { rate: 0, wind: [0, 0] }): boolean {
     const f = this.#frames, buffer = this.#buffers.shift()
     if (!f || !buffer) return false
     const { gl, programs } = this.#shared, m = cameras[this.#mode], { width: w, height: h } = cameraPicture[this.#mode]
@@ -247,8 +282,11 @@ export class Renderer {
     const azimuth = ((view.lat >= 0 ? 150 : 30) * Math.PI) / 180, elevation = (SUN_ELEVATION * Math.PI) / 180
     const sun: Vec3 = [Math.sin(azimuth) * Math.cos(elevation), Math.cos(azimuth) * Math.cos(elevation), Math.sin(elevation)]
     const above = alt - this.#ground
+    // none of it is over the clouds it falls from
+    const base = this.#shared.clouds.sky?.base ?? this.#ground + CLOUD_BASE, wet = this.#rain
+    wet.step(dt, alt < base ? rain : { ...rain, rate: 0 }, { x: (here.x - this.#anchor.x) * meters, y: (this.#anchor.y - here.y) * meters, alt }, axes, view.shake, w / h)
     const common: Values = {
-      u_sun: sun, u_cam: [(here.x - this.#anchor.x) * meters, (this.#anchor.y - here.y) * meters, alt], u_noise: 0,
+      u_rain: wet.dark, u_sun: sun, u_cam: [(here.x - this.#anchor.x) * meters, (this.#anchor.y - here.y) * meters, alt], u_noise: 0,
       // clear sky near the layer of clouds
       u_cloud: [this.#ground + CLOUD_BASE, CLOUD_COVER * Math.min(1, Math.max(0, (CLOUD_BASE - 300 - above) / 500)), -this.#drift[0], -this.#drift[1]],
     }
@@ -291,8 +329,21 @@ export class Renderer {
       gl.blitFramebuffer(0, 0, f.scene.width, f.scene.height, 0, 0, f.scene.width, f.scene.height, gl.COLOR_BUFFER_BIT, gl.NEAREST)
     }
 
-    // the glow: what overflows the sensor, blurred at two sizes
     const pixel = (t: Target) => [1 / t.width, 1 / t.height], [a1, b1] = f.glow1, [a2, b2] = f.glow2
+    // what is seen of the sky in rain: a drop has much of it in it
+    const dull = mixed([0.5, 0.62, 0.85], [0.52, 0.57, 0.62], wet.dark[0])
+    if (wet.streaks) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f.scene.frame)
+      gl.viewport(0, 0, f.scene.width, f.scene.height)
+      gl.enable(gl.BLEND)
+      // the alpha is how much of the sun there is, and stays
+      gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
+      bindProgram(gl, programs.streaks, { u_right: right, u_up: up, u_back: back, ...wet.falling, u_src_tan: this.#sceneHalf, u_size: [f.scene.width, f.scene.height], u_dull: dull })
+      this.#shared.streaks(wet.streaks)
+      gl.disable(gl.BLEND)
+    }
+    if (wet.count || wet.rate) this.#wet(f, m, dull, [right[2], up[2], back[2]])
+    // the glow: what overflows the sensor, blurred at two sizes
     this.#pass('bright', a1, f.scene, { u_px: pixel(f.scene), u_exposure: this.#exposure, u_knee: 1 })
     this.#pass('blur', b1, a1, { u_step: [1 / a1.width, 0] })
     this.#pass('blur', a1, b1, { u_step: [0, 1 / a1.height] })
@@ -309,7 +360,9 @@ export class Renderer {
     this.#bind(1, gl.TEXTURE_2D, a1.texture)
     this.#bind(2, gl.TEXTURE_2D, a2.texture)
     this.#bind(3, gl.TEXTURE_2D, this.#shared.noise)
+    this.#bind(4, gl.TEXTURE_2D, f.wet.texture)
     this.#pass('camera', f.camera, f.scene, {
+      u_wet: 4, u_drops: wet.count || wet.rate ? 1 : 0,
       u_scene: 0, u_glow1: 1, u_glow2: 2, u_noise: 3, u_sun_uv: [(su / tx) * 0.5 + 0.5, (sv / ty) * 0.5 + 0.5, front ? 1 : 0],
       u_tan: this.#half, u_src_tan: this.#sceneHalf, u_lens: [m.k1, m.k2, m.fringe], u_turn: this.#turned(axes, m.readout, dt),
       u_shake: [view.shake ? 0.0007 : 0, 2.3, Math.random()], u_exposure: this.#exposure, u_sun_q: [su * bend, sv * bend],
@@ -328,6 +381,34 @@ export class Renderer {
     this.#waiting.push({ buffer, done: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), at, dt })
     gl.flush()
     return true
+  }
+  /** What the lens has through the water on it (rain.ts). */
+  #wet(f: Frames, m: typeof digital, dull: Vec3, high: Vec3): void {
+    const { gl, programs } = this.#shared, [a1, b1] = f.soft1, [a2, b2] = f.soft2, wide = f.water.width / f.water.height
+    this.#pass('shrink', a1, f.scene, { u_px: [1 / f.scene.width, 1 / f.scene.height] })
+    this.#pass('blur', b1, a1, { u_step: [1 / a1.width, 0] })
+    this.#pass('blur', a1, b1, { u_step: [0, 1 / a1.height] })
+    this.#pass('shrink', a2, a1, { u_px: [1 / a1.width, 1 / a1.height] })
+    this.#pass('blur', b2, a2, { u_step: [1.5 / a2.width, 0] })
+    this.#pass('blur', a2, b2, { u_step: [0, 1.5 / a2.height] })
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f.water.frame)
+    gl.viewport(0, 0, f.water.width, f.water.height)
+    gl.clearColor(0, 0, 0, 0)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    if (this.#rain.count) {
+      gl.enable(gl.BLEND)
+      gl.blendFunc(gl.ONE, gl.ONE)
+      this.#bind(0, gl.TEXTURE_2D, this.#shared.noise)
+      bindProgram(gl, programs.water, { u_noise: 0, u_wide: wide })
+      this.#shared.drops(this.#rain.instances, this.#rain.count)
+      gl.disable(gl.BLEND)
+    }
+    this.#bind(1, gl.TEXTURE_2D, a2.texture)
+    this.#bind(2, gl.TEXTURE_2D, f.water.texture)
+    this.#pass('wet', f.wet, a1, {
+      u_softer: 1, u_water: 2, u_tan: this.#half, u_src_tan: this.#sceneHalf, u_lens: [m.k1, m.k2, m.fringe], u_wide: wide, u_open: m.open,
+      u_mist: 0.12 * this.#rain.dark[0], u_high: high, u_dull: dull,
+    })
   }
   #bind(unit: number, kind: number, texture: WebGLTexture): void {
     this.#shared.gl.activeTexture(this.#shared.gl.TEXTURE0 + unit)
@@ -386,7 +467,7 @@ export class Renderer {
     this.#buffers = []
     this.#waiting = []
     if (!f) return
-    for (const t of [f.scene, f.clouds, ...f.glow1, ...f.glow2, f.camera, f.link, f.pack]) {
+    for (const t of [f.scene, f.clouds, ...f.glow1, ...f.glow2, ...f.soft1, ...f.soft2, f.water, f.wet, f.camera, f.link, f.pack]) {
       gl.deleteFramebuffer(t.frame)
       gl.deleteTexture(t.texture)
     }

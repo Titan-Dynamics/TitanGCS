@@ -3,7 +3,7 @@ import { EARTH_RADIUS } from '@tgcs/core/mission/geodesy.ts'
 import { cloudMap } from '../../map/weather-shaders.ts'
 import { HEIGHT, IMAGE } from './layers.ts'
 
-const head = `#version 300 es
+export const head = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -28,6 +28,12 @@ uniform vec4 u_deck;
 uniform float u_live;      // 1 while there are any: they take the place of the ones made up here
 uniform sampler2D u_clouds;      // their picture, times its alpha
 uniform vec2 u_scene_px;   // a pixel of the scene
+uniform vec2 u_rain;       // how much of the sky is rain cloud, and how much of the light the rain takes in a meter
+
+// The sky it rains from: one gray, brightest overhead.
+vec3 dullSky(vec3 d) {
+    return vec3(0.56, 0.61, 0.67) * mix(0.72, 1.0, sqrt(clamp(d.z, 0.0, 1.0)));
+}
 
 vec3 skyColor(vec3 d) {
     float up = clamp(d.z, 0.0, 1.0), mu = dot(d, u_sun);
@@ -62,6 +68,13 @@ export const skyFragment = `${scene}
 uniform vec3 u_right, u_up, u_fwd;      // the picture's axes; right and up reach to its edges
 in vec2 v_ndc;
 out vec4 f_color;
+void rainCloud(vec3 d) {      // over all that is there, with some of its shape
+    if (u_rain.x <= 0.0) return;
+    vec2 at = (u_cam.xy + d.xy * 1100.0 / max(d.z, 0.04) + u_cloud.zw) / 9000.0;
+    float shape = texture(u_noise, at).r * 0.6 + texture(u_noise, at * 2.7 + 0.4).r * 0.4 - 0.5;
+    f_color.rgb = mix(f_color.rgb, dullSky(d) * (1.0 + 0.55 * shape * smoothstep(0.02, 0.35, d.z)), u_rain.x);
+    f_color.a *= 1.0 - u_rain.x;
+}
 void main() {
     vec3 d = normalize(u_fwd + v_ndc.x * u_right + v_ndc.y * u_up);
     float mu = dot(d, u_sun);
@@ -71,6 +84,7 @@ void main() {
         float open = 1.0 - cloud.a * 0.97;
         c = c * (1.0 - cloud.a) + cloud.rgb + vec3(1.0, 0.94, 0.82) * 300.0 * smoothstep(0.999976, 0.999990, mu) * open;
         f_color = vec4(c, open);
+        rainCloud(d);
         return;
     }
     // The cloud layer is a shell round the Earth: it comes down to the horizon instead of running on for ever.
@@ -90,6 +104,7 @@ void main() {
     // the sun's disc, far brighter than anything else: the lens and the sensor make the rest of it
     c += vec3(1.0, 0.94, 0.82) * 300.0 * smoothstep(0.999976, 0.999990, mu) * through;
     f_color = vec4(c, through);       // alpha: how much of the sun shows here (the ground writes 0)
+    rainCloud(d);
 }
 `
 
@@ -271,11 +286,14 @@ void main() {
         }
     } else shade = cloudCover(wp + u_sun.xy * ((u_cloud.x - z) / u_sun.z));
     float shadow = 1.0 - 0.62 * shade;
-    vec3 c = albedo * 3.4 * (vec3(1.0, 0.95, 0.87) * relief * shadow * 0.80 + vec3(0.50, 0.62, 0.80) * 0.24);
+    vec3 light = vec3(1.0, 0.95, 0.87) * relief * shadow * 0.80 + vec3(0.50, 0.62, 0.80) * 0.24;
+    // in the rain it comes from all of the sky, and wet ground is darker
+    light = mix(light, vec3(0.92, 0.97, 1.02) * 0.27 * mix(1.0, n.z, 0.5), u_rain.x);
+    vec3 c = mix(albedo, pow(albedo, vec3(1.12)) * 0.82, u_rain.x) * 3.4 * light;
 
     // Air between here and there: it dims what is far, blue first, and adds its own light.
-    vec3 keep = exp(-dist * vec3(0.85, 1.2, 1.9) / 36000.0);
-    c = c * keep + skyColor(normalize(vec3(v_rel.xy, 0.0))) * (1.0 - keep);
+    vec3 keep = exp(-dist * (vec3(0.85, 1.2, 1.9) / 36000.0 + u_rain.y)), level = normalize(vec3(v_rel.xy, 0.0));
+    c = c * keep + mix(skyColor(level), dullSky(level), u_rain.x) * (1.0 - keep);
     if (u_live > 0.5) {
         // clouds are before what is on their other side; a hill goes up into them softly
         float beyond = (u_deck.x > 0.0 ? 1.0 : -1.0) * (v_rel.z + dot(v_en, v_en) / (2.0 * EARTH_R) - u_deck.x);
@@ -373,6 +391,8 @@ uniform float u_exposure;
 uniform vec2 u_sun_q;        // the sun in the picture (same units as v_q * u_tan)
 uniform vec4 u_look;         // saturation, sensor noise, vertical smear (CCD), vignette
 uniform vec2 u_seed;
+uniform sampler2D u_wet;     // what is seen through the water on the glass, times how much of it there is
+uniform float u_drops;       // 1 while there is any
 in vec2 v_q;
 flat in float v_sun;
 out vec4 f_color;
@@ -430,6 +450,10 @@ void main() {
     c.r = texture(u_scene, sceneUV(p, 1.0 + u_lens.z)).r;
     c.g = texture(u_scene, sceneUV(p, 1.0)).g;
     c.b = texture(u_scene, sceneUV(p, 1.0 - u_lens.z)).b;
+    if (u_drops > 0.5) {
+        vec4 wet = texture(u_wet, v_q * 0.5 + 0.5);
+        c = c * (1.0 - wet.a) + wet.rgb;
+    }
     c *= u_exposure;
     vec2 uv = sceneUV(p, 1.0);
     c += texture(u_glow1, uv).rgb * 0.30 + texture(u_glow2, uv).rgb * 0.55;      // light spilling round bright things

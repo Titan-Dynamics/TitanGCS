@@ -43,7 +43,7 @@ it('tells the window that draws it where the vehicle is, and streams its picture
   await camera.set({ on: true })
   expect(camera.status).toMatchObject({ on: true, live: false, watching: 0, port: PORT, error: '' })
   const fed = camera.feed(window.signal, (f) => feed.push(f))
-  expect(feed[0]).toEqual({ t: 'set', mode: 'Analog 480p', fps: 30, noise: 33, watching: 0, home: { lat: 34, lng: -118, heading: 90 }, wind: { speed: 3, direction: 270 } })
+  expect(feed[0]).toEqual({ t: 'set', mode: 'Analog 480p', fps: 30, noise: 33, rain: 0, watching: 0, home: { lat: 34, lng: -118, heading: 90 }, wind: { speed: 3, direction: 270 } })
   for (let i = 0; i < 40; i++) udp.send(packet(34, -118, 240 + i, 0), flightGearPort(INSTANCE), '127.0.0.1')
   await vi.waitFor(() => expect(feed.flatMap((f) => (f.t === 'poses' ? f.poses : [])).at(-1)).toMatchObject({ step: 40, height: expect.closeTo(39, 6) }))
   udp.close()

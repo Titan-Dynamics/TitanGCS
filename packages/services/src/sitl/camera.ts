@@ -95,8 +95,8 @@ export class Camera {
     await server.close()
   }
   #tell(): void {
-    const { mode, fps, noise } = this.#options, { home: { lat, lng, heading }, wind } = this.#place
-    this.#drawer?.send({ t: 'set', mode, fps, noise, watching: this.#server?.watching ?? 0, home: { lat, lng, heading }, wind })
+    const { mode, fps, noise, rain } = this.#options, { home: { lat, lng, heading }, wind } = this.#place
+    this.#drawer?.send({ t: 'set', mode, fps, noise, rain, watching: this.#server?.watching ?? 0, home: { lat, lng, heading }, wind })
   }
 
   /** For the window that draws it, the last one that asks. Ends once the camera is off, or the window has gone. */

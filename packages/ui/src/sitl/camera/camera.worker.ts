@@ -5,6 +5,7 @@ import type { ShownSky } from '../../map/shown-sky.ts'
 import { Encoder } from './encoder.ts'
 import { HEIGHT, mercator, tileHeight, type Fetched } from './layers.ts'
 import { CAMERA_HEIGHT, Renderer, Shared, type Picture, type View } from './renderer.ts'
+import type { Rain } from './rain.ts'
 import { TileStore } from './tiles.ts'
 import { Track } from './track.ts'
 
@@ -12,6 +13,8 @@ export type ToCamera =
   | { t: 'open' | 'close'; instance: number }
   | { t: 'feed'; instance: number; feed: CameraFeed }
   | { t: 'armed'; instance: number; armed: boolean }
+  /** the rain the map shows where it is, mm/h */
+  | { t: 'rain'; instance: number; rate: number }
   /** a small picture of what it draws, now and then */
   | { t: 'preview'; instance: number; on: boolean }
   /** the clouds of the map's weather, for all of them; without it they have a sky of their own */
@@ -46,8 +49,12 @@ function graphics(): Shared {
   return shared
 }
 
+/** What the slider's percents are, mm/h: drizzle, and a downpour at the end. */
+export const rainOfSlider = (percent: number): number => 60 * (percent / 100) ** 2
+
 class Drawer {
   armed = false
+  rain = 0
   preview = false
   readonly #instance: number
   readonly #track = new Track()
@@ -132,6 +139,7 @@ class Drawer {
     if (this.#encoder?.mode !== s.mode || this.#encoder.fps !== s.fps) this.#open(s)
     // the air moves away from where the wind comes from
     const from = (s.wind.direction * Math.PI) / 180, speed = 2.5 + 1.6 * s.wind.speed, wind = [-Math.sin(from) * speed, -Math.cos(from) * speed] as const
+    const rain: Rain = { rate: Math.max(this.rain, rainOfSlider(s.rain)), wind: [-Math.sin(from) * s.wind.speed, -Math.cos(from) * s.wind.speed] }
     if (!view) {
       // Nothing says where it is: there is no stream. The map at home is loaded meanwhile, so that the stream starts with it there.
       if (this.#live) {
@@ -142,7 +150,7 @@ class Drawer {
     } else if (!this.#encoder?.behind) {
       // a weak signal comes and goes: the slider sets how bad it is on average
       this.#weather = Math.min(1, Math.max(0, this.#weather + (Math.random() - 0.5) * 0.9 * Math.sqrt(dt) - (this.#weather - 0.5) * 0.6 * dt))
-      this.#live = this.#renderer.render(view, dt, isAnalog(s.mode) ? (s.noise / 100) * (0.72 + 0.56 * this.#weather) : 0, wind, now) || this.#live
+      this.#live = this.#renderer.render(view, dt, isAnalog(s.mode) ? (s.noise / 100) * (0.72 + 0.56 * this.#weather) : 0, wind, now, rain) || this.#live
     }
     this.#last = now
     setTimeout(this.#read, 2)
@@ -243,6 +251,7 @@ self.onmessage = ({ data: m }: MessageEvent<ToCamera>) => {
     case 'close': close(m.instance); break
     case 'feed': drawer?.feed(m.feed); break
     case 'armed': if (drawer) drawer.armed = m.armed; break
+    case 'rain': if (drawer) drawer.rain = m.rate; break
     case 'preview': if (drawer) drawer.preview = m.on; break
   }
 }

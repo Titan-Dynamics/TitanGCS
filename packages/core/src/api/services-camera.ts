@@ -22,10 +22,12 @@ export interface CameraOptions {
   fps: number
   /** the analog signal: 0 clean, 100 lost */
   noise: number
+  /** on its lens and before it: 0 none, 100 a downpour. What falls on the map comes on top (ui/sitl/camera) */
+  rain: number
   /** the RTSP port */
   port: number
 }
-export const cameraDefaults: CameraOptions = { mode: 'Analog 480p', fps: 30, noise: 33, port: 8554 }
+export const cameraDefaults: CameraOptions = { mode: 'Analog 480p', fps: 30, noise: 33, rain: 0, port: 8554 }
 /** What a camera is, and how its stream goes. */
 export interface SitlCamera extends CameraOptions {
   on: boolean
@@ -50,13 +52,13 @@ export interface CameraPose {
 /** What the window that draws the picture is told. */
 export type CameraFeed =
   /** first, and when any of it changes. `wind`: m/s, and where it blows from */
-  | { t: 'set'; mode: CameraMode; fps: number; noise: number; watching: number; home: { lat: number; lng: number; heading: number }; wind: { speed: number; direction: number } }
+  | { t: 'set'; mode: CameraMode; fps: number; noise: number; rain: number; watching: number; home: { lat: number; lng: number; heading: number }; wind: { speed: number; direction: number } }
   | { t: 'poses'; poses: CameraPose[] }
   /** a player waits for a key frame */
   | { t: 'key' }
 
 const shape = {
-  mode: z.enum(cameraModes), fps: z.number().int().min(cameraRates[0]).max(cameraRates.at(-1)!), noise: z.number().min(0).max(100), port: z.number().int().min(1024).max(65535),
+  mode: z.enum(cameraModes), fps: z.number().int().min(cameraRates[0]).max(cameraRates.at(-1)!), noise: z.number().min(0).max(100), rain: z.number().min(0).max(100), port: z.number().int().min(1024).max(65535),
 }
 /** With a start. `port` is the first to try; a swarm's vehicles have the ones after it, in their order. */
 export const cameraAtStart = z.object({ on: z.boolean(), ...shape }).default({ on: false, ...cameraDefaults })

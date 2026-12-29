@@ -2,13 +2,14 @@
 import { create } from 'zustand'
 import type { CameraOptions, SitlCamera } from '@tgcs/core/api/services-camera.ts'
 import { showError } from '../../components/dialogs.tsx'
-import { useShownSky, type ShownSky } from '../../map/shown-sky.ts'
+import { rainAt, useShownRain, useShownSky, type ShownSky } from '../../map/shown-sky.ts'
 import { services } from '../../stores/clients.ts'
 import { onSettings, readSetting } from '../../stores/settings.ts'
 import { readField, useVehicles } from '../../stores/vehicles.ts'
 import { leaveHud } from '../hud-video.ts'
 import { simulated, useSitl } from '../run.ts'
 import type { FromCamera, ToCamera } from './camera.worker.ts'
+import { mercator } from './layers.ts'
 
 /** How the drawing of each goes, by instance. */
 export interface Drawn { fps: number; /** tiles still to come */ loading: number; online: boolean }
@@ -60,7 +61,7 @@ function open(instance: number): void {
     tell({ t: 'sky', sky })
   }
   tell({ t: 'open', instance })
-  tell({ t: 'armed', instance, armed: isArmed(instance) })
+  about(instance)
   tell({ t: 'preview', instance, on: previews.has(instance) })
   const mine = () => feeds.get(instance) === abort
   void services.call('sitl.cameraFeed', { instance }, { signal: abort.signal, onProgress: (feed) => { if (mine()) tell({ t: 'feed', instance, feed }) } })
@@ -79,10 +80,17 @@ function sync(): void {
   for (const i of useSitl.getState().status.instances ?? []) if (i.camera.on && !feeds.has(i.instance)) open(i.instance)
 }
 
-/** The motors shake it. */
-function isArmed(instance: number): boolean {
+/** Its autopilot, once it is connected. */
+function vehicleOf(instance: number): string | undefined {
   const sysid = useSitl.getState().status.instances?.find((i) => i.instance === instance)?.sysid, { vehicles } = useVehicles.getState()
-  return simulated().some((l) => l.vehicles.some((v) => vehicles[v]?.sysid === sysid && vehicles[v]?.compid === 1 && readField<boolean>('armed', v) === true))
+  return simulated().flatMap((l) => l.vehicles).find((v) => vehicles[v]?.sysid === sysid && vehicles[v]?.compid === 1)
+}
+/** What is new about where a camera is: the motors shake it, and the rain the map shows falls on it too. */
+function about(instance: number): void {
+  const v = vehicleOf(instance), lat = readField('lat', v), lng = readField('lng', v)
+  tell({ t: 'armed', instance, armed: v !== undefined && readField<boolean>('armed', v) === true })
+  const at = v !== undefined && lat && lng ? mercator(lat, lng) : undefined
+  tell({ t: 'rain', instance, rate: at ? rainAt(useShownRain.getState().rain, at.x, at.y) : 0 })
 }
 
 /** The map's clouds, while its weather and their part of it are on: also with the map away, as on the SITL screen. */
@@ -100,7 +108,7 @@ export function followCameras(): void {
   useShownSky.subscribe(followSky)
   onSettings(followSky)
   sync()
-  setInterval(() => { for (const instance of feeds.keys()) tell({ t: 'armed', instance, armed: isArmed(instance) }) }, 1000)
+  setInterval(() => { for (const instance of feeds.keys()) about(instance) }, 1000)
   // what the Video tab had before a simulator that ended with the app
   void services.call('sitl.status', {}).then((s) => { if (!s.running) return leaveHud() }, () => undefined)
 }

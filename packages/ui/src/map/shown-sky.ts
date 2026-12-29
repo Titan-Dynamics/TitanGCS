@@ -1,6 +1,9 @@
 /** The weather's clouds as the map last showed them, for what else draws the same sky: the simulated vehicles' cameras (sitl/camera). */
 import { create } from 'zustand'
 import type { Tiers } from './cloud-map.ts'
+import { rainOf } from './radar.ts'
+import type { RainMap } from './rain-map.ts'
+import { nearest, type Field } from './weather.ts'
 
 export interface ShownSky {
   tiers: Tiers
@@ -12,3 +15,14 @@ export interface ShownSky {
   low: number; base: number
 }
 export const useShownSky = create<{ sky: ShownSky | undefined }>(() => ({ sky: undefined }))
+
+/** Its rain, while a map shows it: what radars measured, and the forecast's for where none covers a place. */
+export interface ShownRain { radar: Pick<RainMap, 'at'> | undefined; field: Field | undefined }
+export const useShownRain = create<{ rain: ShownRain | undefined }>(() => ({ rain: undefined }))
+/** How hard it rains at a place by that, in mm/h. */
+export function rainAt(rain: ShownRain | undefined, x: number, y: number): number {
+  const dbz = rain?.radar?.at(x, y)
+  if (dbz !== undefined) return rainOf(dbz)
+  const forecast = rain?.field && nearest(rain.field, x, y)
+  return forecast ? (forecast.rain * 60) / forecast.minutes : 0
+}

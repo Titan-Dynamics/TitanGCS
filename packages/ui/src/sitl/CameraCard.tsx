@@ -6,35 +6,38 @@ import { readSetting, useSetting, writeSetting } from '../stores/index.ts'
 import { setCamera, useDrawn, watchPreview } from './camera/index.ts'
 import { OptionCard } from './OptionCard.tsx'
 
-const KEYS = { on: 'SITL_Camera', mode: 'SITL_CameraMode', fps: 'SITL_CameraFps', noise: 'SITL_CameraNoise', port: 'SITL_CameraPort' } as const
+const KEYS = { on: 'SITL_Camera', mode: 'SITL_CameraMode', fps: 'SITL_CameraFps', noise: 'SITL_CameraNoise', rain: 'SITL_CameraRain', port: 'SITL_CameraPort' } as const
 const d = cameraDefaults
 const keep = (changes: Partial<CameraAtStart>): void => { for (const [k, v] of Object.entries(changes)) writeSetting(KEYS[k as keyof typeof KEYS], v) }
 /** What was chosen last, where it can be used: a settings file can have anything. */
-const usable = (s: { mode: string; fps: number; noise: number; port: number }): CameraOptions => ({
+const percent = (v: number, first: number) => (v >= 0 && v <= 100 ? v : first)
+const usable = (s: { mode: string; fps: number; noise: number; rain: number; port: number }): CameraOptions => ({
   mode: cameraModes.find((m) => m === s.mode) ?? d.mode, fps: cameraRates.find((r) => r === s.fps) ?? d.fps,
-  noise: s.noise >= 0 && s.noise <= 100 ? s.noise : d.noise, port: Number.isInteger(s.port) && s.port >= 1024 && s.port <= 65_535 ? s.port : d.port,
+  noise: percent(s.noise, d.noise), rain: percent(s.rain, d.rain), port: Number.isInteger(s.port) && s.port >= 1024 && s.port <= 65_535 ? s.port : d.port,
 })
 /** One vehicle has it on until it is ticked off; a swarm's are off until each is started. */
 export const cameraAtStart = (swarm = false): CameraAtStart => ({
   on: !swarm && readSetting(KEYS.on, true),
-  ...usable({ mode: readSetting(KEYS.mode, d.mode as string), fps: readSetting(KEYS.fps, d.fps), noise: readSetting(KEYS.noise, d.noise), port: readSetting(KEYS.port, d.port) }),
+  ...usable({ mode: readSetting(KEYS.mode, d.mode as string), fps: readSetting(KEYS.fps, d.fps), noise: readSetting(KEYS.noise, d.noise), rain: readSetting(KEYS.rain, d.rain), port: readSetting(KEYS.port, d.port) }),
 })
 
 
-/** `onDrag`: the noise while its slider is dragged */
-function Options({ value, onChange, onDrag, portLocked }: { value: CameraOptions; onChange(changes: Partial<CameraOptions>): void; onDrag?(noise: number): void; portLocked?: boolean }) {
+/** `onDrag`: the noise or the rain while its slider is dragged */
+function Options({ value, onChange, onDrag, portLocked }: { value: CameraOptions; onChange(changes: Partial<CameraOptions>): void; onDrag?(changes: Partial<CameraOptions>): void; portLocked?: boolean }) {
   // while it is dragged: what the services tell back is a moment behind
-  const [noise, setNoise] = useState<number>()
+  const [dragged, setDragged] = useState<Partial<CameraOptions>>({})
+  const slider = (label: string, key: 'noise' | 'rain') => (
+    <KeyValue name={label}>
+      <div style={{ width: 204 }}><Slider label={label} min={0} max={100} value={dragged[key] ?? value[key]} onChange={(n) => { setDragged({ [key]: n }); onDrag?.({ [key]: n }) }} onCommit={(n) => { setDragged({}); onChange({ [key]: n }) }} /></div>
+    </KeyValue>
+  )
   return (
     <>
       <Segmented<CameraMode> look="accent" label="Camera mode" value={value.mode} options={cameraModes.map((m) => ({ value: m, label: m }))} onChange={(mode) => onChange({ mode })} />
       <KeyValue name="FPS"><Select label="FPS" onCard width={96} value={value.fps} onChange={(fps) => onChange({ fps })} options={cameraRates.map((r) => ({ value: r as number, label: String(r) }))} /></KeyValue>
       <KeyValue name="Port"><NumberField aria-label="Camera port" data-tip={portLocked ? 'Stop the camera to change it' : 'RTSP'} onCard width={96} min={1024} max={65535} decimals={0} disabled={portLocked} value={value.port} onChange={(port) => onChange({ port })} /></KeyValue>
-      {isAnalog(value.mode) && (
-        <KeyValue name="Analog noise">
-          <div style={{ width: 204 }}><Slider label="Analog noise" min={0} max={100} value={noise ?? value.noise} onChange={(n) => { setNoise(n); onDrag?.(n) }} onCommit={(n) => { setNoise(undefined); onChange({ noise: n }) }} /></div>
-        </KeyValue>
-      )}
+      {isAnalog(value.mode) && slider('Analog noise', 'noise')}
+      {slider('Rain', 'rain')}
     </>
   )
 }
@@ -42,10 +45,10 @@ function Options({ value, onChange, onDrag, portLocked }: { value: CameraOptions
 /** With the options of a start. */
 export function CameraOptionsCard() {
   const [on, setOn] = useSetting(KEYS.on, true)
-  const [mode] = useSetting(KEYS.mode, d.mode as string), [fps] = useSetting(KEYS.fps, d.fps), [noise] = useSetting(KEYS.noise, d.noise), [port] = useSetting(KEYS.port, d.port)
+  const [mode] = useSetting(KEYS.mode, d.mode as string), [fps] = useSetting(KEYS.fps, d.fps), [noise] = useSetting(KEYS.noise, d.noise), [rain] = useSetting(KEYS.rain, d.rain), [port] = useSetting(KEYS.port, d.port)
   return (
     <OptionCard title="Camera" label="Camera on" tip="On the HUD once the vehicle runs. A swarm’s are off at first" on={on} onChange={setOn}>
-      <Options value={usable({ mode, fps, noise, port })} onChange={keep} />
+      <Options value={usable({ mode, fps, noise, rain, port })} onChange={keep} />
     </OptionCard>
   )
 }
@@ -75,7 +78,7 @@ export function CameraCard({ instance, camera, alone, children }: { instance: nu
       </div>
       {children}
       {camera.live && <Preview instance={instance} />}
-      <Options value={camera} onChange={change} onDrag={(noise) => void setCamera(instance, { noise })} portLocked={camera.on} />
+      <Options value={camera} onChange={change} onDrag={(changes) => void setCamera(instance, changes)} portLocked={camera.on} />
       <KeyValue name="URL">
         <Field onCard width={220} aria-label="Camera URL" readOnly value={url} />
         <Button size="small" onClick={() => toClipboard(url, 'Copied')}>Copy</Button>
