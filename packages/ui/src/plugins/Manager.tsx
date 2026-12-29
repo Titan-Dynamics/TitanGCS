@@ -1,10 +1,15 @@
 import './plugins.css'
 import { useEffect, useState } from 'react'
 import { permissions } from '@tgcs/plugins'
-import { Button, Checkbox, Dialog, showError } from '../components/index.ts'
+import { Button, Checkbox, Dialog, LinkButton, showError } from '../components/index.ts'
 import { confirm } from '../components/dialogs.tsx'
 import { desktop } from '../stores/index.ts'
 import { findPlugins, isOn, turn, usePlugins, type PluginStatus } from './store.ts'
+import { webTools } from '@tgcs/core/api/webview.ts'
+import { inBrowser } from '../stores/browser.ts'
+import { navigate } from '../shell/navigation.ts'
+import { inOwnWindow } from '../windows/registry.ts'
+import { closeWindow } from '../windows/WindowHost.tsx'
 
 const states: Record<PluginStatus['state'], string> = { off: 'Off', starting: 'Starting', running: 'Running', declined: 'Not needed', failed: 'Failed', 'not answering': 'Stopped: hung' }
 const mayDo = (p: PluginStatus): string[] => [
@@ -25,6 +30,13 @@ export default function Manager() {
     turn(p, on)
   }
   const failed = plugins.filter((p) => p.errors.length)
+  // the guide in HELP, beside its list. Where there is no HELP to go to (a window of the manager's own) or HELP shows no site (a
+  // browser), the same page in the person's browser
+  const howTo = () => {
+    if (inBrowser || inOwnWindow) return void desktop.call('shell.openExternal', { url: webTools['guide-plugins'].url }).catch((e: unknown) => showError('Plugins', e))
+    closeWindow('plugins')
+    navigate('help', 'guide-plugins')
+  }
   return (
     <div className="plugins col g8">
       <div className="fx g8">
@@ -32,6 +44,7 @@ export default function Manager() {
         <Button size="small" onClick={() => void refresh()}>Refresh</Button>
         {failed.length + broken.length > 0 && <Button size="small" variant="danger-text" onClick={() => setOpen(true)}>Errors</Button>}
         <span className="grow" />
+        <LinkButton className="s12" onClick={howTo}>How to install plugins</LinkButton>
         {broken.length > 0 && <span className="s12 yl">{broken.length === 1 ? 'One plugin couldn’t be read' : `${broken.length} plugins couldn’t be read`}</span>}
       </div>
       <div className="table">

@@ -3,6 +3,30 @@
 A plugin extends TitanGCS without modifying it. It is a folder of JavaScript inside the data folder's `plugins` directory,
 loaded at startup. There is no build step and no change to the app's source.
 
+## Install a plugin
+
+A plugin comes as a zip file or as a folder. Installing either is simple.
+
+1. Download the plugin. From GitHub, use the zip on the plugin's Releases page, or **Code > Download ZIP**.
+2. In TitanGCS, open the Plugin Manager: press **Ctrl+P** (**Cmd+P** on macOS), or go to **SETTINGS > Plugins**.
+3. Click **Open Folder**. The plugins folder opens in your file manager.
+4. Put the plugin in that folder:
+   - **Zip:** move the `.zip` file in as it is. Do not unzip it.
+   - **Folder:** move the whole folder in. `plugin.json` must be directly inside it, e.g. `plugins/my-plugin/plugin.json`.
+5. Back in the Plugin Manager, click **Refresh**. The plugin appears in the list.
+6. Switch the plugin on. The app lists the permissions it asks for; click **Run** to accept.
+
+To update a plugin, replace its zip or folder with the new one, keeping the same name, and click **Refresh**. To remove
+one, switch it off and delete its zip or folder.
+
+Only install plugins from sources you trust. A plugin with the matching permissions can command the vehicle and write
+parameters. If a plugin does not appear or does not start, click **Errors** in the Plugin Manager.
+
+The rest of this page is for plugin authors. Details of how the app reads the folder are under
+[Installing](#installing).
+
+## Write a plugin
+
 **If your plugin needs something the plugin API does not expose** (a call, an event, a data point, a UI extension point), do
 not patch the app. Open an issue at <https://github.com/Titan-Dynamics/TitanGCS/issues> describing the plugin and what is
 missing, and we can discuss adding it to the API.
@@ -98,14 +122,13 @@ the folder. Terrain Radar, [below](#example-plugin-terrain-radar), is a complete
 
 ### Installing
 
-Open the Plugin Manager (Ctrl+P, or Cmd+P on macOS; also SETTINGS > Plugins, and Search) and click Open Folder. Put the plugin there in either form:
+The steps are in [Install a plugin](#install-a-plugin). The plugins folder takes a plugin in either form:
 
 | Form | Use |
 |---|---|
 | A folder, e.g. `plugins/my-plugin/` | Development. A symlink to a folder works, so the plugin can stay in its own repository |
 | A zip file, e.g. `plugins/my-plugin.zip` | Distribution as a single file |
 
-Then click Refresh and enable the plugin.
 
 - The folder name, or the zip's name without `.zip`, is the plugin's id. Its settings and dashboard values are stored under
   that id, so keep it the same between versions.

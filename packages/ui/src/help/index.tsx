@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Button, Card, Checkbox, cx, EmptyState, Icon, KeyValue, LinkButton, showError } from '../components/index.ts'
 import { inBrowser } from '../stores/browser.ts'
 import { desktop, useSetting } from '../stores/index.ts'
@@ -7,6 +6,7 @@ import { countDownload, DesktopDownload, offersDesktop, releasePage, systemOf } 
 import { showWindow } from '../windows/WindowHost.tsx'
 import { SiteView } from '../setup/pages/webtools/WebTool.tsx'
 import { ShortcutGrid } from '../shell/ShortcutGrid.tsx'
+import { usePage } from '../shell/navigation.ts'
 import { helpLinks, problemUrl, type HelpLink } from './links.ts'
 import { openPage, useAppInfo } from './UpdatesCard.tsx'
 import './help.css'
@@ -22,8 +22,10 @@ export default function Help() {
   const info = useAppInfo()
   const vehicle = useSelectedVehicle()
   const [debug, setDebug] = useSetting('debug_log', false)
-  // the guide beside the list: none until one is chosen, so nothing is loaded that nobody asked for
-  const [guide, setGuide] = useState<HelpLink>()
+  // the guide beside the list: none until one is chosen, so nothing is loaded that nobody asked for. It is HELP's page, so that
+  // a link elsewhere in the app opens one: `navigate('help', 'guide-plugins')`
+  const [chosen, choose] = usePage<string>('help', '')
+  const guide = helpLinks.find((l) => l.tool === chosen), setGuide = (l: HelpLink) => choose(l.tool)
   const details = [`TitanGCS ${info?.version ?? ''}`, `${systems[info?.platform ?? ''] ?? info?.platform ?? ''}, ${info?.runtime ?? ''}`, ...(vehicle ? [`Vehicle: ${vehicle.firmware}`] : [])].join('\n')
   return (
     <div className="body">

@@ -32,7 +32,7 @@ export function pageOrigin(main: string, manifestMain: string, app = location.hr
 const scriptOf = (page: { script?: string }, at: { origin: string; root: string } | undefined): string | undefined =>
   page.script && at && page.script.startsWith(at.root) ? `${at.origin}/${page.script.slice(at.root.length)}` : undefined
 export function PageView({ c, page }: { c: Contribution; page: { html: string; css: string; script?: string } }) {
-  const frame = useRef<HTMLIFrameElement>(null), ready = useRef(false)
+  const frame = useRef<HTMLIFrameElement>(null), ready = useRef(false), loaded = useRef<number>(undefined)
   const file = usePlugins((s) => s.plugins.find((p) => p.id === c.plugin))
   const at = useMemo(() => file && pageOrigin(file.main, file.manifest.main), [file?.main, file?.manifest.main])
   // what of this computer the page may ask the browser for: what the plugin's permissions name, which the app holds it to (main/security.ts)
@@ -49,9 +49,12 @@ export function PageView({ c, page }: { c: Contribution; page: { html: string; c
     const shown = () => { press(now.current.c, (now.current.c.value as Held).onEvent, { name: '', type: 'show', data: {} } satisfies PageEvent) }
     // a tab that was open is kept, and opened again without its frame loading anew
     if (ready.current) shown()
-    const take = (e: MessageEvent<{ tgcs?: number; ready?: boolean; event?: PageEvent } | null>) => {
+    const take = (e: MessageEvent<{ tgcs?: number; ready?: boolean; page?: number; event?: PageEvent } | null>) => {
       if (e.source !== frame.current?.contentWindow || e.data?.tgcs !== 1) return
       if (e.data.ready) {
+        // said twice by the same page (by itself, and when asked below): it has everything already
+        if (ready.current && e.data.page === loaded.current) return
+        loaded.current = e.data.page
         ready.current = true
         send({ vars: now.current.vars, css: now.current.page.css, html: now.current.page.html, script: scriptOf(now.current.page, where.current) })
         shown()

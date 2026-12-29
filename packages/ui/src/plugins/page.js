@@ -107,11 +107,14 @@ table{border-collapse:collapse;width:100%}th{color:var(--t3);font-weight:500;tex
     /** after `screen.page` put other HTML in: what the script found in the page is gone */
     onRender: (cb) => { drawn.add(cb); return () => { drawn.delete(cb) } },
   })
+  // `page`: which loading of this frame says so, for the app to tell a second saying of it from a page that loaded anew
+  const loaded = Math.random()
+  const ready = () => parent.postMessage({ tgcs: 1, ready: true, page: loaded }, '*')
   addEventListener('message', (e) => {
     const m = e.data
     if (e.source !== parent || !m || m.tgcs !== 1) return
     // the app did not hear that this page is ready (it was made out of sight): said again
-    if (m.hello) return void parent.postMessage({ tgcs: 1, ready: true }, '*')
+    if (m.hello) return ready()
     if (m.vars) for (const [name, value] of Object.entries(m.vars)) document.documentElement.style.setProperty(name, value)
     if (m.css !== undefined) own.replaceSync(String(m.css))
     if (m.html !== undefined) {
@@ -167,7 +170,6 @@ table{border-collapse:collapse;width:100%}th{color:var(--t3);font-weight:500;tex
     down = null
     ;(el instanceof Node && el.isConnected ? el : document).dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: id, pointerType: kind }))
   }
-  const ready = () => parent.postMessage({ tgcs: 1, ready: true }, '*')
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', ready)
   else ready()
 })()

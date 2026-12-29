@@ -192,6 +192,15 @@ test('Terrain Radar, the example the app comes with: in a new install’s folder
   await expect(frame.locator('#state')).toHaveText(/^(Clear|Terrain Ahead|No Data)$/)
 })
 
+test('How to install plugins, in the manager, opens the guide in HELP', async ({ started }) => {
+  const { page } = started
+  await page.keyboard.press('ControlOrMeta+p')
+  await page.getByRole('button', { name: 'How to install plugins' }).click()
+  await expect(page.getByRole('dialog', { name: 'Plugin Manager' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Help', exact: true })).toBeVisible()
+  await expect(page.locator('.help-link[aria-current]')).toContainText('Plugins')
+})
+
 test('the manager in a window of its own shows the main window’s plugins, and turns them on there', async ({ started }) => {
   const { app, page, userData } = started
   write(userData, 'small', { 'plugin.json': JSON.stringify({ name: 'Small', version: '1.0.0', main: 'index.js', permissions: ['vehicle.read'] }), 'index.js': SMALL })
