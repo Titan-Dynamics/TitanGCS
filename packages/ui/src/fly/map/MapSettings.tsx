@@ -12,7 +12,7 @@ import { HEIGHTS } from '../../map/wind.ts'
 import { WIND_HEIGHT } from '../../map/use-wind.ts'
 import { TRACKPAD } from '../../map/camera.ts'
 import { HAZE, HAZE_DEFAULT } from '../../map/sky.ts'
-import { COLOR, COLOR2, defaults as in3D, hasOwnColors, keys as keys3D, toArgb, useMap3D } from '../../map3d/settings.ts'
+import { allKeys as all3D, COLOR, COLOR2, defaults as in3D, hasOwnColors, keys as keys3D, toArgb, useMap3D } from '../../map3d/settings.ts'
 import { COORD_SYSTEMS, coordSystem } from '../../map/coords.ts'
 import { css } from '../../theme/tokens.ts'
 
@@ -30,11 +30,12 @@ const lines = [
   ['Turn Radius', 'GMapMarkerBase_DisplayRadius', lineColors.radius],
 ] as const
 const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{satcount} HDOP:{gpshdop} Volts:{battery_voltage}'
+/** what Reset puts back: every control of the window */
 const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
-  'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', ELEVATION_SOURCE, 'mapCache',
+  'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'MapType', ELEVATION_SOURCE, 'mapCache',
   'Weather_Wind', WIND_HEIGHT, 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', 'showtfr', 'enableadsb', ADSB_MOST, ADSB_MODELS, 'ClickSwapMAV',
-  keys3D.fov, keys3D.clouds, HAZE, keys3D.scale, keys3D.stlPath, keys3D.smooth, COLOR, COLOR2, TRACKPAD,
+  ...all3D.filter((k) => k !== keys3D.hud), HAZE, TRACKPAD,
 ]
 /**
  * TP Map3DSettingsDialog.cs: what the map takes of the 3D map's settings, under TP's keys. Not its Camera Dist and Camera

@@ -24,8 +24,10 @@ const TOKENS = { primary: 'map.vehicle.primary', secondary: 'map.vehicle.seconda
 export interface ModelColors { primary: string; secondary: string }
 /** The model file that is chosen is a GLB, which is drawn in its own colors: the two above are not used. */
 export const hasOwnColors = (path: string): boolean => /\.glb$/i.test(path)
-/** what earlier versions of TP called two of them */
-const older: Partial<Record<keyof typeof defaults | 'color', string>> = { scale: 'map3d_plane_scale', color: 'map3d_plane_color' }
+/** what two of them were called before, read where the one of today is not set */
+const older = { scale: 'map3d_plane_scale', color: 'map3d_plane_color' }
+/** every setting of these, for a reset: without the older ones what was set under those would come back */
+export const allKeys: readonly string[] = [...Object.values(keys), COLOR, COLOR2, ...Object.values(older)]
 
 /** .NET's Color.ToArgb: a signed number */
 export const toArgb = (hex: string): number => (0xff000000 | parseInt(hex.slice(1), 16)) | 0
@@ -41,19 +43,19 @@ export function themeColors(tokens: Tokens): ModelColors {
 export function modelColors(tokens: Tokens = useTokens.getState().all): ModelColors {
   const theme = themeColors(tokens)
   return {
-    primary: fromArgb(readSetting(COLOR, readSetting(older.color!, toArgb(theme.primary)))),
+    primary: fromArgb(readSetting(COLOR, readSetting(older.color, toArgb(theme.primary)))),
     secondary: fromArgb(readSetting(COLOR2, toArgb(theme.secondary))),
   }
 }
 /** As a theme is chosen: what was picked is let go, so both are the theme's, until one is picked again. */
 export function takeThemeColors(): void {
-  for (const key of [COLOR, COLOR2, older.color!]) writeSetting(key, null)
+  for (const key of [COLOR, COLOR2, older.color]) writeSetting(key, null)
 }
 
 function readMap3D(): Map3DSettings {
   const s = { ...defaults } as Record<string, unknown>
   for (const [name, key] of Object.entries(keys)) {
-    const old = older[name as keyof typeof defaults]
+    const old = name === 'scale' ? older.scale : undefined
     const fallback = defaults[name as keyof typeof defaults]
     const value = readSetting(key, old ? readSetting(old, fallback) : fallback)
     s[name] = typeof value === 'number' && !Number.isFinite(value) ? fallback : value
