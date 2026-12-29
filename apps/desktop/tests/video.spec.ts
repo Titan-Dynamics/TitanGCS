@@ -198,7 +198,7 @@ test('the gimbal’s video plays the camera’s stream and commands by key, mous
   try {
     send('640x360', ...h264, '-f', 'rtp', `rtp://127.0.0.1:${udp}`)
     await page.locator('.top .chip.conn').click()
-    await page.getByRole('button', { name: 'Connection Options…' }).click()
+    await page.getByRole('button', { name: 'More options' }).click()
     await page.getByRole('checkbox', { name: 'Get the parameters when connecting' }).click()
     await page.getByRole('button', { name: 'OK', exact: true }).click()
     await addLink(page, 'TCP', `127.0.0.1:${v.port}`)

@@ -23,7 +23,7 @@ export interface HudData {
   accelAir: number
   lowAirspeed: boolean
   lowGroundspeed: boolean
-  /** the lowest safe airspeed, when the vehicle's parameters say: Snipes marks it on its tape */
+  /** the lowest safe airspeed, when the vehicle's parameters say: Aviator marks it on its tape */
   minSpeed?: number | undefined
   alt: number
   targetAlt: number
@@ -32,12 +32,12 @@ export interface HudData {
   /** the vehicle's place from home, NaN until that is set, and its height, in meters: for the grid on the ground */
   north: number
   east: number
-  /** the same, and from the nearest whole degrees until home is set: Snipes' grid, which is always there */
+  /** the same, and from the nearest whole degrees until home is set: Aviator's grid, which is always there */
   around?: { north: number; east: number } | undefined
   height: number
   /** m/s */
   climb: number
-  /** the same as a pilot reads it, feet a minute with feet: Snipes' VS */
+  /** the same as a pilot reads it, feet a minute with feet: Aviator's VS */
   verticalSpeed: number
   /** the speed's unit in 1 m/s: TP shows the climb in it too */
   speedPerMeter: number
@@ -60,7 +60,7 @@ export interface HudData {
   aoa: number
   ssa: number
   critAoa: number
-  /** degrees the way down as it is felt leans to the right of the vehicle's own: where the ball of a turn indicator rolls to. Snipes' */
+  /** degrees the way down as it is felt leans to the right of the vehicle's own: where the ball of a turn indicator rolls to. Aviator's */
   slip: number
   batteries: { voltage: number; current: number; remaining: number; cells?: number | undefined }[]
   batteryLevel: 'ok' | 'low' | 'critical'
@@ -87,10 +87,10 @@ export interface HudData {
 export const byName = (items: HudData['items']): HudData['items'] => items.toSorted((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'en'))
 
 /**
- * TP HudStyle: Titan is the fighter-style one (titan/), Legacy the one before it (legacy/). Snipes (snipes/) is ours, by the
+ * TP HudStyle: Titan is the fighter-style one (titan/), Legacy the one before it (legacy/). Aviator (aviator/) is ours, by the
  * maintainer: the HUD of the mocks, which this had before TP's two. Recon (recon/) is the Recon theme's.
  */
-export type HudStyle = 'titan' | 'snipes' | 'recon' | 'legacy'
+export type HudStyle = 'titan' | 'aviator' | 'recon' | 'legacy'
 /** TP HudTextSize: how large Titan's text is */
 export type HudTextSize = 'large' | 'medium' | 'small'
 

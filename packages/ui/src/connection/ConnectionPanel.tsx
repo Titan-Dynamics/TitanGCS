@@ -25,6 +25,7 @@ import { readSetting, useSetting } from '../stores/settings.ts'
 import { refreshParams } from '../params/actions.ts'
 import { isPlane, readParamCount, selectVehicle, useField, useLinkList, useLinks, useSelectedKey, useVehicleList, vehicleName } from '../stores/vehicles.ts'
 import { useShellActions } from '../shell/actions.ts'
+import { GcsId } from '../config/pages/planner/parts.tsx'
 import { AddedLinks, useEntries } from './AddLink.tsx'
 import { AutoListEditor, NetworkDiscovery } from './AutoListEditor.tsx'
 import { connectToService, networkLabel, useNetwork } from './auto-connect.ts'
@@ -65,6 +66,8 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
   const touch = useTouch(), joined = useLaptop((s) => s.status === 'joined' || s.status === 'lost')
   const any = links.length > 0
   const free = ports.filter((p) => !links.some((l) => l.state !== 'closed' && l.label === p.path))
+  // nothing at all to connect to, in the app: only what adds a link is there, and no word about what is not
+  const bare = !any && ports.length === 0 && added.length === 0 && connects.length === 0 && !error && !inBrowser && !nativeLinks()
 
   const choose = (v: VehicleInfo) => {
     const name = vehicleName(v)
@@ -76,13 +79,16 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
   }
   const footer = (
     <div className="feet">
-      <LinkButton onClick={() => setDialog('options')}>Connection Options…</LinkButton>
+      <GcsId small width={96} />
+      <span className="grow" />
+      <LinkButton onClick={() => setDialog('options')}>More options</LinkButton>
     </div>
   )
   return (
     <aside className="pn conn-panel" data-part="connection" aria-label="Connection" ref={ref} inert={going} aria-hidden={going || undefined}>
       <div className="fx" style={{ height: 28, flex: 'none' }}>
         <h2 className="h2 grow">Connection</h2>
+        {!current && any && <span className="s12 t2 el">No vehicle chosen</span>}
         <IconButton icon="x" label="Close" onClick={onClose} style={{ width: 24, height: 24, marginLeft: 6 }} />
       </div>
       <div className="list" ref={list}>
@@ -112,11 +118,11 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
             <ProgressBar label={`Connecting to ${c.label}`} value={c.percent} />
           </Card>
         ))}
-        <Section title="Available endpoints:">{free.length > 0 && <LinkButton className="s12" data-tip="Listen on every serial port for a vehicle" disabled={connects.length > 0} onClick={() => void connectAuto()}>AUTO</LinkButton>}</Section>
+        {!bare && <Section title="Available endpoints:">{free.length > 0 && <LinkButton className="s12" data-tip="Listen on every serial port for a vehicle" disabled={connects.length > 0} onClick={() => void connectAuto()}>AUTO</LinkButton>}</Section>}
         {free.map((p, i) => <SerialCard key={p.path} port={p} main={!any && i === 0 && isFlightController(p)} />)}
         {nativeLinks() && <NativePorts />}
         {!can.serial && <span className="s12 yl" role="status">{isSecureContext ? 'This browser can’t open serial ports. Use Chrome or Edge on a computer, or the desktop app.' : 'Serial ports need a page that came by https, or the desktop app.'}</span>}
-        {can.serial && free.length === 0 && !nativeLinks() && <span className="s12 t2" role="status">{error ?? (ports.length ? 'All serial ports in use' : inBrowser ? 'No serial ports allowed for this site' : 'No serial ports')}</span>}
+        {can.serial && free.length === 0 && !nativeLinks() && !bare && <span className="s12 t2" role="status">{error ?? (ports.length ? 'All serial ports in use' : inBrowser ? 'No serial ports allowed for this site' : 'No serial ports')}</span>}
         {can.askPorts && can.serial && <div><AllowPort /></div>}
         <UsbRadios ports={ports} />
         <AddedLinks list={added} />

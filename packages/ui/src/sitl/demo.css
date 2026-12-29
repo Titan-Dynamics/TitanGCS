@@ -1,3 +1,10 @@
-.coach{position:fixed;inset:auto;margin:0;border:0;overflow:visible;background:var(--tk-button-primary);color:var(--tk-button-primaryText);border-radius:var(--r3);padding:10px 14px;font-size:14px;font-weight:var(--w7);box-shadow:var(--shade-toast);max-width:320px;pointer-events:none}
+/* What the demo's tour says, under what it points at */
+.coach{position:fixed;inset:auto;margin:0;border:0;overflow:visible;background:var(--tk-button-primary);color:var(--tk-button-primaryText);border-radius:var(--r3);padding:10px 14px;font-size:14px;font-weight:var(--w7);box-shadow:var(--shade-toast);max-width:420px}
+.coach:popover-open,.coach[data-shown]{display:flex;align-items:center;gap:12px}
 .coach::before{content:'';position:absolute;top:-6px;left:calc(var(--at) - 6px);width:12px;height:12px;background:inherit;transform:rotate(45deg)}
-.coach[hidden]{display:none}
+/* on the map it points at nothing */
+.coach.bare::before{display:none}
+.coach>.n{font-weight:var(--w5);opacity:.7}
+.coach>button{flex:none;display:grid;place-items:center;border:0;padding:0;background:none;color:inherit;font:inherit;font-weight:var(--w5);text-decoration:underline;cursor:pointer;opacity:.85}
+.coach>button:hover{opacity:1}
+.coach>button.x{text-decoration:none}

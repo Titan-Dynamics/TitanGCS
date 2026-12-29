@@ -20,7 +20,7 @@ import { preload } from './components/lazy.ts'
 import { Search } from './search/register.ts'
 import { PopOut, Shell } from './shell/Shell.tsx'
 import { followAutoConnect } from './connection/auto-connect.ts'
-import { ArmHint } from './sitl/DemoFlight.tsx'
+import { DemoTour } from './sitl/DemoFlight.tsx'
 import { BrowserNotice } from './connection/BrowserNotice.tsx'
 import { JoinOffer } from './connection/JoinLaptop.tsx'
 import { followJoinLink, ownLinkHost } from './connection/laptop.ts'
@@ -154,7 +154,7 @@ export async function mount(root: HTMLElement, host?: BrowserHost): Promise<void
       <WindowHost />
       {view === null && inBrowser && <JoinOffer />}
       {view === null && host && <BrowserNotice />}
-      {view === null && !inBrowser && <ArmHint />}
+      {view === null && !inBrowser && <DemoTour />}
       {view === null && !inBrowser && mac && <TouchBar />}
       {view === null && <PluginShortcuts />}
       <DialogHost />

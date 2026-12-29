@@ -483,6 +483,13 @@
                 "number"
               ],
               "default": "cubic-bezier(.4,0,1,1)"
+            },
+            "easeTurn": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "default": "cubic-bezier(.65,0,.35,1)"
             }
           }
         },
@@ -1416,7 +1423,7 @@
                 }
               }
             },
-            "snipes": {
+            "aviator": {
               "type": "object",
               "additionalProperties": false,
               "properties": {

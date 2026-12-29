@@ -32,6 +32,7 @@ Other ways to a vehicle (TCP, UDP, Bluetooth) stay open.
 ## Differences
 
 - The `AutoConnect` list has an editor in Connection Options. In TP it is edited in `config.xml`.
+- The Connection panel has GCS ID at its foot, the planner's own setting, beside More options, which opens Connection Options. With nothing to connect to it says nothing of that, and has only Add link and the tick for USB.
 - Entries of the `Video` format are skipped here; the video part reads them from the same list.
 - A new network link has a field for its port, and one for its host where it has one. TP asks for each in a box of its own.
 - The links are watched in the link host. The main window is told, and connects, so that its progress and its errors are shown.

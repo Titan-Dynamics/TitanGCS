@@ -37,7 +37,8 @@
       "long": "0.32s",
       "ease": "cubic-bezier(.2,0,0,1)",
       "easeMove": "cubic-bezier(.32,.72,0,1)",
-      "easeLeave": "cubic-bezier(.4,0,1,1)"
+      "easeLeave": "cubic-bezier(.4,0,1,1)",
+      "easeTurn": "cubic-bezier(.65,0,.35,1)"
     },
     "icon": {
       "stroke": 1.7,
@@ -194,7 +195,7 @@
         "lowPlate": "rgba(255,0,0,0.392)",
         "ground": "rgba(222,184,135,0.392)"
       },
-      "snipes": {
+      "aviator": {
         "text": "#FFFFFF",
         "skyTop": "#1747B8",
         "skyBottom": "#4A93F2",

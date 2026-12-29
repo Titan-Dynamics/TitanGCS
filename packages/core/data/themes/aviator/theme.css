@@ -1,4 +1,4 @@
-/* What Snipes draws in another shape. Its colors and measures are theme.json's. */
+/* What Aviator draws in another shape. Its colors and measures are theme.json's. */
 
 /* a polygon's corners are small squares, a fence's larger ones with their number, and the return point is round */
 .wpm.corner,.wpm.corner:hover{width:13px;height:13px;border:1.5px solid var(--tk-map-waypoint-border);border-radius:3px;background:var(--tk-map-corner-background);color:var(--tk-map-waypoint-text);font-size:10px;line-height:17px}

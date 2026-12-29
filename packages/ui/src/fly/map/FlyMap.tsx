@@ -150,7 +150,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
               settings after all the others (fly.css) */}
           <div className="fly-top">
             <MissionProgressBar />
-            <div className="fly-view">
+            <div className="fly-view" data-coach="views">
               <ViewSwitch vehicle={connected}><Recenter /></ViewSwitch>
               <Disc icon="gear" label="Map settings" onClick={() => setSettings(true)} />
             </div>

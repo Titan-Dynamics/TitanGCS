@@ -164,7 +164,7 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
       <View data={data} options={plugins.options} onPaint={plugins.onPaint} hidden={video && !marks} smooth={smooth} of={vehicle} paused={!live}
         onZone={(zone, at) => {
           if (plugins.onZone(zone)) return
-          // Snipes' GPS marks say what each receiver has
+          // Aviator's GPS marks say what each receiver has
           if (zone === 'gps1' || zone === 'gps2') setGps(at)
           else showWindow(zone === 'vibe' ? 'vibration' : zone)
         }}

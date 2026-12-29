@@ -32,7 +32,7 @@ for (const [craft, query] of [['quad', 'fake=1'], ['plane', 'fake=3']] as const)
         await page.waitForTimeout(400)
       }
       const take = (name: string) => hud.screenshot({ path: `${PICTURE}/${craft}-${name}.png` })
-      for (const style of ['Titan', 'Snipes', 'Legacy']) {
+      for (const style of ['Titan', 'Aviator', 'Legacy']) {
         if (style !== 'Titan') await choose('HUD Style', style)
         for (const [name, state] of Object.entries(states)) {
           await be(page, state)

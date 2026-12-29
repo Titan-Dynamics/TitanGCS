@@ -6,30 +6,30 @@ import type { Zone } from '../look.ts'
 import { TAPE, BAND, HEADING_PX, distance, geometry, headingX, indicators, ladderBars, tapeMarks, tapeScale, wpLabel, type HudGeometry, type Level } from './geometry.ts'
 
 const c = {
-  get text() { return token('hud.snipes.text') },
-  get magenta() { return token('hud.snipes.magenta') },
-  get cyan() { return token('hud.snipes.target') },
-  get red() { return token('hud.snipes.warning') },
-  get yellow() { return token('hud.snipes.caution') },
-  get good() { return token('hud.snipes.good') },
-  get label() { return token('hud.snipes.label') },
-  get stripLabel() { return token('hud.snipes.stripLabel') },
-  get off() { return token('hud.snipes.off') },
-  get accel() { return token('hud.snipes.accel') },
-  get ink() { return token('hud.snipes.ink') },
-  get casing() { return token('hud.snipes.casing') },
-  get lineCasing() { return token('hud.snipes.lineCasing') },
-  get band() { return token('hud.snipes.band') },
-  get tape() { return token('hud.snipes.tape') },
-  get tapeLow() { return token('hud.snipes.tapeLow') },
-  get tapeEdge() { return token('hud.snipes.tapeEdge') },
-  get ground() { return token('hud.snipes.ground') },
-  get held() { return token('hud.snipes.held') },
-  get strip() { return token('hud.snipes.strip') },
-  get stripEdge() { return token('hud.snipes.stripEdge') },
-  get message() { return token('hud.snipes.message') },
-  get messageText() { return token('hud.snipes.messageText') },
-  get zone() { return token('hud.snipes.zone') },
+  get text() { return token('hud.aviator.text') },
+  get magenta() { return token('hud.aviator.magenta') },
+  get cyan() { return token('hud.aviator.target') },
+  get red() { return token('hud.aviator.warning') },
+  get yellow() { return token('hud.aviator.caution') },
+  get good() { return token('hud.aviator.good') },
+  get label() { return token('hud.aviator.label') },
+  get stripLabel() { return token('hud.aviator.stripLabel') },
+  get off() { return token('hud.aviator.off') },
+  get accel() { return token('hud.aviator.accel') },
+  get ink() { return token('hud.aviator.ink') },
+  get casing() { return token('hud.aviator.casing') },
+  get lineCasing() { return token('hud.aviator.lineCasing') },
+  get band() { return token('hud.aviator.band') },
+  get tape() { return token('hud.aviator.tape') },
+  get tapeLow() { return token('hud.aviator.tapeLow') },
+  get tapeEdge() { return token('hud.aviator.tapeEdge') },
+  get ground() { return token('hud.aviator.ground') },
+  get held() { return token('hud.aviator.held') },
+  get strip() { return token('hud.aviator.strip') },
+  get stripEdge() { return token('hud.aviator.stripEdge') },
+  get message() { return token('hud.aviator.message') },
+  get messageText() { return token('hud.aviator.messageText') },
+  get zone() { return token('hud.aviator.zone') },
 }
 const levels: Record<Level, () => string> = { good: () => c.good, plain: () => c.text, caution: () => c.yellow, bad: () => c.red, off: () => c.off }
 const family = '"Open Sans", system-ui, sans-serif'
@@ -39,8 +39,8 @@ const WINGS = 0.75
 
 interface TextOptions { size: number; weight?: number; fill?: string; align?: CanvasTextAlign; casing?: boolean; spacing?: number }
 
-/** Draws one frame of Snipes. The canvas is already sized; `dpr` is its pixels per CSS pixel. The marks that are pressed come back: the EKF's, the vibration's, each GPS and the pre-arm text. */
-export function drawSnipes(ctx: CanvasRenderingContext2D, width: number, height: number, dpr: number, d: HudData, o: HudOptions, now: number): Zone[] {
+/** Draws one frame of Aviator. The canvas is already sized; `dpr` is its pixels per CSS pixel. The marks that are pressed come back: the EKF's, the vibration's, each GPS and the pre-arm text. */
+export function drawAviator(ctx: CanvasRenderingContext2D, width: number, height: number, dpr: number, d: HudData, o: HudOptions, now: number): Zone[] {
   const g = geometry(width, height)
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, width, height)

@@ -19,7 +19,7 @@ test('the numbers are in the chosen units', () => {
     params({ AIRSPEED_MIN: 9 }), displayUnits({ altunits: 'Feet', speedunits: 'knots' }), { ...planner, cells: 0, items: [] }, true)
   expect(d.alt).toBeCloseTo(328.08, 1)
   expect(d.airspeed).toBeCloseTo(19.44, 2)
-  // for Snipes: the lowest safe airspeed, and the climb in feet a minute
+  // for Aviator: the lowest safe airspeed, and the climb in feet a minute
   expect(d.minSpeed).toBeCloseTo(17.49, 2)
   expect(d.verticalSpeed).toBeCloseTo(393.7, 1)
   expect(d.climb * d.speedPerMeter).toBeCloseTo(3.888, 2)
@@ -41,7 +41,7 @@ test('the place from home is in meters whatever the units, and nowhere until hom
   expect(d.east).toBeCloseTo(907.8, 0)
   expect(d.height).toBe(50)
   expect([of(undefined).north, of({ lat: 0, lng: 0, alt: 0 }).east]).toEqual([NaN, NaN])
-  // Snipes' grid is there all the same: from home, and from the nearest whole degrees until that is set
+  // Aviator's grid is there all the same: from home, and from the nearest whole degrees until that is set
   expect(d.around).toEqual({ north: d.north, east: d.east })
   expect(of(undefined).around!.north).toBeCloseTo(-0.35 * 111_319.5, 0)
   expect(of({ lat: 0, lng: 0, alt: 0 }).around).toEqual(of(undefined).around)

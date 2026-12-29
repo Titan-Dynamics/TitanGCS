@@ -28,5 +28,5 @@
   --gut:var(--tk-space-gutter);
   --font:var(--tk-font-body);--mono:var(--tk-font-mono);--w5:var(--tk-font-weight);--w6:var(--tk-font-weightStrong);--w7:var(--tk-font-weightHeavy);
   --quick:var(--tk-motion-quick);--normal:var(--tk-motion-normal);--long:var(--tk-motion-long);
-  --ease:var(--tk-motion-ease);--ease-move:var(--tk-motion-easeMove);--ease-leave:var(--tk-motion-easeLeave);
+  --ease:var(--tk-motion-ease);--ease-move:var(--tk-motion-easeMove);--ease-leave:var(--tk-motion-easeLeave);--ease-turn:var(--tk-motion-easeTurn);
 }

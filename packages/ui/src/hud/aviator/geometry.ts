@@ -1,7 +1,7 @@
 import { angleDiff } from '@tgcs/core/util/math.ts'
 
 /**
- * Snipes, the HUD of the mocks, which was the only one until Titan Planner's two came (titan/, legacy/).
+ * Aviator, the HUD of the mocks, which was the only one until Titan Planner's two came (titan/, legacy/).
  * Where things go, from the HUD's width and height. The sizes of its parts are the mocks'; where they are is the maintainer's,
  * who has it laid out as an aircraft's flight display is: a tape down each side from the top to the strip, with a box at each
  * of its ends (what it is of, or the height that is flown to, over it; the ground speed and the climb under it), a scale of

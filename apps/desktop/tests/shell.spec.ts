@@ -34,7 +34,8 @@ test.describe('content policy', () => {
   test('it refuses inline script and other origins', async ({ started: { page } }) => {
     const policy = await page.evaluate(async () => (await fetch(location.href)).headers.get('content-security-policy'))
     expect(policy).toContain("default-src 'none'")
-    expect(policy).not.toContain('unsafe')
+    // WebAssembly, which plugins use, is the one thing of that name it allows: no inline script and no eval
+    expect(policy?.replace("'wasm-unsafe-eval'", '')).not.toContain('unsafe')
     expect(await page.evaluate(async () => {
       const s = document.createElement('script')
       s.textContent = 'window.ran = true'
@@ -241,7 +242,7 @@ test.describe('connecting', () => {
   test('a connect that fails says why', async ({ started: { page } }) => {
     await page.getByRole('button', { name: 'Connection', exact: true }).click()
     const panel = page.getByRole('complementary', { name: 'Connection' })
-    await expect(panel).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Add link' })).toBeVisible()
     const port = await closedPort()
     await addLink(page, 'TCP', `127.0.0.1:${port}`)
     const error = page.getByRole('alertdialog')

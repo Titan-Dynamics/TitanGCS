@@ -15,7 +15,7 @@ const own: Readonly<Record<string, readonly string[]>> = {
   // where a color the person picks starts
   'map3d/settings.ts': ['#FF0000'], 'plan/StyleEditor.tsx': ['#ffffff', '#ffff00'], 'fly/dashboard/EditTile.tsx': ['#ffffff'],
   // a plugin's white, which goes gray without a link
-  'hud/snipes/index.ts': ['#fff', '#ffffff'],
+  'hud/aviator/index.ts': ['#fff', '#ffffff'],
   // under every theme: the system's switch for transparency is off
   'theme/guard.css': ['rgb(1'],
 }

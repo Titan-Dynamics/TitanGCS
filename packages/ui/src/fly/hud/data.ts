@@ -41,7 +41,7 @@ export function waypointRadius(params: Params, plane: boolean, mode: string): nu
 
 /**
  * The vehicle's place from home in meters, on a flat earth as TP's DistToHome; nowhere until home is set. HUD.Titan.cs FillTitanFrame.
- * `around`: the same, and from the nearest whole degrees until home is set, so that Snipes' grid is always there and still slides by.
+ * `around`: the same, and from the nearest whole degrees until home is set, so that Aviator's grid is always there and still slides by.
  */
 function onGround(home: { lat: number; lng: number } | undefined, lat: number, lng: number): Pick<HudData, 'north' | 'east' | 'around'> {
   const set = home !== undefined && (home.lat !== 0 || home.lng !== 0)

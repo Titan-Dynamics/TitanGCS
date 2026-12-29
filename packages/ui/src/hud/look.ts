@@ -9,10 +9,10 @@ export const hudColors = (alt = false): HudColors => ({
   text: token('hud.text'), target: token('hud.target'), sky: [token('hud.skyTop'), token('hud.skyBottom')],
   ground: alt ? [token('hud.altGroundTop'), token('hud.altGroundBottom')] : [token('hud.groundTop'), token('hud.groundBottom')],
 })
-/** Snipes' own: an instrument's. */
-export const snipesColors = (alt = false): HudColors => ({
-  text: token('hud.snipes.text'), target: token('hud.snipes.target'), sky: [token('hud.snipes.skyTop'), token('hud.snipes.skyBottom')],
-  ground: alt ? [token('hud.snipes.altGroundTop'), token('hud.snipes.altGroundBottom')] : [token('hud.snipes.groundTop'), token('hud.snipes.groundBottom')],
+/** Aviator's own: an instrument's. */
+export const aviatorColors = (alt = false): HudColors => ({
+  text: token('hud.aviator.text'), target: token('hud.aviator.target'), sky: [token('hud.aviator.skyTop'), token('hud.aviator.skyBottom')],
+  ground: alt ? [token('hud.aviator.altGroundTop'), token('hud.aviator.altGroundBottom')] : [token('hud.aviator.groundTop'), token('hud.aviator.groundBottom')],
 })
 /** Recon's HUD in the theme's HUD colors, the same in dark and in light. The Recon theme has its own for it: dark, with its signal color. */
 export const reconColors = (): HudColors => ({
@@ -21,7 +21,7 @@ export const reconColors = (): HudColors => ({
 /** HUDT.resx Font, and what has its measures where it isn't there */
 export const family = 'Arial, "Liberation Sans", Arimo, Helvetica, sans-serif'
 
-/** Where a mark that opens a window was drawn, in CSS pixels. Snipes has one for each GPS too. */
+/** Where a mark that opens a window was drawn, in CSS pixels. Aviator has one for each GPS too. */
 export interface Zone { id: 'ekf' | 'vibe' | 'prearm' | 'gps1' | 'gps2'; x: number; y: number; w: number; h: number }
 
 /** The grid on the ground, in the HUD's color; `weight` brightens it on a large HUD. TP HudPainter.cs DrawGroundGrid */

@@ -4,7 +4,7 @@ import { readThemes } from '../src/stores/themes.ts'
 
 const own = (id: string, more: object = {}) => ({ id, json: JSON.stringify({ version: 1, name: id, extends: 'td', ...more }) })
 it('has the standard theme first, then the app\u2019s in the places they ask for', () => {
-  expect(readThemes([]).list.map((t) => t.name)).toEqual(['Titan Dynamics', 'Snipes', 'Recon', 'Burnt Kermit', 'Glacier', 'Neon Dusk', 'Dark Rouge'])
+  expect(readThemes([]).list.map((t) => t.name)).toEqual(['Titan Dynamics', 'Aviator', 'Recon', 'Burnt Kermit', 'Glacier', 'Neon Dusk', 'Dark Rouge'])
 })
 it('has a person\u2019s own after them: by the places they ask for, then by name', () => {
   const { list } = readThemes([own('zulu', { order: 1 }), own('alpha'), own('mike', { order: 0 }), own('bravo')])

@@ -16,7 +16,7 @@ export const modeKey = 'ui_theme'
 /** TP's: the HUD's style, by its label. A theme that is chosen writes its own here; none, before any was, is the theme's */
 export const hudStyleKey = 'HUD_Style'
 /** The HUDs' labels by the ids a theme names them by */
-export const hudStyles = { titan: 'Titan', snipes: 'Snipes', recon: 'Recon', legacy: 'Legacy' } as const
+export const hudStyles = { titan: 'Titan', aviator: 'Aviator', recon: 'Recon', legacy: 'Legacy' } as const
 
 export interface Entry { id: string; name: string; /** why it can't be shown */ problem?: string }
 /** Reads each, so that one that is wrong says so before it is chosen. */

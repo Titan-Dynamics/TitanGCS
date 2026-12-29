@@ -185,8 +185,8 @@ export function Hud({ data, options = defaultHudOptions, onZone, onContextMenu, 
     return () => { clearTimeout(timer) }
   }, [flashing, resting])
 
-  // Snipes' and Legacy's NaN error says the time, to the second, though the attitude stays no number
-  const clock = (options.style === 'snipes' || options.style === 'legacy') && [data.roll, data.pitch, data.heading].some(Number.isNaN)
+  // Aviator's and Legacy's NaN error says the time, to the second, though the attitude stays no number
+  const clock = (options.style === 'aviator' || options.style === 'legacy') && [data.roll, data.pitch, data.heading].some(Number.isNaN)
   useEffect(() => {
     if (!clock || resting) return
     let timer = 0
@@ -203,7 +203,7 @@ export function Hud({ data, options = defaultHudOptions, onZone, onContextMenu, 
   return (
     <div className="hud" data-part="hud" style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }} onContextMenu={onContextMenu} onDoubleClick={onDoubleClick}>
       {/* it comes and goes over the video by fading, as it does over the map (fly/map/FlyMap.tsx HUD_FADE): Alt+H */}
-      <canvas ref={canvas} role="img" aria-label={describe(data)} style={{ display: 'block', width: '100%', height: '100%', opacity: hidden ? 0 : options.style === 'snipes' && !data.connected ? 0.45 : 1, transition: FADE }} />
+      <canvas ref={canvas} role="img" aria-label={describe(data)} style={{ display: 'block', width: '100%', height: '100%', opacity: hidden ? 0 : options.style === 'aviator' && !data.connected ? 0.45 : 1, transition: FADE }} />
       {onZone && !hidden && zones.map((z) => (
         <button key={z.id} type="button" aria-label={names[z.id]} data-tip={names[z.id]} onClick={(e) => { onZone(z.id, e.currentTarget) }} onDoubleClick={(e) => { e.stopPropagation() }}
           style={{ position: 'absolute', left: z.x, top: z.y, width: z.w, height: z.h, background: 'none', border: 0, padding: 0, cursor: 'pointer' }} />

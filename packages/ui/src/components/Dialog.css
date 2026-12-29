@@ -14,5 +14,7 @@
 .win>.wt{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 10px 0 18px}
 .win.free>.wt{cursor:move}
 .win>.wb{padding:0 18px 18px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+/* one without its title's line */
+.win>.wb:first-child{padding-top:18px}
 .win>.wf{flex:none;display:flex;align-items:center;gap:8px;padding:0 18px 18px}
 .win .msg-text{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--t2);user-select:text}

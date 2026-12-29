@@ -1,6 +1,6 @@
 # 12. Recon: the third theme, and its HUD
 
-A third theme for TP Web beside **Titan Dynamics** (`td`) and **Snipes** (`snipes`), for the theme engine on the `theme-engine`
+A third theme for TP Web beside **Titan Dynamics** (`td`) and **Aviator** (`aviator`), for the theme engine on the `theme-engine`
 branch (`docs/themes.md`). A military-style theme: black, white, and one high-visibility green. It brings a HUD of its own.
 
 **The design is the mock of FLY, `recon-fly.png`, accepted 2026-12-24** (the units' dropdowns were added to it the same day). Where this text and the mock differ, the mock is right.
@@ -166,7 +166,7 @@ Rule 2 leaves out `[data-guard]`: a theme's styles lie over the app's whatever t
 ## What the engine needs
 
 The theme file is valid today. These are what the mock has and nothing in the engine reaches yet. E1 to E7 are tokens in
-`base/theme.json` whose base value changes nothing for `td` and `snipes`; then `node tools/themes/schema.ts`; then Recon's value in
+`base/theme.json` whose base value changes nothing for `td` and `aviator`; then `node tools/themes/schema.ts`; then Recon's value in
 its `theme.json`. E8 is a key of the theme's file, and E9 and E10 are names for parts, so that a theme's own styles can reach them.
 **A theme has to be able to tone the map's imagery and to change the vehicle's picture, the waypoints' shape, and the mission
 strip's and the zoom's styles: E4, E5 and E8 to E10 are as much a part of this build as the colors.**
@@ -192,21 +192,21 @@ and an `@font-face` for each in `theme/base.css` beside Open Sans. Until then Re
 
 ## The HUD
 
-**A HUD of its own, as Snipes is**: a fourth entry in `hudViews` (`fly/hud/views.ts`), in the HUD's menu under every theme, and
+**A HUD of its own, as Aviator is**: a fourth entry in `hudViews` (`fly/hud/views.ts`), in the HUD's menu under every theme, and
 the one the Recon theme starts with (`"hud": { "view": "recon" }`). Drawn on the HUD's canvas as the others:
 
 - `HudStyle` gains `'recon'` (`hud/data.ts`); `painters` gains `recon: drawRecon` (`hud/draw.ts`).
-- `hud/recon/index.ts` has `drawRecon`, with the signature of `drawSnipes`; `hud/recon/geometry.ts` has what can be tested without
-  a canvas, as Snipes has.
+- `hud/recon/index.ts` has `drawRecon`, with the signature of `drawAviator`; `hud/recon/geometry.ts` has what can be tested without
+  a canvas, as Aviator has.
 - `reconColors()` in `hud/look.ts`, from `hud.recon.*`.
-- The view: `id: 'recon'`, `label: 'Recon'`, `View: Hud`, its options as Snipes' entry with `style: 'recon'` and `reconColors()`,
+- The view: `id: 'recon'`, `label: 'Recon'`, `View: Hud`, its options as Aviator's entry with `style: 'recon'` and `reconColors()`,
   and a menu with the Vignette item and HUD Items (all but AOA, which it doesn't draw). No Alt Ground Color, no Font Size.
-- Tests beside `packages/ui/test/hud-snipes.test.ts`.
+- Tests beside `packages/ui/test/hud-aviator.test.ts`.
 
 It is the same in dark and in light: it is an instrument.
 
 **Under another theme it is in that theme's HUD colors** (by the maintainer): the dark picture and the
-signal color are the Recon theme's, and under Titan Dynamics, Snipes or any other the same marks are drawn in `hud.text`, `hud.target`
+signal color are the Recon theme's, and under Titan Dynamics, Aviator or any other the same marks are drawn in `hud.text`, `hud.target`
 and that theme's sky and ground. So `base` has `hud.recon.*` as references to the theme's own HUD tokens, and the Recon theme's file has
 the values below.
 
@@ -295,7 +295,7 @@ White, but:
 | The battery's rows | `batteryLevel` low | critical |
 | `LINK` | under 80% | under 50% |
 | The GPS's row | | less than a 3D fix |
-| `EKF`, `VIBE` | by `ekfLevel` and `vibeLevel` of `hud/snipes/geometry.ts` | the same |
+| `EKF`, `VIBE` | by `ekfLevel` and `vibeLevel` of `hud/aviator/geometry.ts` | the same |
 
 Over the vehicle's mark, centered, 18 px, 700, on a baseline of cy - 58 and going up by 22: `FAILSAFE` in red; `DISARMED` (or
 `SAFE`) in white while it is; `ARMED` in `target` for 8 s after arming (`armedAt`); the autopilot's message in capitals while its
@@ -305,7 +305,7 @@ With the link lost (`lost`) every mark is `hud.lost`. With nothing connected the
 `NO LINK` is where `DISARMED` would be, at 70%.
 
 Zones: `gps1` on the GPS's row; `ekf` and `vibe` on theirs when shown; `prearm` on `DISARMED` while the pre-arm checks fail.
-`hide` leaves out the parts it names, as in Snipes: `heading`, `speed`, `altitude`, `attitude` (horizon, ladder, vehicle, bank),
+`hide` leaves out the parts it names, as in Aviator: `heading`, `speed`, `altitude`, `attitude` (horizon, ladder, vehicle, bank),
 `xtrack`, `link`, `battery`, `gps`, `vibe`, `ekf`, `prearm`, `wp` (the ETA), `wind`.
 
 ## Light
@@ -329,11 +329,11 @@ Done when:
 - FLY at 1440 x 900 with `?fake=1` in Recon, dark, agrees with `recon-fly.png` in its colors, corners, type, tiles (the units'
   dropdowns and the trend beside the figure among them), top bar, rail and map, but for what "Open" lists.
 - PLAN, SETUP, SETTINGS, Search and the Connection panel agree with their `recon-app-*.jpg`.
-- The map's imagery is desaturated in Recon, on FLY and on PLAN, and as it was in `td` and `snipes`; the route and the fences keep their colors.
+- The map's imagery is desaturated in Recon, on FLY and on PLAN, and as it was in `td` and `aviator`; the route and the fences keep their colors.
 - On the map the vehicle is the arrow, the waypoints and the mission strip's marks are squares, and the zoom is a rail with a bar.
 - Armed is signal in the top bar and in the Connection panel.
 - The HUD agrees with `recon-hud.svg` mark for mark at 650 x 366.
-- `td` and `snipes` look as they did.
+- `td` and `aviator` look as they did.
 
 ## Open
 
