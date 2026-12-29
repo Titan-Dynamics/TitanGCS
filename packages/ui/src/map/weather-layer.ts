@@ -7,7 +7,7 @@ import { dotnetRandom } from '@tgcs/core/map3d/clouds.ts'
 import { multiply } from '@tgcs/core/map3d/matrix.ts'
 import { isReady, rendererOf } from './scene3d.ts'
 import { CloudMap } from './cloud-map.ts'
-import { RainMap } from './rain-map.ts'
+import { rainColors, RainMap } from './rain-map.ts'
 import { Relief } from './relief.ts'
 import { repaint } from './sight.ts'
 import type { WeatherSky } from './clouds.ts'
@@ -108,7 +108,7 @@ export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky 
       radar?.lay(u, c.x, c.y, scale)
       // The rain's colors are at one height: on the clouds. Only a map seen straight from above has them on the ground, as it goes
       // down through the clouds: there no height shows, and the map is to be read as a radar's.
-      u.colored.value = clouds ? Math.max(0, 1 - map.getPitch() / 15) * (1 - sky.over) : 1
+      u.colored.value = clouds ? Math.max(0, 1 - map.getPitch() / 15) * (1 - sky.over) : rainColors(map.getPitch())
       if (clouds) {
         sky.clouds.lay(u, c.x, c.y, scale, now)
         // the sun is in the northwest, as on the clouds, and half way up

@@ -359,7 +359,7 @@ uniform vec2 pixels; // this picture's
 uniform vec4 depths; // the depth of a point w into the view is x+y/w; how far before the ground they are all there; how much hills count
 uniform float reach, strength, high, veiled; // the veil's height, and how much of it there is to see
 uniform float grain; // a pixel of the screen in those of this picture
-uniform float raining; // whether rain is shown
+uniform float raining, colored; // whether rain is shown, and how much of its colors
 uniform vec4 flash; // lightning: where, how far it lights the cloud, and how bright it is
 uniform vec3 fog; // from where to where the haze is, and how much
 uniform vec3 fogColor;
@@ -418,7 +418,7 @@ void main() {
     // rain cells show on the clouds over them, and from under them these are dark
     if (rain > 0.) {
       if (under) rgb *= mix(1.,.45,smoothstep(.2,12.,rain));
-      else { float wet = wetness(rain); rgb = mix(rgb,precipitation(rain)*mix(.72,1.05,lit),wet); a = max(a,wet*strength*edge); }
+      else { float wet = wetness(rain)*colored; rgb = mix(rgb,precipitation(rain)*mix(.72,1.05,lit),wet); a = max(a,wet*strength*edge); }
     }
     rgb = mix(rgb,fogColor,under ? air : fog.z*smoothstep(fog.x,fog.y,length(look)));
     sum = vec4(rgb*a,a);

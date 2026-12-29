@@ -7,6 +7,15 @@ import { echoAt, stormsOf, type Radar } from './radar.ts'
 export interface Rains { world?: Radar | undefined; region?: Radar | undefined; local?: Radar | undefined }
 const TIERS = ['world', 'region', 'local'] as const
 
+/**
+ * How much of the rain's colors a map shows, 0..1, by its tilt in degrees: they are a radar's, to be read from above, and are gone
+ * soon after 20 degrees, where the falling rain and the clouds are left.
+ */
+export const rainColors = (tilt: number): number => {
+  const t = Math.min(1, Math.max(0, (tilt - 20) / 10))
+  return 1 - t * t * (3 - 2 * t)
+}
+
 /** the rain of each map while it is shown */
 export const weatherRain = new WeakMap<GlMap, RainMap>()
 

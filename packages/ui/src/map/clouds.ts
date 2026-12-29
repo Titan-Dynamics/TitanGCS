@@ -26,7 +26,7 @@ import { cameraEye } from './eye.ts'
 import { baseOf } from './poses.ts'
 import { CloudMap } from './cloud-map.ts'
 import { Lightning } from './lightning.ts'
-import { weatherRain, RainMap } from './rain-map.ts'
+import { rainColors, RainMap, weatherRain } from './rain-map.ts'
 import { groundDepthOf } from './internals.ts'
 import type { Reading } from './weather.ts'
 import { isReady, rendererOf } from './scene3d.ts'
@@ -225,6 +225,7 @@ class Clouds implements CustomLayerInterface {
       if (rain) rain.lay(u, c.x, c.y, reach)
       else u.heard.value.set(0, 0, 0)
       u.raining.value = sky.rain ? 1 : 0
+      u.colored.value = rainColors(map.getPitch())
       const { flash, again } = this.#still.matches ? {} : this.#lightning.at(clouds.pictures(), c.x, c.y, reach * 0.8, now, rain?.storms())
       // some 25 km of cloud light up, and never too little to be seen
       if (flash) u.flash.value.set((flash.x - c.x - Math.round(flash.x - c.x)) / reach, (flash.y - c.y) / reach, Math.max(25_000 * meter / reach, 0.05), flash.light)
@@ -271,7 +272,7 @@ const VEIL = 8000
 function deckOf() {
   const uniforms = {
     place: { value: new Matrix4() }, reach: { value: 1 }, height: { value: 0 }, bend: { value: 0 }, sun: { value: new Vector4() }, groundDepth: { value: null as ExternalTexture | null }, pixels: { value: new Vector2() }, depths: { value: new Vector4() }, eye: { value: new Vector3() }, strength: { value: 0 }, high: { value: 0 }, veiled: { value: 0 }, flash: { value: new Vector4() },
-    fog: { value: new Vector3() }, fogColor: { value: new Vector3() }, ...CloudMap.uniforms(), ...RainMap.uniforms(), raining: { value: 0 }, grain: { value: 1 / COARSE },
+    fog: { value: new Vector3() }, fogColor: { value: new Vector3() }, ...CloudMap.uniforms(), ...RainMap.uniforms(), raining: { value: 0 }, colored: { value: 1 }, grain: { value: 1 / COARSE },
   }
   const material = Object.assign(new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: deckVertex, fragmentShader: deckFragment, forceSinglePass: true, blending: NoBlending, depthTest: false, depthWrite: false, side: DoubleSide }), { uniforms })
   const geometry = new PlaneGeometry(2, 2, 96, 96)
