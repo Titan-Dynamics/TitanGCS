@@ -80,6 +80,13 @@ function values(): void {
 }
 const patched = new Map<string, (patch: unknown) => void>()
 /** The changes a plugin makes to the page of its screen while that is shown. */
+const told = new Map<string, (data: unknown) => void>()
+/** What a plugin says to the script of its page, while that page is shown. */
+export function onTold(plugin: string, screen: string, cb: (data: unknown) => void): () => void {
+  const key = `${plugin}:${screen}`
+  told.set(key, cb)
+  return () => { if (told.get(key) === cb) told.delete(key) }
+}
 export function onPatch(plugin: string, screen: string, cb: (patch: unknown) => void): () => void {
   const key = `${plugin}:${screen}`
   patched.set(key, cb)
@@ -132,6 +139,7 @@ export function startPlugins(): void {
   manager = new PluginManager({
     createWorker, changed, watch, call: (file, method, args, signal) => calls[method]({ file, signal, tell: (cb, ...a) => { manager?.press(file.id, cb, ...a) } }, ...(args as never[])),
     patch: (plugin, screen, patch) => { patched.get(`${plugin}:${screen}`)?.(patch) },
+    tell: (plugin, screen, data) => { told.get(`${plugin}:${screen}`)?.(data) },
     log: (id, text) => { console.info(`plugin ${id}:`, text) },
   })
   link.on('watched', (m: WatchedMessage) => {

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { PluginSocketEvent } from '@tgcs/core/api/plugins.ts'
 import { strToU8, zipSync } from 'fflate'
-import { fetchFor, listLogs, listPlugins, socketsFor } from '../src/plugins/plugins.ts'
+import { fetchFor, listLogs, listPlugins, socketsFor, streamsFor } from '../src/plugins/plugins.ts'
 
 const ask = (url: string, more: object = {}) => ({ url, method: 'GET', headers: {}, ...more })
 const never = new AbortController().signal
@@ -21,6 +21,34 @@ const server = (pages: Record<string, string | Uint8Array>) => {
   return { fetch, asked }
 }
 
+describe('a plugin’s request whose answer comes in parts', () => {
+  const parts = (texts: string[], then?: Error) => new ReadableStream<Uint8Array>({
+    start(c) { for (const t of texts) c.enqueue(new TextEncoder().encode(t)); if (then) c.error(then); else c.close() },
+  })
+  const settle = () => new Promise((r) => setTimeout(r, 5))
+  it('the status first, then each part as an event, and its end', async () => {
+    const events: PluginSocketEvent[] = []
+    const streams = streamsFor((async () => new Response(parts(['a', 'b']), { status: 201, headers: { 'Content-Type': 'text/event-stream' } })) as typeof fetch, (e) => events.push(e))
+    expect(await streams.open({ ...ask('https://api.example.com/events'), id: 'p:1' }, never)).toEqual({ status: 201, headers: { 'content-type': 'text/event-stream' } })
+    await settle()
+    expect(events.map((e) => e.type === 'message' ? new TextDecoder().decode(e.bytes) : e.code)).toEqual(['a', 'b', 1000])
+  })
+  it('one that breaks off says why, one that is given up is aborted, and only http and https are asked', async () => {
+    const events: PluginSocketEvent[] = []
+    const broken = streamsFor((async () => new Response(parts(['a'], new Error('reset')))) as typeof fetch, (e) => events.push(e))
+    await broken.open({ ...ask('https://api.example.com/x'), id: 'p:1' }, never)
+    await settle()
+    expect(events.at(-1)).toEqual({ id: 'p:1', type: 'close', code: 1006, reason: 'reset' })
+    let aborted = false
+    const hanging = streamsFor((async (_url: string, init: RequestInit) => new Response(new ReadableStream<Uint8Array>({ start(c) { init.signal!.addEventListener('abort', () => { aborted = true; c.error(new Error('aborted')) }) } }))) as typeof fetch, (e) => events.push(e))
+    await hanging.open({ ...ask('https://api.example.com/long'), id: 'p:2' }, never)
+    hanging.close('p:2')
+    await settle()
+    expect(aborted).toBe(true)
+    expect(events.at(-1)).toEqual({ id: 'p:2', type: 'close', code: 1006, reason: 'Given up' })
+    await expect(hanging.open({ ...ask('file:///etc/passwd'), id: 'p:3' }, never)).rejects.toThrow(/http or https alone/)
+  })
+})
 describe('a plugin’s request', () => {
   it('is answered by any server, by http or https, with the status, the headers and the bytes', async () => {
     const { fetch, asked } = server({ 'https://api.example.com/x': 'hello', 'http://192.168.1.20:8080/status': 'up' })

@@ -28,6 +28,7 @@ export type FromPlugin =
   | { t: 'log'; text: string }
   /** a change to the page of one of its screens, which is not kept */
   | { t: 'patch'; screen: string; patch: unknown }
+  | { t: 'tell'; screen: string; data: unknown }
   | { t: 'pong' }
   /** it read `cs`: from now on it is sent every change */
   | { t: 'cs' }

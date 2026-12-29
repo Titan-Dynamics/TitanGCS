@@ -26,17 +26,24 @@ export interface PluginLog { name: string; path: string; size: number; modified:
 export type PluginSocketEvent = { id: string } & ({ type: 'message'; text?: string; bytes?: Uint8Array } | { type: 'close'; code: number; reason: string })
 export interface PluginServicesEvents { pluginSocket: PluginSocketEvent }
 export interface PluginFetched { status: number; headers: Record<string, string>; bytes: Uint8Array }
+const asked = z.object({
+  url: z.string().max(8192), method: z.string().regex(/^[A-Za-z]+$/).default('GET'),
+  headers: z.record(z.string(), z.string()).default({}), body: z.string().max(4_000_000).optional(),
+  /** ms to wait for the answer: 30 s with none, 5 minutes at most */
+  timeout: z.number().int().min(1000).max(300_000).optional(),
+})
 export const pluginServicesMethods = {
   'plugins.list': method(z.object({})).returns<{ path: string; folders: PluginFolder[] }>(),
   /** Every log under the log folder, newest first; none is opened. */
   'plugins.logs': method(z.object({})).returns<PluginLog[]>(),
   /** What a plugin asks of a server, by http or https. 100 MB and 30 s at most, unless `timeout` asks for longer. */
-  'plugins.fetch': method(z.object({
-    url: z.string().max(8192), method: z.string().regex(/^[A-Za-z]+$/).default('GET'),
-    headers: z.record(z.string(), z.string()).default({}), body: z.string().max(4_000_000).optional(),
-    /** ms to wait for the answer: 30 s with none, 5 minutes at most */
-    timeout: z.number().int().min(1000).max(300_000).optional(),
-  })).returns<PluginFetched>(),
+  'plugins.fetch': method(asked).returns<PluginFetched>(),
+  /**
+   * The same, answered as soon as the server's status and headers are there: the answer's body comes after it in parts, as `pluginSocket`
+   * events of `id` (`message` with bytes; `close` with 1000 at its end, or 1006 and why it broke off). `plugins.socketClose` gives it up.
+   * `timeout` is for the status alone: a body may come for as long as it does.
+   */
+  'plugins.fetchOpen': method(asked.extend({ id: z.string().min(1).max(200) })).returns<Omit<PluginFetched, 'bytes'>>(),
   /**
    * A WebSocket, by ws or wss, under an `id` the window chose. Answers once it is open; what it
    * says from then on are `pluginSocket` events. One that cannot be opened is the error.

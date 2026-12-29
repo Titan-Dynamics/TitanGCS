@@ -18,9 +18,14 @@ export const fetchThrough = (net: Net): typeof fetch => async (input, init = {})
   const asked = input instanceof Request ? input : undefined
   const headers = Object.fromEntries(new Headers(init.headers ?? asked?.headers))
   const body = await bodyOf(init.body ?? (asked && asked.method !== 'GET' && asked.method !== 'HEAD' ? await asked.text() : undefined))
-  const a = await net.fetch(asked ? asked.url : String(input), { method: init.method ?? asked?.method ?? 'GET', headers, ...(body !== undefined && { body }) })
+  const signal = init.signal ?? asked?.signal
+  signal?.throwIfAborted()
+  // as it comes: a reader of `body` has each part as the server sends it, and `text()` and `json()` wait for all of it
+  const a = await net.stream(asked ? asked.url : String(input), { method: init.method ?? asked?.method ?? 'GET', headers, ...(body !== undefined && { body }) })
   const empty = a.status === 204 || a.status === 205 || a.status === 304
-  return new Response(empty ? null : new Uint8Array(a.bytes), { status: a.status, headers: a.headers })
+  if (empty) a.cancel()
+  else signal?.addEventListener('abort', () => { a.cancel(signal.reason) }, { once: true })
+  return new Response(empty ? null : a.body, { status: a.status, headers: a.headers })
 }
 /** As the standard's: `onopen`, `onmessage`, `onclose`, `onerror` and their events, `send`, `close`, `readyState`. Binary comes as an ArrayBuffer. */
 export const socketThrough = (net: Net): typeof WebSocket => {

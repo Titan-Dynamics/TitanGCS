@@ -93,6 +93,48 @@ export async function fetchFor(fetch: typeof globalThis.fetch, q: Asked, signal:
   })
   return { status: r.status, headers: Object.fromEntries(r.headers), bytes: await read(r) }
 }
+/**
+ * A plugin's request whose answer is passed on as it comes (server-sent events, a long download): the status and headers first, then
+ * the body in the parts the server sends, as events of `id`. `close(id)` gives it up.
+ */
+export function streamsFor(fetch: typeof globalThis.fetch, emit: (e: PluginSocketEvent) => void) {
+  const open = new Map<string, AbortController>()
+  return {
+    open: async (q: Asked & { id: string }, signal: AbortSignal): Promise<Omit<PluginFetched, 'bytes'>> => {
+      if (!webAddress(q.url)) throw new Error(`${hostOf(q.url)} can be asked by http or https alone`)
+      const method = q.method.toUpperCase(), over = new AbortController()
+      // the wait is for the status: what comes after it may take as long as it does
+      const late = setTimeout(() => { over.abort(new DOMException('The server did not answer in time', 'TimeoutError')) }, Math.min(LONGEST, q.timeout ?? WAIT))
+      const given = () => { over.abort() }
+      signal.addEventListener('abort', given, { once: true })
+      let r: Response
+      try {
+        r = await fetch(q.url, { method, headers: q.headers, ...(q.body !== undefined && method !== 'GET' && method !== 'HEAD' && { body: q.body }), credentials: 'omit', signal: over.signal })
+      } finally {
+        clearTimeout(late)
+        signal.removeEventListener('abort', given)
+      }
+      open.set(q.id, over)
+      void (async () => {
+        let size = 0
+        try {
+          for await (const part of (r.body ?? []) as AsyncIterable<Uint8Array>) {
+            size += part.length
+            if (size > MOST) throw new Error(`The answer is larger than ${MOST / 1_000_000} MB`)
+            emit({ id: q.id, type: 'message', bytes: new Uint8Array(part) })
+          }
+          emit({ id: q.id, type: 'close', code: 1000, reason: '' })
+        } catch (e) {
+          emit({ id: q.id, type: 'close', code: 1006, reason: over.signal.aborted ? 'Given up' : e instanceof Error ? e.message : String(e) })
+        } finally {
+          open.delete(q.id)
+        }
+      })()
+      return { status: r.status, headers: Object.fromEntries(r.headers) }
+    },
+    close: (id: string): void => { open.get(id)?.abort() },
+  }
+}
 const hostOf = (url: string): string => URL.canParse(url) ? new URL(url).host : 'That address'
 async function read(r: Response): Promise<Uint8Array> {
   const parts: Uint8Array[] = []
@@ -142,11 +184,12 @@ export function socketsFor(make: SocketMaker, emit: (e: PluginSocketEvent) => vo
 }
 
 export const pluginHandlers = (dataDir: string, logDir: string, fetch: typeof globalThis.fetch, emit: (e: PluginSocketEvent) => void, make: SocketMaker = (url, protocols) => new WebSocket(url, protocols)): Handlers<typeof pluginServicesMethods> => {
-  const path = join(dataDir, 'plugins'), sockets = socketsFor(make, emit)
+  const path = join(dataDir, 'plugins'), sockets = socketsFor(make, emit), streams = streamsFor(fetch, emit)
   return {
     'plugins.socketOpen': (q, { signal }) => sockets.open(q, signal),
     'plugins.socketSend': (q) => { sockets.send(q) },
-    'plugins.socketClose': (q) => { sockets.close(q.id) },
+    'plugins.socketClose': (q) => { sockets.close(q.id); streams.close(q.id) },
+    'plugins.fetchOpen': (q, { signal }) => streams.open(q, signal),
     'plugins.list': async () => ({ path, folders: await listPlugins(path) }),
     'plugins.logs': () => listLogs(logDir),
     'plugins.fetch': (q, { signal }) => fetchFor(fetch, q, signal),

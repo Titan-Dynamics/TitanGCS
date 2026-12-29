@@ -10,7 +10,7 @@ import type { FromPlugin, Kind } from '../src/protocol.ts'
 const VEHICLE = { key: 'L1/1/1', sysid: 1, compid: 1, firmware: 'ArduCopter2' }, SECOND = { key: 'L1/2/1', sysid: 2, compid: 1, firmware: 'ArduCopter2' }
 const tick = () => vi.advanceTimersByTimeAsync(20)
 let calls: [string, string, unknown[]][], logs: string[], watched: Record<string, string[]>, answers: Record<string, unknown>, hung: Set<string>, ended: string[], signals: AbortSignal[]
-let manager: PluginManager, patches: [string, string, unknown][]
+let manager: PluginManager, patches: [string, string, unknown][], told: [string, string, unknown][]
 const modules = new Map<string, Plugin>()
 const file = (id: string, plugin: Plugin, permissions: string[] = []): PluginFile => {
   modules.set(id, plugin)
@@ -23,7 +23,7 @@ const own = (id: string): PluginFile => {
 }
 beforeEach(() => {
   vi.useFakeTimers()
-  calls = []; logs = []; watched = {}; answers = { confirm: true }; hung = new Set(); ended = []; signals = []; patches = []
+  calls = []; logs = []; watched = {}; answers = { confirm: true }; hung = new Set(); ended = []; signals = []; patches = []; told = []
   manager = new PluginManager({
     createWorker: (f) => {
       let out: (m: FromPlugin) => void = () => undefined
@@ -32,7 +32,7 @@ beforeEach(() => {
       return { post: (m) => { const c = structuredClone(m); queueMicrotask(() => { if (alive) take(c) }) }, onMessage: (cb) => { out = cb }, onError: () => undefined, terminate: () => { alive = false; ended.push(f.id) } }
     },
     call: (f, method, args, signal) => { calls.push([f.id, method, args]); signals.push(signal); const a = answers[method]; return typeof a === 'function' ? (a as (...x: unknown[]) => unknown)(...args) : a },
-    watch: (id, names) => { watched[id] = names }, log: (_, t) => { logs.push(t) }, changed: () => undefined, patch: (plugin, screen, patch) => { patches.push([plugin, screen, patch]) },
+    watch: (id, names) => { watched[id] = names }, log: (_, t) => { logs.push(t) }, changed: () => undefined, patch: (plugin, screen, patch) => { patches.push([plugin, screen, patch]) }, tell: (plugin, screen, data) => { told.push([plugin, screen, data]) },
   })
   manager.setVehicles(VEHICLE, [VEHICLE, SECOND])
 })
@@ -231,6 +231,37 @@ describe('the interface of api 2', () => {
     await tick()
     expect(got).toEqual(['hi', new Uint8Array([1, 2]), { code: 1000, reason: 'bye' }])
   })
+  it('an answer that comes in parts is read as it comes, and a request that is given up is closed', async () => {
+    answers = { fetchOpen: { id: 'F1', status: 200, headers: { 'content-type': 'text/event-stream' } } }
+    const got: unknown[] = []
+    let stop: (() => void) | undefined
+    manager.set([file('reader', { loaded: async (h) => {
+      const a = await h.net.stream('https://api.example.com/events', { method: 'POST', body: 'q' })
+      got.push(a.status, a.ok)
+      const reader = a.body.getReader(), text = new TextDecoder()
+      for (;;) {
+        const part = await reader.read().catch((e: Error) => ({ done: true as const, value: undefined, error: e.message }))
+        if (part.done) { got.push('error' in part ? part.error : 'end'); break }
+        got.push(text.decode(part.value))
+      }
+      const b = await h.net.stream('https://api.example.com/long')
+      stop = () => { b.cancel() }
+    } })], () => true)
+    await tick()
+    const open = calls.find(([, m]) => m === 'fetchOpen')!
+    expect(open[2].slice(0, 2)).toEqual(['https://api.example.com/events', { method: 'POST', body: 'q' }])
+    const tell = open[2][2] as { $cb: number }
+    manager.press('reader', tell, { id: 'F1', type: 'message', bytes: new TextEncoder().encode('one') })
+    await tick()
+    expect(got).toEqual([200, true, 'one'])
+    manager.press('reader', tell, { id: 'F1', type: 'message', bytes: new TextEncoder().encode('two') })
+    manager.press('reader', tell, { id: 'F1', type: 'close', code: 1006, reason: 'The server went away' })
+    await tick()
+    expect(got).toEqual([200, true, 'one', 'two', 'The server went away'])
+    stop!()
+    await tick()
+    expect(calls.filter(([, m]) => m === 'socketClose').map((c) => c[2])).toEqual([['F1']])
+  })
   it('what is drawn for TAK too, and what TAK sent, need the permission tak', async () => {
     answers = { tak: [{ id: 'ANDROID-1', at: { lat: 1, lng: 2 }, name: 'ALPHA' }] }
     const got: unknown[] = []
@@ -275,6 +306,23 @@ describe('the interface of api 2', () => {
     manager.press('tabpage', (added('tab')[0]!.value as { onEvent: { $cb: number } }).onEvent, { name: '', type: 'show', data: {} })
     await tick()
     expect(events).toEqual([{ name: '', type: 'show', data: {} }])
+  })
+  it('a page has a script of the plugin’s own, by its file beside the main one, and the two talk', async () => {
+    const got: unknown[] = []
+    const f = { ...file('scripted', { loaded: (h) => {
+      const s = h.ui.addScreen({ id: 'main', title: 'Main' })
+      s.page('<p></p>', '', 'ui/page.js')
+      s.onMessage((m) => { got.push(m); s.send({ back: 1 }) })
+      s.onEvent((e) => void got.push(e.type))
+    } }), main: 'app://tgcs/plugins/scripted/index.js' }
+    modules.set(f.main, modules.get('scripted')!)
+    manager.set([f], () => true)
+    await tick()
+    expect(added('html')[0]!.value).toEqual({ html: '<p></p>', css: '', script: 'app://tgcs/plugins/scripted/ui/page.js' })
+    manager.press('scripted', (added('screen')[0]!.value as { onEvent: { $cb: number } }).onEvent, { name: '', type: 'message', message: { said: 'hi' }, data: {} })
+    await tick()
+    expect(got).toEqual([{ said: 'hi' }])
+    expect(told).toEqual([['scripted', 'screen:main', { back: 1 }]])
   })
   it('a screen: listed, its page kept, a change sent on, a press back in the worker; gone with the plugin', async () => {
     const events: PageEvent[] = []

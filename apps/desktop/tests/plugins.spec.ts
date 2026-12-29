@@ -250,3 +250,43 @@ test.describe('the microphone', () => {
     await expect(page.getByRole('tabpanel', { name: 'Ears' })).toContainText('Hearda second')
   })
 })
+
+test('a plugin’s page runs the plugin’s own script, which talks with its worker and is told of a pointer let go over the app', async ({ started }) => {
+  const { page, userData } = started
+  write(userData, 'scripted', {
+    'plugin.json': JSON.stringify({ name: 'Scripted', version: '1.0.0', main: 'index.js' }),
+    'words.js': 'export const word = "held"\n',
+    'index.js': `export default { loaded(host) {
+  const tab = host.ui.addTab('scripted', 'Scripted')
+  tab.page('<button id="talk">Talk</button><p id="told"></p><p id="from"></p>', '', 'page.js')
+  tab.onMessage((m) => { tab.send({ back: m.said.toUpperCase() }) })
+  tab.send({ back: 'early' })
+} }`,
+    'page.js': `import { word } from './words.js'
+const told = [], show = () => { document.getElementById('told').textContent = told.join(' ') }
+const talk = document.getElementById('talk')
+talk.addEventListener('pointerdown', () => { told.push(word); show(); plugin.send({ said: word }) })
+for (const type of ['pointerup', 'pointercancel']) talk.addEventListener(type, () => { told.push(type); show() })
+plugin.onMessage((m) => { document.getElementById('from').textContent += m.back + ' ' })
+// nothing of the app is in its reach
+try { told.push(String(parent.document)) } catch { told.push('apart') }
+show()
+`,
+  })
+  await page.keyboard.press('ControlOrMeta+p')
+  const row = page.getByRole('listitem', { name: 'Scripted' })
+  await row.getByRole('checkbox').click({ force: true })
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(row).toContainText('Running')
+  await go(page, 'FLY')
+  await page.getByRole('tab', { name: 'Scripted', exact: true }).click()
+  const frame = page.frameLocator('iframe[title="Scripted"]')
+  await expect(frame.locator('#told')).toHaveText('apart')
+  await frame.getByRole('button', { name: 'Talk' }).hover()
+  await page.mouse.down()
+  await expect(frame.locator('#told')).toHaveText('apart held')
+  await expect(frame.locator('#from')).toContainText('HELD')
+  await page.mouse.move(300, 300)
+  await page.mouse.up()
+  await expect(frame.locator('#told')).toHaveText(/^apart held pointer(up|cancel)$/)
+})

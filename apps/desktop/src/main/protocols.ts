@@ -31,18 +31,21 @@ const types: Record<string, string> = {
 /** Before the app is ready. `tile` is not a standard scheme: a standard one's host is lower-cased, and provider names are not. */
 export function registerSchemes(): void {
   protocol.registerSchemesAsPrivileged([
-    { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } },
+    // corsEnabled: a plugin's page, which has no origin, takes the plugin's script from /plugins/, the only files answered for it
+    { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true, corsEnabled: true } },
     { scheme: 'tile', privileges: { secure: true, supportFetchAPI: true, corsEnabled: true } },
   ])
 }
 
 /** A file of a folder by its path under it, and nothing outside it. */
-async function fileOf(from: string, path: string, dev: boolean): Promise<Response> {
+async function fileOf(from: string, path: string, dev: boolean, open = false): Promise<Response> {
   const file = join(from, path), inside = relative(from, file)
   if (inside.startsWith('..') || isAbsolute(inside)) return new Response(null, { status: 403 })
   try {
     return new Response(await readFile(file), {
-      headers: { 'Content-Type': types[extname(file)] ?? 'application/octet-stream', 'Content-Security-Policy': policy(dev), 'X-Content-Type-Options': 'nosniff' },
+      headers: { 'Content-Type': types[extname(file)] ?? 'application/octet-stream', 'Content-Security-Policy': policy(dev), 'X-Content-Type-Options': 'nosniff',
+        // a plugin's page has no origin, and takes its script as a module: that asks for this
+        ...(open && { 'Access-Control-Allow-Origin': '*' }) },
     })
   } catch {
     return new Response(null, { status: 404 })
@@ -57,7 +60,7 @@ export function serveApp(plugins: string): void {
     // the development server has the interface, not the plugins' folder: those files are answered here, everything else goes on to it
     protocol.handle('http', (request) => {
       const url = new URL(request.url)
-      if (url.origin === origin && url.pathname.startsWith(PLUGINS)) return fileOf(plugins, decodeURIComponent(url.pathname).slice(PLUGINS.length), true)
+      if (url.origin === origin && url.pathname.startsWith(PLUGINS)) return fileOf(plugins, decodeURIComponent(url.pathname).slice(PLUGINS.length), true, true)
       return net.fetch(request, { bypassCustomProtocolHandlers: true })
     })
     return
@@ -67,7 +70,7 @@ export function serveApp(plugins: string): void {
     const url = new URL(request.url)
     if (url.host !== 'tgcs') return new Response(null, { status: 403 })
     const path = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname)
-    return path.startsWith(PLUGINS) ? fileOf(plugins, path.slice(PLUGINS.length), false) : fileOf(root, path, false)
+    return path.startsWith(PLUGINS) ? fileOf(plugins, path.slice(PLUGINS.length), false, true) : fileOf(root, path, false)
   })
 }
 

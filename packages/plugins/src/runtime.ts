@@ -43,6 +43,8 @@ export function startRuntime({ post, load, canvas, online }: Surroundings): (m: 
       fail(e)
     }
   }
+  /** the plugin's main file, beside which its other files are */
+  let base = ''
   const call = <T>(method: string, ...args: unknown[]): Promise<T> => new Promise<T>((resolve, reject) => {
     const id = next++
     calls.set(id, { resolve, reject })
@@ -77,12 +79,21 @@ export function startRuntime({ post, load, canvas, online }: Surroundings): (m: 
   }
   /** A tab or a screen: controls, or a page of the plugin's own, under the key `kind:id`. */
   const surface = (kind: 'tab' | 'screen', id: string, value: object): Screen => {
-    const listeners = new Set<(e: PageEvent) => void>()
+    const listeners = new Set<(e: PageEvent) => void>(), heard = new Set<(data: unknown) => void>()
     const key = `${kind}:${id}`
-    set(kind, id, { ...value, onEvent: (e: PageEvent) => { for (const cb of listeners) void guard(() => { cb(e) }) } })
+    // what the page's script says comes the way a press does
+    set(kind, id, { ...value, onEvent: (e: PageEvent & { message?: unknown }) => { if ((e.type as string) === 'message') { for (const cb of heard) void guard(() => { cb(e.message) }) } else for (const cb of listeners) void guard(() => { cb(e) }) } })
     return {
       set: (list: Control[]) => { set('panel', key, list) },
-      page: (html, css = '') => { set('html', key, { html, css }) },
+      page: (html, css = '', script) => {
+        if (script !== undefined && !/^https?:|^app:/.test(base)) throw new Error('Only a plugin in the plugins folder has a script for its page')
+        set('html', key, { html, css, ...(script !== undefined && { script: new URL(script, base).href }) })
+      },
+      send: (data) => { post({ t: 'tell', screen: key, data }) },
+      onMessage: (cb) => {
+        heard.add(cb)
+        return () => { heard.delete(cb) }
+      },
       update: (patch) => { post({ t: 'patch', screen: key, patch }) },
       onEvent: (cb) => {
         listeners.add(cb)
@@ -99,6 +110,35 @@ export function startRuntime({ post, load, canvas, online }: Surroundings): (m: 
     const a = await call<Pick<FetchAnswer, 'status' | 'headers' | 'bytes'>>('fetch', url, options)
     const text = () => new TextDecoder().decode(a.bytes)
     return { ...a, ok: a.status >= 200 && a.status < 300, text, json: () => JSON.parse(text()) as unknown }
+  }
+  const stream = async (url: string, options: object = {}) => {
+    const cb = next++
+    const opened: { id?: string } = {}
+    let to!: ReadableStreamDefaultController<Uint8Array>, over = false
+    const end = () => { over = true; callbacks.delete(cb) }
+    const body = new ReadableStream<Uint8Array>({
+      start: (c) => { to = c },
+      cancel: () => { giveUp() },
+    })
+    const giveUp = (): boolean => {
+      if (over) return false
+      end()
+      if (opened.id !== undefined) void call('socketClose', opened.id).catch(() => undefined)
+      return true
+    }
+    callbacks.set(cb, ((e: { type: 'message'; bytes?: Uint8Array } | { type: 'close'; code: number; reason: string }) => {
+      if (over) return
+      if (e.type === 'message') { if (e.bytes) to.enqueue(e.bytes) } else {
+        end()
+        if (e.code === 1000) to.close()
+        else to.error(new Error(e.reason || 'The answer broke off'))
+      }
+    }) as never)
+    const a = await call<{ id: string; status: number; headers: Record<string, string> }>('fetchOpen', url, options, { $cb: cb } satisfies Callback).catch((e: unknown) => { end(); throw e })
+    opened.id = a.id
+    // given up before the answer began
+    if (over) void call('socketClose', a.id).catch(() => undefined)
+    return { status: a.status, ok: a.status >= 200 && a.status < 300, headers: a.headers, body, cancel: (reason?: unknown) => { if (giveUp()) to.error(reason ?? new DOMException('The request was given up', 'AbortError')) } }
   }
   const connect = async (url: string, protocols: readonly string[] = []): Promise<Socket> => {
     const messages = new Set<(data: string | Uint8Array) => void>(), closes = new Set<(e: { code: number; reason: string }) => void>()
@@ -143,7 +183,7 @@ export function startRuntime({ post, load, canvas, online }: Surroundings): (m: 
     mission: { read: (v) => call('missionRead', v?.key), write: (items, v) => call('missionWrite', items, v?.key) },
     logs: { list: () => call('logsList'), open: openLog },
     sitl: { status: () => call('sitlStatus'), start: (o) => call('sitlStart', o), stop: () => call('sitlStop') },
-    net: { fetch: fetchFrom, connect },
+    net: { fetch: fetchFrom, stream, connect },
     audio: { record: async () => { const id = await call<string>('audioStart'); return { stop: () => call<Float32Array>('audioStop', id), cancel: () => call<undefined>('audioCancel', id) } } },
     settings: { get: (key) => call('getSetting', key), set: (key, value) => call('setSetting', key, value) },
     ui: {
@@ -229,7 +269,7 @@ export function startRuntime({ post, load, canvas, online }: Surroundings): (m: 
   online?.(host.net)
   return (m) => {
     switch (m.t) {
-      case 'start': return void start(m.main)
+      case 'start': base = m.main; return void start(m.main)
       case 'event': return void guard(() => callbacks.get(m.cb)?.(...(m.args as never[])))
       case 'cs':
         if (m.whole) for (const k of Object.keys(cs)) delete cs[k]

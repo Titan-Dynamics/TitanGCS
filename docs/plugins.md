@@ -84,7 +84,8 @@ items and dashboard values keep updating while its own screen is hidden.
   approval. If a later version requests more, the user is prompted again.
 - **UI contributions are rendered by the app.** Controls, menu entries, markers, HUD items and tiles are declared as data and
   drawn with the app's components, so they match the active theme. A plugin's custom HTML page is rendered in a sandboxed
-  iframe that runs no plugin script; DOM events are forwarded to the worker.
+  iframe with no origin. It can run a script file of the plugin, which reaches nothing of the app; it talks to the worker by
+  messages.
 - **Cleanup.** When a plugin is disabled or terminated, its screens, markers, HUD items, dashboard values and subscriptions
   are removed, and pending commands are not retried.
 - **Unattended sends.** A plugin with `vehicle.send`, `params.write` or `mission.write` can send from its loop without user
@@ -209,8 +210,8 @@ Content is one of:
 
 - **Controls**: `screen.set([{ type: 'value', label: 'Radius', value: 50 }, ...])`. Types: text, value, gauge, button, check,
   field, select, table, row, card (see `Control` in `api.ts`). Rendered by the app.
-- **Custom page**: `screen.page(html, css)`. The HTML is sanitized: `<script>`, `on…` attributes and URLs other than `#` and
-  `data:` images are stripped. Logic stays in the worker:
+- **Custom page**: `screen.page(html, css, script)`. The HTML is sanitized: `<script>`, `on…` attributes and URLs other than `#`
+  and `data:` images are stripped. Simple pages need no script; events are forwarded to the worker:
 
 ```js
 screen.page(`<h1>Orbit</h1>
@@ -226,6 +227,41 @@ screen.update({ '#alt': '52.0', '#state': { text: 'Flying', class: 'gn' } })   /
   and typed text are preserved.
 - A hidden page receives no updates. When it becomes visible, `onEvent` receives `{ type: 'show' }`; call `page` again with
   current content.
+
+#### Page script
+
+For anything the forwarded events do not cover (hold-to-talk, drag, canvas, charts, keyboard handling, custom controls), give
+the page a script. It is a file of the plugin, loaded as an ES module after the HTML is in place:
+
+```js
+// index.js (worker)
+screen.page('<canvas id="plot"></canvas><button id="talk">Hold to talk</button>', 'canvas{width:100%}', 'page.js')
+screen.onMessage((m) => { if (m.talk === 'down') startRecording() })
+screen.send({ points: [1, 2, 3] })
+
+// page.js (runs in the page)
+import { draw } from './plot.js'                      // other files of the plugin can be imported
+const talk = document.getElementById('talk')
+talk.addEventListener('pointerdown', () => plugin.send({ talk: 'down' }))
+for (const type of ['pointerup', 'pointercancel']) talk.addEventListener(type, () => plugin.send({ talk: 'up' }))
+plugin.onMessage((m) => draw(document.getElementById('plot'), m.points))
+plugin.onRender(() => { /* screen.page() replaced the HTML: look elements up again */ })
+```
+
+- The path is relative to the plugin's main file. The script runs once per page load; `plugin.onRender` fires when
+  `screen.page` replaces the HTML later.
+- `plugin.send(data)` goes to `screen.onMessage`; `screen.send(data)` goes to `plugin.onMessage`. Data is structured-cloned.
+  Messages sent before the script has registered `onMessage` are queued for it. A hidden page receives none: resend state on
+  the `show` event.
+- The page has no origin. It cannot reach the app, `host`, cookies or storage, and the browser refuses it device access
+  (`getUserMedia`, clipboard read). Use `host` in the worker for those, for example `host.audio.record()`.
+- The app's content policy applies: scripts, styles and fonts load only from the plugin's own files, images also from `data:`
+  and `blob:`, and the page cannot `fetch` from other servers. Use `fetch` in the worker and pass the result with `screen.send`.
+- The page shares the interface's thread. Keep heavy work in the worker, or in a `Worker` the plugin starts from there.
+- A pointer pressed in the page and released over the app arrives as `pointercancel` on the pressed element. Handle
+  `pointerup` and `pointercancel` alike.
+- `data-on` forwarding and `screen.update` keep working alongside a script.
+- Bundled plugins cannot use a page script.
 
 Theme tokens are available in the page as CSS variables and update when the theme changes: every token as `--tk-…`
 (`docs/themes.md`), plus the aliases below. Do not hard-code colors.
@@ -387,6 +423,9 @@ security policy does not apply. Details:
 
 - HTTP, HTTPS, WS and WSS, to any host and port. Redirects are followed.
 - `fetch` request bodies are text (string, `URLSearchParams`, or bytes of text). Responses can be binary, up to 100 MB.
+- Responses stream: `fetch(...).body` yields each part as the server sends it, so server-sent events and long downloads work;
+  `text()` and `json()` wait for the whole body. An `AbortSignal` cancels the request. `host.net.stream(url, options)` is the
+  same without the `Response` wrapper. The timeout applies to the status line only, not to the body.
 - `fetch` times out after 30 s; `host.net.fetch` takes `timeout` in seconds (max 300). No cookies are stored or sent.
 - Up to 32 WebSockets can be open at once across all plugins. Open sockets are closed when the plugin stops.
 - Raw TCP and UDP sockets are not available.
@@ -395,7 +434,7 @@ security policy does not apply. Details:
 ## Limitations
 
 A plugin cannot open its own windows, access the filesystem (other than logs through `host.logs`), open serial ports or raw
-TCP/UDP sockets, run script inside its HTML page, add to or modify the
+TCP/UDP sockets, add to or modify the
 app's built-in screens (SETUP, SETTINGS, the Actions tab), or register keyboard shortcuts. If you need any of these, open an
 issue rather than patching the app.
 

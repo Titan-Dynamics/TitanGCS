@@ -182,6 +182,27 @@ export const calls: Record<CallName, (c: CallContext, ...a: any[]) => unknown> =
     url, method: o.method ?? 'GET', headers: o.headers ?? {}, ...(o.body !== undefined && { body: o.body }),
     ...(o.timeout !== undefined && { timeout: Math.round(Math.min(300, Math.max(1, Number(o.timeout) || 30)) * 1000) }),
   }, { signal }),
+  // the answer as it comes: its parts are told as a socket's messages are, under an id of the same kind
+  fetchOpen: async ({ file, signal, tell }, url: string, o: FetchOptions = {}, cb: Callback) => {
+    listen()
+    const id = `${file.id}:${++socketCount}`
+    sockets.set(id, { plugin: file.id, tell: (e) => { tell(cb, e) } })
+    if (!closing.has(file.id)) {
+      closing.add(file.id)
+      signal.addEventListener('abort', () => { closing.delete(file.id); closeSockets(file.id) }, { once: true })
+    }
+    try {
+      const a = await services.call('plugins.fetchOpen', {
+        id, url: String(url), method: o.method ?? 'GET', headers: o.headers ?? {}, ...(o.body !== undefined && { body: o.body }),
+        ...(o.timeout !== undefined && { timeout: Math.round(Math.min(300, Math.max(1, Number(o.timeout) || 30)) * 1000) }),
+      }, { signal })
+      if (signal.aborted) closeSockets(file.id)
+      return { id, ...a }
+    } catch (e) {
+      sockets.delete(id)
+      throw e
+    }
+  },
   socketOpen: async ({ file, signal, tell }, url: string, protocols: string[], cb: Callback) => {
     listen()
     const id = `${file.id}:${++socketCount}`

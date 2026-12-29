@@ -1,4 +1,4 @@
-// The only script in the frame of a plugin's page (Screen.tsx). The app sends the theme's tokens, the plugin's CSS and HTML and its
+// The app's script in the frame of a plugin's page (Screen.tsx); the plugin may add one of its own (`run`). The app sends the theme's tokens, the plugin's CSS and HTML and its
 // changes; this puts them in, without anything that could run or leave, and tells the app what is pressed. Plain JavaScript: it is
 // loaded as it is, by its address.
 (() => {
@@ -75,13 +75,51 @@ table{border-collapse:collapse;width:100%}th{color:var(--t3);font-weight:500;tex
       }
     }
   }
+  // The plugin's own script for its page (`screen.page(html, css, script)`): a file of the plugin, run once in this frame, which has
+  // no origin: nothing of the app is in its reach. It talks with the plugin's worker through `plugin`.
+  let ran = false
+  const run = (src) => {
+    if (ran) return
+    ran = true
+    const s = document.createElement('script')
+    s.type = 'module'
+    s.src = src
+    document.head.append(s)
+  }
+  const heard = new Set(), drawn = new Set()
+  // what the worker said before the script listened waits for it
+  let waiting = []
+  const hear = (data) => {
+    if (!heard.size) { if (waiting.length < 200) waiting.push(data); return }
+    for (const cb of heard) cb(data)
+  }
+  window.plugin = Object.freeze({
+    /** to the plugin's worker: `screen.onMessage` there */
+    send: (data) => { parent.postMessage({ tgcs: 1, event: { name: '', type: 'message', message: data, data: {} } }, '*') },
+    /** what the worker sent with `screen.send` */
+    onMessage: (cb) => {
+      heard.add(cb)
+      const was = waiting
+      waiting = []
+      for (const data of was) cb(data)
+      return () => { heard.delete(cb) }
+    },
+    /** after `screen.page` put other HTML in: what the script found in the page is gone */
+    onRender: (cb) => { drawn.add(cb); return () => { drawn.delete(cb) } },
+  })
   addEventListener('message', (e) => {
     const m = e.data
     if (e.source !== parent || !m || m.tgcs !== 1) return
     if (m.vars) for (const [name, value] of Object.entries(m.vars)) document.documentElement.style.setProperty(name, value)
     if (m.css !== undefined) own.replaceSync(String(m.css))
-    if (m.html !== undefined) document.body.replaceChildren(made(m.html))
+    if (m.html !== undefined) {
+      document.body.replaceChildren(made(m.html))
+      for (const cb of drawn) cb()
+    }
+    if (m.script) run(m.script)
     if (m.patch) change(m.patch)
+    if (m.release) lost()
+    if (m.message !== undefined) hear(m.message)
   })
   const isField = (el) => el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement
   const tell = (el, event) => parent.postMessage({ tgcs: 1, event: { name: el.dataset.on, ...event, data: { ...el.dataset } } }, '*')
@@ -115,6 +153,17 @@ table{border-collapse:collapse;width:100%}th{color:var(--t3);font-weight:500;tex
       if (type === 'click' && field) return
       tell(el, { type, ...(field && { value: at.value }), ...(field && /^(checkbox|radio)$/.test(at.type) && { checked: at.checked }) })
     })
+  }
+  // A pointer that went down in the page and is let go over the app: the frame is told nothing of that. What was pressed is told
+  // that the pointer is lost, as it is when the system takes one away, so that what is held or dragged ends.
+  let down = null
+  document.addEventListener('pointerdown', (e) => { down = { el: e.target, id: e.pointerId, kind: e.pointerType } }, true)
+  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, (e) => { if (e.isTrusted) down = null }, true)
+  const lost = () => {
+    if (!down) return
+    const { el, id, kind } = down
+    down = null
+    ;(el instanceof Node && el.isConnected ? el : document).dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: id, pointerType: kind }))
   }
   const ready = () => parent.postMessage({ tgcs: 1, ready: true }, '*')
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', ready)

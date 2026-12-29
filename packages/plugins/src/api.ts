@@ -134,11 +134,20 @@ export interface PageEvent { name: string; type: 'click' | 'input' | 'change' | 
 export type PagePatch = Record<string, string | { text?: string; html?: string; value?: string; class?: string; attr?: Record<string, string | null> }>
 /**
  * A tab of FLY or a screen in the list at the app's left. Either controls (`set`), or a page of its own (`page`): HTML and CSS that
- * the app shows in a frame apart from itself. No script runs in it: what is pressed comes to `onEvent`, here in the worker. The theme's
+ * the app shows in a frame apart from itself. What is pressed in it comes to `onEvent`, here in the worker; it runs no script but the one `page` names. The theme's
  * tokens are there as CSS variables (`var(--tk-accent-color)`, and the short names of docs/plugins.md), and follow the theme.
  */
 export interface Screen extends Panel {
-  page(html: string, css?: string): void
+  /**
+   * `script`: a file of the plugin beside its main file (`'page.js'`), run in the page as a module once the HTML is in. It has the page's
+   * DOM and what a browser gives a page, and nothing of the app; `plugin.send(data)` and `plugin.onMessage(cb)` there talk with
+   * `onMessage` and `send` here, and `plugin.onRender(cb)` tells it that `page` put other HTML in.
+   */
+  page(html: string, css?: string, script?: string): void
+  /** to the page's script, while the page is shown; what is sent before the script listens waits for it */
+  send(data: unknown): void
+  /** what the page's script sent */
+  onMessage(cb: (data: unknown) => void): Off
   /** to a page that is shown; one that is not is drawn from what `page` was last given as it comes into sight, and `onEvent` is told `show` */
   update(patch: PagePatch): void
   onEvent(cb: (e: PageEvent) => void): Off
@@ -258,6 +267,11 @@ export interface PluginHost {
   readonly net: {
     /** By http or https. 100 MB at most, and 30 s unless `timeout` asks for longer; redirects are followed. */
     fetch(url: string, options?: FetchOptions): Promise<FetchAnswer>
+    /**
+     * The same, answered as soon as the status and headers are there: `body` gives the answer as it comes (server-sent events, a long
+     * download). `timeout` is for the status alone. `cancel` gives the request up, and ends `body` with an error. The worker's own `fetch` is this.
+     */
+    stream(url: string, options?: FetchOptions): Promise<{ status: number; ok: boolean; headers: Record<string, string>; body: ReadableStream<Uint8Array>; cancel(reason?: unknown): void }>
     /** A WebSocket, by ws or wss; the answer is the open connection. Those left open are closed when the plugin stops. */
     connect(url: string, protocols?: readonly string[]): Promise<Socket>
   }

@@ -27,7 +27,7 @@ export const CALLS = {
   sitlStatus: 'sitl', sitlStart: 'sitl', sitlStop: 'sitl', tak: 'tak',
   logsList: 'logs.read', logsOpen: 'logs.read', logsRows: 'logs.read', logsClose: 'logs.read',
   // any server: a plugin does online what it needs to
-  fetch: null, socketOpen: null, socketSend: null, socketClose: null,
+  fetch: null, fetchOpen: null, socketOpen: null, socketSend: null, socketClose: null,
   audioStart: 'microphone', audioStop: 'microphone', audioCancel: 'microphone',
   message: null, confirm: null, prompt: null, toast: null, speak: null, notify: null,
 } as const satisfies Record<string, Permission | null>
@@ -38,6 +38,8 @@ export interface Services {
   call(plugin: PluginFile, method: CallName, args: unknown[], signal: AbortSignal): unknown
   /** a change to the page of a plugin's screen */
   patch?(plugin: string, screen: string, patch: unknown): void
+  /** what a plugin says to the script of its screen's page */
+  tell?(plugin: string, screen: string, data: unknown): void
   /** the messages a plugin wants now; none when it is gone */
   watch(plugin: string, names: string[]): void
   log(plugin: string, text: string): void
@@ -171,6 +173,7 @@ export class PluginManager {
         return
       case 'log': return this.#s.log(id, m.text)
       case 'patch': return this.#s.patch?.(id, m.screen, m.patch)
+      case 'tell': return this.#s.tell?.(id, m.screen, m.data)
       case 'stopped': return r.stopped?.()
       case 'watch':
         if (m.names.length && !r.file.manifest.permissions.includes('vehicle.read')) return this.#error(id, 'Reading messages needs the permission vehicle.read in plugin.json')
