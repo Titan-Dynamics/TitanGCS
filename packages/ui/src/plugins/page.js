@@ -16,6 +16,13 @@ button{font:inherit;color:var(--t1);background:var(--p3);border:1px solid var(--
 button:hover{background:var(--p4)}button:disabled{opacity:.45;cursor:default}
 button.primary{background:var(--cy);color:var(--on-cy);border-color:transparent}button.danger{background:var(--rd);color:var(--on);border-color:transparent}
 input,select,textarea{font:inherit;color:var(--t1);background:var(--p3);border:1px solid var(--line);border-radius:var(--r2);padding:5px 8px}
+/* a dropdown is the app's too: its own arrow, drawn in the text's second color at its right */
+select{appearance:none;padding-right:28px;cursor:pointer;background-color:var(--p3);background-repeat:no-repeat;background-size:5px 5px;background-position:right 15px top 50%,right 10px top 50%;
+background-image:linear-gradient(45deg,transparent calc(50% - .8px),var(--t2) calc(50% - .8px),var(--t2) calc(50% + .8px),transparent calc(50% + .8px)),linear-gradient(-45deg,transparent calc(50% - .8px),var(--t2) calc(50% - .8px),var(--t2) calc(50% + .8px),transparent calc(50% + .8px))}
+/* a checkbox is the app's: its box, and its tick in the accent's text color */
+input[type=checkbox]{appearance:none;width:16px;height:16px;margin:0;padding:0;border:0;border-radius:var(--tk-radius-tiny);background:var(--p3);flex:none;cursor:pointer;vertical-align:middle;display:inline-grid;place-content:center}
+input[type=checkbox]::after{content:'';width:9px;height:5px;margin-top:-2px;border:solid var(--on-cy);border-width:0 0 2.5px 2.5px;rotate:-45deg;opacity:0}
+input[type=checkbox]:checked{background:var(--cy)}input[type=checkbox]:checked::after{opacity:1}input[type=checkbox]:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:2px solid var(--cy);outline-offset:1px}
 table{border-collapse:collapse;width:100%}th{color:var(--t3);font-weight:500;text-align:left}th,td{padding:5px 10px 5px 0;border-bottom:1px solid var(--sep)}
 .card{background:var(--p2);border:1px solid var(--line-card);border-radius:var(--r4);padding:12px 14px}

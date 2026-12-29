@@ -93,6 +93,37 @@ function closeSockets(plugin: string): void {
   for (const [id, s] of sockets) if (s.plugin === plugin) { sockets.delete(id); void services.call('plugins.socketClose', { id }).catch(() => undefined) }
 }
 
+/** What speech-to-text takes */
+const RATE = 16000, LONGEST = 120_000
+interface Held { plugin: string; stream: MediaStream; recorder: MediaRecorder; parts: Blob[]; ended: Promise<void>; timer: ReturnType<typeof setTimeout> }
+const recordings = new Map<string, Held>()
+let recordingCount = 0
+/** The microphone is let go, whatever becomes of what was heard. */
+function endRecording(id: string): Held | undefined {
+  const r = recordings.get(id)
+  if (!r) return undefined
+  recordings.delete(id)
+  clearTimeout(r.timer)
+  if (r.recorder.state !== 'inactive') r.recorder.stop()
+  for (const t of r.stream.getTracks()) t.stop()
+  return r
+}
+/** What was recorded as one channel at 16 kHz: decoded, mixed down and brought to that rate by the browser. */
+async function samplesOf(parts: Blob[]): Promise<Float32Array> {
+  const bytes = await new Blob(parts).arrayBuffer()
+  if (!bytes.byteLength) return new Float32Array()
+  const decoder = new AudioContext()
+  try {
+    const heard = await decoder.decodeAudioData(bytes)
+    const to = new OfflineAudioContext(1, Math.max(1, Math.ceil(heard.duration * RATE)), RATE), from = to.createBufferSource()
+    from.buffer = heard
+    from.connect(to.destination)
+    from.start()
+    return (await to.startRendering()).getChannelData(0).slice()
+  } finally {
+    void decoder.close()
+  }
+}
 export interface CallContext { file: PluginFile; /** the plugin was turned off or ended */ signal: AbortSignal; /** calls a function the plugin gave, in its worker */ tell(cb: Callback, ...args: unknown[]): void }
 // any: the arguments a plugin sent, which the schemas of the link host and the services check
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -168,6 +199,33 @@ export const calls: Record<CallName, (c: CallContext, ...a: any[]) => unknown> =
     if (signal.aborted) closeSockets(file.id)
     return id
   },
+  audioStart: async ({ file, signal }) => {
+    for (const [id, r] of recordings) if (r.plugin === file.id) endRecording(id)
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('There is no microphone to record from here')
+    let stream: MediaStream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+    } catch (e) {
+      throw new Error(e instanceof DOMException && e.name === 'NotFoundError' ? 'No microphone was found' : 'The microphone is not allowed: allow TitanGCS to use it in the system’s privacy settings', { cause: e })
+    }
+    if (signal.aborted) { for (const t of stream.getTracks()) t.stop(); throw new Error('The plugin was stopped') }
+    const id = `${file.id}:${++recordingCount}`, recorder = new MediaRecorder(stream), parts: Blob[] = []
+    recorder.ondataavailable = (e) => { if (e.data.size) parts.push(e.data) }
+    const ended = new Promise<void>((done) => { recorder.onstop = () => { done() } })
+    // the longest: the microphone is let go, and what was heard waits for `stop`
+    const timer = setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); for (const t of stream.getTracks()) t.stop() }, LONGEST)
+    recordings.set(id, { plugin: file.id, stream, recorder, parts, ended, timer })
+    signal.addEventListener('abort', () => { endRecording(id) }, { once: true })
+    recorder.start()
+    return id
+  },
+  audioStop: async ({ file }, id: string) => {
+    if (recordings.get(String(id))?.plugin !== file.id) throw new Error('The recording is over')
+    const r = endRecording(String(id))!
+    await r.ended
+    return samplesOf(r.parts)
+  },
+  audioCancel: ({ file }, id: string) => { if (recordings.get(String(id))?.plugin === file.id) endRecording(String(id)) },
   socketSend: ({ file }, id: string, data: string | Uint8Array) => services.call('plugins.socketSend', { id: socketOf(file, id), ...(typeof data === 'string' ? { text: data } : { bytes: new Uint8Array(data) }) }),
   socketClose: ({ file }, id: string) => services.call('plugins.socketClose', { id: socketOf(file, id) }),
   getSetting: ({ file: f }, key) => {

@@ -19,6 +19,7 @@ export const permissions = {
   'logs.read': 'Read the logs in the log folder',
   sitl: 'Start and stop the simulator',
   tak: 'Read what TAK sends, and share what it draws on the maps with TAK',
+  microphone: 'Record from the microphone',
 } as const
 export type Permission = keyof typeof permissions
 
@@ -180,6 +181,12 @@ export interface FetchAnswer {
   json(): unknown
 }
 
+/** A recording that goes on. `stop` ends it and gives what was heard: one channel at 16 kHz, each sample from -1 to 1. */
+export interface Recording {
+  stop(): Promise<Float32Array>
+  /** ends it, and keeps nothing */
+  cancel(): Promise<void>
+}
 /** A WebSocket to any server. */
 export interface Socket {
   send(data: string | Uint8Array): Promise<void>
@@ -253,6 +260,14 @@ export interface PluginHost {
     fetch(url: string, options?: FetchOptions): Promise<FetchAnswer>
     /** A WebSocket, by ws or wss; the answer is the open connection. Those left open are closed when the plugin stops. */
     connect(url: string, protocols?: readonly string[]): Promise<Socket>
+  }
+  /** This computer's microphone. Permission: microphone */
+  readonly audio: {
+    /**
+     * Starts to record; the system asks the person for the microphone the first time. Two minutes at most: what was heard until
+     * then is what `stop` gives. One recording at a time for each plugin, and it ends when the plugin stops.
+     */
+    record(): Promise<Recording>
   }
   readonly settings: {
     get(key: string): Promise<string | undefined>

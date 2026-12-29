@@ -7,7 +7,7 @@ import { unzipSync } from 'fflate'
 
 /** Where the zips are unpacked, under the plugins' folder: no plugin is looked for in a folder whose name starts with a dot. */
 const UNPACKED = '.zip'
-const FILES = 2000, UNPACKED_MOST = 100_000_000
+const FILES = 2000, UNPACKED_MOST = 500_000_000
 /** What a zip holds besides the plugin: a Mac's own notes, and hidden files. */
 const beside = (name: string): boolean => name.endsWith('/') || name.split('/').some((part) => part.startsWith('.') || part === '__MACOSX')
 /**

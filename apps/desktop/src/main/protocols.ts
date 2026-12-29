@@ -10,7 +10,8 @@ export const origin = devUrl ? new URL(devUrl).origin : 'app://tgcs'
 
 const policy = (dev: boolean) => [
   "default-src 'none'",
-  `script-src 'self'${dev ? " 'unsafe-inline'" : ''}`,
+  // wasm-unsafe-eval: a plugin may bring a library that is WebAssembly (speech to text, say). It compiles, and reaches nothing more than script does
+  `script-src 'self' 'wasm-unsafe-eval'${dev ? " 'unsafe-inline'" : ''}`,
   `style-src 'self'${dev ? " 'unsafe-inline'" : ''}`,
   "img-src 'self' data: blob: tile:",
   "font-src 'self'",

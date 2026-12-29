@@ -28,6 +28,7 @@ export const CALLS = {
   logsList: 'logs.read', logsOpen: 'logs.read', logsRows: 'logs.read', logsClose: 'logs.read',
   // any server: a plugin does online what it needs to
   fetch: null, socketOpen: null, socketSend: null, socketClose: null,
+  audioStart: 'microphone', audioStop: 'microphone', audioCancel: 'microphone',
   message: null, confirm: null, prompt: null, toast: null, speak: null, notify: null,
 } as const satisfies Record<string, Permission | null>
 export type CallName = keyof typeof CALLS

@@ -144,6 +144,7 @@ export function startRuntime({ post, load, canvas, online }: Surroundings): (m: 
     logs: { list: () => call('logsList'), open: openLog },
     sitl: { status: () => call('sitlStatus'), start: (o) => call('sitlStart', o), stop: () => call('sitlStop') },
     net: { fetch: fetchFrom, connect },
+    audio: { record: async () => { const id = await call<string>('audioStart'); return { stop: () => call<Float32Array>('audioStop', id), cancel: () => call<undefined>('audioCancel', id) } } },
     settings: { get: (key) => call('getSetting', key), set: (key, value) => call('setSetting', key, value) },
     ui: {
       addMapMenu: menu('mapMenu'), addHudMenu: menu('hudMenu'), addPlanMenu: menu('planMenu'),

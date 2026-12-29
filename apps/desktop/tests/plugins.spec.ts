@@ -217,3 +217,36 @@ test('Glide Range: a screen of its own with its page, the ground in reach on bot
   await expect((await rail(page)).getByRole('button', { name: 'Glide', exact: true })).toHaveCount(0)
   await expect(markers).toHaveCount(0)
 })
+
+test.describe('the microphone', () => {
+  // Chromium's made-up microphone: nothing of this computer's is opened, and the system asks nothing
+  test.use({ args: ['--use-fake-device-for-media-stream'] })
+  test('a plugin with the permission records, and gets what was heard at 16 kHz', async ({ started }) => {
+    const { page, userData } = started
+    write(userData, 'ears', {
+      'plugin.json': JSON.stringify({ name: 'Ears', version: '1.0.0', main: 'index.js', permissions: ['microphone'] }),
+      'index.js': `export default { loaded(host) {
+  const tab = host.ui.addTab('ears', 'Ears')
+  const show = (heard) => tab.set([{ type: 'value', label: 'Heard', value: heard }, { type: 'button', label: 'Listen', onPress: async () => {
+    try {
+      const r = await host.audio.record()
+      await new Promise((done) => setTimeout(done, 1000))
+      const samples = await r.stop()
+      show(samples instanceof Float32Array && samples.length > 8000 && samples.length < 32000 ? 'a second' : 'wrong: ' + samples.length)
+    } catch (e) { show(e.message) }
+  } }])
+  show('nothing')
+} }`,
+    })
+    await page.keyboard.press('ControlOrMeta+p')
+    const row = page.getByRole('listitem', { name: 'Ears' })
+    await row.getByRole('checkbox').click({ force: true })
+    await expect(page.getByText('Record from the microphone').last()).toBeVisible()
+    await page.getByRole('button', { name: 'Run', exact: true }).click()
+    await expect(row).toContainText('Running')
+    await go(page, 'FLY')
+    await page.getByRole('tab', { name: 'Ears', exact: true }).click()
+    await page.getByRole('button', { name: 'Listen' }).click()
+    await expect(page.getByRole('tabpanel', { name: 'Ears' })).toContainText('Hearda second')
+  })
+})

@@ -247,6 +247,18 @@ describe('the interface of api 2', () => {
     expect(got).toContainEqual([{ id: 'ANDROID-1', at: { lat: 1, lng: 2 }, name: 'ALPHA' }])
     expect(got).toContain('tak needs the permission tak in plugin.json')
   })
+  it('the microphone needs its permission, and a recording is stopped by the id it started with', async () => {
+    answers = { audioStart: 'r:1', audioStop: new Float32Array([0.5, -0.5]) }
+    const got: unknown[] = []
+    const listens = (id: string, permissions: string[]) => file(id, { loaded: async (h) => {
+      got.push(await h.audio.record().then((r) => r.stop(), (e: Error) => e.message))
+    } }, permissions)
+    manager.set([listens('may', ['microphone']), listens('maynot', [])], () => true)
+    await tick()
+    expect(got).toContainEqual(new Float32Array([0.5, -0.5]))
+    expect(got).toContain('audioStart needs the permission microphone in plugin.json')
+    expect(calls.filter(([, method]) => method.startsWith('audio'))).toEqual([['may', 'audioStart', []], ['may', 'audioStop', ['r:1']]])
+  })
   it('a tab takes a page of its own as a screen does', async () => {
     const events: PageEvent[] = []
     const f = file('tabpage', { loaded: (h) => {

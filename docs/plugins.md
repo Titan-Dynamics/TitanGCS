@@ -37,6 +37,7 @@ Calls that act on a vehicle, the plan, logs or the simulator need a permission d
 | Read log files (.tlog, .bin, .log, .ulg) | `host.logs` |
 | Connect to any service on the internet or the local network, over HTTP(S) or WebSocket | `fetch`, `WebSocket`, `host.net` |
 | Start and stop SITL (desktop only) | `host.sitl` |
+| Record from the microphone, for example for speech-to-text | `host.audio.record` |
 | Store persistent settings | `host.settings` |
 
 A plugin keeps its own configuration UI inside its screen or its FLY tab.
@@ -109,7 +110,7 @@ Then click Refresh and enable the plugin.
 - The folder name, or the zip's name without `.zip`, is the plugin's id. Its settings and dashboard values are stored under
   that id, so keep it the same between versions.
 - A zip must have `plugin.json` at its top level, or inside a single top-level folder (as in a zip of a folder, or GitHub's
-  "Download ZIP"). Hidden files and `__MACOSX` are ignored. Limits: 2000 files, 100 MB unpacked.
+  "Download ZIP"). Hidden files and `__MACOSX` are ignored. Limits: 2000 files, 500 MB unpacked.
 - The app unpacks a zip into `plugins/.zip/<id>/` and unpacks it again when the zip file changes. Deleting the zip removes
   the unpacked copy.
 - If a folder and a zip have the same id, the folder is used.
@@ -165,6 +166,7 @@ The schema is strict: an unknown key fails validation and the plugin is listed a
 | `logs.read` | `logs.list`, `logs.open` |
 | `sitl` | `sitl.status`, `sitl.start`, `sitl.stop` |
 | `tak` | `map.tak`, and `share: true` in `map.set` |
+| `microphone` | `audio.record` |
 
 `host.cs`, `params.get`, network access, and all other UI, map, HUD and dashboard calls need no permission.
 
@@ -340,6 +342,23 @@ await log.close()
 await host.sitl.start({ vehicle: 'copter', home: { lat: -35.36, lng: 149.16 } })   // sitl: resolves once the vehicle connects
 await host.sitl.stop()                                  // status(): { running, starting, vehicle, model, connected }
 ```
+
+### Microphone
+
+```js
+const recording = await host.audio.record()   // permission: microphone; the system asks the user the first time
+const samples = await recording.stop()        // Float32Array, mono, 16 kHz, values from -1 to 1
+// recording.cancel() ends it and discards the audio
+```
+
+- One recording at a time per plugin; starting another ends the first. A recording is capped at two minutes and ends when
+  the plugin stops.
+- The audio is not processed by the app. A plugin that wants speech-to-text brings its own, for example a Whisper model
+  compiled to WebAssembly. WebAssembly is allowed in a plugin's worker.
+- Inference blocks the thread it runs on. Run it in a `Worker` the plugin starts from one of its own files, or the app will
+  stop the plugin as hung after 12 seconds without an answer.
+- A worker the plugin starts has the browser's own `fetch`, which the app's content policy limits to the plugin's files. Pass
+  anything it needs from the network through the plugin's main code.
 
 ### Network
 
