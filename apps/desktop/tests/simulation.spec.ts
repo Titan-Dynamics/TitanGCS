@@ -55,6 +55,26 @@ test.describe('one that will not start', () => {
   })
 })
 
+test.describe('without a vehicle', () => {
+  test.use({ query: '' })
+  test('SITL here, in the map’s menu, opens SITL with home at that place', async ({ started: { page } }) => {
+    // once SITL was open already, too: it is not at the place it had
+    await open(page)
+    const where = page.locator('.sitl-where .pill'), before = await where.innerText()
+    await go(page, 'FLY')
+    const fly = page.getByRole('application', { name: 'Map', exact: true }), box = (await fly.boundingBox())!
+    await fly.click({ button: 'right', position: { x: box.width * 0.7, y: box.height * 0.3 } })
+    await page.getByRole('menuitem', { name: 'Misc' }).click()
+    await page.getByRole('menuitem', { name: 'SITL here' }).click()
+    await expect(map(page)).toBeVisible()
+    await expect(where).not.toHaveText(before)
+    // home is in the middle of the map
+    const seen = (await map(page).boundingBox())!, home = (await page.locator('.sitl-home').boundingBox())!
+    expect(Math.abs(home.x + home.width / 2 - seen.x - seen.width / 2)).toBeLessThan(40)
+    expect(Math.abs(home.y + home.height / 2 - seen.y - seen.height / 2)).toBeLessThan(40)
+  })
+})
+
 // a folder that simulators were downloaded to: Documents/TitanGCS/sitl
 const downloads = process.env['TGCS_SITL_DOWNLOADS']
 test.describe('a swarm of simulators', () => {

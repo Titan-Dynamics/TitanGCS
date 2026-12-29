@@ -11,6 +11,7 @@ import { services, useSetting } from '../stores/index.ts'
 import { quadPlanePicture, subPicture } from '../theme/vehicle-pictures.tsx'
 import { cameraAtStart, CameraCard, CameraOptionsCard } from './CameraCard.tsx'
 import { HeadingDial } from './HeadingDial.tsx'
+import { useSitlHome } from './home.ts'
 import { OptionCard } from './OptionCard.tsx'
 import { RadioOptionsCard, radioAtStart } from './RadioCard.tsx'
 import { addPlace, allPlaces, builtInPlaces, checkName, firstPlace, parsePlaces } from './locations.ts'
@@ -50,7 +51,8 @@ export default function Sitl() {
   const [last, setLast] = useSetting('sitl_last_location', firstPlace.Name)
   const own = parsePlaces(saved), places = allPlaces(own)
   const chosen = places.find((p) => p.Name === last) ?? firstPlace
-  const [home, setHome] = useState({ lat: chosen.Lat, lng: chosen.Lng })
+  const home = useSitlHome((s) => s.home) ?? { lat: chosen.Lat, lng: chosen.Lng }
+  const setHome = (to: { lat: number; lng: number }) => useSitlHome.setState({ home: to })
   const map = useRef<GlMap>(undefined)
   const [heading, setHeading] = useState(chosen.Heading)
   const [version, setVersion] = useSetting('sitl_download_version', STABLE)

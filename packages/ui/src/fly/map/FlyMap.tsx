@@ -31,6 +31,7 @@ import { fastRef, readField, selectVehicle, useAllFields, useField, useSelectedK
 import { flyToCoords, flyToHere, flyToHereAlt, jumpToTag, pointCameraAtCoords, pointCameraHere, setHomeHere, setOriginHere, takeoff, triggerCamera, type Point } from './commands.tsx'
 import { coordSystem, coordText, copyText, nextSystem } from '../../map/coords.ts'
 import { MapSettings, TRACK, WIND_UNIT } from './MapSettings.tsx'
+import { sitlHere } from '../../sitl/home.ts'
 import { RemoteIdStatus } from '../../windows/outputs/RemoteIdStatus.tsx'
 import { MapPictures } from '../../windows/outputs/web-images.ts'
 import { Airspace } from '../../map/airspace/Airspace.tsx'
@@ -348,6 +349,7 @@ export function mapMenu(at: LngLat, overlap: boolean, several: boolean, copter: 
     'divider',
     { label: 'Misc', items: [
       { label: 'Jump to tag', onSelect: () => void jumpToTag() },
+      ...sitlHere(at),
       ...(copter ? [{ label: 'Takeoff', onSelect: () => void takeoff() }] : []),
       ...(several ? [{ label: stack === 'copter' ? 'Stacked loiter here' : 'Stacked orbit here', onSelect: () => stackedOrbitHere(at) }] : []),
     ] },
