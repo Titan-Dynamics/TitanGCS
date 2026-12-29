@@ -198,7 +198,7 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
  * keeps the place it was left at in its Camera Dist and Camera Height. Between any of those and the free views it flies, the
  * view going over from the one into the other. And the free views keep the vehicle itself in the middle, at its height: a
  * map moved a little comes back at once when it is let go, and one moved further (follow.ts RING) is the person's from then, until
- * they move it back so that the vehicle is as near the middle again, or the button brings it back (recenter), which says
+ * they move it back so that the vehicle is as near the middle again, which in 3D changes nothing, or the button brings it back (recenter), which says
  * whether the map goes with the vehicle. A zoom changes none of that. By
  * the maintainer: TP's map follows the vehicle while its Follow button is on, which any drag turns off (FlightData.cs
  * SetFollow, MainMap_MouseMove).

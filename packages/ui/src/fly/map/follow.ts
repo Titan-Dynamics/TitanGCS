@@ -9,6 +9,7 @@ import { DEG } from '@tgcs/core/util/math.ts'
 import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { fit, setViewZoom } from '../../map/camera.ts'
 import type { Pose } from '../../map/poses.ts'
+import { mapMode } from '../../map/view-mode.ts'
 import { eyeOf, onMap, zoomOf, type View } from '../../map/views.ts'
 import { heightOf, viewOf } from './show.ts'
 
@@ -16,8 +17,8 @@ import { heightOf, viewOf } from './show.ts'
 const CLOSES = 0.22
 /**
  * A map that goes with its vehicle and is moved by less than this comes back at once when it is let go; moved further it
- * is the person's, until they move it back to within this and let go, or the button brings it back: the vehicle within a
- * circle about the map's middle, whose radius is this much of the map's shorter side.
+ * is the person's, until they move it back to within this and let go, which in 3D it is not taken for, or the button brings it
+ * back: the vehicle within a circle about the map's middle, whose radius is this much of the map's shorter side.
  */
 const RING = 0.2
 /** how many of the screen's pixels a way over the ground is at a zoom */
@@ -130,7 +131,7 @@ export function followOf(map: GlMap) {
 
   /**
    * Whether the map is the person's at this look: moved and still near the vehicle, it is until it is let go; moved further,
-   * until they bring it back near and let go. `c`: the map's middle, `at` its gap to the vehicle.
+   * until they bring it back near and let go, or in 3D until the button does. `c`: the map's middle, `at` its gap to the vehicle.
    */
   const theirs = (taken: boolean, near: boolean, ended: boolean, c: { lat: number; lng: number }, at: Gap): boolean => {
     if (taken && !apart) {
@@ -142,7 +143,7 @@ export function followOf(map: GlMap) {
       }
     }
     if (apart) {
-      if (ended && near) part(false)
+      if (ended && near && mapMode(map) !== '3d') part(false)
       else {
         release()
         const stays = map.getCenter()
@@ -181,8 +182,8 @@ export function followOf(map: GlMap) {
     // The map goes with the vehicle, which is in its middle, at its height. Moved, by a drag, its glide on, the keys or a
     // pan, or by something that shows another place, it goes where it is taken. While the vehicle is still near the middle
     // (RING) the map comes back to it as soon as it is let go; once it is further, the person went to look at another place
-    // and the map is theirs, until they move it back so that the vehicle is as near the middle again and let go, or the
-    // button brings it back (Director.tsx back). A turn, a tilt or a zoom moves nothing and changes nothing of that: while
+    // and the map is theirs, until they move it back so that the vehicle is as near the middle again and let go, but not in
+    // 3D, or the button brings it back (Director.tsx back). A turn, a tilt or a zoom moves nothing and changes nothing of that: while
     // the map is with the vehicle a zoom is about it, and else about the pointer
     const elsewhere = put !== undefined && (Math.abs(c.lat - put.lat) > 1e-9 || Math.abs(c.lng - put.lng) > 1e-9)
     // the middle of a map of its own is on the ground, and shifts with the heights that come in: there only the person's moves count

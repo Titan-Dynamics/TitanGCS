@@ -346,6 +346,31 @@ test.describe('zooming', () => {
   })
 })
 
+for (const view of ['2D', '3D'])
+  test(`a map moved away and back over the vehicle ${view === '2D' ? 'goes with it again' : 'stays where it was put in 3D, until Re-center'}`, async ({ started: { page } }) => {
+    const box = (await page.getByRole('application', { name: 'Map' }).boundingBox())!, mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    const button = page.getByRole('button', { name: 'Re-center' }), goes = () => button.evaluate((b) => b.classList.contains('centered') || b.getAttribute('aria-pressed') === 'true')
+    await page.waitForTimeout(2000)
+    if (view === '3D') await page.getByText('3D', { exact: true }).click()
+    await page.waitForTimeout(1500)
+    expect(await goes()).toBe(true)
+    const drag = async (by: number) => {
+      await page.mouse.move(mid.x - by / 2, mid.y + 60)
+      await page.mouse.down()
+      await page.mouse.move(mid.x + by / 2, mid.y + 60, { steps: 12 })
+      // held still first: let go on the way, the map would glide on
+      await page.waitForTimeout(300)
+      await page.mouse.up()
+    }
+    await drag(280)
+    await expect.poll(goes).toBe(false)
+    await drag(-280)
+    await page.waitForTimeout(1200)
+    expect(await goes()).toBe(view === '2D')
+    await button.click()
+    await expect.poll(goes).toBe(true)
+  })
+
 test('the map: it glides with the vehicle until it is dragged, zooms in steps too small to see, and keeps the points marked on it', async ({ started: { app, page, userData } }) => {
   // a window that is not shown is slow to answer, and there is much to do here
   test.setTimeout(300_000)
