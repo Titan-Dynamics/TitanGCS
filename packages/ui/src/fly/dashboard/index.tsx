@@ -1,4 +1,5 @@
 import './dashboard.css'
+import { useAdded } from '../../plugins/store.ts'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { colorFor, insertTile, moveTile, removeTile, replaceTile, resetTiles, tileOf, writeTiles, type DashboardTile } from '@tgcs/core/dashboard/tiles.ts'
 import { plannerUnits } from '@tgcs/core/dashboard/units.ts'
@@ -45,7 +46,9 @@ export default function Dashboard() {
   const { tiles: saved, setting, joined } = useKeptTiles(), touch = useTouch()
   const customSettings = useSettingsFrom('customfield')
   // TP has the names in capitals, since a NAMED_VALUE_FLOAT is looked up that way
-  const customNames = useMemo(() => new Map(Object.entries(customSettings).map(([k, v]) => [k, v.toUpperCase()])), [customSettings])
+  // made anew as the plugins' values come and go, so that what lists the values does too
+  const pluginValues = useAdded('value')
+  const customNames = useMemo(() => new Map(Object.entries(customSettings).map(([k, v]) => [k, v.toUpperCase()])), [customSettings, pluginValues])
   const units = useUnits(), planner = useMemo(() => plannerUnits(units), [units]), theme = useTheme(), live = useLive()
   const save = (next: readonly DashboardTile[]) => writeSetting(setting, writeTiles(next))
 

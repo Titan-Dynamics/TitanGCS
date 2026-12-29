@@ -7,8 +7,6 @@ import { clearTrack } from '../../map/index.ts'
 import { armOrDisarm, rebootAutopilot, setMode } from '../../shell/commands.ts'
 import { useModes } from '../../shell/modes.ts'
 import { link, readField, useField, useItems, useParams, useSetting, useUnits } from '../../stores/index.ts'
-import { pressAction } from '../../plugins/parts.tsx'
-import { useAdded } from '../../plugins/store.ts'
 import { actionLabel, actions, LOITER_RADIUS, MAX_SPEED, mountModes, radiusParam, speedLimits, speedRefused, startRadius, startSpeed, waypointChoices } from './actions.ts'
 import { ALT_AMSL } from './alt-amsl.ts'
 import { sendText } from './host.ts'
@@ -177,10 +175,7 @@ const setParam = (title: string, v: VehicleInfo, name: string, value: number) =>
 
 export function More({ v, mount }: For & { mount: boolean }) {
   const params = useParams()
-  const [picked, setAction] = useState(actions[0]!.id)
-  const plugged = useAdded('action')
-  // one whose plugin was turned off is not there any more
-  const action = actions.some((a) => a.id === picked) || plugged.some((p) => `${p.plugin}:${p.key}` === picked) ? picked : actions[0]!.id
+  const [action, setAction] = useState(actions[0]!.id)
   const [mode, setMount] = useState(0)
   const [amsl, setAmsl] = useSetting(ALT_AMSL, false)
   const message = async () => {
@@ -192,11 +187,9 @@ export function More({ v, mount }: For & { mount: boolean }) {
   return (
     <Card title="More">
       <Line>
-        <span style={{ flex: '2.2 1 0', display: 'flex' }}><Select small label="Action" width="100%" value={action} onChange={setAction} options={[...actions.map((a) => ({ value: a.id, label: actionLabel(a.id) })), ...plugged.map((p) => ({ value: `${p.plugin}:${p.key}`, label: p.key }))]} /></span>
+        <span style={{ flex: '2.2 1 0', display: 'flex' }}><Select small label="Action" width="100%" value={action} onChange={setAction} options={actions.map((a) => ({ value: a.id, label: actionLabel(a.id) }))} /></span>
         <Do disabled={!v} tip="Do the action beside it" run={async () => {
-          const own = plugged.find((p) => `${p.plugin}:${p.key}` === action)
-          if (own) pressAction(own)
-          else if (v) await doAction(v, actions.find((a) => a.id === action) ?? actions[0]!)
+          if (v) await doAction(v, actions.find((a) => a.id === action) ?? actions[0]!)
         }}>Do Action</Do>
       </Line>
       {mount && (

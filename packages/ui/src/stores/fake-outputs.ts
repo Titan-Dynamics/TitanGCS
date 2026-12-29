@@ -7,19 +7,31 @@ import type { DowdingEvents, dowdingMethods, DowdingState } from '@tgcs/core/api
 import type { TrafficEvents, trafficMethods, TrafficState } from '@tgcs/core/api/traffic.ts'
 import { MAV_COLLISION_THREAT_LEVEL } from '@tgcs/core/mavlink/generated/enums.ts'
 import type { Plane } from '@tgcs/core/outputs/adsb/index.ts'
+import type { CotObject } from '@tgcs/core/outputs/cot-objects.ts'
 import type { Handlers } from '@tgcs/core/rpc/index.ts'
 import { sleep } from '@tgcs/core/util/time.ts'
 
 type Events = OutputsEvents & RemoteIdEvents & TrackerEvents & TrafficEvents & DowdingEvents
 type Emit = <K extends keyof Events>(event: K, data: Events[K]) => void
 const gps = { lat: -35.3629, lng: 149.1651, alt: 584.2, satellites: 10, hdop: 0.8 }
+/** What a made-up TAK sends while the Cursor on Target output runs: a team member, a place somebody marked, and an area. */
+const tak = (): CotObject[] => {
+  const stale = Date.now() + 3_600_000
+  return [
+    { uid: 'ANDROID-fake-1', type: 'a-f-G-U-C', lat: gps.lat + 0.004, lng: gps.lng + 0.005, name: 'ALPHA 1', course: 120, speed: 1.4, stale },
+    { uid: 'fake-spot', type: 'b-m-p-s-m', lat: gps.lat - 0.003, lng: gps.lng - 0.004, name: 'Landing Zone 1', remarks: 'Grass, clear of wires', stale },
+    { uid: 'fake-area', type: 'u-d-f', lat: gps.lat + 0.006, lng: gps.lng - 0.006, name: 'Keep Out', opacity: 0.2, width: 2, stale,
+      polygon: [{ lat: gps.lat + 0.004, lng: gps.lng - 0.008 }, { lat: gps.lat + 0.008, lng: gps.lng - 0.008 }, { lat: gps.lat + 0.008, lng: gps.lng - 0.004 }, { lat: gps.lat + 0.004, lng: gps.lng - 0.004 }] },
+  ]
+}
 const last: Partial<Record<OutputState['id'], string>> = {
   nmea: '$GPGGA,033011.40,3521.7760,S,14909.9060,E,1,10,0.8,584.2,M,19.4,M,,*5E\n$GPRMC,033011.40,A,3521.7760,S,14909.9060,E,3.1,87.0,181226,12.4,E*4C',
-  cot: '<?xml version="1.0" encoding="UTF-8"?>\n<event version="2.0" uid="NOsysid1" type="a-f-A-M-F-Q" how="m-g">\n  <point lat="-35.3629000" lon="149.1651000" hae="603.6" ce="9999999" le="9999999" />\n</event>',
+  cot: '<?xml version="1.0" encoding="UTF-8"?>\n<event version="2.0" uid="NOsysid1" type="a-f-A-M-F-Q" time="2026-12-17T09:05:03.12Z" start="2026-12-17T09:04:58.12Z" stale="2099-01-01T00:00:00.00Z" how="m-g">\n  <detail><contact callsign="UAS 1" /><track course="87.00" speed="12.40" /></detail>\n  <point lat="-35.3629000" lon="149.1651000" hae="603.6" ce="9999999" le="9999999" />\n</event>',
   microdrones: '!S,1,0,33,0*2F',
 }
 export function outputsHandlers(emit: Emit): Handlers<typeof outputsMethods & typeof signingMethods & typeof trackerMethods & typeof remoteIdMethods & typeof trafficMethods & typeof dowdingMethods> {
-  let mirror: MirrorState = { links: [], log: [] }, n = 0
+  let mirror: MirrorState = { links: [], log: [] }, n = 0, received: CotObject[] = []
+  const hear = (o: CotObject[]) => emit('cot', received = o)
   const states = new Map<OutputState['id'], OutputState>()
   const set = (s: OutputState) => {
     states.set(s.id, s)
@@ -54,9 +66,12 @@ export function outputsHandlers(emit: Emit): Handlers<typeof outputsMethods & ty
     'mirror.remove': ({ id }) => emit('mirror', mirror = { links: mirror.links.filter((l) => l.id !== id), log: [...mirror.log, `12:00:09  Link ${id} stopped`] }),
     'mirror.state': () => mirror,
     'mirror.clearLog': () => emit('mirror', mirror = { ...mirror, log: [] }),
-    'output.start': (o) => set({ id: o.id, running: true, status: 'Sending', tone: 'good', ...(last[o.id] && { last: last[o.id] }), ...('from' in o && { gps }) }),
+    'cot.objects': () => received,
+    'cot.share': () => undefined,
+    'cot.listen': () => undefined,
+    'output.start': (o) => { if (o.id === 'cot' && o.to.kind !== 'multicast') hear(tak()); set({ id: o.id, running: true, status: 'Sending', tone: 'good', ...(last[o.id] && { last: last[o.id] }), ...('from' in o && { gps }) }) },
     'output.set': () => undefined,
-    'output.stop': ({ id }) => set({ id, running: false, status: 'Not connected', tone: 'off' }),
+    'output.stop': ({ id }) => { if (id === 'cot') hear([]); set({ id, running: false, status: 'Not connected', tone: 'off' }) },
     'output.states': () => [...states.values()],
     'output.adapters': () => [{ name: 'en0', address: '192.168.1.20' }],
     'web.configure': ({ on, port }) => {

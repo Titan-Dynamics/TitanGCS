@@ -1,17 +1,23 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { createServer, type Server } from 'node:http'
+import { createRequire } from 'node:module'
+import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, go, rail, test as base } from './app.ts'
 
 /** A plugin of two files, one that hangs, and one whose plugin.json is wrong, in the folder before the app starts. */
 const test = base
+/** One end of a WebSocket of the `ws` package, which the services have. */
+interface Peer { on(e: 'message', cb: (data: Buffer, binary: boolean) => void): void; send(data: unknown): void }
 function write(data: string, folder: string, files: Record<string, string>) {
   const at = join(data, 'TitanGCS', 'plugins', folder)
   mkdirSync(at, { recursive: true })
   for (const [name, text] of Object.entries(files)) writeFileSync(join(at, name), text)
 }
-const orbit = {
-  'plugin.json': JSON.stringify({ name: 'Orbit Helper', version: '2.1', author: 'A. Pilot', main: 'index.js', permissions: ['vehicle.send'] }),
+/** `port`: of a server on this computer, which says hello by http and repeats what it is sent by WebSocket. */
+const orbit = (port: number) => ({
+  'plugin.json': JSON.stringify({ name: 'Orbit Helper', version: '2.1.0', repository: 'https://github.com/a-pilot/orbit-helper', author: 'A. Pilot', main: 'index.js', permissions: ['vehicle.send'] }),
   'words.js': 'export const title = "Orbit"\n',
   'index.js': `import { title } from './words.js'
 let presses = 0
@@ -23,37 +29,52 @@ export default {
       { type: 'value', label: 'Altitude', value: typeof host.cs.alt },
       { type: 'value', label: 'Satellites', value: host.cs.satcount },
       { type: 'button', label: 'Press', onPress: () => { presses++; show() } },
+      { type: 'button', label: 'Orbit Here', onPress: async () => { const a = await host.mavlink.command(34, [50]); host.ui.toast('Orbit', a.text) } },
     ])
     show()
-    host.ui.addAction('Orbit Here', async () => { const a = await host.mavlink.command(34, [50]); host.ui.toast('Orbit', a.text) })
-    host.ui.addPage('config', 'orbit', 'Orbit Settings', 'none').set([{ type: 'text', text: 'Settings of the orbit' }])
     host.hud.onPaint((ctx, w) => { ctx.fillStyle = '#ff00ff'; ctx.fillRect(w / 2 - 20, 60, 40, 12) })
     host.hud.setIcon('vibe', { text: 'ORBIT', color: '#0f0' })
-    host.map.setMarkers('centers', [{ id: 'c', at: { lat: host.cs.lat ?? 0, lng: host.cs.lng ?? 0 }, label: 'Center' }])
-    fetch('https://example.com/').then(() => host.log('REACHED THE INTERNET'), () => host.log('no internet'))
+    host.map.set('centers', [{ id: 'c', at: { lat: host.cs.lat ?? 0, lng: host.cs.lng ?? 0 }, name: 'Center' }], { onSelect: (id) => host.log('SELECTED ' + id) })
+    // online: the host's calls, and the worker's own fetch and WebSocket, which go the same way
+    host.net.fetch('http://127.0.0.1:${port}/hello').then((a) => host.log('HOST FETCH ' + a.status + ' ' + a.text()), (e) => host.log('HOST FETCH FAILED ' + e))
+    fetch('http://127.0.0.1:${port}/hello', { headers: { 'X-From': 'orbit' } }).then((r) => r.text()).then((t) => host.log('OWN FETCH ' + t), (e) => host.log('OWN FETCH FAILED ' + e))
+    host.net.connect('ws://127.0.0.1:${port}/').then((s) => { s.onMessage((d) => host.log('HOST SOCKET ' + d)); return s.send('ping') }).catch((e) => host.log('HOST SOCKET FAILED ' + e))
+    const ws = new WebSocket('ws://127.0.0.1:${port}/')
+    ws.onopen = () => ws.send('pong')
+    ws.onmessage = (e) => { host.log('OWN SOCKET ' + e.data); ws.close() }
+    ws.onclose = (e) => host.log('OWN SOCKET CLOSED ' + e.code)
   },
 }
 `,
-}
+})
 const row = (page: Page, name: string) => page.getByRole('listitem', { name })
-test.use({ query: 'fake=1', provokes: /Content Security Policy|violates|example\.com|Failed to fetch/ })
+test.use({ query: 'fake=1' })
 
-test('Plugins: folder, permissions, tab, action, page, HUD, off again', async ({ started }) => {
+test('Plugins: folder, permissions, tab, command, HUD, off again', async ({ started }) => {
   test.setTimeout(90_000)
   const { page, userData } = started
-  write(userData, 'orbit', orbit)
+  // a server on this computer: a plugin asks any server, by http and by WebSocket
+  const { WebSocketServer } = createRequire(join(import.meta.dirname, '../../../packages/services/package.json'))('ws') as { WebSocketServer: new (o: { server: Server }) => { on(e: 'connection', cb: (c: Peer) => void): void; close(): void } }
+  const http = createServer((q, r) => { r.end(`hello ${q.headers['x-from'] ?? 'host'}`) }), sockets = new WebSocketServer({ server: http })
+  sockets.on('connection', (c) => { c.on('message', (d, binary) => { c.send(binary ? d : `echo ${String(d)}`) }) })
+  await new Promise<void>((done) => { http.listen(0, '127.0.0.1', done) })
+  write(userData, 'orbit', orbit((http.address() as AddressInfo).port))
   write(userData, 'hangs', { 'plugin.json': '{"name":"Hangs"}', 'index.js': 'export default { loaded() { for (;;) ; } }' })
+  // a plugin as one file: a zip of its folder
+  const { zipSync, strToU8 } = createRequire(join(import.meta.dirname, '../../../packages/services/package.json'))('fflate') as { zipSync(files: Record<string, Uint8Array>): Uint8Array; strToU8(text: string): Uint8Array }
+  mkdirSync(join(userData, 'TitanGCS', 'plugins'), { recursive: true })
+  writeFileSync(join(userData, 'TitanGCS', 'plugins', 'zipped.zip'), zipSync({
+    'zipped-main/plugin.json': strToU8('{"name":"Zipped","version":"1.2.3"}'),
+    'zipped-main/index.js': strToU8('import { word } from "./lib/word.js"\nexport default { loaded(host) { host.log("ZIPPED " + word) } }'),
+    'zipped-main/lib/word.js': strToU8('export const word = "runs"'),
+  }))
   write(userData, 'wrong', { 'plugin.json': '{"name":"Wrong","permissions":["all"]}' })
   const said: string[] = []
   page.on('console', (m) => said.push(m.text()))
   await page.keyboard.press('ControlOrMeta+p')
-  await expect(page.getByRole('dialog', { name: 'Plugins' })).toBeVisible()
-  await expect(row(page, 'Shortcuts')).toContainText('Running')
-  // a fresh install, as TP's: what TP ships runs; the ports of upstream's examples, which it no longer ships, wait to be turned on.
-  // HUD Items is no plugin any more: it is in the HUD's menu itself, as in TP
-  for (const name of ['generator', 'Shortcuts']) await expect(row(page, name)).toContainText('Running')
-  await expect(row(page, 'HUD')).toHaveCount(0)
-  for (const name of ['Button change', 'LED Control', 'mass Control', 'Multiple positions', 'Small stuff', 'Latency Tracker']) await expect(row(page, name)).toContainText('Off')
+  await expect(page.getByRole('list', { name: 'Plugins' })).toBeVisible()
+  // nothing runs on a fresh install: the app's own example waits to be turned on, as one in the folder does
+  await expect(row(page, 'Glide Range')).toContainText('Off')
   await expect(page.getByText('One plugin couldn’t be read')).toBeVisible()
   // nothing of someone else's runs before it was agreed to
   await expect(row(page, 'Orbit Helper')).toContainText('Off')
@@ -61,6 +82,13 @@ test('Plugins: folder, permissions, tab, action, page, HUD, off again', async ({
   await expect(page.getByText('Send commands, modes and messages to vehicles').last()).toBeVisible()
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(row(page, 'Orbit Helper')).toContainText('Running')
+  await expect(row(page, 'Orbit Helper').getByRole('button', { name: 'Repository' })).toBeVisible()
+  // the zip: listed by its plugin.json, and its files run as a folder's do
+  await expect(row(page, 'Zipped')).toContainText('1.2.3')
+  await row(page, 'Zipped').getByRole('checkbox').click({ force: true })
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(row(page, 'Zipped')).toContainText('Running')
+  await expect.poll(() => said.some((t) => t.includes('ZIPPED runs'))).toBe(true)
   await page.screenshot({ path: test.info().outputPath('manager.png') })
 
   // one that never answers: the app goes on, and it is stopped
@@ -70,7 +98,7 @@ test('Plugins: folder, permissions, tab, action, page, HUD, off again', async ({
   await page.getByRole('button', { name: 'Errors' }).click()
   await expect(page.getByRole('dialog', { name: 'Errors' })).toContainText('did not answer')
   await page.getByRole('button', { name: 'OK' }).click()
-  await page.getByRole('dialog', { name: 'Plugins' }).getByRole('button', { name: 'Close' }).click()
+  await go(page, 'FLY')
 
   await page.getByRole('tab', { name: 'Orbit', exact: true }).click()
   await expect(page.getByRole('tabpanel', { name: 'Orbit' })).toContainText('Altitudenumber')
@@ -79,6 +107,9 @@ test('Plugins: folder, permissions, tab, action, page, HUD, off again', async ({
   await page.getByRole('button', { name: 'Press', exact: true }).click()
   await expect(page.getByRole('tabpanel', { name: 'Orbit' })).toContainText('Presses1')
   await expect(page.locator('.pl-marker')).toContainText('Center')
+  // pressing its object on the map tells the plugin which
+  await page.locator('.pl-marker', { hasText: 'Center' }).click({ force: true })
+  await expect.poll(() => said.some((t) => t.includes('SELECTED c'))).toBe(true)
   const pink = () => page.evaluate(() => {
     const c = document.querySelector<HTMLCanvasElement>('canvas')!, d = window.devicePixelRatio
     const p = c.getContext('2d')?.getImageData((c.width / 2) | 0, 66 * d, 1, 1).data
@@ -86,31 +117,22 @@ test('Plugins: folder, permissions, tab, action, page, HUD, off again', async ({
   })
   await expect.poll(pink).toEqual([255, 0, 255])
   await page.screenshot({ path: test.info().outputPath('fly.png') })
-  await page.getByRole('tab', { name: 'Actions' }).click()
-  await page.getByRole('combobox', { name: 'Action' }).click()
-  await page.getByRole('option', { name: 'Orbit Here' }).click()
-  await page.getByRole('button', { name: 'Do Action' }).click()
+  // a command from its tab, and the made-up vehicle's answer
+  await page.getByRole('button', { name: 'Orbit Here', exact: true }).click()
   await expect(page.getByText('Sent to the fake').last()).toBeVisible()
-  expect(said.some((t) => t.includes('no internet'))).toBe(true)
-  expect(said.some((t) => t.includes('REACHED'))).toBe(false)
-
-  // a page a plugin adds to TP's CONFIG is in SETUP, under Plugins
-  await go(page, 'SETUP')
-  const section = page.getByRole('navigation', { name: 'Setup pages' }).getByRole('button', { name: 'Plugins', exact: true })
-  if ((await section.getAttribute('aria-expanded')) !== 'true') await section.click()
-  await page.getByRole('button', { name: 'Orbit Settings' }).click()
-  await expect(page.getByText('Settings of the orbit')).toBeVisible()
+  for (const line of ['HOST FETCH 200 hello host', 'OWN FETCH hello orbit', 'HOST SOCKET echo ping', 'OWN SOCKET echo pong', 'OWN SOCKET CLOSED 1000']) await expect.poll(() => said.some((t) => t.includes(line)), { message: line }).toBe(true)
+  sockets.close()
+  http.close()
+  http.closeAllConnections()
 
   await page.keyboard.press('ControlOrMeta+p')
   await row(page, 'Orbit Helper').getByRole('checkbox').click({ force: true })
   await expect(row(page, 'Orbit Helper')).toContainText('Off')
-  await page.getByRole('dialog', { name: 'Plugins' }).getByRole('button', { name: 'Close' }).click()
-  await expect(page.getByRole('button', { name: 'Orbit Settings' })).toHaveCount(0)
   await go(page, 'FLY')
   await expect(page.getByRole('tab', { name: 'Orbit' })).toHaveCount(0)
 })
 
-test('HUD Items hides a part of the HUD, and the app’s own plugins are in the map’s menu', async ({ started }) => {
+test('HUD Items hides a part of the HUD; the plugins in the light theme, narrow', async ({ started }) => {
   const { page } = started
   const hud = page.locator('canvas').first()
   const zones = page.getByRole('button', { name: 'Vibration' })
@@ -123,6 +145,75 @@ test('HUD Items hides a part of the HUD, and the app’s own plugins are in the 
   await (await rail(page)).getByRole('button', { name: 'Use the light theme' }).click()
   await page.setViewportSize({ width: 900, height: 640 })
   await page.keyboard.press('ControlOrMeta+p')
-  await expect(row(page, 'LED Control')).toBeVisible()
+  await expect(row(page, 'Glide Range')).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('light.png') })
+})
+
+test('Glide Range: a screen of its own with its page, the ground in reach on both maps, the HUD’s items and a dashboard tile', async ({ started }) => {
+  test.setTimeout(90_000)
+  const { page } = started
+  await page.keyboard.press('ControlOrMeta+p')
+  await row(page, 'Glide Range').getByRole('checkbox').click({ force: true })
+  await expect(row(page, 'Glide Range')).toContainText('Running')
+  await go(page, 'FLY')
+
+  // while FLY is open it already runs: where a glide ends and what is to spare over home are on the map, and its value is there for a tile
+  const markers = page.locator('.pl-marker')
+  await expect(markers.filter({ hasText: 'Glide end' })).toBeVisible()
+  await expect(markers.filter({ hasText: /^Home [+-]\d+ m$/ })).toBeVisible()
+  await page.getByRole('tab', { name: 'Dashboard' }).waitFor()
+  await page.locator('[data-part="tile"]').first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Add', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Search values' }).fill('glide margin')
+  await page.getByRole('dialog', { name: 'Add Tile' }).getByRole('option', { name: /^Glide Margin Home/ }).first().click()
+  await expect(page.locator('[data-part="tile"]').filter({ hasText: 'Glide Margin Home' })).toContainText(/\d/)
+  await page.locator('canvas').first().click({ button: 'right', position: { x: 150, y: 200 } })
+  await page.getByRole('menuitem', { name: 'Plugin Items' }).click()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'GLIDE HOME' })).toBeChecked()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'REACH' })).toBeChecked()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await page.screenshot({ path: test.info().outputPath('glide-fly.png') })
+
+  // its screen: the plugin's HTML in a frame apart from the app, in the theme's colors, its numbers from the worker
+  await (await rail(page)).getByRole('button', { name: 'Glide', exact: true }).click()
+  const frame = page.frameLocator('iframe[title="Glide"]')
+  await expect(frame.getByRole('heading', { name: 'Glide Range', exact: true })).toBeVisible()
+  await expect(frame.locator('#margin')).toHaveText(/^[+-]\d+ m$/)
+  await expect(frame.locator('#state')).toHaveText(/reach/i)
+  const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--tk-accent-color').trim()
+  expect(await frame.locator('body').evaluate(accent)).toBe(await page.evaluate(accent))
+  expect(await page.evaluate(accent)).not.toBe('')
+  // what is typed in the page is the plugin's from then on: a glide ratio of 1 reaches nothing
+  await frame.locator('input[name="ratio"]').fill('1')
+  await frame.getByRole('button', { name: 'Apply' }).click()
+  await expect(frame.locator('#applied')).toHaveText('Applied')
+  await expect(frame.locator('#state')).toHaveText('Out of reach')
+  await frame.locator('input[name="ratio"]').fill('10')
+  await frame.getByRole('button', { name: 'Apply' }).click()
+  // a press in the page asks in the app, and the vehicle's answer is back in the page
+  await frame.getByRole('button', { name: 'RTL Now' }).click()
+  await page.getByRole('alertdialog', { name: 'Glide Range' }).getByRole('button', { name: 'RTL', exact: true }).click()
+  await expect(frame.locator('#answer')).toContainText('RTL')
+  await frame.getByRole('button', { name: 'Check Newest Log' }).click()
+  await expect(frame.locator('#logname')).not.toHaveText(/^(Reading)?$/)
+  await page.screenshot({ path: test.info().outputPath('glide-screen.png') })
+
+  // its warning is among the vehicle's messages, with its severity and after its name
+  await go(page, 'FLY')
+  await page.getByRole('tab', { name: 'Messages', exact: true }).click()
+  const warned = page.getByRole('listbox', { name: 'Messages' }).getByRole('option').filter({ hasText: 'Glide Range: Home is out of glide range' })
+  await expect(warned.first()).toContainText('WARN')
+
+  await go(page, 'PLAN')
+  await expect(markers.filter({ hasText: 'Glide end', visible: true })).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('glide-plan.png') })
+
+  // turned off, all of it goes
+  await page.keyboard.press('ControlOrMeta+p')
+  await row(page, 'Glide Range').getByRole('checkbox').click({ force: true })
+  await expect(row(page, 'Glide Range')).toContainText('Off')
+  await go(page, 'FLY')
+  await expect((await rail(page)).getByRole('button', { name: 'Glide', exact: true })).toHaveCount(0)
+  await expect(markers).toHaveCount(0)
 })

@@ -71,7 +71,7 @@ export class ServicesHost {
     }
 
     this.#handlers = {
-      ...pluginHandlers(dataDir),
+      ...pluginHandlers(dataDir, logDir, fetch, (e) => { this.#emit('pluginSocket', e) }),
       ...firmwareHandlers({ dataDir, fetch, offline: () => tiles.settings.offline, emit: (e, d) => this.#emit(e, d), hardware: platform.hardware }),
       'services.configure': (s) => {
         tiles.configure(s)

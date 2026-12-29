@@ -309,3 +309,14 @@ export function writeMissionStyle(style: MissionStyle): string {
     })),
   }, null, 2)
 }
+
+/**
+ * The heights a segment of the route is drawn between in 3D, by its points' marker numbers (index + 1). One without a point at an
+ * end is level, at the height of the end it has: a loiter's circle (no end) at the loiter's, the line from a bookmark (no start) at
+ * its target's. Never home's, which is what number 0 would give. undefined where neither is known.
+ */
+export function segmentHeights(s: { start: { index: number } | undefined; end: { index: number } | undefined }, heights: ReadonlyMap<number, number>): [from: number, to: number] | undefined {
+  const from = s.start && heights.get(s.start.index + 1), to = s.end && heights.get(s.end.index + 1)
+  const known = from ?? to
+  return known === undefined ? undefined : [from ?? known, to ?? known]
+}

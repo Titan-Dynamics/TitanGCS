@@ -341,6 +341,7 @@ export class LinkHost {
     'vehicle.list': () => [...this.#links.values()].flatMap((e) => e.link.visibleVehicles.map((v) => v.info)),
     'vehicle.state': ({ vehicle }) => snapshot(this.#vehicle(vehicle).state),
     'vehicle.messages': ({ vehicle }) => this.#vehicle(vehicle).messages,
+    'vehicle.note': ({ vehicle, severity, text }) => this.#vehicle(vehicle).state.addStatusText(severity, text),
     'vehicle.modes': ({ vehicle }) => [...(getVehicleModes(this.#vehicle(vehicle)) ?? [])],
     'vehicle.select': ({ vehicle }) => {
       const [link, v] = this.#at(vehicle)

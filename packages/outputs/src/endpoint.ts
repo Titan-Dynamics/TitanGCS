@@ -72,13 +72,17 @@ const defaultAdapter = () => new Promise<string | undefined>((resolve) => {
   s.connect(53, '192.0.2.1', () => done(s.address().address))
 })
 
-/** Sends to a multicast group out of one adapter or all, to this computer's programs too, and no further than the network. TP CotTransports.cs. */
+/**
+ * Sends to a multicast group out of one adapter or all, to this computer's programs too, and no further than the network. TP
+ * CotTransports.cs. It hears the group as well, on those adapters: what others send there, and what it sent itself.
+ */
 export class MulticastTransport extends BaseTransport {
   readonly kind = 'udpcl'
   readonly id: string
   readonly label: string
   readonly #to: Extract<Endpoint, { kind: 'multicast' }>
   #sockets: UdpSocket[] = []
+  #ear: UdpSocket | undefined
   constructor(to: Extract<Endpoint, { kind: 'multicast' }>) {
     super()
     this.#to = to
@@ -102,14 +106,41 @@ export class MulticastTransport extends BaseTransport {
         resolve(s)
       })
     })))
+    // a port others listen on too; one that cannot be had leaves the sending as it is
+    const { group, port } = this.#to, ear = createSocket({ type: 'udp4', reuseAddr: true })
+    ear.on('error', () => {}).on('message', (d) => { this.received(d) })
+    this.#ear = ear
+    await new Promise<void>((done) => {
+      ear.once('error', () => done())
+      ear.bind(port, () => {
+        for (const address of addresses) try { ear.addMembership(group, address) } catch { /* not an adapter of that group */ }
+        done()
+      })
+    })
   }
   protected async stop(): Promise<void> {
     for (const s of this.#sockets.splice(0)) s.close()
+    try { this.#ear?.close() } catch { /* never bound */ }
+    this.#ear = undefined
   }
   protected send(data: Uint8Array): void {
     for (const s of this.#sockets) s.send(data, this.#to.port, this.#to.group, () => {})
     this.sent(data.length)
   }
+}
+
+/**
+ * Hears a multicast group on every adapter and sends nothing: TAK's devices tell where they are to 239.2.3.1:6969 (ATAK's
+ * "SA Multicast" default), and one that listens there sees them with nothing set up. Returns what closes it.
+ */
+export function hearMulticast(group: string, port: number, heard: (data: Uint8Array) => void): () => void {
+  const ear = createSocket({ type: 'udp4', reuseAddr: true })
+  ear.on('error', () => {}).on('message', (d) => { heard(d) })
+  ear.bind(port, () => {
+    for (const a of adapters()) try { ear.addMembership(group, a.address) } catch { /* not an adapter of that group */ }
+    try { ear.addMembership(group, '127.0.0.1') } catch { /* no loopback */ }
+  })
+  return () => { try { ear.close() } catch { /* never bound */ } }
 }
 
 export function openEndpoint(to: Endpoint): Transport {

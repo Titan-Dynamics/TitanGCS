@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { inflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { CotRound, cotXml, defaultCotSettings, type CotSettings, type CotVehicle } from '../../src/outputs/cot.ts'
+import { CotRound, cotTypeOf, cotXml, defaultCotSettings, type CotSettings, type CotVehicle } from '../../src/outputs/cot.ts'
 import { undulation } from '../../src/outputs/geoid.ts'
 import { gpsWeek, microdronesLine, microdronesRound } from '../../src/outputs/microdrones.ts'
 import { checksum, LineReader, nmeaRound, readGga, sentence } from '../../src/outputs/nmea.ts'
@@ -61,6 +61,12 @@ describe('Cursor on Target', () => {
   const now = time.getTime()
   const v = (o: Partial<CotVehicle> = {}): CotVehicle => ({ connection: 'a', sysid: 1, compid: 1, autopilot: 3, lat: -35.363261, lng: 149.16523, altMsl: 584, groundspeed: 12.345, course: 90, horizontalAccuracy: 1.25, verticalAccuracy: 0, lastPacket: now, playback: false, ...o })
   const settings: CotSettings = { ...defaultCotSettings, rows: [{ sysid: '1', uid: 'HAWK', takv: true, callsign: 'Hawk <1>', vmf: 'x' }] }
+  it('each vehicle is told by its kind, with a name, unless a type is set for all', () => {
+    expect([1, 2, 13, 4, 10, 11, 12, 22, undefined].map(cotTypeOf)).toEqual(['a-f-A-M-F-Q', 'a-f-A-M-H-Q', 'a-f-A-M-H-Q', 'a-f-A-M-H-Q', 'a-f-G', 'a-f-S', 'a-f-U', 'a-f-A-M-F-Q', 'a-f-A-M-F-Q'])
+    const one = (s: CotSettings, mavType: number) => new CotRound().build([v({ mavType, sysid: 7 })], s, now, () => 0)[0]!
+    const copter = one({ ...defaultCotSettings }, 2)
+    expect([copter.type, copter.detail.contact, one({ ...defaultCotSettings, type: ' a-n-A ' }, 2).type, defaultCotSettings.interval]).toEqual(['a-f-A-M-H-Q', { callsign: 'UAS 7' }, 'a-n-A', 1])
+  })
   it('writes an event', () => {
     const [e] = new CotRound().build([v()], settings, now, () => 19)
     expect(cotXml(e!)).toBe('<?xml version="1.0" encoding="utf-8" standalone="yes"?>\n<event version="2.0" uid="HAWK" type="a-f-A-M-F-Q" time="2026-12-17T09:05:03.12Z" start="2026-12-17T09:04:58.12Z" stale="2026-12-17T09:07:03.12Z" how="m-g"><detail><takv /><contact callsign="Hawk &lt;1&gt;" /><uid vmf="x" /><track course="90.00" speed="12.35" /></detail><point lat="-35.3632610" lon="149.1652300" hae="603.00" ce="1.3" le="9999999.0" /></event>')

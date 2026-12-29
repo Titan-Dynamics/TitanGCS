@@ -34,6 +34,20 @@ function start(factory: FeatureFactory<never>) {
   return { ...o, beat }
 }
 
+describe('a text of the station’s own', () => {
+  it('is among the vehicle’s messages, and on the HUD by its severity, as one of the vehicle’s is', () => {
+    const o = openLink()
+    o.heartbeat()
+    const v = o.vehicle()
+    // what the link host's vehicle.note does
+    v.state.addStatusText(0, 'Relay: node 1 lost')
+    v.state.addStatusText(6, 'Relay: node 1 back')
+    expect(v.messages.map((m) => [m.severity, m.text])).toEqual([[0, 'Relay: node 1 lost'], [6, 'Relay: node 1 back']])
+    expect(v.state.messageHigh).toBe('Relay: node 1 lost')
+    expect(v.state.messageHighSeverity).toBe(0)
+  })
+})
+
 describe('home when it arms', () => {
   it('reads mission item 0 once as the selected vehicle arms, and takes it as home', async () => {
     const o = start(homeOnArm as never)

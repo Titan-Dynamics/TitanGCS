@@ -9,7 +9,7 @@ import { loiterRadius, missionGraph } from '../../src/mission/flight.ts'
 import { distance, type LatLngAlt } from '../../src/mission/geodesy.ts'
 import type { MissionItem } from '../../src/mission/item.ts'
 import { newItem } from '../../src/mission/items.ts'
-import { DEFAULT_STYLE, legColumns, legTexts, markerStyle, missionOverlay, pathLength, readMissionStyle, segmentStyle, writeMissionStyle } from '../../src/mission/overlay.ts'
+import { DEFAULT_STYLE, legColumns, legTexts, markerStyle, missionOverlay, pathLength, readMissionStyle, segmentHeights, segmentStyle, writeMissionStyle } from '../../src/mission/overlay.ts'
 import { missionSegments, SEGMENT, type Segment } from '../../src/mission/segments.ts'
 import type { VehicleClass } from '../../src/state/current-state.ts'
 import { displayUnits, SI_UNITS } from '../../src/util/units.ts'
@@ -389,5 +389,23 @@ describe('the markers and the columns of the table', () => {
     expect(texts(() => 600)).toEqual(['50.0 26.6 111.8 0', '   ', '100.0 45.0 141.4 0', expect.stringMatching(/^-Infinity|^-∞/) as string, '0.0 0.0 200.0 180', '   '])
     expect(texts(() => undefined)[4]).toBe('   180')
     expect(legColumns(undefined, items, () => 600)[0]).toBeUndefined()
+  })
+})
+
+describe('a segment of the route in 3D', () => {
+  // home 131 m, waypoint 1 at 631 m, a loiter as number 2 at 1281 m
+  const heights = new Map([[0, 131], [1, 631], [2, 1281]])
+  it('goes from the height of its start to that of its end', () => {
+    expect(segmentHeights({ start: { index: 0 }, end: { index: 1 } }, heights)).toEqual([631, 1281])
+  })
+  it('is level at the loiter’s height where it is the loiter’s circle, and never comes down to home’s', () => {
+    expect(segmentHeights({ start: { index: 1 }, end: undefined }, heights)).toEqual([1281, 1281])
+  })
+  it('is level at its target’s height where it comes from a bookmark', () => {
+    expect(segmentHeights({ start: undefined, end: { index: 0 } }, heights)).toEqual([631, 631])
+  })
+  it('is not drawn where no height is known', () => {
+    expect(segmentHeights({ start: { index: 7 }, end: undefined }, heights)).toBeUndefined()
+    expect(segmentHeights({ start: undefined, end: undefined }, heights)).toBeUndefined()
   })
 })

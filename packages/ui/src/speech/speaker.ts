@@ -1,5 +1,5 @@
 /** Says things out loud with the system's voices, one after the other. TP Utilities/Speech.cs. */
-import { link } from '../stores/clients.ts'
+import { desktop, link } from '../stores/clients.ts'
 import { readSetting } from '../stores/settings.ts'
 
 export interface Said { text: string; key?: string | undefined; link?: string | undefined }
@@ -21,6 +21,12 @@ const queue = new SpeechQueue()
 // held here: Chromium forgets an utterance nobody refers to, and never says it has ended
 let now: SpeechSynthesisUtterance | undefined
 let late: ReturnType<typeof setTimeout> | undefined
+
+/** The computer's own voice, as it was before a test put one of its own in its place. */
+const real = typeof speechSynthesis === 'undefined' ? undefined : speechSynthesis.speak
+/** Whether the app's own tests run it: then the computer says nothing aloud. A test that listens puts its own `speak` in, which is called. */
+let asked: Promise<boolean> | undefined
+const tested = (): Promise<boolean> => (asked ??= desktop.call('app.info', {}).then((i) => i.test === true, () => false))
 
 export const voices = (): SpeechSynthesisVoice[] => (typeof speechSynthesis === 'undefined' ? [] : speechSynthesis.getVoices())
 
@@ -46,7 +52,11 @@ function next(): void {
   now = u
   // a system without voices may never answer
   late = setTimeout(done, 5000 + s.text.length * 150)
-  speechSynthesis.speak(u)
+  void tested().then((quiet) => {
+    if (now !== u) return
+    if (quiet && speechSynthesis.speak === real) setTimeout(done, 20)
+    else speechSynthesis.speak(u)
+  })
 }
 export function say(text: string, key?: string): void {
   if (!text.trim()) return

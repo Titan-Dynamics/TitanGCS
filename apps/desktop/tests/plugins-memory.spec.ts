@@ -1,8 +1,8 @@
 import type { Started } from './app.ts'
 import { expect, test } from './app.ts'
 
-/** Five minutes of a flying made-up vehicle: with every plugin TP runs, and with none, to tell theirs from the rest. TGCS_LONG=1 runs it. */
-test.use({ query: 'fake=1' })
+/** Five minutes of a flying made-up vehicle: with the app's own plugin running, and with none, to tell theirs from the rest. TGCS_LONG=1 runs it. */
+test.use({ query: 'fake=1', settings: { PluginsAllowed: 'glide,logs.read,vehicle.read,vehicle.send,api.open-meteo.com' } })
 async function minutes({ app, page }: Started): Promise<number[]> {
   await page.getByRole('main', { name: 'FLY' }).waitFor()
   // the renderer's own memory, which its workers are part of
@@ -17,7 +17,7 @@ async function minutes({ app, page }: Started): Promise<number[]> {
 let none: number[] = []
 test.describe.configure({ mode: 'serial' })
 test.describe('with none', () => {
-  test.use({ settings: { DisabledPlugins: 'watch-button;generator;hud-items;leds;mass;positions;shortcuts;fix-mission' } })
+  test.use({ settings: { DisabledPlugins: 'glide' } })
   test('the window without plugins', async ({ started }) => {
     test.skip(!process.env['TGCS_LONG'], 'takes six minutes: TGCS_LONG=1')
     test.setTimeout(8 * 60_000)

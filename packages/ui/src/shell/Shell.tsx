@@ -10,6 +10,7 @@ import { useConnects } from '../stores/connect.ts'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { useConnectKeys } from '../connection/keys.ts'
 import { navigate, screens, useNavigation, type Screen } from './navigation.ts'
+import PluginScreen from '../plugins/Screen.tsx'
 import { Rail } from './Rail.tsx'
 import { Shown, useShortcut, windows } from './shortcuts.ts'
 import { useMapKeys } from '../windows/maps/open.ts'
@@ -32,6 +33,7 @@ const pages: Record<Screen, ComponentType> = {
   setup: lazy(() => import('../setup/index.tsx')),
   sitl: lazy(() => import('../sitl/index.tsx')),
   help: lazy(() => import('../help/index.tsx')),
+  plugin: PluginScreen,
   settings: lazy(() => import('../settings/index.tsx')),
 }
 /**

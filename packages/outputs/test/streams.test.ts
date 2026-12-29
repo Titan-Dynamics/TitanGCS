@@ -42,7 +42,7 @@ describe('MAVLink Mirror', () => {
     await f.handlers['mirror.add']({ to: { kind: 'tcplisten', port: tcp }, write: true }, rest)
     await f.handlers['mirror.add']({ to: { kind: 'udpcl', host: 'localhost', port: udp }, write: false }, rest)
     const state = () => f.handlers['mirror.state']({}, rest) as MirrorState
-    expect(state().links).toMatchObject([{ type: 'TCP', direction: 'Inbound', status: 'Waiting', write: true }, { type: 'UDP', direction: 'Outbound', status: 'Connected', write: false }])
+    expect(state().links).toMatchObject([{ type: 'TCP', direction: 'Inbound', status: 'Waiting', write: true }, { type: 'UDP', direction: 'Outbound', status: 'Sending', write: false }])
     const [a, b] = [await client(tcp), await client(tcp)]
     await until(() => state().log.filter((l) => l.includes('TCP client connected from')).length === 2)
     h.fromVehicle('one')
@@ -136,6 +136,36 @@ describe('outputs', () => {
     await o.call['output.stop']({ id: 'cot' }, rest)
     expect(Date.now() - t).toBeLessThan(5000)
     await o.call['output.start']({ id: 'cot', to: { kind: 'tcp', host: '127.0.0.1', port }, settings: defaultCotSettings }, rest)
+  })
+  it('reads what TAK sends back on the same connection, and sends the plugins’ objects with the vehicles', async () => {
+    const stale = new Date(Date.now() + 60_000).toISOString()
+    const peers: Socket[] = [], got: string[] = [], server = createServer((s) => { peers.push(s); s.on('data', (d) => got.push(d.toString())).on('error', () => {}) })
+    const port = await freeTcpPort()
+    server.listen(port, '127.0.0.1')
+    closers.push(() => { for (const s of peers) s.destroy() }, () => server.close())
+    const h = host(), o = on(h)
+    const shared = { uid: 'tgcs.glide.end', type: 'b-m-p-s-m', lat: 1.5, lng: 2.5, name: 'Glide end', color: '#33aaff', stale: 0 }
+    await o.call['cot.share']({ objects: [shared] }, rest)
+    await o.call['output.start']({ id: 'cot', to: { kind: 'tcp', host: '127.0.0.1', port }, settings: { ...defaultCotSettings, rows: [] } }, rest)
+    await until(() => got.join('').includes('uid="tgcs.glide.end"'))
+    expect(got.join('')).toMatch(/uid="tgcs\.glide\.end" type="b-m-p-s-m"[^>]*>.*<contact callsign="Glide end" \/><color argb="-13391105" \/>/s)
+    // an event in two parts, its own vehicle given back, and one taken away again
+    const event = (uid: string, type: string, inside = '') => `<event version="2.0" uid="${uid}" type="${type}" time="${stale}" start="${stale}" stale="${stale}" how="m-g"><point lat="47.5" lon="-121.7" hae="100" ce="1" le="1"/>${inside}</event>`
+    const first = event('ANDROID-1', 'a-f-G-U-C', '<detail><contact callsign="ALPHA"/></detail>')
+    peers[0]!.write(first.slice(0, 40))
+    peers[0]!.write(`${first.slice(40)}\n${event('NOsysid1', 'a-f-A-M-F-Q')}${event('ANDROID-2', 'a-h-G')}`)
+    await until(() => (h.last<{ uid: string }[]>('cot') ?? []).length === 2)
+    expect(h.last<{ uid: string; name?: string }[]>('cot')!.map((x) => [x.uid, x.name])).toEqual([['ANDROID-1', 'ALPHA'], ['ANDROID-2', undefined]])
+    expect((await o.call['cot.objects']({}, rest)).length).toBe(2)
+    peers[0]!.write(event('x', 't-x-d-d', '<detail><link uid="ANDROID-2" relation="none" type="none"/></detail>'))
+    await until(() => h.last<unknown[]>('cot')!.length === 1)
+    // what is no longer shared is taken away there, and what was heard is gone when the output stops
+    await o.call['cot.share']({ objects: [] }, rest)
+    await until(() => got.join('').includes('type="t-x-d-d"'))
+    expect(got.join('')).toMatch(/<link uid="tgcs\.glide\.end" relation="none" type="none" \/>/)
+    await o.call['output.stop']({ id: 'cot' }, rest)
+    await until(() => h.last<unknown[]>('cot')!.length === 0)
+    expect(await o.call['cot.objects']({}, rest)).toEqual([])
   })
   // GitHub's macOS runners deliver no multicast, not even back to themselves; it runs everywhere else
   it.skipIf(!!process.env['GITHUB_ACTIONS'] && process.platform === 'darwin')('sends CoT to a multicast group out of every adapter', async () => {

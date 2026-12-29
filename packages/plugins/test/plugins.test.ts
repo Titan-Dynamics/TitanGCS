@@ -1,19 +1,16 @@
 /** The host, the runtime and the plugins that come with the app, with a channel in place of the worker. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { manifest, type Plugin } from '../src/api.ts'
-import { generatorPanel } from '../src/bundled/generator.ts'
+import { API, manifest, type PageEvent, type Plugin } from '../src/api.ts'
+import { aloft, bearing, CALM, distance, footprint, groundSpeed, margin, offset, reach, review, toneOf } from '../src/bundled/glide.ts'
 import { bundled } from '../src/bundled/index.ts'
-import { Latency } from '../src/bundled/latency.ts'
-import { rainbow } from '../src/bundled/leds.ts'
-import { sources } from '../src/bundled/positions.ts'
-import { PluginManager, type PluginFile } from '../src/host.ts'
+import { CALLS, PluginManager, type PluginFile } from '../src/host.ts'
 import { startRuntime } from '../src/runtime.ts'
 import type { FromPlugin, Kind } from '../src/protocol.ts'
 
 const VEHICLE = { key: 'L1/1/1', sysid: 1, compid: 1, firmware: 'ArduCopter2' }, SECOND = { key: 'L1/2/1', sysid: 2, compid: 1, firmware: 'ArduCopter2' }
 const tick = () => vi.advanceTimersByTimeAsync(20)
 let calls: [string, string, unknown[]][], logs: string[], watched: Record<string, string[]>, answers: Record<string, unknown>, hung: Set<string>, ended: string[], signals: AbortSignal[]
-let manager: PluginManager
+let manager: PluginManager, patches: [string, string, unknown][]
 const modules = new Map<string, Plugin>()
 const file = (id: string, plugin: Plugin, permissions: string[] = []): PluginFile => {
   modules.set(id, plugin)
@@ -26,7 +23,7 @@ const own = (id: string): PluginFile => {
 }
 beforeEach(() => {
   vi.useFakeTimers()
-  calls = []; logs = []; watched = {}; answers = { confirm: true }; hung = new Set(); ended = []; signals = []
+  calls = []; logs = []; watched = {}; answers = { confirm: true }; hung = new Set(); ended = []; signals = []; patches = []
   manager = new PluginManager({
     createWorker: (f) => {
       let out: (m: FromPlugin) => void = () => undefined
@@ -35,7 +32,7 @@ beforeEach(() => {
       return { post: (m) => { const c = structuredClone(m); queueMicrotask(() => { if (alive) take(c) }) }, onMessage: (cb) => { out = cb }, onError: () => undefined, terminate: () => { alive = false; ended.push(f.id) } }
     },
     call: (f, method, args, signal) => { calls.push([f.id, method, args]); signals.push(signal); const a = answers[method]; return typeof a === 'function' ? (a as (...x: unknown[]) => unknown)(...args) : a },
-    watch: (id, names) => { watched[id] = names }, log: (_, t) => { logs.push(t) }, changed: () => undefined,
+    watch: (id, names) => { watched[id] = names }, log: (_, t) => { logs.push(t) }, changed: () => undefined, patch: (plugin, screen, patch) => { patches.push([plugin, screen, patch]) },
   })
   manager.setVehicles(VEHICLE, [VEHICLE, SECOND])
 })
@@ -44,14 +41,6 @@ afterEach(() => {
   vi.useRealTimers()
 })
 const added = (kind: Kind) => [...manager.contributions.values()].filter((c) => c.kind === kind)
-interface Item { label: string; checked?: boolean; onSelect?: { $cb: number }; items?: Item[] }
-async function choose(kind: Kind, path: string[], ...args: unknown[]): Promise<void> {
-  const c = added(kind).find((x) => x.key === path[0])!
-  let item = c.value as Item
-  for (const p of path.slice(1)) item = item.items!.find((i) => i.label === p)!
-  manager.press(c.plugin, item.onSelect, ...args)
-  await tick()
-}
 
 describe('the life of a plugin (TP Plugin.cs)', () => {
   it('Init, Loaded, Loop at its rate, Exit', async () => {
@@ -93,13 +82,13 @@ describe('the life of a plugin (TP Plugin.cs)', () => {
     expect(manager.status.get('loop')!.errors).toHaveLength(1)
   })
   it('one that hangs is stopped and what it added goes', async () => {
-    manager.set([file('hang', { loaded: (h) => void h.ui.addAction('Do', () => undefined) }), file('other', { loaded: (h) => void h.ui.addAction('Other', () => undefined) })], () => true)
+    manager.set([file('hang', { loaded: (h) => void h.ui.addTab('do', 'Do') }), file('other', { loaded: (h) => void h.ui.addTab('other', 'Other') })], () => true)
     await tick()
-    expect(added('action')).toHaveLength(2)
+    expect(added('tab')).toHaveLength(2)
     hung.add('hang')
     await vi.advanceTimersByTimeAsync(20_000)
     expect(manager.status.get('hang')!.state).toBe('not answering')
-    expect(added('action').map((c) => c.key)).toEqual(['Other'])
+    expect(added('tab').map((c) => c.plugin)).toEqual(['other'])
     expect(manager.status.get('other')!.state).toBe('running')
   })
 })
@@ -144,17 +133,13 @@ describe('the plugins that come with the app', () => {
     await vi.advanceTimersByTimeAsync(3000)
     expect([...manager.status.values()].map((s) => [s.id, s.state, s.errors])).toEqual(files.map((f) => [f.id, 'running', []]))
     // a minute of what a flying vehicle says, to each that asked for it
-    const said = { SYSTEM_TIME: { time_unix_usec: 1.7e15, time_boot_ms: 1000 }, GENERATOR_STATUS: { status: 0, rpm: 3000 }, GLOBAL_POSITION_INT: { lat: -353e6, lon: 1491e6, time_boot_ms: 1000 }, GPS_RAW_INT: { lat: -353e6, lon: 1491e6 }, AHRS2: { lat: -353e6, lng: 1491e6 }, HEARTBEAT: { base_mode: 209, custom_mode: 3 }, TIMESYNC: { tc1: 1, ts1: 2 } }
+    const said = { GLOBAL_POSITION_INT: { lat: -353e6, lon: 1491e6, time_boot_ms: 1000 }, GPS_RAW_INT: { lat: -353e6, lon: 1491e6 }, AHRS2: { lat: -353e6, lng: 1491e6 }, HEARTBEAT: { base_mode: 209, custom_mode: 3 }, TIMESYNC: { tc1: 1, ts1: 2 } }
     for (let s = 0; s < 60; s++) {
       manager.setState({ alt: s, armed: true, mode: 'Auto' }, false)
       for (const [id, names] of Object.entries(watched)) for (const name of names) manager.message(id, { t: 'message', name, vehicle: VEHICLE, time: s * 1000, data: (said as Record<string, object>)[name] ?? {} })
       await vi.advanceTimersByTimeAsync(1000)
     }
     expect(calls.filter(([, m]) => !['getSetting', 'getParam'].includes(m))).toEqual([])
-  })
-  it('on a fresh install those run that TP ships or has made its own; the ports of upstream\u2019s examples wait to be turned on', () => {
-    expect(bundled.filter((b) => !b.optIn).map((b) => b.id)).toEqual(['generator', 'shortcuts'])
-    expect(bundled.filter((b) => b.optIn).map((b) => b.id)).toEqual(['watch-button', 'latency', 'leds', 'mass', 'positions', 'fix-mission'])
   })
   it('state goes only to those that read it', async () => {
     const posts: string[] = []
@@ -167,72 +152,258 @@ describe('the plugins that come with the app', () => {
     expect(posts).toEqual(Array(5).fill('reader'))
     m.close()
   })
-  it('Mass asks first, reaches every vehicle, and tells each answer', async () => {
-    manager.set([own('mass')], () => true)
+})
+
+describe('the interface of api 2', () => {
+  it('logs and missions need their permission; with it they reach the app', async () => {
+    const errors: string[] = []
+    const tries: Plugin = { loaded: async (h) => {
+      for (const f of [() => h.mission.read(), () => h.mission.write([]), () => h.logs.list(), () => h.logs.open('a.tlog')]) await f().catch((e: Error) => errors.push(e.message))
+    } }
+    manager.set([file('sneaky', tries)], () => true)
     await tick()
-    answers = { confirm: false }
-    await choose('mapMenu', ['Mass', 'Arm'])
-    expect(calls.map(([, m]) => m)).toEqual(['confirm'])
-    calls = []
-    answers = { confirm: true, flyTo: (_a: unknown, _b: unknown, v: string) => { if (v === SECOND.key) throw new Error('No GPS') } }
-    await choose('mapMenu', ['Mass', 'Fly To'], { lat: -35.1, lng: 149.2 })
-    expect(calls.filter(([, m]) => m === 'flyTo').map(([, , a]) => a)).toEqual([[{ lat: -35.1, lng: 149.2 }, 50, VEHICLE.key], [{ lat: -35.1, lng: 149.2 }, 50, SECOND.key]])
-    expect(calls.at(-1)).toEqual(['mass', 'message', ['Fly To, 50 m above home', '1/1: sent\n2/1: No GPS']])
-  })
-  it('LED sends LED_CONTROL to the selected vehicle', async () => {
-    manager.set([own('leds')], () => true)
+    expect(errors).toHaveLength(4)
+    expect(errors.every((e) => e.includes('needs the permission'))).toBe(true)
+    expect(calls).toEqual([])
+    answers = { logsList: [{ name: 'a.tlog', size: 1, modified: 2 }], logsOpen: { id: 'L1', kind: 'tlog', count: 3, start: 0, end: 9, types: [] }, logsRows: { total: 0, rows: [], fields: {} }, missionRead: [] }
+    let total = -1
+    manager.set([file('reader', { loaded: async (h) => {
+      const log = await h.logs.open((await h.logs.list())[0]!.name)
+      total = (await log.rows(['ATT'])).total
+      await log.close()
+      await h.mission.read()
+    } }, ['logs.read', 'mission.write'])], () => true)
     await tick()
-    await choose('mapMenu', ['LED', 'Blue'])
-    expect(calls[0]).toEqual(['leds', 'send', ['LED_CONTROL', { target_system: 1, target_component: 1, instance: 255, pattern: 0, custom_len: 3, custom_bytes: [0, 0, 255] }, undefined]])
-    expect([rainbow(0), rainbow(0.25), rainbow(1)]).toEqual([[255, 0, 0], [128, 255, 0], [255, 0, 0]])
+    expect(total).toBe(0)
+    expect(calls.map(([, m, a]) => [m, a])).toEqual([['logsList', []], ['logsOpen', ['a.tlog']], ['logsRows', ['L1', ['ATT'], 0, 1000]], ['logsClose', ['L1']], ['missionRead', [undefined]]])
   })
-  it('positions: each message’s own degrees', () => {
-    expect(sources['AHRS2']!.at({ lat: -353632610, lng: 1491652300 })).toEqual({ lat: -35.363261, lng: 149.16523 })
-    expect(sources['SIM_STATE']!.at({ lat: 1.5, lon: 2.5, lat_int: 0, lon_int: 0 })).toEqual({ lat: 1.5, lng: 2.5 })
-    expect(sources['SIM_STATE']!.at({ lat: 1.5, lon: 2.5, lat_int: 15000001, lon_int: 25000001 })).toEqual({ lat: 1.5000001, lng: 2.5000001 })
-  })
-  it('positions: markers come and go with the messages', async () => {
-    manager.set([own('positions')], () => true)
+  it('the simulator is started and stopped by a plugin that may, and by no other', async () => {
+    manager.set([file('starter', { loaded: async (h) => { await h.sitl.start({ vehicle: 'copter' }) } }, ['vehicle.send'])], () => true)
     await tick()
-    expect(watched['positions']).toBeUndefined()
-    await choose('mapMenu', ['Setup other positions'])
-    expect(watched['positions']).toContain('AHRS2')
-    manager.message('positions', { t: 'message', name: 'AHRS2', vehicle: VEHICLE, time: 0, data: { lat: 10_000_000, lng: 20_000_000 } })
-    await vi.advanceTimersByTimeAsync(600)
-    expect(added('markers')[0]!.value).toMatchObject([{ at: { lat: 1, lng: 2 }, label: '1 AHRS2' }])
-    await vi.advanceTimersByTimeAsync(12_000)
-    expect(added('markers')).toEqual([])
-  })
-  it('generator: its tab comes with the first GENERATOR_STATUS', async () => {
-    manager.set([own('generator')], () => true)
+    expect(calls).toEqual([])
+    answers = { sitlStart: { running: true, starting: false, connected: true }, sitlStatus: { running: true, starting: false, connected: true } }
+    let state: unknown
+    manager.set([file('pilot', { loaded: async (h) => {
+      state = await h.sitl.start({ vehicle: 'copter', home: { lat: 1, lng: 2 } })
+      await h.sitl.status()
+      await h.sitl.stop()
+    } }, ['sitl'])], () => true)
     await tick()
-    expect(added('tab')).toEqual([])
-    manager.message('generator', { t: 'message', name: 'GENERATOR_STATUS', vehicle: VEHICLE, time: 0, data: { status: 4n | 64n, generator_speed: 7500, load_current: 10, bus_voltage: 48, runtime: 3720, time_until_maintenance: 36000 } })
-    await tick()
-    expect(added('tab')[0]!.value).toEqual({ title: 'Generator' })
-    expect((added('panel')[0]!.value as { value: unknown }[]).map((c) => c.value)).toEqual([7.5, 'generating, overtemp warning', '48.0 V', '480 W', '1:02', '10 h'])
-    expect(generatorPanel({ status: 0n, generator_speed: 65535, load_current: NaN, bus_voltage: NaN, runtime: 0xffffffff, time_until_maintenance: 0x7fffffff }).slice(1).map((c) => 'value' in c && c.value)).toEqual(['---', '---', '---', '---', '---'])
+    expect(state).toMatchObject({ running: true, connected: true })
+    expect(calls.map(([, m, a]) => [m, a])).toEqual([['sitlStart', [{ vehicle: 'copter', home: { lat: 1, lng: 2 } }]], ['sitlStatus', []], ['sitlStop', []]])
   })
-  it('Shortcuts: one press, one command, and its answer', async () => {
-    answers = { setMode: { outcome: 'rejected', text: 'DENIED' } }
-    manager.set([own('shortcuts')], () => true)
+  it('the points of interest and the ground’s height are read without a permission', async () => {
+    answers = { pois: [{ name: 'land here', lat: 1, lng: 2 }], elevation: [215, null] }
+    let got: unknown, heights: unknown
+    manager.set([file('reads', { loaded: async (h) => { got = await h.map.pois(); heights = await h.map.elevation([{ lat: 1, lng: 2 }, { lat: 3, lng: 4 }]) } })], () => true)
     await tick()
-    await choose('shortcut', ['Alt+S'])
-    expect(calls).toEqual([['shortcuts', 'setMode', ['Stabilize', undefined]], ['shortcuts', 'toast', ['Change the mode to Stabilize', 'DENIED', 'bad']]])
+    expect(got).toEqual([{ name: 'land here', lat: 1, lng: 2 }])
+    expect(heights).toEqual([215, null])
   })
-  it('Fix mission adds at both ends and takes nothing away', async () => {
-    answers = { prompt: '45' }
-    manager.set([own('fix-mission')], () => true)
+  it('every call has its place in CALLS, and plugin.json’s interface is read', () => {
+    expect(Object.keys(CALLS)).toEqual(expect.arrayContaining(['fetch', 'socketOpen', 'planSet', 'missionWrite', 'logsRows']))
+    expect(manifest.parse({ name: 'x' })).toMatchObject({ api: 1 })
+    expect(manifest.parse({ name: 'x' }).version).toBe('1.0.0')
+    for (const v of ['0.1.0', '1.2.3', '10.20.30', '2.0.0-beta.1', '1.0.0+build.5']) expect(manifest.safeParse({ name: 'x', version: v }).success, v).toBe(true)
+    for (const v of ['1.0', '1', 'v1.2.3', '1.2.3.4', '01.2.3', '1.2.x', '']) expect(manifest.safeParse({ name: 'x', version: v }).success, v).toBe(false)
+    expect(manifest.parse({ name: 'x', repository: 'https://github.com/owner/repo' }).repository).toBe('https://github.com/owner/repo')
+    for (const r of ['http://github.com/owner/repo', 'github.com/owner/repo', 'https://github.com', 'git@github.com:owner/repo.git']) expect(manifest.safeParse({ name: 'x', repository: r }).success, r).toBe(false)
+    expect(manifest.parse({ name: 'x', api: API }).api).toBe(API)
+  })
+  it('a WebSocket: opened by the app, what it says comes to the plugin, and it is told once that it closed', async () => {
+    const got: unknown[] = []
+    answers = { socketOpen: 'S1' }
+    manager.set([file('talker', { loaded: async (h) => {
+      const s = await h.net.connect('ws://192.168.1.20:9000/feed', ['v1'])
+      s.onMessage((d) => void got.push(d))
+      s.onClose((e) => void got.push(e))
+      await s.send('hello')
+    } })], () => true)
     await tick()
-    await choose('planMenu', ['Fix mission top/bottom'])
-    const adds = calls.filter(([, m]) => m === 'planAdd').map(([, , a]) => [(a[0] as { p1: number; p2: number }[]).map((i) => [i.p1, i.p2]), a[1]])
-    expect(adds).toEqual([[[[9, 45], [10, 1000]], 0], [[[9, 1000], [10, 1000]], undefined]])
+    const open = calls.find(([, m]) => m === 'socketOpen')!
+    expect(open[2].slice(0, 2)).toEqual(['ws://192.168.1.20:9000/feed', ['v1']])
+    expect(calls.find(([, m]) => m === 'socketSend')![2]).toEqual(['S1', 'hello'])
+    const tell = open[2][2] as { $cb: number }
+    manager.press('talker', tell, { id: 'S1', type: 'message', text: 'hi' })
+    manager.press('talker', tell, { id: 'S1', type: 'message', bytes: new Uint8Array([1, 2]) })
+    manager.press('talker', tell, { id: 'S1', type: 'close', code: 1000, reason: 'bye' })
+    manager.press('talker', tell, { id: 'S1', type: 'message', text: 'late' })
+    await tick()
+    expect(got).toEqual(['hi', new Uint8Array([1, 2]), { code: 1000, reason: 'bye' }])
   })
-  it('latency by the vehicle’s clock', () => {
-    const l = new Latency()
-    expect(l.at(0)).toBeUndefined()
-    l.systemTime(1_000_000, 5_000)
-    l.boot(6_000)
-    expect(l.at(1_001_250)).toBeCloseTo(0.25)
+  it('what is drawn for TAK too, and what TAK sent, need the permission tak', async () => {
+    answers = { tak: [{ id: 'ANDROID-1', at: { lat: 1, lng: 2 }, name: 'ALPHA' }] }
+    const got: unknown[] = []
+    const draws = (id: string, permissions: string[]) => file(id, { loaded: async (h) => {
+      h.map.set('own', [{ id: 'a', at: { lat: 1, lng: 2 } }])
+      h.map.set('sent', [{ id: 'b', at: { lat: 1, lng: 2 } }], { share: true })
+      got.push(await h.map.tak().catch((e: Error) => e.message))
+    } }, permissions)
+    manager.set([draws('may', ['tak']), draws('maynot', [])], () => true)
+    await tick()
+    expect(added('objects').map((c) => [c.plugin, c.key, (c.value as { share: boolean }).share])).toEqual([['may', 'own', false], ['may', 'sent', true], ['maynot', 'own', false]])
+    expect(manager.status.get('maynot')!.errors).toEqual(['Sharing with TAK needs the permission tak in plugin.json'])
+    expect(got).toHaveLength(2)
+    expect(got).toContainEqual([{ id: 'ANDROID-1', at: { lat: 1, lng: 2 }, name: 'ALPHA' }])
+    expect(got).toContain('tak needs the permission tak in plugin.json')
+  })
+  it('a tab takes a page of its own as a screen does', async () => {
+    const events: PageEvent[] = []
+    const f = file('tabpage', { loaded: (h) => {
+      const t = h.ui.addTab('list', 'List')
+      t.page('<b id="n">0</b>', 'b{margin:0}')
+      t.update({ '#n': '1' })
+      t.onEvent((e) => void events.push(e))
+    } })
+    manager.set([f], () => true)
+    await tick()
+    expect(added('html').map((h) => [h.key, h.value])).toEqual([['tab:list', { html: '<b id="n">0</b>', css: 'b{margin:0}' }]])
+    expect(patches).toEqual([['tabpage', 'tab:list', { '#n': '1' }]])
+    // the page came into sight: the plugin is told, to draw it as things are now
+    manager.press('tabpage', (added('tab')[0]!.value as { onEvent: { $cb: number } }).onEvent, { name: '', type: 'show', data: {} })
+    await tick()
+    expect(events).toEqual([{ name: '', type: 'show', data: {} }])
+  })
+  it('a screen: listed, its page kept, a change sent on, a press back in the worker; gone with the plugin', async () => {
+    const events: PageEvent[] = []
+    const f = file('screen', { loaded: (h) => {
+      const s = h.ui.addScreen({ id: 'main', title: 'Main', icon: 'chart' })
+      s.page('<button data-on="go">Go</button>', 'button{margin:0}')
+      s.update({ '#n': '1' })
+      s.onEvent((e) => void events.push(e))
+    } })
+    manager.set([f], () => true)
+    await tick()
+    const screen = added('screen')[0]!
+    expect(screen).toMatchObject({ plugin: 'screen', key: 'main', value: { title: 'Main', icon: 'chart' } })
+    expect(added('html')[0]!.value).toEqual({ html: '<button data-on="go">Go</button>', css: 'button{margin:0}' })
+    expect(patches).toEqual([['screen', 'screen:main', { '#n': '1' }]])
+    manager.press('screen', (screen.value as { onEvent: { $cb: number } }).onEvent, { name: 'go', type: 'click', data: { on: 'go' } })
+    await tick()
+    expect(events).toEqual([{ name: 'go', type: 'click', data: { on: 'go' } }])
+    manager.set([f], () => false)
+    expect(added('screen')).toEqual([])
+    expect(added('html')).toEqual([])
+  })
+  it('a HUD item and a dashboard value: there while they have something to say, and gone with the plugin', async () => {
+    const f = file('values', { loaded: (h) => {
+      const item = h.hud.addItem({ id: 'climb', label: 'CLIMB', place: 'top-right' })
+      item.set('+1.0', 'good')
+      h.hud.addItem({ id: 'empty', label: 'EMPTY' }).set('')
+      const v = h.dashboard.addValue({ id: 'glide', label: 'Glide Ratio', unit: ':1' })
+      v.set(12.5)
+      h.dashboard.addValue({ id: 'none', label: 'None' }).set(NaN)
+      h.map.set('m', [{ id: 'a', at: { lat: 1, lng: 2 }, name: 'A' }], { on: ['plan'], onSelect: () => undefined })
+    } })
+    manager.set([f], () => true)
+    await tick()
+    expect(added('hudItem').map((c) => [c.key, c.value])).toEqual([['climb', { label: 'CLIMB', place: 'top-right', text: '+1.0', tone: 'good' }]])
+    expect(added('value').map((c) => [c.key, c.value])).toEqual([['glide', { label: 'Glide Ratio', unit: ':1', decimals: 1 }], ['none', { label: 'None', unit: '', decimals: 1 }]])
+    expect(added('reading').map((c) => [c.key, c.value])).toEqual([['glide', 12.5]])
+    expect(added('objects')[0]!.value).toMatchObject({ objects: [{ id: 'a', at: { lat: 1, lng: 2 }, name: 'A' }], on: ['plan'], share: false, onSelect: { $cb: expect.any(Number) as number } })
+    manager.set([f], () => false)
+    expect([...manager.contributions.values()]).toEqual([])
+  })
+  it('a message with its severity is the app’s to show; without one it is a warning', async () => {
+    manager.set([file('notes', { loaded(host) { host.ui.notify('Radio 3 lost', 'emergency'); host.ui.notify('Battery low') } })], () => true)
+    await tick()
+    expect(calls).toEqual([['notes', 'notify', ['Radio 3 lost', 'emergency']], ['notes', 'notify', ['Battery low', 'warning']]])
+  })
+  describe('Glide Range', () => {
+    const g = { ratio: 10, speed: 18, reserve: 30 }, home = { lat: -35.36, lng: 149.16 }
+    it('over the ground: with the wind, against it, across it, and not at all against one too strong', () => {
+      expect(groundSpeed(18, CALM, 123)).toBeCloseTo(18)
+      const north = { from: 0, speed: 5 }
+      expect(groundSpeed(18, north, 0)).toBeCloseTo(13)
+      expect(groundSpeed(18, north, 180)).toBeCloseTo(23)
+      expect(groundSpeed(18, north, 90)).toBeCloseTo(Math.sqrt(18 ** 2 - 25))
+      expect(groundSpeed(18, { from: 0, speed: 20 }, 0)).toBe(0)
+      expect(groundSpeed(18, { from: 0, speed: 20 }, 90)).toBe(0)
+    })
+    it('reach and the height to spare over home', () => {
+      expect(aloft(130, g)).toBeCloseTo(100 / 1.8)
+      expect(aloft(20, g)).toBe(0)
+      expect(reach(130, 77, g, CALM)).toBeCloseTo(1000)
+      expect(reach(130, 0, g, { from: 0, speed: 9 })).toBeCloseTo(500)
+      const at = offset(home, 90, 500)
+      expect(distance(at, home)).toBeCloseTo(500, 0)
+      expect(bearing(at, home)).toBeCloseTo(270, 0)
+      expect(margin(at, home, 130, g, CALM)).toBeCloseTo(50, 0)
+      // home is upwind: half the speed over the ground, twice the height
+      expect(margin(at, home, 130, g, { from: 270, speed: 9 })).toBeCloseTo(0, 0)
+      expect(margin(at, home, 130, g, { from: 270, speed: 30 })).toBe(-Infinity)
+      expect(margin(home, home, 130, g, CALM)).toBe(100)
+      expect([toneOf(50), toneOf(10), toneOf(-1), toneOf(-Infinity)]).toEqual(['good', 'caution', 'bad', 'bad'])
+    })
+    it('the ground in reach is a ring around it, pushed downwind', () => {
+      const ring = footprint(home, 130, g, CALM, 8)
+      expect(ring).toHaveLength(9)
+      expect(ring[8]).toEqual(ring[0])
+      for (const [lng, lat] of ring) expect(distance(home, { lat, lng })).toBeCloseTo(1000, 0)
+      const blown = footprint(home, 130, g, { from: 0, speed: 9 }, 4).map(([lng, lat]) => distance(home, { lat, lng }))
+      expect(blown[0]).toBeCloseTo(500, 0)
+      expect(blown[2]).toBeCloseTo(1500, 0)
+    })
+    it('a flight looked back on: what of it was within a glide of where it began', () => {
+      const r = review([{ at: home, height: 0 }, { at: offset(home, 0, 400), height: 100 }, { at: offset(home, 0, 2000), height: 100 }, { at: home, height: 5 }], g)!
+      expect(r).toMatchObject({ samples: 2, within: 1, highest: 100 })
+      expect(r.farthest).toBeCloseTo(2000, 0)
+      expect(r.worst).toBeCloseTo(-130, 0)
+      expect(review([], g)).toBeUndefined()
+    })
+    const fly = async (east: number, height: number) => {
+      const at = offset(home, 90, east)
+      manager.message('glide', { t: 'message', name: 'GLOBAL_POSITION_INT', vehicle: VEHICLE, time: 0, data: { lat: Math.round(at.lat * 1e7), lon: Math.round(at.lng * 1e7), relative_alt: height * 1000, vx: 0, vy: 1500, hdg: 9000 } })
+      await vi.advanceTimersByTimeAsync(600)
+    }
+    const text = (key: string) => added('hudItem').find((c) => c.key === key)?.value as { text: string; tone: string } | undefined
+    it('in flight: the ground in reach and the glide’s end on both maps, the height to spare on the HUD and the dashboard; one warning as home goes out of reach; nothing sent', async () => {
+      manager.set([own('glide')], () => true)
+      await tick()
+      expect(watched['glide']).toEqual(['GLOBAL_POSITION_INT', 'WIND'])
+      expect(added('screen').map((c) => (c.value as { title: string }).title)).toEqual(['Glide'])
+      manager.setState({ HomeLocation: { ...home, alt: 0 } }, false)
+      await fly(500, 130)
+      expect(text('home')).toMatchObject({ label: 'GLIDE HOME', text: '+50 m', tone: 'good' })
+      expect(text('reach')).toMatchObject({ text: '1.0 km' })
+      expect(Object.fromEntries(added('reading').map((c) => [c.key, Math.round(Number(c.value) * 100) / 100]))).toEqual({ margin: 50, reach: 1 })
+      const { objects, on, share } = added('objects')[0]!.value as { objects: { id: string; name?: string; color: string; at?: { lat: number; lng: number }; polygon?: unknown[]; line?: unknown[] }[]; on?: unknown; share: boolean }
+      expect([on, share]).toEqual([undefined, false])
+      expect(objects.map((m) => [m.id, m.name, m.color])).toEqual([['reach', undefined, '{status.good}'], ['track', undefined, '{status.good}'], ['end', 'Glide end', '{status.good}'], ['home', 'Home +50 m', '{status.good}']])
+      // a glide on this track, east, ends its reach further east
+      expect(distance(home, objects[2]!.at!)).toBeCloseTo(1500, -1)
+      expect([objects[0]!.polygon!.length, objects[1]!.line!.length]).toEqual([48, 2])
+      // further out at the same height: not home any more
+      await fly(1500, 130)
+      expect(text('home')).toMatchObject({ text: '-50 m', tone: 'bad' })
+      await fly(1600, 130)
+      expect(calls.filter(([, m]) => m !== 'getSetting')).toEqual([['glide', 'notify', ['Home is out of glide range', 'warning']], ['glide', 'speak', ['Home is out of glide range']]])
+      // on the ground it marks nothing
+      await fly(0, 1)
+      expect([added('objects'), added('hudItem')]).toEqual([[], []])
+    })
+    it('its settings are held to what a vehicle can be, a server is asked only on a press, and its wind is then used', async () => {
+      answers = { fetch: { status: 200, headers: {}, bytes: new TextEncoder().encode('{"current":{"wind_speed_10m":9,"wind_direction_10m":270}}') }, getSetting: (k: string) => (k === 'ratio' ? '20' : k === 'speed' ? '9999' : undefined) }
+      manager.set([own('glide')], () => true)
+      await tick()
+      manager.setState({ HomeLocation: { ...home, alt: 0 } }, false)
+      await fly(500, 130)
+      // the kept ratio of 20, and the speed it starts with in place of one no vehicle has
+      expect(text('home')).toMatchObject({ text: '+75 m' })
+      expect(calls.some(([, m]) => m === 'fetch')).toBe(false)
+      const press = (e: object) => { manager.press('glide', (added('screen')[0]!.value as { onEvent: { $cb: number } }).onEvent, e) }
+      press({ name: 'forecast', type: 'click', data: {} })
+      await fly(500, 130)
+      expect((calls.find(([, m]) => m === 'fetch')![2][0] as string).startsWith('https://api.open-meteo.com/')).toBe(true)
+      // home is upwind now: half the speed over the ground
+      expect(text('home')).toMatchObject({ text: '+50 m' })
+      press({ name: 'glider', type: 'submit', fields: { ratio: '10', speed: '18', reserve: '9999' }, data: {} })
+      await tick()
+      expect(calls.some(([, m]) => m === 'setSetting')).toBe(false)
+      press({ name: 'glider', type: 'submit', fields: { ratio: '10', speed: '18', reserve: '30' }, data: {} })
+      await fly(500, 130)
+      expect(calls.filter(([, m]) => m === 'setSetting').map(([, , a]) => a)).toEqual([['ratio', '10'], ['speed', '18'], ['reserve', '30']])
+      expect(text('home')).toMatchObject({ text: '+0 m' })
+    })
   })
 })

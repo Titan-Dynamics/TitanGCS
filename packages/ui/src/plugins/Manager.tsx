@@ -7,9 +7,13 @@ import { desktop } from '../stores/index.ts'
 import { findPlugins, isBundled, isOn, turn, usePlugins, type PluginStatus } from './store.ts'
 
 const states: Record<PluginStatus['state'], string> = { off: 'Off', starting: 'Starting', running: 'Running', declined: 'Not needed', failed: 'Failed', 'not answering': 'Stopped: hung' }
-const mayDo = (p: PluginStatus): string[] => [...p.manifest.permissions.map((x) => permissions[x]), ...(p.manifest.settings.length ? [`Change the settings ${p.manifest.settings.join(', ')}`] : [])]
+const mayDo = (p: PluginStatus): string[] => [
+  ...p.manifest.permissions.map((x) => permissions[x]), ...(p.manifest.settings.length ? [`Change the settings ${p.manifest.settings.join(', ')}`] : []),
+]
+/** what it may send a vehicle by itself, without a press: said before it is first run */
+const sends = (p: PluginStatus): boolean => p.manifest.permissions.some((x) => x === 'vehicle.send' || x === 'params.write' || x === 'mission.write')
 
-/** Ctrl+P. TP Plugin/PluginUI.cs, whose changes wait for a restart; here they work at once. */
+/** In SETTINGS, where Ctrl+P goes. TP Plugin/PluginUI.cs, whose changes wait for a restart; here they work at once. */
 export default function Manager() {
   const { path, plugins, broken } = usePlugins()
   const [open, setOpen] = useState(false)
@@ -17,7 +21,7 @@ export default function Manager() {
   useEffect(() => { void refresh() }, [])
   const change = async (p: PluginStatus, on: boolean) => {
     const asks = mayDo(p)
-    if (on && !isBundled(p) && !await confirm({ title: 'Plugins', text: `Run ${p.manifest.name}${p.manifest.author && ` by ${p.manifest.author}`}? ${asks.length ? `It may:\n\n${asks.map((a) => `•  ${a}`).join('\n')}` : 'It asks for nothing beyond the interface.'}`, action: 'Run' })) return
+    if (on && !isBundled(p) && !await confirm({ title: 'Plugins', text: `Run ${p.manifest.name}${p.manifest.author && ` by ${p.manifest.author}`}? ${asks.length ? `It may:\n\n${asks.map((a) => `•  ${a}`).join('\n')}${sends(p) ? '\n\nIt runs in the background and can send to the vehicle without asking.' : ''}` : 'It asks for nothing beyond the interface.'}`, action: 'Run' })) return
     turn(p, on)
   }
   const failed = plugins.filter((p) => p.errors.length)
@@ -28,7 +32,7 @@ export default function Manager() {
         {plugins.map((p) => (
           <div className="row" role="listitem" key={p.id} aria-label={p.manifest.name}>
             <span className="name col">
-              <span className="fw6 el">{p.manifest.name}<span className="t3 s12">{p.manifest.author && `  ${p.manifest.author}`}{!isBundled(p) && `  ${p.id}`}</span></span>
+              <span className="fw6 el">{p.manifest.name}<span className="t3 s12">{p.manifest.author && `  ${p.manifest.author}`}{!isBundled(p) && `  ${p.id}`}</span>{p.manifest.repository !== undefined && <button type="button" className="repo s12" onClick={() => void desktop.call('shell.openExternal', { url: p.manifest.repository! }).catch((e: unknown) => showError('Plugins', e))}>Repository</button>}</span>
               <span className="s11 t2 el" data-tip={mayDo(p).join('\n') || undefined}>{mayDo(p).join(' · ') || 'Only the interface'}</span>
             </span>
             <span className="at n s12">{p.manifest.version}</span>

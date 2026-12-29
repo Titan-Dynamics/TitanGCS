@@ -1,4 +1,11 @@
 import { showWindow } from '../windows/WindowHost.tsx'
+import { useTakAddress, useTakCount, useTakHeard, useTakLeft, useTakListening } from '../map/tak.tsx'
+import { link } from '../stores/clients.ts'
+import { useHostState } from '../stores/follow.ts'
+import type { MirrorState } from '@tgcs/core/api/outputs.ts'
+import { Switch } from '../components/Switch.tsx'
+import { COT_SHARE } from '../windows/outputs/cot-share.ts'
+import { useOutput } from '../windows/outputs/parts.tsx'
 import './ConnectionPanel.css'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import type { LinkInfo, SerialPortInfo, TransportSpec, VehicleInfo } from '@tgcs/core/api/link.ts'
@@ -76,7 +83,6 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
     <aside className="pn conn-panel" data-part="connection" aria-label="Connection" ref={ref} inert={going} aria-hidden={going || undefined}>
       <div className="fx" style={{ height: 28, flex: 'none' }}>
         <h2 className="h2 grow">Connection</h2>
-        {!current && <span className="s12 t2 el">{any ? 'No vehicle chosen' : 'Nothing connected'}</span>}
         <IconButton icon="x" label="Close" onClick={onClose} style={{ width: 24, height: 24, marginLeft: 6 }} />
       </div>
       <div className="list" ref={list}>
@@ -92,6 +98,7 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
             </LinkCard>
           ))}
         </>}
+        {!inBrowser && !joined && <TakInbound any={any} />}
         {touch && <LaptopCard />}
         {nativeLinks() && any && !joined && <SendToLaptop />}
         {!inBrowser && any && <ShareCard />}
@@ -118,6 +125,7 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
         {!any && can.serial && <Checkbox checked={auto} onChange={setAuto}><span className="s12 b">Connect automatically over USB</span></Checkbox>}
         <Announced />
         </>}
+        {!inBrowser && <Outbound />}
         {(!options.getParams || options.readOnly) && (
           <span className="s12 yl">{[!options.getParams && 'Parameters not read', options.readOnly && 'Listen only'].filter(Boolean).join(', ')}</span>
         )}
@@ -125,6 +133,51 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
       {footer}
       {dialog === 'options' && <OptionsDialog onClose={() => setDialog(undefined)} />}
     </aside>
+  )
+}
+/** What TAK's devices tell the local network, listened to as a link is: among the links, with its Disconnect. */
+function TakInbound({ any }: { any: boolean }) {
+  const [on, setOn] = useTakListening()
+  const count = useTakCount(), address = useTakAddress()
+  if (!on) return null
+  return (
+    <>
+      {!any && <Section title="Links" />}
+      <Card className="ocard" aria-label="TAK">
+        <div className="fx g8" style={{ height: 26 }}><span className="bb el">{`TAK ${address}`}</span><span className="grow" />
+          <Button size="small" variant="danger" aria-label="Disconnect TAK" onClick={() => setOn(false)}>Disconnect</Button></div>
+        <span className="s12 t2 el">Cursor on Target, listening only</span>
+        <div className="fx g6 s12 nw" role="status"><span className="n s14">{count}</span><span className="t2">{count === 1 ? 'object' : 'objects'}</span></div>
+      </Card>
+    </>
+  )
+}
+const NO_MIRROR: MirrorState = { links: [], log: [] }
+/**
+ * What the app sends on to others, below what it is connected to: Share CoT to TAK, on at first (where it goes to, and what each
+ * vehicle is called there, is the Cursor on Target window's), and each link of the MAVLink Mirror that was set up.
+ */
+function Outbound() {
+  const state = useOutput('cot')
+  const [on, setOn] = useSetting(COT_SHARE, true)
+  const mirror = useHostState(() => link.call('mirror.state', {}), (take) => link.on('mirror', take), NO_MIRROR)
+  return (
+    <>
+      <Section title="Outbound" />
+      <Card className="ocard" aria-label="Share CoT to TAK">
+        <div className="fx g8"><span className="bb el grow">Share CoT to TAK</span>
+          <Button size="small" onClick={() => showWindow('cot')}>Configure</Button><Switch checked={on} onChange={setOn} label="Share CoT to TAK" /></div>
+        <span className={`s12 el ${state.tone === 'bad' ? 'rd' : 't2'}`} role="status">{on ? state.status : 'Off'}</span>
+      </Card>
+      {mirror.links.map((l) => (
+        <Card key={l.id} className="ocard" aria-label={`MAVLink Mirror ${l.address}`}>
+          <div className="fx g8"><span className="bb el grow">MAVLink Mirror</span>
+            <Button size="small" onClick={() => showWindow('mirror')}>Configure</Button>
+            <Button size="small" aria-label={`Stop ${l.type} ${l.address}`} onClick={() => void link.call('mirror.remove', { id: l.id }).catch((e: unknown) => showError('MAVLink Mirror', e))}>Stop</Button></div>
+          <span className={`s12 el ${l.tone === 'bad' ? 'rd' : 't2'}`} role="status">{[l.type, l.direction, l.address, l.write ? 'can control' : '', l.status].filter(Boolean).join(', ')}</span>
+        </Card>
+      ))}
+    </>
   )
 }
 const Section = ({ title, children }: { title: string; children?: ReactNode }) => <div className="sec"><h3 className="cap">{title}</h3>{children}</div>
@@ -244,10 +297,23 @@ function SerialCard({ port, main }: { port: SerialPortInfo; main: boolean }) {
 function Announced() {
   const links = useLinkList()
   const services = useNetwork((s) => s.services).filter((s) => s.kind === 'mavlink' && !links.some((l) => l.state !== 'closed' && l.label === networkLabel(s)))
-  if (!services.length) return null
+  // TAK announces nothing: it is found by what its devices tell the network, and one that was disconnected here is offered again
+  const [tak, setTak] = useTakListening(), heard = useTakHeard(), left = useTakLeft()
+  // with discovery off, nothing of the network is shown, TAK neither
+  const [discover] = useSetting('auto_discover', true)
+  const offer = !tak && !inBrowser && discover && (heard > 0 || left), address = useTakAddress()
+  if (!services.length && !offer) return null
   return (
     <>
       <Section title="Found on this network" />
+      {/* TAK's group is always there to listen to: as a UDP port that was disconnected, it is offered again */}
+      {offer && (
+        <Card row>
+          <Icon name="net" className="t2" />
+          <div className="col grow"><span className="bb el">TAK</span><span className="s12 t2 el">{heard > 0 ? `${address}, ${heard === 1 ? '1 device' : `${heard} devices`}` : address}</span></div>
+          <Button size="small" aria-label="Connect to TAK" onClick={() => setTak(true)}>Connect</Button>
+        </Card>
+      )}
       {services.map((s) => (
         <Card row key={s.id}>
           <Icon name="net" className="t2" />

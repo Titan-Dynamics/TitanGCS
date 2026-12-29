@@ -118,12 +118,13 @@ async function showCamera(port: number): Promise<void> {
   if (c?.live) await playOnHud(cameraUrl(c.port))
 }
 
-export const startVehicle = (name: string, o: StartOptions): Promise<void> => run(name, false, async (call) => {
+/** `show`: the FLY screen once it runs, as the SITL screen's Start does; a plugin that starts one leaves the person where they are. */
+export const startVehicle = (name: string, o: StartOptions, show = true): Promise<void> => run(name, false, async (call) => {
   const { home: { lat, lng, heading }, ...rest } = o
   const alt = await services.call('sitl.homeAltitude', { lat, lng }, { signal: call.signal })
   const { port, radio } = await services.call('sitl.start', { ...rest, lat, lng, alt, heading }, call)
   return async () => {
-    navigate('fly')
+    if (show) navigate('fly')
     // the link's window doesn't hold up the picture, nor the other way round
     void showCamera(port)
     // a transmitter answers who speaks to it, which a link that only listens doesn't

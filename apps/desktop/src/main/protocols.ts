@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { extname, join, relative, isAbsolute } from 'node:path'
-import { protocol, session } from 'electron'
+import { net, protocol, session } from 'electron'
 import type { Tile, TileReply, TileRequest } from '../shared/ports.ts'
 import type { Host } from './hosts.ts'
 
@@ -35,32 +35,38 @@ export function registerSchemes(): void {
   ])
 }
 
+/** A file of a folder by its path under it, and nothing outside it. */
+async function fileOf(from: string, path: string, dev: boolean): Promise<Response> {
+  const file = join(from, path), inside = relative(from, file)
+  if (inside.startsWith('..') || isAbsolute(inside)) return new Response(null, { status: 403 })
+  try {
+    return new Response(await readFile(file), {
+      headers: { 'Content-Type': types[extname(file)] ?? 'application/octet-stream', 'Content-Security-Policy': policy(dev), 'X-Content-Type-Options': 'nosniff' },
+    })
+  } catch {
+    return new Response(null, { status: 404 })
+  }
+}
+const PLUGINS = '/plugins/'
 /** `plugins`: the folder of the plugins, whose files a plugin's worker imports from /plugins/. */
 export function serveApp(plugins: string): void {
   if (devUrl) {
     session.defaultSession.webRequest.onHeadersReceived({ urls: [`${origin}/*`] }, ({ responseHeaders }, done) =>
       done({ responseHeaders: { ...responseHeaders, 'Content-Security-Policy': [policy(true)] } }))
+    // the development server has the interface, not the plugins' folder: those files are answered here, everything else goes on to it
+    protocol.handle('http', (request) => {
+      const url = new URL(request.url)
+      if (url.origin === origin && url.pathname.startsWith(PLUGINS)) return fileOf(plugins, decodeURIComponent(url.pathname).slice(PLUGINS.length), true)
+      return net.fetch(request, { bypassCustomProtocolHandlers: true })
+    })
     return
   }
   const root = join(import.meta.dirname, 'renderer')
-  protocol.handle('app', async (request) => {
+  protocol.handle('app', (request) => {
     const url = new URL(request.url)
+    if (url.host !== 'tgcs') return new Response(null, { status: 403 })
     const path = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname)
-    const from = path.startsWith('/plugins/') ? plugins : root
-    const file = join(from, from === root ? path : path.slice('/plugins/'.length))
-    const inside = relative(from, file)
-    if (url.host !== 'tgcs' || inside.startsWith('..') || isAbsolute(inside)) return new Response(null, { status: 403 })
-    try {
-      return new Response(await readFile(file), {
-        headers: {
-          'Content-Type': types[extname(file)] ?? 'application/octet-stream',
-          'Content-Security-Policy': policy(false),
-          'X-Content-Type-Options': 'nosniff',
-        },
-      })
-    } catch {
-      return new Response(null, { status: 404 })
-    }
+    return path.startsWith(PLUGINS) ? fileOf(plugins, path.slice(PLUGINS.length), false) : fileOf(root, path, false)
   })
 }
 

@@ -1,29 +1,44 @@
 /**
  * What a plugin is written against. TP Plugin/Plugin.cs: Init, Loaded, Loop and Exit, and PluginHost. docs/plugins.md is the guide.
  *
- * A plugin runs in a worker of its own. It has no window, no files and no network: everything goes through its host, and what
- * moves a vehicle, writes a parameter or changes the plan needs a permission that its plugin.json names and the person gave.
+ * A plugin runs in a worker of its own, whichever screen is open. It has no window and no files of its own: everything goes through
+ * its host. What moves a vehicle, writes a parameter or a mission, changes the plan, reads logs or runs the simulator needs a
+ * permission that its plugin.json names and the person gave. Any server may be asked (`host.net`, and the worker's own `fetch` and
+ * `WebSocket`, which go the same way): that needs none.
  */
 import { z } from 'zod'
 
+/** The interface as it is now. A plugin.json that asks for a later one is not run. 1: what TP's plugins had. 2: screens, HUD items, dashboard values, the PLAN map, logs, missions, the network. */
+export const API = 2
 export const permissions = {
   'vehicle.read': 'Read the messages of every vehicle',
   'vehicle.send': 'Send commands, modes and messages to vehicles',
   'params.write': 'Write parameters',
   plan: 'Read and change the plan on the PLAN screen',
+  'mission.write': 'Read and write the missions of vehicles',
+  'logs.read': 'Read the logs in the log folder',
+  sitl: 'Start and stop the simulator',
+  tak: 'Read what TAK sends, and share what it draws on the maps with TAK',
 } as const
 export type Permission = keyof typeof permissions
 
 /** plugin.json, beside the plugin's main file. */
+/** https://semver.org: three numbers without leading zeros, then a pre-release and build as they may be. */
+export const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/
 export const manifest = z.strictObject({
   name: z.string().min(1),
-  version: z.string().default('1.0'),
+  /** semantic versioning, as 1.4.2 or 2.0.0-beta.1: what an update is told by */
+  version: z.string().regex(SEMVER, 'a version as 1.2.3 (semantic versioning)').default('1.0.0'),
+  /** where its source is, and where a newer version is looked for */
+  repository: z.string().regex(/^https:\/\/[^\s/]+\/\S+$/, 'an https address, as https://github.com/owner/repo').optional(),
   author: z.string().default(''),
   /** an ES module whose default export is a Plugin; it may import files beside it */
   main: z.string().regex(/^(?!\/)(?!.*\.\.)[\w./ -]+\.m?js$/, 'a .js or .mjs file in the plugin’s folder').default('index.js'),
   permissions: z.array(z.enum(Object.keys(permissions) as [Permission, ...Permission[]])).default([]),
   /** settings of the app it reads and writes under their own names; its own need no mention */
   settings: z.array(z.string()).default([]),
+  /** the interface it was written for: API */
+  api: z.number().int().min(1).default(1),
 })
 export type Manifest = z.infer<typeof manifest>
 
@@ -48,6 +63,9 @@ export interface MissionItem { command: number; frame: number; p1: number; p2: n
 export type Off = () => void
 
 export type Tone = 'good' | 'caution' | 'bad'
+/** MAVLink's, from the worst: MAV_SEVERITY 0 to 7. */
+export const severities = ['emergency', 'alert', 'critical', 'error', 'warning', 'notice', 'info', 'debug'] as const
+export type Severity = (typeof severities)[number]
 /** What a tab or a page shows, from the top down. */
 export type Control =
   | { type: 'text'; text: string; tone?: Tone | undefined }
@@ -65,7 +83,112 @@ export interface MenuItem { label: string; onSelect?: () => void; checked?: bool
 /** A right-click menu's item, told where the map was pressed (TP FDMenuMapPosition). */
 export interface MapMenuItem { label: string; onSelect?: (at: LatLng) => void; checked?: boolean; items?: MapMenuItem[] }
 export type HudPart = 'heading' | 'speed' | 'altitude' | 'attitude' | 'xtrack' | 'link' | 'aoa' | 'battery' | 'gps' | 'vibe' | 'ekf' | 'prearm' | 'wp' | 'wind'
-export interface Marker { id: string; at: LatLng; label?: string; color?: string; onClick?: () => void }
+/**
+ * Something on the maps, in the terms of Cursor on Target (CoT), which TAK speaks: a place with a name, and for a drawing its line,
+ * its area or its circle. What TAK sends is this too (`host.map.tak`), and what a plugin draws can be sent to TAK (`share`).
+ *
+ * `at` may be left out of a line and an area, whose middle it then is. `type`: CoT's ("a-f-G-U-C" a friendly unit on the ground),
+ * for one that is more than a mark; with none it is a spot (b-m-p-s-m), a drawing (u-d-f) or a circle (u-d-c-c). `color` and `fill`:
+ * as CSS has them, or one of the theme's by its token's name in braces, "{status.good}". `opacity`: of the fill, 0.2 with none.
+ */
+export interface MapObject {
+  /** its own within the group; of one TAK sent, CoT's uid */
+  id: string
+  at?: LatLng
+  type?: string
+  /** written beside it: CoT's callsign */
+  name?: string
+  remarks?: string
+  /** degrees and m/s, of one that moves */
+  course?: number
+  speed?: number
+  line?: readonly LatLng[]
+  polygon?: readonly LatLng[]
+  /** meters: a circle around `at` */
+  radius?: number
+  color?: string
+  fill?: string
+  opacity?: number
+  /** of the line, in pixels */
+  width?: number
+}
+/** Which maps: both when left out. */
+export type MapName = 'fly' | 'plan'
+export interface MapOptions {
+  on?: readonly MapName[]
+  /** Also sent to TAK while the Cursor on Target output runs, and taken away there when it is no longer set. Permission: tak */
+  share?: boolean
+  /** One of the group's objects was pressed on a map: its id */
+  onSelect?: (id: string) => void
+}
+
+/** One of the app's icons by its name ("chart", "radio", "cube": packages/ui/src/theme/icon-shapes.ts), or the `d` of a path drawn on 24 x 24, stroked in the text's color. */
+export type IconShape = string
+/**
+ * Something pressed or changed in a screen's own page: the `data-on` of the element (or of the nearest one around it), what happened,
+ * its value where it has one, and its `data-` attributes.
+ */
+export interface PageEvent { name: string; type: 'click' | 'input' | 'change' | 'submit' | /** the page came into sight; no name */ 'show'; value?: string; checked?: boolean; /** of a form that was sent, by their names */ fields?: Record<string, string>; data: Record<string, string> }
+/** What changes in a page without setting it anew: by CSS selector, the text of what it finds, or more. */
+export type PagePatch = Record<string, string | { text?: string; html?: string; value?: string; class?: string; attr?: Record<string, string | null> }>
+/**
+ * A tab of FLY or a screen in the list at the app's left. Either controls (`set`), or a page of its own (`page`): HTML and CSS that
+ * the app shows in a frame apart from itself. No script runs in it: what is pressed comes to `onEvent`, here in the worker. The theme's
+ * tokens are there as CSS variables (`var(--tk-accent-color)`, and the short names of docs/plugins.md), and follow the theme.
+ */
+export interface Screen extends Panel {
+  page(html: string, css?: string): void
+  /** to a page that is shown; one that is not is drawn from what `page` was last given as it comes into sight, and `onEvent` is told `show` */
+  update(patch: PagePatch): void
+  onEvent(cb: (e: PageEvent) => void): Off
+}
+export interface HudItem {
+  /** `text`: nothing is drawn while it is empty */
+  set(text: string, tone?: Tone): void
+  remove: Off
+}
+export type HudPlace = 'top-left' | 'top-right' | 'left' | 'right' | 'bottom-left' | 'bottom-right'
+export interface DashboardValue {
+  /** NaN or nothing: not known */
+  set(value: number | undefined): void
+  remove: Off
+}
+export interface LogFile { name: string; /** bytes */ size: number; /** ms since 1970 */ modified: number }
+export interface OpenLog {
+  readonly kind: string
+  /** messages */
+  readonly count: number
+  /** ms since the vehicle started */
+  readonly start: number
+  readonly end: number
+  readonly types: readonly { name: string; count: number; fields: string[] }[]
+  /** Rows `from` on of these types (all with none), 5000 at most at a time; `values` are in the order of `fields[type]`. */
+  rows(types: readonly string[], from?: number, count?: number): Promise<{ total: number; rows: { timeMs: number; type: string; values: string[] }[]; fields: Record<string, string[]> }>
+  close(): Promise<void>
+}
+/** `model`: the vehicle's own with none ("quadplane", "heli": the SITL screen's list). `home`: where the SITL screen starts, with none. */
+export interface SitlStart { vehicle: 'copter' | 'plane' | 'rover' | 'sub'; model?: string; home?: { lat: number; lng: number; heading?: number }; speedup?: number; /** start from the default parameters */ wipe?: boolean }
+export interface SitlState { running: boolean; /** a start is under way */ starting: boolean; vehicle?: string | undefined; model?: string | undefined; /** a vehicle of it is heard */ connected: boolean }
+export interface FetchOptions { method?: string; headers?: Record<string, string>; body?: string; /** seconds to wait for the answer: 30 with none, 300 at most */ timeout?: number }
+export interface FetchAnswer {
+  status: number
+  ok: boolean
+  /** names in small letters */
+  headers: Record<string, string>
+  bytes: Uint8Array
+  text(): string
+  json(): unknown
+}
+
+/** A WebSocket to any server. */
+export interface Socket {
+  send(data: string | Uint8Array): Promise<void>
+  close(): Promise<void>
+  /** text as a string, binary as bytes */
+  onMessage(cb: (data: string | Uint8Array) => void): Off
+  /** once, when either side closed it or the connection was lost */
+  onClose(cb: (e: { code: number; reason: string }) => void): Off
+}
 
 export interface PluginHost {
   /**
@@ -101,6 +224,35 @@ export interface PluginHost {
     items(): Promise<MissionItem[]>
     /** one step to undo; at the end, or before the item `at` */
     add(items: readonly MissionItem[], at?: number): Promise<void>
+    /** these in place of all of it, as one step to undo */
+    set(items: readonly MissionItem[]): Promise<void>
+  }
+  /** The mission in a vehicle, home (item 0) included as the vehicle has it. Sent once; what the vehicle refuses is the error. mission.write */
+  readonly mission: {
+    read(vehicle?: VehicleRef): Promise<MissionItem[]>
+    write(items: readonly MissionItem[], vehicle?: VehicleRef): Promise<void>
+  }
+  /** The logs of the log folder (.tlog, .bin, .log, .ulg), newest first. logs.read */
+  readonly logs: {
+    list(): Promise<LogFile[]>
+    /** by a name of `list`. Close it when done; those left open are closed when the plugin stops. */
+    open(name: string): Promise<OpenLog>
+  }
+  /**
+   * The simulator of the SITL screen (the desktop app alone), as its Start and Stop: one at a time, the app connected to it. `start`
+   * ends what runs, and answers once a vehicle is heard or two minutes passed; a start that failed is the error. Permission: sitl
+   */
+  readonly sitl: {
+    status(): Promise<SitlState>
+    start(o: SitlStart): Promise<SitlState>
+    stop(): Promise<void>
+  }
+  /** Any server, on the internet or the local network: nothing is named in plugin.json. The app makes the request, so no server has to allow it (CORS). */
+  readonly net: {
+    /** By http or https. 100 MB at most, and 30 s unless `timeout` asks for longer; redirects are followed. */
+    fetch(url: string, options?: FetchOptions): Promise<FetchAnswer>
+    /** A WebSocket, by ws or wss; the answer is the open connection. Those left open are closed when the plugin stops. */
+    connect(url: string, protocols?: readonly string[]): Promise<Socket>
   }
   readonly settings: {
     get(key: string): Promise<string | undefined>
@@ -108,28 +260,35 @@ export interface PluginHost {
   }
 
   readonly ui: {
-    /** TP AddAction: an entry of the Actions tab's list */
-    addAction(label: string, run: () => void): Off
     /** TP FDMenuMap, FDMenuHud and FPMenuMap. Adding one with the same label replaces it. */
     addMapMenu(item: MapMenuItem): Off
     addHudMenu(item: MenuItem): Off
     addPlanMenu(item: MapMenuItem): Off
     /** A tab of the FLY screen, kept in the person's arrangement under `id` */
-    addTab(id: string, title: string): Panel
-    /** TP AddPluginViewPage: a page of SETUP or CONFIG. `needs`: greyed until there is one */
-    addPage(screen: 'setup' | 'config', id: string, title: string, needs?: 'vehicle' | 'link' | 'none'): Panel
-    /** "Alt+G". The app's own keys come first. */
-    addShortcut(keys: string, description: string, run: () => void): Off
+    addTab(id: string, title: string): Screen
+    /** A screen of its own in the list at the app's left, under the app's. A plugin's settings and setup belong in it (or in its tab): it adds nothing to SETUP. */
+    addScreen(o: { id: string; title: string; icon?: IconShape }): Screen
     message(title: string, text: string): Promise<void>
     confirm(title: string, text: string, action: string): Promise<boolean>
     prompt(title: string, label: string, value?: string): Promise<string | null>
     toast(title: string, text?: string, tone?: Tone): void
+    /**
+     * A message among the selected vehicle's, after the plugin's name: in the Messages list, and on the HUD and spoken as one of the
+     * vehicle's of that severity is ('warning' with none). Nothing is sent to the vehicle. With no vehicle it is a toast.
+     */
+    notify(text: string, severity?: Severity): void
     speak(text: string): void
   }
-  /** Drawn on the FLY map. Features take `color`, `width`, `fill` and `opacity` from their properties. */
+  /** What is on the maps of FLY and PLAN, in the terms of Cursor on Target (MapObject). */
   readonly map: {
-    setLayer(id: string, data: GeoJSON.FeatureCollection | undefined): void
-    setMarkers(id: string, markers: readonly Marker[]): void
+    /** The objects of one group of the plugin's, in place of those it had; none takes the group away. */
+    set(group: string, objects: readonly MapObject[], o?: MapOptions): void
+    /** What TAK has sent to the Cursor on Target output, as it is now: nothing while that does not run. Permission: tak */
+    tak(): Promise<MapObject[]>
+    /** The person's points of interest (TP POI), as the maps show them, in the order of their list. */
+    pois(): Promise<{ name: string; lat: number; lng: number }[]>
+    /** The ground's height at each place, meters above sea level, from the app's elevation data (not the vehicle's); null where it has none. 500 places at most. */
+    elevation(points: readonly LatLng[]): Promise<(number | null)[]>
   }
   readonly hud: {
     /** TP OnCustomPaint: called about ten times a second while the HUD is in view, on an empty picture its size that is laid over it. */
@@ -138,6 +297,12 @@ export interface PluginHost {
     hide(parts: readonly HudPart[]): void
     /** TP CustomEkfRenderer and CustomVibeRenderer: another word in the place of EKF or VIBE, and what pressing it does. undefined: the HUD's own. */
     setIcon(slot: 'ekf' | 'vibe', icon: { text: string; color: string; onPress?: () => void } | undefined): void
+    /** A line of text the HUD draws itself at one of its edges, "label text". It is in the HUD's menu under Plugin Items, where it is ticked off. */
+    addItem(o: { id: string; label: string; place?: HudPlace }): HudItem
+  }
+  readonly dashboard: {
+    /** A value for the dashboard's tiles, in Add Tile under the plugin's name. `unit` is written after it as it is. */
+    addValue(o: { id: string; label: string; unit?: string; decimals?: number }): DashboardValue
   }
   log(...what: unknown[]): void
 }

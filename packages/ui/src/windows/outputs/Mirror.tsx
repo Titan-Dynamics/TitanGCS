@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Endpoint, MirrorState } from '@tgcs/core/api/outputs.ts'
 import { Button, Card, Checkbox, Dot, Field, IconButton, KeyValue, NumberField, Select, showError } from '../../components/index.ts'
 import { AllowPort } from '../../connection/AllowPort.tsx'
@@ -7,7 +7,7 @@ import { useSerialPorts } from '../../connection/ports.ts'
 import { inBrowser } from '../../stores/browser.ts'
 import { useHostState } from '../../stores/follow.ts'
 import { link, useSelectedKey, useSetting } from '../../stores/index.ts'
-import { Bar, serialBauds } from './parts.tsx'
+import { serialBauds } from './parts.tsx'
 
 const kb = (n: number) => `${(n / 1024).toFixed(1)} kB`
 type Type = 'TCP' | 'UDP' | 'Serial'
@@ -34,7 +34,7 @@ export default function Mirror() {
     setBusy(true)
     link.call('mirror.add', { to, write }).catch((e: unknown) => showError('MAVLink Mirror', e)).finally(() => { setBusy(false) })
   }
-  const n = state.links.length, bad = state.links.some((l) => l.tone === 'bad')
+  const n = state.links.length
   return (
     <div className="col g8">
       <Card title="Add a link">
@@ -44,7 +44,7 @@ export default function Mirror() {
           {inBrowser && <KeyValue name=""><AllowPort /></KeyValue>}
           <KeyValue name="Baud rate"><Select onCard label="Baud rate" width={230} value={baud} options={serialBauds.map((b) => ({ value: b, label: String(b) }))} onChange={setBaud} /></KeyValue>
         </> : <>
-          <KeyValue name="Direction"><Select onCard label="Direction" width={230} value={inbound ? 'in' : 'out'} options={[{ value: 'out', label: 'Connect to the other end' }, { value: 'in', label: 'Wait for the other end' }]} onChange={(v) => setInbound(v === 'in')} /></KeyValue>
+          <KeyValue name="Direction"><Select onCard label="Direction" width={230} value={inbound ? 'in' : 'out'} options={[{ value: 'out', label: type === 'UDP' ? 'Send to an address' : 'Connect to a server' }, { value: 'in', label: type === 'UDP' ? 'Listen on a port' : 'Listen for connections' }]} onChange={(v) => setInbound(v === 'in')} /></KeyValue>
           {!inbound && <KeyValue name="Host"><Field onCard aria-label="Host" width={230} value={host} onChange={setHost} /></KeyValue>}
           <KeyValue name={inbound ? 'Port of this computer' : 'Port'}><NumberField onCard aria-label="Port" width={230} value={port} onChange={setPort} min={1} max={65535} decimals={0} /></KeyValue>
         </>}
@@ -58,16 +58,23 @@ export default function Mirror() {
           <div className="oscroll">
             <table className="otab s12"><thead><tr><th>Type</th><th>Direction</th><th>Address</th><th>Status</th><th>Control</th><th>Sent</th><th>Received</th><th><span className="sr">Stop</span></th></tr></thead>
               <tbody>{state.links.map((l) => (
-                <tr key={l.id}><td>{l.type}</td><td>{l.direction || '–'}</td><td>{l.address}</td><td><Dot {...(l.tone !== 'off' && { tone: l.tone })} /> {l.status}</td><td>{l.write ? 'Yes' : 'No'}</td><td className="n">{kb(l.bytesOut)}</td><td className="n">{kb(l.bytesIn)}</td>
+                <tr key={l.id}><td>{l.type}</td><td>{l.direction === 'Inbound' ? 'Listen' : l.direction === 'Outbound' ? (l.type === 'UDP' ? 'Send' : 'Connect') : '–'}</td><td>{l.address}</td><td><Dot {...(l.tone !== 'off' && { tone: l.tone })} /> {l.status}</td><td>{l.write ? 'Yes' : 'No'}</td><td className="n">{kb(l.bytesOut)}</td><td className="n">{kb(l.bytesIn)}</td>
                   <td><IconButton icon="x" label={`Stop ${l.type} ${l.address}`} onClick={() => void link.call('mirror.remove', { id: l.id }).catch((e: unknown) => showError('MAVLink Mirror', e))} /></td></tr>
               ))}</tbody></table>
           </div>
         )}
       </Card>
-      <Card title="Log">
-        <pre className="olast sel-text" aria-label="Log" tabIndex={0} style={{ minHeight: 60 }}>{state.log.toReversed().join('\n')}</pre>
-      </Card>
-      <Bar status={n === 0 ? 'No links' : n === 1 ? '1 link' : `${n} links`} tone={n === 0 ? 'off' : bad ? 'bad' : 'good'}><Button disabled={!state.log.length} onClick={() => void link.call('mirror.clearLog', {})}>Clear log</Button></Bar>
+      {state.log.length > 0 && <Card title="Log"><Log lines={state.log} /></Card>}
     </div>
+  )
+}
+
+/** What happened to the links, the newest at the bottom, as the Cursor on Target window's feed: it follows that unless it was scrolled up. */
+function Log({ lines }: { lines: readonly string[] }) {
+  const box = useRef<HTMLPreElement>(null), atEnd = useRef(true)
+  useEffect(() => { if (atEnd.current && box.current) box.current.scrollTop = box.current.scrollHeight }, [lines])
+  return (
+    <pre ref={box} className="ofeed sel-text" aria-label="Log" role="log" tabIndex={0}
+      onScroll={(e) => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8 }}>{lines.join('\n')}</pre>
   )
 }

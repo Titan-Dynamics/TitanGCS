@@ -110,7 +110,7 @@ Keep keys and file formats identical to TP unless there is a reason not to. Oper
 
 ## Extension points
 
-TP's plugin interface (`Plugin/Plugin.cs`: `Init`, `Loaded`, `SetupUI`, `Loop`, `Exit`, and hooks to add Actions, draw on the HUD and override HUD icon slots) and IronPython scripting (`Script.cs`, `Scripts/*.py`) cannot be loaded by a TypeScript app. The new plugin and scripting model is in `docs/adr/0013-plugins.md` and `docs/adr/0012-python-scripts.md`. The architecture reserves:
+TP's plugin interface (`Plugin/Plugin.cs`: `Init`, `Loaded`, `SetupUI`, `Loop`, `Exit`, and hooks to add Actions, draw on the HUD and override HUD icon slots) and IronPython scripting (`Script.cs`, `Scripts/*.py`) cannot be loaded by a TypeScript app. The new plugin and scripting model is in `docs/plugins.md` and `docs/adr/0012-python-scripts.md`. The architecture reserves:
 
 - a `PluginHost` in the link host with read access to state and gated access to commands,
 - UI contribution points: Actions menu entries, HUD draw callbacks and icon slots, map layers, FLY tabs, Tools cards, Setup pages,

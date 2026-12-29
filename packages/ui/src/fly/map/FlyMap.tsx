@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { TakLayer } from '../../map/tak.tsx'
 import { DowdingLayer, dowdingMenu } from '../dowding/index.tsx'
 import { speechConversion } from '@tgcs/core/state/speech.ts'
 import { findUnit, fromBase, nextUnit, plannerUnits } from '@tgcs/core/dashboard/units.ts'
@@ -128,6 +129,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
         <GimbalPointer />
         <OrbitLayer />
         <PluginLayers />
+        <TakLayer />
         <DowdingLayer />
         <PoiLayer first={{ label: 'Go here', run: (p) => void flyToHere(p) }} />
         <AdsbLayer />

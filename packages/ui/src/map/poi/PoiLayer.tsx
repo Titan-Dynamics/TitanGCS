@@ -68,7 +68,7 @@ export async function insertPoi(at: LngLat, empty = false): Promise<void> {
 }
 async function editPoi(index: number, poi: Poi): Promise<void> {
   const p = await ask<Poi | null>((answer) => <PoiDialog title="Edit POI" poi={poi} onAnswer={answer} />)
-  if (p) changePoi(index, p)
+  if (p) changePoi(index, { ...p, cot: poi.cot })
 }
 /** TP PoiMenu.Fill: for the menus of both maps. */
 export const poiMenu = (at: LngLat): MenuEntry => ({
@@ -104,6 +104,8 @@ export function PoiLayer({ first }: { first?: { label: string; run(p: Poi): void
         <Menu anchor={menu} label={open.name} onClose={() => setMenu(undefined)} entries={[
           ...(first ? [{ label: first.label, onSelect: () => first.run(open) }] : []),
           { label: 'Edit', onSelect: () => void editPoi(menu.index, open) },
+          // ours, as TAK's Send of a marker: it is told to TAK while Share CoT to TAK is on, and taken back when unchecked
+          { label: 'Share as CoT', checked: open.cot === true, onSelect: () => changePoi(menu.index, { ...open, cot: !open.cot }) },
           { label: 'Delete', onSelect: () => deletePoi(menu.index) },
         ]} />
       )}

@@ -6,7 +6,7 @@ import { FOOT_ALPHA, MIDDLE, MIDDLE_ALPHA, UNDER, wallHeight } from '@tgcs/core/
 import type { MissionItem } from '@tgcs/core/mission/item.ts'
 import { toAsl } from '@tgcs/core/mission/items.ts'
 import { flatDistance, type LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
-import { markerColor, markerStyle, readMissionStyle, segmentStyle, type InsertMarker, type MissionOverlay, type MissionStyle } from '@tgcs/core/mission/overlay.ts'
+import { markerColor, markerStyle, readMissionStyle, segmentHeights, segmentStyle, type InsertMarker, type MissionOverlay, type MissionStyle } from '@tgcs/core/mission/overlay.ts'
 import { readField, readParam, useSelectedKey, useSetting } from '../stores/index.ts'
 import { useGround } from './heights.ts'
 import { posesOf } from './poses.ts'
@@ -86,13 +86,14 @@ export function MissionLayer({ overlay, current, selected, onClick, onDoubleClic
     const scene = sceneOf(map)
     const lines: Line3[] = []
     for (const s of overlay.segments) {
-      const from = heights.get(s.start ? s.start.index + 1 : 0), to = heights.get(s.end ? s.end.index + 1 : 0)
-      if ((from === undefined && to === undefined) || s.path.length < 2) continue
+      const ends = segmentHeights(s, heights)
+      if (!ends || s.path.length < 2) continue
+      const [from, to] = ends
       const look = segmentStyle(s, style)
       const flown = current !== undefined && s.end !== undefined && s.end.index + 1 < current
       let gone = 0
       const along = s.path.map((p, i) => (gone += i ? flatDistance(p, s.path[i - 1]!) : 0))
-      const path = s.path.map((p, i): Point3 => ({ lat: p.lat, lng: p.lng, alt: (from ?? to!) + ((to ?? from!) - (from ?? to!)) * (gone ? along[i]! / gone : 0) }))
+      const path = s.path.map((p, i): Point3 => ({ lat: p.lat, lng: p.lng, alt: from + (to - from) * (gone ? along[i]! / gone : 0) }))
       const color = flown && look.color === token('map.route.line') ? token('map.route.done') : look.color
       lines.push({ path, color, width: look.width })
       // in the leg's middle, pointing on: a tenth of a straight leg, no shorter than 4 m and no longer than 60

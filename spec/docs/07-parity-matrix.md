@@ -401,13 +401,13 @@ Every tool in TP's Ctrl+F window. The mock lists 41; the source is authoritative
 
 ## P-PLG. Plugins and scripting
 
-Blocked on the plugin and scripting models (`docs/adr/0013-plugins.md`, `docs/adr/0012-python-scripts.md`).
+Blocked on the plugin and scripting models (`docs/plugins.md`, `docs/adr/0012-python-scripts.md`).
 
 | ID | Feature | TP source | Mock | Module | Proof | Phase | Status | Proven by |
 |---|---|---|---|---|---|---|---|---|
-| P-PLG-01 | Plugin host with TP's lifecycle and hooks | `Plugin/Plugin.cs`, `Plugin/PluginLoader.cs` |  | `plugins` | U; E | 10 |<!--s--> in progress: E missing | plugins.test (20); plugins.spec: lifecycle, Actions entry, FLY tab, CONFIG page, HUD drawing, markers, HUD menu; plugins.sitl.spec: a map menu command on two SITL vehicles. SETUP page, EKF slot, map layers: unit only |
-| P-PLG-02 | Plugin manager (Ctrl+P) | `Plugin/PluginUI.cs` |  | `ui/plugins` | E | 10 |<!--s--> done | plugins.spec: Ctrl+P, enable and disable at once, errors, fresh-install defaults |
-| P-PLG-03 | Bundled plugins ported: Shortcuts, Dowding, FaceMap, Initial Params Calculator, OpenDroneID, Terrain Maker, Anonymise Binlog, and the rest | `plugins/`, `Plugins/` |  | `plugins/bundled` | E per plugin | 10 |<!--s--> in progress: E missing | per plugin in docs/parity/plugins.md. e2e: HUD Items, Dowding and Make Terrain DAT (plugins-tools.spec), mass (plugins.sitl.spec, two vehicles); Terrain DAT bytes equal TP's code (terrain-dat.test); Dowding against a local server (outputs dowding.test). The other ported samples unit only; herelink, CAN, DTLS and profiler samples not ported |
+| P-PLG-01 | Plugin host with TP's lifecycle and hooks | `Plugin/Plugin.cs`, `Plugin/PluginLoader.cs` |  | `plugins` | U; E | 10 |<!--s--> in progress: E missing | plugins.test (25); plugins.spec: lifecycle, FLY tab, a command and its answer, HUD drawing, markers, HUD menu. EKF slot, map layers: unit only. An Actions entry, a page in SETUP and keyboard shortcuts are not offered (maintainer, 2026-12-29): a plugin's settings are in its own screen |
+| P-PLG-02 | Plugin manager (Ctrl+P) | `Plugin/PluginUI.cs` |  | `ui/plugins` | E | 10 |<!--s--> done | plugins.spec: Ctrl+P, enable and disable at once, errors, nothing running on a fresh install |
+| P-PLG-03 | Bundled plugins ported: Shortcuts, Dowding, FaceMap, Initial Params Calculator, OpenDroneID, Terrain Maker, Anonymise Binlog, and the rest | `plugins/`, `Plugins/` |  | `plugins/bundled` | E per plugin | 10 |<!--s--> in progress: E missing | per plugin in docs/parity/plugins.md. e2e: HUD Items, Dowding and Make Terrain DAT (plugins-tools.spec); Terrain DAT bytes equal TP's code (terrain-dat.test); Dowding against a local server (outputs dowding.test). generator, Shortcuts and the ported samples taken out by the maintainer's decision, 2026-12-29: plugins are folders; herelink, CAN, DTLS and profiler samples not ported |
 | P-PLG-04 | Scripts: run, abort, console; TP's script API | `Script.cs`, `Scripts/` | `FlyScripts` | `plugins/scripts` | E: TP's sample scripts | 10 |<!--s--> done | scripts.sitl.test: TP's sample scripts on SITL; scripts.spec: select, run, abort, edit, console; abort.test |
 
 ## P-SYS. Install, update, data

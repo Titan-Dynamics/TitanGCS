@@ -1,6 +1,5 @@
 import { configPages } from '../config/index.ts'
 import { PagedScreen, type Page } from '../shell/PagedScreen.tsx'
-import { usePluginPages } from '../plugins/parts.tsx'
 
 const found = import.meta.glob<{ pages: Page[] }>('./pages/**/*.page.ts', { eager: true })
 /**
@@ -9,5 +8,5 @@ const found = import.meta.glob<{ pages: Page[] }>('./pages/**/*.page.ts', { eage
  */
 export const setupPages: readonly Page[] = [...Object.values(found).flatMap((m) => m.pages), ...configPages]
 export default function Setup() {
-  return <PagedScreen screen="setup" pages={usePluginPages(setupPages)} first="firmware" label="Setup pages" />
+  return <PagedScreen screen="setup" pages={setupPages} first="firmware" label="Setup pages" />
 }

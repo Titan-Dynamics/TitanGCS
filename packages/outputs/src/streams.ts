@@ -8,12 +8,13 @@ import { LinkError, type Link, type Vehicle } from '@tgcs/core/link/index.ts'
 import { positionTarget } from '@tgcs/core/link/commands.ts'
 import { sendItem, writeMission } from '@tgcs/core/link/missions.ts'
 import { MAV_CMD, MAV_FRAME } from '@tgcs/core/mavlink/generated/enums.ts'
-import { CotRound, cotXml, type CotSettings, type CotVehicle } from '@tgcs/core/outputs/cot.ts'
+import { CotBook, CotReader, objectXml, removeXml, type CotObject } from '@tgcs/core/outputs/cot-objects.ts'
+import { CotRound, cotXml, staleSeconds, type CotSettings, type CotVehicle } from '@tgcs/core/outputs/cot.ts'
 import { undulation, type GeoidCoefficients } from '@tgcs/core/outputs/geoid.ts'
 import { microdronesRound } from '@tgcs/core/outputs/microdrones.ts'
 import { LineReader, nmeaRound, readGga, type Fix } from '@tgcs/core/outputs/nmea.ts'
 import { sleep } from '@tgcs/core/util/time.ts'
-import { adapters, Endless, nameOf } from './endpoint.ts'
+import { adapters, Endless, hearMulticast, nameOf } from './endpoint.ts'
 import { copyLink } from './mirror.ts'
 
 let coefficients: Promise<GeoidCoefficients> | undefined
@@ -37,6 +38,8 @@ export async function geoid(): Promise<(lat: number, lng: number) => number> {
 
 interface Running {
   set?(o: { rate?: number | undefined; settings?: CotSettings | undefined; height?: number | undefined; rally?: boolean | undefined }): void
+  /** the shared objects changed: `gone` are those that are no longer among them */
+  share?(gone: readonly string[]): void
   state(): Omit<OutputState, 'id' | 'running'>
   stop(): Promise<void>
 }
@@ -105,36 +108,81 @@ async function microdrones(ctx: HostContext, o: Args<'microdrones'>, tell: () =>
 }
 
 export const cotVehicles = (ctx: HostContext): CotVehicle[] => ctx.links().flatMap((link) => link.visibleVehicles.map((v) => ({
-  connection: link.id, sysid: v.sysid, compid: v.compid, autopilot: v.apname, lat: v.state.lat, lng: v.state.lng, altMsl: v.state.altasl, groundspeed: v.state.groundspeed,
+  connection: link.id, sysid: v.sysid, compid: v.compid, autopilot: v.apname, mavType: v.aptype, lat: v.state.lat, lng: v.state.lng, altMsl: v.state.altasl, groundspeed: v.state.groundspeed,
   course: v.state.groundcourse, horizontalAccuracy: v.state.gpsh_acc, verticalAccuracy: v.state.gpsv_acc, lastPacket: v.lastValidPacket, playback: link.playback,
 })))
 
-/** TP CotSender.cs: stopped, the tracks are sent as ended, and half a second later once more. */
-async function cot(ctx: HostContext, o: Args<'cot'>, tell: () => void): Promise<Running> {
+/** What goes between TAK and the app beside the vehicles: what TAK sent, and what the plugins share with it. */
+interface Tak {
+  book: CotBook
+  shared: CotObject[]
+  /** what the app sent itself, which a multicast group gives back */
+  own: Set<string>
+  /** the local network is listened to, whether the output runs or not */
+  listening: boolean
+  /** TAK was disconnected: nothing that comes is taken, not over the output's own connection either */
+  muted: boolean
+  changed(): void
+}
+/** As much of a round as is kept to be shown: some hundred events. */
+const LAST_MOST = 64_000
+/** ATAK's SA Multicast, where its devices are heard without anything set up. */
+const TAK_GROUP = '239.2.3.1', TAK_PORT = 6969
+/**
+ * TP CotSender.cs: stopped, the tracks are sent as ended, and half a second later once more. Ours: what comes back on the same
+ * connection is read (the objects of TAK, for the maps), and the objects the plugins share go out with the vehicles.
+ */
+async function cot(ctx: HostContext, o: Args<'cot'>, tell: () => void, tak: Tak): Promise<Running> {
   const above = await geoid()
   const end = await Endless.open(o.to, tell)
-  const rounds = new CotRound()
-  let settings: CotSettings = o.settings, sent = 0, last = ''
+  const rounds = new CotRound(), reader = new CotReader()
+  let settings: CotSettings = o.settings, sent = 0, last = '', fresh = true
+  const own = tak.own
+  const write = (text: string) => {
+    // every event of the round that goes on now, for the window's feed
+    last = `${fresh ? '' : last}${text}\n`.slice(-LAST_MOST)
+    fresh = false
+    end.write(`${text}\n`)
+    sent++
+  }
   const send = (events: ReturnType<CotRound['build']>) => {
     for (const e of events) {
-      last = `${cotXml(e)}\n`
-      end.write(last)
-      sent++
+      own.add(e.uid)
+      write(cotXml(e))
+    }
+  }
+  const share = () => {
+    const now = Date.now()
+    for (const s of tak.shared) {
+      own.add(s.uid)
+      write(objectXml({ ...s, stale: now + staleSeconds(settings.interval) * 1000 }, now))
     }
   }
   const round = () => {
     if (!end.up) return
+    fresh = true
     send(rounds.build(cotVehicles(ctx), settings, Date.now(), above))
+    share()
     tell()
   }
   const clock = pace(settings.interval * 1000, round)
   round()
   const off = end.transport.onState((s) => { if (s === 'open') queueMicrotask(round) })
+  const offData = end.transport.onData((d) => {
+    if (tak.muted) return
+    const changes = reader.push(d, Date.now()).filter((c) => !own.has('remove' in c ? c.remove : c.object.uid))
+    if (tak.book.apply(changes)) tak.changed()
+  })
   return {
     set: ({ settings: s }) => {
       if (!s) return
       if (s.interval !== settings.interval) clock.set(s.interval * 1000)
       settings = s
+    },
+    share: (gone) => {
+      if (!end.up) return
+      for (const uid of gone) write(removeXml(uid, Date.now()))
+      share()
     },
     state: () => {
       const { text, tone } = end.status
@@ -143,14 +191,18 @@ async function cot(ctx: HostContext, o: Args<'cot'>, tell: () => void): Promise<
     stop: async () => {
       clock.stop()
       off()
+      offData()
+      // what the network tells stays while it is listened to
+      if (!tak.listening && tak.book.clear()) tak.changed()
       const endings = end.up ? rounds.expireAll(Date.now()) : []
       send(endings)
+      if (end.up) for (const s of tak.shared) write(removeXml(s.uid, Date.now()))
       if (endings.length) {
         await sleep(500)
         send(endings)
         // a UDP socket that is closed right away drops what it was given last
         await sleep(50)
-      }
+      } else if (end.up && tak.shared.length) await sleep(50)
       await end.close()
     },
   }
@@ -328,8 +380,33 @@ async function movingBase(ctx: HostContext, o: Args<'movingbase'>, tell: () => v
 
 const idle: Record<OutputId, string> = { nmea: 'Not sending', cot: 'Not sending', microdrones: 'Not sending', proxy: 'Not sharing', followme: 'Not following', movingbase: 'Not showing' }
 
-export const streams: FeatureFactory<Pick<typeof outputsMethods, 'output.start' | 'output.set' | 'output.stop' | 'output.states' | 'output.adapters'>> = (ctx) => {
+export const streams: FeatureFactory<Pick<typeof outputsMethods, 'output.start' | 'output.set' | 'output.stop' | 'output.states' | 'output.adapters' | 'cot.objects' | 'cot.share' | 'cot.listen'>> = (ctx) => {
+  let dirty = false
+  const tak: Tak = { book: new CotBook(), shared: [], own: new Set(), listening: false, muted: false, changed: () => { dirty = true } }
   const running = new Map<OutputId, Running>()
+  let deaf: (() => void) | undefined
+  /** who was heard while TAK is only looked for, and when last */
+  const heard = new Map<string, number>()
+  let told = 0
+  let heardAt = ''
+  const listen = (on: boolean, probe = false, group = TAK_GROUP, port = TAK_PORT) => {
+    tak.muted = !on
+    const ear = on || probe
+    if (!on && tak.book.clear()) tak.changed()
+    if (on) heard.clear()
+    const at = `${group}:${port}`
+    if (ear === (deaf !== undefined) && (!ear || at === heardAt)) return void (tak.listening = on)
+    heardAt = at
+    tak.listening = on
+    deaf?.()
+    deaf = undefined
+    if (!ear) return void heard.clear()
+    const reader = new CotReader()
+    deaf = hearMulticast(group, port, (d) => {
+      const now = Date.now(), changes = reader.push(d, now).filter((c) => !tak.own.has('remove' in c ? c.remove : c.object.uid))
+      if (!tak.listening) { for (const c of changes) if ('object' in c && c.object.type.startsWith('a-')) heard.set(c.object.uid, now) } else if (tak.book.apply(changes)) tak.changed()
+    })
+  }
   const starting = new Set<OutputId>()
   const state = (id: OutputId): OutputState => {
     const r = running.get(id)
@@ -343,7 +420,13 @@ export const streams: FeatureFactory<Pick<typeof outputsMethods, 'output.start' 
     tell(id)
     await r.stop()
   }
-  const timer = setInterval(() => { for (const id of running.keys()) tell(id) }, 500)
+  const timer = setInterval(() => {
+    for (const id of running.keys()) tell(id)
+    if (tak.book.prune(Date.now()) || dirty) ctx.emit('cot', tak.book.list())
+    for (const [uid, at] of heard) if (Date.now() - at > 60_000) heard.delete(uid)
+    if (heard.size !== told) ctx.emit('cotHeard', told = heard.size)
+    dirty = false
+  }, 500)
   return {
     handlers: {
       'output.start': async (o) => {
@@ -351,7 +434,7 @@ export const streams: FeatureFactory<Pick<typeof outputsMethods, 'output.start' 
         starting.add(o.id)
         const changed = () => { if (running.has(o.id)) tell(o.id) }, over = () => void stop(o.id)
         try {
-          const r = await (o.id === 'nmea' ? nmea(ctx, o, changed) : o.id === 'cot' ? cot(ctx, o, changed) : o.id === 'microdrones' ? microdrones(ctx, o, changed)
+          const r = await (o.id === 'nmea' ? nmea(ctx, o, changed) : o.id === 'cot' ? cot(ctx, o, changed, tak) : o.id === 'microdrones' ? microdrones(ctx, o, changed)
             : o.id === 'proxy' ? proxy(ctx, o, changed, over) : o.id === 'followme' ? followMe(ctx, o, changed, over) : movingBase(ctx, o, changed))
           running.set(o.id, r)
         } catch (e) {
@@ -365,9 +448,17 @@ export const streams: FeatureFactory<Pick<typeof outputsMethods, 'output.start' 
       'output.stop': ({ id }) => stop(id),
       'output.states': () => (Object.keys(idle) as OutputId[]).map(state),
       'output.adapters': () => adapters(),
+      'cot.objects': () => tak.book.list(),
+      'cot.listen': ({ on, probe, group, port }) => { listen(on, probe === true, group, port) },
+      'cot.share': ({ objects }) => {
+        const gone = tak.shared.map((s) => s.uid).filter((uid) => !objects.some((x) => x.uid === uid))
+        tak.shared = objects
+        running.get('cot')?.share?.(gone)
+      },
     },
     stop: async () => {
       clearInterval(timer)
+      listen(false)
       await Promise.all([...running.keys()].map(stop))
     },
   }

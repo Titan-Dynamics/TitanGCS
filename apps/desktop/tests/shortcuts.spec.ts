@@ -45,13 +45,17 @@ test('those that work everywhere', async ({ started: { page } }) => {
   await press(page, '3D map', 'Alt+F', 'Alt+f')
   await expect(views.getByRole('radio', { name: 'Chase', exact: true })).toBeChecked()
   // each opens its window, in the page
-  for (const [keys, title] of [['Ctrl+J', 'Joystick'], ['Ctrl+F', 'Tools'], ['Ctrl+G', 'NMEA'], ['Ctrl+L', 'LRH Dashboard'], ['Ctrl+Shift+L', 'Spectrogram'], ['Ctrl+X', 'Map Cache'], ['Ctrl+W', 'Propagation'], ['Ctrl+P', 'Plugins']] as const) {
+  for (const [keys, title] of [['Ctrl+J', 'Joystick'], ['Ctrl+F', 'Tools'], ['Ctrl+G', 'NMEA'], ['Ctrl+L', 'LRH Dashboard'], ['Ctrl+Shift+L', 'Spectrogram'], ['Ctrl+X', 'Map Cache'], ['Ctrl+W', 'Propagation']] as const) {
     await all(keys)
     const w = page.getByRole('dialog', { name: title, exact: true })
     await expect(w, keys).toBeVisible()
     await w.getByRole('button', { name: 'Close', exact: true }).first().click()
     await expect(w, keys).toHaveCount(0)
   }
+  // the plugins are in SETTINGS
+  await all('Ctrl+P')
+  await expect(page.getByRole('list', { name: 'Plugins' })).toBeVisible()
+  await go(page, 'FLY')
   await all('Ctrl+K')
   await expect(page.getByRole('combobox', { name: 'Search everything' })).toBeFocused()
   await page.keyboard.press('Escape')

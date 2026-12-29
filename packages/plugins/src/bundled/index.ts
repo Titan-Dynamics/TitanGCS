@@ -1,28 +1,9 @@
-/** The plugins that come with the app, ported from TP's Plugins folder. docs/parity/plugins.md has every one of TP's. */
-import type { Manifest, Plugin } from '../api.ts'
-import * as fixMission from './fix-mission.ts'
-import * as generator from './generator.ts'
-import * as latency from './latency.ts'
-import * as leds from './leds.ts'
-import * as mass from './mass.ts'
-import * as positions from './positions.ts'
-import * as shortcuts from './shortcuts.ts'
-import * as watchButton from './watch-button.ts'
+/** The plugins that come with the app. Every other one is a folder in the data folder's plugins (docs/plugins.md). */
+import { API, type Manifest, type Plugin } from '../api.ts'
+import * as glide from './glide.ts'
 
-export interface Bundled {
-  id: string
-  manifest: Manifest
-  plugin: Plugin
-  /**
-   * Off until someone turns it on. TP runs what is in its plugins folder (PluginLoader.cs 112, 224), and no longer ships upstream's
-   * example plugins (MissionPlanner.csproj, Program.CleanupFiles: `164bd9793`): the ports of those are here to be turned on, as is
-   * the one whose Init says false. What TP ships runs: the generator's panel and the Shortcuts. HUD Items, which was one of these,
-   * is in the HUD's menu itself as in TP now (FlightData.cs AddHudItemsMenu; ui fly/hud/items.ts).
-   */
-  optIn: boolean
-}
-const of = (id: string, m: { manifest: Omit<Manifest, 'main'>; plugin: Plugin }, optIn = false): Bundled => ({ id, manifest: { ...m.manifest, main: 'index.js' }, plugin: m.plugin, optIn })
-export const bundled: readonly Bundled[] = [
-  of('watch-button', watchButton, true), of('generator', generator), of('latency', latency, true), of('leds', leds, true),
-  of('mass', mass, true), of('positions', positions, true), of('shortcuts', shortcuts), of('fix-mission', fixMission, true),
-]
+export interface Bundled { id: string; manifest: Manifest; plugin: Plugin }
+type Own = Omit<Manifest, 'main' | 'api'>
+const of = (id: string, m: { manifest: Own; plugin: Plugin }): Bundled => ({ id, manifest: { ...m.manifest, api: API, main: 'index.js' }, plugin: m.plugin })
+/** Glide Range: where it can glide to, and the example of the whole interface. Off until it is turned on, as every plugin is. */
+export const bundled: readonly Bundled[] = [of('glide', glide)]

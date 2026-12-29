@@ -208,6 +208,8 @@ export const baseMethods = {
   /** Every state field, SI. Diffs follow as `state` events. */
   'vehicle.state': method(z.object({ vehicle })).returns<Record<string, unknown>>(),
   'vehicle.messages': method(z.object({ vehicle })).returns<StatusMessage[]>(),
+  /** A text of the station's own among the vehicle's messages, as one of the vehicle's is: listed, on the HUD and spoken by its severity (MAV_SEVERITY). Nothing is sent. */
+  'vehicle.note': method(z.object({ vehicle, severity: z.number().int().min(0).max(7), text: z.string().min(1).max(250) })).returns<void>(),
   'vehicle.modes': method(z.object({ vehicle })).returns<{ id: number; name: string }[]>(),
   /** which vehicle is selected: TP requests streams for, and speaks for, that one */
   'vehicle.select': method(z.object({ vehicle })).returns<void>(),

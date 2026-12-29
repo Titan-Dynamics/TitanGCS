@@ -1,5 +1,5 @@
 /** The plugin's side: its host, its life and its loop. TP PluginLoader.cs and MainV2.cs PluginThread. */
-import type { Control, MapMenuItem, MenuItem, Message, Off, Panel, Plugin, PluginHost, VehicleRef } from './api.ts'
+import type { Control, FetchAnswer, MapMenuItem, MenuItem, Message, Off, OpenLog, PageEvent, Plugin, PluginHost, Screen, Socket, VehicleRef } from './api.ts'
 import type { Callback, FromPlugin, Kind, ToPlugin } from './protocol.ts'
 
 export interface Surroundings {
@@ -8,10 +8,12 @@ export interface Surroundings {
   load(main: string): Promise<{ default?: Plugin }>
   /** nothing where there is none to draw on, as in the tests */
   canvas?(width: number, height: number): OffscreenCanvas
+  /** given the host's way out once, to put in the place of the worker's own `fetch` and `WebSocket` */
+  online?(net: PluginHost['net']): void
 }
 const textOf = (e: unknown): string => (e instanceof Error ? e.stack?.includes(e.message) ? e.stack : `${e.name}: ${e.message}` : String(e))
 
-export function startRuntime({ post, load, canvas }: Surroundings): (m: ToPlugin) => void {
+export function startRuntime({ post, load, canvas, online }: Surroundings): (m: ToPlugin) => void {
   let next = 1
   const callbacks = new Map<number, (...a: never[]) => unknown>()
   const owned = new Map<string, number[]>()
@@ -73,14 +75,42 @@ export function startRuntime({ post, load, canvas }: Surroundings): (m: ToPlugin
     set(kind, key, value)
     return () => { set(kind, key, undefined) }
   }
-  const panel = (kind: 'tab' | 'page', id: string, value: unknown): Panel => {
-    set(kind, id, value)
+  /** A tab or a screen: controls, or a page of the plugin's own, under the key `kind:id`. */
+  const surface = (kind: 'tab' | 'screen', id: string, value: object): Screen => {
+    const listeners = new Set<(e: PageEvent) => void>()
+    const key = `${kind}:${id}`
+    set(kind, id, { ...value, onEvent: (e: PageEvent) => { for (const cb of listeners) void guard(() => { cb(e) }) } })
     return {
-      set: (controls: Control[]) => { set('panel', `${kind}:${id}`, controls) },
-      remove: () => {
-        set('panel', `${kind}:${id}`, undefined)
-        set(kind, id, undefined)
+      set: (list: Control[]) => { set('panel', key, list) },
+      page: (html, css = '') => { set('html', key, { html, css }) },
+      update: (patch) => { post({ t: 'patch', screen: key, patch }) },
+      onEvent: (cb) => {
+        listeners.add(cb)
+        return () => { listeners.delete(cb) }
       },
+      remove: () => { for (const [k, at] of [['panel', key], ['html', key], [kind, id]] as const) set(k, at, undefined) },
+    }
+  }
+  const openLog = async (name: string): Promise<OpenLog> => {
+    const { id, ...info } = await call<{ id: string } & Pick<OpenLog, 'kind' | 'count' | 'start' | 'end' | 'types'>>('logsOpen', name)
+    return { ...info, rows: (types, from = 0, count = 1000) => call('logsRows', id, types, from, count), close: () => call('logsClose', id) }
+  }
+  const fetchFrom = async (url: string, options: object = {}): Promise<FetchAnswer> => {
+    const a = await call<Pick<FetchAnswer, 'status' | 'headers' | 'bytes'>>('fetch', url, options)
+    const text = () => new TextDecoder().decode(a.bytes)
+    return { ...a, ok: a.status >= 200 && a.status < 300, text, json: () => JSON.parse(text()) as unknown }
+  }
+  const connect = async (url: string, protocols: readonly string[] = []): Promise<Socket> => {
+    const messages = new Set<(data: string | Uint8Array) => void>(), closes = new Set<(e: { code: number; reason: string }) => void>()
+    const cb = next++
+    callbacks.set(cb, ((e: { type: 'message'; text?: string; bytes?: Uint8Array } | { type: 'close'; code: number; reason: string }) => {
+      if (e.type === 'message') for (const f of messages) void guard(() => { f(e.text ?? e.bytes ?? '') })
+      else { callbacks.delete(cb); for (const f of closes) void guard(() => { f({ code: e.code, reason: e.reason }) }) }
+    }) as never)
+    const id = await call<string>('socketOpen', url, [...protocols], { $cb: cb } satisfies Callback).catch((e: unknown) => { callbacks.delete(cb); throw e })
+    return {
+      send: (data) => call('socketSend', id, data), close: () => call('socketClose', id),
+      onMessage: (f) => { messages.add(f); return () => { messages.delete(f) } }, onClose: (f) => { closes.add(f); return () => { closes.delete(f) } },
     }
   }
   const watch = () => { post({ t: 'watch', names: [...new Set([...subscriptions].flatMap((s) => [...s.names]))] }) }
@@ -109,21 +139,29 @@ export function startRuntime({ post, load, canvas }: Surroundings): (m: ToPlugin
       flyTo: (at, alt, v) => call('flyTo', at, alt, v?.key),
     },
     params: { get: (name) => call('getParam', name), set: (name, value) => call('setParam', name, value) },
-    plan: { items: () => call('planItems'), add: (items, at) => call('planAdd', items, at) },
+    plan: { items: () => call('planItems'), add: (items, at) => call('planAdd', items, at), set: (items) => call('planSet', items) },
+    mission: { read: (v) => call('missionRead', v?.key), write: (items, v) => call('missionWrite', items, v?.key) },
+    logs: { list: () => call('logsList'), open: openLog },
+    sitl: { status: () => call('sitlStatus'), start: (o) => call('sitlStart', o), stop: () => call('sitlStop') },
+    net: { fetch: fetchFrom, connect },
     settings: { get: (key) => call('getSetting', key), set: (key, value) => call('setSetting', key, value) },
     ui: {
-      addAction: (label, run) => add('action', label, { label, onSelect: run }),
       addMapMenu: menu('mapMenu'), addHudMenu: menu('hudMenu'), addPlanMenu: menu('planMenu'),
-      addTab: (id, title) => panel('tab', id, { title }),
-      addPage: (screen, id, title, needs = 'vehicle') => panel('page', id, { screen, title, needs }),
-      addShortcut: (keys, description, run) => add('shortcut', keys, { keys, description, onSelect: run }),
+      addTab: (id, title) => surface('tab', id, { title }),
+      addScreen: ({ id, title, icon }) => surface('screen', id, { title, icon }),
       message: (title, text) => call('message', title, text),
       confirm: (title, text, action) => call('confirm', title, text, action),
       prompt: (title, label, value) => call('prompt', title, label, value),
       toast: (title, text, tone) => { void call('toast', title, text, tone) },
       speak: (text) => { void call('speak', text) },
+      notify: (text, severity = 'warning') => { void call('notify', String(text), severity) },
     },
-    map: { setLayer: (id, data) => { set('layer', id, data) }, setMarkers: (id, markers) => { set('markers', id, markers.length ? markers : undefined) } },
+    map: {
+      set: (group, objects, o) => { set('objects', group, objects.length ? { objects, on: o?.on, share: o?.share === true, onSelect: o?.onSelect } : undefined) },
+      tak: () => call('tak'),
+      pois: () => call('pois'),
+      elevation: (points) => call('elevation', points),
+    },
     hud: {
       onPaint(draw) {
         painters.add(draw)
@@ -135,6 +173,22 @@ export function startRuntime({ post, load, canvas }: Surroundings): (m: ToPlugin
       },
       hide: (parts) => { set('hide', 'hud', parts.length ? parts : undefined) },
       setIcon: (slot, icon) => { set('icon', slot, icon) },
+      addItem: ({ id, label, place = 'top-left' }) => ({
+        set: (text, tone) => { set('hudItem', id, text ? { label, place, text, tone } : undefined) },
+        remove: () => { set('hudItem', id, undefined) },
+      }),
+    },
+    dashboard: {
+      addValue: ({ id, label, unit = '', decimals = 1 }) => {
+        set('value', id, { label, unit, decimals })
+        return {
+          set: (value) => { set('reading', id, value === undefined || Number.isNaN(value) ? undefined : value) },
+          remove: () => {
+            set('reading', id, undefined)
+            set('value', id, undefined)
+          },
+        }
+      },
     },
     log: (...what) => { post({ t: 'log', text: what.map((w) => (typeof w === 'string' ? w : w instanceof Error ? textOf(w) : JSON.stringify(w, (_, v: unknown) => (typeof v === 'bigint' ? v.toString() : v)))).join(' ') }) },
   }
@@ -171,6 +225,7 @@ export function startRuntime({ post, load, canvas }: Surroundings): (m: ToPlugin
     post({ t: 'painted', picture }, [picture])
   }
 
+  online?.(host.net)
   return (m) => {
     switch (m.t) {
       case 'start': return void start(m.main)

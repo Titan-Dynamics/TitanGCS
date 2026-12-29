@@ -426,6 +426,12 @@
         "photo": "#32D65C"
       },
       "plugin": "#35C2FF",
+      "cot": {
+        "friend": "#80E0FF",
+        "hostile": "#FF8080",
+        "neutral": "#AAFFAA",
+        "unknown": "#FFFF80"
+      },
       "sky3d": {
         "top": "#1747B8",
         "horizon": "#4A93F2"
