@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { chromium, type Page } from '@playwright/test'
 import { expect, go, rail, resize, test } from './app.ts'
 
-/** another theme than the standard one: TGCS_THEME=snipes */
+/** another theme than the standard one: TGCS_THEME=aviator */
 const themeId = process.env['TGCS_THEME'] ?? ''
 const out = join(import.meta.dirname, '..', 'test-results', themeId ? `screens-${themeId}` : 'screens')
 const mocks = join(import.meta.dirname, '..', '..', '..', 'spec', 'design', 'mocks', 'png')

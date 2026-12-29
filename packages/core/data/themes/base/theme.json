@@ -194,7 +194,7 @@
         "lowPlate": "rgba(255,0,0,0.392)",
         "ground": "rgba(222,184,135,0.392)"
       },
-      "snipes": {
+      "aviator": {
         "text": "#FFFFFF",
         "skyTop": "#1747B8",
         "skyBottom": "#4A93F2",

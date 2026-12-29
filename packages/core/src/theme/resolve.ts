@@ -62,7 +62,7 @@ const LEGIBLE: readonly (readonly [ink: string, back: string, least: number, und
   ['text.onArmed', 'status.armed', 3], ['status.disarmed', 'surface.window', 3],
   ['text.onCaution', 'status.cautionFill', 4.5], ['status.caution', 'surface.panel', 3], ['status.caution', 'surface.card', 3],
   ['accent.text', 'accent.color', 3], ['selection.text', 'selection.background', 4.5],
-  ['hud.titan.warning', 'hud.outline', 2.5], ['hud.snipes.warning', 'hud.snipes.ink', 3], ['hud.legacy.warning', 'hud.legacy.ink', 3],
+  ['hud.titan.warning', 'hud.outline', 2.5], ['hud.aviator.warning', 'hud.aviator.ink', 3], ['hud.legacy.warning', 'hud.legacy.ink', 3],
   // Recon's HUD is in the theme's own colors (the Recon theme's are its dark ones): what warns is told from the casing its text
   // has, on the ground it is drawn on, as Titan's from its outline
   ['hud.recon.warning', 'hud.recon.textCasing', 2.5, 'hud.recon.groundTop'],

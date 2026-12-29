@@ -27,7 +27,7 @@ missions, parameter files and logs.
 
 - **One map, four views.** 2D, 3D, Chase and FPV are one scene over real terrain, with the mission, fence, rally points,
   traffic and every vehicle in it.
-- **A HUD that keeps up.** Titan, Snipes, Recon and Legacy styles, drawn with every frame between the vehicle's reports,
+- **A HUD that keeps up.** Titan, Aviator, Recon and Legacy styles, drawn with every frame between the vehicle's reports,
   over live video if you like.
 - **Your dashboard.** Tiles with trends, bars, units and warning levels. Tabs dock, move and pop out into windows.
 - **Many vehicles.** Several links at once, several vehicles on each, formations and swarms.
@@ -66,9 +66,9 @@ missions, parameter files and logs.
 
 ### In your colors
 
-<img alt="Recon, Snipes, Neon Dusk and Glacier" src=".github/screenshots/themes.webp">
+<img alt="Recon, Aviator, Neon Dusk and Glacier" src=".github/screenshots/themes.webp">
 
-Six themes, each dark and light: Titan Dynamics, Snipes, Recon, Glacier, Neon Dusk and Burnt Kermit. A theme is a folder
+Six themes, each dark and light: Titan Dynamics, Aviator, Recon, Glacier, Neon Dusk and Burnt Kermit. A theme is a folder
 with a JSON file: [write your own](docs/themes.md).
 
 ### And

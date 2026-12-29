@@ -1,12 +1,12 @@
 {
   "$schema": "../theme.schema.json",
   "version": 1,
-  "name": "Snipes",
+  "name": "Aviator",
   "extends": "base",
   "order": 1,
   "tokens": {
     "palette": {
-      "cyan": "#3CC8FF",
+      "blue": "#006AFF",
       "orange": "#FF911B",
       "red": "#FF4B3E",
       "yellow": "#FFD426",
@@ -81,7 +81,7 @@
       "offline": 0.5
     },
     "hud": {
-      "target": "{palette.cyan}"
+      "target": "{palette.blue}"
     },
     "map": {
       "route": {
@@ -93,11 +93,11 @@
         "circleGap": 3
       },
       "waypoint": {
-        "picked": "{palette.cyan}",
+        "picked": "{palette.blue}",
         "byKind": 0
       },
       "corner": {
-        "background": "{palette.cyan}",
+        "background": "{palette.blue}",
         "fence": "{palette.orange}",
         "return": "{palette.red}"
       },
@@ -117,7 +117,7 @@
         "circleGap": 3
       },
       "polygon": {
-        "line": "{palette.cyan}",
+        "line": "{palette.blue}",
         "opacity": 1,
         "casingWidth": 2.5,
         "fill": 0.12,
@@ -126,8 +126,8 @@
         "drawnFill": 0.12
       },
       "area": {
-        "line": "{palette.cyan}",
-        "fill": "{palette.cyan}",
+        "line": "{palette.blue}",
+        "fill": "{palette.blue}",
         "fillOpacity": 0.14,
         "width": 1.5,
         "marked": "{palette.yellow}",
@@ -140,14 +140,14 @@
       "rally": {
         "background": "#000000"
       },
-      "poi": "{palette.cyan}",
+      "poi": "{palette.blue}",
       "survey": {
-        "ground": "{palette.cyan}",
+        "ground": "{palette.blue}",
         "area": "{palette.orange}",
         "areaWidth": 2.5,
         "line": "#FFFFFF",
         "lineWidth": 2,
-        "photo": "{palette.cyan}",
+        "photo": "{palette.blue}",
         "dot": "#FFFFFF",
         "start": "{palette.green}",
         "end": "{palette.red}",
@@ -180,15 +180,15 @@
       "disabled": "#646B73"
     },
     "accent": {
-      "color": "{palette.cyan}",
-      "text": "#000000"
+      "color": "{palette.blue}",
+      "text": "#FFFFFF"
     },
     "selection": {
-      "background": "#00628E",
+      "background": "#34495E",
       "text": "#FFFFFF",
       "secondary": "#DCEBF5",
       "good": "{palette.green}",
-      "accent": "{palette.cyan}",
+      "accent": "#AED6F1",
       "caution": "{palette.yellow}"
     },
     "glass": {
@@ -253,6 +253,6 @@
     "columns": 5
   },
   "hud": {
-    "view": "snipes"
+    "view": "aviator"
   }
 }

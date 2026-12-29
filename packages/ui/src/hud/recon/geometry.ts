@@ -3,7 +3,7 @@
  * camera would see it, so that it lies on a picture; the heading's tape and the two scales are linear.
  */
 import { angleDiff, clamp, DEG } from '@tgcs/core/util/math.ts'
-import { ekfLevel, gpsText, vibeLevel, type Level } from '../snipes/geometry.ts'
+import { ekfLevel, gpsText, vibeLevel, type Level } from '../aviator/geometry.ts'
 
 export const FRAME = { width: 650, height: 366 }
 /** degrees across, where the video doesn't say its camera's */

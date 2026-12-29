@@ -18,7 +18,7 @@ const after = (page: Page, press: string) => page.evaluate((s) => {
 }, press)
 
 test.describe('where the page makes room for the Connection panel', () => {
-  test.use({ settings: { ui_theme_id: 'snipes' } })
+  test.use({ settings: { ui_theme_id: 'aviator' } })
   test('what is closed is gone at once, and its picture after it', async ({ started: { page } }) => {
     await resize(page, 1440, 900)
     await page.locator('.conn').click()

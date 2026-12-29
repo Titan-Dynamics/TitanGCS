@@ -7,7 +7,7 @@ import { themeJsonSchema } from '../../src/theme/schema.ts'
 
 const at = new URL('../../data/themes/', import.meta.url)
 const text = (path: string) => readFileSync(new URL(path, at), 'utf8')
-const builtin: ThemeSource[] = [{ id: 'base', json: text('base/theme.json') }, { id: 'td', json: text('td/theme.json') }, { id: 'snipes', json: text('snipes/theme.json'), css: text('snipes/theme.css') }, { id: 'recon', json: text('recon/theme.json'), css: text('recon/theme.css') }, { id: 'burnt-kermit', json: text('burnt-kermit/theme.json'), css: text('burnt-kermit/theme.css') }, { id: 'glacier', json: text('glacier/theme.json'), css: text('glacier/theme.css') }, { id: 'neon-dusk', json: text('neon-dusk/theme.json'), css: text('neon-dusk/theme.css') }, { id: 'dark-rouge', json: text('dark-rouge/theme.json'), css: text('dark-rouge/theme.css') }]
+const builtin: ThemeSource[] = [{ id: 'base', json: text('base/theme.json') }, { id: 'td', json: text('td/theme.json') }, { id: 'aviator', json: text('aviator/theme.json'), css: text('aviator/theme.css') }, { id: 'recon', json: text('recon/theme.json'), css: text('recon/theme.css') }, { id: 'burnt-kermit', json: text('burnt-kermit/theme.json'), css: text('burnt-kermit/theme.css') }, { id: 'glacier', json: text('glacier/theme.json'), css: text('glacier/theme.css') }, { id: 'neon-dusk', json: text('neon-dusk/theme.json'), css: text('neon-dusk/theme.css') }, { id: 'dark-rouge', json: text('dark-rouge/theme.json'), css: text('dark-rouge/theme.css') }]
 const theme = (id: string, file: object, css?: string): ThemeSource => ({ id, json: JSON.stringify({ version: 1, name: id, dark: {}, light: {}, ...file }), css })
 const resolve = (...own: ThemeSource[]) => resolveTheme(own[0]!.id, new Map([...builtin, ...own].map((s) => [s.id, s])))
 const why = (...own: ThemeSource[]): string => { try { resolve(...own); return '' } catch (e) { return (e as Error).message } }
@@ -22,7 +22,7 @@ function hue(color: string): number {
 
 describe('the themes that come with the app', () => {
   it('are whole, in dark and in light', () => {
-    for (const id of ['td', 'snipes', 'recon', 'burnt-kermit', 'glacier', 'neon-dusk', 'dark-rouge']) {
+    for (const id of ['td', 'aviator', 'recon', 'burnt-kermit', 'glacier', 'neon-dusk', 'dark-rouge']) {
       const t = resolveTheme(id, new Map(builtin.map((s) => [s.id, s])))
       expect(Object.keys(t.dark).filter((k) => !k.startsWith('palette.')).sort()).toEqual(Object.keys(t.light).filter((k) => !k.startsWith('palette.')).sort())
       expect(t.dark['surface.panel']).not.toBe(t.light['surface.panel'])
@@ -51,9 +51,9 @@ describe('the themes that come with the app', () => {
     expect([neon.name, neon.dark['accent.color'], neon.light['accent.color'], neon.dark['font.figures']]).toEqual(['Neon Dusk', '#F45CFF', '#A316B8', "'Barlow Semi Condensed', 'Barlow', sans-serif"])
     // Reset gives the dashboard each one's own colors
     expect([glacier.resetColors.dark['alt'], glacier.resetColors.dark['wp_dist'], neon.resetColors.dark['airspeed'], neon.resetColors.dark['default']]).toEqual(['#00F0FF', '#C6FF3D', '#F45CFF', '#19F0FF'])
-    // and neither is Snipes in another name: Glacier's accent is another cyan, on teal and not on Snipes' black
-    const snipes = resolveTheme('snipes', new Map(builtin.map((s) => [s.id, s])))
-    expect([glacier.dark['accent.color'], glacier.dark['surface.panel'], glacier.hud]).not.toEqual([snipes.dark['accent.color'], snipes.dark['surface.panel'], snipes.hud])
+    // and neither is Aviator in another name: Glacier's accent is an aqua, on teal and not on Aviator's black
+    const aviator = resolveTheme('aviator', new Map(builtin.map((s) => [s.id, s])))
+    expect([glacier.dark['accent.color'], glacier.dark['surface.panel'], glacier.hud]).not.toEqual([aviator.dark['accent.color'], aviator.dark['surface.panel'], aviator.hud])
   })
   it('Burnt Kermit is Mission Planner’s: its theme file’s colors, its buttons and its HUD', () => {
     // ../TitanPlanner/BurntKermit.mpsystheme, by its names
@@ -74,9 +74,9 @@ describe('the themes that come with the app', () => {
     // the screens stay where Mission Planner has its menu, and a tile is a number under its name
     expect([t.panels.nav.reveal, t.tile.align, t.tile.unit, t.tile.range]).toEqual(['always', 'center', 'label', 'none'])
   })
-  it('Titan Dynamics and Snipes have nothing of what only Recon changes', () => {
-    const [td, snipes, recon] = ['td', 'snipes', 'recon'].map((id) => resolveTheme(id, new Map(builtin.map((s) => [s.id, s])))) as [ReturnType<typeof resolve>, ReturnType<typeof resolve>, ReturnType<typeof resolve>]
-    for (const t of [td, snipes]) {
+  it('Titan Dynamics and Aviator have nothing of what only Recon changes', () => {
+    const [td, aviator, recon] = ['td', 'aviator', 'recon'].map((id) => resolveTheme(id, new Map(builtin.map((s) => [s.id, s])))) as [ReturnType<typeof resolve>, ReturnType<typeof resolve>, ReturnType<typeof resolve>]
+    for (const t of [td, aviator]) {
       expect(t.resetColors).toEqual({ dark: {}, light: {} })
       expect(t.tile.trend).toBe('behind')
       for (const side of [t.dark, t.light]) {
@@ -93,10 +93,10 @@ describe('the themes that come with the app', () => {
 
 describe('a theme from a file', () => {
   it('has what it extends, and its own over that', () => {
-    const t = resolve(theme('mine', { extends: 'snipes', tokens: { palette: { blood: '#C00' }, map: { track: '{palette.blood}' } }, light: { accent: { color: '#125FB3' } }, tile: { range: 'bar' } }, '.x{color:red}'))
+    const t = resolve(theme('mine', { extends: 'aviator', tokens: { palette: { blood: '#C00' }, map: { track: '{palette.blood}' } }, light: { accent: { color: '#125FB3' } }, tile: { range: 'bar' } }, '.x{color:red}'))
     expect([t.dark['map.track'], t.light['map.track']]).toEqual(['#C00', '#C00'])
     expect(t.tile).toEqual({ align: 'center', unit: 'label', range: 'bar', numbers: 'fit', level: 'number', columns: 5, trend: 'behind' })
-    expect(t.hud).toBe('snipes')
+    expect(t.hud).toBe('aviator')
     // the styles too, its own last
     expect(t.css.indexOf('.wpm')).toBeLessThan(t.css.indexOf('.x{'))
   })
@@ -192,7 +192,7 @@ describe('the parts', () => {
   })
   it('how one screen gives way to another: each theme’s own, and what a tick said before there were three', () => {
     const of = (id: string) => screenTransition(resolveTheme(id, new Map(builtin.map((s) => [s.id, s]))).panels.screens?.transition)
-    expect(['recon', 'snipes', 'td', 'burnt-kermit', 'glacier', 'neon-dusk', 'dark-rouge'].map(of)).toEqual(['slide', 'off', 'blink', 'off', 'slide', 'swipe', 'zoom'])
+    expect(['recon', 'aviator', 'td', 'burnt-kermit', 'glacier', 'neon-dusk', 'dark-rouge'].map(of)).toEqual(['slide', 'off', 'blink', 'off', 'slide', 'swipe', 'zoom'])
     expect([screenTransition('Swipe'), screenTransition('off'), screenTransition(true), screenTransition('false'), screenTransition(''), screenTransition(undefined, 'swipe'), screenTransition('sideways', 'off')])
       .toEqual(['swipe', 'off', 'swipe', 'blink', 'blink', 'swipe', 'off'])
     // a theme written before there were three still reads

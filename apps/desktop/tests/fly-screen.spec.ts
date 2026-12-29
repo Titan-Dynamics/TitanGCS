@@ -148,18 +148,18 @@ test('the HUD: its three styles, the marks that open their windows, its menu and
   }
   await expect(hud.getByRole('button', { name: 'GPS 1', exact: true })).toHaveCount(0)
 
-  // TP's two styles, and Snipes between them
+  // TP's two styles, and Aviator between them
   await open()
   await page.getByRole('menuitem', { name: 'HUD Style', exact: true }).click()
-  await expect(page.getByRole('menu').last().getByRole('menuitemcheckbox')).toHaveText(['Titan', 'Snipes', 'Recon', 'Legacy'])
+  await expect(page.getByRole('menu').last().getByRole('menuitemcheckbox')).toHaveText(['Titan', 'Aviator', 'Recon', 'Legacy'])
   await expect(page.getByRole('menuitemcheckbox', { name: 'Titan', exact: true })).toBeChecked()
-  await page.getByRole('menuitemcheckbox', { name: 'Snipes', exact: true }).click()
-  await expect.poll(style).toBe('Snipes')
+  await page.getByRole('menuitemcheckbox', { name: 'Aviator', exact: true }).click()
+  await expect.poll(style).toBe('Aviator')
   // both menus stay open, over the marks
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
-  // Snipes has a mark for each GPS, which says what the receiver has
+  // Aviator has a mark for each GPS, which says what the receiver has
   for (const mark of ['GPS 1', 'GPS 2']) {
     await hud.getByRole('button', { name: mark, exact: true }).click()
     await expect(page.getByRole('dialog', { name: 'GPS' })).toContainText(/GPS 2\s*3D Fix, 16/)
@@ -193,7 +193,7 @@ test('the HUD: its three styles, the marks that open their windows, its menu and
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
-  await shot(page, 'hud-snipes-no-xtrack')
+  await shot(page, 'hud-aviator-no-xtrack')
   await expect.poll(async () => (await settings(userData))['groundColorToolStripMenuItem']).toBe('False')
 
   await menu('HUD Style', 'Legacy')

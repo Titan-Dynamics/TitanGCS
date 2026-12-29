@@ -7,7 +7,7 @@ import type { ComponentType } from 'react'
 import type { MenuEntry } from '../../components/index.ts'
 import { Hud, type HudProps } from '../../hud/Hud.tsx'
 import type { HudOptions, HudPart, HudTextSize } from '../../hud/index.ts'
-import { hudColors, reconColors, snipesColors, type HudColors } from '../../hud/look.ts'
+import { hudColors, reconColors, aviatorColors, type HudColors } from '../../hud/look.ts'
 import { writeSetting } from '../../stores/settings.ts'
 import { hudStyles } from '../../stores/themes.ts'
 
@@ -43,8 +43,8 @@ export const hudViews: readonly HudView[] = [
   },
   {
     // an instrument of its own colors
-    id: 'snipes', label: hudStyles.snipes, View: Hud, brown: true,
-    options: (c) => ({ style: 'snipes', ...drawn(c.color, snipesColors(c.altGround)) }),
+    id: 'aviator', label: hudStyles.aviator, View: Hud, brown: true,
+    options: (c) => ({ style: 'aviator', ...drawn(c.color, aviatorColors(c.altGround)) }),
   },
   { id: 'recon', label: hudStyles.recon, View: Hud, oneGround: true, without: ['aoa'], options: (c) => ({ style: 'recon', ...drawn(c.color, reconColors()), vignette: c.vignette }), menu: (c) => [vignetteItem(c)] },
   { id: 'legacy', label: hudStyles.legacy, View: Hud, options: (c) => ({ style: 'legacy', ...drawn(c.color, hudColors(c.altGround)) }) },

@@ -115,7 +115,7 @@ describe('its colors', () => {
   const options = () => hudView('Recon', 'titan').options(choices)
   afterEach(() => useTokens.setState({ all: standard.dark }))
   test('are the theme’s HUD colors under another theme', () => {
-    for (const id of ['td', 'snipes', 'glacier', 'neon-dusk']) for (const side of ['dark', 'light'] as const) {
+    for (const id of ['td', 'aviator', 'glacier', 'neon-dusk']) for (const side of ['dark', 'light'] as const) {
       useTokens.setState({ all: resolveTheme(id, builtin)[side] })
       const { text, target, sky, ground } = hudColors()
       expect(options(), `${id} ${side}`).toMatchObject({ style: 'recon', color: text, target, sky, ground })

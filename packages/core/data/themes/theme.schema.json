@@ -1416,7 +1416,7 @@
                 }
               }
             },
-            "snipes": {
+            "aviator": {
               "type": "object",
               "additionalProperties": false,
               "properties": {

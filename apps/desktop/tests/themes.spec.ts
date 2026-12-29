@@ -20,7 +20,7 @@ const left = (page: Page) => page.locator('.stage-area').evaluate((e) => e.getBo
 const pageWidth = (page: Page) => page.locator('main.screen:visible').evaluate((e) => e.getBoundingClientRect().width)
 const connection = (page: Page) => page.locator('.top .conn')
 const loud = {
-  version: 1, name: 'Loud', extends: 'snipes',
+  version: 1, name: 'Loud', extends: 'aviator',
   tokens: { palette: { lime: '#B6FF00' }, dashboard: { gap: '14px', padding: '10px', radius: '20px' }, nav: { width: '96px' }, map: { route: { line: '{palette.lime}', width: 7 } }, icon: { stroke: 3 } },
   dark: { accent: { color: '{palette.lime}', text: '#000000' }, surface: { panel: '#2A0033' } }, light: { accent: { color: '#3A5200' } },
   panels: { nav: { mode: 'push', reveal: 'hover' }, connection: { mode: 'overlay' } }, tile: { align: 'start', unit: 'number', range: 'bar', numbers: 'alike' }, hud: { view: 'legacy' },
@@ -44,8 +44,8 @@ test.describe('Titan Dynamics', () => {
     await expect(page.getByRole('menuitemcheckbox', { name: 'Titan', exact: true })).toHaveAttribute('aria-checked', 'true')
   })
 })
-test.describe('Snipes', () => {
-  test.use({ settings: { ui_theme_id: 'snipes' } })
+test.describe('Aviator', () => {
+  test.use({ settings: { ui_theme_id: 'aviator' } })
   test('the screens stay, the connection panel makes room, and a narrow window has it over the page', async ({ started: { page } }) => {
     await resize(page, 1440, 900)
     await expect(page.getByRole('navigation', { name: 'Screens' })).toBeVisible()
@@ -53,11 +53,11 @@ test.describe('Snipes', () => {
     const width = await pageWidth(page)
     await connection(page).click()
     await expect.poll(() => pageWidth(page)).toBe(width - 336 - 6)
-    expect(await token(page, 'accent-color')).toBe('#3cc8ff')
+    expect(await token(page, 'accent-color')).toBe('#006aff')
     const tile = page.locator('.dash>.tile').first()
     await expect(tile).toHaveCSS('border-radius', '6px')
     await expect(tile).toHaveClass(/\bmid\b/)
-    await shot(page, 'theme-snipes')
+    await shot(page, 'theme-aviator')
     await connection(page).click()
     await expect.poll(() => pageWidth(page)).toBe(width)
     await resize(page, 1100, 800)
@@ -73,7 +73,7 @@ test.describe('Recon', () => {
     await resize(page, 1440, 900)
     await go(page, 'SETTINGS')
     await page.getByRole('combobox', { name: 'Theme', exact: true }).click()
-    await expect(page.getByRole('option')).toHaveText(['Titan Dynamics', 'Snipes', 'Recon', 'Burnt Kermit', 'Glacier', 'Neon Dusk', 'Dark Rouge'])
+    await expect(page.getByRole('option')).toHaveText(['Titan Dynamics', 'Aviator', 'Recon', 'Burnt Kermit', 'Glacier', 'Neon Dusk', 'Dark Rouge'])
     await page.getByRole('option', { name: 'Recon' }).click()
     await expect.poll(() => token(page, 'accent-color')).toBe('#c8f031')
     expect(await token(page, 'surface-window')).toBe('#050606')
@@ -142,8 +142,8 @@ test.describe('one of files', () => {
     await again(page)
     await go(page, 'SETTINGS')
     const pick = async (name: string) => { await page.getByRole('combobox', { name: 'Theme', exact: true }).click(); await page.getByRole('option', { name, exact: true }).click() }
-    await pick('Snipes')
-    await expect.poll(() => token(page, 'accent-color')).toBe('#3cc8ff')
+    await pick('Aviator')
+    await expect.poll(() => token(page, 'accent-color')).toBe('#006aff')
     await pick('Loud')
     await expect.poll(() => token(page, 'accent-color')).toBe('#b6ff00')
     await page.getByRole('combobox', { name: 'Light or dark' }).click()
@@ -170,7 +170,7 @@ test.describe('a theme that is chosen', () => {
     const menu = async () => {
       await page.getByRole('main', { name: 'FLY' }).locator('.hud').first().click({ button: 'right' })
       await page.getByRole('menuitem', { name: 'HUD Style' }).click()
-      await expect(styles).toHaveText(['Titan', 'Snipes', 'Recon', 'Legacy'])
+      await expect(styles).toHaveText(['Titan', 'Aviator', 'Recon', 'Legacy'])
     }
     const item = (name: string) => page.getByRole('menuitemcheckbox', { name, exact: true })
     const close = async () => {
@@ -179,10 +179,10 @@ test.describe('a theme that is chosen', () => {
       await expect(page.getByRole('menu')).toHaveCount(0)
     }
     await resize(page, 1440, 900)
-    await theme('Snipes')
-    await expect.poll(style).toBe('Snipes')
+    await theme('Aviator')
+    await expect.poll(style).toBe('Aviator')
     await menu()
-    await expect(item('Snipes')).toBeChecked()
+    await expect(item('Aviator')).toBeChecked()
     await item('Legacy').click()
     await expect.poll(style).toBe('Legacy')
     await close()
@@ -212,7 +212,7 @@ test.describe('Auto hide left panel when connected', () => {
     await expect(bar).toBeHidden({ timeout: 15_000 })
     await expect.poll(kept).toBe('True')
     await shot(page, 'auto-hide')
-    await theme('Snipes')
+    await theme('Aviator')
     await expect(box).not.toBeChecked()
     await expect(bar).toBeVisible()
     await expect.poll(kept).toBeUndefined()
@@ -270,7 +270,7 @@ test.describe('a dashboard tile’s color', () => {
     const picked = ['rgb(255, 128, 255)', 'rgb(255, 165, 0)', 'rgb(50, 205, 50)']
     await expect.poll(colors).toEqual(picked)
     await shot(page, 'tiles-picked')
-    for (const name of ['Snipes', 'Titan Dynamics', 'Recon']) {
+    for (const name of ['Aviator', 'Titan Dynamics', 'Recon']) {
       await theme(name)
       await expect.poll(colors, name).toEqual(picked)
     }
@@ -283,7 +283,7 @@ test.describe('a dashboard tile’s color', () => {
     await expect.poll(async () => (await saved()).filter((t) => t.Color).map((t) => [t.Value, t.Color])).toEqual([])
     await shot(page, 'tiles-reset')
     const written = JSON.stringify(await saved())
-    await theme('Snipes')
+    await theme('Aviator')
     // the text's color, Dist to WP's as Altitude's
     await expect.poll(async () => { const c = await colors(); return c.length === 15 && c[7] === c[0] }).toBe(true)
     expect(JSON.stringify(await saved())).toBe(written)

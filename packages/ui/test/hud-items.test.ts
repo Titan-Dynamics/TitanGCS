@@ -24,14 +24,14 @@ test('each style has TP\u2019s items in TP\u2019s order, with the GPS where the 
   expect(texts('legacy')).toEqual(['Heading', 'Speed', 'WP Distance', 'Wind', 'Altitude', 'Connection', 'X-Track', 'Roll/Pitch', 'GPS', 'Battery', 'EKF', 'Vibration', 'Prearm Status', 'AOA'])
   // TP: the Titan HUD has no GPS, the main bar has it
   expect(texts('titan')).toEqual(texts('legacy').filter((t) => t !== 'GPS'))
-  expect(texts('snipes')).toEqual(texts('legacy'))
+  expect(texts('aviator')).toEqual(texts('legacy'))
   // Recon has no angle of attack
   expect(texts('recon')).toEqual(texts('legacy').filter((t) => t !== 'AOA'))
   expect(hudItems(view('recon'), 'Wind;GPS;AOA', false).hide).toEqual(['wind', 'gps'])
 })
 test('the Titan HUD\u2019s wind is off until it is ticked, and the others\u2019 on until it is unticked', () => {
   expect(hudItems(view('titan'), '', false).hide).toEqual(['wind'])
-  expect([hudItems(view('legacy'), '', false).hide, hudItems(view('snipes'), '', false).hide]).toEqual([[], []])
+  expect([hudItems(view('legacy'), '', false).hide, hudItems(view('aviator'), '', false).hide]).toEqual([[], []])
   // its own switch: TP's list of what is hidden says nothing of it, and it says nothing of the others' wind
   expect(hudItems(view('titan'), 'Wind', true).hide).toEqual([])
   expect(hudItems(view('legacy'), 'Wind', true).hide).toEqual(['wind'])
@@ -43,7 +43,7 @@ test('the Titan HUD\u2019s wind is off until it is ticked, and the others\u2019 
 test('what is unticked is hidden, in TP\u2019s setting', () => {
   writeSetting(ITEMS, 'GPS;X-Track')
   expect(hudItems(view('legacy'), 'GPS;X-Track', false).hide).toEqual(['xtrack', 'gps'])
-  expect(hudItems(view('snipes'), 'GPS;X-Track', false).hide).toEqual(['xtrack', 'gps'])
+  expect(hudItems(view('aviator'), 'GPS;X-Track', false).hide).toEqual(['xtrack', 'gps'])
   // the Titan HUD has no GPS to hide
   expect(hudItems(view('titan'), 'GPS;X-Track', true).hide).toEqual(['xtrack'])
   choose('legacy', 'WP Distance')
