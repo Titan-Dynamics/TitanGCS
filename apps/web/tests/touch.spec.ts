@@ -49,7 +49,7 @@ for (const [name, width, height, columns] of [['phone', 440, 760, 1], ['small ph
       expect(off).toEqual([])
       expect(lefts).toBe(columns)
       await shot(page, `map-settings-${name}`)
-      for (const [i, title] of ['Smooth movement', 'Airports', 'Position'].entries()) {
+      for (const [i, title] of ['Smooth Movement', 'Airports', 'Position'].entries()) {
         await box.getByText(title, { exact: true }).scrollIntoViewIfNeeded()
         await shot(page, `map-settings-${name}-${i + 2}`)
       }

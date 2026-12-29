@@ -33,7 +33,7 @@ const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{sa
 const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
   'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', ELEVATION_SOURCE, 'mapCache',
-  'Weather_Wind', WIND_HEIGHT, 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', 'showtfr', 'enableadsb', ADSB_MODELS,
+  'Weather_Wind', WIND_HEIGHT, 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', 'showtfr', 'enableadsb', ADSB_MOST, ADSB_MODELS, 'ClickSwapMAV',
   keys3D.fov, keys3D.clouds, HAZE, keys3D.scale, keys3D.stlPath, keys3D.smooth, COLOR, COLOR2, TRACKPAD,
 ]
 /**
@@ -58,6 +58,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   const [track, setTrack] = useSetting('NUM_tracklength', 200)
   const [elevation, setElevation] = useSetting(ELEVATION_SOURCE, 'SRTM')
   const [access, setAccess] = useSetting('mapCache', 'ServerAndCache')
+  const [covered] = useSetting('Weather_Clouds', false)
   const [wind] = useSetting('Weather_Wind', false), [windHeight, setWindHeight] = useSetting(WIND_HEIGHT, 'Auto')
   const [traffic, setTraffic] = useSetting('enableadsb', false)
   const [most, setMost] = useSetting(ADSB_MOST, ADSB_MOST_DEFAULT)
@@ -85,9 +86,10 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <Line label="Line Length"><NumberField value={length} onChange={setLength} min={0} max={2000} step={10} width={110} unit="px" aria-label="Line Length" /></Line>
           </Group>
           <Group title="Vehicle">
-            {amounts.map(([label, key, first, o]) => <Amount key={key} label={label} setting={key} first={first} {...o} />)}
+            {/* with Cloud Cover the clouds are the weather's own */}
+            {amounts.map(([label, key, first, o]) => <Amount key={key} label={label} setting={key} first={first} disabled={covered && key === keys3D.clouds} {...o} />)}
             <Line label="Model File"><ModelFile /></Line>
-            <Amount label="Model Scale" setting={keys3D.scale} first={in3D.scale} min={0.1} max={10} step={0.1} decimals={2} unit="m" />
+            <Amount label="Real Scale" setting={keys3D.scale} first={in3D.scale} min={0.1} max={10} step={0.1} decimals={2} unit="m" />
             <ModelColors />
             <Line label="Other Vehicles"><Select label="Other Vehicles" value={others === 'Normal' ? others : 'Transparent'} onChange={setOthers} width={150} options={['Normal', 'Transparent'].map((v) => ({ value: v, label: v }))} /></Line>
             <Checkbox checked={tip !== ''} onChange={(on) => void tooltip(on)}>Show A Tooltip On The Vehicle</Checkbox>
@@ -134,6 +136,9 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <Toggle label="Position" setting="Map2D_ShowPosition" />
             <Line label="Coordinates"><Select label="Coordinates" value={coordSystem(system)} onChange={setSystem} width={110} options={COORD_SYSTEMS.map((v) => ({ value: v, label: v }))} /></Line>
           </Group>
+          <Group title="Swarm">
+            <Toggle label="Click A Vehicle To Select It" setting="ClickSwapMAV" off />
+          </Group>
         </div>
       </div>
     </Dialog>
@@ -160,7 +165,7 @@ async function askTraffic(): Promise<boolean> {
   writeSetting('adsbserverv2', server)
   return true
 }
-function Amount({ label, setting, first, ...o }: { label: string; setting: string; first: number; min: number; max: number; step: number; decimals: number; unit: string }) {
+function Amount({ label, setting, first, ...o }: { label: string; setting: string; first: number; disabled?: boolean; min: number; max: number; step: number; decimals: number; unit: string }) {
   const [value, set] = useSetting(setting, first)
   return <Line label={label}><NumberField value={value} onChange={set} {...o} width={110} steppers aria-label={label} /></Line>
 }
