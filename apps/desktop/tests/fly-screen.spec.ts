@@ -422,8 +422,23 @@ for (const view of ['2D', '3D'])
     await drag(-280)
     await page.waitForTimeout(1200)
     expect(await goes()).toBe(view === '2D')
+    if (view === '3D') await page.getByRole('button', { name: 'Zoom out' }).click()
     await button.click()
     await expect.poll(goes).toBe(true)
+    if (view === '2D') return
+    // in 3D the first press only brings it back, the next one takes it to its zoom, and it stays 3D
+    const shown = (name: string) => page.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name, exact: true })
+    await page.waitForTimeout(2500)
+    await expect(button).toHaveAttribute('aria-pressed', 'false')
+    await expect(shown('3D')).toBeChecked()
+    await button.click()
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expect(shown('3D')).toBeChecked()
+    // out of Chase it is from above
+    await shown('Chase').click()
+    await page.waitForTimeout(2000)
+    await button.click()
+    await expect(shown('2D')).toBeChecked()
   })
 
 test('the map: it glides with the vehicle until it is dragged, zooms in steps too small to see, and keeps the points marked on it', async ({ started: { app, page, userData } }) => {

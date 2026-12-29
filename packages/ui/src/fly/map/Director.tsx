@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Map as GlMap } from 'maplibre-gl'
 import type { VehicleKey } from '@tgcs/core/api/link.ts'
-import { deepest, depthRange, fit, haltGlide, setDriven, settle } from '../../map/camera.ts'
+import { deepest, depthRange, fit, haltGlide, setDriven, settle, zoomTo } from '../../map/camera.ts'
 import { useMap } from '../../map/MapView.tsx'
 import { posesOf, type Pose } from '../../map/poses.ts'
 import { mapMode, rigged, setInside, setMapMode, type MapMode } from '../../map/view-mode.ts'
@@ -22,7 +22,7 @@ export { useCentered } from './follow.ts'
  */
 export const RECENTER = 15
 const centering = new WeakMap<GlMap, () => void>()
-/** Brings a FLY map back to its vehicle: from above and north up, its view at rest, but a 3D one that was moved away as it is. */
+/** Brings a FLY map back to its vehicle: from above and north up, its view at rest, but in 3D as it is tilted and turned (back). */
 export const recenter = (map: GlMap): void => centering.get(map)?.()
 
 /** No vehicle is connected. While others are, one of them is next, and the view stays for it. */
@@ -116,19 +116,20 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
   /**
    * The map's view at rest: the vehicle in the middle, from above, north up, at RECENTER. Always flown to, by the maintainer:
    * as a change of view is from where the camera goes with the vehicle, and from a view of the map's own, which can be far
-   * from it, out, over the ground and in again, for longer the further it is. A 3D view that was moved away stays one, as near
-   * and as it is turned and tilted: the next press goes to the view at rest. With no vehicle: from above and north up, where
-   * the map is.
+   * from it, out, over the ground and in again, for longer the further it is. A 3D view stays one, as it is turned and tilted:
+   * one that was moved away comes back as near as it is, and the next press takes it to RECENTER. With no vehicle: the same,
+   * where the map is.
    */
   const back = () => {
-    const p = poses.get(latest.current.vehicle), m = mapMode(map), to = m === '3d' && free.apart ? '3d' : '2d'
+    const p = poses.get(latest.current.vehicle), m = mapMode(map), to = m === '3d' ? '3d' : '2d', away = free.apart
     free.rejoin()
     if (!p) {
+      if (m === '3d') return zoomTo(map, RECENTER - 1)
       if (m !== '2d') setMapMode(map, '2d')
       return settle(map)
     }
     const from = shown ?? viewOf(map)
-    lands = to === '3d' ? map.getZoom() : RECENTER - 1
+    lands = to === '3d' && away ? map.getZoom() : RECENTER - 1
     drive(true)
     // the flight is begun here: at the next look the view is not a new one
     if (m !== to) setMapMode(map, to)
