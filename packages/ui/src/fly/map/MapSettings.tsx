@@ -168,7 +168,7 @@ async function askTraffic(): Promise<boolean> {
 }
 function Amount({ label, setting, first, ...o }: { label: string; setting: string; first: number; disabled?: boolean; min: number; max: number; step: number; decimals: number; unit: string }) {
   const [value, set] = useSetting(setting, first)
-  return <Line label={label}><NumberField value={value} onChange={set} {...o} width={110} steppers aria-label={label} /></Line>
+  return <Line label={label} off={o.disabled}><NumberField value={value} onChange={set} {...o} width={110} steppers aria-label={label} /></Line>
 }
 /**
  * The vehicles' two colors, kept as .NET's Color.ToArgb writes them; the theme's until one is picked, and again when a theme is
@@ -177,7 +177,7 @@ function Amount({ label, setting, first, ...o }: { label: string; setting: strin
 function ModelColors() {
   const { primary, secondary, stlPath } = useMap3D(), off = hasOwnColors(stlPath)
   return ([['Primary Color', primary, COLOR], ['Secondary Color', secondary, COLOR2]] as const).map(([label, value, key]) => (
-    <Line key={key} label={label}><ColorField aria-label={label} width={110} value={value} disabled={off} onChange={(c) => writeSetting(key, toArgb(c))} /></Line>
+    <Line key={key} label={label} off={off}><ColorField aria-label={label} width={110} value={value} disabled={off} onChange={(c) => writeSetting(key, toArgb(c))} /></Line>
   ))
 }
 /** The person's own file in place of the model of the vehicle's type: an STL in the primary color, a GLB in its own */
@@ -199,8 +199,9 @@ function Toggle({ label, setting, off = false }: { label: string; setting: strin
   return <Checkbox checked={on} onChange={set}>{label}</Checkbox>
 }
 const Group = ({ title, info, children }: { title: string; info?: string; children: React.ReactNode }) => <section className="col g8"><div className="fx g6"><h3 className="h3">{title}</h3>{info && <Info text={info} />}</div>{children}</section>
-const Line = ({ label, info, children }: { label: string; info?: string; children: React.ReactNode }) => (
-  <div className="fx g10"><span className="grow fx g6">{label}{info && <Info text={info} />}</span>{children}</div>
+/** `off`: what it is for can't be changed now, and its name is as gray as that */
+const Line = ({ label, info, off, children }: { label: string; info?: string; off?: boolean | undefined; children: React.ReactNode }) => (
+  <div className="fx g10"><span className="grow fx g6" style={off ? { color: 'var(--dis)' } : undefined}>{label}{info && <Info text={info} />}</span>{children}</div>
 )
 /** What belongs to the checkbox above it, with a line down from that one's middle that bends to it, as round as the theme's corners. */
 const Under = ({ children }: { children: React.ReactNode }) => (
