@@ -4,7 +4,7 @@ import { permissions } from '@tgcs/plugins'
 import { Button, Checkbox, Dialog, showError } from '../components/index.ts'
 import { confirm } from '../components/dialogs.tsx'
 import { desktop } from '../stores/index.ts'
-import { findPlugins, isBundled, isOn, turn, usePlugins, type PluginStatus } from './store.ts'
+import { findPlugins, isOn, turn, usePlugins, type PluginStatus } from './store.ts'
 
 const states: Record<PluginStatus['state'], string> = { off: 'Off', starting: 'Starting', running: 'Running', declined: 'Not needed', failed: 'Failed', 'not answering': 'Stopped: hung' }
 const mayDo = (p: PluginStatus): string[] => [
@@ -21,7 +21,7 @@ export default function Manager() {
   useEffect(() => { void refresh() }, [])
   const change = async (p: PluginStatus, on: boolean) => {
     const asks = mayDo(p)
-    if (on && !isBundled(p) && !await confirm({ title: 'Plugins', text: `Run ${p.manifest.name}${p.manifest.author && ` by ${p.manifest.author}`}? ${asks.length ? `It may:\n\n${asks.map((a) => `•  ${a}`).join('\n')}${sends(p) ? '\n\nIt runs in the background and can send to the vehicle without asking.' : ''}` : 'It asks for nothing beyond the interface.'}`, action: 'Run' })) return
+    if (on && !await confirm({ title: 'Plugins', text: `Run ${p.manifest.name}${p.manifest.author && ` by ${p.manifest.author}`}? ${asks.length ? `It may:\n\n${asks.map((a) => `•  ${a}`).join('\n')}${sends(p) ? '\n\nIt runs in the background and can send to the vehicle without asking.' : ''}` : 'It asks for nothing beyond the interface.'}`, action: 'Run' })) return
     turn(p, on)
   }
   const failed = plugins.filter((p) => p.errors.length)
@@ -40,7 +40,7 @@ export default function Manager() {
           {plugins.map((p) => (
             <div className="row" role="listitem" key={p.id} aria-label={p.manifest.name}>
               <span><Checkbox label={`Enable ${p.manifest.name}`} checked={isOn(p)} onChange={(on) => void change(p, on)} /></span>
-              <span className="fw6 el" data-tip={isBundled(p) ? undefined : p.id}>{p.manifest.name}</span>
+              <span className="fw6 el" data-tip={p.id}>{p.manifest.name}</span>
               <span className="s12 t2 el">{p.manifest.author}</span>
               <span className="n s12">{p.manifest.version}</span>
               <span className={`s12 ${p.state === 'running' ? 'gn' : p.state === 'failed' || p.state === 'not answering' ? 'rd' : 't2'}`}>{states[p.state]}</span>

@@ -110,6 +110,8 @@ table{border-collapse:collapse;width:100%}th{color:var(--t3);font-weight:500;tex
   addEventListener('message', (e) => {
     const m = e.data
     if (e.source !== parent || !m || m.tgcs !== 1) return
+    // the app did not hear that this page is ready (it was made out of sight): said again
+    if (m.hello) return void parent.postMessage({ tgcs: 1, ready: true }, '*')
     if (m.vars) for (const [name, value] of Object.entries(m.vars)) document.documentElement.style.setProperty(name, value)
     if (m.css !== undefined) own.replaceSync(String(m.css))
     if (m.html !== undefined) {

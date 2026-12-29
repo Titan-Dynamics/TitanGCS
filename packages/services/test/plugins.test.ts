@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { PluginSocketEvent } from '@tgcs/core/api/plugins.ts'
 import { strToU8, zipSync } from 'fflate'
-import { fetchFor, listLogs, listPlugins, socketsFor, streamsFor } from '../src/plugins/plugins.ts'
+import { fetchFor, listLogs, listPlugins, seedExamples, socketsFor, streamsFor } from '../src/plugins/plugins.ts'
+import examples from '../src/plugins/examples.json' with { type: 'json' }
 
 const ask = (url: string, more: object = {}) => ({ url, method: 'GET', headers: {}, ...more })
 const never = new AbortController().signal
@@ -164,6 +165,60 @@ describe('the plugins of the folder', () => {
     // a part that starts with a dot is left out, `..` among them
     expect(up).toMatchObject({ folder: 'up', manifest: { name: 'Up' } })
     expect([...await readdir(dir), ...await readdir(join(dir, '..'))]).not.toContain('evil.js')
+  })
+})
+
+describe('the examples the app comes with', () => {
+  let dir: string | undefined
+  afterEach(async () => { if (dir) await rm(dir, { recursive: true, force: true }) })
+  const from = join(import.meta.dirname, '../../plugins/examples')
+  it('examples.json is what packages/plugins/examples holds (corepack pnpm gen:plugins)', async () => {
+    const names = (await readdir(from, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name).sort()
+    expect(Object.keys(examples)).toEqual(names)
+    for (const name of names) {
+      const files = (await readdir(join(from, name), { recursive: true, withFileTypes: true })).filter((e) => e.isFile() && !e.name.startsWith('.')).map((e) => join(e.parentPath, e.name).slice(join(from, name).length + 1).replaceAll('\\', '/')).sort()
+      expect(Object.keys((examples as Record<string, Record<string, string>>)[name]!), name).toEqual(files)
+      for (const file of files) expect((examples as Record<string, Record<string, string>>)[name]![file], `${name}/${file}`).toBe(await readFile(join(from, name, file), 'utf8'))
+    }
+  })
+  const one = (index: string) => ({ demo: { 'plugin.json': JSON.stringify({ name: 'Demo' }), 'index.js': index } })
+  it('are put into the plugins folder, as plugins like any other', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'tgcs-plugins-'))
+    await seedExamples(dir)
+    expect((await listPlugins(dir)).map((p) => [p.folder, (p.manifest as { name: string }).name, p.error])).toEqual([['terrain-radar', 'Terrain Radar', undefined]])
+    expect((await readdir(join(dir, 'terrain-radar'))).sort()).toEqual(['index.js', 'page.js', 'plugin.json', 'radar.js'])
+    // a later app's new example comes beside what is there
+    await seedExamples(dir, { ...examples, other: { 'plugin.json': JSON.stringify({ name: 'Other' }), 'lib/a.js': '' } })
+    expect((await listPlugins(dir)).map((p) => p.folder)).toEqual(['other', 'terrain-radar'])
+    expect(await readFile(join(dir, 'other', 'lib', 'a.js'), 'utf8')).toBe('')
+  })
+  it('an app with another version of one puts it in place of what is there: changed, added to, or deleted', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'tgcs-plugins-'))
+    const index = () => readFile(join(dir!, 'demo', 'index.js'), 'utf8')
+    await seedExamples(dir, one('v1'))
+    await writeFile(join(dir, 'demo', 'index.js'), 'mine')
+    await writeFile(join(dir, 'demo', 'extra.js'), 'mine too')
+    // the same app again: nothing is written
+    await seedExamples(dir, one('v1'))
+    expect(await index()).toBe('mine')
+    await seedExamples(dir, one('v2'))
+    expect(await index()).toBe('v2')
+    expect((await readdir(join(dir, 'demo'))).sort()).toEqual(['index.js', 'plugin.json'])
+    // deleted: gone while the app is the same one, and back with the next
+    await rm(join(dir, 'demo'), { recursive: true })
+    await seedExamples(dir, one('v2'))
+    expect(await listPlugins(dir)).toEqual([])
+    await seedExamples(dir, one('v3'))
+    expect(await index()).toBe('v3')
+  })
+  it('a folder of an example’s name that the app has no record of is written over; so is one under the first form of the record', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'tgcs-plugins-'))
+    await mkdir(join(dir, 'demo'))
+    await writeFile(join(dir, 'demo', 'index.js'), 'the first one')
+    await writeFile(join(dir, '.examples'), 'demo\n')
+    await seedExamples(dir, one('v2'))
+    expect(await readFile(join(dir, 'demo', 'index.js'), 'utf8')).toBe('v2')
+    expect(JSON.parse(await readFile(join(dir, '.examples'), 'utf8'))).toEqual({ demo: expect.stringMatching(/^[0-9a-f]{8}$/) as string })
   })
 })
 

@@ -86,7 +86,6 @@ export function startRuntime({ post, load, canvas, online }: Surroundings): (m: 
     return {
       set: (list: Control[]) => { set('panel', key, list) },
       page: (html, css = '', script) => {
-        if (script !== undefined && !/^https?:|^app:/.test(base)) throw new Error('Only a plugin in the plugins folder has a script for its page')
         set('html', key, { html, css, ...(script !== undefined && { script: new URL(script, base).href }) })
       },
       send: (data) => { post({ t: 'tell', screen: key, data }) },

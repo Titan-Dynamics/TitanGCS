@@ -9,7 +9,7 @@ export interface PluginWorker {
   terminate(): void
 }
 export interface PluginFile {
-  /** its folder's name, or the bundled one's id */
+  /** its folder's name */
   id: string
   /** what the worker imports */
   main: string

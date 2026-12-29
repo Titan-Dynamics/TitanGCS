@@ -58,6 +58,9 @@ export function PageView({ c, page }: { c: Contribution; page: { html: string; c
       } else if (e.data.event) press(now.current.c, (now.current.c.value as Held).onEvent, e.data.event)
     }
     window.addEventListener('message', take)
+    // A page made out of sight (a tab that is not the open one: fly/pages.tsx) has its frame, which loads and says it is ready, and
+    // no effect to hear it until it is shown. It is asked to say so again; one that has not loaded yet says it by itself.
+    if (!ready.current) frame.current?.contentWindow?.postMessage({ tgcs: 1, hello: true }, '*')
     // a pointer that went down in the page and is let go over the app: the frame hears nothing of that, and is told
     const released = () => { send({ release: true }) }
     window.addEventListener('pointerup', released, true)

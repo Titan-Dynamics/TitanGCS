@@ -12,7 +12,7 @@ missing, and we can discuss adding it to the API.
 | What | Where |
 |---|---|
 | API type definitions (`PluginHost`, manifest schema) | `packages/plugins/src/api.ts` |
-| Example plugin: Glide Range | `packages/plugins/src/bundled/glide.ts` |
+| The example that comes with the app: Terrain Radar | `packages/plugins/examples/terrain-radar/` |
 
 ## Capabilities
 
@@ -94,7 +94,7 @@ items and dashboard values keep updating while its own screen is hidden.
 ## Plugin structure
 
 A plugin is a folder containing `plugin.json` and an entry module (`index.js` by default), which may import other files in
-the folder. The Glide Range example below shows a complete plugin.
+the folder. Terrain Radar, [below](#example-plugin-terrain-radar), is a complete one.
 
 ### Installing
 
@@ -115,6 +115,9 @@ Then click Refresh and enable the plugin.
   the unpacked copy.
 - If a folder and a zip have the same id, the folder is used.
 - Errors are shown under the Errors button. `host.log` writes to the devtools console.
+- TitanGCS ships with an example plugin, Terrain Radar, installed at `plugins/terrain-radar/` and disabled by default.
+  App updates overwrite this folder, so local edits to it are lost. To modify the example, copy the folder to a new name
+  and edit the copy.
 
 ### Lifecycle
 
@@ -171,28 +174,47 @@ The schema is strict: an unknown key fails validation and the plugin is listed a
 
 `host.cs`, `params.get`, network access, and all other UI, map, HUD and dashboard calls need no permission.
 
-## Example plugin: Glide Range
+## Example plugin: Terrain Radar
 
-`packages/plugins/src/bundled/glide.ts` is a single-file plugin that exercises most of the API. It predicts how far a plane
-can glide if the motor is cut at the current position. It is the only plugin bundled with the app and is disabled by default.
+The example the app comes with: the ground ahead of the aircraft, colored by how far below it is. Its source is
+`packages/plugins/examples/terrain-radar/`, and the same four files are in your plugins folder (`terrain-radar/`).
 
-Its `manifest` export is what a third-party plugin puts in `plugin.json`, and its `plugin` export is what `index.js` exports
-as default. Read it alongside `api.ts`.
+**Do not edit `plugins/terrain-radar/` in place.** App updates overwrite it. Copy the folder to a new name (e.g.
+`plugins/my-radar/`) and edit the copy. The copy is a separate plugin with its own id and settings, and updates do not
+touch it.
+
+Twice a second it takes the aircraft's position, height above sea level and ground track from `GLOBAL_POSITION_INT`, lays a
+110° fan of 11 × 10 cells ahead of it out to the chosen range, and asks the app for the ground under each. A cell is red
+where the ground is within the warning margin of the aircraft's height (or above it), amber within the caution margin, green
+up to three times that, and not drawn beyond. A cell without elevation data is grey, and is never counted as clear. The
+red, amber and green are the plugin's own, on the map and in the tab; every other color is the theme's.
+While the vehicle is not armed it is in standby: on the ground everything ahead is within the margins, so nothing is drawn
+and nothing warned of.
+
+| File | Runs in | What it does |
+|---|---|---|
+| `plugin.json` | | Name, version, and the one permission it needs: `vehicle.read` |
+| `index.js` | The worker | The plugin: reads telemetry, asks for the ground, and shows the result |
+| `radar.js` | The worker | The maths alone (the fan's cells, a cell's level, the terrain on the track), imported by `index.js` |
+| `page.js` | The tab's page | Draws the track-up radar on a canvas from what `index.js` sends it |
 
 | Feature | API used |
 |---|---|
-| "Glide" screen with a custom HTML page: live values, settings form, buttons | `ui.addScreen`, `page`, `update`, `onEvent` |
-| Wind-corrected reachable area and glide end point on both maps | `map.set` |
-| Altitude margin over home, on the HUD and as a dashboard value | `hud.addItem`, `dashboard.addValue` |
-| Warning when home goes out of glide range: Messages list, HUD, speech | `ui.notify`, `ui.speak` |
-| Position and velocity from telemetry | `mavlink.subscribe` |
-| "RTL Now" button with confirmation; the vehicle's response shown in the page | `ui.confirm`, `mavlink.setMode` |
-| Forecast wind from a web API | `net.fetch` |
-| Reads the most recent telemetry log | `logs.list`, `logs.open` |
-| Persisted settings | `settings.get`, `set` |
+| The fan on the FLY map: a polygon for each cell | `map.set` |
+| A tab in FLY with a page of its own, in the theme's tokens: readings beside the scope, and a bar of range buttons, margins and switches | `ui.addTab`, `page`, `update`, `onEvent` |
+| The track-up scope (the ground as a field of dots, rings, a compass rim, the terrain on the track), drawn by the page's own script | `page(html, css, 'page.js')`, `send`, `plugin.onMessage` |
+| Position, height and track from telemetry | `mavlink.subscribe` |
+| The ground under 111 places at a time | `map.elevation` |
+| "TERRAIN 30 s" on the HUD while terrain is on the track | `hud.addItem` |
+| The lowest clearance in the fan as a dashboard value | `dashboard.addValue` |
+| One warning each time terrain comes onto the track: Messages list, HUD, speech. Standby while not armed | `ui.notify`, `cs` |
+| Range, margins and switches kept between runs | `settings.get`, `set` |
 
-Tests: `packages/plugins/test/plugins.test.ts` (the glide maths, and the plugin against a mock host) and
-`apps/desktop/tests/plugins.spec.ts` (end to end in the built app).
+
+Tests: `packages/plugins/test/plugins.test.ts` (the maths, and the plugin against a mock host),
+`packages/services/test/plugins.test.ts` (put into the folder, and replaced by a newer app's) and `apps/desktop/tests/plugins.spec.ts` (in the built
+app). After changing the example run `corepack pnpm gen:plugins`: the app carries its files as
+`packages/services/src/plugins/examples.json`, and a unit test fails while the two differ.
 
 ## API details
 
@@ -261,12 +283,11 @@ plugin.onRender(() => { /* screen.page() replaced the HTML: look elements up aga
 - The page's content policy: scripts, styles, fonts and workers load only from the plugin's own files; images also from
   `data:` and `blob:`. The page can `fetch` and open WebSockets to any server, but as a browser page: the server must allow
   it (CORS). Use `fetch` in the worker for servers that do not.
-- In the browser and Android builds, and for plugins bundled with the app, the page has no origin and no script.
+- In the browser and Android builds the page has no origin and no script.
 - The page shares the interface's thread. Keep heavy work in the worker, or in a `Worker` the plugin starts from there.
 - A pointer pressed in the page and released over the app arrives as `pointercancel` on the pressed element. Handle
   `pointerup` and `pointercancel` alike.
 - `data-on` forwarding and `screen.update` keep working alongside a script.
-- Bundled plugins cannot use a page script.
 
 Theme tokens are available in the page as CSS variables and update when the theme changes: every token as `--tk-…`
 (`docs/themes.md`), plus the aliases below. Do not hard-code colors.
@@ -483,5 +504,4 @@ To add a call:
 To add a UI contribution type, add a `Kind` in `protocol.ts`, emit it from `runtime.ts`, and render it in
 `packages/ui/src/plugins/parts.tsx` or `Screen.tsx`. Contributions are removed automatically when the plugin stops.
 
-Bump `API` in `api.ts` when a plugin written for the new feature would fail on an older app. Add a use of the feature to
-Glide Range and document it here.
+Bump `API` in `api.ts` when a plugin written for the new feature would fail on an older app. Document it here.

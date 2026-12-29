@@ -4,6 +4,7 @@ import { join, relative } from 'node:path'
 import { webAddress, type PluginFetched, type PluginFolder, type PluginLog, type PluginSocketEvent, type pluginServicesMethods } from '@tgcs/core/api/plugins.ts'
 import type { Handlers } from '@tgcs/core/rpc/index.ts'
 import { unzipSync } from 'fflate'
+import examples from './examples.json' with { type: 'json' }
 
 /** Where the zips are unpacked, under the plugins' folder: no plugin is looked for in a folder whose name starts with a dot. */
 const UNPACKED = '.zip'
@@ -64,6 +65,39 @@ export async function listPlugins(path: string): Promise<PluginFolder[]> {
     }),
   ])
   return list.sort((a, b) => (a.folder < b.folder ? -1 : 1))
+}
+/** In the plugins' folder: which of each example the app put there, by its name. No plugin is looked for in a file whose name starts with a dot. */
+const SEEDED = '.examples'
+/** A sum of an example's files, to tell one app's from the next one's (FNV-1a; nothing is kept secret by it). */
+function sumOf(files: Record<string, string>): string {
+  let h = 0x811c9dc5
+  for (const name of Object.keys(files).sort()) for (const text of [name, '\0', files[name]!, '\0']) for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0
+  return h.toString(16).padStart(8, '0')
+}
+/**
+ * The examples the app comes with (packages/plugins/examples), put into the plugins' folder as plugins like any other. Their
+ * folders are the app's: an app that comes with another version of one puts it in place of what is there, changed or deleted or
+ * not. Whoever wants to change an example copies its folder under another name (docs/plugins.md).
+ */
+export async function seedExamples(path: string, all: Record<string, Record<string, string>> = examples): Promise<void> {
+  const text = await readFile(join(path, SEEDED), 'utf8').catch(() => '')
+  let had: Record<string, string> = {}
+  // anything but this app's own record (none yet, or an earlier form of it) is no record: every example is written
+  try { had = JSON.parse(text) as Record<string, string> } catch { /* none */ }
+  const now = Object.fromEntries(Object.entries(all).map(([name, files]) => [name, sumOf(files)]))
+  for (const [name, files] of Object.entries(all)) {
+    if (had[name] === now[name]) continue
+    await rm(join(path, name), { recursive: true, force: true })
+    for (const [file, content] of Object.entries(files)) {
+      const parts = file.split('/')
+      await mkdir(join(path, name, ...parts.slice(0, -1)), { recursive: true })
+      await writeFile(join(path, name, ...parts), content)
+    }
+  }
+  if (JSON.stringify(now) !== JSON.stringify(had)) {
+    await mkdir(path, { recursive: true })
+    await writeFile(join(path, SEEDED), `${JSON.stringify(now, null, 1)}\n`)
+  }
 }
 /** Every log under the log folder, newest first. */
 export async function listLogs(logDir: string): Promise<PluginLog[]> {
@@ -190,7 +224,11 @@ export const pluginHandlers = (dataDir: string, logDir: string, fetch: typeof gl
     'plugins.socketSend': (q) => { sockets.send(q) },
     'plugins.socketClose': (q) => { sockets.close(q.id); streams.close(q.id) },
     'plugins.fetchOpen': (q, { signal }) => streams.open(q, signal),
-    'plugins.list': async () => ({ path, folders: await listPlugins(path) }),
+    'plugins.list': async () => {
+      // a folder that cannot be written still lists what it has
+      await seedExamples(path).catch(() => undefined)
+      return { path, folders: await listPlugins(path) }
+    },
     'plugins.logs': () => listLogs(logDir),
     'plugins.fetch': (q, { signal }) => fetchFor(fetch, q, signal),
   }

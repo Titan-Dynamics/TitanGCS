@@ -8,10 +8,14 @@
 .pl-marker svg{width:22px;height:22px;overflow:visible;flex:none}
 .plugins .table{overflow-x:auto}
 /* one grid for the head and every row: a column is as wide in each */
-.plugins .row{display:grid;grid-template-columns:64px minmax(120px,1.2fr) minmax(100px,1fr) 72px 104px minmax(180px,2.4fr) 88px;column-gap:12px;align-items:center;min-height:36px;min-width:820px;border-bottom:1px solid var(--sep)}
+.plugins .row{display:grid;grid-template-columns:64px minmax(120px,1.2fr) minmax(100px,1fr) 72px 104px minmax(180px,2.4fr) 88px;column-gap:12px;align-items:center;height:auto;min-height:36px;min-width:820px;border-bottom:1px solid var(--sep)}
 .plugins .row>span{min-width:0}
 .plugins .row.head{min-height:28px}
-.plugins .list{max-height:52vh;overflow-y:auto}
+.plugins{padding-bottom:4px}
+/* the window's height is the list's to fill */
+.plugins{height:100%;min-height:0}
+.plugins .table{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.plugins .list{flex:1 1 auto;min-height:0;overflow-y:auto}
 .plugins .list>.row:last-child{border-bottom:0}
 .plugins .may{font-family:var(--mono),ui-monospace,monospace;padding:6px 0;overflow-wrap:anywhere}
 .plugins .repo{all:unset;cursor:pointer;color:var(--cy)}

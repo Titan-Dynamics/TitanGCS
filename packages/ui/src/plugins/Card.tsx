@@ -9,7 +9,7 @@ export function PluginsCard() {
     <Card title="Plugins">
       <KeyValue name="Installed" value={String(plugins.length)} />
       <KeyValue name="Running" value={String(plugins.filter((p) => p.state === 'running').length)} />
-      <div className="fx g6"><Button size="small" onClick={() => showWindow('plugins')}>Plugin Manager</Button></div>
+      <div className="fx g6"><Button onClick={() => showWindow('plugins')}>Plugin Manager</Button></div>
     </Card>
   )
 }

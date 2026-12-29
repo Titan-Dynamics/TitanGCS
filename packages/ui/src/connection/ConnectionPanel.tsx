@@ -88,7 +88,6 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
     <aside className="pn conn-panel" data-part="connection" aria-label="Connection" ref={ref} inert={going} aria-hidden={going || undefined}>
       <div className="fx" style={{ height: 28, flex: 'none' }}>
         <h2 className="h2 grow">Connection</h2>
-        {!current && any && <span className="s12 t2 el">No vehicle chosen</span>}
         <IconButton icon="x" label="Close" onClick={onClose} style={{ width: 24, height: 24, marginLeft: 6 }} />
       </div>
       <div className="list" ref={list}>

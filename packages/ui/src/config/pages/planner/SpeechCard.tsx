@@ -89,12 +89,12 @@ export function SpeechCard() {
       </div>
       <KeyValue name="Voice"><Select label="Voice" onCard width={190} disabled={!list.length} value={list.some((v) => v.voiceURI === voice) ? voice : ''} onChange={setVoice}
         options={[{ value: '', label: list.length ? "The system's voice" : 'No voices on this computer' }, ...list.map((v) => ({ value: v.voiceURI, label: v.name, hint: v.lang }))]} />
-        <Button size="small" disabled={!list.length} onClick={() => void test()}>Test</Button></KeyValue>
+        <Button disabled={!list.length} onClick={() => void test()}>Test</Button></KeyValue>
       <KeyValue name="Severity shown and spoken"><Select label="Severity" onCard width={190} value={severity} onChange={setSeverity}
         options={severities.map((s, value) => ({ value, label: value === 0 ? s : value === 7 ? 'Everything' : `${s} and above` }))} /></KeyValue>
       <Checkbox checked={noRc} onChange={setNoRc}>No RC receiver</Checkbox>
       <Checkbox checked={summary} onChange={setSummary}>Show a flight summary on disarm</Checkbox>
-      <KeyValue name="Vario: the climb rate as a tone"><Button size="small" onClick={toggleVario}>{vario ? 'Stop Vario' : 'Start Vario'}</Button></KeyValue>
+      <KeyValue name="Vario: the climb rate as a tone"><Button onClick={toggleVario}>{vario ? 'Stop Vario' : 'Start Vario'}</Button></KeyValue>
     </Card>
   )
 }

@@ -1,11 +1,11 @@
-/** The host, the runtime and the plugins that come with the app, with a channel in place of the worker. */
+/** The host, the runtime and the example the app comes with, with a channel in place of the worker. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { API, manifest, type PageEvent, type Plugin } from '../src/api.ts'
-import { aloft, bearing, CALM, distance, footprint, groundSpeed, margin, offset, reach, review, toneOf } from '../src/bundled/glide.ts'
-import { bundled } from '../src/bundled/index.ts'
 import { CALLS, PluginManager, type PluginFile } from '../src/host.ts'
 import { startRuntime } from '../src/runtime.ts'
 import type { FromPlugin, Kind } from '../src/protocol.ts'
+import terrain from '../examples/terrain-radar/index.js'
+import { BANDS, BEARINGS, ahead, fan, levelOf, motion } from '../examples/terrain-radar/radar.js'
 
 const VEHICLE = { key: 'L1/1/1', sysid: 1, compid: 1, firmware: 'ArduCopter2' }, SECOND = { key: 'L1/2/1', sysid: 2, compid: 1, firmware: 'ArduCopter2' }
 const tick = () => vi.advanceTimersByTimeAsync(20)
@@ -15,11 +15,6 @@ const modules = new Map<string, Plugin>()
 const file = (id: string, plugin: Plugin, permissions: string[] = []): PluginFile => {
   modules.set(id, plugin)
   return { id, main: id, manifest: manifest.parse({ name: id, permissions }) }
-}
-const own = (id: string): PluginFile => {
-  const b = bundled.find((x) => x.id === id)!
-  modules.set(id, b.plugin)
-  return { id, main: id, manifest: b.manifest }
 }
 beforeEach(() => {
   vi.useFakeTimers()
@@ -126,21 +121,90 @@ describe('permissions', () => {
     expect(manifest.parse({ name: 'x' })).toMatchObject({ main: 'index.js', permissions: [], settings: [] })
   })
 })
-describe('the plugins that come with the app', () => {
-  it('all load without an error, and send nothing by themselves, whatever comes from the vehicle', async () => {
-    const files = bundled.map((b) => own(b.id))
-    manager.set(files, () => true)
-    await vi.advanceTimersByTimeAsync(3000)
-    expect([...manager.status.values()].map((s) => [s.id, s.state, s.errors])).toEqual(files.map((f) => [f.id, 'running', []]))
-    // a minute of what a flying vehicle says, to each that asked for it
-    const said = { GLOBAL_POSITION_INT: { lat: -353e6, lon: 1491e6, time_boot_ms: 1000 }, GPS_RAW_INT: { lat: -353e6, lon: 1491e6 }, AHRS2: { lat: -353e6, lng: 1491e6 }, HEARTBEAT: { base_mode: 209, custom_mode: 3 }, TIMESYNC: { tc1: 1, ts1: 2 } }
-    for (let s = 0; s < 60; s++) {
-      manager.setState({ alt: s, armed: true, mode: 'Auto' }, false)
-      for (const [id, names] of Object.entries(watched)) for (const name of names) manager.message(id, { t: 'message', name, vehicle: VEHICLE, time: s * 1000, data: (said as Record<string, object>)[name] ?? {} })
-      await vi.advanceTimersByTimeAsync(1000)
-    }
-    expect(calls.filter(([, m]) => !['getSetting', 'getParam'].includes(m))).toEqual([])
+describe('Terrain Radar, the example the app comes with (examples/terrain-radar)', () => {
+  const HERE = { lat: -35.3, lng: 149.1 }, north = (a: { lat: number }) => (a.lat - HERE.lat) * 111_195
+  it('the fan: cells ahead of the track, the nearest band first', () => {
+    const cells = fan(HERE, 0, 2000), middle = (BEARINGS - 1) / 2
+    expect(cells).toHaveLength(BEARINGS * BANDS)
+    expect(north(cells[middle]!.at)).toBeCloseTo(2000 / BANDS / 2, 0)
+    expect(north(cells[(BANDS - 1) * BEARINGS + middle]!.at)).toBeCloseTo(2000 - 2000 / BANDS / 2, 0)
+    expect(cells[middle]!.at.lng).toBeCloseTo(HERE.lng, 6)
+    expect(cells.every((c) => c.polygon.length === 4)).toBe(true)
+    // turned east, it lies east
+    const east = fan(HERE, 90, 2000)[middle]!.at
+    expect(east.lng).toBeGreaterThan(HERE.lng)
+    expect(north(east)).toBeCloseTo(0, 0)
   })
+  it('a cell by how far the ground is below; where there is no data it is never clear', () => {
+    const margins = { caution: 100, warning: 30 }
+    expect([-50, 29, 30, 99, 100, 299, 300, null].map((c) => levelOf(c, margins))).toEqual(['warning', 'warning', 'caution', 'caution', 'clear', 'clear', 'none', 'unknown'])
+  })
+  it('terrain on the track is the nearest warning straight ahead, not one to the side', () => {
+    const levels = (at: number) => Array.from({ length: BEARINGS * BANDS }, (_, k) => (k === at ? 'warning' : 'none'))
+    expect(ahead(levels(-1), 2000)).toBeUndefined()
+    expect(ahead(levels(3 * BEARINGS + (BEARINGS - 1) / 2), 2000)).toBe(3 * 2000 / BANDS)
+    expect(ahead(levels(3 * BEARINGS), 2000)).toBeUndefined()
+  })
+  it('the track is where it moves; one that hovers has its heading', () => {
+    expect(motion({ lat: -353e6, lon: 1491e6, alt: 500_000, vx: 1000, vy: 1000, hdg: 9000 })).toMatchObject({ lat: -35.3, lng: 149.1, alt: 500, track: 45 })
+    expect(motion({ lat: 0, lon: 0, alt: 0, vx: 0, vy: 50, hdg: 27000 }).track).toBe(270)
+    expect(motion({ lat: 0, lon: 0, alt: 0, vx: 0, vy: 0, hdg: 65535 }).track).toBe(0)
+  })
+  it('runs: the fan on the FLY map, the tab with its script, the HUD and the value, one warning, nothing while disarmed, and nothing sent to the vehicle', async () => {
+    const f: PluginFile = { id: 'terrain-radar', main: 'app://tgcs/plugins/terrain-radar/index.js', manifest: manifest.parse({ name: 'Terrain Radar', permissions: ['vehicle.read'], api: API }) }
+    modules.set(f.main, terrain as Plugin)
+    // flat at sea level, and a ridge 10 m under the aircraft from 555 m north of it on
+    let ground: (p: { lat: number }) => number | null = (p) => (north(p) > 555 ? 490 : 0)
+    answers = { ...answers, elevation: (points: { lat: number }[]) => points.map((p) => ground(p)) }
+    const fly = async (seconds: number, armed = true, vehicle = VEHICLE) => {
+      for (let s = 0; s < seconds; s++) {
+        manager.setState({ armed }, false)
+        manager.message(f.id, { t: 'message', name: 'GLOBAL_POSITION_INT', vehicle, time: s * 1000, data: { lat: -353e6, lon: 1491e6, alt: 500_000, vx: 2000, vy: 0, hdg: 0 } })
+        await vi.advanceTimersByTimeAsync(1000)
+      }
+    }
+    manager.set([f], () => true)
+    await tick()
+    expect(watched[f.id]).toEqual(['GLOBAL_POSITION_INT'])
+    // on the ground and not armed everything ahead is within the margins: nothing is drawn, and nothing warned of
+    await fly(5, false)
+    expect(added('objects')).toEqual([])
+    expect(added('hudItem')).toEqual([])
+    expect(patches.at(-1)![2]).toMatchObject({ '#state': 'Standby', '#agl': { html: '500<span class="unit">m</span>' }, '#reach': { text: '–' } })
+    expect(told.at(-1)![2]).toMatchObject({ standby: true, clearances: [] })
+    expect(calls.filter(([, m]) => m === 'notify')).toEqual([])
+    await fly(20)
+    expect(manager.status.get(f.id)).toMatchObject({ state: 'running', errors: [] })
+    expect(added('html')[0]!.value).toMatchObject({ script: 'app://tgcs/plugins/terrain-radar/page.js' })
+    // bands are 200 m deep: the fourth is the first whose middle is over the ridge, 600 m on, 30 s at 20 m/s
+    expect(added('hudItem').map((c) => c.value)).toEqual([{ label: 'TERRAIN', place: 'top-right', text: '30 s', tone: 'bad' }])
+    expect(added('reading').map((c) => [c.key, c.value])).toEqual([['clearance', 10]])
+    const drawn = added('objects')[0]!.value as { objects: { id: string; color?: string; polygon?: unknown[]; line?: unknown[] }[]; on: string[] }
+    expect(drawn.on).toEqual(['fly'])
+    expect(drawn.objects.filter((o) => o.color === '#ff4d42').length).toBeGreaterThan(BEARINGS)
+    expect(drawn.objects.at(-1)).toMatchObject({ id: 'edge' })
+    expect(patches.at(-1)![2]).toMatchObject({ '#state': 'Terrain Ahead', '#tag': { class: 'tag near' }, '#agl': { html: '500<span class="unit">m</span>' }, '#lowest': { html: '10<span class="unit">m</span>' }, '#reach': { html: '30<span class="unit">s</span>' } })
+    expect(told.at(-1)![2]).toMatchObject({ range: 2000, track: 0, reach: 600, reachText: '30 s', standby: false, bearings: BEARINGS, bands: BANDS })
+    // told once, however long the ridge stays ahead; and reading the ground is all it asks of the app
+    expect(calls.filter(([, m]) => m === 'notify').map((c) => c[2])).toEqual([['Terrain ahead: 30 s', 'warning']])
+    expect(calls.filter(([, m]) => !['getSetting', 'elevation', 'notify'].includes(m))).toEqual([])
+
+    // no elevation data: every cell is drawn as unknown, and nothing is called clear
+    ground = () => null
+    await fly(2)
+    const unknown = (added('objects')[0]!.value as typeof drawn).objects
+    expect(unknown.filter((o) => o.color === '{map.radar.ground}')).toHaveLength(BEARINGS * BANDS)
+    expect(patches.at(-1)![2]).toMatchObject({ '#state': 'No Data', '#agl': { text: '–' }, '#lowest': { text: '–' }, '#reach': { text: '–' } })
+    expect(added('hudItem')).toEqual([])
+    expect(added('reading')).toEqual([])
+
+    // its position goes stale: the fan goes
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(added('objects')).toEqual([])
+    expect(told.at(-1)![2]).toBeNull()
+  })
+})
+describe('what a plugin is sent', () => {
   it('state goes only to those that read it', async () => {
     const posts: string[] = []
     const reader = file('reader', { loaded: (h) => void h.log(String(h.cs['alt'])) }), quiet = file('quiet', {})
@@ -368,102 +432,5 @@ describe('the interface of api 2', () => {
     manager.set([file('notes', { loaded(host) { host.ui.notify('Radio 3 lost', 'emergency'); host.ui.notify('Battery low') } })], () => true)
     await tick()
     expect(calls).toEqual([['notes', 'notify', ['Radio 3 lost', 'emergency']], ['notes', 'notify', ['Battery low', 'warning']]])
-  })
-  describe('Glide Range', () => {
-    const g = { ratio: 10, speed: 18, reserve: 30 }, home = { lat: -35.36, lng: 149.16 }
-    it('over the ground: with the wind, against it, across it, and not at all against one too strong', () => {
-      expect(groundSpeed(18, CALM, 123)).toBeCloseTo(18)
-      const north = { from: 0, speed: 5 }
-      expect(groundSpeed(18, north, 0)).toBeCloseTo(13)
-      expect(groundSpeed(18, north, 180)).toBeCloseTo(23)
-      expect(groundSpeed(18, north, 90)).toBeCloseTo(Math.sqrt(18 ** 2 - 25))
-      expect(groundSpeed(18, { from: 0, speed: 20 }, 0)).toBe(0)
-      expect(groundSpeed(18, { from: 0, speed: 20 }, 90)).toBe(0)
-    })
-    it('reach and the height to spare over home', () => {
-      expect(aloft(130, g)).toBeCloseTo(100 / 1.8)
-      expect(aloft(20, g)).toBe(0)
-      expect(reach(130, 77, g, CALM)).toBeCloseTo(1000)
-      expect(reach(130, 0, g, { from: 0, speed: 9 })).toBeCloseTo(500)
-      const at = offset(home, 90, 500)
-      expect(distance(at, home)).toBeCloseTo(500, 0)
-      expect(bearing(at, home)).toBeCloseTo(270, 0)
-      expect(margin(at, home, 130, g, CALM)).toBeCloseTo(50, 0)
-      // home is upwind: half the speed over the ground, twice the height
-      expect(margin(at, home, 130, g, { from: 270, speed: 9 })).toBeCloseTo(0, 0)
-      expect(margin(at, home, 130, g, { from: 270, speed: 30 })).toBe(-Infinity)
-      expect(margin(home, home, 130, g, CALM)).toBe(100)
-      expect([toneOf(50), toneOf(10), toneOf(-1), toneOf(-Infinity)]).toEqual(['good', 'caution', 'bad', 'bad'])
-    })
-    it('the ground in reach is a ring around it, pushed downwind', () => {
-      const ring = footprint(home, 130, g, CALM, 8)
-      expect(ring).toHaveLength(9)
-      expect(ring[8]).toEqual(ring[0])
-      for (const [lng, lat] of ring) expect(distance(home, { lat, lng })).toBeCloseTo(1000, 0)
-      const blown = footprint(home, 130, g, { from: 0, speed: 9 }, 4).map(([lng, lat]) => distance(home, { lat, lng }))
-      expect(blown[0]).toBeCloseTo(500, 0)
-      expect(blown[2]).toBeCloseTo(1500, 0)
-    })
-    it('a flight looked back on: what of it was within a glide of where it began', () => {
-      const r = review([{ at: home, height: 0 }, { at: offset(home, 0, 400), height: 100 }, { at: offset(home, 0, 2000), height: 100 }, { at: home, height: 5 }], g)!
-      expect(r).toMatchObject({ samples: 2, within: 1, highest: 100 })
-      expect(r.farthest).toBeCloseTo(2000, 0)
-      expect(r.worst).toBeCloseTo(-130, 0)
-      expect(review([], g)).toBeUndefined()
-    })
-    const fly = async (east: number, height: number) => {
-      const at = offset(home, 90, east)
-      manager.message('glide', { t: 'message', name: 'GLOBAL_POSITION_INT', vehicle: VEHICLE, time: 0, data: { lat: Math.round(at.lat * 1e7), lon: Math.round(at.lng * 1e7), relative_alt: height * 1000, vx: 0, vy: 1500, hdg: 9000 } })
-      await vi.advanceTimersByTimeAsync(600)
-    }
-    const text = (key: string) => added('hudItem').find((c) => c.key === key)?.value as { text: string; tone: string } | undefined
-    it('in flight: the ground in reach and the glide’s end on both maps, the height to spare on the HUD and the dashboard; one warning as home goes out of reach; nothing sent', async () => {
-      manager.set([own('glide')], () => true)
-      await tick()
-      expect(watched['glide']).toEqual(['GLOBAL_POSITION_INT', 'WIND'])
-      expect(added('screen').map((c) => (c.value as { title: string }).title)).toEqual(['Glide'])
-      manager.setState({ HomeLocation: { ...home, alt: 0 } }, false)
-      await fly(500, 130)
-      expect(text('home')).toMatchObject({ label: 'GLIDE HOME', text: '+50 m', tone: 'good' })
-      expect(text('reach')).toMatchObject({ text: '1.0 km' })
-      expect(Object.fromEntries(added('reading').map((c) => [c.key, Math.round(Number(c.value) * 100) / 100]))).toEqual({ margin: 50, reach: 1 })
-      const { objects, on, share } = added('objects')[0]!.value as { objects: { id: string; name?: string; color: string; at?: { lat: number; lng: number }; polygon?: unknown[]; line?: unknown[] }[]; on?: unknown; share: boolean }
-      expect([on, share]).toEqual([undefined, false])
-      expect(objects.map((m) => [m.id, m.name, m.color])).toEqual([['reach', undefined, '{status.good}'], ['track', undefined, '{status.good}'], ['end', 'Glide end', '{status.good}'], ['home', 'Home +50 m', '{status.good}']])
-      // a glide on this track, east, ends its reach further east
-      expect(distance(home, objects[2]!.at!)).toBeCloseTo(1500, -1)
-      expect([objects[0]!.polygon!.length, objects[1]!.line!.length]).toEqual([48, 2])
-      // further out at the same height: not home any more
-      await fly(1500, 130)
-      expect(text('home')).toMatchObject({ text: '-50 m', tone: 'bad' })
-      await fly(1600, 130)
-      expect(calls.filter(([, m]) => m !== 'getSetting')).toEqual([['glide', 'notify', ['Home is out of glide range', 'warning']], ['glide', 'speak', ['Home is out of glide range']]])
-      // on the ground it marks nothing
-      await fly(0, 1)
-      expect([added('objects'), added('hudItem')]).toEqual([[], []])
-    })
-    it('its settings are held to what a vehicle can be, a server is asked only on a press, and its wind is then used', async () => {
-      answers = { fetch: { status: 200, headers: {}, bytes: new TextEncoder().encode('{"current":{"wind_speed_10m":9,"wind_direction_10m":270}}') }, getSetting: (k: string) => (k === 'ratio' ? '20' : k === 'speed' ? '9999' : undefined) }
-      manager.set([own('glide')], () => true)
-      await tick()
-      manager.setState({ HomeLocation: { ...home, alt: 0 } }, false)
-      await fly(500, 130)
-      // the kept ratio of 20, and the speed it starts with in place of one no vehicle has
-      expect(text('home')).toMatchObject({ text: '+75 m' })
-      expect(calls.some(([, m]) => m === 'fetch')).toBe(false)
-      const press = (e: object) => { manager.press('glide', (added('screen')[0]!.value as { onEvent: { $cb: number } }).onEvent, e) }
-      press({ name: 'forecast', type: 'click', data: {} })
-      await fly(500, 130)
-      expect((calls.find(([, m]) => m === 'fetch')![2][0] as string).startsWith('https://api.open-meteo.com/')).toBe(true)
-      // home is upwind now: half the speed over the ground
-      expect(text('home')).toMatchObject({ text: '+50 m' })
-      press({ name: 'glider', type: 'submit', fields: { ratio: '10', speed: '18', reserve: '9999' }, data: {} })
-      await tick()
-      expect(calls.some(([, m]) => m === 'setSetting')).toBe(false)
-      press({ name: 'glider', type: 'submit', fields: { ratio: '10', speed: '18', reserve: '30' }, data: {} })
-      await fly(500, 130)
-      expect(calls.filter(([, m]) => m === 'setSetting').map(([, , a]) => a)).toEqual([['ratio', '10'], ['speed', '18'], ['reserve', '30']])
-      expect(text('home')).toMatchObject({ text: '+0 m' })
-    })
   })
 })

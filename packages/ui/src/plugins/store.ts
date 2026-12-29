@@ -6,7 +6,6 @@ import { PLUGIN, setOtherValues } from '@tgcs/core/dashboard/values.ts'
 import { fieldInfo } from '@tgcs/core/state/field-info.ts'
 import { unitMultiplier } from '@tgcs/core/util/units.ts'
 import { API, manifest, type HudPart, type Manifest, type Permission, type VehicleRef } from '@tgcs/plugins'
-import { bundled } from '@tgcs/plugins/bundled/index.ts'
 import { PluginManager, type Contribution, type PluginFile, type PluginStatus, type PluginWorker } from '@tgcs/plugins/host.ts'
 import type { Callback, FromPlugin } from '@tgcs/plugins/protocol.ts'
 import { link, services } from '../stores/clients.ts'
@@ -31,7 +30,6 @@ export const useAdded = (kind: Contribution['kind']): Contribution[] => usePlugi
 
 const DISABLED = 'DisabledPlugins', ALLOWED = 'PluginsAllowed'
 const list = (key: string) => readSetting(key, '').split(';').filter(Boolean)
-export const isBundled = (f: PluginFile): boolean => f.main.startsWith('bundled:')
 /** With what it may do: a plugin that asks for more later is asked about again. */
 const agreed = (f: PluginFile): string => [f.id, ...[...f.manifest.permissions].sort(), ...[...f.manifest.settings].sort()].join(',')
 export const isOn = (f: PluginFile): boolean => !list(DISABLED).includes(f.id.toLowerCase()) && list(ALLOWED).includes(agreed(f))
@@ -103,7 +101,7 @@ if (windows && inOwnWindow) {
   windows.postMessage({ ask: 'state' })
 }
 
-let found: PluginFile[] = bundled.map((b) => ({ id: b.id, main: `bundled:${b.id}`, manifest: b.manifest }))
+let found: PluginFile[] = []
 /** Reads the folder again, and starts what is new. */
 export async function findPlugins(): Promise<void> {
   if (inOwnWindow) return void windows?.postMessage({ ask: 'find' })
@@ -115,10 +113,10 @@ export async function findPlugins(): Promise<void> {
     if (f.error !== undefined) broken.push(f)
     else if (!read.success) broken.push({ ...f, error: `plugin.json: ${read.error.issues.map((i) => `${i.path.join('.')} ${i.message}`.trim()).join('; ')}` })
     else if (read.data.api > API) broken.push({ ...f, error: `It is written for a later TitanGCS (plugin interface ${read.data.api}; this one has ${API})` })
-    else if (found.some((b) => isBundled(b) && b.id === f.folder) || /[;,]/.test(f.folder)) broken.push({ ...f, error: 'Another name is needed for its folder' })
+    else if (/[;,]/.test(f.folder)) broken.push({ ...f, error: 'Another name is needed for its folder' })
     else own.push({ id: f.folder, main: new URL(`/plugins/${`${f.files ?? f.folder}/${read.data.main}`.split('/').map(encodeURIComponent).join('/')}`, location.href).href, manifest: read.data })
   }
-  found = [...found.filter(isBundled), ...own]
+  found = own
   usePlugins.setState({ path, broken })
   manager?.set(found, isOn)
 }

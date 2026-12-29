@@ -47,6 +47,8 @@ export default {
 }
 `,
 })
+/** The smallest plugin there is. */
+const SMALL = `export default { loaded(host) { host.ui.addTab('small', 'Small') } }`
 const row = (page: Page, name: string) => page.getByRole('listitem', { name })
 /** To a screen, with the manager's window shut: it lies over the page. */
 const to = async (page: Page, screen: Parameters<typeof go>[1]) => {
@@ -79,8 +81,6 @@ test('Plugins: folder, permissions, tab, command, HUD, off again', async ({ star
   page.on('console', (m) => said.push(m.text()))
   await page.keyboard.press('ControlOrMeta+p')
   await expect(page.getByRole('list', { name: 'Plugins' })).toBeVisible()
-  // nothing runs on a fresh install: the app's own example waits to be turned on, as one in the folder does
-  await expect(row(page, 'Glide Range')).toContainText('Off')
   await expect(page.getByText('One plugin couldn’t be read')).toBeVisible()
   // nothing of someone else's runs before it was agreed to
   await expect(row(page, 'Orbit Helper')).toContainText('Off')
@@ -151,89 +151,59 @@ test('HUD Items hides a part of the HUD; the plugins in the light theme, narrow'
   await (await rail(page)).getByRole('button', { name: 'Use the light theme' }).click()
   await page.setViewportSize({ width: 900, height: 640 })
   await page.keyboard.press('ControlOrMeta+p')
-  await expect(row(page, 'Glide Range')).toBeVisible()
+  // nothing runs on a new install: the example the app put into the folder waits to be turned on, as any plugin does
+  await expect(row(page, 'Terrain Radar')).toContainText('Off')
   await page.screenshot({ path: test.info().outputPath('light.png') })
 })
 
-test('Glide Range: a screen of its own with its page, the ground in reach on both maps, the HUD’s items and a dashboard tile', async ({ started }) => {
-  test.setTimeout(90_000)
+test('Terrain Radar, the example the app comes with: in a new install’s folder, its tab with the radar its own script draws, off again', async ({ started }) => {
   const { page } = started
   await page.keyboard.press('ControlOrMeta+p')
-  await row(page, 'Glide Range').getByRole('checkbox').click({ force: true })
-  await expect(row(page, 'Glide Range')).toContainText('Running')
+  // a plugin of the folder like any other: asked about before it runs
+  await row(page, 'Terrain Radar').getByRole('checkbox').click({ force: true })
+  await expect(page.getByText('Read the messages of every vehicle').last()).toBeVisible()
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(row(page, 'Terrain Radar')).toContainText('Running')
   await to(page, 'FLY')
+  await page.getByRole('tab', { name: 'Terrain', exact: true }).click()
+  const frame = page.frameLocator('iframe[title="Terrain"]')
+  // the worker has the vehicle's place and asked for the ground ahead: clear of it, on it, or no data here
+  await expect(frame.locator('#state')).toHaveText(/^(Clear|Terrain Ahead|No Data)$/)
+  // the canvas is shown and drawn on by the plugin's own script for the page (page.js), from what the worker sends it
+  await expect(frame.locator('#radar')).toBeVisible()
+  await expect.poll(() => frame.locator('#radar').evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some((v) => v !== 0))).toBe(true)
+  await page.screenshot({ path: test.info().outputPath('terrain.png') })
 
-  // while FLY is open it already runs: where a glide ends and what is to spare over home are on the map, and its value is there for a tile
-  const markers = page.locator('.pl-marker')
-  await expect(markers.filter({ hasText: 'Glide end' })).toBeVisible()
-  await expect(markers.filter({ hasText: /^Home [+-]\d+ m$/ })).toBeVisible()
-  await page.getByRole('tab', { name: 'Dashboard' }).waitFor()
-  await page.locator('[data-part="tile"]').first().click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Add', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Search values' }).fill('glide margin')
-  await page.getByRole('dialog', { name: 'Add Tile' }).getByRole('option', { name: /^Glide Margin Home/ }).first().click()
-  await expect(page.locator('[data-part="tile"]').filter({ hasText: 'Glide Margin Home' })).toContainText(/\d/)
-  await page.locator('canvas').first().click({ button: 'right', position: { x: 150, y: 200 } })
-  await page.getByRole('menuitem', { name: 'Plugin Items' }).click()
-  await expect(page.getByRole('menuitemcheckbox', { name: 'GLIDE HOME' })).toBeChecked()
-  await expect(page.getByRole('menuitemcheckbox', { name: 'REACH' })).toBeChecked()
-  await page.keyboard.press('Escape')
-  await page.keyboard.press('Escape')
-  await page.screenshot({ path: test.info().outputPath('glide-fly.png') })
-
-  // its screen: the plugin's HTML in a frame apart from the app, in the theme's colors, its numbers from the worker
-  await (await rail(page)).getByRole('button', { name: 'Glide', exact: true }).click()
-  const frame = page.frameLocator('iframe[title="Glide"]')
-  await expect(frame.getByRole('heading', { name: 'Glide Range', exact: true })).toBeVisible()
-  await expect(frame.locator('#margin')).toHaveText(/^[+-]\d+ m$/)
-  await expect(frame.locator('#state')).toHaveText(/reach/i)
-  const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--tk-accent-color').trim()
-  expect(await frame.locator('body').evaluate(accent)).toBe(await page.evaluate(accent))
-  expect(await page.evaluate(accent)).not.toBe('')
-  // what is typed in the page is the plugin's from then on: a glide ratio of 1 reaches nothing
-  await frame.locator('input[name="ratio"]').fill('1')
-  await frame.getByRole('button', { name: 'Apply' }).click()
-  await expect(frame.locator('#applied')).toHaveText('Applied')
-  await expect(frame.locator('#state')).toHaveText('Out of reach')
-  await frame.locator('input[name="ratio"]').fill('10')
-  await frame.getByRole('button', { name: 'Apply' }).click()
-  // a press in the page asks in the app, and the vehicle's answer is back in the page
-  await frame.getByRole('button', { name: 'RTL Now' }).click()
-  await page.getByRole('alertdialog', { name: 'Glide Range' }).getByRole('button', { name: 'RTL', exact: true }).click()
-  await expect(frame.locator('#answer')).toContainText('RTL')
-  await frame.getByRole('button', { name: 'Check Newest Log' }).click()
-  await expect(frame.locator('#logname')).not.toHaveText(/^(Reading)?$/)
-  await page.screenshot({ path: test.info().outputPath('glide-screen.png') })
-
-  // its warning is among the vehicle's messages, with its severity and after its name
-  await to(page, 'FLY')
-  await page.getByRole('tab', { name: 'Messages', exact: true }).click()
-  const warned = page.getByRole('listbox', { name: 'Messages' }).getByRole('option').filter({ hasText: 'Glide Range: Home is out of glide range' })
-  await expect(warned.first()).toContainText('WARN')
-
-  await to(page, 'PLAN')
-  await expect(markers.filter({ hasText: 'Glide end', visible: true })).toBeVisible()
-  await page.screenshot({ path: test.info().outputPath('glide-plan.png') })
-
-  // turned off, all of it goes
+  // another tab is the open one from here on
+  await page.getByRole('tab', { name: 'Dashboard', exact: true }).click()
   await page.keyboard.press('ControlOrMeta+p')
-  await row(page, 'Glide Range').getByRole('checkbox').click({ force: true })
-  await expect(row(page, 'Glide Range')).toContainText('Off')
+  await row(page, 'Terrain Radar').getByRole('checkbox').click({ force: true })
+  await expect(row(page, 'Terrain Radar')).toContainText('Off')
   await to(page, 'FLY')
-  await expect((await rail(page)).getByRole('button', { name: 'Glide', exact: true })).toHaveCount(0)
-  await expect(markers).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: 'Terrain' })).toHaveCount(0)
+
+  // on again while another tab is the open one: its page is made out of sight, and is there when the tab is opened
+  await page.keyboard.press('ControlOrMeta+p')
+  await row(page, 'Terrain Radar').getByRole('checkbox').click({ force: true })
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(row(page, 'Terrain Radar')).toContainText('Running')
+  await to(page, 'FLY')
+  await page.getByRole('tab', { name: 'Terrain', exact: true }).click()
+  await expect(frame.locator('#state')).toHaveText(/^(Clear|Terrain Ahead|No Data)$/)
 })
 
 test('the manager in a window of its own shows the main window’s plugins, and turns them on there', async ({ started }) => {
-  const { app, page } = started
+  const { app, page, userData } = started
+  write(userData, 'small', { 'plugin.json': JSON.stringify({ name: 'Small', version: '1.0.0', main: 'index.js', permissions: ['vehicle.read'] }), 'index.js': SMALL })
   await page.keyboard.press('ControlOrMeta+p')
   const opened = app.waitForEvent('window')
   await page.getByRole('dialog', { name: 'Plugin Manager' }).getByRole('button', { name: 'Pop Out' }).click()
   const own = await opened
-  const glide = own.getByRole('listitem', { name: 'Glide Range' })
-  await expect(glide).toContainText('Off')
-  await glide.getByRole('checkbox').click({ force: true })
-  await expect(glide).toContainText('Running')
+  const example = own.getByRole('listitem', { name: 'Small' })
+  await expect(example).toContainText('Off')
+  await example.getByRole('checkbox').click({ force: true })
+  await own.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(example).toContainText('Running')
   // it runs in the main window, whose settings say so
   await to(page, 'SETTINGS')
   await expect(page.locator('.card').filter({ hasText: 'Plugin Manager' })).toContainText(/Running\s*1/)
