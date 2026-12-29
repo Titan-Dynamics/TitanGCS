@@ -36,7 +36,7 @@ for (const [name, width, height, columns] of [['phone', 440, 760, 1], ['small ph
     test('is as wide as its window', async ({ app: { page, url } }) => {
       await page.goto(`${url}?fake=1&quiet=1`)
       await page.locator('.tmap', { hasText: 'Map' }).first().tap()
-      const box = page.getByRole('dialog', { name: 'Map Settings' })
+      const box = page.getByRole('dialog', { name: 'Map settings' })
       await expect(box).toBeVisible()
       await page.waitForTimeout(500)
       const { off, lefts } = await box.evaluate((el) => {
@@ -49,7 +49,7 @@ for (const [name, width, height, columns] of [['phone', 440, 760, 1], ['small ph
       expect(off).toEqual([])
       expect(lefts).toBe(columns)
       await shot(page, `map-settings-${name}`)
-      for (const [i, title] of ['Smooth Movement', 'Airports', 'Position'].entries()) {
+      for (const [i, title] of ['Smooth movement', 'Airports', 'Position'].entries()) {
         await box.getByText(title, { exact: true }).scrollIntoViewIfNeeded()
         await shot(page, `map-settings-${name}-${i + 2}`)
       }

@@ -120,7 +120,7 @@ for (const theme of ['td', 'recon', 'glacier', 'neon-dusk'])
   test.describe(`light, with ${theme}`, () => {
     test.use({ settings: { enableadsb: 'True', ui_theme_id: theme } })
     test('the radar is on the glass of the map\'s buttons, in light and in dark', async ({ started: { page } }) => {
-      const radar = page.getByRole('group', { name: 'ADS-B radar' }), button = page.getByRole('button', { name: 'Map Settings' })
+      const radar = page.getByRole('group', { name: 'ADS-B radar' }), button = page.getByRole('button', { name: 'Map settings' })
       const ground = async () => Promise.all([radar, button].map((of) => of.evaluate((el) => { const s = getComputedStyle(el); return `${s.backgroundColor} ${s.backdropFilter}` })))
       const same = async () => { const [a, b] = await ground(); expect(a).toBe(b) }
       await look(page, 'light')

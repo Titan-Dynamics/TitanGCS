@@ -148,8 +148,8 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
           <div className="fly-top">
             <MissionProgressBar />
             <div className="fly-view">
-              <ViewSwitch vehicle={vehicle !== undefined}><Recenter /></ViewSwitch>
-              <Disc icon="gear" label="Map Settings" onClick={() => setSettings(true)} />
+              <ViewSwitch vehicle={connected}><Recenter /></ViewSwitch>
+              <Disc icon="gear" label="Map settings" onClick={() => setSettings(true)} />
             </div>
           </div>
           <Free over><ZoomRail /></Free>

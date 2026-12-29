@@ -64,9 +64,9 @@ describe('USTFRTests', () => {
   it('TheStatusSaysHowOldTheyAreAndWhenTheFaaCantBeReached', () => {
     const t = new Date(Utc(12, 16, 6)).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
     expect(tfrStatus(Utc(12, 16, 6), false)).toContain(t)
-    expect(tfrStatus(Utc(12, 16, 6), true)).toMatch(/Can’t Be Reached.*/)
+    expect(tfrStatus(Utc(12, 16, 6), true)).toMatch(/can’t be reached.*/)
     expect(tfrStatus(Utc(12, 16, 6), true)).toContain(t)
-    expect(tfrStatus(undefined, true)).toContain('No TFRs')
+    expect(tfrStatus(undefined, true)).toContain('no TFRs')
   })
 })
 

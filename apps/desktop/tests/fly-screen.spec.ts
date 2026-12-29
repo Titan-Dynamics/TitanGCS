@@ -346,27 +346,27 @@ test.describe('zooming', () => {
   })
 })
 
-test.describe('Map Settings', () => {
+test.describe('Map settings', () => {
   // under the name it had before
   test.use({ settings: { map3d_plane_scale: '3' } })
   test('Reset puts back every control of the window', async ({ started: { app, page, userData } }) => {
     test.setTimeout(120_000)
-    await page.getByRole('button', { name: 'Map Settings' }).click()
-    const set = page.getByRole('dialog', { name: 'Map Settings' })
+    await page.getByRole('button', { name: 'Map settings' }).click()
+    const set = page.getByRole('dialog', { name: 'Map settings' })
     /** each control by its name, with what it says */
     const read = () => set.evaluate((d) => Object.fromEntries([...d.querySelectorAll<HTMLInputElement>('input:not([type=color]), button[role=combobox], .btn:disabled')].map((c) =>
       [c.getAttribute('aria-label') ?? c.labels?.[0]?.textContent ?? c.textContent, c.type === 'checkbox' ? String(c.checked) : c.value || c.textContent])))
     /** the two that have more under them while they are on */
     const more = async () => {
       await set.getByText('Wind', { exact: true }).click()
-      await set.getByText('ADS-B Traffic', { exact: true }).click()
-      await page.getByRole('dialog', { name: 'ADS-B Server' }).getByRole('button', { name: 'OK' }).click()
+      await set.getByText('ADS-B traffic', { exact: true }).click()
+      await page.getByRole('dialog', { name: 'ADS-B server' }).getByRole('button', { name: 'OK' }).click()
       await expect(set.getByRole('spinbutton', { name: 'Most aircraft' })).toBeVisible()
     }
     const reset = set.getByRole('button', { name: 'Reset' })
     await reset.click()
     const first = await read()
-    expect(Number(first['Real Scale'])).toBe(1)
+    expect(Number(first['Real scale'])).toBe(1)
     await more()
     const opened = await read()
 
@@ -385,14 +385,14 @@ test.describe('Map Settings', () => {
     const model = join(userData, 'model.stl')
     await writeFile(model, 'solid a\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid a\n')
     await files(app, model)
-    await set.getByRole('button', { name: 'Choose File…' }).click()
+    await set.getByRole('button', { name: 'Choose file…' }).click()
     await expect(set.getByRole('button', { name: 'model.stl' })).toBeVisible()
-    for (const name of Object.keys(opened).filter((k) => /^(true|false)$/.test(opened[k]!) && k !== 'Wind' && k !== 'ADS-B Traffic')) {
+    for (const name of Object.keys(opened).filter((k) => /^(true|false)$/.test(opened[k]!) && k !== 'Wind' && k !== 'ADS-B traffic')) {
       await set.getByText(name, { exact: true }).click()
-      if (name.startsWith('Show A Tooltip')) await page.getByRole('dialog', { name: 'Tooltip' }).getByRole('button', { name: 'Show' }).click()
+      if (name.startsWith('Show a tooltip')) await page.getByRole('dialog', { name: 'Tooltip' }).getByRole('button', { name: 'Show' }).click()
     }
     const changed = await read()
-    expect(Object.keys(opened).filter((k) => changed[k] === opened[k] && k !== 'Wind' && k !== 'ADS-B Traffic')).toEqual([])
+    expect(Object.keys(opened).filter((k) => changed[k] === opened[k] && k !== 'Wind' && k !== 'ADS-B traffic')).toEqual([])
 
     await reset.click()
     await expect.poll(read).toEqual(first)
