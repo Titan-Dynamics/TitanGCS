@@ -55,7 +55,7 @@ test('a copter is flown from the Actions tab, and its log is played afterwards',
   await chooseMode(page, 'RTL')
   await tab(page, 'Logs')
   await page.getByRole('button', { name: 'Telemetry Logs' }).or(page.getByRole('radio', { name: 'Telemetry Logs' })).first().click()
-  await expect(page.getByText("Telemetry logs can't be played while the vehicle is connected and armed.")).toBeVisible()
+  await expect(page.getByText('Not available while connected to a vehicle')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Disarmed', exact: true })).toBeVisible({ timeout: 180_000 })
 
   await page.getByRole('button', { name: /^Connection/ }).click()

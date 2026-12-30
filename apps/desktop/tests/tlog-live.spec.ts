@@ -1,7 +1,4 @@
-/**
- * A telemetry log played beside a live aircraft. TP plays a log on its one connection (FlightData.BUT_playlog_Click), so
- * stopping it hands the vehicle back to the live link: here the log's vehicle gives way to the live one while it is stopped.
- */
+/** Telemetry logs and a vehicle that is connected: none is played meanwhile, and one that plays closes. */
 import { createSocket } from 'node:dgram'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -11,7 +8,7 @@ import { addLink, closedPort, expect, shot, test } from './app.ts'
 
 test.use({ query: '' })
 
-test('a stopped log gives way to the live aircraft, and is shown again when played', async ({ started: { app, page, userData } }) => {
+test('a log closes as a vehicle connects, and none can be played until it is disconnected', async ({ started: { app, page, userData } }) => {
   test.setTimeout(90_000)
   // a quadcopter, a minute long
   const file = join(userData, 'quad.tlog')
@@ -23,6 +20,13 @@ test('a stopped log gives way to the live aircraft, and is shown again when play
   await writeFile(file, Buffer.concat(records))
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [p] }) }, file)
 
+  await page.getByRole('tab', { name: 'Logs', exact: true }).click()
+  await page.getByRole('radio', { name: 'Telemetry Logs' }).or(page.getByRole('button', { name: 'Telemetry Logs' })).first().click()
+  const load = page.getByRole('button', { name: 'Load Log' }), why = page.getByText('Not available while connected to a vehicle')
+  await load.click()
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
+  await expect(why).toHaveCount(0)
+
   // a plane, live
   const port = await closedPort()
   const s = createSocket('udp4')
@@ -32,40 +36,29 @@ test('a stopped log gives way to the live aircraft, and is shown again when play
     s.send(Buffer.from(encodeV2('HEARTBEAT', { type: 1, autopilot: 3, base_mode: 81, custom_mode: 0, system_status: 3, mavlink_version: 3 }, { sysid: 1, compid: 1, seq: seq++ & 255 })), port, '127.0.0.1', () => undefined)
   }, 250)
   try {
+    const panel = page.getByRole('complementary', { name: 'Connection' })
     await page.locator('.top .chip.conn').click()
+    // a log is no connection
+    await expect(panel).toBeVisible()
+    await expect(panel.locator('.vcard')).toHaveCount(0)
     await page.getByRole('button', { name: 'Options', exact: true }).click()
     await page.getByRole('checkbox', { name: 'Get the parameters when connecting' }).click()
     await page.getByRole('button', { name: 'OK', exact: true }).click()
     await addLink(page, 'UDP', port)
-    const panel = page.getByRole('complementary', { name: 'Connection' }), active = panel.locator('.vcard').filter({ has: page.getByText('Active', { exact: true }) })
-    await expect(panel.locator('.vcard')).toHaveCount(1, { timeout: 20_000 })
-    await expect(active).toContainText('Fixed wing')
-
-    const shut = () => panel.getByRole('button', { name: 'Close', exact: true }).first().click()
-    const show = () => page.locator('.top .chip.conn').click()
-    await shut()
-    await page.getByRole('tab', { name: 'Logs', exact: true }).click()
-    await page.getByRole('radio', { name: 'Telemetry Logs' }).or(page.getByRole('button', { name: 'Telemetry Logs' })).first().click()
-    await page.getByRole('button', { name: 'Load Log' }).click()
-    await show()
-    await expect(panel.locator('.vcard')).toHaveCount(2)
-    await expect(active).toContainText('Quadrotor')
-    await shut()
-
-    await page.getByRole('button', { name: 'Pause', exact: true }).click()
-    await show()
+    await expect(panel.locator('.vcard').filter({ hasText: 'Fixed wing' })).toBeVisible({ timeout: 20_000 })
     await expect(panel.locator('.vcard')).toHaveCount(1)
-    await expect(panel.locator('.vcard')).toContainText('Fixed wing')
-    await expect(active).toContainText('Fixed wing')
-    // the log stays open, to be played again or closed
-    await expect(panel.locator('.lcard').filter({ hasText: 'quad.tlog' })).toBeVisible()
-    await shot(page, 'tlog-stopped')
-    await shut()
+    await expect(why).toBeVisible()
+    // out of reach of the mouse, the keys and a screen reader
+    await expect(load).toHaveCount(0)
+    await shot(page, 'tlog-connected')
 
-    await page.getByRole('button', { name: 'Play', exact: true }).click()
-    await show()
-    await expect(panel.locator('.vcard')).toHaveCount(2)
-    await expect(active).toContainText('Quadrotor')
+    await panel.getByRole('button', { name: 'Disconnect', exact: true }).click()
+    await expect(why).toHaveCount(0)
+    await load.click()
+    const pause = page.getByRole('button', { name: 'Pause', exact: true })
+    await expect(pause).toBeVisible()
+    await page.locator('.tlogs').getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(pause).toHaveCount(0)
   } finally {
     clearInterval(timer)
     s.close()

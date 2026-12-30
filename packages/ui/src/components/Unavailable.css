@@ -1,0 +1,5 @@
+.unavailable{position:relative}
+.unavailable,.unavailable>.of{display:flex;flex-direction:column;min-width:0;min-height:0}
+.unavailable>.of{flex:1 1 auto}
+.unavailable>.of[inert]{filter:blur(4px);opacity:.6;user-select:none}
+.unavailable>.why{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:0 12px}

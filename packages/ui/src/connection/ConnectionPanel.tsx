@@ -23,7 +23,7 @@ import { can, inBrowser, nativeLinks } from '../stores/browser.ts'
 import { baudKey, connect, connectAuto, disconnect, leave, linkQuality, reopen, useConnectOptions, useConnects, type Connecting } from '../stores/connect.ts'
 import { readSetting, useSetting } from '../stores/settings.ts'
 import { refreshParams } from '../params/actions.ts'
-import { isPlane, readParamCount, selectVehicle, useField, useLinkList, useLinks, useSelectedKey, useVehicleList, vehicleName } from '../stores/vehicles.ts'
+import { isPlane, readParamCount, selectVehicle, useConnections, useField, useLinks, useSelectedKey, useVehicleList, vehicleName } from '../stores/vehicles.ts'
 import { useShellActions } from '../shell/actions.ts'
 import { GcsId } from '../config/pages/planner/parts.tsx'
 import { AddedLinks, useEntries } from './AddLink.tsx'
@@ -50,9 +50,9 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
   // read here, so that the list moves as one is added
   const added = useEntries((s) => s.list)
   const all = useVehicleList()
+  const links = useConnections()
   // a link's own components, as a TitanLRS TX and RX, are shown with the link, not as vehicles
-  const vehicles = all.filter((v) => !v.radio)
-  const links = useLinkList()
+  const vehicles = all.filter((v) => !v.radio && links.some((l) => l.id === v.linkId))
   const key = useSelectedKey()
   const current = all.find((v) => v.key === key)
   const connects = useConnects((s) => s.list)
@@ -256,13 +256,13 @@ function LinkCard({ link: l, connecting, port, children }: { link: LinkInfo; con
         {again && <Button size="small" onClick={() => void again()}>Connect</Button>}
         {theirs ? null : connecting ? <Button size="small" disabled={connecting.canceling} onClick={() => connecting.cancel()}>Cancel</Button>
           // Disconnect is red, by the maintainer: it ends the link to a vehicle that may be flying
-          : <Button size="small" variant={lost || l.state === 'playback' ? 'default' : 'danger'} onClick={() => void (lost ? disconnect(l.id) : leave(l.id))}>{lost ? 'Dismiss' : l.state === 'playback' ? 'Close' : 'Disconnect'}</Button>}
+          : <Button size="small" variant={lost ? 'default' : 'danger'} onClick={() => void (lost ? disconnect(l.id) : leave(l.id))}>{lost ? 'Dismiss' : 'Disconnect'}</Button>}
       </div>
       {connecting ? <>
         <span className="s12 t2 el" role="status">{connecting.text}</span>
         <ProgressBar label={`Connecting to ${connecting.label}`} value={connecting.percent} />
       </> : <>
-        <span className="s12 t2 el">{[l.state === 'playback' ? 'Telemetry log' : kinds[l.kind] ?? l.kind, l.readOnly && 'listening only'].filter(Boolean).join(', ')}</span>
+        <span className="s12 t2 el">{[kinds[l.kind] ?? l.kind, l.readOnly && 'listening only'].filter(Boolean).join(', ')}</span>
         {l.error && <span className="s12 rd">{l.error}</span>}
         <div className="fx g6 s12 nw">
           {quality !== undefined && <><span className={`n s14 ${qualityTone(quality)}`}>{quality}%</span><span className="t2">quality</span></>}
@@ -300,7 +300,7 @@ function SerialCard({ port, main }: { port: SerialPortInfo; main: boolean }) {
 
 /** Vehicles that announced themselves on this network: MainV2.cs adds each to its port list as "ZeroConf …". */
 function Announced() {
-  const links = useLinkList()
+  const links = useConnections()
   const services = useNetwork((s) => s.services).filter((s) => s.kind === 'mavlink' && !links.some((l) => l.state !== 'closed' && l.label === networkLabel(s)))
   // TAK announces nothing: it is found by what its devices tell the network, and one that was disconnected here is offered again
   const [tak, setTak] = useTakListening(), heard = useTakHeard(), left = useTakLeft()
@@ -331,7 +331,7 @@ function Announced() {
 }
 /** What the Android app has plugged in: a module is woken at its own speed, an autopilot is opened as it is. */
 function NativePorts() {
-  const ports = useNativePorts((s) => s.ports), links = useLinkList(), busy = useNativePorts((s) => s.busy)
+  const ports = useNativePorts((s) => s.ports), links = useConnections(), busy = useNativePorts((s) => s.busy)
   const free = ports.filter((p) => !links.some((l) => l.state !== 'closed' && l.label === p.label))
   if (!free.length) return <span className="s12 t2" role="status">{ports.length ? 'All USB devices in use' : 'Plug in a TitanLRS TX or an autopilot by USB'}</span>
   return free.map((p) => (
@@ -344,7 +344,7 @@ function NativePorts() {
 }
 /** Devices whose driver is WinUSB, on Windows: TP's WINUSB_VID_… ports. */
 function UsbRadios({ ports }: { ports: SerialPortInfo[] }) {
-  const links = useLinkList()
+  const links = useConnections()
   const [radios, setRadios] = useState<{ id: string; label: string }[]>([])
   useEffect(() => {
     let stopped = false

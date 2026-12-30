@@ -6,6 +6,7 @@ import { craftOf, swarm } from '../../src/host/swarm.ts'
 import type { HostContext } from '../../src/host/feature.ts'
 import { emptyConfig } from '../../src/joystick/config.ts'
 import { encodeV2, MAV_CMD, MAV_RESULT, type MavFrame, type MavMessageName, type MavMessages } from '../../src/mavlink/index.ts'
+import { tlogRecord } from '../../src/link/tlog.ts'
 import { createClient, type Port } from '../../src/rpc/index.ts'
 import { waypointDefaults } from '../../src/swarm/waypoint-leader.ts'
 import { FakeTransport, openLink } from '../link/fake.ts'
@@ -31,7 +32,7 @@ function ports(): [Port, Port] {
 }
 type Vehicles = Record<number, Record<string, number>>
 /** Vehicles that say they are there, answer every command with ACCEPTED, and take every parameter. */
-function host(sysids: Vehicles = { 1: {} }, o: { readOnly?: boolean; mute?: number[] } = {}) {
+function host(sysids: Vehicles = { 1: {} }, o: { readOnly?: boolean; mute?: number[]; file?: Uint8Array } = {}) {
   const t = new FakeTransport()
   const say = <N extends MavMessageName>(name: N, d: Partial<MavMessages[N]>, sysid = 1) => t.feed(encodeV2(name, d, { sysid, compid: 1, seq: 0 }))
   const values = (id: number, name: string) => say('PARAM_VALUE', { param_id: name, param_value: sysids[id]![name]!, param_type: 9, param_count: Object.keys(sysids[id]!).length, param_index: Object.keys(sysids[id]!).indexOf(name) }, id)
@@ -42,7 +43,7 @@ function host(sysids: Vehicles = { 1: {} }, o: { readOnly?: boolean; mute?: numb
     if (f.is('PARAM_SET')) of[f.data.param_id] = f.data.param_value
     if ((f.is('PARAM_SET') || f.is('PARAM_REQUEST_READ')) && f.data.param_id in of) values(id, f.data.param_id)
   }
-  const h = new LinkHost({ createTransport: () => t, listSerialPorts: async () => [], createLog: () => undefined, readFile: async () => new Uint8Array() } as LinkPlatform)
+  const h = new LinkHost({ createTransport: () => t, listSerialPorts: async () => [], createLog: () => undefined, readFile: async () => o.file ?? new Uint8Array() } as LinkPlatform)
   const [a, b] = ports(), detach = h.attach(a), client = createClient<typeof linkMethods, LinkEvents>(b)
   const beat = setInterval(() => Object.keys(sysids).forEach((id) => say('HEARTBEAT', { type: 2, autopilot: 3, base_mode: 81, custom_mode: 0, system_status: 3, mavlink_version: 3 }, Number(id))), 500)
   stops.push(() => clearInterval(beat), () => h.stop())
@@ -69,6 +70,23 @@ it('a window that is gone, though it said nothing, is sent nothing it watched', 
   heard.length = 0
   await settle(2000)
   expect(heard).toEqual([])
+})
+
+it('no log is played while a vehicle is connected, and one that is open closes as a vehicle connects', async () => {
+  const beat = (seq: number) => tlogRecord(encodeV2('HEARTBEAT', { type: 1, autopilot: 3, mavlink_version: 3 }, { sysid: 9, compid: 1, seq }), 1_600_000_000_000 + seq * 1000)
+  const s = host({ 1: {} }, { file: Uint8Array.from(Array.from({ length: 100 }, (_, i) => [...beat(i)]).flat()) }), gone: string[] = [], why = 'Not available while connected to a vehicle'
+  s.client.on('linkRemoved', ({ id }) => gone.push(id))
+  const log = await s.client.call('playback.open', { file: 'flight.tlog' })
+  await s.client.call('playback.set', { linkId: log.linkId, playing: true })
+  await settle(2000)
+  expect(gone).toEqual([])
+  const { linkId } = await s.connect()
+  expect(gone).toEqual([log.linkId])
+  await expect(s.client.call('playback.open', { file: 'flight.tlog' })).rejects.toThrow(why)
+  const left = s.client.call('link.disconnect', { linkId })
+  await settle(3000)
+  await left
+  expect((await s.client.call('playback.open', { file: 'flight.tlog' })).playing).toBe(false)
 })
 
 describe('a link that is let go while it connects', () => {

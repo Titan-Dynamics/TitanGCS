@@ -22,10 +22,10 @@ function follow(): void {
 export function useFollowPlayback(): void {
   useEffect(follow, [])
 }
-/** A link to a vehicle that is armed. Playing a log meanwhile would show it in place of the one that flies. TP TelemetryLogs.PlaybackLocked. */
-export const usePlaybackLocked = (armedOn: (vehicle: string) => boolean): boolean => {
+/** A vehicle is connected: no log is played meanwhile (the link host refuses it too, and closes one that is open). */
+export const usePlaybackLocked = (): boolean => {
   const links = useLinks((s) => s.links)
-  return Object.values(links).some((l) => l.state === 'open' && l.vehicles.some(armedOn))
+  return useVehicles((s) => Object.values(s.vehicles).some((v) => !v.radio && !v.canNode && links[v.linkId]?.state === 'open'))
 }
 
 /** Opens a log, plays it, and looks at its vehicle. TP FlightData.LoadLogFile. */
@@ -55,6 +55,4 @@ export const setPlayback = async (change: { playing?: boolean; speed?: number; s
   // the line would join where it was with where it is put
   if (change.seek !== undefined) clearTrack()
   take(await link.call('playback.set', { linkId: info.linkId, ...change }))
-  // played again, it is the log's vehicle that is looked at, as when it was opened
-  if (change.playing === true) lookAt(info.linkId)
 }

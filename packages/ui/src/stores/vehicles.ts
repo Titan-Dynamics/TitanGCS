@@ -31,6 +31,12 @@ export const useLinkList = (): LinkInfo[] => {
   const links = useLinks((s) => s.links)
   return useMemo(() => Object.values(links), [links])
 }
+/** The links to vehicles, open or lost. A log that is open is none: it has its own page (fly/tlogs). */
+export const connections = (links = useLinks.getState().links): LinkInfo[] => Object.values(links).filter((l) => l.state !== 'playback')
+export const useConnections = (): LinkInfo[] => {
+  const links = useLinks((s) => s.links)
+  return useMemo(() => connections(links), [links])
+}
 export const useVehicleList = (): VehicleInfo[] => {
   const vehicles = useVehicles((s) => s.vehicles)
   return useMemo(() => Object.values(vehicles).sort((a, b) => a.sysid - b.sysid || a.compid - b.compid), [vehicles])
@@ -182,16 +188,13 @@ function clear(): void {
 /** Starts the mirror. Called once, by the app. */
 export function followLinkHost(): void {
   let next: ReturnType<typeof setTimeout> | undefined
-  link.on('link', (l) => {
-    useLinks.setState((s) => ({ links: { ...s.links, [l.id]: l } }))
-    // a log stopped with a live aircraft there gives way to it (core Link.parked), and the commands go back to it
-    if (l.state === 'playback' && l.vehicles.length === 0 && useVehicles.getState().selected === undefined) selectIfNone()
-  })
+  link.on('link', (l) => useLinks.setState((s) => ({ links: { ...s.links, [l.id]: l } })))
   link.on('linkRemoved', ({ id }) => useLinks.setState((s) => ({ links: without(s.links, id) })))
   link.on('vehicle', (v) => {
     if (addVehicle(v)) selectIfNone()
   })
   link.on('vehicleRemoved', ({ key }) => {
+    const { vehicles } = useVehicles.getState(), log = useLinks.getState().links[vehicles[key]?.linkId ?? '']?.state === 'playback'
     useVehicles.setState((s) => ({ vehicles: without(s.vehicles, key) }))
     useStates.setState((s) => ({ states: without(s.states, key) }))
     useMessageStore.setState((s) => ({ messages: without(s.messages, key) }))
@@ -204,7 +207,7 @@ export function followLinkHost(): void {
       clearTimeout(next)
       next = setTimeout(() => {
         const left = selectIfNone()
-        if (left) toast({ title: `Switched to ${vehicleName(left)} ${left.sysid}`, text: 'The only vehicle left' })
+        if (left && !log) toast({ title: `Switched to ${vehicleName(left)} ${left.sysid}`, text: 'The only vehicle left' })
       }, 100)
     }
   })

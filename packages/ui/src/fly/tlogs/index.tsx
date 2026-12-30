@@ -1,11 +1,11 @@
 import './tlogs.css'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Button, cx, EmptyState, Icon, Segmented, Select, showError, Slider } from '../../components/index.ts'
+import { Button, cx, EmptyState, Icon, LinkButton, Segmented, Select, showError, Slider, Unavailable } from '../../components/index.ts'
 import DataflashLogs from '../../logs/DataflashLogs.tsx'
 import { browseLog } from '../../logs/open.tsx'
 import { convertTo } from '../../logs/run.ts'
-import { desktop, readField, services, useField, useSetting, useVehicles } from '../../stores/index.ts'
+import { desktop, disconnect, services, useSetting } from '../../stores/index.ts'
 import { buildLogIndex, durationText, nextSpeed, relativeTo, sizeText, speedChoices, type Log, type LogGroup } from './log-index.ts'
 import { openLog, setPlayback, useFollowPlayback, usePlayback, usePlaybackLocked } from './playback.ts'
 
@@ -37,10 +37,7 @@ function TelemetryLogs() {
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map())
   const [picked, setPicked] = useState<string>()
   const [opening, setOpening] = useState(false)
-  // looked at again as the selected vehicle arms and disarms
-  useField('armed', false)
-  useVehicles((s) => s.vehicles)
-  const locked = usePlaybackLocked((v) => readField<boolean>('armed', v) === true)
+  const locked = usePlaybackLocked()
 
   const lines = useMemo(() => {
     const out: Line[] = []
@@ -53,7 +50,7 @@ function TelemetryLogs() {
   const count = groups.reduce((n, g) => n + g.logs.length, 0)
 
   const play = async (path: string) => {
-    if (locked || opening) return
+    if (opening) return
     setOpening(true)
     try {
       await openLog(path)
@@ -77,21 +74,20 @@ function TelemetryLogs() {
   }
   const setSpeed = (speed: number) => void setPlayback({ speed }).catch(problem('Telemetry Logs'))
   const keys = (e: KeyboardEvent) => {
-    if (!info || locked || e.target instanceof HTMLInputElement || (e.key !== '+' && e.key !== '=' && e.key !== '-')) return
+    if (!info || e.target instanceof HTMLInputElement || (e.key !== '+' && e.key !== '=' && e.key !== '-')) return
     e.preventDefault()
     setSpeed(nextSpeed(info.speed, e.key !== '-'))
   }
-  const status = locked ? "Telemetry logs can't be played while the vehicle is connected and armed."
-    : opening ? 'Opening…'
-      : openName ? `Open: ${openName}` : state === 'loading' ? 'Looking through the log folder…' : count ? 'Double-click to play' : undefined
+  const status = opening ? 'Opening…'
+    : openName ? `Open: ${openName}` : state === 'loading' ? 'Looking through the log folder…' : count ? 'Double-click to play' : undefined
   return (
-    <div className="col grow g6" onKeyDown={keys}>
+    <Unavailable why={locked ? 'Not available while connected to a vehicle' : undefined} className="grow"><div className="col grow g6" onKeyDown={keys}>
       <div className="fx g6 wrap">
         <span className="b el grow">{count ? `Telemetry logs (${count})` : 'Telemetry logs'}</span>
         <Button size="small" disabled={!pickedPath && !info} tip="Open it in the log browser, to graph it" onClick={() => browseLog(pickedPath ?? info!.file)}>Graph Log</Button>
         <Button size="small" disabled={!pickedPath && !info} tip="Make a KML, GPX, CSV or other file of it" onClick={() => convertTo('kmz', [pickedPath ?? info!.file])}>Convert…</Button>
         <Button size="small" disabled={!pickedPath && !root} tip="Open the log folder, at the log picked" onClick={() => void desktop.call('shell.showItem', { path: pickedPath ?? root }).catch(problem('Open Log Folder'))}>Open Log Folder</Button>
-        <Button size="small" disabled={locked} busy={opening} tip="Play a telemetry log from anywhere" onClick={() => void load()}>Load Log</Button>
+        <Button size="small" busy={opening} tip="Play a telemetry log from anywhere" onClick={() => void load()}>Load Log</Button>
         <Button size="small" variant="primary" tip="Look through the log folder again" onClick={scan}>Refresh</Button>
       </div>
       <div className="tb">
@@ -101,18 +97,18 @@ function TelemetryLogs() {
             : <List lines={lines} picked={picked} open={info ? relativeTo(root, info.file) : undefined} onPick={setPicked} onPlay={(l) => void play(paths.get(l.relativePath)!)}
               isFolded={(g) => folds.get(g.key) ?? g.aside} onFold={(g, folded) => setFolds(new Map(folds).set(g.key, folded))} />}
       </div>
-      {status && <div className={cx('s12', locked ? 'yl' : 't2')} role="status">{status}</div>}
+      {status && <div className="fx g8 s12 t2"><span className="el" role="status">{status}</span>{info && <LinkButton onClick={() => void disconnect(info.linkId)}>Close</LinkButton>}</div>}
       <div className="fx g8">
-        <Button size="small" variant={info ? 'primary' : 'default'} icon={info?.playing && !other ? 'pause' : 'play'} disabled={locked || opening || (!info && !other)} onClick={playPause}>{info?.playing && !other ? 'Pause' : 'Play'}</Button>
-        <Position locked={locked} />
-        <Select small label="Speed" width={74} disabled={!info || locked} value={info?.speed ?? 1} options={speedChoices(info?.speed ?? 1).map((s) => ({ value: s, label: `${s} x` }))} onChange={setSpeed} />
+        <Button size="small" variant={info ? 'primary' : 'default'} icon={info?.playing && !other ? 'pause' : 'play'} disabled={opening || (!info && !other)} onClick={playPause}>{info?.playing && !other ? 'Pause' : 'Play'}</Button>
+        <Position />
+        <Select small label="Speed" width={74} disabled={!info} value={info?.speed ?? 1} options={speedChoices(info?.speed ?? 1).map((s) => ({ value: s, label: `${s} x` }))} onChange={setSpeed} />
       </div>
-    </div>
+    </div></Unavailable>
   )
 }
 
 /** Where it is in the log. While the bar is dragged it shows where that would be, and goes there when let go. */
-function Position({ locked }: { locked: boolean }) {
+function Position() {
   const info = usePlayback((s) => s.info)
   const [drag, setDrag] = useState<number>()
   const length = info ? Math.max(1, info.end - info.start) : 1
@@ -125,7 +121,7 @@ function Position({ locked }: { locked: boolean }) {
     <>
       <span className={cx('n s14', !info && 't3')} style={{ minWidth: 38 }} data-tip={info && new Date(info.start + at).toLocaleString()}>{durationText(at)}</span>
       {/* the slider says it is let go for the pointer and the arrow keys alone */}
-      <span className="grow fx" onKeyUp={(e) => drag !== undefined && !e.key.startsWith('Arrow') && seek(drag)}><Slider label="Position in the log" value={at} min={0} max={length} step={Math.max(1, Math.round(length / 1000))} disabled={!info || locked} onChange={setDrag} onCommit={seek} /></span>
+      <span className="grow fx" onKeyUp={(e) => drag !== undefined && !e.key.startsWith('Arrow') && seek(drag)}><Slider label="Position in the log" value={at} min={0} max={length} step={Math.max(1, Math.round(length / 1000))} disabled={!info} onChange={setDrag} onCommit={seek} /></span>
       <span className="n s14 t2">{info ? durationText(length) : '–'}</span>
     </>
   )

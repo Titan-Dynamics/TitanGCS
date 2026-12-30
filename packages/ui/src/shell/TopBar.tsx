@@ -6,7 +6,7 @@ import { BLINK_MS } from '../hud/titan/rules.ts'
 import { Tag } from '../components/Tag.tsx'
 import { cx } from '../components/cx.ts'
 import { JoystickChip } from '../joystick/JoystickChip.tsx'
-import { useField, useLinks, useSelectedVehicle, useVehicleList, vehicleName } from '../stores/vehicles.ts'
+import { useConnections, useField, useSelectedVehicle, useVehicleList, vehicleName } from '../stores/vehicles.ts'
 import { Icon } from '../theme/Icon.tsx'
 import { useShellActions } from './actions.ts'
 import { armOrDisarm, setMode } from './commands.ts'
@@ -111,11 +111,12 @@ function VehicleState({ vehicle }: { vehicle: VehicleInfo }) {
   )
 }
 
-function ConnectionChip({ vehicle, open, onClick }: { vehicle: VehicleInfo | undefined; open: boolean; onClick(): void }) {
-  const vehicles = useVehicleList()
+function ConnectionChip({ vehicle: selected, open, onClick }: { vehicle: VehicleInfo | undefined; open: boolean; onClick(): void }) {
+  const links = useConnections(), vehicles = useVehicleList().filter((v) => links.some((l) => l.id === v.linkId))
+  const vehicle = vehicles.find((v) => v === selected), stateOf = (v: VehicleInfo) => links.find((l) => l.id === v.linkId)?.state
   // its ID only beside others: autopilots on open links, without a gimbal, camera or CAN node of the same vehicle
-  const flying = useLinks((st) => vehicles.filter((v) => !v.radio && v.compid === 1 && !v.canNode && st.links[v.linkId]?.state === 'open').length)
-  const lost = useLinks((s) => vehicle !== undefined && s.links[vehicle.linkId]?.state === 'closed')
+  const flying = vehicles.filter((v) => !v.radio && v.compid === 1 && !v.canNode && stateOf(v) === 'open').length
+  const lost = vehicle !== undefined && stateOf(vehicle) === 'closed'
   // what comes over the link, and not that it is open: an open link with nothing on it lights none
   const quality = useField('linkqualitygcs', 0, vehicle?.key)
   return (

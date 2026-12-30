@@ -5,7 +5,7 @@ import { ALT_MODES } from '@tgcs/core/mission/items.ts'
 import { MIN_SEPARATION, planStackedOrbit, type OrbitPlan } from '@tgcs/core/mission/stacked-orbit.ts'
 import { sleep } from '@tgcs/core/util/time.ts'
 import { unitText } from '@tgcs/core/util/units.ts'
-import { Button, Checkbox, confirm, Labeled, NumberField, Segmented, showMessage, Table, Tr } from '../../components/index.ts'
+import { Button, Checkbox, confirm, Labeled, NumberField, Segmented, showMessage, Table, Tr, Unavailable } from '../../components/index.ts'
 import { fastRef, link, readField, services, useLinks, useSetting, useUnits, useVehicleList, vehicleName } from '../../stores/index.ts'
 import { canStack, confirmText, retryBlocked, sendStack, stackKind, stackName, type Orbiter, type Plane } from './orbit.ts'
 import { useOrbit, useStackKind } from './state.ts'
@@ -46,12 +46,7 @@ const io: Orbiter = {
 export default function StackedOrbit() {
   const kind = useStackKind()
   if (kind !== 'none') return <Stack kind={kind} />
-  return (
-    <div className="stack-off">
-      <div inert aria-hidden><Stack kind={undefined} /></div>
-      <div className="stack-why s13 b">For planes and copters only, for now.</div>
-    </div>
-  )
+  return <Unavailable why="For planes and copters only, for now."><Stack kind={undefined} /></Unavailable>
 }
 
 function Stack({ kind }: { kind: 'plane' | 'copter' | undefined }) {

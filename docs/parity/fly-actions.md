@@ -48,7 +48,7 @@ The long-run test P-FLY-21 asks for has not been made.
 |---|---|---|
 | The list in groups (`Utilities/TelemetryLogIndex.cs`) | `fly/tlogs/log-index.ts` | tlogs.test (`TelemetryLogIndexTests` ported) |
 | Open, play, pause, seek, speed, + and - (`FlightData.cs`, `Controls/Logs/TelemetryLogs.cs`) | `index.tsx`, `playback.ts` | actions.sitl.spec (play, pause); speed and seek looked at |
-| Off while the vehicle is connected and armed (`PlaybackLocked`) | `playback.ts` usePlaybackLocked | actions.sitl.spec |
+| Off while the vehicle is connected and armed (`PlaybackLocked`) | off while any vehicle is connected, by the maintainer; a log that is open closes as one connects: `link-host.ts`, `playback.ts` usePlaybackLocked | safety.test, tlog-live.spec |
 
 ## Bugs in TP fixed here
 
