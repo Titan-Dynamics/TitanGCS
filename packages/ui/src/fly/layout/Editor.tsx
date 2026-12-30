@@ -2,7 +2,7 @@
  * Editing the FLY screen's layout, as a phone's home screen is: its panels are taken hold of and put elsewhere, taken away with
  * the X in their corner and brought back from the tray. Each change is kept as it is made, and Undo takes it back.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject, type WheelEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { plannerUnits } from '@tgcs/core/dashboard/units.ts'
 import { colorFor, defaults, tileOf, type DashboardTile } from '@tgcs/core/dashboard/tiles.ts'
@@ -312,8 +312,19 @@ function Thumb({ layout, room }: { layout: Layout; room: Size }) {
   )
 }
 
+/** A mouse's wheel goes along a row that scrolls sideways, notch after notch; a trackpad does so by itself. */
+function useSideways() {
+  const to = useRef({ left: 0, at: -Infinity })
+  return (e: WheelEvent<HTMLElement>) => {
+    if (e.deltaX !== 0 || e.shiftKey || e.ctrlKey) return
+    const row = e.currentTarget, from = e.timeStamp - to.current.at < 250 ? to.current.left : row.scrollLeft
+    to.current = { left: clamp(from + e.deltaY, 0, row.scrollWidth - row.clientWidth), at: e.timeStamp }
+    row.scrollTo({ left: to.current.left, behavior: 'smooth' })
+  }
+}
 /** Under the screen: the layouts to start from and the person's own, the panels that are not on the screen, and Undo and Done. */
 export function Tray({ layout, room, groups, arrange }: { layout: Layout; room: Size; groups: Groups; arrange: Arrange }) {
+  const sideways = useSideways()
   const past = useEditing((s) => s.past.length > 0), future = useEditing((s) => s.future.length > 0), named = useNamed()
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; name: string }>()
   const saveAs = async () => {
@@ -366,7 +377,7 @@ export function Tray({ layout, room, groups, arrange }: { layout: Layout; room: 
         <Button size="small" variant="primary" icon="check" onClick={() => edit(false)}>Done</Button>
       </header>
       <div className="fe-shelf">
-        <div className="fe-layouts" role="group" aria-label="Layouts">
+        <div className="fe-layouts" role="group" aria-label="Layouts" onWheel={sideways}>
           {presets.map((p) => thumb(p.id, p.label, p.tip, p.layout))}
           {named.list.map((n) => thumb(`own:${n.name}`, n.name, undefined, n.layout, n.name))}
           <div className="fe-layout"><button type="button" onClick={() => void saveAs()}><span className="fe-thumb" style={{ aspectRatio: `${room.w} / ${room.h}` }}><Icon name="plus" size={20} /></span><span className="el">Save layout</span></button></div>
