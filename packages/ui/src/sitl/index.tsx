@@ -85,16 +85,16 @@ export default function Sitl() {
 
   const release = (releases[version] ?? releases[STABLE])[0]
   const at = { ...home, heading }, wind = { speed, direction, turbulence }
-  const goTo = (p: { lat: number; lng: number }) => {
+  const goTo = (p: { lat: number; lng: number }, level = false) => {
     // before anything of the screen changes: the view that goes is as it was
-    if (map.current) swipeTo(map.current, p, 16)
+    if (map.current) swipeTo(map.current, p, 16, level)
     setHome({ lat: p.lat, lng: p.lng })
   }
   const choose = (name: string, list = places) => {
     const p = list.find((x) => x.Name === name) ?? firstPlace
     setLast(p.Name)
     setHeading(p.Heading)
-    goTo({ lat: p.Lat, lng: p.Lng })
+    goTo({ lat: p.Lat, lng: p.Lng }, true)
   }
   const startSwarmOf = (of: SitlVehicle, link: boolean) => void startSwarm(`Swarm of ${count}`, { vehicle: of, count, spacing, oneLink: link, home: at, release, wind, logging, camera: cameraAtStart(true) })
   useShortcut('Ctrl+S', 'Start a swarm of simulated vehicles, each following the one before', () => startSwarmOf('copter', true))

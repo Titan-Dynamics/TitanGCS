@@ -1,5 +1,7 @@
 import { MercatorCoordinate, type Map as GlMap } from 'maplibre-gl'
 import { token } from '../theme/tokens.ts'
+import { haltGlide } from './camera.ts'
+import { mapMode, note } from './view-mode.ts'
 
 /** the longest the view stays for the pictures of the place to come, in ms */
 const WAITS = 250
@@ -38,13 +40,18 @@ function hold(map: GlMap, go: () => void): void {
 
 /**
  * Goes to a place as a finger would swipe the map there: the view as it was slides out, and that of the place in from the side it
- * lies on, blurred along the way by how fast they go. To one that is in view the map moves.
+ * lies on, blurred along the way by how fast they go. To one that is in view the map moves. `level`: it is seen in 2D there.
  */
-export function swipeTo(map: GlMap, at: { lng: number; lat: number }, zoom: number): void {
+export function swipeTo(map: GlMap, at: { lng: number; lat: number }, zoom: number, level = false): void {
   under.get(map)?.()
   held.get(map)?.()
   const canvas = map.getCanvas(), box = map.getCanvasContainer(), { clientWidth: w, clientHeight: h } = canvas
-  const to = { center: [at.lng, at.lat] as [number, number], zoom }, duration = parseFloat(token('motion.long')) * 1000, easing = token('motion.easeMove')
+  const flat = level && (mapMode(map) !== '2d' || map.getPitch() > 0)
+  if (flat) {
+    haltGlide(map)
+    note(map, '2d')
+  }
+  const to = { center: [at.lng, at.lat] as [number, number], zoom, ...(flat && { pitch: 0, bearing: 0 }) }, duration = parseFloat(token('motion.long')) * 1000, easing = token('motion.easeMove')
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     map.jumpTo(to)
     return hold(map, () => map.jumpTo(to))
