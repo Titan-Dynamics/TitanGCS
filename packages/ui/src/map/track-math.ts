@@ -1,15 +1,15 @@
-import { flatDistance } from '@tgcs/core/mission/geodesy.ts'
+import { flatDistance, isPlaced } from '@tgcs/core/mission/geodesy.ts'
 import type { LngLat } from './MapView.tsx'
 
-/** a place this near 0, 0 is a vehicle without a fix, in degrees; one this far from the last, in meters, is not where it flew to since */
-const NOWHERE = 0.01, JUMP = 2000
+/** a place this far from the last, in meters, is not where it flew to since */
+const JUMP = 2000
 /**
  * The track with the new point, or undefined when it adds nothing. TP leaves out a place of exactly 0, 0 (FlightData.cs:5164),
  * and a vehicle finding its fix has it draw a line across the map: here a place near 0, 0 is left out as well, and from one
  * far off the track starts again.
  */
 export function addPoint<P extends LngLat>(track: readonly P[], at: P, limit: number, keep: (p: P) => P = (p) => ({ lat: p.lat, lng: p.lng }) as P): P[] | undefined {
-  if (Math.abs(at.lat) < NOWHERE && Math.abs(at.lng) < NOWHERE) return undefined
+  if (!isPlaced(at)) return undefined
   const last = track.at(-1)
   if (last && last.lat === at.lat && last.lng === at.lng) return undefined
   if (last && flatDistance(at, last) > JUMP) return [keep(at)]

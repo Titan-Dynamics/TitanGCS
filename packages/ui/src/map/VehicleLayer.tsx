@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { leastNow } from './ModelLayer.tsx'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
+import { isPlaced } from '@tgcs/core/mission/geodesy.ts'
 import { fastRef, useSelectedKey, useSetting, useVehicleList } from '../stores/index.ts'
 import { useMap } from './MapView.tsx'
 import { baseOf, posesOf } from './poses.ts'
@@ -38,7 +39,7 @@ export function VehicleLayer() {
     /** Where it is and points, eased as its model would be, or as it last said before the first of that. */
     const place = (v: VehicleInfo) => {
       const f = fastRef(v.key).current
-      if (!f || (f.lat === 0 && f.lng === 0)) return undefined
+      if (!f || !isPlaced(f)) return undefined
       const eased = poses.get(v.key)
       return eased ?? { lat: f.lat, lng: f.lng, alt: baseOf(v.key) + f.alt, yaw: f.yaw }
     }

@@ -66,11 +66,12 @@ const find = async (page: Page, name: string) => {
 }
 for (const [bar, settings] of [['there', { auto_hide_left_panel: 'False' }], ['hidden', { auto_hide_left_panel: 'True' }]] as const)
   test.describe(`with the left bar ${bar}`, () => {
-    test.use({ settings: { ...settings, FlightData_Layout: JSON.stringify({ dock: { panel: 'map' }, floats: [], tiles: {} }) } })
+    test.use({ settings: { ...settings, Interface_Minimized: JSON.stringify([{ id: 'tab:tabStatus', title: 'Status', icon: 'list' }]) } })
     test('a window is minimized to it, goes on as it was, and comes back', async ({ started: { page } }) => {
       const status = page.getByRole('dialog', { name: 'Status', exact: true }), ekf = page.getByRole('dialog', { name: 'EKF Status' })
       const windows = page.getByRole('group', { name: 'Minimized windows' }), logo = page.getByRole('button', { name: 'Show the screens' }), show = async () => { if (bar === 'hidden') await logo.hover() }
-      await find(page, 'Status')
+      await show()
+      await windows.getByRole('button', { name: 'Status', exact: true }).click()
       await status.getByLabel('Search the status values').fill('airspeed')
       // once it has come in
       await status.evaluate((w) => Promise.all(w.getAnimations().map((a) => a.finished)))
@@ -101,7 +102,8 @@ for (const [bar, settings] of [['there', { auto_hide_left_panel: 'False' }], ['h
       // one asked for again comes out of the bar, and one that is closed is no longer on it
       await find(page, 'EKF Status')
       await expect(ekf).toBeVisible()
-      await find(page, 'Status')
+      await show()
+      await button.click()
       await status.getByRole('button', { name: 'Close' }).click()
       await expect(button).toHaveCount(0)
       await show()

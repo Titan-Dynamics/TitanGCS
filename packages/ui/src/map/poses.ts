@@ -8,7 +8,7 @@ import type { SceneVehicle } from '@tgcs/core/api/map3d.ts'
 import { WorldFrame } from '@tgcs/core/map3d/frame.ts'
 import { modelFor, type ModelName } from '@tgcs/core/map3d/model.ts'
 import { VehicleTracker } from '@tgcs/core/map3d/tracker.ts'
-import type { LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
+import { isPlaced, type LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
 import { clamp, DEG } from '@tgcs/core/util/math.ts'
 import { fastRef, readField, readParam, readSetting } from '../stores/index.ts'
 import { groundOf } from './heights.ts'
@@ -108,7 +108,7 @@ export class Poses {
   }
   #known(key: string): boolean {
     const f = fastRef(key).current
-    if (!f || (f.lat === 0 && f.lng === 0)) return false
+    if (!f || !isPlaced(f)) return false
     return this.scenes.find((s) => s.key === key)?.known ?? true
   }
   #position(key: string): LatLngAlt {

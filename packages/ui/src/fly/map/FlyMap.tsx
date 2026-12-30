@@ -14,7 +14,7 @@ import { baseOf, posesOf } from '../../map/poses.ts'
 import { smoothTrack } from '../../map/track-math.ts'
 import { trailFade } from '../../map/trail.ts'
 import { cameraEye, pixelsPerMeter } from '../../map/eye.ts'
-import { northEastOf } from '@tgcs/core/mission/geodesy.ts'
+import { isPlaced, northEastOf } from '@tgcs/core/mission/geodesy.ts'
 import { DEG } from '@tgcs/core/util/math.ts'
 import { chaseRest } from './chase.ts'
 import { project3, sceneOf } from '../../map/scene3d.ts'
@@ -29,7 +29,7 @@ import { useShortcut } from '../../shell/shortcuts.ts'
 import { AreaSelect, drawnSince, MapView, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, useZoom, VehicleLayer, ZoomRail, type LngLat, type MapViewProps, type TrackPoint } from '../../map/index.ts'
 import { HEIGHTS, windIn } from '../../map/wind.ts'
 import { useShownWind } from '../../map/use-wind.ts'
-import { fastRef, readField, selectVehicle, useAllFields, useField, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList, useVehicles } from '../../stores/index.ts'
+import { fastRef, readField, selectVehicle, useAllFields, useField, useHasPlace, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList, useVehicles } from '../../stores/index.ts'
 import { flyToCoords, flyToHere, jumpToTag, pointCameraAtCoords, pointCameraHere, setHomeHere, setOriginHere, takeoff, triggerCamera, type Point } from './commands.tsx'
 import { coordSystem, coordText, copyText, nextSystem } from '../../map/coords.ts'
 import { MapSettings, TRACK, WIND_UNIT } from './MapSettings.tsx'
@@ -92,7 +92,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
   const vehicle = useSelectedKey()
   const wind = useSetting('Map2D_ShowWind', true)[0]
   const where = useSetting('Map2D_ShowPosition', true)[0]
-  const connected = useVehicles((s) => Object.keys(s.vehicles).length > 0), several = useVehicleList().length > 1, stack = useStackKind()
+  const placed = useHasPlace(), several = useVehicleList().length > 1, stack = useStackKind()
   const copter = useSelectedVehicle()?.firmware === 'ArduCopter2'
   // TP's Dowding plugin adds its two where it is installed, which it is not in TP's own build: here while Dowding is enabled
   const [dowding] = useSetting('Dowding_enabled', false)
@@ -145,14 +145,14 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
         {touch ? <div className="over"><div className="tmap-right col g8">
           <button type="button" className="tmap" onClick={() => setSettings(true)}><Icon name="layers" size={22} />Map</button>
           <Recenter touch />
-          <TouchViews vehicle={connected} />
+          <TouchViews vehicle={placed} />
         </div></div> : <div className="over">
           {/* the mission's strip, as wide as the map, where there is one; under it the map's own controls in a line, its
               settings after all the others (fly.css) */}
           <div className="fly-top">
             <MissionProgressBar />
             <div className="fly-view" data-coach="views">
-              <ViewSwitch vehicle={connected}><Recenter /></ViewSwitch>
+              <ViewSwitch vehicle={placed}><Recenter /></ViewSwitch>
               <Disc icon="gear" label="Map settings" onClick={() => setSettings(true)} />
             </div>
           </div>
@@ -193,7 +193,7 @@ function Recenter({ touch = false }: { touch?: boolean }) {
 }
 /**
  * From above, from the side, behind the vehicle and from it: the one map's views. The last two go with a vehicle, and are
- * there while one is connected. `children`:
+ * there while one is connected that knows where it is (`vehicle`). `children`:
  * what is before them. After them the HUD's tick, which comes and goes with the view from the vehicle, and then the tick for
  * the aircraft around, always.
  */
@@ -215,7 +215,7 @@ function ViewSwitch({ vehicle, children }: { vehicle: boolean; children?: ReactN
       {children}
       <Segmented<'2d' | '3d' | 'chase' | 'fpv'> look="accent" label="View" value={mode} onChange={setMode} options={[
           { value: '2d', label: '2D', tip: 'From above' }, { value: '3d', label: '3D', tip: 'Or drag with the middle button' },
-          ...(vehicle ? [{ value: 'chase' as const, label: 'Chase', tip: 'Behind the vehicle. Drag to go round it, scroll to come closer' }, { value: 'fpv' as const, label: 'FPV', tip: `From the vehicle (${keysText('Alt+F')})` }] : []),
+          { value: 'chase', label: 'Chase', away: !vehicle, tip: 'Behind the vehicle. Drag to go round it, scroll to come closer' }, { value: 'fpv', label: 'FPV', away: !vehicle, tip: `From the vehicle (${keysText('Alt+F')})` },
         ]} />
       {/* the HUD's tick, before the aircraft's: it comes and goes with the view from the vehicle, making and giving up its room (fly.css) */}
       <span className={mode === 'fpv' ? 'fly-comes on' : 'fly-comes'} inert={mode !== 'fpv'} aria-hidden={mode !== 'fpv' || undefined}><Checkbox checked={hud} onChange={setHud}>HUD</Checkbox></span>
@@ -487,7 +487,7 @@ function usePlace(vehicle: string): (LngLat & { alt: number }) | undefined {
   useEffect(() => {
     const look = () => {
       const f = fastRef(vehicle).current
-      const next = f && (f.lat !== 0 || f.lng !== 0) ? { lat: f.lat, lng: f.lng, alt: Math.round(baseOf(vehicle) + f.alt) } : undefined
+      const next = f && isPlaced(f) ? { lat: f.lat, lng: f.lng, alt: Math.round(baseOf(vehicle) + f.alt) } : undefined
       setAt((was) => (was?.lat === next?.lat && was?.lng === next?.lng && was?.alt === next?.alt ? was : next))
     }
     look()
@@ -573,7 +573,7 @@ function Where() {
   const [text, setText] = useSetting('Map2D_CoordinateSystem', 'GEO')
   const [menu, setMenu] = useState<{ x: number; y: number }>()
   const system = coordSystem(text)
-  const fix = lat !== 0 || lng !== 0
+  const fix = isPlaced({ lat, lng })
   const place = fix ? coordText({ lat, lng }, system) ?? '-' : 'No position'
   const height = unitText(units, 'alt', alt, 1)
   return (
