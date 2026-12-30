@@ -1,5 +1,6 @@
 /* the panels are put where model.ts says; what they look like is their own */
-.fly-stage{flex:1 1 0;min-width:0;min-height:0;position:relative;display:flex}
+/* its own order of what lies over what: a floating panel is over the others here, and under every window, message and side panel */
+.fly-stage{flex:1 1 0;min-width:0;min-height:0;position:relative;display:flex;isolation:isolate}
 .fly-canvas{flex:1 1 0;min-width:0;min-height:0;position:relative;transform-origin:50% 0;transition:transform var(--long) var(--ease-move)}
 /* each has its own order of what lies over what, so that nothing of one comes over another */
 .fly-panel{position:absolute;z-index:0;isolation:isolate;overflow:hidden}
@@ -58,6 +59,9 @@
 .fe-box.small.low>.fe-tools{bottom:auto;top:100%;padding:6px 0 0;transform-origin:50% 0}
 .fe-box.small:is(:hover,:focus,:focus-within)>.fe-tools{visibility:visible}
 .fe-box.small:is(:hover,:focus-within){z-index:40!important}
+/* one that is low and wide, a bar or a strip, has them at its end */
+.fe-box.small.wide>.fe-tools{left:auto;right:8px;top:50%;bottom:auto;translate:0 -50%;transform-origin:100% 50%;padding:0;visibility:visible}
+.fe.dragging>.fe-box.small.wide>.fe-tools{visibility:hidden}
 .fe-edge{position:absolute;touch-action:none}
 .fe-edge:is(.n,.s){left:12px;right:12px;height:10px;cursor:ns-resize}
 .fe-edge:is(.w,.e){top:12px;bottom:12px;width:10px;cursor:ew-resize}

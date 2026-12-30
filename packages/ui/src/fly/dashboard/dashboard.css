@@ -11,6 +11,15 @@
 .dash>.space{position:absolute;left:0;top:0;border-radius:var(--tk-dashboard-radius);border:1.5px dashed color-mix(in srgb,var(--p1),var(--cy) 70%)}
 .dash>.add{position:absolute;inset:0;margin:auto;width:min(220px,100% - 12px);height:min(90px,100% - 12px);border-radius:var(--tk-dashboard-radius);border:1.5px dashed color-mix(in srgb,var(--p1),var(--cy) 70%);text-align:center;font-weight:var(--w6);color:var(--t2)}
 .dash>.add:hover{color:var(--cy)}
+/* a place of the columns and rows that has no tile yet */
+.dash>.empty{position:absolute;display:grid;place-items:center;border-radius:var(--tk-dashboard-radius);border:1px dashed var(--p4);color:var(--t3)}
+.dash>.empty:hover{border-color:var(--cy);color:var(--cy)}
+.dash-grid{padding:10px;display:flex;flex-direction:column;gap:8px}
+.dash-grid>.places{display:grid;margin:-2px}
+/* the room between them is theirs, so that the pointer is always on one */
+.dash-grid>.places>button{width:24px;height:20px;padding:2px;background:var(--p4);background-clip:content-box;border-radius:var(--r2)}
+.dash-grid>.places>button.in{background-color:var(--cy)}
+.dash-grid>.line{display:flex;align-items:center;gap:10px}
 .dash .what{position:absolute;display:flex;align-items:center;gap:6px;font-weight:var(--tk-dashboard-labelWeight);line-height:1}
 .dash .what>.el{flex:1 1 0;min-width:0;line-height:1.36}
 .dash .alert{flex:none}

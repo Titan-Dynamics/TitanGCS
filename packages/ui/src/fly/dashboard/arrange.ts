@@ -1,9 +1,10 @@
 /** Where the tiles go and how large their texts are, by the room there is. TP Controls/Dashboard.cs. */
 import { token } from '../../theme/tokens.ts'
 import { plotCells, type Cell } from '@tgcs/core/plots/multi-plot.ts'
+import type { Grid } from '../layout/model.ts'
 
 /** round all of them, and between them: the theme's */
-export interface Room { pad: number; gap: number; /** the most in a row; 0: as many as leave each nearest twice as wide as high */ columns: number }
+export interface Room { pad: number; gap: number; /** the most in a row; 0: as many as leave each nearest twice as wide as high */ columns: number; /** so many columns and rows, whatever the room and however many tiles there are */ grid?: Grid | undefined }
 const ASPECT = 2
 /**
  * What rows of unlike length cost, in the same measure as a tile's shape, where twice too wide or twice too high is 0.69: a
@@ -59,12 +60,14 @@ export function gridRows(count: number, room: { width: number; height: number },
 }
 /**
  * Rows that fill the room; with none, the place of one, to add it. Each row's tiles share its width: where the rows can't all be
- * as long they differ by one, the longer ones first. With the theme's columns the tiles stay in theirs, as few rows as those allow.
+ * as long they differ by one, the longer ones first. With the theme's columns the tiles stay in theirs, as few rows as those allow. With a grid every place
+ * of it is there, those with no tile too.
  */
-export function arrange(count: number, width: number, height: number, { pad, gap, columns }: Room): Cell[] {
+export function arrange(count: number, width: number, height: number, { pad, gap, columns, grid }: Room): Cell[] {
   const places = Math.max(1, count), top = Math.max(pad, gap), room = { width: Math.max(0, width - pad * 2), height: Math.max(0, height - top - pad) }
   // as far from the tabs over them as from each other, in a theme with no room round them too
   const area = { left: pad, top, right: pad + room.width, bottom: top + room.height }
+  if (grid) return plotCells(grid.columns * grid.rows, area, grid.columns, gap)
   if (!columns) {
     const rows = gridRows(places, room, gap), least = Math.floor(places / rows), longer = places - least * rows
     // a band for each row, then its tiles across it

@@ -2,11 +2,14 @@ import './dashboard.css'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { colorFor, insertTile, moveTile, removeTile, replaceTile, resetTiles, tileOf, writeTiles, type DashboardTile } from '@tgcs/core/dashboard/tiles.ts'
 import { plannerUnits } from '@tgcs/core/dashboard/units.ts'
-import { cx, Menu, type Anchor, type MenuEntry } from '../../components/index.ts'
+import { cx, Icon, Menu, type Anchor, type MenuEntry } from '../../components/index.ts'
 import { useTouch } from '../../stores/form.ts'
 import { useUnits, writeSetting } from '../../stores/index.ts'
 import { arrange, BESIDE, roomFor, measure, nearest, widthOf } from './arrange.ts'
 import { EditTile } from './EditTile.tsx'
+import { GridPicker } from './GridPicker.tsx'
+import { withGrid } from '../layout/model.ts'
+import { keepLayout, layoutNow, useLayout } from '../layout/store.ts'
 import { useKeptTiles } from './kept.ts'
 import { useLook } from '../../theme/theme.ts'
 import { useAmount } from '../../theme/tokens.ts'
@@ -29,7 +32,7 @@ function keysOf(tiles: readonly DashboardTile[]): string[] {
   })
 }
 
-/** TP Controls/Dashboard.cs: tiles that fill the room, each as near twice as wide as high as their count allows, or in the theme's columns. */
+/** TP Controls/Dashboard.cs: tiles that fill the room, each as near twice as wide as high as their count allows, or in the theme's columns; or in the columns and rows that were picked, and then as many as those have places for. */
 export default function Dashboard() {
   const { tiles: saved, setting, joined } = useKeptTiles(), touch = useTouch()
   const customNames = useCustomNames()
@@ -43,7 +46,11 @@ export default function Dashboard() {
   const latest = useRef(editing)
   useEffect(() => { latest.current = editing })
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; tile: number }>()
-  const [adding, setAdding] = useState<{ at: number; anchor: Anchor }>()
+  const [adding, setAdding] = useState<{ at: number; anchor: Anchor }>(), [gridding, setGridding] = useState<Anchor>()
+  // the layout's; on a phone and a tablet, which have none, it is by the room
+  const { grid: picked } = useLayout(), grid = touch ? undefined : picked, places = grid ? grid.columns * grid.rows : Infinity
+  // a new one is seen: where every place is taken it is in the last one at most
+  const addAt = (at: number) => Math.min(at, places - 1)
 
   const box = useRef<HTMLDivElement>(null)
   const [{ width, height }, setSize] = useState({ width: 0, height: 0 })
@@ -57,7 +64,7 @@ export default function Dashboard() {
     return () => size.disconnect()
   }, [])
   const font = useFont(), layout = useLook((s) => s.tile)
-  const pad = useAmount('dashboard.padding'), gap = useAmount('dashboard.gap'), largest = useAmount('dashboard.numberMax'), { columns } = layout, room = useMemo(() => ({ pad, gap, columns }), [pad, gap, columns])
+  const pad = useAmount('dashboard.padding'), gap = useAmount('dashboard.gap'), largest = useAmount('dashboard.numberMax'), { columns } = layout, room = useMemo(() => ({ pad, gap, columns, grid }), [pad, gap, columns, grid])
   const its = useMemo(() => (touch ? roomFor(tiles.length, width, height, room) : { height, room }), [touch, tiles.length, width, height, room]), over = its.height > height
   const cells = useMemo(() => arrange(tiles.length, width, its.height, its.room), [tiles.length, width, its])
   const sizes = useMemo(() => (void font, measure(cells, widthOf, { most: largest, low: touch, ...(layout.trend === 'beside' && { trend: BESIDE.width }) })), [cells, font, theme, largest, layout.trend, touch])
@@ -85,7 +92,7 @@ export default function Dashboard() {
       // up or down is scrolling
       if (to < 0 && over && e.pointerType === 'touch' && Math.abs(m.clientY - start.y) > Math.abs(m.clientX - start.x)) return end(false)
       lifted.current = { x: m.clientX - left - grab.x, y: m.clientY - top - grab.y }
-      const place = nearest(cells, m.clientX - left, m.clientY - top)
+      const place = nearest(cells.slice(0, tiles.length), m.clientX - left, m.clientY - top)
       if (place === to) return lift()
       to = place
       setDrag({ from, to })
@@ -127,14 +134,15 @@ export default function Dashboard() {
     const by = e.altKey ? { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key] : undefined
     if (isMenuKey(e)) openMenu(e.target as HTMLElement)
     else if (e.key === 'Enter') edit(at)
-    else if (by !== undefined) { if (tiles[at + by]) save(moveTile(saved, at, at + by)) } else return
+    else if (by !== undefined) { if (tiles[at + by] && at + by < places) save(moveTile(saved, at, at + by)) } else return
     e.preventDefault()
   }
-  // Add, Edit, Remove and Reset, and no more: its tab's own menu has the dashboard in a window of its own (Pop Out)
+  // Add, Edit, Remove, Reset and its columns and rows, and no more: its tab's own menu has the dashboard in a window of its own (Pop Out)
   const entries = (at: number, point: Anchor): MenuEntry[] => [
-    { label: 'Add', onSelect: () => setAdding(at >= 0 ? { at: at + 1, anchor: cellOn(at) } : { at: tiles.length, anchor: point }) },
+    { label: 'Add', onSelect: () => setAdding(at >= 0 ? { at: addAt(at + 1), anchor: cellOn(at) } : { at: addAt(tiles.length), anchor: point }) },
     ...(at >= 0 ? [{ label: 'Edit', onSelect: () => edit(at) }, { label: 'Remove', onSelect: () => save(removeTile(saved, at)) }] : []),
     { label: 'Reset', onSelect: () => (joined ? writeSetting(setting, null) : save(resetTiles(useLook.getState().resetColors))) },
+    ...(touch ? [] : [{ label: 'Columns and Rows', onSelect: () => setGridding(point) }]),
   ]
   const names = keysOf(tiles), place = drag && cells[order.indexOf(drag.from)]
   return (
@@ -147,19 +155,23 @@ export default function Dashboard() {
       }}
       onDoubleClick={(e) => {
         // the events of a window opened from it come up through here as well
-        if (!box.current?.contains(e.target as Node) || (e.target as Element).closest('button.unit')) return
+        if (!box.current?.contains(e.target as Node) || (e.target as Element).closest('button:is(.unit,.empty)')) return
         const at = tileAt(e)
         if (at >= 0) edit(at)
-        else if (tiles.length > 0) setAdding({ at: tiles.length, anchor: { x: e.clientX, y: e.clientY } })
+        else if (tiles.length > 0) setAdding({ at: addAt(tiles.length), anchor: { x: e.clientX, y: e.clientY } })
       }}
     >
-      {width > 0 && tiles.map((tile, at) => {
+      {width > 0 && tiles.slice(0, cells.length).map((tile, at) => {
         const c = cells[order.indexOf(at)]!
         return <Tile key={names[at]} at={at} tile={tile} left={c.left} top={c.top} width={c.right - c.left} height={c.bottom - c.top} {...{ sizes, theme, layout, planner, customNames, live }} lifted={drag?.from === at} onUnit={setUnit} />
       })}
       {place && <i className="space" style={{ translate: `${place.left}px ${place.top}px`, width: place.right - place.left, height: place.bottom - place.top }} />}
-      {tiles.length === 0 && <button type="button" className="add" onClick={(e) => setAdding({ at: 0, anchor: e.currentTarget })}>+ Add Tile</button>}
+      {grid && width > 0 && cells.slice(tiles.length).map((c) => (
+        <button key={`${c.left},${c.top}`} type="button" className="empty" aria-label="Add Tile" data-tip="Add Tile" style={{ left: c.left, top: c.top, width: c.right - c.left, height: c.bottom - c.top }} onClick={(e) => setAdding({ at: tiles.length, anchor: e.currentTarget })}><Icon name="plus" size={16} /></button>
+      ))}
+      {tiles.length === 0 && !grid && <button type="button" className="add" onClick={(e) => setAdding({ at: 0, anchor: e.currentTarget })}>+ Add Tile</button>}
       {menu && <Menu entries={entries(menu.tile, menu.at)} anchor={menu.at} label="Dashboard" onClose={() => setMenu(undefined)} />}
+      {gridding && <GridPicker anchor={gridding} grid={grid} count={tiles.length} onPick={(g) => keepLayout(withGrid(layoutNow(), g))} onClose={() => setGridding(undefined)} />}
       {adding && (
         <ValueList
           anchor={adding.anchor} customNames={customNames} planner={planner} onClose={() => setAdding(undefined)}

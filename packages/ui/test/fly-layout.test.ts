@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { tileOf } from '@tgcs/core/dashboard/tiles.ts'
 import {
-  atFoot, BAR, closes, dockAt, docked, floatAt, HUD, leaf, MAP, newTile, panelsOf, readLayout, remove, resized, sameShape, setShare, snap, solve, split, STRIP, swapPanels, swapSides, TABS, targetAt, UNDER, writeLayout,
+  atFoot, BAR, closes, DASHBOARD, dockAt, docked, floatAt, gridSize, HUD, leaf, MAP, newTile, panelsOf, readLayout, remove, resized, sameShape, setShare, snap, solve, split, STRIP, swapPanels, swapSides, TABS, targetAt, UNDER, withGrid, writeLayout,
   type Box, type Layout, type View,
 } from '../src/fly/layout/model.ts'
 import { classic, presets } from '../src/fly/layout/presets.ts'
@@ -89,6 +89,35 @@ describe('what an edit does', () => {
     expect(closes({ dock: split('across', MAP, UNDER), floats: [], tiles: {} })).toBe(false)
     expect(closes({ dock: leaf(UNDER), floats: [], tiles: {} })).toBe(false)
     expect(atFoot(floatAt(classic, UNDER, { x: 0, y: 0, w: 400, h: 300 }, room))).toBe(false)
+  })
+})
+
+describe('the dashboard’s columns and rows', () => {
+  const eight = { columns: 8, rows: 1 }, bar = presets.find((p) => p.id === 'bar')!.layout
+  it('one row along the bottom is as high as it needs, in any window', () => {
+    for (const size of [room, { w: 1000, h: 600 }, { w: 2560, h: 1300 }]) {
+      const b = box(bar, DASHBOARD, narrow, size)
+      expect([b.x, b.w, b.h, b.y + b.h]).toEqual([0, size.w, gridSize(eight).h, size.h])
+    }
+  })
+  it('a docked one gets the height of its rows, and a floating one their size where it is', () => {
+    const under = dockAt(classic, DASHBOARD, 'bottom'), low = withGrid(under, eight), two = withGrid(low, { columns: 8, rows: 2 })
+    expect([box(low, DASHBOARD).h, box(two, DASHBOARD).h]).toEqual([gridSize(eight).h, gridSize({ columns: 8, rows: 2 }).h])
+    const top = withGrid(dockAt(classic, DASHBOARD, 'top'), eight)
+    expect([box(top, DASHBOARD).y, box(top, DASHBOARD).h]).toEqual([0, gridSize(eight).h])
+    const over = withGrid(floatAt(classic, DASHBOARD, { x: 400, y: 600, w: 460, h: 240 }, room), eight), b = box(over, DASHBOARD)
+    expect([b.w, b.h, room.h - b.y - b.h]).toEqual([gridSize(eight).w, gridSize(eight).h, 10])
+  })
+  it('changes no other panel where it is a tab, and by its room again it is as it was', () => {
+    const l = withGrid(classic, eight)
+    expect(solve(l, room, narrow)).toEqual(solve(classic, room, narrow))
+    expect(withGrid(l, undefined)).toEqual(classic)
+    expect(sameShape(l, classic)).toBe(false)
+  })
+  it('is kept with the layout, within what there can be', () => {
+    expect(readLayout(writeLayout(withGrid(classic, eight)))?.grid).toEqual(eight)
+    const read = (grid: unknown) => readLayout({ dock: { panel: MAP }, grid })?.grid
+    expect([read({ columns: 99, rows: 0 }), read({ columns: 'x', rows: 1 }), read(3)]).toEqual([{ columns: 12, rows: 1 }, undefined, undefined])
   })
 })
 

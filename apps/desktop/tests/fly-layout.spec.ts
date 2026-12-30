@@ -62,7 +62,7 @@ test('the layouts there are, each with the same map all the while', async ({ sta
   await expect(page.locator('.maplibregl-canvas').first()).toBeVisible()
   await mark(page)
   await start(page)
-  for (const name of ['Map left', 'Full map', 'Widgets', 'Full HUD', 'Three columns', 'Classic']) {
+  for (const name of ['Map left', 'Bottom bar', 'Full map', 'Widgets', 'Full HUD', 'Three columns', 'Classic']) {
     await layout(page, name).click()
     await expect(layout(page, name)).toHaveAttribute('aria-pressed', 'true')
     await settled(page)
@@ -168,4 +168,85 @@ test('a single value and a tab of its own, and a layout with a name', async ({ s
   await page.getByRole('menuitemcheckbox', { name: 'Classic' }).click()
   await expect(strip.getByRole('tab', { name: 'Messages' })).toBeVisible()
   await expect(page.getByRole('tablist', { name: 'Vehicle' })).toBeVisible()
+})
+
+test('the dashboard in eight columns and one row, along the bottom', async ({ started: { page, userData }, relaunch }) => {
+  const tiles = page.locator('.dash>.tile'), grid = page.getByRole('dialog', { name: 'Columns and Rows' }), size = (name: string) => grid.getByRole('button', { name, exact: true })
+  await expect(tiles).toHaveCount(15)
+  // from its own menu
+  await tiles.first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Columns and Rows' }).click()
+  await size('8 × 1').hover()
+  await expect(grid).toContainText('Not shown: 7')
+  await shot(page, 'grid-picker')
+  await size('8 × 1').click()
+  await expect(grid).toHaveCount(0)
+  await expect(tiles).toHaveCount(8)
+  // dragged from the tray to the bottom it is as low as one row is
+  await start(page)
+  const map = await box(page, 'map'), foot = await box(page, 'tabs:hud')
+  await drag(page, middle((await page.getByRole('group', { name: 'Panels to add' }).getByRole('button', { name: 'Dashboard' }).boundingBox())!), { x: map.x, y: foot.y + foot.height - 3 }, 'grid-dock')
+  const low = await box(page, 'tab:tabQuick')
+  expect(low.width).toBeGreaterThan(low.height * 10)
+  await shot(page, 'grid-docked')
+  // two rows by the panel's own button: higher, with a place left for one more tile
+  const knob = cover(page, 'tab:tabQuick').getByRole('button', { name: 'Columns and Rows' })
+  await cover(page, 'tab:tabQuick').hover()
+  await knob.click()
+  // Escape closes that alone
+  await page.keyboard.press('Escape')
+  await expect(grid).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Layout editor' })).toBeVisible()
+  await cover(page, 'tab:tabQuick').hover()
+  await knob.click()
+  await size('8 × 2').click()
+  await settled(page)
+  expect((await box(page, 'tab:tabQuick')).height).toBeGreaterThan(low.height * 1.6)
+  await done(page)
+  await expect(tiles).toHaveCount(15)
+  await shot(page, 'grid-two-rows')
+  await page.locator('.dash').getByRole('button', { name: 'Add Tile' }).click()
+  await page.getByRole('dialog', { name: 'Add Tile' }).getByRole('option').first().click()
+  await expect(tiles).toHaveCount(16)
+  await expect.poll(() => kept(userData)).toContain('"rows":2')
+  const { page: again } = await relaunch()
+  await expect(again.locator('.dash>.tile')).toHaveCount(16)
+  // by its room again, with all of them
+  await again.locator('.dash>.tile').first().click({ button: 'right' })
+  await again.getByRole('menuitem', { name: 'Columns and Rows' }).click()
+  await again.getByRole('dialog', { name: 'Columns and Rows' }).getByRole('button', { name: 'Automatic' }).click()
+  await expect.poll(() => kept(userData)).not.toContain('"grid"')
+})
+
+test('a window and the Connection panel lie over the panels that float', async ({ started: { page } }) => {
+  await start(page)
+  await layout(page, 'Widgets').click()
+  await settled(page)
+  await done(page)
+  /** what is seen in the middle of where the two are both */
+  const over = async (panels: string, what: string) => page.evaluate(([p, w]) => {
+    const top = document.querySelector(w!)!, b = top.getBoundingClientRect()
+    return [...document.querySelectorAll(p!)].flatMap((el) => {
+      const a = el.getBoundingClientRect(), x = [Math.max(a.left, b.left), Math.min(a.right, b.right)] as const, y = [Math.max(a.top, b.top), Math.min(a.bottom, b.bottom)] as const
+      return x[1] - x[0] > 4 && y[1] - y[0] > 4 ? [top.contains(document.elementFromPoint((x[0] + x[1]) / 2, (y[0] + y[1]) / 2))] : []
+    })
+  }, [panels, what])
+  await page.keyboard.press('ControlOrMeta+f')
+  await expect(page.getByRole('dialog', { name: 'Tools' })).toBeVisible()
+  await settled(page)
+  await shot(page, 'layout-window-over')
+  const seen = await over('.fly-panel.floating', '[data-window] [role="dialog"], [data-window] dialog')
+  expect(seen.length).toBeGreaterThan(1)
+  expect(seen).not.toContain(false)
+  await page.getByRole('dialog', { name: 'Tools' }).getByRole('button', { name: 'Close' }).click()
+  // the map floats at the right there, where the Connection panel opens
+  await start(page)
+  await layout(page, 'Full HUD').click()
+  await settled(page)
+  await done(page)
+  await page.locator('.top .chip.conn').click()
+  await expect(page.getByRole('complementary', { name: 'Connection' })).toBeVisible()
+  await settled(page)
+  await shot(page, 'layout-connection-over')
+  expect(await over('.fly-panel.floating', 'aside[aria-label="Connection"], [role="complementary"][aria-label="Connection"]')).toEqual([true])
 })

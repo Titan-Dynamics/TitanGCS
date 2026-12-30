@@ -48,6 +48,12 @@ With all 511 fields changing at 5 Hz, the page took 33 to 51 ms of each second i
 
 Titan Planner has two columns, and a swap of the HUD with the map. Both are here as they were, and the panels can also be put elsewhere: `fly/layout/`, `docs/adr/0022-fly-layout.md`. Proof: `fly-layout.test.ts`, `fly-layout.spec.ts`; the swap and the bars, `fly-screen.spec.ts`.
 
+| In Titan Planner | Where | Proof |
+|---|---|---|
+| Set View Count, the dashboard's columns and rows (`FlightData.cs` setViewCountToolStripMenuItem_Click, setQuickViewRowsCols), which `eb0ba7f0d` took out | Columns and Rows, in the dashboard's menu and on its panel while the layout is edited: `dashboard/GridPicker.tsx`, `layout/model.ts` withGrid. Each layout has its own; Automatic is by the room | `fly-layout.test.ts` "the dashboard's columns and rows"; D "or in the columns and rows that were picked"; `fly-layout.spec.ts` |
+
+Tiles there are no places for are not shown, and are kept. A place without a tile has a plus. TP asks for two numbers and has any count; here it is 12 by 8 at most.
+
 ## Differences on purpose
 
 - Messages: the newest is at the top, as in the mock. This TP version has it at the bottom.

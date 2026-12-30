@@ -34,7 +34,11 @@ export interface Layout {
   floats: readonly Float[]
   /** what each panel `tile:…` shows */
   tiles: Readonly<Record<string, DashboardTile>>
+  /** the dashboard's columns and rows; without them they are by its room */
+  grid?: Grid
 }
+export interface Grid { columns: number; rows: number }
+export const MOST_GRID: Grid = { columns: 12, rows: 8 }
 
 export const MAP = 'map', HUD = 'hud', TABS = 'tabs:hud', UNDER = 'tabs:map', DASHBOARD = 'tab:tabQuick'
 export const isTile = (panel: string): boolean => panel.startsWith('tile:')
@@ -115,12 +119,14 @@ export interface Solved {
 }
 
 const leastDocked = (panel: string): Size =>
-  panel === MAP ? { w: 320, h: 160 } : panel === HUD ? { w: 240, h: 160 } : panel === TABS ? { w: 320, h: 120 } : panel === UNDER ? { w: 320, h: STRIP + 80 } : isTile(panel) ? { w: 90, h: 48 } : { w: 240, h: 120 }
+  panel === DASHBOARD ? { w: 240, h: 48 } : panel === MAP ? { w: 320, h: 160 } : panel === HUD ? { w: 240, h: 160 } : panel === TABS ? { w: 320, h: 120 } : panel === UNDER ? { w: 320, h: STRIP + 80 } : isTile(panel) ? { w: 90, h: 48 } : { w: 240, h: 120 }
 export const leastFloating = (panel: string): Size =>
-  panel === MAP ? { w: 240, h: 160 } : panel === HUD ? { w: 180, h: 100 } : panel === TABS || panel === UNDER ? { w: 300, h: 160 } : isTile(panel) ? { w: 84, h: 44 } : { w: 220, h: 120 }
+  panel === DASHBOARD ? { w: 220, h: 48 } : panel === MAP ? { w: 240, h: 160 } : panel === HUD ? { w: 180, h: 100 } : panel === TABS || panel === UNDER ? { w: 300, h: 160 } : isTile(panel) ? { w: 84, h: 44 } : { w: 220, h: 120 }
+/** The room for a dashboard of so many columns and rows: a value with its label and its unit in each. */
+export const gridSize = ({ columns, rows }: Grid): Size => ({ w: Math.max(leastFloating(DASHBOARD).w, columns * 118 + 8), h: rows * 66 + 10 })
 /** How large a panel is as it starts to float. */
-export const firstSize = (panel: string, view: View): Size =>
-  panel === HUD ? { w: 380, h: Math.round(380 / (view.aspect ?? 16 / 9)) } : panel === MAP ? { w: 400, h: 260 } : panel === DASHBOARD ? { w: 460, h: 240 } : isTile(panel) ? { w: 140, h: 76 } : { w: 440, h: 340 }
+export const firstSize = (panel: string, view: View, grid?: Grid): Size =>
+  panel === DASHBOARD && grid ? gridSize(grid) : panel === HUD ? { w: 380, h: Math.round(380 / (view.aspect ?? 16 / 9)) } : panel === MAP ? { w: 400, h: 260 } : panel === DASHBOARD ? { w: 460, h: 240 } : isTile(panel) ? { w: 140, h: 76 } : { w: 440, h: 340 }
 
 const isShut = (n: Dock, view: View) => view.shut && isLeaf(n) && n.panel === UNDER
 function least(n: Dock, view: View): Size {
@@ -219,6 +225,17 @@ export const setShare = (l: Layout, path: string, share: number | undefined): La
 export const swapSides = (l: Layout, path: string): Layout => changed(l, path, (n) => (isLeaf(n) ? n : {
   dir: n.dir, a: n.b, b: n.a, ...(n.share !== undefined && { share: 1 - n.share }), ...(n.px && { px: { ...n.px, of: n.px.of === 'a' ? 'b' as const : 'a' as const } }),
 }))
+/**
+ * The dashboard in so many columns and rows, or by its room again. With a grid it is as large as that needs: a floating one, and
+ * the height of one that is docked over or under something.
+ */
+export function withGrid(l: Layout, grid: Grid | undefined): Layout {
+  const { grid: _, ...rest } = l
+  if (!grid) return rest
+  const { w, h } = gridSize(grid), path = pathOf(l.dock, DASHBOARD)
+  const sized = path ? changed(rest, path.slice(0, -1), (n) => (isLeaf(n) || n.dir !== 'down' ? n : { ...bare(n), px: { of: path.endsWith('a') ? 'a' : 'b', size: h } })) : rest
+  return { ...sized, floats: l.floats.map((f) => (f.panel === DASHBOARD ? { ...f, w, h } : f)), grid }
+}
 /** Without a panel; a tile's own choices go with it. */
 export function remove(l: Layout, panel: string): Layout {
   const out = lift(l, panel), { [panel]: _, ...tiles } = out.tiles
@@ -342,14 +359,14 @@ export function resized(b: Box, edges: Edges, dx: number, dy: number, min: Size,
 
 // ---- as it is kept
 
-/** Whether two have the same panels in the same places, however large each is. */
+/** Whether two have the same panels in the same places, however large each is, and the dashboard in the same columns and rows. */
 export function sameShape(l: Layout, m: Layout): boolean {
   const shape = (n: Dock | null): unknown => (n === null ? null : isLeaf(n) ? n.panel : [n.dir, shape(n.a), shape(n.b)])
-  const all = (x: Layout) => JSON.stringify([shape(x.dock), x.floats.map((f) => [f.panel, f.ax, f.ay]).sort(), Object.keys(x.tiles).sort()])
+  const all = (x: Layout) => JSON.stringify([shape(x.dock), x.floats.map((f) => [f.panel, f.ax, f.ay]).sort(), Object.keys(x.tiles).sort(), x.grid && [x.grid.columns, x.grid.rows]])
   return all(l) === all(m)
 }
 export const writeLayout = (l: Layout): string =>
-  JSON.stringify({ dock: l.dock, floats: l.floats, tiles: Object.fromEntries(Object.entries(l.tiles).map(([id, t]) => [id, (JSON.parse(writeTiles([t])) as unknown[])[0]])) })
+  JSON.stringify({ dock: l.dock, floats: l.floats, ...(l.grid && { grid: l.grid }), tiles: Object.fromEntries(Object.entries(l.tiles).map(([id, t]) => [id, (JSON.parse(writeTiles([t])) as unknown[])[0]])) })
 
 type Raw = Record<string, unknown>
 const isRaw = (x: unknown): x is Raw => typeof x === 'object' && x !== null && !Array.isArray(x)
@@ -385,6 +402,8 @@ export function readLayout(value: unknown): Layout | undefined {
     return [{ panel: f['panel'], ax: third(f['ax']), ay: third(f['ay']), x, y, w: Math.max(min.w, w), h: Math.max(min.h, h) }]
   })
   if (!whole && floats.length === 0 && raw['dock'] !== null) return undefined
+  const g = raw['grid'], many = (n: number, most: number) => clamp(Math.round(n), 1, most)
+  const grid = isRaw(g) && isNumber(g['columns']) && isNumber(g['rows']) ? { columns: many(g['columns'], MOST_GRID.columns), rows: many(g['rows'], MOST_GRID.rows) } : undefined
   // a tile that is nowhere is not kept
-  return { dock: whole, floats, tiles: Object.fromEntries(Object.entries(tiles).filter(([id]) => seen.has(id))) }
+  return { dock: whole, floats, ...(grid && { grid }), tiles: Object.fromEntries(Object.entries(tiles).filter(([id]) => seen.has(id))) }
 }

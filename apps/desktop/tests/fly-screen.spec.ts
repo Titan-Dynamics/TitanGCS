@@ -97,7 +97,7 @@ test('the dashboard: Titan Planner’s tiles, moved by dragging, edited in their
 
   // the menu is TP's: a tile goes, and another comes after the one pressed
   await tiles.nth(1).click({ button: 'right' })
-  await expect(page.getByRole('menuitem')).toHaveText(['Add', 'Edit', 'Remove', 'Reset'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Add', 'Edit', 'Remove', 'Reset', 'Columns and Rows'])
   await choose(page, 'Remove')
   await expect(tiles).toHaveCount(14)
   await tiles.nth(0).click({ button: 'right' })

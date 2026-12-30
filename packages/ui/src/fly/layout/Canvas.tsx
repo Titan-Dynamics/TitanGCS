@@ -74,6 +74,8 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
     if (!id || !byId.get(id)) return <EmptyState icon="plug" title="Nothing to show">This panel is of a plugin that is not turned on.</EmptyState>
     return <Pages ids={[id]} open={id} />
   }
+  // the panel the dashboard is seen in, which has the button for its columns and rows
+  const dash = has(layout, DASHBOARD) ? DASHBOARD : has(layout, TABS) && groups.open.hud === tabIn(DASHBOARD) ? TABS : has(layout, UNDER) && groups.open.map === tabIn(DASHBOARD) ? UNDER : undefined
   // always in the same order in the page, whichever is over which: an element that is moved in it would start over
   const panels = [...solved.boxes].sort(([a], [b]) => (a < b ? -1 : 1)), order = now.floats.map((f) => f.panel)
   return (
@@ -93,7 +95,7 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
             onDone={(size) => { setLive(undefined); if (size !== undefined) keepLayout(setShare(layout, b.path, size / b.room)) }} onReset={() => keepLayout(setShare(layout, b.path, undefined))} />
         ))}
         {room && panels.length === 0 && !editing && <EmptyState icon="layout" title="Nothing on this screen"><Button onClick={() => edit(true)}>Edit layout</Button></EmptyState>}
-        {editing && room && <EditLayer layout={now} kept={layout} solved={solved} room={room} arrange={arrange} viewOf={viewOf} setLive={setLive} />}
+        {editing && room && <EditLayer layout={now} kept={layout} solved={solved} room={room} arrange={arrange} viewOf={viewOf} setLive={setLive} dash={dash} />}
       </div>
       {editing && room && <Tray layout={layout} room={room} groups={groups} arrange={arrange} />}
     </div>

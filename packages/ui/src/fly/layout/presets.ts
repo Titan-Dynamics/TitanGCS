@@ -1,6 +1,6 @@
 /** The layouts there are to start from. Each is made anew: a person's own starts as a copy of one. */
 import { defaults, tileOf, type DashboardTile } from '@tgcs/core/dashboard/tiles.ts'
-import { DASHBOARD, HUD, MAP, split, TABS, UNDER, type Float, type Layout } from './model.ts'
+import { DASHBOARD, gridSize, HUD, MAP, split, TABS, UNDER, type Float, type Layout } from './model.ts'
 
 export interface Preset { id: string; label: string; tip: string; layout: Layout }
 
@@ -16,10 +16,14 @@ const UNDER_CONTROLS = 104, OVER_FOOT = 84
 const values = ['alt', 'groundspeed', 'airspeed', 'verticalspeed', 'battery_voltage', 'DistToHome'], TILE = { w: 124, h: 68, gap: 8 }
 const at = (i: number) => Math.round((i - (values.length - 1) / 2) * (TILE.w + TILE.gap))
 
+const row = { columns: 8, rows: 1 }
 export const classic: Layout = { dock: split('across', column, side, HUD_SIDE), floats: [], tiles: {} }
 export const presets: readonly Preset[] = [
   { id: 'classic', label: 'Classic', tip: 'HUD and tabs on the left, map on the right', layout: classic },
   { id: 'mirrored', label: 'Map left', tip: 'Map on the left, HUD and tabs on the right', layout: { dock: split('across', side, column, 1 - HUD_SIDE), floats: [], tiles: {} } },
+  { id: 'bar', label: 'Bottom bar', tip: 'HUD, tabs and map, over a row of dashboard tiles', layout: {
+    dock: { dir: 'down', a: split('across', column, side, 0.4), b: { panel: DASHBOARD }, px: { of: 'b', size: gridSize(row).h } }, floats: [], tiles: {}, grid: row,
+  } },
   { id: 'map', label: 'Full map', tip: 'Map everywhere, with the HUD and the dashboard floating over it', layout: {
     dock: split('down', MAP, UNDER), tiles: {},
     floats: [float(HUD, -1, -1, 12, UNDER_CONTROLS, 340, 255), float(DASHBOARD, 0, 1, 0, OVER_FOOT, 620, 204)],

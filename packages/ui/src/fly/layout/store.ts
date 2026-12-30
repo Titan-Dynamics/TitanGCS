@@ -21,23 +21,23 @@ export function useLayout(): Layout {
   return useMemo(() => (void swapped, readLayout(text) ?? before()), [text, swapped])
 }
 
-interface Editing { on: boolean; /** what Undo goes back to, the newest last, and what Redo goes on to */ past: readonly Layout[]; future: readonly Layout[] }
+interface Editing { on: boolean; /** the layout as it was last left here: the setting can for a moment be an earlier one again, as main says each change back */ now?: Layout | undefined; /** what Undo goes back to, the newest last, and what Redo goes on to */ past: readonly Layout[]; future: readonly Layout[] }
 export const useEditing = create<Editing>(() => ({ on: false, past: [], future: [] }))
 /** each start has its own Undo */
-export const edit = (on: boolean): void => useEditing.setState({ on, past: [], future: [] })
+export const edit = (on: boolean): void => useEditing.setState({ on, now: on ? layoutNow() : undefined, past: [], future: [] })
 const MOST = 100
 
 /** Keeps a layout at once, as every change of one is: there is nothing to save. */
 export function keepLayout(next: Layout): void {
-  const was = layoutNow(), text = writeLayout(next)
+  const was = useEditing.getState().now ?? layoutNow(), text = writeLayout(next)
   if (text === writeLayout(was)) return
-  if (useEditing.getState().on) useEditing.setState((s) => ({ past: [...s.past, was].slice(-MOST), future: [] }))
+  if (useEditing.getState().on) useEditing.setState((s) => ({ now: next, past: [...s.past, was].slice(-MOST), future: [] }))
   writeSetting(LAYOUT, text)
 }
 function step(from: 'past' | 'future', to: 'past' | 'future'): void {
   const s = useEditing.getState(), next = s[from].at(-1)
   if (!next) return
-  useEditing.setState({ [from]: s[from].slice(0, -1), [to]: [...s[to], layoutNow()] })
+  useEditing.setState({ now: next, [from]: s[from].slice(0, -1), [to]: [...s[to], s.now ?? layoutNow()] })
   writeSetting(LAYOUT, writeLayout(next))
 }
 export const undo = (): void => step('past', 'future')
