@@ -212,8 +212,10 @@ test('the HUD: its three styles, the marks that open their windows, its menu and
   expect(await ratio()).toBeCloseTo(4 / 3, 1)
   await menu('Aspect Ratio', '16:9')
   await expect.poll(ratio).toBeCloseTo(16 / 9, 1)
-  await menu('Aspect Ratio', '4:3')
+  // 4:3 while there is no video
+  await menu('Aspect Ratio', 'Auto')
   await expect.poll(ratio).toBeCloseTo(4 / 3, 1)
+  await expect.poll(async () => (await settings(userData))['HUD_SixteenXNine']).toBeUndefined()
 
   // the ground's other color: TP's brown in place of the theme's green
   await menu('Alt Ground Color')

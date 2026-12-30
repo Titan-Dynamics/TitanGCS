@@ -1,14 +1,24 @@
 /** The HUD's shape, which its own menu and CONFIG's Planner page change. */
 import { useSetting, writeSetting } from '../../stores/index.ts'
+import { useVideo } from '../../video/store.ts'
 
-export type Aspect = '4:3' | '16:9' | 'free'
-/** 4:3 until another is chosen, by the maintainer */
-export function useAspect(): Aspect {
-  const [wide] = useSetting('HUD_SixteenXNine', false)
-  const [free] = useSetting('HUD_Freeform', false)
-  return free ? 'free' : wide ? '16:9' : '4:3'
+export type Shape = '4:3' | '16:9' | 'free'
+/** What is chosen. `auto`: as the video is */
+export type Aspect = 'auto' | Shape
+
+const WIDE = 'HUD_SixteenXNine', FREE = 'HUD_Freeform'
+/** The one of the two that a picture is nearer to: 14:9 is halfway. 4:3 while there is none. */
+export const shapeOf = ({ width, height }: { width: number; height: number }): Shape => (width > 0 && width / height >= 14 / 9 ? '16:9' : '4:3')
+/** Auto until another is chosen, by the maintainer */
+export function useAspectChoice(): Aspect {
+  const [wide] = useSetting(WIDE, ''), [free] = useSetting(FREE, false)
+  return free ? 'free' : wide === '' ? 'auto' : wide.toLowerCase() === 'true' ? '16:9' : '4:3'
+}
+export function useAspect(): Shape {
+  const choice = useAspectChoice(), video = useVideo((s) => shapeOf(s.hud))
+  return choice === 'auto' ? video : choice
 }
 export function setAspect(a: Aspect): void {
-  if (a !== 'free') writeSetting('HUD_SixteenXNine', a === '16:9')
-  writeSetting('HUD_Freeform', a === 'free')
+  if (a !== 'free') writeSetting(WIDE, a === 'auto' ? null : a === '16:9')
+  writeSetting(FREE, a === 'free')
 }

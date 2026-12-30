@@ -18,7 +18,7 @@ import { OVERLAY } from '../../video/store.ts'
 import { pluginMenu, usePluginHud } from '../../plugins/parts.tsx'
 import { GpsDetails } from '../../shell/Gps.tsx'
 import { showWindow } from '../../windows/WindowHost.tsx'
-import { setAspect, useAspect, type Aspect } from './aspect.ts'
+import { setAspect, useAspect, useAspectChoice, type Aspect } from './aspect.ts'
 import { hudData, itemText } from './data.ts'
 import { hudItems, ITEMS, TITAN_WIND } from './items.ts'
 import { hudView, hudViews, isAltGround, STYLE, TEXT, textSizes, VIGNETTE, type HudChoices } from './views.ts'
@@ -125,7 +125,7 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
   const live = useScreenShown()
   const video = useHudVideo() && !overlay
   const { data, options, aspect, showCells, view, choices, itemsMenu } = useHud(overlay || video, live)
-  const [marks] = useSetting(OVERLAY, true)
+  const [marks] = useSetting(OVERLAY, true), chosen = useAspectChoice()
   // ours: the HUD eased between the vehicle's reports, as its model on the map is, until it is turned off
   const [smooth] = useSetting(SMOOTH, true)
   const [menu, setMenu] = useState<{ x: number; y: number }>()
@@ -148,7 +148,7 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
   const entries: MenuEntry[] = [
     { label: 'HUD Style', items: hudViews.map((v) => ({ label: v.label, checked: view === v, onSelect: () => writeSetting(STYLE, v.label) })) },
     ...(view.menu?.(choices) ?? []),
-    { label: 'Aspect Ratio', items: aspects.map((a) => ({ label: a.label, checked: aspect === a.id, onSelect: () => setAspect(a.id) })) },
+    { label: 'Aspect Ratio', items: aspects.map((a) => ({ label: a.label, checked: chosen === a.id, onSelect: () => setAspect(a.id) })) },
     ...itemsMenu,
     ...plugins.itemsMenu,
     { label: 'User Items', onSelect: () => setPicking(true) },
@@ -182,7 +182,7 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
 
 const popOutHud = () => void desktop.call('window.popOut', { view: 'hud', title: 'HUD', width: 640, height: 400 }).catch(console.error)
 
-const aspects: { id: Aspect; label: string }[] = [{ id: '4:3', label: '4:3' }, { id: '16:9', label: '16:9' }, { id: 'free', label: 'Freeform' }]
+const aspects: { id: Aspect; label: string }[] = [{ id: 'auto', label: 'Auto' }, { id: '4:3', label: '4:3' }, { id: '16:9', label: '16:9' }, { id: 'free', label: 'Freeform' }]
 
 async function toggleCells(shown: boolean): Promise<void> {
   if (shown) return writeSetting('HUD_showbatterycell', false)
