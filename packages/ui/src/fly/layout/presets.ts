@@ -26,7 +26,7 @@ export const presets: readonly Preset[] = [
   { id: 'bar', label: 'Bottom bar', tip: 'HUD, tabs and map, over a row of dashboard tiles', layout: {
     dock: { dir: 'down', a: split('across', column, side, 0.4), b: { panel: DASHBOARD }, px: { of: 'b', size: gridSize(row).h } }, floats: [], tiles: {}, grid: row,
   } },
-  // both by the maintainer: the map alone, and no tabs under it
+  // by the maintainer: the map alone, and no tabs under it; and so Full HUD
   { id: 'map', label: 'Full map', tip: 'Map everywhere, with the HUD and the dashboard floating over it', layout: {
     dock: leaf(MAP), tiles: {}, floats: [float(DASHBOARD, 1, 1, 8, 8, 620, 204), float(HUD, -1, 1, 8, 8, 640, 480)],
   } },
@@ -35,8 +35,7 @@ export const presets: readonly Preset[] = [
     floats: [video, ...values.map((_, i) => float(`tile:${i + 1}`, 0, 1, at(i), OVER_CREDIT, TILE.w, TILE.h))],
   } },
   { id: 'video', label: 'Full HUD', tip: 'HUD and video everywhere, with the map floating over it', layout: {
-    dock: split('down', HUD, UNDER), tiles: {},
-    floats: [float(MAP, 1, 1, 12, 50, leastFloating(MAP).w, leastFloating(MAP).h)],
+    dock: leaf(HUD), tiles: {}, floats: [float(MAP, 1, 1, 8, 8, leastFloating(MAP).w, leastFloating(MAP).h)],
   } },
   { id: 'columns', label: 'Three columns', tip: 'HUD and dashboard, map, and tabs', layout: {
     dock: split('across', split('down', HUD, DASHBOARD), split('across', MAP, TABS, 0.62), 0.3), floats: [], tiles: {},
