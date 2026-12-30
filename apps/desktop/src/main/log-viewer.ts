@@ -20,6 +20,13 @@ export class LogViewer {
   readonly #options: BrowserWindowConstructorOptions
   #win: BrowserWindow | undefined
   #path = ''
+  /** the app's theme, for its pages and for the window before there is a page */
+  #css = ''
+  #ground = ''
+  /** its windows: with a log, and with a plot */
+  readonly #wins = new Set<BrowserWindow>()
+  /** the style sheet each page has from here */
+  readonly #sheets = new WeakMap<BrowserWindow, string>()
 
   /** `options`: what every window of the app has. */
   constructor(options: BrowserWindowConstructorOptions) {
@@ -37,6 +44,24 @@ export class LogViewer {
   }
   close(): void {
     this.#win?.close()
+  }
+  /** Gives it the app's theme, and what is open of it. */
+  dress(css: string, ground: string): void {
+    this.#css = css
+    this.#ground = ground
+    for (const win of this.#wins) void this.#lay(win)
+  }
+  /** Over the page's own styles, in the place of what was laid there before. */
+  async #lay(win: BrowserWindow, fresh = false): Promise<void> {
+    win.setBackgroundColor(this.#ground)
+    try {
+      const old = fresh ? undefined : this.#sheets.get(win)
+      this.#sheets.set(win, await win.webContents.insertCSS(this.#css))
+      if (old !== undefined) await win.webContents.removeInsertedCSS(old)
+    } catch (e) {
+      // the page went meanwhile
+      if (!win.isDestroyed()) console.error(`The log viewer has its own colors: ${String(e)}`)
+    }
   }
 
   #open(beside: BrowserWindow): BrowserWindow {
@@ -58,7 +83,7 @@ export class LogViewer {
     const width = Math.min(Math.round(bounds.width * SHARE), workArea.width), height = Math.min(Math.round(bounds.height * SHARE), workArea.height)
     const at = { x: workArea.x + Math.round((workArea.width - width) / 2), y: workArea.y + Math.round((workArea.height - height) / 2) }
     const web = { session: s, sandbox: true, contextIsolation: true, nodeIntegration: false }
-    const win = new BrowserWindow({ width, height, ...at, minWidth: 640, minHeight: 400, ...this.#options, webPreferences: web })
+    const win = new BrowserWindow({ width, height, ...at, minWidth: 640, minHeight: 400, ...this.#options, backgroundColor: this.#ground, webPreferences: web })
     if (underTest) win.showInactive()
     win.on('page-title-updated', (e) => e.preventDefault())
     win.on('closed', () => { this.#win = undefined })
@@ -72,8 +97,11 @@ export class LogViewer {
       if (/^https?:/.test(url) && !underTest) void shell.openExternal(url)
     }
     const c = win.webContents
+    this.#wins.add(win)
+    win.on('closed', () => { this.#wins.delete(win) })
+    c.on('did-navigate', () => void this.#lay(win, true))
     c.setWindowOpenHandler(({ url }) => {
-      if (ours(url)) return { action: 'allow', overrideBrowserWindowOptions: { ...this.#options, show: true } }
+      if (ours(url)) return { action: 'allow', overrideBrowserWindowOptions: { ...this.#options, backgroundColor: this.#ground, show: true } }
       outside(url)
       return { action: 'deny' }
     })

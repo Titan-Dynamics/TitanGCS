@@ -93,7 +93,7 @@ Tests: `apps/desktop/tests/logs.spec.ts` (logs.spec), `apps/desktop/tests/logs.s
 
 ## View Log
 
-- View Log opens a `.bin` or a `.tlog` in the UAV Log Viewer, a website, in a window of its own (`main/log-viewer.ts`). The log is read from this computer and not sent anywhere; the site can read that one log alone. One window: another log takes the place of the one before (logs.spec).
+- View Log opens a `.bin` or a `.tlog` in the UAV Log Viewer, a website, in a window of its own (`main/log-viewer.ts`). The log is read from this computer and not sent anywhere; the site can read that one log alone. One window: another log takes the place of the one before, and it has the app's theme (`logs/viewer.ts`; logs.spec).
 - Text logs and ULogs, and every log in a browser, open in Log Browse, as Review Log [Legacy] in the Logs tab's Tools does.
 
 ## Not ported

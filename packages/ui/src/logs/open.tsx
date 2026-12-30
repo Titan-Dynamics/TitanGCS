@@ -5,6 +5,7 @@ import { ErrorBoundary } from '../shell/ErrorBoundary.tsx'
 import { inBrowser } from '../stores/browser.ts'
 import { desktop, readSetting, writeSetting } from '../stores/index.ts'
 import { closeWindow, showNode } from '../windows/WindowHost.tsx'
+import { showViewer } from './viewer.ts'
 
 const LogBrowse = lazy(() => import('./LogBrowse.tsx'))
 export const LOG_FILTERS = [{ name: 'Logs', extensions: ['bin', 'log', 'tlog', 'ulg'] }, { name: 'All files', extensions: ['*'] }]
@@ -59,7 +60,7 @@ export function browseLog(path: string, id = `logbrowse ${Date.now()} ${Math.ran
  */
 export function openLog(path: string): void {
   if (inBrowser || /\.(log|ulg)$/i.test(path)) return browseLog(path)
-  desktop.call('window.logViewer', { path }).catch((e: unknown) => showError('View Log', e))
+  showViewer(path)
 }
 /** View Log: asks for a log and opens it. */
 export async function viewLog(): Promise<void> {

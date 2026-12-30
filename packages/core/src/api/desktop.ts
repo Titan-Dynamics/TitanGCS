@@ -69,8 +69,11 @@ export const desktopMethods = {
   'window.inMain': method(z.object({ id: z.string() })).returns<void>(),
   /** From a window that was made ready before anything was asked for (`?view=`): what it is to show, once something is. */
   'window.view': method(z.object({})).returns<{ view: string; title: string }>(),
-  /** Opens a log of this computer, by its path, in the UAV Log Viewer, a website, in a window of its own. */
-  'window.logViewer': method(z.object({ path: z.string() })).returns<void>(),
+  /**
+   * Opens a log of this computer, by its path, in the UAV Log Viewer, a website, in a window of its own. `css`: the app's
+   * theme for it; without a path that alone is changed, where it is open.
+   */
+  'window.logViewer': method(z.object({ path: z.string().optional(), css: z.string() })).returns<void>(),
   'window.fullScreen': method(z.object({ on: z.boolean().optional() })).returns<boolean>(),
   /** macOS alone; the other systems have none. */
   'window.touchBar': method(touchBar).returns<void>(),

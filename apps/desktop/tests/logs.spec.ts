@@ -111,7 +111,7 @@ test('Log Index lists the logs with their flights, flags a damaged one, opens an
 test.describe('the log viewer, a website', () => {
   // in its place a page that says which log it was given and how large that is
   test.use({ env: async ({}, use) => { // eslint-disable-line no-empty-pattern -- Playwright asks for the braces
-    const site = createServer((_q, r) => r.setHeader('content-type', 'text/html').end(`<body><script>
+    const site = createServer((_q, r) => r.setHeader('content-type', 'text/html').end(`<style>:root{--bg:#010203}</style><body><script>
       const q = new XMLHttpRequest(), url = decodeURIComponent(location.search.split('?file=')[1])
       q.open('GET', url)
       q.responseType = 'arraybuffer'
@@ -135,6 +135,14 @@ test.describe('the log viewer, a website', () => {
     await choose(app, second)
     await view.click()
     await expect(viewer.getByText(`log://file/${encodeURIComponent('a second #1.bin')} ${size}`)).toBeVisible()
+    // it has the app's colors over its own, and those of another theme as the app does
+    const ground = (p: Page, name: string) => p.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name)
+    const same = async () => { await expect.poll(async () => await ground(viewer, '--bg') === await ground(page, '--tk-surface-window')).toBe(true) }
+    await same()
+    const dark = await ground(viewer, '--bg')
+    await page.getByRole('button', { name: 'Use the light theme' }).click()
+    await expect.poll(() => ground(viewer, '--bg')).not.toBe(dark)
+    await same()
     const titles = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.getTitle()).filter((t) => t.startsWith('Log Viewer')))
     expect(await titles()).toEqual(['Log Viewer \u2014 a second #1.bin'])
     await choose(app, text)

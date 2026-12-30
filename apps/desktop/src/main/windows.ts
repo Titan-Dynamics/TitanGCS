@@ -312,7 +312,8 @@ export class Windows {
     return this.#given.get(win) ?? Promise.reject(new Error('This window was not made ready'))
   }
 
-  viewLog(path: string, from: BrowserWindow): Promise<void> {
-    return this.#viewer.show(path, from)
+  async viewLog(path: string | undefined, css: string, from: BrowserWindow): Promise<void> {
+    this.#viewer.dress(css, colors(this.#settings).ground)
+    if (path !== undefined) await this.#viewer.show(path, from)
   }
 }
