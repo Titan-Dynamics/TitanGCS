@@ -10,7 +10,7 @@ import { sizeText } from '../fly/tlogs/log-index.ts'
 import { pickProvider, useProviders } from '../map/index.ts'
 import { tileUrl } from '../stores/browser.ts'
 import { desktop, services, useSetting } from '../stores/index.ts'
-import { browseLog, chooseFolder, fileName, showInFolder } from './open.tsx'
+import { chooseFolder, fileName, openLog, showInFolder } from './open.tsx'
 import { convertTo } from './run.ts'
 import { thumbOf } from './thumb.ts'
 import { countText } from './vehicle-logs.ts'
@@ -117,7 +117,7 @@ export default function LogIndex() {
   const menu = useContextMenu(() => {
     const here = pressed.current
     return !here ? [] : [
-    { label: 'View Log', disabled: here.damaged, onSelect: () => browseLog(here.path) }, { label: 'Open Log Folder', onSelect: () => showInFolder(here.path) },
+    { label: 'View Log', disabled: here.damaged, onSelect: () => openLog(here.path) }, { label: 'Open Log Folder', onSelect: () => showInFolder(here.path) },
     { label: 'Copy path', onSelect: () => toClipboard(here.path) }, 'divider', { label: 'Delete…', tone: 'danger', onSelect: () => void remove([here]) },
     ]
   }, 'Log')
@@ -133,7 +133,7 @@ export default function LogIndex() {
     { id: 'duration', header: 'Duration', width: 80, align: 'right', sort: (l) => sound(l)?.duration, render: (l) => <span className="n t2">{l.damaged ? '' : durationText(l.duration)}</span> },
     { id: 'photos', header: 'Photos', width: 60, align: 'right', sort: (l) => sound(l)?.photos, render: (l) => <span className="n t2">{sound(l)?.photos || ''}</span> },
     { id: 'size', header: 'Size', width: 76, align: 'right', sort: (l) => l.size, render: (l) => <span className="n t2">{sizeText(l.size)}</span> },
-    { id: 'view', header: '', width: 104, align: 'right', render: (l) => <Button size="small" disabled={l.damaged} onClick={() => browseLog(l.path)}>View Log</Button> },
+    { id: 'view', header: '', width: 104, align: 'right', render: (l) => <Button size="small" disabled={l.damaged} onClick={() => openLog(l.path)}>View Log</Button> },
   ]
   return (
     <div className="li col g8">
@@ -145,7 +145,7 @@ export default function LogIndex() {
         <Button size="small" disabled={busy !== undefined} onClick={scan}>Refresh</Button>
       </div>
       <div className="col grow" onContextMenu={menu.onContextMenu}>
-        <VirtualTable label="Logs" rows={shown} columns={columns} rowKey={(l) => l.path} rowHeight={72} selected={at} onSelect={(l) => setAt(l.path)} onActivate={(l) => !l.damaged && browseLog(l.path)} onRowContextMenu={(l) => { pressed.current = l }} rowClass={(l) => (l.damaged ? 'bad' : undefined)}
+        <VirtualTable label="Logs" rows={shown} columns={columns} rowKey={(l) => l.path} rowHeight={72} selected={at} onSelect={(l) => setAt(l.path)} onActivate={(l) => !l.damaged && openLog(l.path)} onRowContextMenu={(l) => { pressed.current = l }} rowClass={(l) => (l.damaged ? 'bad' : undefined)}
           empty={!busy && <EmptyState icon={error ? 'warn' : 'folder'} title={error ? 'The log folder could not be read' : 'No logs'}>{error || (search ? 'None matches the search.' : 'There are no logs in this folder.')}</EmptyState>} />
         {menu.menu}
       </div>

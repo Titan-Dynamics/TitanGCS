@@ -164,7 +164,7 @@ test('a file that is picked is opened by the workers too', async ({ app: { page 
     Object.assign(window, { showOpenFilePicker: async () => [at] })
   })
   await page.getByRole('button', { name: 'TOOLS' }).click()
-  await page.getByRole('button', { name: 'Open: Log Browse' }).click()
+  await page.getByRole('button', { name: 'Open: Review Log [Legacy]' }).click()
   await page.getByRole('button', { name: 'Load A Log' }).click()
   // the services have read it, and say what it is not
   await expect(page.getByRole('dialog').filter({ hasText: 'picked.param' }).first()).toBeVisible()

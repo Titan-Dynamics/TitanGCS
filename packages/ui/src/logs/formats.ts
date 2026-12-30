@@ -23,4 +23,6 @@ export const formatOf = (to: LogFormatName): Format => formats.find((f) => f.to 
 const ending = (path: string) => /\.([^.\\/]+)$/.exec(path)?.[1]?.toLowerCase() ?? ''
 export const takes = (f: Format, path: string): boolean => f.of.includes(ending(path))
 
+/** The log Auto Analysis checks. */
+export const useAnalysis = create<{ path?: string }>(() => ({}))
 export const useConvert = create<{ paths: readonly string[]; to: LogFormatName }>(() => ({ paths: [], to: 'kmz' }))

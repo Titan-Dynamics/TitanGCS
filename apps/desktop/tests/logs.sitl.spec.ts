@@ -1,10 +1,12 @@
 /** A short flight of ArduPilot's simulator, and its log: downloaded in the app, opened, and the height it flew is on the graph. */
+import { readdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { shot } from './app.ts'
 import { arm, chooseMode, connect, expect, test } from './sitl.ts'
 
 test.setTimeout(400_000)
 
-test('a flight’s log is listed, downloaded, opened and graphed, and the logs are erased', async ({ page, sitl }) => {
+test('a flight’s log is listed, downloaded, opened and graphed, and the logs are erased', async ({ started, page, sitl }) => {
   await connect(page, sitl)
   await expect(page.locator('.fly-where button.pill:has(.note)')).toBeVisible({ timeout: 60_000 })
   await chooseMode(page, 'Guided')
@@ -34,7 +36,7 @@ test('a flight’s log is listed, downloaded, opened and graphed, and the logs a
   await expect(logs.getByRole('checkbox', { name: 'Log 1', exact: true })).toBeVisible({ timeout: 60_000 })
   await logs.getByRole('row').nth(1).click()
   await expect(page.getByText(/^1 log selected, /)).toBeVisible()
-  const download = page.getByRole('button', { name: /^Download( \d+)?$/ })
+  const download = page.getByRole('button', { name: 'Download Selected' })
   // the simulator sends it in seconds: it is cancelled the moment some of it has come, faster than a click from here
   await page.evaluate(() => {
     const seen = new MutationObserver(() => {
@@ -55,7 +57,12 @@ test('a flight’s log is listed, downloaded, opened and graphed, and the logs a
   await logs.getByRole('row').nth(1).click()
   await download.click()
   await expect(page.getByText(/^Downloaded 1 log to /)).toBeVisible({ timeout: 240_000 })
-  await logs.getByRole('button', { name: 'Saved' }).click()
+  await expect(logs.getByRole('button', { name: 'Saved' })).toBeVisible()
+  const folder = /^Downloaded 1 log to (.+)$/.exec(await page.getByText(/^Downloaded 1 log to /).innerText())![1]!
+  const file = join(folder, (await readdir(folder)).find((f) => f.endsWith('.bin'))!)
+  await started.app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [f] }) }, file)
+  await page.getByRole('button', { name: /^The log index, and/ }).click()
+  await page.getByRole('menuitem', { name: 'Review log [legacy]' }).click()
 
   const w = page.getByRole('dialog', { name: 'Log Browse' })
   await expect(w.getByText('ArduCopter V')).toBeVisible({ timeout: 30_000 })

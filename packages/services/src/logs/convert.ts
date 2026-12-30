@@ -112,7 +112,7 @@ async function convertOne(path: string, to: LogFormatName, folder: string, o: Pa
   try {
     await withLog(path, ctx, `Converting ${basename(path)}`, 0.3, (log) => exportLog(log, to, (suffix) => {
       const target = base + suffix
-      if (to === 'kmz') {
+      if (to === 'kmz' || to === 'tour') {
         const t = new TextSink()
         texts.set(target.replace(/\.kml$/, '.kmz'), t)
         return t

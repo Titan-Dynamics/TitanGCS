@@ -13,7 +13,8 @@ export interface Status { text: string; tone: StatusTone }
 export interface Job { kind: 'list' | 'download' | 'stream'; vehicle: VehicleKey; stop: AbortController; stopping: boolean; /** 0 to 100; -1 when that isn't known */ percent: number; /** the log that is coming, and its own percent */ log?: number; logPercent?: number }
 export const useDataflash = create<{ lists: Readonly<Record<VehicleKey, Listed>>; job: Job | undefined; status: Status | undefined; lastFile: string | undefined }>(() => ({ lists: {}, job: undefined, status: undefined, lastFile: undefined }))
 const set = useDataflash.setState
-const say = (text: string, tone: StatusTone = 'info') => set({ status: { text, tone } })
+/** Under the list. */
+export const say = (text: string, tone: StatusTone = 'info') => set({ status: { text, tone } })
 const jobIs = (part: Partial<Job>) => set((s) => (s.job ? { job: { ...s.job, ...part } } : s))
 const listIs = (vehicle: VehicleKey, part: Partial<Listed>) => set((s) => ({ lists: { ...s.lists, [vehicle]: { ...(s.lists[vehicle] ?? { logs: [], ticked: new Set(), saved: new Map() }), ...part } } }))
 
@@ -69,7 +70,8 @@ export async function listLogs(): Promise<void> {
   try {
     const logs = await link.call('dataflash.list', { vehicle }, { signal, onProgress: (p) => jobIs({ percent: p.percent }) })
     listIs(vehicle, { logs: logs.sort((a, b) => b.id - a.id) })
-    say(logs.length === 0 ? 'There are no logs on the vehicle.' : 'Tick the logs to download, or download them all.')
+    if (logs.length === 0) say('There are no logs on the vehicle.')
+    else set({ status: undefined })
   } catch (e) {
     if (signal.aborted) say('Stopped.')
     else say(`Couldn't get the list of logs: ${reason(e)}`, 'error')
@@ -87,7 +89,8 @@ export function tickLogs(vehicle: VehicleKey, ids: readonly number[], on: boolea
   else ticked.delete(id)
   listIs(vehicle, { ticked })
   const size = list.logs.reduce((n, l) => n + (ticked.has(l.id) ? l.size : 0), 0)
-  say(ticked.size === 0 ? 'Tick the logs to download, or download them all.' : `${countText(ticked.size, 'log')} selected, ${sizeText(size)}`)
+  if (ticked.size === 0) set({ status: undefined })
+  else say(`${countText(ticked.size, 'log')} selected, ${sizeText(size)}`)
 }
 
 /** One after another; what came of one that was stopped is kept, and the next download of it goes on from there. */

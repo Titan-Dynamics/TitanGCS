@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react'
 import type { AnalysisStatus, LogAnalysis } from '@tgcs/core/api/services-logs.ts'
 import { Button, cx, EmptyState, ProgressBar, showError, toast } from '../components/index.ts'
 import { desktop, services } from '../stores/index.ts'
-import { browseLog, chooseLog, fileName } from './open.tsx'
+import { useAnalysis } from './formats.ts'
+import { chooseLog, fileName, openLog } from './open.tsx'
 import { useOpenLog } from './use-log.ts'
 
 const looks: Record<AnalysisStatus, readonly [string, string]> = { GOOD: ['gn', 'Good'], WARN: ['yl', 'Warning'], FAIL: ['rd', 'Failed'], NA: ['t3', 'Not in the log'], UNKNOWN: ['t3', 'Unknown'] }
 export default function Analysis() {
-  const [path, setPath] = useState<string>()
+  const { path } = useAnalysis()
   const opening = useOpenLog(path)
   const id = opening.state === 'open' ? opening.info.id : undefined
   const [result, setResult] = useState<LogAnalysis>()
@@ -35,9 +36,9 @@ export default function Analysis() {
   return (
     <div className="col g10 la">
       <div className="fx g8">
-        <Button size="small" variant="primary" onClick={() => void chooseLog('Auto Analysis', [{ name: 'Dataflash logs', extensions: ['bin', 'log'] }]).then((p) => p && setPath(p))}>Open Log</Button>
+        <Button size="small" variant="primary" onClick={() => void chooseLog('Auto Analysis', [{ name: 'Dataflash logs', extensions: ['bin', 'log'] }]).then((p) => p && useAnalysis.setState({ path: p }))}>Open Log</Button>
         <span className="t2 s12 el grow">{path && fileName(path)}</span>
-        <Button size="small" disabled={!path} onClick={() => path && browseLog(path)}>View Log</Button>
+        <Button size="small" disabled={!path} onClick={() => path && openLog(path)}>View Log</Button>
         <Button size="small" disabled={!result} onClick={() => void save()}>Save the report</Button>
       </div>
       {result ? (

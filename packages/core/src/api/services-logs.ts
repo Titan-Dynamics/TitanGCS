@@ -89,8 +89,9 @@ export interface MagOffsets { compass: string; /** the offsets the log was made 
  * asked for. `param`. `waypoints`: each mission and the rally points. `mat`: MATLAB. `rinex`: raw GPS. `dashware`. `rtcm`: the
  * corrections a telemetry log has. `split`: a .bin in `pieces`. `anonymous`: positions moved by an unknown distance. `files`:
  * the files a log has in FILE messages.
+ * `tour`: the flight seen from the vehicle, which `kmz` makes too.
  */
-export const LOG_FORMATS = ['kmz', 'gpx', 'log', 'csv', 'param', 'waypoints', 'mat', 'rinex', 'dashware', 'rtcm', 'split', 'anonymous', 'files'] as const
+export const LOG_FORMATS = ['kmz', 'tour', 'gpx', 'log', 'csv', 'param', 'waypoints', 'mat', 'rinex', 'dashware', 'rtcm', 'split', 'anonymous', 'files'] as const
 export type LogFormatName = (typeof LOG_FORMATS)[number]
 
 const id = z.string()

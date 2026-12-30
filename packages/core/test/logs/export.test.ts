@@ -160,6 +160,7 @@ describe('exports', () => {
     expect(kml).toContain('<heading>350</heading><tilt>2</tilt><roll>-1</roll>')
     expect(text(files['-fp.kml'])).toContain('<gx:duration>1</gx:duration>')
     expect(() => run(bin(), 'waypoints')).toThrow('no mission')
+    expect(Object.keys(run(flight(), 'tour'))).toEqual(['-fp.kml'])
     expect(() => run(fromText('FMT, 2, 0, ATT, Qccc, TimeUS,Roll,Pitch,Yaw\nATT, 1, 1, 1, 1\n'), 'gpx')).toThrow('no GPS positions')
   })
   it('writes GPX with its times in UTC', () => {

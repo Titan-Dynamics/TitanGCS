@@ -12,6 +12,7 @@ import type { platformMethods } from '@tgcs/core/api/platform.ts'
 import type { Handlers } from '@tgcs/core/rpc/index.ts'
 import type { Flashing } from './flashing.ts'
 import type { Launches } from './launch.ts'
+import { LogViewer } from './log-viewer.ts'
 import { platformHandlers } from './platform.ts'
 import type { AppLog } from './logging.ts'
 import { origin } from './protocols.ts'
@@ -78,6 +79,7 @@ export class Windows {
   /** The next window of its own, ready before it is asked for: its page takes a second and more to load. */
   #spare: Spare | undefined
   readonly #given = new WeakMap<BrowserWindow, Promise<Given>>()
+  readonly #viewer = new LogViewer({ ...away, ...(icon && { icon }) })
 
   readonly flashing: Flashing
 
@@ -220,6 +222,7 @@ export class Windows {
       this.#main = undefined
       // destroy() would not tell where they were
       for (const w of this.#popOuts.values()) w.close()
+      this.#viewer.close()
       this.#spare?.win.destroy()
     })
     // a page that writes to a board holds on when it is reloaded, or closed; that is let go once the person insisted
@@ -307,5 +310,9 @@ export class Windows {
   /** What the page of a spare is to show, once something is asked for. */
   given(win: BrowserWindow): Promise<Given> {
     return this.#given.get(win) ?? Promise.reject(new Error('This window was not made ready'))
+  }
+
+  viewLog(path: string, from: BrowserWindow): Promise<void> {
+    return this.#viewer.show(path, from)
   }
 }

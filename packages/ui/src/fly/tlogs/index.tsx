@@ -1,7 +1,7 @@
 import './tlogs.css'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Button, cx, EmptyState, Icon, IconButton, Segmented, Select, showError, Slider } from '../../components/index.ts'
+import { Button, cx, EmptyState, Icon, Segmented, Select, showError, Slider } from '../../components/index.ts'
 import DataflashLogs from '../../logs/DataflashLogs.tsx'
 import { browseLog } from '../../logs/open.tsx'
 import { convertTo } from '../../logs/run.ts'
@@ -86,16 +86,16 @@ function TelemetryLogs() {
       : openName ? `Open: ${openName}` : state === 'loading' ? 'Looking through the log folder…' : count ? 'Double-click to play' : undefined
   return (
     <div className="col grow g6" onKeyDown={keys}>
-      <div className="fx g6">
+      <div className="fx g6 wrap">
+        <span className="b el grow">{count ? `Telemetry logs (${count})` : 'Telemetry logs'}</span>
         <Button size="small" disabled={!pickedPath && !info} tip="Open it in the log browser, to graph it" onClick={() => browseLog(pickedPath ?? info!.file)}>Graph Log</Button>
         <Button size="small" disabled={!pickedPath && !info} tip="Make a KML, GPX, CSV or other file of it" onClick={() => convertTo('kmz', [pickedPath ?? info!.file])}>Convert…</Button>
-        <span className="grow" />
-        <Button size="small" tip="Look through the log folder again" onClick={scan}>Refresh</Button>
-        <IconButton icon="folder" filled label="Open Log Folder" disabled={!pickedPath && !root} onClick={() => void desktop.call('shell.showItem', { path: pickedPath ?? root }).catch(problem('Open Log Folder'))} />
+        <Button size="small" disabled={!pickedPath && !root} tip="Open the log folder, at the log picked" onClick={() => void desktop.call('shell.showItem', { path: pickedPath ?? root }).catch(problem('Open Log Folder'))}>Open Log Folder</Button>
         <Button size="small" disabled={locked} busy={opening} tip="Play a telemetry log from anywhere" onClick={() => void load()}>Load Log</Button>
+        <Button size="small" variant="primary" tip="Look through the log folder again" onClick={scan}>Refresh</Button>
       </div>
       <div className="tb">
-        <div className="hd cap"><span className="grow">{`Log (${count})`}</span><span className="sys">System</span><span className="len">Length</span><span className="sz">Size</span></div>
+        <div className="hd cap"><span className="grow">Log</span><span className="sys">System</span><span className="len">Length</span><span className="sz">Size</span></div>
         {state === 'failed' ? <EmptyState icon="warn" title="The log folder could not be read" actions={<Button size="small" onClick={scan}>Try again</Button>} />
           : count === 0 && state === 'done' ? <EmptyState icon="folder" title="No logs" />
             : <List lines={lines} picked={picked} open={info ? relativeTo(root, info.file) : undefined} onPick={setPicked} onPlay={(l) => void play(paths.get(l.relativePath)!)}

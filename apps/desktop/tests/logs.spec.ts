@@ -1,5 +1,8 @@
 /** The log screens on real log files: a short flight that ArduPilot's simulator made (testdata/logs). */
-import { copyFile, mkdir, readdir, readFile, utimes, writeFile } from 'node:fs/promises'
+import { once } from 'node:events'
+import { copyFile, mkdir, readdir, readFile, stat, utimes, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
 import { sshServer } from '../../../packages/services/test/ssh-server.ts'
@@ -24,7 +27,7 @@ test('Log Browse graphs fields, shows the map, the table and the parameters, and
   const path = join(userData, 'l', 'flight.bin')
   await copyFile(FLIGHT, path)
   await choose(app, path)
-  const w = await openTool(page, 'Log Browse')
+  const w = await openTool(page, 'Review Log [Legacy]')
   await w.getByRole('button', { name: 'Load A Log' }).click()
   await expect(w.getByText('ArduCopter V')).toBeVisible({ timeout: 20_000 })
 
@@ -103,7 +106,58 @@ test('Log Index lists the logs with their flights, flags a damaged one, opens an
   await page.getByRole('alertdialog', { name: 'Delete logs' }).getByRole('button', { name: 'Delete', exact: true }).click()
   await w.getByRole('textbox', { name: 'Search logs' }).fill('')
   await expect(w.getByText('2 logs')).toBeVisible()
-  await row('2026-12-18 02-07-00.bin').getByRole('button', { name: 'View Log' }).click()
+})
+
+test.describe('the log viewer, a website', () => {
+  // in its place a page that says which log it was given and how large that is
+  test.use({ env: async ({}, use) => { // eslint-disable-line no-empty-pattern -- Playwright asks for the braces
+    const site = createServer((_q, r) => r.setHeader('content-type', 'text/html').end(`<body><script>
+      const q = new XMLHttpRequest(), url = decodeURIComponent(location.search.split('?file=')[1])
+      q.open('GET', url)
+      q.responseType = 'arraybuffer'
+      q.onload = () => { document.body.textContent = url + ' ' + q.response.byteLength }
+      q.onerror = () => { document.body.textContent = 'refused' }
+      q.send()
+    </script></body>`)).listen(0, '127.0.0.1')
+    await once(site, 'listening')
+    await use({ TGCS_LOG_VIEWER: `http://127.0.0.1:${(site.address() as AddressInfo).port}/` })
+    site.close()
+  } })
+  test('View Log opens a log in it, in one window, and a text log in the log browser', async ({ started: { app, page, userData } }) => {
+    const { size } = await stat(FLIGHT), second = join(userData, 'a second #1.bin'), text = join(userData, 'text.log')
+    await copyFile(FLIGHT, second)
+    await writeFile(text, 'FMT, 128, 89, FMT, BBnNZ, Type,Length,Name,Format,Columns\n')
+    await page.getByRole('tab', { name: 'Logs', exact: true }).click()
+    const view = page.getByRole('button', { name: 'View Log' })
+    await choose(app, FLIGHT)
+    const [viewer] = await Promise.all([app.waitForEvent('window'), view.click()])
+    await expect(viewer.getByText(`log://file/copter-flight.bin ${size}`)).toBeVisible()
+    await choose(app, second)
+    await view.click()
+    await expect(viewer.getByText(`log://file/${encodeURIComponent('a second #1.bin')} ${size}`)).toBeVisible()
+    const titles = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.getTitle()).filter((t) => t.startsWith('Log Viewer')))
+    expect(await titles()).toEqual(['Log Viewer \u2014 a second #1.bin'])
+    await choose(app, text)
+    await view.click()
+    await expect(page.getByRole('dialog', { name: 'Log Browse' })).toBeVisible()
+    expect(await titles()).toHaveLength(1)
+  })
+})
+
+test('the Logs tab makes files of a log, and opens one in the old browser, from its Tools', async ({ started: { app, page, userData } }) => {
+  const log = join(userData, 'flight.bin')
+  await copyFile(FLIGHT, log)
+  await choose(app, log)
+  await page.getByRole('tab', { name: 'Logs', exact: true }).click()
+  const pick = async (name: string) => {
+    await page.getByRole('button', { name: /^The log index, and/ }).click()
+    await page.getByRole('menuitem', { name, exact: true }).click()
+  }
+  await pick('First person KML')
+  await expect(page.getByText('Made flight-fp.kmz', { exact: true })).toBeVisible({ timeout: 20_000 })
+  await pick('Create kml + gpx')
+  await expect(page.getByText('Made flight.kmz, flight-fp.kmz, flight.gpx', { exact: true })).toBeVisible({ timeout: 20_000 })
+  await pick('Review log [legacy]')
   await expect(page.getByRole('dialog', { name: 'Log Browse' }).getByText('ArduCopter V')).toBeVisible({ timeout: 20_000 })
 })
 
@@ -147,7 +201,7 @@ test('a log of a hundred megabytes is graphed and zoomed without the window stan
   const path = join(userData, 'big.bin')
   await writeFile(path, bigLog(5_000_000))
   await choose(app, path)
-  const w = await openTool(page, 'Log Browse')
+  const w = await openTool(page, 'Review Log [Legacy]')
   await w.getByRole('button', { name: 'Load A Log' }).click()
   await w.getByRole('treeitem', { name: 'ATT', exact: true }).click({ timeout: 60_000 })
   await w.getByRole('treeitem', { name: 'ATT.Roll', exact: true }).click()
@@ -188,9 +242,9 @@ test('a log of a hundred megabytes is graphed and zoomed without the window stan
 
 test('the Logs tab has a page for each kind, and says what it needs without a vehicle', SMOKE, async ({ started: { page } }) => {
   await page.getByRole('tab', { name: 'Logs', exact: true }).click()
-  await expect(page.getByText('Connect to the vehicle, then press Refresh to list its logs.')).toBeVisible()
-  await page.getByRole('button', { name: 'Refresh', exact: true }).click()
-  await expect(page.getByText('Connect to the vehicle to download its logs.')).toBeVisible()
+  await expect(page.locator('.dfl').getByText('No data')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Erase All Logs' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Use the light theme' }).click()
   await shot(page, 'logs-page-light')
   await page.getByRole('radio', { name: 'Telemetry Logs' }).or(page.getByRole('button', { name: 'Telemetry Logs' })).first().click()
@@ -360,7 +414,7 @@ test('Re-sort All Logs puts a log in the folder of its vehicle, once it is said 
 
 test('a graph is saved by name, exported, popped out, and a line of the log found by its number', async ({ started: { app, page, userData } }) => {
   await choose(app, FLIGHT)
-  const w = await openTool(page, 'Log Browse')
+  const w = await openTool(page, 'Review Log [Legacy]')
   await w.getByRole('button', { name: 'Load A Log' }).click()
   await w.getByRole('textbox', { name: 'Search messages and fields' }).fill('CTUN.Alt')
   await w.getByRole('treeitem', { name: 'CTUN.Alt', exact: true }).click({ timeout: 20_000 })

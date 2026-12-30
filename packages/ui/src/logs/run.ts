@@ -1,15 +1,36 @@
 import { confirm, showMessage, toast, working } from '../components/index.ts'
 import { services, useLinks } from '../stores/index.ts'
 import { showWindow } from '../windows/WindowHost.tsx'
-import { countText } from './vehicle-logs.ts'
-import { chooseFolder, fileName } from './open.tsx'
-import { useConvert } from './formats.ts'
+import { countText, say } from './vehicle-logs.ts'
+import { chooseFolder, chooseLog, chooseLogs, fileName } from './open.tsx'
+import { useAnalysis, useConvert } from './formats.ts'
 import type { LogFormatName } from '@tgcs/core/api/services-logs.ts'
 
 /** The Convert Logs window, at one of its formats. */
 export function convertTo(to: LogFormatName, paths?: readonly string[]): void {
   useConvert.setState({ to, ...(paths ? { paths } : {}) })
   showWindow('log-convert')
+}
+/** Of the Logs tab's Tools: asks for logs, makes the files beside each, and says so under the list. */
+export async function makeOf(title: string, to: readonly LogFormatName[], extensions: string[]): Promise<void> {
+  const paths = await chooseLogs(title, [{ name: 'Logs', extensions }, { name: 'All files', extensions: ['*'] }])
+  if (!paths.length) return
+  const made = await working(title, async (w) => {
+    const all = []
+    for (const f of to) all.push(await services.call('logs.convert', { paths, to: f }, w))
+    return all
+  })
+  if (!made) return
+  const files = made.flatMap((m) => m.files), failed = made.flatMap((m) => m.failed)[0]
+  if (failed) say(`Couldn't convert ${fileName(failed.path)}: ${failed.error}`, 'error')
+  else say(files.length > 4 ? `Made ${files.length} files` : `Made ${files.map(fileName).join(', ')}`, 'done')
+}
+/** Asks for a log and checks it. */
+export async function analyzeLog(): Promise<void> {
+  const path = await chooseLog('Auto Analysis', [{ name: 'Dataflash logs', extensions: ['bin', 'log'] }])
+  if (!path) return
+  useAnalysis.setState({ path })
+  showWindow('log-analysis')
 }
 /** TP's Re-sort All Logs: every log goes to the folder of its vehicle's type and system ID. */
 export const sortAllLogs = (): Promise<void> => sort('Re-sort All Logs', 'the log folder')

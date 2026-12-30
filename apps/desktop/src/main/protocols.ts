@@ -4,6 +4,7 @@ import { extname, join, relative, isAbsolute } from 'node:path'
 import { net, protocol, session } from 'electron'
 import type { Tile, TileReply, TileRequest } from '../shared/ports.ts'
 import type { Host } from './hosts.ts'
+import { LOG_SCHEME } from './log-viewer.ts'
 
 export const devUrl = process.env['TGCS_DEV_URL']
 /** Where the interface is served from: its own origin, so the pages share storage and nothing else is same-origin. */
@@ -35,6 +36,8 @@ const types: Record<string, string> = {
 export function registerSchemes(): void {
   protocol.registerSchemesAsPrivileged([
     { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } },
+    // a log of this computer, to the log viewer's window alone (log-viewer.ts)
+    { scheme: LOG_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
     { scheme: 'tile', privileges: { secure: true, supportFetchAPI: true, corsEnabled: true } },
   ])
 }

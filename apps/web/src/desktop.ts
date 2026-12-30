@@ -108,8 +108,9 @@ export function serveDesktop(port: Port, win: Window, { settings, mounts, lines,
     },
     // a browser's windows show what they are asked for themselves (ui windows/WindowHost.tsx)
     'window.inMain': () => undefined,
-    // no window is made ready here
+    // no window is made ready here, and logs open in the log browser (ui logs/open.tsx)
     'window.view': notHere('A window made ready'),
+    'window.logViewer': notHere('The log viewer opens inside the app'),
     'window.touchBar': () => undefined,
     'window.fullScreen': async ({ on }) => {
       const next = on ?? win.document.fullscreenElement === null

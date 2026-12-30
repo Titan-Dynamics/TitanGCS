@@ -91,9 +91,12 @@ Tests: `apps/desktop/tests/logs.spec.ts` (logs.spec), `apps/desktop/tests/logs.s
 - `ExtLibs/Utilities/Spectrogram.cs` 256: the weakest and the strongest have the same red. Ours goes from dark to light.
 - Remote DataFlash Log said nothing of what came. Ours shows it.
 
+## View Log
+
+- View Log opens a `.bin` or a `.tlog` in the UAV Log Viewer, a website, in a window of its own (`main/log-viewer.ts`). The log is read from this computer and not sent anywhere; the site can read that one log alone. One window: another log takes the place of the one before (logs.spec).
+- Text logs and ULogs, and every log in a browser, open in Log Browse, as Review Log [Legacy] in the Logs tab's Tools does.
+
 ## Not ported
 
 - Line number as the X axis: ours has time of day or time since start. The table has the line numbers.
-- TP's View Log opens the UAV Log Viewer website's page: ours opens Log Browse.
 - Map Logs, a picture file of each log's track: the Log Index shows them.
-- Review Log [Legacy]: Log Browse does it.

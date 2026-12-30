@@ -29,7 +29,7 @@ export async function connect(page: Page, { port }: Sitl): Promise<void> {
 export async function chooseMode(page: Page, mode: string): Promise<void> {
   await page.getByRole('button', { name: /^Flight mode:/ }).click()
   await page.getByRole('combobox', { name: 'Search modes' }).fill(mode)
-  await page.getByRole('option', { name: new RegExp(`^${mode}`) }).first().click()
+  await page.getByRole('option', { name: new RegExp(`^(FLTMODE\\d+ )?${mode}`) }).first().click()
   await expect(page.getByRole('button', { name: `Flight mode: ${mode}` })).toBeVisible({ timeout: 15_000 })
 }
 /** Arms by the button once the vehicle is ready; a refusal before then is closed and tried again. */

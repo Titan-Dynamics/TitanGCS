@@ -154,6 +154,14 @@ function* kml(log: DataLog, files: Files): Steps {
   }
   out.write('</Folder>\n</Folder>\n</Document>\n</kml>\n')
   yield 0.8
+  firstPerson(points, files)
+}
+/** A flight along the path, seen from the vehicle, by itself. */
+// eslint-disable-next-line require-yield -- as the others are
+function* tour(log: DataLog, files: Files): Steps {
+  firstPerson(flightPoints(log).points, files)
+}
+function firstPerson(points: readonly FlightPoint[], files: Files): void {
   const tour = files('-fp.kml')
   tour.write(`${KML}<name>Paths</name>\n<gx:Tour><name>Flight Do</name><gx:Playlist>\n`)
   let last: FlightPoint | undefined
@@ -411,7 +419,7 @@ export const randomOffset = (): Offset => {
   return { lat: one(), lng: one() }
 }
 const EXPORTS: Record<LogFormatName, (log: DataLog, files: Files, o: ExportOptions) => Steps> = {
-  kmz: kml, gpx, log: text, csv, param, waypoints, mat, rinex, dashware, rtcm, split, files: stored,
+  kmz: kml, tour, gpx, log: text, csv, param, waypoints, mat, rinex, dashware, rtcm, split, files: stored,
   anonymous: (log, files, o) => anonymize(log, files(log.kind === 'tlog' ? '-anon.tlog' : log.kind === 'bin' ? '_anon.bin' : '_anon.log'), o.offset ?? randomOffset()),
 }
 /** Writes a log's files, and yields how far it is, from 0 to 1. kmz gives .kml: whoever keeps the files zips them. */

@@ -465,6 +465,7 @@ export function startFakeDesktop(port: Port): void {
     'window.popOut': ({ view, width, height }) => void window.open(`?${new URLSearchParams({ fake: '1', view }).toString()}`, view, `width=${width},height=${height}`),
     'window.inMain': () => undefined,
     'window.view': () => { throw new Error('No window is made ready here') },
+    'window.logViewer': () => undefined,
     'window.touchBar': () => undefined,
     'window.fullScreen': () => false,
     'shell.openExternal': ({ url }) => void window.open(url, '_blank', 'noopener'),

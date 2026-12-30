@@ -2,17 +2,31 @@
 import './dataflash.css'
 import { useState } from 'react'
 import type { VehicleLog } from '@tgcs/core/api/logs.ts'
-import { Button, Checkbox, cx, EmptyState, IconButton, LinkButton, MenuButton, ProgressBar, showError, VirtualTable, type Column, type MenuEntry } from '../components/index.ts'
+import { Button, Checkbox, cx, Icon, LinkButton, MenuButton, ProgressBar, showError, VirtualTable, type Column, type MenuEntry } from '../components/index.ts'
 import { sizeText } from '../fly/tlogs/log-index.ts'
 import { desktop, useField, useSelectedKey } from '../stores/index.ts'
-import { appWindows } from '../windows/registry.ts'
+import { inBrowser } from '../stores/browser.ts'
+import { NoVehicle } from '../windows/NoVehicle.tsx'
 import { showWindow } from '../windows/WindowHost.tsx'
 import { downloadLogs, eraseLogs, listLogs, logDate, stopJob, tickLogs, useDataflash } from './vehicle-logs.ts'
-import { browseLog, showInFolder, viewLog } from './open.tsx'
+import { analyzeLog, makeOf } from './run.ts'
+import { openLog, reviewLog, showInFolder, viewLog } from './open.tsx'
 
 const none: ReadonlySet<number> = new Set()
 const tones = { info: 't2', done: 'gn', warning: 'yl', error: 'rd' }
-const toolEntries = (): MenuEntry[] => appWindows.filter((w) => w.tool?.group === 'Logs').map((w) => ({ label: w.title, onSelect: () => showWindow(w.id) }))
+const tools: MenuEntry[] = [
+  { label: 'Log index', onSelect: () => showWindow('log-index') },
+  { label: 'Review log [legacy]', onSelect: () => void reviewLog() },
+  'divider',
+  { label: 'Create kml + gpx', onSelect: () => void makeOf('Create kml + gpx', ['kmz', 'gpx'], ['bin', 'log']) },
+  { label: 'First person KML', onSelect: () => void makeOf('First person KML', ['tour'], ['bin', 'log']) },
+  { label: 'Convert .bin to .log', onSelect: () => void makeOf('Convert .bin to .log', ['log'], ['bin']) },
+  { label: 'MATLAB file', onSelect: () => void makeOf('MATLAB file', ['mat'], ['bin', 'log']) },
+  'divider',
+  { label: 'Auto analysis', onSelect: () => void analyzeLog() },
+  { label: 'Geo reference images', onSelect: () => showWindow('geotag') },
+  { label: 'Anonymize log file', onSelect: () => void makeOf('Anonymize log file', ['anonymous'], ['bin']) },
+]
 
 export default function DataflashLogs() {
   const vehicle = useSelectedKey()
@@ -28,7 +42,7 @@ export default function DataflashLogs() {
     const path = list?.saved.get(l.id)
     if (path) return <LinkButton className="gn" onClick={(e) => {
       e.stopPropagation()
-      browseLog(path)
+      openLog(path)
     }}>Saved</LinkButton>
     return l.partial ? <span className="yl" data-tip="Some of it is here already: the download goes on from there">Started</span> : null
   }
@@ -36,8 +50,8 @@ export default function DataflashLogs() {
     { id: 'tick', header: <Checkbox label="Tick every log" checked={logs.length > 0 && ticked.size === logs.length} disabled={!idle || logs.length === 0} onChange={(on) => vehicle !== undefined && tickLogs(vehicle, logs.map((l) => l.id), on)} />, width: 30, render: (l) => <Checkbox label={`Log ${l.id}`} checked={ticked.has(l.id)} disabled={!idle} onChange={() => tick(l)} /> },
     { id: 'id', header: 'Log', width: 48, render: (l) => <span className="n">{l.id}</span>, sort: (l) => l.id },
     { id: 'date', header: 'Date', width: 124, grow: true, render: (l) => <span className={cx('n s12', l.time === null && 't3')}>{logDate(l.time)}</span>, sort: (l) => l.time ?? undefined },
-    { id: 'size', header: 'Size', width: 70, align: 'right', render: (l) => <span className="n t2">{sizeText(l.size)}</span>, sort: (l) => l.size },
     { id: 'state', header: '', width: 60, align: 'right', render: stateOf },
+    { id: 'size', header: 'Size', width: 70, align: 'right', render: (l) => <span className="n t2">{sizeText(l.size)}</span>, sort: (l) => l.size },
   ]
   const folder = async () => {
     if (lastFile) return showInFolder(lastFile)
@@ -47,34 +61,37 @@ export default function DataflashLogs() {
       await showError('Open Log Folder', e)
     }
   }
-  const hint = vehicle === undefined ? 'Connect to the vehicle, then press Refresh to list its logs.' : armed ? 'Disarm the vehicle to list its logs.' : 'Press Refresh to list the logs on the vehicle.'
+  const hint = vehicle === undefined ? '' : armed ? 'Disarm the vehicle to list its logs.' : list ? '' : 'Press Refresh to list the logs on the vehicle.'
   return (
     <div className="col grow g6 dfl">
       <div className="fx g6 wrap">
-        <Button size="small" disabled={!idle} tip="Get the list of logs on the vehicle" onClick={() => void listLogs()}>Refresh</Button>
-        <Button size="small" variant="primary" disabled={!idle || ticked.size === 0} count={ticked.size || undefined} tip="Download the logs ticked in the list" onClick={() => void downloadLogs(logs.filter((l) => ticked.has(l.id)))}>Download</Button>
-        <Button size="small" disabled={!idle || logs.length === 0} tip="Download every log on the vehicle" onClick={() => void downloadLogs(logs)}>Download All</Button>
-        <Button size="small" variant="danger-text" disabled={!idle} tip="Erase every log on the vehicle" onClick={() => void eraseLogs()}>Erase All Logs</Button>
+        <Button size="small" variant="primary" tip={inBrowser ? 'Open a log of this computer in the log browser' : 'Pick a log (.bin or .tlog) and open it in the UAV Log Viewer, in a window of its own'} onClick={() => void viewLog()}>View Log</Button>
+        <Button size="small" tip="Open the folder the logs download to" onClick={() => void folder()}>Open Log Folder</Button>
+        <MenuButton className="btn sm" label="The log index, and converting, analyzing and geotagging with logs" entries={tools}>Tools<Icon name="down" size={12} /></MenuButton>
         <span className="grow" />
-        <Button size="small" tip="Open a log of this computer in the log browser" onClick={() => void viewLog()}>View Log</Button>
-        <IconButton icon="folder" filled label="Open Log Folder" onClick={() => void folder()} />
-        <MenuButton className="btn sm" label="The log index, and converting, analyzing and geotagging with logs" entries={toolEntries}>Tools</MenuButton>
+        <Button size="small" variant="primary" disabled={!idle || vehicle === undefined} tip="Get the list of logs on the vehicle" onClick={() => void listLogs()}>Refresh</Button>
       </div>
-      <div className="col grow">
-        <VirtualTable label="Logs on the vehicle" rows={logs} columns={columns} rowKey={(l) => l.id} rowHeight={32} selected={at} onSelect={(l) => {
-          setAt(l.id)
-          tick(l)
-        }} onActivate={(l) => {
-          const path = list?.saved.get(l.id)
-          if (path) browseLog(path)
-        }} empty={<EmptyState icon="folder" title={job?.kind === 'list' ? 'Getting the list of logs' : 'No logs listed'}>{job?.kind === 'list' ? 'The vehicle answers with one log at a time.' : hint}</EmptyState>} />
-      </div>
-      {job && job.kind !== 'list' ? (
-        <div className="tile col g6">
-          <div className="fx g8"><span className="s12 t2 grow" role="status">{status?.text}</span><LinkButton className="s12" disabled={job.stopping} onClick={stopJob}>{job.kind === 'stream' ? 'Stop' : 'Cancel'}</LinkButton></div>
-          <ProgressBar value={job.percent} label={job.kind === 'stream' ? 'Streaming the log' : 'Downloading'} />
+      {vehicle === undefined ? <div className="col grow"><NoVehicle /></div> : <>
+        <div className="fx g6 wrap">
+          <span className="b el grow">{logs.length ? `Logs on the vehicle (${logs.length})` : 'Logs on the vehicle'}</span>
+          {job && job.kind !== 'list' ? <Button size="small" disabled={job.stopping} onClick={stopJob}>{job.kind === 'stream' ? 'Stop' : 'Cancel'}</Button> : <>
+            <Button size="small" variant="primary" disabled={!idle || ticked.size === 0} tip="Download the logs ticked in the list" onClick={() => void downloadLogs(logs.filter((l) => ticked.has(l.id)))}>Download Selected</Button>
+            <Button size="small" disabled={!idle || logs.length === 0} tip="Download every log on the vehicle" onClick={() => void downloadLogs(logs)}>Download All</Button>
+          </>}
+          <Button size="small" variant="danger-text" disabled={!idle} tip="Erase every log on the vehicle" onClick={() => void eraseLogs()}>Erase All Logs</Button>
         </div>
-      ) : status && <div className={cx('s12', tones[status.tone])} role="status">{status.text}</div>}
+        <div className="col grow tb">
+          <VirtualTable label="Logs on the vehicle" rows={logs} columns={columns} rowKey={(l) => l.id} rowHeight={32} selected={at} onSelect={(l) => {
+            setAt(l.id)
+            tick(l)
+          }} onActivate={(l) => {
+            const path = list?.saved.get(l.id)
+            if (path) openLog(path)
+          }} />
+        </div>
+      </>}
+      {job && <ProgressBar value={job.percent} label={job.kind === 'stream' ? 'Streaming the log' : job.kind === 'list' ? 'Getting the list of logs' : 'Downloading'} />}
+      {(status?.text ?? hint) && <div className={cx('s12', tones[status?.tone ?? 'info'])} role="status">{status?.text ?? hint}</div>}
     </div>
   )
 }
