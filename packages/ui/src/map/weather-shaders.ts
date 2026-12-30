@@ -443,6 +443,8 @@ void main() {
 
 /** how many sizes of the wind's lines there are at once */
 export const WIND_LEVELS = 7
+/** a line's parts, at the most */
+export const WIND_PARTS = 30
 /** the wind's color from so many m/s: gray, green, yellow, red */
 const windColors = [[0,.72,.72,.72], [7,.04,.94,.72], [14,1,.78,.18], [24,1,.25,.23]] as const
 const windColor = windColors.map(([at, ...c], i) => {
@@ -462,6 +464,7 @@ uniform vec3 cells, groundAt, rise; // cells: how many places the wind is of, ac
 uniform vec4 over; // how high it is, before and now, in meters, and whether that is over the sea
 uniform vec2 eye, screen;
 uniform float unit, first, blend, seconds, reach, whole, wide, close, round, strength, least; // round: all around the eye, and not in a layer over the ground; least: how high that is where the wind's height is under it, in meters
+uniform float parts, thick, swing, coarse; // how many parts a line has, and how thick it is and how much it sways, of what is usual; coarse: which of the wind's smaller pictures it goes by
 uniform int levels;
 in vec3 position;
 out float seen, across;
@@ -483,21 +486,26 @@ vec2 windAt(vec2 p) {
   vec2 at = eye+p*unit;
   float n = 3.14159265*(1.-2.*at.y), south = .5-atan(.5*(exp(n)-exp(-n)))/3.14159265;
   vec2 uv = vec2(at.x-.5-cells.z/360.+.5/cells.x,(south*(cells.y-1.)+.5)/cells.y);
-  vec2 v = texture(now,uv).xy;
-  return blend < 1. ? mix(texture(before,uv).xy,v,blend) : v;
+  vec2 v = textureLod(now,uv,coarse).xy;
+  return blend < 1. ? mix(textureLod(before,uv,coarse).xy,v,blend) : v;
 }
 // how far it sways to the side and up after so much of its way, in the screen's pixels, and how steeply
 vec4 sway(float way, vec4 r) {
   vec2 k = vec2(.021,.013)*(.8+.4*r.yz), w = way*k+r.xw*6.2832;
   return vec4(6.*sin(w.x)+4.*sin(w.y),3.*cos(w.y),6.*k.x*cos(w.x)+4.*k.y*cos(w.y),-3.*k.y*sin(w.y));
 }
+// how far a line goes in all of its time in a wind so fast: so much of the screen, in fast wind further, though calm air is still
+// seen to move, and as far as it does where that is more
+float farIn(float speed, float rate, float size) { return max(reach/sqrt(max(speed,.2)),rise.x/(rate*size)); }
+// the same in the layer, where none leaves its square
+float paceIn(float speed, float rate, float size) { return min(farIn(speed,rate,size),.3/max(speed,.2)); }
 float layer(float height, float sea, float ground, float some) {
   return ground+min(rise.z,sea > .5 ? max(height-ground,least) : height)*(.55+.9*some);
 }
 void main() {
   gl_Position = vec4(2.,2.,2.,1.);
   int level = gl_InstanceID%levels;
-  float size = float(1<<level), tip = position.x+.5;
+  float size = float(1<<level), tip = min(1.,(position.x+.5)*${WIND_PARTS}./parts);
   across = position.y*2.;
   // the same lines for a size, whichever of the squares it is now
   vec4 r = fract(random(uint(gl_InstanceID/levels))+(first+float(level))*vec4(.7549,.5698,.3247,.4142));
@@ -507,8 +515,7 @@ void main() {
   vec2 p = middle.xy+(fract(at.xy-anchors[level].xy)-.5)*size, v = windAt(p);
   float world = eye.y+p.y*unit, speed = length(v);
   if (world < .004 || world > .996 || speed < .2) return;
-  // How far it goes: so much of the screen, fast wind further, though calm air is still seen to move; and as far as it does where that is more.
-  float far = max(reach/sqrt(speed),rise.x/(rate*size)), high;
+  float far = farIn(speed,rate,size), high;
   vec3 off = vec3(0.);
   if (round > .5) {
     vec3 q = fract(at+vec3(v*far*phase,0.)-anchors[level])-.5;
@@ -517,7 +524,7 @@ void main() {
     high = middle.z+q.z*size;
     if (high < (texture(ground,p*groundAt.z+groundAt.xy).r+1.-rise.y)*rise.x) return;
   } else {
-    far = min(far,.3/speed);
+    far = paceIn(speed,rate,size);
     off.xy = abs(fract(at.xy-anchors[level].xy)-.5);
     float under = texture(ground,p*groundAt.z+groundAt.xy).r;
     high = (mix(layer(over.x,over.z,under,at.z),layer(over.y,over.w,under,at.z),blend)-rise.y)*rise.x;
@@ -541,13 +548,15 @@ void main() {
     // One that goes away from the eye is drawn longer, back past its beginning: far off nothing would be left of it, and with the
     // wind along the view the upper half of a tilted map had none.
     float longer = clamp(.5/max(.01,seenOf(v/speed,size,a,large)),1.,4.);
-    // the same steps for all of its points, or each would be on a way of its own where the wind turns
+    // The same steps for all of its points, or each would be on a way of its own where the wind turns. And each as fast as the wind is
+    // there: one that came out of calm air into a storm at the pace it began with was thrown back and forth over half an ocean.
     float way = max(.5-.5*longer,phase-(1.-tip)*.5*longer), steps = size*unit > 2e-4 ? 12. : 1.;
     p += min(0.,way)*far*size*v;
     for (float i = 0.; i < steps; i++) {
-      float hop = min(1./steps,way-i/steps)*far*size;
+      float hop = min(1./steps,way-i/steps)*size;
       if (hop <= 0.) break;
-      p += hop*windAt(p+.5*hop*v);
+      vec2 halfway = windAt(p+.5*hop*v*paceIn(length(v),rate,size));
+      p += hop*halfway*paceIn(length(halfway),rate,size);
       v = windAt(p);
     }
     gone = way*far*speed*wide;
@@ -558,7 +567,7 @@ void main() {
   a = place*vec4(p,high,1.);
   if (a.w <= 0.) return;
   float seenLong = seenOf(along,size,a,large);
-  vec4 s = sway(gone,r)*smoothstep(.25,.9,seenLong);
+  vec4 s = sway(gone,r)*smoothstep(.25,.9,seenLong)*swing;
   p += aside*s.x*size/wide;
   a = place*vec4(p,high+s.y*size/wide,1.);
   vec4 b = place*vec4(vec3(along+aside*s.z,s.w)*size*.001,0.);
@@ -567,7 +576,7 @@ void main() {
   if (a.w <= 0. || run <= 0.) return;
   // lighter than the scale: green alone is lost over a forest
   tint = mix(colorOf(speed),vec3(1.),.35);
-  float half_ = 2.4*large, ends = smoothstep(0.,.55,tip)*(1.-smoothstep(.7,1.,tip));
+  float half_ = 2.4*thick*large, ends = smoothstep(0.,.55,tip)*(1.-smoothstep(.7,1.,tip));
   seen = .5*strength*some*ends*smoothstep(0.,.25,phase)*(1.-smoothstep(.7,1.,phase))*smoothstep(.2,1.5,speed);
   // thinner than a pixel it is fainter, and fainter where it comes right at the eye; around the vehicle also far off
   seen *= min(1.,half_)*(round > .5 ? smoothstep(.05,.3,seenLong)/(1.+.04*a.w/close) : smoothstep(0.,.03,seenLong));

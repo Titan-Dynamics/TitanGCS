@@ -1,19 +1,21 @@
 import { MercatorCoordinate, type CustomLayerInterface, type Map as GlMap } from 'maplibre-gl'
 import {
-  Camera, DataTexture, DoubleSide, GLSL3, HalfFloatType, InstancedBufferGeometry, LinearFilter,
+  Camera, DataTexture, DoubleSide, GLSL3, HalfFloatType, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter,
   Matrix4, Mesh, PlaneGeometry, RawShaderMaterial, RepeatWrapping, RGFormat, Scene, Vector2, Vector3, Vector4,
 } from 'three'
 import { multiply } from '@tgcs/core/map3d/matrix.ts'
 import { smoothstep } from '@tgcs/core/util/math.ts'
 import { isTouch } from '../stores/form.ts'
+import { viewHeight } from './camera.ts'
 import { mapMode, rigged } from './view-mode.ts'
 import { Relief } from './relief.ts'
 import { isReady, rendererOf } from './scene3d.ts'
 import { repaint } from './sight.ts'
 import { HEIGHTS, type WindMap } from './wind.ts'
-import { WIND_LEVELS, windFragment, windVertex } from './weather-shaders.ts'
+import { WIND_LEVELS, WIND_PARTS, windFragment, windVertex } from './weather-shaders.ts'
 
-const PARTS = 30
+/** a short line's parts */
+const FEW = 12
 /** from one height to the next, in ms */
 const CHANGE = 900
 /** the ground's points each way */
@@ -22,6 +24,11 @@ const POINTS = 65
 const SQUARE = 3
 /** one line on so many of the screen's pixels in a fresh wind, however tilted; zoomed out; and in Chase and FPV. And the most there are of each size */
 const ONE_ON = 12_000, ONE_OUT = 3500, ONE_AROUND = 50_000, MOST = 9000
+/**
+ * Between these zooms, 5 and 6.5 as the map's slider counts, it goes over into the wind of whole continents: many more lines, each
+ * short, for the wind turns within a finger's width there, thinner, straight along it, and faster on their way
+ */
+const WORLD = 4, LAND = 5.5, ONE_FAR = 450, MOST_FAR = 40_000, TINY = 18, THIN = 0.6, FASTER = 1.8
 /** between these zooms, 11.5 and 12.1 as the map's slider counts, it goes over into the many short lines of a map that is zoomed out; and how long the two are, in the screen's pixels at 1 m/s */
 const OUT = 10.5, IN = 11.1, LONG = 125, SHORT = 45
 /** the part of them that is seen at a time: the others are at the beginning or the end of their way, or left out in light wind */
@@ -32,15 +39,20 @@ const SHOWN = 0.5
  */
 const NEAREST = 20, AROUND = 600
 /** the sizes there are of them in those views, and on a map seen from above, where all of it is as far away */
-const SIZES_AROUND = 5, SIZES_ABOVE = 3
+const SIZES_AROUND = 5, SIZES_ABOVE = 2
 /** between the layer over the ground and the air around the vehicle: gone in the one time, there in the other, in ms */
 const GOES = 250, COMES = 600
+/** the wind is even over so many of the screen's pixels: zoomed out the model has more places than that, and lines were ragged by it */
+const EVEN = 5
 /** the next picture after so many ms: 60 a second, and half of that on a phone and a tablet */
 const next = (): number => (isTouch() ? 30 : 10)
 
-function textureOf({ width, height, pixels }: WindMap): DataTexture {
+/** `smaller`: with smaller ones of it too, for a map that is zoomed out */
+function textureOf({ width, height, pixels }: WindMap, smaller = false): DataTexture {
   const image = new DataTexture(pixels, width, height, RGFormat, HalfFloatType)
-  image.magFilter = image.minFilter = LinearFilter
+  image.magFilter = LinearFilter
+  image.minFilter = smaller ? LinearMipmapLinearFilter : LinearFilter
+  image.generateMipmaps = smaller
   image.wrapS = RepeatWrapping
   image.needsUpdate = true
   return image
@@ -65,9 +77,9 @@ export function windLayer(map: GlMap, id: string): WindLayer {
     place: { value: new Matrix4() }, before: { value: none }, now: { value: none }, ground: { value: ground.texture }, groundAt: { value: new Vector3() }, blend: { value: 1 },
     boxes: { value: many() }, anchors: { value: many() }, cells: { value: new Vector3(1, 1, 0) }, rise: { value: new Vector3() }, over: { value: new Vector4() },
     eye: { value: new Vector2() }, screen: { value: new Vector2() }, unit: { value: 1 }, first: { value: 0 }, seconds: { value: 0 }, reach: { value: 0 },
-    whole: { value: 1 }, wide: { value: 1 }, close: { value: 1 }, round: { value: 0 }, strength: { value: 0 }, least: { value: 30 }, levels: { value: WIND_LEVELS },
+    whole: { value: 1 }, wide: { value: 1 }, close: { value: 1 }, round: { value: 0 }, strength: { value: 0 }, least: { value: 30 }, levels: { value: WIND_LEVELS }, coarse: { value: 0 }, parts: { value: 1 }, thick: { value: 1 }, swing: { value: 1 },
   }
-  const strip = new PlaneGeometry(1, 1, PARTS, 1), geometry = new InstancedBufferGeometry()
+  const strip = new PlaneGeometry(1, 1, WIND_PARTS, 1), geometry = new InstancedBufferGeometry()
   geometry.setIndex(strip.index)
   geometry.setAttribute('position', strip.getAttribute('position'))
   const material = new RawShaderMaterial({ uniforms: u, glslVersion: GLSL3, vertexShader: windVertex, fragmentShader: windFragment, depthWrite: false, side: DoubleSide, transparent: true })
@@ -76,9 +88,11 @@ export function windLayer(map: GlMap, id: string): WindLayer {
   mesh.frustumCulled = false
   scene.add(mesh)
 
+  // a graphics card makes them only of what it can also draw on
+  const context = map.getCanvas().getContext('webgl2'), smaller = !!context && !!(context.getExtension('EXT_color_buffer_float') ?? context.getExtension('EXT_color_buffer_half_float'))
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   let timer: ReturnType<typeof setTimeout> | undefined, changed = -Infinity, from = 0, to = 0, any = false
-  let round = rigged(mapMode(map)), going: number | undefined, came = -Infinity
+  let round = rigged(mapMode(map)), going: number | undefined, came = -Infinity, lived = 0, last = performance.now()
   const drop = (image: DataTexture) => { if (image !== none) image.dispose() }
   const again = () => {
     timer = undefined
@@ -90,7 +104,7 @@ export function windLayer(map: GlMap, id: string): WindLayer {
     show(wind, height) {
       if (u.before.value !== u.now.value) drop(u.before.value)
       u.before.value = u.now.value
-      u.now.value = textureOf(wind)
+      u.now.value = textureOf(wind, smaller)
       u.cells.value.set(wind.width, wind.height, wind.west)
       from = any ? to : height
       to = height
@@ -120,15 +134,16 @@ export function windLayer(map: GlMap, id: string): WindLayer {
       const under = ground.over(c.x, c.y), a = HEIGHTS[from]!, b = HEIGHTS[to]!
       // a layer that would be over the eye is lowered: none of it would be seen
       const most = Math.max(10, 0.5 * (high - under)), t = Math.min(1, (now - changed) / CHANGE)
-      // a hill higher than the wind's own height has it over it all the same, and so high that the next hill doesn't hide it
-      const least = Math.max(30, 0.15 * (high - under)), up = Math.min(most, b.sea ? Math.max(least, b.height - under) : b.height)
+      const tilted = smoothstep(0.25, 0.55, sin)
+      // A hill higher than the wind's own height has it over it all the same, and so high that the next hill doesn't hide it. From
+      // above none does, and what is high up is seen farther from the middle than where it is: a tenth of the world, zoomed out
+      const least = Math.max(30, round ? 0.15 * (high - under) : (0.05 + 0.1 * tilted) * Math.min(high - under, viewHeight(map))), up = Math.min(most, b.sea ? Math.max(least, b.height - under) : b.height)
       u.blend.value = t * t * (3 - 2 * t)
       if (t === 1 && u.before.value !== u.now.value) { drop(u.before.value); u.before.value = u.now.value }
 
       const square = SQUARE * Math.max(w, h), down = (high - under - up) * meter
       const nearest = round ? NEAREST * meter : Math.max(meter, (high - under - 1.45 * up) * meter / (cos + half * sin))
       const first = Math.floor(Math.log2(square * nearest / focal)), unit = 2 ** first
-      const tilted = smoothstep(0.25, 0.55, sin)
       for (let i = 0; i < WIND_LEVELS; i++) {
         const side = unit * 2 ** i, far = side * focal / square
         // the middle of what is seen at that distance: straight ahead, or where the layer is
@@ -138,12 +153,18 @@ export function windLayer(map: GlMap, id: string): WindLayer {
         u.boxes.value[i]!.set(at[0] / unit, at[1] / unit, at[2] / unit)
         u.anchors.value[i]!.set(part((eye.x + at[0]) / side), part((eye.y + at[1]) / side), part((eye.z + at[2]) / side))
       }
-      const near = round ? 1 : smoothstep(OUT, IN, map.getZoom())
+      const near = round ? 1 : smoothstep(OUT, IN, map.getZoom()), far = round ? 0 : 1 - smoothstep(WORLD, LAND, map.getZoom())
+      const mix = (a: number, b: number) => a + (b - a) * far
       // seen from above all is as far away: two of the sizes are there
       u.levels.value = round ? SIZES_AROUND : sin > 0.2 ? WIND_LEVELS : SIZES_ABOVE
       // In a layer each place on the screen has one of them before it, and in the air around the vehicle one of each size.
-      const each = round ? square ** 3 / focal / SIZES_AROUND / ONE_AROUND : square ** 2 / (ONE_OUT + (ONE_ON - ONE_OUT) * near)
-      geometry.instanceCount = u.levels.value * Math.min(MOST, Math.round(each / SHOWN))
+      const each = round ? square ** 3 / focal / SIZES_AROUND / ONE_AROUND : square ** 2 / mix(ONE_OUT + (ONE_ON - ONE_OUT) * near, ONE_FAR)
+      geometry.instanceCount = u.levels.value * Math.min(Math.round(mix(MOST, MOST_FAR)), Math.round(each / SHOWN))
+      u.parts.value = far > 0.5 ? FEW : WIND_PARTS
+      geometry.setDrawRange(0, u.parts.value * 6)
+      u.thick.value = mix(1, THIN)
+      u.swing.value = 1 - far
+      u.coarse.value = smaller && !round ? Math.max(0, Math.log2(EVEN * u.cells.value.x / world)) : 0
       const main = Array.from(args.defaultProjectionData.mainMatrix), deep = main[3]! * c.x + main[7]! * c.y + main[11]! * c.z + main[15]!
       u.place.value.fromArray(multiply(main, [unit, 0, 0, 0, 0, unit, 0, 0, 0, 0, unit, 0, eye.x, eye.y, eye.z, 1]))
       u.eye.value.set(eye.x, eye.y)
@@ -155,11 +176,14 @@ export function windLayer(map: GlMap, id: string): WindLayer {
       u.close.value = nearest * deep / away
       u.least.value = least
       // far out long ones would go across half an ocean, and the wind turns within less
-      u.reach.value = (SHORT + (LONG - SHORT) * near) / square
+      u.reach.value = mix(SHORT + (LONG - SHORT) * near, TINY) / square
       u.rise.value.set(meter / unit, high, most)
       u.over.value.set(a.height, b.height, a.sea ? 1 : 0, b.sea ? 1 : 0)
       u.groundAt.value.set(...ground.place(eye.x, eye.y, unit))
-      u.seconds.value = still.matches ? 0 : now / 1000 % 3600
+      // by what has gone by since the last picture: with another pace all of them would be somewhere else on their way
+      lived = (lived + Math.max(0, now - last) / 1000 * mix(1, FASTER)) % 3600
+      last = now
+      u.seconds.value = still.matches ? 0 : lived
       const renderer = rendererOf(map, gl)
       if (isReady(map, renderer, scene, camera)) renderer.render(scene, camera)
       if (!still.matches || t < 1 || going !== undefined || now - came < COMES || looking) timer ??= setTimeout(again, next())
