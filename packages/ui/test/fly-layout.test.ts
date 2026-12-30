@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { tileOf } from '@tgcs/core/dashboard/tiles.ts'
 import {
-  atFoot, BAR, closes, DASHBOARD, dockAt, docked, floatAt, gridSize, HUD, leaf, MAP, newTile, panelsOf, readLayout, remove, resetDashboard, resized, sameShape, setShare, snap, solve, split, STRIP, swapPanels, swapSides, TABS, targetAt, UNDER, withGrid, writeLayout,
+  atFoot, BAR, closes, DASHBOARD, dockAt, docked, floatAt, gridSize, HUD, leaf, MAP, newTile, panelsOf, pictureIn, readLayout, remove, resetDashboard, resized, sameShape, setShare, snap, solve, split, STRIP, swapPanels, swapSides, TABS, targetAt, UNDER, withGrid, writeLayout,
   type Box, type Layout, type View,
 } from '../src/fly/layout/model.ts'
 import { classic, presets } from '../src/fly/layout/presets.ts'
@@ -187,6 +187,14 @@ it('Reset has the dashboard as its layout had it at first, whatever columns and 
   const own = resetDashboard(withGrid(floatAt(classic, DASHBOARD, { x: 400, y: 300, w: 900, h: 500 }, room), six), all)
   expect(own.grid).toBeUndefined()
   expect(box(own, DASHBOARD)).toMatchObject({ w: 460, h: 240 })
+})
+it('the HUD is as large as its shape has room for, in the middle of its place', () => {
+  const tall = { x: 600, y: 40, w: 800, h: 900 }, wide = { x: 0, y: 0, w: 2000, h: 600 }
+  expect(pictureIn(tall, 4 / 3)).toEqual({ x: 600, y: 190, w: 800, h: 600 })
+  expect(pictureIn(wide, 16 / 9)).toEqual({ x: 467, y: 0, w: 1067, h: 600 })
+  // freeform it fills it, but for one that is wider than twice its height
+  expect(pictureIn(tall, undefined)).toEqual(tall)
+  expect(pictureIn(wide, undefined)).toEqual({ x: 400, y: 0, w: 1200, h: 600 })
 })
 it('the video of Widgets is as wide as the map’s controls until it is given another size', () => {
   const room = { w: 1400, h: 800 }, view = (controls?: number) => ({ aspect: 4 / 3, shut: true, controls })

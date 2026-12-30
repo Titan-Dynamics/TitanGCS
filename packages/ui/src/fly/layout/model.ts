@@ -296,6 +296,11 @@ export function floatAt(l: Layout, panel: string, { x, y, w, h }: Box, room: Siz
   const rest = lift(l, panel)
   return { ...rest, floats: [...rest.floats, f] }
 }
+/** The HUD's picture in its place: as large as its shape has room for, in the middle. Freeform it fills it, up to twice as wide as high. */
+export function pictureIn(b: Box, aspect: number | undefined): Box {
+  const w = Math.round(Math.min(b.w, b.h * (aspect ?? 2))), h = aspect === undefined ? b.h : Math.round(Math.min(b.h, b.w / aspect))
+  return { x: b.x + Math.round((b.w - w) / 2), y: b.y + Math.round((b.h - h) / 2), w, h }
+}
 /** The side of the whole that a floating panel is nearest to. */
 export function nearestSide(b: Box, room: Size): Side {
   const far: [Side, number][] = [['left', b.x], ['right', room.w - b.x - b.w], ['bottom', room.h - b.y - b.h], ['top', b.y]]

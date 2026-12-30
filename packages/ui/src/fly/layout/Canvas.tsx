@@ -17,7 +17,7 @@ import { byId, Pages } from '../pages.tsx'
 import { Strip } from '../Strip.tsx'
 import { edgesOf, EditLayer, Tray, useArrange } from './Editor.tsx'
 import type { Groups } from './groups.ts'
-import { atFoot, closes, DASHBOARD, docked, has, HUD, isTile, MAP, placed, setShare, solve, swapPanels, tabIn, TABS, UNDER, type Bar, type Box, type Layout, type Size, type Solved, type View } from './model.ts'
+import { atFoot, closes, DASHBOARD, docked, has, HUD, isTile, MAP, pictureIn, placed, setShare, solve, swapPanels, tabIn, TABS, UNDER, type Bar, type Box, type Layout, type Size, type Solved, type View } from './model.ts'
 import { TileWidget } from './TileWidget.tsx'
 import { edit, keepLayout, layoutNow, useEditing } from './store.ts'
 
@@ -51,6 +51,8 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
   const aspect = useAspect(), closed = groups.open.map === undefined, controls = useMapEdges((s) => s.controls)
   const viewOf = useCallback((l: Layout): View => ({ aspect: shapes[aspect], shut: closed && closes(l), controls }), [aspect, closed, controls])
   const solved = useMemo<Solved>(() => (room ? solve(now, room, viewOf(now)) : { boxes: new Map(), bars: [], groups: [] }), [now, room, viewOf])
+  // as they are drawn: the HUD is as large as its picture, whose frame is the panel's, with nothing round it
+  const drawn = useMemo<Solved['boxes']>(() => new Map([...solved.boxes].map(([p, b]) => [p, p === HUD ? pictureIn(b, shapes[aspect]) : b])), [solved, aspect])
   const arrange = useArrange({ canvas: el, layout, room: room ?? { w: 0, h: 0 }, solved, viewOf, setLive })
 
   // what floats over the map, on the map: its own parts go out of the way (map/Corners.tsx)
@@ -64,9 +66,9 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
   // the window they are where that has them at once.
   // To go smoothly nothing is made or drawn on the way: what is in each panel is first as large as it will be, or as it was where
   // that is larger, still in its old place; then only the frames move, over pictures that rest (shell/shown.ts, layout.css)
-  const why = `${JSON.stringify([now.dock, now.floats])}|${aspect}|${closed}`, [at, setAt] = useState({ why, boxes: solved.boxes }), [move, setMove] = useState<Move>()
-  if (at.why !== why || at.boxes !== solved.boxes) {
-    setAt({ why, boxes: solved.boxes })
+  const why = `${JSON.stringify([now.dock, now.floats])}|${aspect}|${closed}`, [at, setAt] = useState({ why, boxes: drawn }), [move, setMove] = useState<Move>()
+  if (at.why !== why || at.boxes !== drawn) {
+    setAt({ why, boxes: drawn })
     if (at.why !== why) setMove(live || at.boxes.size === 0 || still() ? undefined : { from: at.boxes, going: false })
   }
   useEffect(() => {
@@ -85,13 +87,14 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
     setPanelsMoving(true)
     return () => setPanelsMoving(false)
   }, [moving])
-  const boxes = useMemo<Solved['boxes']>(() => (move && !move.going ? new Map([...solved.boxes].map(([p, b]) => [p, move.from.get(p) ?? b])) : solved.boxes), [move, solved])
+  const boxes = useMemo<Solved['boxes']>(() => (move && !move.going ? new Map([...drawn].map(([p, b]) => [p, move.from.get(p) ?? b])) : drawn), [move, drawn])
+  const edited = useMemo<Solved>(() => ({ ...solved, boxes }), [solved, boxes])
 
   const small = room && editing ? clamp((room.h - TRAY - ROUND * 2) / room.h, 0.4, 1) : 1
   const both = has(layout, HUD) && has(layout, MAP), swaps = useMemo(() => (both ? { onSwap: () => keepLayout(swapPanels(layoutNow(), HUD, MAP)) } : {}), [both])
   const content = (panel: string, box: Box): ReactNode => {
     if (panel === MAP) return <TheMap />
-    if (panel === HUD) return <div className={cx('letterbox', aspect === 'free' ? 'free' : aspect === '4:3' && 'narrow')}><div><Hud {...swaps} /></div></div>
+    if (panel === HUD) return <div className="fly-hud"><Hud {...swaps} /></div>
     if (panel === TABS) return <Group side="hud" groups={groups} label="Vehicle" />
     if (panel === UNDER) return <Group side="map" groups={groups} label="Under the map" foot={atFoot(now)} />
     const tile = now.tiles[panel]
@@ -112,9 +115,9 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
     <div className={cx('fly-stage', editing && 'editing')}>
       <div ref={el} className={cx('fly-canvas', moving && 'moving')} style={editing ? { transform: `translateY(${ROUND}px) scale(${small})`, '--s': small } as CSSProperties : undefined}>
         {panels.map(([panel, box]) => {
-          const over = order.indexOf(panel), will = solved.boxes.get(panel)!, was = move?.from.get(panel), own = panel === MAP || panel === HUD
+          const over = order.indexOf(panel), will = drawn.get(panel)!, was = move?.from.get(panel), own = panel === MAP || panel === HUD
           return (
-            <div key={panel} data-panel={panel} inert={editing} style={{ ...placed(box), ...(over >= 0 && { zIndex: 10 + over }), ...(was && panel === MAP && holdOf(was, will)), ...(move && !moving && !was && { visibility: 'hidden' }) }}
+            <div key={panel} data-panel={panel} inert={editing} style={{ ...placed(box), ...(over >= 0 && { zIndex: 10 + over }), ...(was && panel === MAP && holdOf(was, will)), ...(was && panel === HUD && stretchOf(was, will)), ...(move && !moving && !was && { visibility: 'hidden' }) }}
               // not one in a menu or a window of it, which are its own in React and not in the page
               {...(video && panel === HUD && { onPointerDown: (e: PointerEvent) => { if (e.currentTarget.contains(e.target as Node)) arrange.carry(e, HUD) } })}
               className={cx('fly-panel', !isTile(panel) && 'pn', over >= 0 && 'floating', isTile(panel) && 'value', panel === DASHBOARD && 'tiles', was && 'held', arrange.lifted.includes(panel) && 'lifted')}>
@@ -132,7 +135,7 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
             onDone={(size) => { setLive(undefined); if (size !== undefined) keepLayout(setShare(layout, b.path, size / b.room)) }} onReset={() => keepLayout(setShare(layout, b.path, undefined))} />
         ))}
         {room && panels.length === 0 && !editing && <EmptyState icon="layout" title="Nothing on this screen"><Button onClick={() => edit(true)}>Edit layout</Button></EmptyState>}
-        {editing && room && <EditLayer layout={now} kept={layout} solved={boxes === solved.boxes ? solved : { ...solved, boxes }} room={room} arrange={arrange} viewOf={viewOf} setLive={setLive} dash={dash} />}
+        {editing && room && <EditLayer layout={now} kept={layout} solved={edited} room={room} arrange={arrange} viewOf={viewOf} setLive={setLive} dash={dash} />}
       </div>
       {editing && room && <Tray layout={layout} room={room} groups={groups} arrange={arrange} />}
     </div>
@@ -143,6 +146,10 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
 function holdOf(was: Box, will: Box): CSSProperties {
   const w = Math.max(was.w, will.w), h = Math.max(was.h, will.h)
   return { '--hold-w': `${w}px`, '--hold-h': `${h}px`, '--hold-from': Math.max(was.w / w, was.h / h), '--hold-to': Math.max(will.w / w, will.h / h) } as CSSProperties
+}
+/** The HUD's picture while its panel moves: it has its new size and shape at once, and is stretched from those it had, as the panel's frame goes. */
+function stretchOf(was: Box, will: Box): CSSProperties {
+  return { '--hold-w': `${will.w}px`, '--hold-h': `${will.h}px`, '--hold-from': `${was.w / will.w} ${was.h / will.h}`, '--hold-to': 1 } as CSSProperties
 }
 /** What is in any other panel has its new size at once; the tabs under the map keep the page they close over until they are closed. */
 function insideOf(panel: string, was: Box, will: Box, foot: boolean): CSSProperties {

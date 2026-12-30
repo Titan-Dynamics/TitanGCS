@@ -7,7 +7,8 @@
 .fly-in{position:absolute;inset:0;border-radius:inherit;display:flex;flex-direction:column}
 .fly-in>.empty{flex:1 1 0}
 .fly-panel.floating.pn{box-shadow:var(--line-pn),var(--tk-shadow-menu)}
-.fly-panel.floating[data-panel="hud"]{background:var(--tk-video-background)}
+.fly-panel.pn[data-panel="hud"]{background:var(--tk-video-background)}
+.fly-hud{position:absolute;inset:0}
 /* the video that floats is taken hold of anywhere, and both it and the map by their edges, which show under the mouse */
 .fly-stage:not(.editing) .fly-panel.floating[data-panel="hud"]{cursor:grab;touch-action:none}
 .fly-stage:not(.editing) .fly-panel.floating[data-panel="hud"]:active{cursor:grabbing}
@@ -30,6 +31,9 @@
 .fly-canvas.moving>.fly-panel.held .map:is([data-view="chase"],[data-view="fpv"]) :is(.gl,.canvas,.fly-hudover){animation:fly-hold var(--long) var(--ease-move) both}
 /* the marks over the view from the vehicle are of another size there, and come back with it */
 .fly-canvas.moving>.fly-panel.held .map .fly-hudover{opacity:0;transition-duration:var(--quick)!important}
+/* the HUD's is stretched into its new shape (stretchOf) */
+.fly-panel.held>.fly-hud{inset:0 auto auto 0;width:var(--hold-w);height:var(--hold-h);transform-origin:0 0;scale:var(--hold-from)}
+.fly-canvas.moving>.fly-panel.held>.fly-hud{animation:fly-hold var(--long) var(--ease-move) both}
 @keyframes fly-hold{from{scale:var(--hold-from)}to{scale:var(--hold-to)}}
 .fly-panel.lifted{opacity:.35}
 
