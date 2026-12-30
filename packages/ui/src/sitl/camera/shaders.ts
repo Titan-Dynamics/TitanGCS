@@ -47,6 +47,7 @@ vec3 skyColor(vec3 d) {
 }
 
 float cloudCover(vec2 p) {      // 0..1 over a point of the cloud layer
+    if (u_cloud.y <= 0.0) return 0.0;
     vec2 q = (p + u_cloud.zw) / 14000.0;
     float shape = texture(u_noise, q).r + (texture(u_noise, q * 3.1 + 0.31).r - 0.5) * 0.30
                   + (texture(u_noise, q * 11.0 + 0.57).g - 0.5) * 0.07;

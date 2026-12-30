@@ -2,9 +2,10 @@
 import { create } from 'zustand'
 import type { CameraOptions, SitlCamera } from '@tgcs/core/api/services-camera.ts'
 import { showError } from '../../components/dialogs.tsx'
+import { cloudKind } from '../../map/cloud-setting.ts'
 import { rainAt, useShownRain, useShownSky, type ShownSky } from '../../map/shown-sky.ts'
 import { services } from '../../stores/clients.ts'
-import { onSettings, readSetting } from '../../stores/settings.ts'
+import { onSettings } from '../../stores/settings.ts'
 import { readField, useVehicles } from '../../stores/vehicles.ts'
 import { simulated, useSitl } from '../run.ts'
 import type { FromCamera, ToCamera } from './camera.worker.ts'
@@ -57,7 +58,7 @@ function open(instance: number): void {
   clearTimeout(idle)
   if (!worker) {
     worker = start()
-    tell({ t: 'sky', sky })
+    tell({ t: 'sky', sky, clear })
   }
   tell({ t: 'open', instance })
   about(instance)
@@ -92,13 +93,14 @@ function about(instance: number): void {
   tell({ t: 'rain', instance, rate: at ? rainAt(useShownRain.getState().rain, at.x, at.y) : 0 })
 }
 
-/** The map's clouds, while its weather and their part of it are on: also with the map away, as on the SITL screen. */
-let sky: ShownSky | undefined
+/** The map's clouds, while they are Realtime: also with the map away, as on the SITL screen. Decorative ones are the cameras' own, and else the sky is clear. */
+let sky: ShownSky | undefined, clear = true
 function followSky(): void {
-  const next = readSetting('Weather_Clouds', false) ? useShownSky.getState().sky : undefined
-  if (next === sky) return
+  const kind = cloudKind(), next = kind === 'Realtime' ? useShownSky.getState().sky : undefined, none = kind !== 'Decorative'
+  if (next === sky && clear === none) return
   sky = next
-  tell({ t: 'sky', sky })
+  clear = none
+  tell({ t: 'sky', sky, clear })
 }
 
 /** The main window alone. */
@@ -106,6 +108,7 @@ export function followCameras(): void {
   useSitl.subscribe(sync)
   useShownSky.subscribe(followSky)
   onSettings(followSky)
+  followSky()
   sync()
   setInterval(() => { for (const instance of feeds.keys()) about(instance) }, 1000)
 }

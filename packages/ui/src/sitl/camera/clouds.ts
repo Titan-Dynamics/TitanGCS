@@ -23,6 +23,8 @@ export class SkyClouds {
   readonly #none: WebGLTexture
   #noise: WebGLTexture | undefined
   #sky: ShownSky | undefined
+  /** no clouds at all, where there is no sky of the map's */
+  clear = false
   /** the world's, the region's, none, the local one: the shader's places for them */
   #seen: (WebGLTexture | undefined)[] = []
   #forecast: WebGLTexture | undefined
@@ -44,7 +46,8 @@ export class SkyClouds {
     filter(gl, gl.TEXTURE_2D, smooth)
     return t
   }
-  set(sky: ShownSky | undefined): void {
+  set(sky: ShownSky | undefined, clear = false): void {
+    this.clear = clear
     const gl = this.#gl
     for (const t of [...this.#seen, this.#forecast]) if (t) gl.deleteTexture(t)
     this.#seen = []

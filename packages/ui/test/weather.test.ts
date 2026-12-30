@@ -51,7 +51,7 @@ it('rejects incomplete grids and mixed forecast intervals', () => {
   expect(parseField(grid, rows, now)).toBeUndefined()
 })
 
-it('keeps the manual sky until cloud cover has a forecast and honours a clear forecast', () => {
+it('has no weather sky until realtime clouds have a forecast and honours a clear forecast', () => {
   const grid = weatherGrid(.5, .5, .00001)
   const rows = grid.points.map(() => ({ current: { ...current, cloud_cover: 74 } }))
   const field = parseField(grid, rows, now)

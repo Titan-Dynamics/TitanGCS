@@ -66,13 +66,20 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
     for (const kind of kinds) await page.getByRole('dialog', { name: 'Map settings' }).getByText(kind, { exact: true }).click()
     await page.keyboard.press('Escape')
   }
+  const clouds = async (kind: string) => {
+    await page.getByRole('dialog', { name: 'Map settings' }).getByRole('combobox', { name: 'Clouds' }).click()
+    await page.getByRole('option', { name: kind, exact: true }).click()
+  }
   // what the weather on the map is from; of it only the height of the wind is written there, in the wind's dial
   const map = page.getByRole('application', { name: 'Map', exact: true }).locator('[data-weather]')
   const all = 'wind forecast satellites radar'
   await expect(map).toHaveCount(0)
   const height = page.locator('.fly-wind-height')
   await expect(height).toHaveCount(0)
-  await toggle('Wind', 'Cloud cover', 'Rain')
+  await toggle('Wind', 'Rain')
+  await page.getByRole('button', { name: 'Map settings' }).click()
+  await clouds('Realtime')
+  await page.keyboard.press('Escape')
   await expect(map).toHaveAttribute('data-weather', all)
   // the vehicle is up
   await expect(height).toHaveText('100 m')
@@ -121,13 +128,19 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
   await go(page, 'FLY')
   await page.getByRole('button', { name: 'Map settings' }).click()
   const settings = page.getByRole('dialog', { name: 'Map settings' })
-  for (const label of ['Rain', 'Cloud cover']) {
-    await settings.getByText(label, { exact: true }).click()
-    if (label === 'Rain') await expect(map).toHaveAttribute('data-weather', 'wind forecast satellites')
-    if (label === 'Cloud cover') await expect(map).toHaveAttribute('data-weather', 'wind')
-  }
+  await settings.getByText('Rain', { exact: true }).click()
+  await expect(map).toHaveAttribute('data-weather', 'wind forecast satellites')
+  await clouds('Decorative')
+  await expect(map).toHaveAttribute('data-weather', 'wind')
   await page.keyboard.press('Escape')
-  await shot(page, 'weather-manual-sky')
+  await page.waitForTimeout(1000)
+  await shot(page, 'weather-decorative-sky')
+  await page.getByRole('button', { name: 'Map settings' }).click()
+  await clouds('Off')
+  await shot(page, 'weather-settings')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(1000)
+  await shot(page, 'weather-clear-sky')
   await go(page, 'PLAN')
   await expect(plan).toHaveAttribute('data-weather', 'wind')
   await shot(page, 'weather-plan')

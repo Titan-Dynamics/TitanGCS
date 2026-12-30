@@ -1,7 +1,8 @@
 /**
  * The clouds over the map: TP's three layers (Scene/CloudField.cs, Rendering/Shaders.cs), a sheet of each round the camera
  * with weather shading, thinning out towards its edge and into the haze. They are above the vehicle, and
- * there while the camera is under them: from above, as the map is in 2D, there are none. The weather's own clouds take their place while it is shown (#renderDeck).
+ * there while the camera is under them: from above, as the map is in 2D, there are none. They are the Decorative ones of the
+ * Clouds setting (cloud-setting.ts); the Realtime ones are the weather's own (#renderDeck).
  */
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as GlMap } from 'maplibre-gl'
 import {
@@ -9,14 +10,14 @@ import {
   UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from 'three'
 import {
-  CLOUD_FADE, CLOUD_LAYERS, CLOUD_SEED, CLOUD_TEXTURE, cloudBase, cloudTexture, DEFAULT_DENSITY,
+  CLOUD_FADE, CLOUD_LAYERS, CLOUD_SEED, CLOUD_TEXTURE, cloudBase, cloudTexture, DEFAULT_DENSITY, MAX_DENSITY,
 } from '@tgcs/core/map3d/clouds.ts'
 import { DEG } from '@tgcs/core/util/math.ts'
 import { toUtm, zoneFor } from '@tgcs/core/map3d/frame.ts'
 import { multiply } from '@tgcs/core/map3d/matrix.ts'
 import { fogRange, viewRadius } from '@tgcs/core/map3d/tiles.ts'
 import { deckFragment, deckVertex, overFragment, overVertex, skyCloudFragment } from './weather-shaders.ts'
-import { fastRef, readSetting } from '../stores/index.ts'
+import { fastRef } from '../stores/index.ts'
 import { onSettings } from '../stores/settings.ts'
 import { useVehicles } from '../stores/vehicles.ts'
 import { rgbOf } from '../theme/tokens.ts'
@@ -25,6 +26,7 @@ import { driftDelay } from './drift.ts'
 import { cameraEye } from './eye.ts'
 import { baseOf } from './poses.ts'
 import { CloudMap } from './cloud-map.ts'
+import { cloudKind } from './cloud-setting.ts'
 import { Lightning } from './lightning.ts'
 import { rainColors, RainMap, weatherRain } from './rain-map.ts'
 import { groundDepthOf } from './internals.ts'
@@ -114,8 +116,7 @@ class Clouds implements CustomLayerInterface {
   render(gl: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput): void {
     const weather = weatherSky.get(this.#map)
     if (weather) return this.#renderDeck(gl, args, weather)
-    const density = readSetting('map3d_cloud_density', DEFAULT_DENSITY)
-    if (!(density > 0)) return
+    if (cloudKind() !== 'Decorative') return
     const map = this.#map, eye = cameraEye(map)
     // from far above there are none: the highest is a few kilometers over the ground
     if (eye.alt > HIGHEST) return
@@ -150,7 +151,7 @@ class Clouds implements CustomLayerInterface {
       u['z']!.value = this.#base + l.height
       u['eyeZ']!.value = eye.alt
       ;(u['offset']!.value as Vector2).set(wrap((e - l.windX * time) / l.scaleX), wrap((n - l.windY * time) / l.scaleY))
-      u['cover']!.value = Math.min(1, density / 100)
+      u['cover']!.value = DEFAULT_DENSITY / MAX_DENSITY
       u['opacity']!.value = l.opacity * SOFT * under[i]!
       ;(u['fade']!.value as Vector2).set(radius * CLOUD_FADE.start, radius * CLOUD_FADE.end)
       ;(u['fog']!.value as Vector2).set(fog.start, fog.end)
@@ -319,10 +320,10 @@ export function addClouds(map: GlMap, own = true): void {
   // other layers come and go with the screen's parts
   map.on('styledata', place)
   if (!own) return
-  // as many as Map Settings has, at once: nothing else may draw the map for a while
-  let density = readSetting('map3d_cloud_density', DEFAULT_DENSITY)
+  // as Map Settings has it, at once: nothing else may draw the map for a while
+  let kind = cloudKind()
   const off = onSettings(() => {
-    if (density === (density = readSetting('map3d_cloud_density', DEFAULT_DENSITY))) return
+    if (kind === (kind = cloudKind())) return
     try { repaint(map) } catch { /* gone */ }
   })
   map.once('remove', off)

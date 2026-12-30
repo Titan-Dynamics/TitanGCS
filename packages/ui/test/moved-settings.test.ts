@@ -3,9 +3,15 @@ import { movedSettings } from '../src/stores/moved-settings.ts'
 
 test("the weather's one switch goes over into its three", () => {
   expect(movedSettings({ Weather_Wind: 'True' })).toEqual({})
-  expect(movedSettings({ Map_Weather: 'True', Weather_Rain: 'False' })).toEqual({ Map_Weather: null, Weather_Wind: true, Weather_Clouds: true, Weather_Rain: null })
+  expect(movedSettings({ Map_Weather: 'True', Weather_Rain: 'False' })).toEqual({ Map_Weather: null, Weather_Wind: true, Weather_Clouds: 'Realtime', Weather_Rain: null })
   // off as a whole: none comes on by itself
   expect(movedSettings({ Map_Weather: 'False', Weather_Wind: 'True' })).toEqual({ Map_Weather: null, Weather_Wind: null, Weather_Clouds: null, Weather_Rain: null })
+})
+
+test('the switch for real clouds goes over into the choice of clouds, once', () => {
+  expect(movedSettings({ Weather_Clouds: 'True' })).toEqual({ Weather_Clouds: 'Realtime' })
+  expect(movedSettings({ Weather_Clouds: 'False' })).toEqual({ Weather_Clouds: 'Off' })
+  for (const kind of ['Off', 'Decorative', 'Realtime']) expect(movedSettings({ Weather_Clouds: kind })).toEqual({})
 })
 
 test('a list of connections saved before TAK was in it gets TAK\'s row once, and not again after it was removed', () => {

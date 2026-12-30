@@ -7,6 +7,7 @@ import { UnitSettings } from '../config/pages/planner/parts.tsx'
 import { flyDemo } from '../sitl/DemoFlight.tsx'
 import { useSetting } from '../stores/settings.ts'
 import { chooseTheme, chosenTheme, themeKey, useThemes } from '../stores/themes.ts'
+import { useCloudKind } from '../map/cloud-setting.ts'
 
 const files = import.meta.glob<string>('./pictures/*.webp', { eager: true, query: '?url', import: 'default' })
 const picture = (name: string): string | undefined => files[`./pictures/${name}.webp`]
@@ -104,7 +105,7 @@ function ThemeTile() {
 /** `onAnswer`: true for the demo flight. It has no title line: its corner has the button that closes it, and a press beside it does too. */
 export function Welcome({ onAnswer }: { onAnswer(demo: boolean): void }) {
   const [traffic, setTraffic] = useSetting('enableadsb', false)
-  const [wind, setWind] = useSetting('Weather_Wind', false), [clouds, setClouds] = useSetting('Weather_Clouds', false), [rain, setRain] = useSetting('Weather_Rain', false)
+  const [wind, setWind] = useSetting('Weather_Wind', false), [clouds, setClouds] = useCloudKind(), [rain, setRain] = useSetting('Weather_Rain', false)
   return (
     <Dialog title="Welcome to TitanGCS" width={836} bare dismiss onClose={() => onAnswer(false)}>
       <IconButton icon="x" label="Close" className="wx" onClick={() => onAnswer(false)} />
@@ -120,7 +121,7 @@ export function Welcome({ onAnswer }: { onAnswer(demo: boolean): void }) {
       </div>
       <div className="wgrid">
         <Toggle picture="adsb" title="ADS-B traffic" text="Live air traffic from adsb.fi" on={traffic} onChange={setTraffic} />
-        <Toggle picture="weather" title="Weather" text="Live wind, cloud cover, and rain" on={wind || clouds || rain} onChange={(on) => { for (const set of [setWind, setClouds, setRain]) set(on) }} />
+        <Toggle picture="weather" title="Weather" text="Live wind, cloud cover, and rain" on={wind || clouds === 'Realtime' || rain} onChange={(on) => { setWind(on); setClouds(on ? 'Realtime' : 'Off'); setRain(on) }} />
         <ThemeTile />
         <Tile picture="sitl" title="Simulate" text="Hyper-realistic synthetic video feed on SITL" onPress={() => onAnswer(true)}><Button size="small" variant="primary">Try demo</Button></Tile>
       </div>

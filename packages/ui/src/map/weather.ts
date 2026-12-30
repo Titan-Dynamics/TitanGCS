@@ -106,8 +106,8 @@ export const localArea = (x: number, y: number) => weatherGrid(x, y, 0, PICTURE)
 export const regionArea = (x: number, y: number) => weatherGrid(x, y, 2 ** -3, PICTURE)
 export const worldArea = () => weatherGrid(.5, .5, 1, PICTURE)
 
-// Only the cloud control can hand the sky over to a forecast. Missing data
-// leaves the manual Cloud Density in charge. A measured zero is clear sky.
+// The clouds of the forecast are for Realtime clouds alone. Missing data and
+// a measured zero are clear sky.
 export function skyReading(clouds: boolean, field: Field | null | undefined, cover?: number): Reading | undefined {
   const row = clouds && field ? field.rows[Math.floor(field.rows.length / 2)] : undefined
   return row && { ...row, cloud: cover ?? row.cloud }

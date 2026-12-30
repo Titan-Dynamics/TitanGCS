@@ -14,6 +14,7 @@ import { FORECAST_FRESH, FORECAST_OLD, FRESH, RADAR_FRESH, forecastOf, radarOf, 
 import { weatherLayer } from './weather-layer.ts'
 import { OLDEST } from './radar.ts'
 import { RainMap, weatherRain, type Rains } from './rain-map.ts'
+import { useCloudKind } from './cloud-setting.ts'
 import { weatherSky } from './clouds.ts'
 import { useWind } from './use-wind.ts'
 import { useShownRain, useShownSky } from './shown-sky.ts'
@@ -43,8 +44,8 @@ const covers = (s: Satellite, x: number, y: number) => Math.abs(x - s.left - s.s
 
 /** `cloudless`: never with clouds, whatever is chosen. */
 export function Weather({ cloudless }: { cloudless: boolean }) {
-  const [wind] = useSetting('Weather_Wind', false), [rain] = useSetting('Weather_Rain', false), [covered] = useSetting('Weather_Clouds', false)
-  const clouds = covered && !cloudless
+  const [wind] = useSetting('Weather_Wind', false), [rain] = useSetting('Weather_Rain', false), [kind] = useCloudKind()
+  const clouds = kind === 'Realtime' && !cloudless
   return wind || rain || clouds ? <Conditions wind={wind} rain={rain} clouds={clouds} /> : null
 }
 

@@ -49,6 +49,6 @@ test('the welcome turns ADS-B and the weather on by their pictures, chooses a th
   await expect(box.getByRole('button', { name: 'Close' })).toBeVisible()
   await page.mouse.click(8, 8)
   await expect(box).toHaveCount(0)
-  await expect.poll(async () => { const s = await kept(); return [s['enableadsb'], s['Weather_Wind'], s['Weather_Clouds'], s['Weather_Rain'], s['ui_theme_id'], s['altunits'], s['welcomed']] }).toEqual(['True', 'True', 'True', 'True', 'glacier', 'Feet', 'True'])
+  await expect.poll(async () => { const s = await kept(); return [s['enableadsb'], s['Weather_Wind'], s['Weather_Clouds'], s['Weather_Rain'], s['ui_theme_id'], s['altunits'], s['welcomed']] }).toEqual(['True', 'True', 'Realtime', 'True', 'glacier', 'Feet', 'True'])
   await expect(page.getByRole('checkbox', { name: 'ADS-B', exact: true })).toBeChecked()
 })

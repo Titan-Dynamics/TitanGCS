@@ -99,7 +99,7 @@ shown the wind's dial has it, at the middle of the map, with its height, and not
 the dial shows the next of a dashboard's units.
 
 The rain's colors, a radar's or the forecast's, are on the clouds and not on the ground too. Only a map seen straight from above has them on the
-ground, as it goes down through the clouds, and any map does while Cloud Cover is off. They are gone once the map is tilted by more than
+ground, as it goes down through the clouds, and any map does while Clouds is not Realtime. They are gone once the map is tilted by more than
 20 to 30 degrees (`rainColors`): the falling rain and the dark clouds are left.
 
 The pattern of the clouds has no repeats: each of its tiles is another part of the texture (`tiled` in `weather-shaders.ts`). They are one flat

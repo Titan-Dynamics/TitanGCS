@@ -287,8 +287,8 @@ export class Renderer {
     wet.step(dt, alt < base ? rain : { ...rain, rate: 0 }, { x: (here.x - this.#anchor.x) * meters, y: (this.#anchor.y - here.y) * meters, alt }, axes, view.shake, w / h)
     const common: Values = {
       u_rain: wet.dark, u_sun: sun, u_cam: [(here.x - this.#anchor.x) * meters, (this.#anchor.y - here.y) * meters, alt], u_noise: 0,
-      // clear sky near the layer of clouds
-      u_cloud: [this.#ground + CLOUD_BASE, CLOUD_COVER * Math.min(1, Math.max(0, (CLOUD_BASE - 300 - above) / 500)), -this.#drift[0], -this.#drift[1]],
+      // clear sky near the layer of clouds, and without Decorative ones
+      u_cloud: [this.#ground + CLOUD_BASE, (this.#shared.clouds.clear ? 0 : CLOUD_COVER) * Math.min(1, Math.max(0, (CLOUD_BASE - 300 - above) / 500)), -this.#drift[0], -this.#drift[1]],
     }
 
     // The scene: the sky first, then the ground from the horizon inwards, so that nearer ground covers further ground. Seen from

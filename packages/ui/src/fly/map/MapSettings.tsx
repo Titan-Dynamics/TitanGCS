@@ -13,6 +13,7 @@ import { HEIGHTS } from '../../map/wind.ts'
 import { WIND_HEIGHT } from '../../map/use-wind.ts'
 import { TRACKPAD } from '../../map/camera.ts'
 import { HAZE, HAZE_DEFAULT } from '../../map/sky.ts'
+import { CLOUDS, useCloudKind } from '../../map/cloud-setting.ts'
 import { allKeys as all3D, COLOR, COLOR2, defaults as in3D, hasOwnColors, keys as keys3D, toArgb, useMap3D } from '../../map3d/settings.ts'
 import { COORD_SYSTEMS, coordSystem } from '../../map/coords.ts'
 import { css } from '../../theme/tokens.ts'
@@ -35,22 +36,14 @@ const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{sa
 const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
   'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'MapType', ELEVATION_SOURCE, 'mapCache',
-  'Weather_Wind', WIND_HEIGHT, 'Weather_Clouds', 'Weather_Rain', 'showairports', 'ShowNoFly', SHOW_COT, 'showtfr', 'enableadsb', ADSB_MOST, ADSB_MODELS, 'ClickSwapMAV',
+  'Weather_Wind', WIND_HEIGHT, CLOUDS, 'Weather_Rain', 'showairports', 'ShowNoFly', SHOW_COT, 'showtfr', 'enableadsb', ADSB_MOST, ADSB_MODELS, 'ClickSwapMAV',
   ...all3D.filter((k) => k !== keys3D.hud), HAZE, TRACKPAD,
 ]
 /**
- * TP Map3DSettingsDialog.cs: what the map takes of the 3D map's settings, under TP's keys. Not its Camera Dist and Camera
- * Height, by the maintainer: the chase camera starts behind the vehicle by the model's size, and is moved by dragging and the wheel.
- */
-const amounts = [
-  ['Camera FoV', keys3D.fov, in3D.fov, { min: 30, max: 120, step: 5, decimals: 0, unit: '°' }],
-  ['Cloud density', keys3D.clouds, in3D.clouds, { min: 0, max: 100, step: 10, decimals: 0, unit: '%' }],
-  ['Haze', HAZE, HAZE_DEFAULT, { min: 0, max: 100, step: 10, decimals: 0, unit: '%' }],
-] as const
-
-/**
  * The one map's settings: TP's Map2DSettingsDialog.cs and what the tilted map takes of its Map3DSettingsDialog.cs.
  * A change shows at once, where TP applies them as the window closes; Reset puts back the defaults.
+ * Not TP's Camera Dist and Camera Height, by the maintainer: the chase camera starts behind the vehicle by the model's size, and
+ * is moved by dragging and the wheel.
  */
 export function MapSettings({ onClose }: { onClose(): void }) {
   const [length, setLength] = useSetting(LENGTH, LINES)
@@ -60,7 +53,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   const [track, setTrack] = useSetting('NUM_tracklength', 200)
   const [elevation, setElevation] = useSetting(ELEVATION_SOURCE, 'SRTM')
   const [access, setAccess] = useSetting('mapCache', 'ServerAndCache')
-  const [covered] = useSetting('Weather_Clouds', false)
+  const [clouds, setClouds] = useCloudKind()
   const [wind] = useSetting('Weather_Wind', false), [windHeight, setWindHeight] = useSetting(WIND_HEIGHT, 'Auto')
   const [traffic, setTraffic] = useSetting('enableadsb', false)
   const [most, setMost] = useSetting(ADSB_MOST, ADSB_MOST_DEFAULT)
@@ -88,8 +81,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <Line label="Line length"><NumberField value={length} onChange={setLength} min={0} max={2000} step={10} width={110} unit="px" aria-label="Line length" /></Line>
           </Group>
           <Group title="Vehicle">
-            {/* with Cloud Cover the clouds are the weather's own */}
-            {amounts.map(([label, key, first, o]) => <Amount key={key} label={label} setting={key} first={first} disabled={covered && key === keys3D.clouds} {...o} />)}
+            <Amount label="Camera FoV" setting={keys3D.fov} first={in3D.fov} min={30} max={120} step={5} decimals={0} unit="°" />
             <Line label="Model file"><ModelFile /></Line>
             <Amount label="Real scale" setting={keys3D.scale} first={in3D.scale} min={0.1} max={10} step={0.1} decimals={2} unit="m" />
             <ModelColors />
@@ -111,13 +103,14 @@ export function MapSettings({ onClose }: { onClose(): void }) {
               <Button className="grow" onClick={() => { onClose(); showWindow('propagation') }}>Propagation</Button>
             </div>
           </Group>
-          <Group title="Weather" info="Sends map locations to Open-Meteo and RainViewer (both non-commercial use only) and NASA or EUMETSAT. Clouds are from satellites, up to an hour old, and rain from radars, up to 45 minutes old, or a forecast where there are none. Lightning is not measured. Wind is NOAA's forecast: on Auto it is higher the further out the map is.">
+          <Group title="Weather" info="Sends map locations to Open-Meteo and RainViewer (both non-commercial use only) and NASA or EUMETSAT. Clouds are from satellites, up to an hour old, and rain from radars, up to 45 minutes old, or a forecast where there are none. Decorative clouds are made up. Lightning is not measured. Wind is NOAA's forecast: on Auto it is higher the further out the map is.">
             <div className="fx g12 wrap">
               <Toggle label="Wind" setting="Weather_Wind" off />
-              <Toggle label="Cloud cover" setting="Weather_Clouds" off />
               <Toggle label="Rain" setting="Weather_Rain" off />
             </div>
             {wind && <Under><span>Wind height:</span><Select label="Wind height" value={windHeight} onChange={setWindHeight} width={150} options={['Auto', ...HEIGHTS.map((h) => String(h.height))].map((v) => ({ value: v, label: v === 'Auto' ? v : `${v} m` }))} /></Under>}
+            <Line label="Clouds"><Select label="Clouds" value={clouds} onChange={setClouds} width={182} options={[{ value: 'Off', label: 'Off' }, { value: 'Decorative', label: 'Decorative' }, { value: 'Realtime', label: 'Realtime' }]} /></Line>
+            <Amount label="Haze" setting={HAZE} first={HAZE_DEFAULT} min={0} max={100} step={10} decimals={0} unit="%" />
           </Group>
           <Group title="Overlays">
             <Toggle label="Airports" setting="showairports" />
@@ -168,9 +161,9 @@ async function askTraffic(): Promise<boolean> {
   writeSetting('adsbserverv2', server)
   return true
 }
-function Amount({ label, setting, first, ...o }: { label: string; setting: string; first: number; disabled?: boolean; min: number; max: number; step: number; decimals: number; unit: string }) {
+function Amount({ label, setting, first, ...o }: { label: string; setting: string; first: number; min: number; max: number; step: number; decimals: number; unit: string }) {
   const [value, set] = useSetting(setting, first)
-  return <Line label={label} off={o.disabled}><NumberField value={value} onChange={set} {...o} width={110} steppers aria-label={label} /></Line>
+  return <Line label={label}><NumberField value={value} onChange={set} {...o} width={110} steppers aria-label={label} /></Line>
 }
 /**
  * The vehicles' two colors, kept as .NET's Color.ToArgb writes them; the theme's until one is picked, and again when a theme is

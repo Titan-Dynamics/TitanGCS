@@ -17,8 +17,8 @@ export type ToCamera =
   | { t: 'rain'; instance: number; rate: number }
   /** a small picture of what it draws, now and then */
   | { t: 'preview'; instance: number; on: boolean }
-  /** the clouds of the map's weather, for all of them; without it they have a sky of their own */
-  | { t: 'sky'; sky: ShownSky | undefined }
+  /** the clouds of the map's weather, for all of them; without it they have clouds of their own, or none with `clear` */
+  | { t: 'sky'; sky: ShownSky | undefined; clear: boolean }
 export type FromCamera =
   | { t: 'picture'; instance: number; picture: { data: Uint8Array<ArrayBuffer>; key: boolean; at: number } | null }
   | { t: 'preview'; instance: number; width: number; height: number; data: Uint8ClampedArray<ArrayBuffer> }
@@ -37,7 +37,7 @@ const PREVIEW_WIDTH = 320
 type Settings = Extract<CameraFeed, { t: 'set' }>
 
 let shared: Shared | undefined
-let sky: ShownSky | undefined
+let sky: ShownSky | undefined, clear = true
 function graphics(): Shared {
   if (shared) return shared
   const canvas = new OffscreenCanvas(1, 1)
@@ -45,7 +45,7 @@ function graphics(): Shared {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' })
   if (!gl) throw new Error("This computer's graphics can't draw the camera's picture")
   shared = new Shared(gl)
-  shared.clouds.set(sky)
+  shared.clouds.set(sky, clear)
   return shared
 }
 
@@ -235,8 +235,8 @@ const close = (instance: number) => {
 }
 self.onmessage = ({ data: m }: MessageEvent<ToCamera>) => {
   if (m.t === 'sky') {
-    sky = m.sky
-    return shared?.clouds.set(sky)
+    ;({ sky, clear } = m)
+    return shared?.clouds.set(sky, clear)
   }
   const drawer = drawers.get(m.instance)
   switch (m.t) {

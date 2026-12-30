@@ -53,6 +53,10 @@ describe('the map’s clouds in the camera', () => {
     // the noise and the empty one stay
     expect(textures.size).toBe(2)
     expect(camera.lay(0.5, 0.5, 1e-8)).toEqual({ u_live: 0 })
+    expect(camera.clear).toBe(false)
+    // Off, or Realtime without any
+    camera.set(undefined, true)
+    expect(camera.clear).toBe(true)
   })
   it('hills stand out of the map’s near by, and from far out they lie over all of it', () => {
     expect([1, 14, 57, 1000].map(hillsAt)).toEqual([1, 1, 0, 0])

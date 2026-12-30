@@ -6,11 +6,11 @@ import { readSetting, useSettingsFrom, writeSetting } from '../stores/settings.t
 import { standard } from '../theme/builtin.ts'
 import { useToken, useTokens } from '../theme/tokens.ts'
 
-/** TP's, but for `hud`: by the maintainer the HUD is over the view from the vehicle until it is turned off, where TP has it off */
-export const defaults = { scale: 1, fov: 60, stlPath: '', smooth: true, clouds: 50, hud: true }
+/** TP's, without its Cloud Density (map/cloud-setting.ts), and but for `hud`: by the maintainer the HUD is over the view from the vehicle until it is turned off, where TP has it off */
+export const defaults = { scale: 1, fov: 60, stlPath: '', smooth: true, hud: true }
 type Map3DSettings = typeof defaults & ModelColors
 export const keys: Record<keyof typeof defaults, string> = {
-  scale: 'map3d_mav_scale', fov: 'map3d_fov', stlPath: 'map3d_plane_stl_path', smooth: 'map3d_smooth_movement', clouds: 'map3d_cloud_density', hud: 'map3d_hud_overlay',
+  scale: 'map3d_mav_scale', fov: 'map3d_fov', stlPath: 'map3d_plane_stl_path', smooth: 'map3d_smooth_movement', hud: 'map3d_hud_overlay',
 }
 /**
  * The vehicles' two colors (map/models/vehicles.ts): a model's parts in the first, its details in the second. As .NET's

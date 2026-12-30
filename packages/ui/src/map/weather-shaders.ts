@@ -70,7 +70,7 @@ void main() {
   gl_Position = place * vec4(local, surface(local) + lift, 1.0);
 }`
 
-// The sky of the Cloud Density setting, when there is no weather. Shape and
+// The sky of Decorative clouds. Shape and
 // detail are generated from TP's noise texture.
 const cloudVolume = `
 uniform sampler2D noiseMap;
