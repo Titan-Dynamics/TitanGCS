@@ -39,7 +39,8 @@ interface Latest { settings: ReturnType<typeof useMap3D>; vehicle: VehicleKey | 
 /**
  * Directs a FLY map's camera (Director). What it gives back is wired to the map: `frame` to each frame, once the vehicles'
  * places are worked out; `back` to the button that brings the map back to the vehicle (recenter); `chase` to the drags and
- * the wheel (chase.ts); `moved` to the map's moves; and `stop` to the screen's end.
+ * the wheel (chase.ts); `moved` to the map's moves; `sized` to its size; and `stop` to
+ * the screen's end.
  */
 function direct(map: GlMap, latest: { readonly current: Latest }) {
   const el = map.getCanvasContainer(), poses = posesOf(map)
@@ -212,6 +213,11 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
     if (rigged(m)) return show(target(m, p))
     free.follow(p, dt, latest.current.follow)
   }
+  /**
+   * The map has another size, and is drawn in it at once (MapView.tsx), before the next look. How far the camera is goes by the
+   * zoom and the picture's height: at the same zoom it was meters off, past the vehicle or far behind it, for that frame.
+   */
+  const sized = () => { if (driven && shown) show(shown) }
   /** The screen goes: the map is its own again. */
   const stop = () => {
     // the map is gone when the screen is
@@ -221,7 +227,7 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
       free.about(false)
     } catch { /* gone */ }
   }
-  return { chase, frame, back, moved: free.moved, stop }
+  return { chase, frame, back, moved: free.moved, sized, stop }
 }
 
 /**
@@ -249,6 +255,7 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
   useEffect(() => {
     const director = direct(map, latest)
     map.on('move', director.moved)
+    map.on('resize', director.sized)
     centering.set(map, director.back)
     // every frame while the map is in sight, and not while it is out of it; as it is back, at once, where the vehicle is then (poses.ts)
     const off = posesOf(map).use(director.frame)
@@ -256,6 +263,7 @@ export function Director({ vehicle, follow }: { vehicle: VehicleKey | undefined;
     return () => {
       off()
       map.off('move', director.moved)
+      map.off('resize', director.sized)
       controls()
       centering.delete(map)
       director.stop()
