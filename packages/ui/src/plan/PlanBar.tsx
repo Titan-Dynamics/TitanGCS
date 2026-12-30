@@ -52,7 +52,7 @@ export function PlanBar({ profile }: { profile: MissionProfile | undefined }) {
       {type !== 1 && meters('Default Alt', s.defaultAlt, units.alt, 80, 'The altitude of what is added to the plan', (defaultAlt) => setPlanSettings({ defaultAlt }))}
       {type !== 1 && <Select value={s.altMode} width={104} small label="Altitude frame" options={ALT_MODES.map(({ mode, name }) => ({ value: mode, label: name }))} onChange={(altMode) => setPlanSettings({ altMode })} />}
       {type !== 1 && <Checkbox small checked={s.verifyHeight} onChange={(verifyHeight) => setPlanSettings({ verifyHeight })} tip="Keep what is added or dragged Default Alt above the terrain">Verify Height</Checkbox>}
-      {type === 0 && vehicleClass === 'Copter' && <Checkbox small checked={s.spline} onChange={(spline) => setPlanSettings({ spline })} tip="Add spline waypoints">Spline</Checkbox>}
+      {type === 0 && <Checkbox small checked={s.spline} disabled={!!vehicle && vehicleClass !== 'Copter'} onChange={(spline) => setPlanSettings({ spline })} tip="Add spline waypoints">Spline</Checkbox>}
       {type === 0 && meters('Alt Warn', s.altWarning, units.alt, 66, 'Write stops for a waypoint lower than this', (altWarning) => setPlanSettings({ altWarning }))}
       {type !== 1 && editor.rows.some((r) => r.checked) && <Button size="small" onClick={() => void verifyHeights()}>Verify WP Height</Button>}
       <span className="grow" />

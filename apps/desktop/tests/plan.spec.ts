@@ -32,6 +32,23 @@ const cell = (page: Page, name: string | RegExp) => page.locator('.wp-list').get
 const undo = process.platform === 'darwin' ? 'Meta+z' : 'Control+z'
 const held = process.platform === 'darwin' ? 'Meta' : 'Control'
 
+test('with Spline ticked a click adds a spline waypoint, before any vehicle is connected too', async ({ started: { page } }) => {
+  const { click } = await open(page)
+  await click(-200, -60)
+  await page.getByRole('checkbox', { name: 'Spline' }).check()
+  await click(0, -110)
+  await expect(page.getByRole('combobox', { name: 'Command of 1' })).toContainText(/^WAYPOINT/)
+  await expect(page.getByRole('combobox', { name: 'Command of 2' })).toContainText('SPLINE_WAYPOINT')
+})
+test.describe('with a plane', () => {
+  // of three made-up vehicles the first is one
+  test.use({ query: 'fake=3' })
+  test('Spline can’t be ticked, as a plane skips them', async ({ started: { page } }) => {
+    await open(page)
+    await expect(page.getByRole('checkbox', { name: 'Spline' })).toBeDisabled()
+  })
+})
+
 test('a mission is drawn by clicking, edited in its cards, undone, saved and loaded', async ({ started: { app, page, userData } }) => {
   const { click, at } = await open(page)
   for (const [x, y] of [[-200, -60], [0, -110], [180, -40]] as const) await click(x, y)

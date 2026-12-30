@@ -83,7 +83,7 @@ export interface PlanEntry {
   icon?: IconName
   /**
    * `advanced`: Insert > Advanced, in the map's menu and the Insert button. `polygon`: the polygon's menu and card, for
-   * the one selected. `mapTool`: the map menu's Map Tool. `map`: a round button on the map.
+   * the one selected. `mapTool`: the map menu's Map Tool. `map`: Survey's menu on a touch screen.
    */
   in: readonly ('insert' | 'advanced' | 'polygon' | 'mapTool' | 'map')[]
   /** The plans it is for; a mission's only when left out */

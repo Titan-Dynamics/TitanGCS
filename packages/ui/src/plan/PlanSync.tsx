@@ -51,6 +51,8 @@ export function PlanSync() {
     if (!vehicleClass || vehicleClass === 'Unknown') return
     usePlanScreen.setState({ vehicleClass })
     editor.configure({ vehicle: vehicleClass })
+    // the others take a spline waypoint and skip it in flight
+    if (vehicleClass !== 'Copter' && usePlanScreen.getState().settings.spline) setPlanSettings({ spline: false })
   }, [vehicleClass])
 
   const mission = useItems(0), fence = useItems(1), rally = useItems(2)

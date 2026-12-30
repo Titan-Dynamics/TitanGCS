@@ -185,7 +185,6 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
             <Disc icon="layers" label="Map" onClick={show('Map', () => [{ label: 'Grid', checked: grid, onSelect: () => setGrid(!grid) }, 'divider', { label: 'Inject Custom Map', onSelect: () => void injectCustomMap() }])} />
             <TiltButton />
             <NorthButton />
-            <Parts />
           </div>}
           {!touch && <><ZoomRail /><MapType /></>}
           {!polygon ? null : <PolygonCard />}
@@ -231,11 +230,6 @@ function Method({ onClick }: { onClick(e: MouseEvent<HTMLElement>): void }) {
 /** `look`: TP's own buttons there (FlightPlanner.MapOverlay.cs AddPlanButtons): the files and Read in the accent, Write in red. */
 function Tool({ icon, label, look, worded, disabled, onClick }: { icon: IconName; label: string; look?: 'pri' | 'write'; /** keeps its word where there is little room */ worded?: boolean; disabled?: boolean; onClick(e: MouseEvent<HTMLElement>): void }) {
   return <button type="button" className={`ptool${look ? ` ${look}` : ''}`} aria-label={label} data-tip={label} disabled={disabled} onClick={onClick}><Icon name={icon} size={15} /><span className={worded ? 'kept' : ''}>{label}</span></button>
-}
-/** The round buttons of the other parts: Fixed Wing Autoland. */
-function Parts() {
-  usePlan()
-  return partEntries('map', centerOf()).map((e) => (e !== 'divider' && 'label' in e ? <Disc key={e.label} icon={e.icon ?? 'plan'} label={e.label} disabled={e.disabled} onClick={e.onSelect} /> : null))
 }
 function Propagation() {
   usePlan()

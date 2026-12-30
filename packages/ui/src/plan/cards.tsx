@@ -199,24 +199,26 @@ export function Estimate({ bottom }: { bottom: number }) {
   )
 }
 const groundUnder = groundFollower(pointerGround)
-/** Where the pointer is. A press on it changes the coordinates, which the list goes by too. */
+/** Where the pointer is, and before it the coordinate system, which the list goes by too: apart, as what is said of the pointer is another width all the time. */
 export function PointerCard({ bottom }: { bottom: number }) {
   const at = usePointer((s) => s.at)
   const units = useUnits()
   const [text, setText] = useSetting('fpcoordmouse', 'GEO')
   useGround(pointerGround)
   const system = coordSystem(text)
-  if (!at) return <div className="pill abs s12" style={{ left: 12, bottom, height: 30, padding: '0 12px' }}><button type="button" className="cy n" aria-label={`Coordinates: ${system}`} onClick={() => setText(nextSystem(system))}>{system}</button></div>
   const feet = units.dist.name === 'ft'
   const last = editor.rows.findLast((r) => r.lat !== 0 || r.lng !== 0)
-  const from = (p: { lat: number; lng: number }) => `${distanceText(distanceOf(p, at), feet)}  ${((bearingOf(p, at) + 360) % 360).toFixed(0)}°`
-  const height = groundUnder(at)
+  const from = (p: { lat: number; lng: number }, to: { lat: number; lng: number }) => `${distanceText(distanceOf(p, to), feet)}  ${((bearingOf(p, to) + 360) % 360).toFixed(0)}°`
+  const height = at && groundUnder(at)
   return (
-    <div className="pill abs n s12 nw" style={{ left: 12, bottom, height: 30, padding: '0 12px', gap: 10 }}>
-      <button type="button" className="fx g6" aria-label={`Coordinates: ${system}`} onClick={() => setText(nextSystem(system))}><span>{coordText(at, system) ?? '-'}</span><span className="cy">{system}</span></button>
-      {height !== undefined && <span className="t2">Ground {unitText(units, 'alt', height)}</span>}
-      {last && <span className="t2">From last {from(last)}</span>}
-      {editor.home && <span className="t2">From home {from(editor.home)}</span>}
+    <div className="plan-pointer n s12 nw" style={{ bottom }}>
+      <button type="button" className="pill cy" aria-label={`Coordinates: ${system}`} onClick={() => setText(nextSystem(system))}>{system}</button>
+      {at && <div className="pill">
+        <span>{coordText(at, system) ?? '-'}</span>
+        {height !== undefined && <span className="t2">Ground {unitText(units, 'alt', height)}</span>}
+        {last && <span className="t2">From last {from(last, at)}</span>}
+        {editor.home && <span className="t2">From home {from(editor.home, at)}</span>}
+      </div>}
     </div>
   )
 }
