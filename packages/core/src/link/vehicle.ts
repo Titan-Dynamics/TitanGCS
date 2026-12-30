@@ -5,6 +5,7 @@ import type { MavFrame } from '../mavlink/frame.ts'
 import { Signer } from '../mavlink/frame.ts'
 import { MAV_AUTOPILOT, MAV_PROTOCOL_CAPABILITY, MAV_TYPE } from '../mavlink/generated/enums.ts'
 import type { MissionItem, MissionType } from '../mission/item.ts'
+import { Visited } from '../mission/visited.ts'
 import { ParamList } from '../params/param.ts'
 import type { Firmware, VehicleContext } from '../state/context.ts'
 import { CurrentState } from '../state/current-state.ts'
@@ -35,6 +36,7 @@ export class Vehicle implements VehicleContext {
   readonly mission = new Map<number, MissionItem>()
   readonly fence = new Map<number, MissionItem>()
   readonly rally = new Map<number, MissionItem>()
+  readonly visited = new Visited(() => { if (this.visible) this.link.vehicleChanged(this) })
   #guided: MissionItem | undefined
   /** the last 1000 status texts */
   readonly messages: StatusMessage[] = []
@@ -111,11 +113,12 @@ export class Vehicle implements VehicleContext {
   }
 
   get info(): VehicleInfo {
+    const visited = this.visited.list
     return {
       key: this.key, linkId: this.link.id, sysid: this.sysid, compid: this.compid, type: this.aptype, autopilot: this.apname,
       firmware: this.firmware, versionString: this.versionString, serialString: this.serialString, frameString: this.frameString,
       paramCount: this.params.size, canNode: this.canNode, capabilities: this.capabilities, guided: this.#guided,
-      ...(this.radio && { radio: this.radio }),
+      ...(visited.length > 0 && { visited }), ...(this.radio && { radio: this.radio }),
     }
   }
 

@@ -84,6 +84,7 @@ function craft(linkId: string, sysid: number, plane: boolean, path: Craft['path'
     info: {
       key: vehicleKey(linkId, sysid, 1), linkId, sysid, compid: 1, type: plane ? 1 : 2, autopilot: 3, firmware: plane ? 'ArduPlane' : 'ArduCopter2',
       versionString: plane ? 'ArduPlane V4.6.0' : 'ArduCopter V4.6.0', serialString: 'CubeOrangePlus 003A0028 30355114', frameString: plane ? '' : 'QUAD/X', paramCount: 0, canNode: false, capabilities: 0xffff,
+      ...(mode === 'Auto' && { visited: [1, 2, 3, 4] }),
     },
     plane, path, armed, mode, battery, params: new Map([...params(plane), ...setupParams(plane), ...optionalParams(plane)].map((p) => [p.name, p])), messages: [], sent: {},
     mission: [item(16, 0, 0, home.alt), item(22, 0, 0, 50, 15), item(16, 180, 60, 80), item(16, 260, 220, 80), item(18, 120, 320, 80, 3), item(16, -80, 260, 80), item(16, -140, 120, 60), item(20, 0, 0, 0)],

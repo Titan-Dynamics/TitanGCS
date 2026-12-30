@@ -86,6 +86,8 @@ export interface VehicleInfo {
   capabilities: number
   /** where it was last sent in Guided mode; its alt is 0 until one is chosen */
   guided?: MissionItem | undefined
+  /** the waypoints of its mission it has been to, while there are any (mission/visited.ts) */
+  visited?: number[]
   /** a TitanLRS TX or receiver: part of the link, listed with it (Vehicle.radio) */
   radio?: 'TX' | 'RX'
 }

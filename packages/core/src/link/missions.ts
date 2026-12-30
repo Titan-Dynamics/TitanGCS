@@ -30,7 +30,9 @@ export const writeTurn = <T>(link: Link, v: Vehicle, type: MissionType, f: () =>
   if (type !== 0) return f()
   writing.add(v)
   try {
-    return await itemTurn(link, v, f)
+    const r = await itemTurn(link, v, f)
+    v.visited.clear()
+    return r
   } finally {
     writing.delete(v)
   }
