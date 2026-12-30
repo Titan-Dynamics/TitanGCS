@@ -131,11 +131,11 @@ export function ModelLayer({ hide, traffic = true }: { hide?: string | undefined
       for (const p of seen) {
         const id = `vehicle-lines ${p.key}`, lines = p.key === selected || others === 'Normal' ? vehicleLines(map, p) : []
         if (!lines.length) continue
-        now.set(id, { lines })
+        now.set(id, { lines, over: true })
         // each vehicle's apart, as they fade in round it
         if (!was.has(id)) scene.clear(id, () => linesFade(map, p.key))
       }
-      if (rings.length) now.set('avoid-rings', { lines: rings })
+      if (rings.length) now.set('avoid-rings', { lines: rings, over: true })
       give(now)
     })
     return () => {

@@ -11,7 +11,8 @@ export interface Line3 { path: readonly Point3[]; color: string; width?: number;
 /** Upright, from `low` to `high` above sea level along its path */
 /** `fade`: as the 3D map has a fence's exclusions: `opacity` at the foot, this at `at` of the way up, and nothing at the top */
 export interface Wall3 { path: readonly { lat: number; lng: number; low: number; high: number }[]; color: string; opacity?: number; fade?: { at: number; opacity: number } }
-export interface Shapes3 { lines?: readonly Line3[]; walls?: readonly Wall3[] }
+/** `over`: its lines are seen through the ground, as a vehicle is */
+export interface Shapes3 { lines?: readonly Line3[]; walls?: readonly Wall3[]; over?: boolean }
 /** Where a place at a height is, in the map's own units from the shapes' anchor. */
 export type At = (p: { lat: number; lng: number }, alt: number) => [number, number, number]
 
@@ -26,7 +27,7 @@ export function sameShapes(a: Shapes3 | undefined, b: Shapes3 | undefined, deg =
   if (a === b) return true
   if (!a || !b) return false
   const la = a.lines ?? [], lb = b.lines ?? [], wa = a.walls ?? [], wb = b.walls ?? []
-  if (la.length !== lb.length || wa.length !== wb.length) return false
+  if (la.length !== lb.length || wa.length !== wb.length || !a.over !== !b.over) return false
   for (let i = 0; i < la.length; i++) {
     const x = la[i]!, y = lb[i]!
     if (x.color !== y.color || x.width !== y.width || x.opacity !== y.opacity || x.fade !== y.fade || x.taper !== y.taper || x.path.length !== y.path.length) return false

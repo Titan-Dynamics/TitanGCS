@@ -298,7 +298,10 @@ export class Scene3D implements CustomLayerInterface {
       if (g.dirty || g.dpr !== dpr) this.#write(g, dpr)
       if (!g.anchor) continue
       const place = multiply(this.main, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, g.anchor.x, g.anchor.y, 0, 1])
-      if (g.lines) g.lines.mesh.renderOrder = g.order
+      if (g.lines) {
+        g.lines.mesh.renderOrder = g.order
+        g.lines.mesh.material.depthTest = !g.shapes.over
+      }
       if (g.walls) g.walls.mesh.renderOrder = g.order - WALLS_FIRST
       if (g.lines) {
         const u = g.lines.mesh.material.uniforms as { about: { value: Vector3 }; clear: { value: Vector2 } }, c = this.#clear.get(id)?.()
