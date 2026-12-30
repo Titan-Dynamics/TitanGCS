@@ -11,7 +11,7 @@ for (const [name, [width, height]] of Object.entries(sizes)) {
       const foot = page.getByRole('navigation', { name: 'Screens' })
       await foot.waitFor()
       await expect(page.locator('[data-part="vehicle-state"]')).toContainText('Auto')
-      for (const screen of ['FLY', 'PLAN', 'SETUP', 'TOOLS', ...(name.startsWith('phone') ? ['MORE'] : ['HELP'])]) {
+      for (const screen of ['FLY', 'PLAN', 'SETUP', 'TOOLS', ...(name.startsWith('phone') ? ['MORE'] : ['SETTINGS'])]) {
         await foot.getByRole('button', { name: screen, exact: true }).tap()
         await page.waitForTimeout(500)
         const wrong = await page.evaluate(() => {

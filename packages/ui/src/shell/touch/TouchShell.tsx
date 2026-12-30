@@ -81,7 +81,7 @@ function Foot() {
   const phone = useForm((s) => s.form === 'phone')
   const now = useNavigation((s) => s.screen), page = useTouchState((s) => s.page)
   const light = useLook((s) => s.light), other = light ? 'dark' : 'light'
-  const more = page === 'more' || (phone && page === undefined && (now === 'help' || now === 'sitl' || now === 'settings'))
+  const more = page === 'more' || (phone && page === undefined && (now === 'sitl' || now === 'settings'))
   const item = (label: string, icon: IconName, on: boolean, go: () => void, name?: string) => (
     <button key={label} type="button" className={cx('tnav', on && 'on')} data-part="nav-item" aria-label={name} aria-current={on ? 'page' : undefined} onClick={go}><Icon name={icon} size={22} /><span>{label}</span></button>
   )
@@ -97,7 +97,6 @@ function Foot() {
       {phone ? item('MORE', 'more', more, () => useTouchState.setState({ page: 'more' })) : <>
         <span className="grow" />
         {!inBrowser && screen('sitl')}
-        {screen('help')}
         {item(other.toUpperCase(), light ? 'moon' : 'sun', false, () => writeSetting(modeKey, other), `Use the ${other} theme`)}
         {screen('settings', 'gear')}
       </>}

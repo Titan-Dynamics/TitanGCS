@@ -20,11 +20,11 @@ export interface AppWindow {
   View: ComponentType
   width?: number | string
   /** In the page it is first this high, is made larger and smaller by its corner, and its View fills it. */
-  height?: number
+  height?: number | string
   /**
    * The size of its own window, which its Pop Out button moves it to; without it the window can't be moved out. It opens in
    * the page, by the maintainer: as windows of their own, which they were for a day, they opened full screen on a Mac whose
-   * app is full screen. A website that HELP or SETUP shows hides while a window of the page is over it (WebTool.tsx).
+   * app is full screen. A website that Help or SETUP shows hides while a window of the page is over it (WebTool.tsx).
    */
   popOut?: { width: number; height: number }
   /** on the bar at the left while it is minimized; its group's where it says none */

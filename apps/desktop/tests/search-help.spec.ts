@@ -70,26 +70,31 @@ test('a parameter is changed right in Search, by Enter and not by typing', SMOKE
   await expect(page.getByText('Parameter written')).toBeVisible()
 })
 })
-test('HELP has the guides and the console, and Search the licenses', async ({ started: { page } }) => {
-  await go(page, 'HELP')
-  const help = page.getByRole('main', { name: 'HELP' })
-  await expect(help.getByRole('heading', { name: 'Help' })).toBeVisible()
-  // the guides, with what helps when something is wrong under them, and the keys
-  await expect(help.locator('[data-part="card"]')).toHaveCount(2)
-  await expect(help.getByRole('list', { name: 'Keyboard Shortcuts' }).getByRole('listitem').first()).toBeVisible()
+test('Help, in TOOLS, has the guides, SETTINGS the keys, and Search the licenses', async ({ started: { app, page } }) => {
+  await go(page, 'SETTINGS')
+  await expect(page.getByRole('list', { name: 'Keyboard Shortcuts' }).getByRole('listitem').first()).toBeVisible()
+  await page.getByRole('button', { name: 'TOOLS', exact: true }).click()
+  await page.getByRole('button', { name: 'Open: Help' }).click()
+  const help = page.getByRole('dialog', { name: 'Help', exact: true })
   // no guide is beside the list until one is chosen, and another takes its place when it is chosen
   await expect(help.getByRole('group', { name: 'ArduPilot documentation' })).toHaveCount(0)
   await help.getByRole('button', { name: /^ArduPilot documentation/ }).click()
   await expect(help.getByRole('group', { name: 'ArduPilot documentation' })).toBeVisible()
+  // the site is drawn over the page: it is seen in its window, and not once that is minimized
+  const sites = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.contentView.children.filter((v) => v.getVisible()).map((v) => v.getBounds().width > 300))
+  await expect.poll(sites).toEqual([true])
+  await help.getByRole('button', { name: 'Minimize' }).click()
+  await expect.poll(sites).toEqual([])
+  await page.locator('[data-place="help"]').click()
+  await expect.poll(sites).toEqual([true])
   await help.getByRole('button', { name: /^Plane/ }).click()
   await expect(help.getByRole('group', { name: 'Plane', exact: true })).toBeVisible()
   await expect(help.getByRole('button', { name: /^Mission Planner guide|^Titan Planner guide/ })).toHaveCount(0)
-  await expect(help.getByText('Something wrong?')).toBeVisible()
-  await expect(help.getByRole('button', { name: 'Open Log Folder' })).toBeVisible()
-  // updates are in CONFIG, and the keys in Search
+  // updates are in SETTINGS
   await expect(help.getByRole('button', { name: 'Check for Updates' })).toHaveCount(0)
   await shot(page, 'help')
-  await help.getByRole('button', { name: 'Show Console' }).click()
+  await help.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Open: Console' }).click()
   const log = page.getByRole('log', { name: 'Console' })
   await page.evaluate(() => { console.info('written by the test') })
   await expect(log.getByText(/written by the test/)).toBeVisible()

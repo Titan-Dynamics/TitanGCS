@@ -7,9 +7,8 @@ import { desktop } from '../stores/index.ts'
 import { findPlugins, isOn, turn, usePlugins, type PluginStatus } from './store.ts'
 import { webTools } from '@tgcs/core/api/webview.ts'
 import { inBrowser } from '../stores/browser.ts'
-import { navigate } from '../shell/navigation.ts'
+import { showGuide } from '../help/guide.ts'
 import { inOwnWindow } from '../windows/registry.ts'
-import { closeWindow } from '../windows/WindowHost.tsx'
 
 const states: Record<PluginStatus['state'], string> = { off: 'Off', starting: 'Starting', running: 'Running', declined: 'Not needed', failed: 'Failed', 'not answering': 'Stopped: hung' }
 const mayDo = (p: PluginStatus): string[] => [
@@ -30,12 +29,11 @@ export default function Manager() {
     turn(p, on)
   }
   const failed = plugins.filter((p) => p.errors.length)
-  // the guide in HELP, beside its list. Where there is no HELP to go to (a window of the manager's own) or HELP shows no site (a
+  // the guide in Help, beside its list. Where there is no Help to open (a window of the manager's own) or it shows no site (a
   // browser), the same page in the person's browser
   const howTo = () => {
     if (inBrowser || inOwnWindow) return void desktop.call('shell.openExternal', { url: webTools['guide-plugins'].url }).catch((e: unknown) => showError('Plugins', e))
-    closeWindow('plugins')
-    navigate('help', 'guide-plugins')
+    showGuide('guide-plugins')
   }
   return (
     <div className="plugins col g8">

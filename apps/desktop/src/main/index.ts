@@ -85,7 +85,6 @@ if (!app.requestSingleInstanceLock({ args: ownArguments(), folder: process.cwd()
       // the theme can be light by itself: its text says so
       const mode = settings.get('ui_theme'), text = / #([\da-f]{2})/i.exec(settings.get('ui_colors') ?? '')?.[1]
       nativeTheme.themeSource = mode === 'system' ? 'system' : text ? (Number.parseInt(text, 16) < 128 ? 'light' : 'dark') : mode === 'light' ? 'light' : 'dark'
-      log.debug = settings.bool('debug_log', false)
     }
     follow()
     settings.onChange(follow)

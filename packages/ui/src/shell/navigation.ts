@@ -5,7 +5,7 @@ import { create } from 'zustand'
  * was CONFIG's Planner page is the screen `settings`, which has a button of its own at the foot of the rail. `plugin` is whichever
  * screen of a plugin was chosen, its page that screen's id: each is listed under the app's own (plugins/Screen.tsx).
  */
-export const screens = ['fly', 'plan', 'setup', 'sitl', 'help', 'plugin', 'settings'] as const
+export const screens = ['fly', 'plan', 'setup', 'sitl', 'plugin', 'settings'] as const
 export type Screen = (typeof screens)[number]
 /** those listed at the top of the rail */
 export const listed = screens.filter((s): s is Exclude<Screen, 'settings' | 'plugin'> => s !== 'settings' && s !== 'plugin')

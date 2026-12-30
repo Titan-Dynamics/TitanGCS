@@ -15,8 +15,6 @@ export interface AppInfo {
   /** where TP keeps its data: logs, tiles, parameter caches */
   dataDir: string
   logDir: string
-  /** the app's own logs, not the flights' */
-  appLogDir: string
   /** the app's own tests run it */
   test?: boolean
 }

@@ -42,7 +42,7 @@ export function serveDesktop(port: Port, win: Window, { settings, mounts, lines,
   let awake: Promise<WakeLockSentinel> | undefined
   const one = async (all: Awaited<ReturnType<typeof pickFiles>>): Promise<string | null> => (all?.length ? (await mounts.add(all.slice(0, 1))).paths[0]! : null)
   return serve<typeof desktopMethods, DesktopEvents>(port, desktopMethods, {
-    'app.info': () => ({ version: TGCS_VERSION, platform: system(), runtime: browserName(), dataDir, logDir, appLogDir: '' }),
+    'app.info': () => ({ version: TGCS_VERSION, platform: system(), runtime: browserName(), dataDir, logDir }),
     'app.takeLaunches': () => [],
     'settings.all': () => settings.all(),
     'settings.set': ({ values }) => settings.set(values),

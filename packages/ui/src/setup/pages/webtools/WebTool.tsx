@@ -41,22 +41,30 @@ function ElectronPage({ tool, title, unreachable, first, margin = '-16px -18px -
     let shown = ''
     const put = () => {
       const r = place.current?.getBoundingClientRect()
-      // the Connection panel where it lies over the page, too, and any of the app's windows that is over this place
+      // the Connection panel where it lies over the page, too, and any of the app's windows that is over this place. Where it is in
+      // one of those itself, which are over the panel too, only those in front of its own
+      const own = place.current?.closest<HTMLElement>('[data-window]'), depth = Number(own?.style.zIndex ?? 0)
       const under = (w: DOMRect) => r !== undefined && w.width > 0 && w.left < r.right && w.right > r.left && w.top < r.bottom && w.bottom > r.top
-      const covered = document.querySelector('dialog:modal, .stage-area>.side[data-lies]') !== null || anyLayer() ||
-        [...document.querySelectorAll('[data-window]:not([data-minimized]) dialog')].some((w) => under(w.getBoundingClientRect()))
+      const covered = own?.dataset['minimized'] !== undefined || document.querySelector(own ? 'dialog:modal' : 'dialog:modal, .stage-area>.side[data-lies]') !== null || anyLayer() ||
+        [...document.querySelectorAll<HTMLElement>('[data-window]:not([data-minimized])')].some((w) => w !== own && Number(w.style.zIndex) > depth && [...w.querySelectorAll('dialog')].some((d) => under(d.getBoundingClientRect())))
       const next = !r || covered || !r.width || !r.height ? '' : [r.x, r.y, r.width, r.height].map(Math.round).join()
-      if (next === shown) return
+      if (next === shown) return false
       shown = next
       const [x = 0, y = 0, width = 0, height = 0] = next.split(',').map(Number)
       const asked = next ? desktop.call('webview.show', { tool, bounds: { x, y, width, height } }) : desktop.call('webview.hide', { tool })
       asked.catch((e: unknown) => void showError(title, e))
+      return true
     }
-    // the place moves with splitters, panels and the window; nothing tells of all of them
-    const timer = window.setInterval(put, 100)
-    put()
+    // the place moves with splitters, panels and the window; nothing tells of all of them. While it does, in every frame
+    let timer = 0, frame = 0
+    const look = () => {
+      if (put()) frame = requestAnimationFrame(look)
+      else timer = window.setTimeout(look, 100)
+    }
+    look()
     return () => {
-      window.clearInterval(timer)
+      window.clearTimeout(timer)
+      cancelAnimationFrame(frame)
       offs.forEach((off) => off())
       desktop.call('webview.hide', { tool }).catch(console.error)
     }
@@ -83,7 +91,7 @@ function ElectronPage({ tool, title, unreachable, first, margin = '-16px -18px -
     </div>
   )
 }
-/** A site in the room it is given, in the app: HELP's guide. */
+/** A site in the room it is given, in the app: Help's guide. */
 export const SiteView = ({ tool, title }: { tool: WebTool; title: string }) => <ElectronPage tool={tool} title={title} margin="0" />
 const am32First = { tag: 'AM32 Configurator', text: 'Disconnect TitanGCS from the vehicle before using the AM32 configurator.' }
 export const Am32 = () => <WebToolPage tool="am32" title="AM32" first={am32First} />

@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import type { AppInfo } from '@tgcs/core/api/desktop.ts'
-import { Button, Card, Checkbox, LinkButton, showError, showMessage } from '../components/index.ts'
+import { Button, Card, Checkbox, IconButton, LinkButton, showError, showMessage } from '../components/index.ts'
 import { checkForUpdate, devUpdates, update, useUpdate } from '../shell/platform.tsx'
 import { desktop, useSetting } from '../stores/index.ts'
-import { repository } from './links.ts'
+import { useSelectedVehicle } from '../stores/vehicles.ts'
+import { problemUrl, repository } from './links.ts'
 
 export const releasesUrl = `${repository}/releases`
 export const openPage = (url: string): void => void desktop.call('shell.openExternal', { url }).catch((e: unknown) => showError('The page was not opened', e))
@@ -13,17 +14,23 @@ export function useAppInfo(): AppInfo | undefined {
   useEffect(() => void desktop.call('app.info', {}).then((i) => setInfo((known = i)), () => undefined), [])
   return info
 }
+const systems: Record<string, string> = { darwin: 'macOS', win32: 'Windows', linux: 'Linux' }
+/** Opens a new issue in the person's browser, with what is running and the vehicle filled in. */
+export function useReport(): () => void {
+  const info = useAppInfo(), vehicle = useSelectedVehicle()
+  const details = [`TitanGCS ${info?.version ?? ''}`, `${systems[info?.platform ?? ''] ?? info?.platform ?? ''}, ${info?.runtime ?? ''}`, ...(vehicle ? [`Vehicle: ${vehicle.firmware}`] : [])].join('\n')
+  return () => openPage(problemUrl(details))
+}
 /** The version in use, the kind of updates wanted, and the new one when there is one. TP ConfigPlanner's update buttons, UpdateNotice.cs */
-export function UpdatesCard({ title = <span className="cap">Updates</span> }: { title?: ReactNode }) {
-  const info = useAppInfo()
+export function UpdatesCard() {
+  const info = useAppInfo(), report = useReport()
   const [dev, setDev] = useSetting('beta_updates', devUpdates)
   const [atStart, setAtStart] = useSetting('update_at_start', true)
   const { check, checking } = useUpdate()
   const offered = check?.offered
   const look = () => void checkForUpdate().then((c) => { if (!c?.offered) void showMessage('Updates', `No update found.\n${c?.running ?? ''}`) }, (e: unknown) => showError('Updates', e))
   return (
-    <Card>
-      {title}
+    <Card title="Updates" end={<IconButton icon="github" iconSize={18} label="GitHub" onClick={() => openPage(repository)} />}>
       <div className="col"><span className="n" style={{ fontWeight: 700 }}>{info?.version ?? '-'}</span><span className="s12 t2">{check?.running ?? (dev ? 'Development builds' : 'Releases')}</span></div>
       {offered && (
         <div className="col g6" role="status">
@@ -37,7 +44,8 @@ export function UpdatesCard({ title = <span className="cap">Updates</span> }: { 
       <div className="fx g6 wrap">
         {offered && <Button variant="primary" onClick={() => void update()}>Update</Button>}
         <Button disabled={checking} onClick={look}>{checking ? 'Checking…' : 'Check for Updates'}</Button>
-        <Button onClick={() => openPage(releasesUrl)}>See the Releases</Button>
+        <Button onClick={() => openPage(releasesUrl)}>Releases</Button>
+        <Button onClick={report}>Report issue</Button>
       </div>
     </Card>
   )

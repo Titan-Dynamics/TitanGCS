@@ -1,4 +1,4 @@
-# Planner settings, layouts, speech, Search, SITL and HELP
+# Planner settings, layouts, speech, Search, SITL and Help
 
 Rows P-CFG-09, P-SHELL-07, P-SHELL-17 (the list), P-SHELL-20, P-SIM-01 to 04 (the interface), P-SYS-04. TP files: `GCSViews/ConfigurationView/ConfigPlanner.cs`, `ConfigPlannerAdv.cs`, `ExtLibs/Utilities/Settings.cs`, `ExtLibs/Utilities/DisplayView.cs`, `Utilities/Speech.cs`, `ExtLibs/Utilities/Vario.cs`, `GCSViews/SITL.cs`, `GCSViews/Help.cs`, `MainV2.cs`.
 
@@ -49,9 +49,9 @@ Pages, FLY tabs, parameters by name and description, modes, arming, windows, too
 | (not in TP) Camera: on or off, mode, FPS, port, analog noise, rain, its URL; for each vehicle that runs, too. With one vehicle it is on the HUD after the start, and the Video tab's own stream is back after Stop | `sitl/CameraCard.tsx`, `sitl/camera/`, `sitl/hud-video.ts` | `sitl-camera/camera.test.ts` (map, track, noise); S "a tile starts its vehicle ...". By hand on Windows: its picture beside `sitl_video.py`'s from the same four places; two copters of a swarm with a camera each |
 | Logging, wind and turbulence, swarm spacing, the output of one vehicle (`GCSViews/SITL.Layout.cs`, TP `43e057b72`) | `sitl/index.tsx`, `services/src/sitl/sitl.ts`, `sitl/output.ts` | `sitl.test.ts`, `sitl-screen.test.ts` (files and arguments); the wind in flight: not proven |
 
-## HELP
+## Help
 
-Version, Copy the Details, updates (a slot: version, channel, releases), guides, shortcuts, log folder, Console, debug log, licenses of every package (`tools/licenses/generate.ts`). F opens it, the Console and the licenses.
+The guides, in a window of TOOLS. The version, updates and shortcuts are in SETTINGS, and the Console is a tool of its own. Search opens them, and the licenses of every package (`tools/licenses/generate.ts`).
 
 ## Not ported
 

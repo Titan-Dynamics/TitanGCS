@@ -49,7 +49,7 @@ test.describe('content policy', () => {
 test('the rail goes to each screen, and its keys do', async ({ started: { page } }) => {
   const rail = page.getByRole('navigation', { name: 'Screens' })
   // SETTINGS, the planner's own, is the button at its foot
-  for (const name of ['PLAN', 'SETUP', 'SITL', 'HELP', 'SETTINGS', 'FLY']) {
+  for (const name of ['PLAN', 'SETUP', 'SITL', 'SETTINGS', 'FLY']) {
     await rail.getByRole('button', { name, exact: true }).click()
     await expect(page.getByRole('main', { name })).toBeVisible()
     await expect(rail.locator('[aria-current=page]')).toHaveText(name)

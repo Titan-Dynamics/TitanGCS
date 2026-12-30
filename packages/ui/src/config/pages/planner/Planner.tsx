@@ -7,6 +7,7 @@ import { MapSettings } from '../../../fly/map/MapSettings.tsx'
 import { GcsId, UnitSettings } from './parts.tsx'
 import { UpdatesCard, useAppInfo } from '../../../help/UpdatesCard.tsx'
 import { protect } from '../../../shell/password.tsx'
+import { ShortcutGrid } from '../../../shell/ShortcutGrid.tsx'
 import { inBrowser } from '../../../stores/browser.ts'
 import { desktop, useSetting, writeSetting } from '../../../stores/index.ts'
 import { FORM, forms } from '../../../stores/form.ts'
@@ -139,6 +140,8 @@ export default function Planner() {
         </div>
         <div className="col"><SpeechCard />{!inBrowser && <UpdatesCard />}</div>
       </div>
+      <h2 className="h2">Keyboard Shortcuts</h2>
+      <ShortcutGrid columns={4} />
     </>
   )
 }

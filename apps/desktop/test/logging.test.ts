@@ -41,20 +41,19 @@ describe('clearLogs: TP DataCleanupTests.cs', () => {
 })
 describe('AppLog', () => {
   const files = () => left().map((f) => readFileSync(join(dir, f), 'utf8')).join('')
-  it('keeps every line for the Console window, and writes warnings and errors, or all of it for a debug log', async () => {
+  it('keeps every line for the Console window, and writes warnings and errors', async () => {
     const log = new AppLog(dir)
     const heard: string[] = []
     log.onLine((l) => heard.push(l.text))
     log.write('link', 'info', 'quiet\n')
     expect(left()).toEqual([])
     log.write('window', 'error', 'loud')
-    log.debug = true
-    log.write('link', 'info', 'now this too')
+    log.write('link', 'warning', 'this too')
     log.write('link', 'info', '\n')
     await log.close()
-    expect(heard).toEqual(['quiet', 'loud', 'now this too'])
-    expect(log.lines.map((l) => [l.source, l.level])).toEqual([['link', 'info'], ['window', 'error'], ['link', 'info']])
-    expect(files()).toMatch(/window error: loud\n.*link info: now this too\n$/)
+    expect(heard).toEqual(['quiet', 'loud', 'this too'])
+    expect(log.lines.map((l) => [l.source, l.level])).toEqual([['link', 'info'], ['window', 'error'], ['link', 'warning']])
+    expect(files()).toMatch(/window error: loud\n.*link warning: this too\n$/)
     expect(files()).not.toContain('quiet')
   })
   it('starts a new file every 10 MB and stays under 100 MB in all', async () => {

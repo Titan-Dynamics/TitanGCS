@@ -43,12 +43,12 @@ test.describe('with a vehicle', () => {
     await page.locator('.pins button').first().waitFor()
     await follow(app)
     await page.keyboard.press('F3')
-    await expect.poll(async () => (await shown(app))?.[0]).toBe('FLY [PLAN] SETUP SITL HELP')
+    await expect.poll(async () => (await shown(app))?.[0]).toBe('FLY [PLAN] SETUP SITL')
   })
   const toFly = async (app: ElectronApplication, page: Page) => {
     await touch(app, 0, 0)
     await expect(page.getByRole('main', { name: 'FLY' })).toBeVisible()
-    await expect.poll(async () => (await shown(app))?.[0]).toBe('[FLY] PLAN SETUP SITL HELP')
+    await expect.poll(async () => (await shown(app))?.[0]).toBe('[FLY] PLAN SETUP SITL')
     await expect.poll(async () => (await shown(app))?.[3]).toMatch(/^Mode: /)
   }
 
@@ -57,7 +57,7 @@ test.describe('with a vehicle', () => {
     const modes = await page.locator('.pins button').allTextContents()
     const armed = (await top(page).getByRole('button', { name: 'Armed', exact: true }).count()) > 0
     const now = (await pinned(page).textContent())!
-    const main = [`[FLY] PLAN SETUP SITL HELP`, '|', `${armed ? 'Armed' : 'Disarmed'} ${RED}`, `Mode: ${now}\u2002▾`, SEARCH]
+    const main = [`[FLY] PLAN SETUP SITL`, '|', `${armed ? 'Armed' : 'Disarmed'} ${RED}`, `Mode: ${now}\u2002▾`, SEARCH]
     const list = (on: string) => modes.map((m) => (m === on ? `[${m}]` : m)).join(' ')
     expect(await shown(app)).toEqual(main)
 
@@ -113,7 +113,7 @@ test.describe('with a vehicle', () => {
     await touch(app, 3)
     expect((await shown(app))![0]).toBe(CANCEL)
     await page.keyboard.press('F3')
-    await expect.poll(async () => (await shown(app))?.[0]).toBe('FLY [PLAN] SETUP SITL HELP')
+    await expect.poll(async () => (await shown(app))?.[0]).toBe('FLY [PLAN] SETUP SITL')
     await toFly(app, page)
     const armed = (await top(page).getByRole('button', { name: 'Armed', exact: true }).count()) > 0
     await touch(app, 2)
@@ -124,7 +124,7 @@ test.describe('with a vehicle', () => {
   })
 
   test('PLAN has Read and Write, which do what its own buttons do', async ({ started: { app, page } }) => {
-    await expect.poll(() => shown(app)).toEqual(['FLY [PLAN] SETUP SITL HELP', '|', 'Read', 'Write', SEARCH])
+    await expect.poll(() => shown(app)).toEqual(['FLY [PLAN] SETUP SITL', '|', 'Read', 'Write', SEARCH])
     await touch(app, 2)
     // it asks before it clears a plan that is there
     const question = page.getByRole('alertdialog')
@@ -145,16 +145,14 @@ test.describe('with a vehicle', () => {
 test('without a vehicle: the screens, and what each has; the search on all', async ({ started: { app, page } }) => {
   await follow(app)
   await page.keyboard.press('F3')
-  await expect.poll(() => shown(app)).toEqual(['FLY [PLAN] SETUP SITL HELP', '|', '(Read)', '(Write)', SEARCH])
+  await expect.poll(() => shown(app)).toEqual(['FLY [PLAN] SETUP SITL', '|', '(Read)', '(Write)', SEARCH])
   await touch(app, 0, 0)
-  await expect.poll(() => shown(app)).toEqual(['[FLY] PLAN SETUP SITL HELP', SEARCH])
+  await expect.poll(() => shown(app)).toEqual(['[FLY] PLAN SETUP SITL', SEARCH])
   await touch(app, 0, 3)
-  await expect.poll(() => shown(app)).toEqual(['FLY PLAN SETUP [SITL] HELP', '|', 'Start #00b33c', SEARCH])
+  await expect.poll(() => shown(app)).toEqual(['FLY PLAN SETUP [SITL]', '|', 'Start #00b33c', SEARCH])
   await page.getByRole('checkbox', { name: 'Swarm on' }).click()
   await expect.poll(async () => (await shown(app))?.[2]).toBe('Start Swarm #00b33c')
   await page.getByRole('checkbox', { name: 'Swarm on' }).click()
-  await touch(app, 0, 4)
-  await expect.poll(() => shown(app)).toEqual(['FLY PLAN SETUP SITL [HELP]', SEARCH])
   await touch(app, 1)
   await expect(page.getByRole('combobox', { name: SEARCH })).toBeFocused()
 })

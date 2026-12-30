@@ -32,7 +32,6 @@ const pages: Record<Screen, ComponentType> = {
   plan: lazy(() => import('../plan/index.tsx')),
   setup: lazy(() => import('../setup/index.tsx')),
   sitl: lazy(() => import('../sitl/index.tsx')),
-  help: lazy(() => import('../help/index.tsx')),
   plugin: PluginScreen,
   settings: lazy(() => import('../settings/index.tsx')),
 }

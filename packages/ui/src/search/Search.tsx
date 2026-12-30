@@ -51,7 +51,7 @@ interface Entry extends Found {
 const MOST: Record<Entry['group'], number> = { 'Do': 5, 'Parameters': 6, 'Go to': 6, 'Recent': 5, 'Tools': 4, 'Help': 3 }
 /** An entry among the recent ones is there once more, by an id of its own. */
 const AGAIN = 'recent/'
-const screenNames = { fly: 'Flight data', plan: 'Mission, fence and rally points', setup: 'Install, set up and tune the vehicle', sitl: 'Simulation', help: 'Guides and logs', settings: 'TitanGCS settings' }
+const screenNames = { fly: 'Flight data', plan: 'Mission, fence and rally points', setup: 'Install, set up and tune the vehicle', sitl: 'Simulation', settings: 'TitanGCS settings' }
 /** what else finds a screen */
 const screenWords: Partial<Record<keyof typeof screenNames, string>> = {
   fly: 'data', sitl: 'simulation simulator', setup: 'config tuning parameters',
@@ -86,7 +86,7 @@ function useEntries(vehicle: VehicleInfo | undefined, modes: readonly { name: st
     for (const w of appWindows) list.push({ id: `window/${w.id}`, group: 'Tools', kind: w.tool?.group ?? 'Window', icon: 'tools', title: w.title, detail: w.tool?.text ?? '', words: w.keywords, off: w.needsVehicle && !context.connected ? 'Needs a connected vehicle' : undefined, run: () => showWindow(w.id) })
     if (tools) list.push({ id: 'tools', group: 'Tools', kind: 'Window', icon: 'tools', title: 'Tools', detail: 'Every TitanGCS tool', run: tools })
     for (const l of helpLinks) list.push({ id: `help/${l.name}`, group: 'Help', kind: 'Opens in the browser', icon: 'ext', title: l.name, detail: l.about, words: l.words, run: () => openPage(l.url) })
-    for (const s of shortcutList) list.push({ id: `key/${s.where}/${s.keys}`, group: 'Help', kind: 'Keyboard shortcut', icon: 'help', title: s.text, detail: `${keysText(s.keys)}, ${s.where}`, words: 'keyboard shortcut key', run: () => navigate('help') })
+    for (const s of shortcutList) list.push({ id: `key/${s.where}/${s.keys}`, group: 'Help', kind: 'Keyboard shortcut', icon: 'help', title: s.text, detail: `${keysText(s.keys)}, ${s.where}`, words: 'keyboard shortcut key', run: () => navigate('settings') })
     return list
   }, [vehicle, modes, armed, context.connected, context.params.size, context.firmware, tools])
 }

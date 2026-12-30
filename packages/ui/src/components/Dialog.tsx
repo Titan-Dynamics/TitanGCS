@@ -24,7 +24,7 @@ export interface DialogProps {
   footer?: ReactNode
   width?: number | string
   /** For a window that is not modal: how high it first is. With it the window is made larger and smaller by its corner, and what is in it fills it. */
-  height?: number
+  height?: number | string
   /** false: the page behind stays usable, and the window is moved by its title */
   modal?: boolean
   /** How many steps down and to the right of the middle a window that is not modal opens: one for each that is open already. */

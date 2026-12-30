@@ -1,4 +1,4 @@
-/** Every keyboard shortcut of the list in HELP is pressed, and does what the list says. */
+/** Every keyboard shortcut of the list in SETTINGS is pressed, and does what the list says. */
 import { copyFile, readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'

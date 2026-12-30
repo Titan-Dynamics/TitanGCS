@@ -1,4 +1,4 @@
-/** HELP's guides: shown beside their list in the app, and opened in the browser by Search and where the app is a page of one. */
+/** Help's guides: shown beside their list in the app, and opened in the browser by Search and where the app is a page of one. */
 import { repository, webTools, type WebTool } from '@tgcs/core/api/webview.ts'
 
 export { repository }

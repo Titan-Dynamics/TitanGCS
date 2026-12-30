@@ -5,7 +5,7 @@ export interface Shortcut { keys: string; description: string }
 const active = new Map<symbol, Shortcut & { run(): void }>()
 export const mac = typeof navigator !== 'undefined' && navigator.platform.startsWith('Mac')
 export const windows = typeof navigator !== 'undefined' && navigator.platform.startsWith('Win')
-/** What is registered now, for HELP and the Planner page. */
+/** What is registered now, for SETTINGS. */
 export const shortcuts = (): Shortcut[] => [...active.values()].map(({ keys, description }) => ({ keys, description }))
 
 export interface KeyLike { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean; code: string }

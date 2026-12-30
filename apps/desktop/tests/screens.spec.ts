@@ -160,10 +160,10 @@ for (const theme of ['dark', 'light'] as const) {
         }
         expect(errors).toEqual([])
       })
-      test('PLAN, SITL and HELP', async ({ started: { page } }) => {
+      test('PLAN and SITL', async ({ started: { page } }) => {
         const errors = watch(page)
         await resize(page, 1440, 900)
-        for (const s of ['PLAN', 'SITL', 'HELP']) await go(page, s).then(() => look(page, s.toLowerCase(), 900))
+        for (const s of ['PLAN', 'SITL']) await go(page, s).then(() => look(page, s.toLowerCase(), 900))
         expect(errors).toEqual([])
       })
       test('every page of SETUP', async ({ started: { page } }) => {
@@ -233,11 +233,11 @@ for (const theme of ['dark', 'light'] as const) {
         await look(page, 'plan-menu')
         expect(errors).toEqual([])
       })
-      test('the six screens at 1920, 1366, 1024 and 800', async ({ started: { page } }) => {
+      test('the five screens at 1920, 1366, 1024 and 800', async ({ started: { page } }) => {
         const errors = watch(page)
         for (const width of [1920, 1366, 1024, 800]) {
           await resize(page, width, { 1920: 1080, 1366: 768, 1024: 768, 800: 1100 }[width]!)
-          for (const s of ['FLY', 'PLAN', 'SETUP', 'SITL', 'HELP', 'SETTINGS']) await go(page, s).then(() => look(page, `${width}-${s.toLowerCase()}`, 600))
+          for (const s of ['FLY', 'PLAN', 'SETUP', 'SITL', 'SETTINGS']) await go(page, s).then(() => look(page, `${width}-${s.toLowerCase()}`, 600))
         }
         await page.getByRole('button', { name: /^Connection:/ }).click()
         await look(page, '800-connection')

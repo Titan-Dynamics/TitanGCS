@@ -39,11 +39,10 @@ export const errorLogs = /^main-errors\.log/
 
 /**
  * What the app's processes and windows write to their consoles: the last thousand lines for the Console window, warnings and
- * errors in a file, and everything there while `debug` is on.
+ * errors in a file.
  */
 export class AppLog {
   readonly folder: string
-  debug = false
   readonly #lines: LogLine[] = []
   readonly #listeners = new Set<(line: LogLine) => void>()
   #file: { stream: WriteStream; size: number } | undefined
@@ -67,7 +66,7 @@ export class AppLog {
     if (!line.text) return
     this.#lines.push(line)
     if (this.#lines.length > kept) this.#lines.shift()
-    if (this.debug || level !== 'info') this.#toFile(`${new Date(line.time).toISOString()} ${source} ${level}: ${line.text}\n`)
+    if (level !== 'info') this.#toFile(`${new Date(line.time).toISOString()} ${source} ${level}: ${line.text}\n`)
     for (const cb of this.#listeners) cb(line)
   }
   #toFile(text: string): void {

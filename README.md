@@ -136,7 +136,7 @@ Version 0.5 is a preview: keep a ground station you trust at hand while you fly 
 a row in the [parity matrix](spec/docs/07-parity-matrix.md) with the test that proves it, or what is still missing. The
 Titan Planner bugs found and fixed on the way are in [docs/parity](docs/parity).
 
-Something wrong or missing? HELP > **Report a problem** opens an [issue](https://github.com/Titan-Dynamics/TitanGCS/issues)
+Something wrong or missing? TOOLS > Help > **Report a problem** opens an [issue](https://github.com/Titan-Dynamics/TitanGCS/issues)
 with your version filled in.
 
 ## Data and credits
