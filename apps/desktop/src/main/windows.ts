@@ -231,7 +231,7 @@ export class Windows {
     this.#main?.focus()
   }
 
-  popOut(view: string, title: string, width: number, height: number): void {
+  popOut(view: string, title: string, width: number, height: number, onTop = false): void {
     const open = this.#popOuts.get(view)
     if (open) return underTest ? undefined : open.focus()
     // where it was left, if a screen still shows that
@@ -239,6 +239,7 @@ export class Windows {
     const [x, y, w, h] = (/^-?\d+(,-?\d+){3}$/.exec(this.#settings.get(key) ?? '')?.[0].split(',').map(Number) ?? []) as (number | undefined)[]
     const kept = x !== undefined && y !== undefined && w !== undefined && h !== undefined && w > 0 && h > 0
     const win = this.#create({ view, title }, kept ? { width: w, height: h, ...(onScreen(x, y) ? { x, y } : {}) } : { width: Math.round(width), height: Math.round(height) }, title)
+    if (onTop) win.setAlwaysOnTop(true)
     this.#load(win, { view, title })
     this.#popOuts.set(view, win)
     win.on('close', () => {

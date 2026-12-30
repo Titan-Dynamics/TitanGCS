@@ -163,3 +163,13 @@ test.describe('several of them', () => {
     await expect(names(again)).toHaveText(['Vibration', 'Prearm Checks', 'EKF Status'])
   })
 })
+
+test('Link Stats that is moved out stays on top of the others', async ({ started: { app, page } }) => {
+  await page.keyboard.press('Control+f')
+  await page.getByRole('button', { name: 'Open: Link Stats' }).click()
+  const w = page.getByRole('dialog', { name: 'Link Stats' })
+  const [own] = await Promise.all([app.waitForEvent('window'), w.getByRole('button', { name: 'Pop Out' }).click()])
+  await expect(own).toHaveTitle('Link Stats')
+  await expect(w).toHaveCount(0)
+  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((b) => b.isAlwaysOnTop()).map((b) => b.getTitle()))).toEqual(['Link Stats'])
+})

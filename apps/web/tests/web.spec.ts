@@ -118,15 +118,22 @@ test('a vehicle by WebSocket: its log, a window of its own, and the link when it
     await page.getByRole('button', { name: 'Connect by WebSocket' }).click()
     await expect(page.locator('.lcard').getByRole('button', { name: 'Disconnect' })).toBeVisible({ timeout: 20_000 })
 
-    // in the page, and out of it when asked
     await page.getByRole('button', { name: 'Link Stats' }).click()
     const stats = page.getByRole('dialog', { name: 'Link Stats' })
     await expect(stats.getByText('Packets/s').first()).toBeVisible()
     await shot(page, 'link-stats')
-    const [own] = await Promise.all([page.waitForEvent('popup'), stats.getByRole('button', { name: /pop out/i }).click()])
-    await expect(own.getByText('Packets/s').first()).toBeVisible()
-    await expect(stats).toHaveCount(0)
+    await stats.getByRole('button', { name: 'Close' }).click()
+
+    // in the page, and out of it when asked, where it goes on
+    await page.keyboard.press('Control+f')
+    await page.getByRole('button', { name: 'Open: MAVLink Inspector' }).click()
+    const inspector = page.getByRole('dialog', { name: 'MAVLink Inspector' })
+    await expect(inspector.getByText(/HEARTBEAT/).first()).toBeVisible()
+    const [own] = await Promise.all([page.waitForEvent('popup'), inspector.getByRole('button', { name: 'Pop Out' }).click()])
+    await expect(own.getByText(/HEARTBEAT/).first()).toBeVisible()
+    await expect(inspector).toHaveCount(0)
     await own.close()
+    await page.getByRole('dialog', { name: 'Tools' }).getByRole('button', { name: 'Close' }).click()
 
     // it was dropped, and is opened again by itself
     const before = v.connections()

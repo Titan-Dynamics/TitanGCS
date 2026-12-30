@@ -63,7 +63,8 @@ export const desktopMethods = {
   'file.choosePath': method(z.object({ title: z.string(), filters, directory: z.boolean().default(false), save: z.string().optional(), folder: z.string().optional() })).returns<string | null>(),
   /** As choosePath, for as many files as are picked; none when it is closed. */
   'file.choosePaths': method(z.object({ title: z.string(), filters, folder: z.string().optional() })).returns<string[]>(),
-  'window.popOut': method(z.object({ view: z.string(), title: z.string(), width: z.number(), height: z.number() })).returns<void>(),
+  /** `onTop`: it stays over every other window, but in a browser, which has no such thing. */
+  'window.popOut': method(z.object({ view: z.string(), title: z.string(), width: z.number(), height: z.number(), onTop: z.boolean().optional() })).returns<void>(),
   /** From a window of its own: shows one of the app's windows (ui windows/registry.ts) in the main window, which comes to the front. */
   'window.inMain': method(z.object({ id: z.string() })).returns<void>(),
   'window.fullScreen': method(z.object({ on: z.boolean().optional() })).returns<boolean>(),

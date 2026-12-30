@@ -26,7 +26,7 @@ export interface AppWindow {
    * the page, by the maintainer: as windows of their own, which they were for a day, they opened full screen on a Mac whose
    * app is full screen. A website that Help or SETUP shows hides while a window of the page is over it (WebTool.tsx).
    */
-  popOut?: { width: number; height: number }
+  popOut?: { width: number; height: number; /** over every other window, the main one too */ onTop?: boolean }
   /** on the bar at the left while it is minimized; its group's where it says none */
   icon?: IconName
   /** where the Tools window lists it, and what it says about it there */
