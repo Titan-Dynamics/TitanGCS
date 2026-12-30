@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import type { Handlers } from '@tgcs/core/rpc/index.ts'
 import type { videoMethods, VideoChannel, VideoPacket, VideoStatus } from '@tgcs/core/api/services-video.ts'
 import { sourceName, type VideoSource } from '@tgcs/core/camera/stream.ts'
-import { fileStamp, idle, untilAborted } from '@tgcs/core/util/time.ts'
+import { fileStamp, idle, untilAborted, within } from '@tgcs/core/util/time.ts'
 import type { Fetch } from '../http.ts'
 import { downloadDefinition } from './definition.ts'
 import { plain, playHls, playMjpeg } from './http.ts'
@@ -14,9 +14,8 @@ import { MpegTs } from './mpegts.ts'
 import { AnnexB, Pictures, type Emit } from './nal.ts'
 import { findGStreamer, playPipeline } from './pipeline.ts'
 import { parseRtp, RtpReceiver } from './rtp.ts'
-import { playRtsp } from './rtsp.ts'
+import { hasStream, playRtsp } from './rtsp.ts'
 
-type Codec = 'H264' | 'H265'
 /** Packets a window may have before it: encoded ones until it is skipped ahead, whole pictures less, for they are large. */
 const BEHIND = 90, BEHIND_PICTURES = 2
 /** What is kept for a window that begins to watch. */
@@ -27,6 +26,11 @@ const QUIET = 3000
 const ALONE = 4000
 /** RTSP begins anew after it broke off. */
 const AGAIN = 2000
+
+const OFF = { state: 'off', name: '', source: null, width: 0, height: 0, quiet: 0, error: '' } as const
+
+interface Awaited { source: VideoSource; label: string }
+const idOf = (s: VideoSource): string => JSON.stringify(s)
 
 interface Watcher { channel: VideoChannel; send: (p: VideoPacket) => void; behind: number; skip: boolean; latest: VideoPacket | null }
 
@@ -41,7 +45,7 @@ class Channel {
   last = 0
   /** since when no window has watched it */
   alone = 0
-  constructor(name: VideoChannel) { this.name = name; this.status = { channel: name, run: 0, state: 'off', name: '', source: null, width: 0, height: 0, quiet: 0, error: '' } }
+  constructor(name: VideoChannel) { this.name = name; this.status = { channel: name, run: 0, ...OFF } }
 }
 
 const udp = (port: number): Promise<Udp> => new Promise((resolve, reject) => {
@@ -50,34 +54,46 @@ const udp = (port: number): Promise<Udp> => new Promise((resolve, reject) => {
   s.bind(port, () => { s.removeAllListeners('error'); s.on('error', () => {}); try { s.setRecvBufferSize(4 << 20) } catch { /* the system's limit is lower */ } resolve(s) })
 })
 
-export interface VideoOptions { dataDir: string; logDir: string; fetch: Fetch; emit: (event: 'videoStatus', s: VideoStatus) => void }
+/** Whether something takes a connection there. */
+const answers = (host: string, port: number, signal: AbortSignal): Promise<boolean> => new Promise((resolve) => {
+  const s = connect({ host, port, timeout: AGAIN }), end = (yes: boolean) => (): void => { signal.removeEventListener('abort', no); s.destroy(); resolve(yes) }, no = end(false)
+  s.once('connect', end(true)).once('timeout', no).once('close', no).on('error', no)
+  signal.addEventListener('abort', no, { once: true })
+  if (signal.aborted) no()
+})
+
+export interface VideoOptions { dataDir: string; logDir: string; fetch: Fetch; /** ms between two looks for a stream that begins by itself */ look?: number; emit: (event: 'videoStatus', s: VideoStatus) => void }
 
 export class Video {
   readonly #options: VideoOptions
   readonly #channels: Record<VideoChannel, Channel> = { hud: new Channel('hud'), gimbal: new Channel('gimbal') }
   readonly #watchers = new Map<string, Watcher>()
-  readonly #listeners = new Map<number, Udp>()
   readonly #files = new Map<number, { file: FileHandle; path: string; writing: Promise<unknown> }>()
   readonly #timer: NodeJS.Timeout
-  #auto = ''
-  #opened = false
+  #following = new AbortController()
+  #looking = new AbortController()
+  readonly #look: number
+  /** the streams that begin by themselves, and those of them that don't until they were away */
+  #awaited: string[] = []
+  readonly #held = new Set<string>()
   #id = 0
   #program: string | undefined
   readonly handlers: Handlers<typeof videoMethods>
 
   constructor(options: VideoOptions) {
     this.#options = options
+    this.#look = options.look ?? AGAIN
     this.#timer = setInterval(() => { this.#tick() }, 1000)
     this.#timer.unref()
     this.handlers = {
-      'video.start': (p) => this.start(p.channel, p.source, p.name),
-      'video.stop': (p) => this.stop(p.channel),
+      'video.start': (p) => { this.#hold(p.channel); return this.start(p.channel, p.source, p.name) },
+      'video.stop': (p) => { this.#hold(p.channel); return this.stop(p.channel) },
       'video.status': () => Object.values(this.#channels).map((c) => c.status),
       'video.watch': (p, ctx) => this.#watch(p.channel, p.watcher, ctx.progress, ctx.signal),
       'video.ack': (p) => { this.#ack(p.watcher, p.count) },
       'video.report': (p) => { this.#report(p) },
       'video.gstreamer': async (p) => { const g = await findGStreamer(options.dataDir, p.program); if (g) this.#program = g.program; return g },
-      'video.auto': (p) => this.#listen(p.listen, p.open),
+      'video.auto': (p) => { this.#follow(p.open) },
       'video.create': (p) => this.#create(p.extension, p.name),
       'video.write': async ({ id, data }) => {
         const f = this.#file(id)
@@ -99,7 +115,8 @@ export class Video {
 
   // ---- sources
 
-  async start(channel: VideoChannel, source: VideoSource, name = sourceName(source)): Promise<VideoStatus> {
+  /** `awaited`: it began by itself. Its end says nothing, for it is waited for again; one that never played says why. */
+  async start(channel: VideoChannel, source: VideoSource, name = sourceName(source), awaited = false): Promise<VideoStatus> {
     const c = this.#channels[channel], run = this.#end(c)
     this.#set(c, { state: 'connecting', name, source, width: 0, height: 0, quiet: 0, error: '' })
     // its ports and devices must be free before the next one takes them
@@ -113,10 +130,14 @@ export class Video {
     // The size stays: it is the stream's until a window says another, and a window says a size once. Zeroed here, a stream that came
     // back was never shown again
     const failed = (why: string): void => { if (c.status.run === run) { this.#clear(c); this.#set(c, { state: 'connecting', error: why }) } }
-    c.ended = this.#play(source, emit, abort.signal, failed, () => c.last > 0 && c.status.state === 'playing').then(() => 'The video stopped', plain).then((error) => {
+    // RTSP takes itself up again; here that is not its own affair
+    const playing = awaited && source.kind === 'rtsp' ? playRtsp(source.url, emit, abort.signal) : this.#play(source, emit, abort.signal, failed, () => c.last > 0 && c.status.state === 'playing')
+    c.ended = playing.then(() => 'The video stopped', plain).then((error) => {
       if (c.status.run !== run || abort.signal.aborted) return
       c.abort = null
       this.#clear(c)
+      if (awaited && c.status.state === 'playing') return this.#set(c, OFF)
+      if (awaited) this.#hold(channel)
       this.#set(c, { state: 'error', error, width: 0, height: 0, quiet: 0 })
     })
     return c.status
@@ -124,7 +145,7 @@ export class Video {
   async stop(channel: VideoChannel): Promise<void> {
     const c = this.#channels[channel]
     this.#end(c)
-    this.#set(c, { state: 'off', name: '', source: null, width: 0, height: 0, quiet: 0, error: '' })
+    this.#set(c, OFF)
     await c.ended
   }
   /** Ends what plays; from now on nothing of it is shown. */
@@ -158,8 +179,6 @@ export class Video {
         }
       }
       case 'rtp': case 'mpegts': {
-        this.#listeners.get(s.port)?.close()
-        this.#listeners.delete(s.port)
         const socket = await udp(s.port).catch((e: NodeJS.ErrnoException) => { throw e.code === 'EADDRINUSE' ? new Error(`Another program uses UDP port ${s.port}`) : e })
         let rtp = s.kind === 'rtp' ? new RtpReceiver(s.codec, emit) : null
         const ts = new MpegTs(emit), raw = new AnnexB(new Pictures(null, emit))
@@ -269,32 +288,55 @@ export class Video {
 
   // ---- streams that begin by themselves
 
-  async #listen(listen: readonly { port: number; codec: Codec; label: string }[], opens: readonly { source: VideoSource; label: string }[]): Promise<void> {
-    const key = JSON.stringify(listen)
-    if (key !== this.#auto) {
-      this.#auto = key
-      for (const s of this.#listeners.values()) s.close()
-      this.#listeners.clear()
-      for (const l of listen) {
-        const taken = Object.values(this.#channels).some(({ status: { source: s } }) => s && 'port' in s && s.port === l.port)
-        // someone else has the port: then it isn't for us
-        const socket = taken ? null : await udp(l.port).catch(() => null)
-        if (!socket) continue
-        if (this.#auto !== key) { socket.close(); return }
-        this.#listeners.set(l.port, socket)
-        // once, as in TP: after Stop the stream would come straight back
-        socket.once('message', () => {
-          if (this.#listeners.get(l.port) !== socket) return
-          socket.close()
-          this.#listeners.delete(l.port)
-          if (this.#channels.hud.status.state === 'off') void this.start('hud', { kind: 'rtp', port: l.port, codec: l.codec }, l.label)
-        })
-      }
+  /**
+   * Each plays behind the HUD once it is there and nothing else does, and is waited for again when it ends. What was there when a
+   * person chose another stream or pressed Stop first has to go away: it would come straight back.
+   */
+  #follow(open: readonly Awaited[]): void {
+    this.#following.abort()
+    this.#following = new AbortController()
+    this.#awaited = open.map((o) => idOf(o.source))
+    for (const id of this.#held) if (!this.#awaited.includes(id)) this.#held.delete(id)
+    for (const o of open) void this.#await(o, this.#following.signal)
+  }
+  async #await({ source, label }: Awaited, signal: AbortSignal): Promise<void> {
+    const id = idOf(source), { hud } = this.#channels, free = (): boolean => hud.status.state === 'off' || hud.status.state === 'error'
+    for (; !signal.aborted; await idle(this.#look, signal)) {
+      if (!free()) continue
+      // an address that is still being typed may be none: then there is nothing
+      const looking = AbortSignal.any([signal, this.#looking.signal]), there = await this.#there(source, looking).catch(() => false)
+      if (looking.aborted) continue
+      if (!there) this.#held.delete(id)
+      else if (free() && !this.#held.has(id)) await this.start('hud', source, label, true)
     }
-    if (this.#opened) return
-    this.#opened = true
-    const first = opens[0]
-    if (first && this.#channels.hud.status.state === 'off') void this.start('hud', first.source, first.label)
+  }
+  /** Whether a source has something to play now. */
+  async #there(s: VideoSource, signal: AbortSignal): Promise<boolean> {
+    switch (s.kind) {
+      case 'rtsp': return hasStream(s.url, signal)
+      case 'rtp': case 'mpegts': {
+        // someone else has the port: then it isn't for us
+        const socket = await udp(s.port).catch(() => null)
+        if (!socket) return false
+        const close = (): void => { socket.close() }
+        if (signal.aborted) { close(); return false }
+        signal.addEventListener('abort', close, { once: true })
+        const came = await within(Promise.race([new Promise<boolean>((yes) => { socket.once('message', () => { yes(true) }) }), untilAborted(signal).then(() => false)]), this.#look, false)
+        signal.removeEventListener('abort', close)
+        if (!signal.aborted) close()
+        return came
+      }
+      case 'tcp': return answers(s.host, s.port, signal)
+      case 'mjpeg': case 'hls': { const { hostname, port, protocol } = new URL(s.url); return answers(hostname.replace(/^\[|\]$/g, ''), Number(port) || (protocol === 'https:' ? 443 : 80), signal) }
+      default: return false
+    }
+  }
+  /** What is looked for right now is let go of too: its port may be the one that is wanted. */
+  #hold(channel: VideoChannel): void {
+    if (channel !== 'hud') return
+    for (const id of this.#awaited) this.#held.add(id)
+    this.#looking.abort()
+    this.#looking = new AbortController()
   }
 
   // ---- files
@@ -319,8 +361,7 @@ export class Video {
 
   async close(): Promise<void> {
     clearInterval(this.#timer)
-    for (const s of this.#listeners.values()) s.close()
-    this.#listeners.clear()
+    this.#following.abort()
     for (const c of Object.values(this.#channels)) this.#end(c)
     await Promise.all(Object.values(this.#channels).map((c) => c.ended))
     await Promise.all([...this.#files.values()].map(async (f) => { await f.writing; await f.file.close() }))

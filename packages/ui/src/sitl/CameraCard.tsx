@@ -3,17 +3,18 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cameraDefaults, cameraModes, cameraRates, cameraUrl, isAnalog, type CameraAtStart, type CameraMode, type CameraOptions, type SitlCamera } from '@tgcs/core/api/services-camera.ts'
 import { Button, Card, Field, KeyValue, NumberField, Segmented, Select, Slider, toClipboard } from '../components/index.ts'
 import { readSetting, useSetting, writeSetting } from '../stores/index.ts'
+import { CAMERA_PORT, cameraPort } from '../video/presets.ts'
 import { setCamera, useDrawn, watchPreview } from './camera/index.ts'
 import { OptionCard } from './OptionCard.tsx'
 
-const KEYS = { on: 'SITL_Camera', mode: 'SITL_CameraMode', fps: 'SITL_CameraFps', noise: 'SITL_CameraNoise', rain: 'SITL_CameraRain', port: 'SITL_CameraPort' } as const
+const KEYS = { on: 'SITL_Camera', mode: 'SITL_CameraMode', fps: 'SITL_CameraFps', noise: 'SITL_CameraNoise', rain: 'SITL_CameraRain', port: CAMERA_PORT } as const
 const d = cameraDefaults
 const keep = (changes: Partial<CameraAtStart>): void => { for (const [k, v] of Object.entries(changes)) writeSetting(KEYS[k as keyof typeof KEYS], v) }
 /** What was chosen last, where it can be used: a settings file can have anything. */
 const percent = (v: number, first: number) => (v >= 0 && v <= 100 ? v : first)
 const usable = (s: { mode: string; fps: number; noise: number; rain: number; port: number }): CameraOptions => ({
   mode: cameraModes.find((m) => m === s.mode) ?? d.mode, fps: cameraRates.find((r) => r === s.fps) ?? d.fps,
-  noise: percent(s.noise, d.noise), rain: percent(s.rain, d.rain), port: Number.isInteger(s.port) && s.port >= 1024 && s.port <= 65_535 ? s.port : d.port,
+  noise: percent(s.noise, d.noise), rain: percent(s.rain, d.rain), port: cameraPort(s.port),
 })
 /** One vehicle has it on until it is ticked off; a swarm's are off until each is started. */
 export const cameraAtStart = (swarm = false): CameraAtStart => ({

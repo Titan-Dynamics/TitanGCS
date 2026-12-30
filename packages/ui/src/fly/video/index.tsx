@@ -1,15 +1,14 @@
 import './video.css'
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { cameraDefaults, cameraUrl } from '@tgcs/core/api/services-camera.ts'
-import { autoVideoDefaults } from '@tgcs/core/camera/auto.ts'
-import { addressSource, hereLinkUrl, nativeSource, pipelineSource, withScheme, type VideoSource } from '@tgcs/core/camera/stream.ts'
+import { addressSource, pipelineSource, withScheme, type VideoSource } from '@tgcs/core/camera/stream.ts'
 import { Button, Card, Checkbox, cx, Field, MenuButton, Select, showError, type MenuEntry } from '../../components/index.ts'
 import { useNetwork } from '../../connection/auto-connect.ts'
 import { DesktopDownload } from '../../connection/DesktopDownload.tsx'
 import { keysText } from '../../shell/shortcut-list.ts'
 import { inBrowser } from '../../stores/browser.ts'
-import { desktop, readSetting, services, useSetting, writeSetting } from '../../stores/index.ts'
+import { desktop, services, useSetting, writeSetting } from '../../stores/index.ts'
 import { useFromLaptop } from '../../video/feed.ts'
+import { presets } from '../../video/presets.ts'
 import { show, snapshot, startRecording, stopRecording, useRecording } from '../../video/recording.ts'
 import { isShown, OVERLAY, startVideo, stopVideo, useVideo } from '../../video/store.ts'
 import { token, useTokens } from '../../theme/tokens.ts'
@@ -130,25 +129,12 @@ function OwnVideo() {
   )
 }
 
-/**
- * Other streams that are known: TP's AutoConnect entries, and the servers that announce themselves on this network. In the
- * place of TP's SkyViper, by the maintainer, the camera of this computer's simulator (the SITL screen's, at its usual port).
- */
+/** The streams that are known by name, and the servers that announce themselves on this network. */
 function Presets({ start }: { start: (url: string, s: VideoSource, name: string) => void }) {
   const found = useNetwork((s) => s.services).filter((s) => s.kind === 'rtsp')
-  const entries: MenuEntry[] = [
-    ...autoVideoDefaults.flatMap((a): MenuEntry[] => {
-      if (a.label === 'SkyViper') {
-        const url = cameraUrl(cameraDefaults.port)
-        return [{ label: 'SITL', onSelect: () => { start(url, { kind: 'rtsp', url }, 'SITL') } }]
-      }
-      const native = nativeSource(a.pipeline)
-      if (!native) return []
-      // TP's HereLink button: the address is the setting's, where it has one
-      const s = a.label === 'HereLink Wifi' && native.kind === 'rtsp' ? { ...native, url: hereLinkUrl(readSetting('herelinkip', '')) } : native
-      const url = s.kind === 'rtp' ? `udp://:${s.port}` : s.kind === 'rtsp' ? s.url : ''
-      return [{ label: s.kind === 'rtp' ? `UDP ${s.port}, ${s.codec === 'H265' ? 'H.265' : 'H.264'}` : a.label, onSelect: () => { start(url, s, a.label) } }]
-    }),
+  // read as it opens: Connection Options may have changed them since
+  const entries = (): MenuEntry[] => [
+    ...presets().map(({ label, url, source }): MenuEntry => ({ label, onSelect: () => { start(url, source, label) } })),
     ...(found.length ? ['divider' as const] : []),
     ...found.map((f): MenuEntry => {
       const url = `rtsp://${f.host}:${f.port}${f.path ? `/${f.path.replace(/^\//, '')}` : '/'}`

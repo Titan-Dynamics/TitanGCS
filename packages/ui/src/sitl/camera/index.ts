@@ -6,7 +6,6 @@ import { rainAt, useShownRain, useShownSky, type ShownSky } from '../../map/show
 import { services } from '../../stores/clients.ts'
 import { onSettings, readSetting } from '../../stores/settings.ts'
 import { readField, useVehicles } from '../../stores/vehicles.ts'
-import { leaveHud } from '../hud-video.ts'
 import { simulated, useSitl } from '../run.ts'
 import type { FromCamera, ToCamera } from './camera.worker.ts'
 import { mercator } from './layers.ts'
@@ -109,8 +108,6 @@ export function followCameras(): void {
   onSettings(followSky)
   sync()
   setInterval(() => { for (const instance of feeds.keys()) about(instance) }, 1000)
-  // what the Video tab had before a simulator that ended with the app
-  void services.call('sitl.status', {}).then((s) => { if (!s.running) return leaveHud() }, () => undefined)
 }
 
 /** Small pictures of what it draws, while they are looked at. Returns what ends them. */

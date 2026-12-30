@@ -56,10 +56,8 @@ export const videoMethods = {
   'video.report': method(z.object({ channel, run: z.number().int(), width: z.number().optional(), height: z.number().optional(), error: z.string().optional() })).returns<void>(),
   /** TP's GStreamer, looked for where TP does. `program` may be a path the person chose. */
   'video.gstreamer': method(z.object({ program: z.string().optional() })).returns<{ program: string; version: string } | null>(),
-  /** Ports where a stream starts by itself behind the HUD, and streams to open at once. TP AutoConnect's video entries. */
-  'video.auto': method(z.object({
-    listen: z.array(z.object({ port, codec: z.enum(['H264', 'H265']), label: z.string() })), open: z.array(z.object({ source: videoSource, label: z.string() })),
-  })).returns<void>(),
+  /** Streams that play behind the HUD by themselves, each as soon as it is there. */
+  'video.auto': method(z.object({ open: z.array(z.object({ source: videoSource, label: z.string() })) })).returns<void>(),
   /** A new file in the log folder, named as TP names its recordings, for `video.write`. */
   'video.create': method(z.object({ extension: z.enum(['mp4', 'webm', 'png']), name: z.string().optional() })).returns<{ id: number; path: string }>(),
   'video.write': method(z.object({ id: z.number().int(), data: z.instanceof(Uint8Array) })).returns<void>(),

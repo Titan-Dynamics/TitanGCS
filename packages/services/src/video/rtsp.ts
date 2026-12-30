@@ -156,6 +156,15 @@ async function pair(host: string): Promise<[Udp, Udp]> {
   throw new Error('No free UDP ports')
 }
 
+/** Whether there is a stream to play at the address now. */
+export async function hasStream(address: string, signal: AbortSignal): Promise<boolean> {
+  const own = new AbortController()
+  try {
+    const c = new Connection(address, AbortSignal.any([signal, own.signal]))
+    return (await c.ask('DESCRIBE', c.url, { Accept: 'application/sdp' })).status === 200
+  } catch { return false } finally { own.abort() }
+}
+
 /** Plays until the signal aborts. Throws when the stream can't be had or ended. */
 export async function playRtsp(url: string, emit: Emit, signal: AbortSignal): Promise<void> {
   for (const transport of ['udp', 'tcp'] as const) {

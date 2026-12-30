@@ -81,7 +81,7 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
     <div className="feet">
       <GcsId small width={96} />
       <span className="grow" />
-      <LinkButton onClick={() => setDialog('options')}>More options</LinkButton>
+      <LinkButton onClick={() => setDialog('options')}>Options</LinkButton>
     </div>
   )
   return (

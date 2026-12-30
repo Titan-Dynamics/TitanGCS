@@ -11,7 +11,7 @@ Tests: `C` is `packages/transports/test/connect.test.ts`, `R` is `packages/ui/te
 | P-CONN-10 `_mavlink._udp` is asked about once; the panel lists it too | `ZeroConf.cs`, `MainV2.cs` StartUDPMavlink | `zeroconf.ts`, `auto-connect.ts` | C "is connected to at the address ...", "is found, once". The question: not proven |
 | P-CONN-11 USB auto-connect: known vendors, first port or the one that says MAVLink, time to start, longer after a reboot command | `USBAutoConnect.cs` | `connect.ts` UsbWatch | C, the five tests under "flight controllers" |
 | Its toasts with "Turn off"; not while SETUP's firmware page is open | `USBAutoConnect.cs` | `auto-connect.ts` | Holding off: C "are left alone while ...", "and every other serial port stay closed ...". Toasts: not proven |
-| P-CONN-12 The `AutoConnect` list with TP's eleven entries and JSON | `AutoConnect.cs` | `auto-list.ts`, `connect.ts` AutoList, `AutoListEditor.tsx` | C "starts as TP's", "is read as TP writes it ...", and the six after them; S, by TCP |
+| P-CONN-12 The `AutoConnect` list and its JSON, without its video entries: docs/parity/video.md | `AutoConnect.cs` | `auto-list.ts`, `connect.ts` AutoList, `AutoListEditor.tsx` | C "starts with the usual ports ...", "is read as TP writes it ...", and the six after them; S, by TCP |
 | P-CONN-14 `-port COM7 -baud 115200`, also `/port` and `--port` | `MainV2.cs` ProcessCommandLine | `command-line.ts`, `launch.ts` | L; E "connects, and a second start ..." |
 | A file on the command line, opened with the app or dropped on the window | `MainV2.cs` OnLoad | `shell/files.ts` | L; E "... a second start of the app opens what it was given" (.waypoints, .param). .tlog and dropping: not proven |
 | P-CONN-15 Ctrl+T connects without the parameters; F12 connects or disconnects | `MainV2.cs` ProcessCmdKey | `connection/keys.ts` | F12: E "a link that was lost ...". Ctrl+T: E "Ctrl+T connects ..." |
@@ -32,7 +32,7 @@ Other ways to a vehicle (TCP, UDP, Bluetooth) stay open.
 ## Differences
 
 - The `AutoConnect` list has an editor in Connection Options. In TP it is edited in `config.xml`.
-- The Connection panel has GCS ID at its foot, the planner's own setting, beside More options, which opens Connection Options. With nothing to connect to it says nothing of that, and has only Add link and the tick for USB.
+- The Connection panel has GCS ID at its foot, the planner's own setting, beside Options, which opens Connection Options. With nothing to connect to it says nothing of that, and has only Add link and the tick for USB.
 - Entries of the `Video` format are skipped here; the video part reads them from the same list.
 - A new network link has a field for its port, and one for its host where it has one. TP asks for each in a box of its own.
 - The links are watched in the link host. The main window is told, and connects, so that its progress and its errors are shown.

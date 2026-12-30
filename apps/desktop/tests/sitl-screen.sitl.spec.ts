@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test'
 import { sitlMissing } from '../../../packages/transports/test/sitl.ts'
 import { expect, go, resize, shot, test } from './app.ts'
 
-test.use({ query: '' })
+// its camera shows by itself, as it does until that is turned off; at a port of its own, where no other app looks for it
+test.use({ query: '', settings: { Video_auto: 'SITL', SITL_CameraPort: '18554' } })
 const open = async (page: Page) => {
   await go(page, 'SITL')
   await expect(page.getByRole('main', { name: 'SITL' })).toBeVisible()
@@ -63,7 +64,7 @@ test('Start starts the vehicle picked, which is connected and shown on FLY, and 
   await expect(page.getByRole('main', { name: 'FLY' })).toBeVisible({ timeout: 60_000 })
   await expect(page.getByRole('button', { name: 'Connection: Fixed wing' })).toBeVisible({ timeout: 60_000 })
   await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 120_000 })
-  // its camera is on the HUD, as if the Video tab had started it
+  // its camera is on the HUD
   const hud = page.locator('canvas[data-video="hud"]')
   await expect.poll(async () => Number(await hud.getAttribute('data-shown')), { timeout: 20_000 }).toBeGreaterThan(5)
   await shot(page, 'sitl-connected')
@@ -75,8 +76,7 @@ test('Start starts the vehicle picked, which is connected and shown on FLY, and 
   await expect(status).toContainText('FCC915')
   await shot(page, 'sitl-radio-link')
   await page.getByRole('tab', { name: 'Video', exact: true }).click()
-  await expect(page.locator('.vtab [role=status]').first()).toContainText('1280 × 720')
-  await expect(page.getByLabel('The stream’s URL')).toHaveValue(/^rtsp:\/\/127\.0\.0\.1:\d+\/video$/)
+  await expect(page.locator('.vtab [role=status]').first()).toHaveText('SITL · 1280 × 720')
   await open(page)
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
   const camera = page.getByRole('region', { name: 'Camera', exact: true })

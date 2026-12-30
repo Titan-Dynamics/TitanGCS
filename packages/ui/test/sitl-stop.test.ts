@@ -15,7 +15,6 @@ vi.mock('../src/stores/clients.ts', async (real) => ({
   },
 }))
 vi.mock('../src/stores/connect.ts', async (real) => ({ ...(await real<object>()), disconnect: (id: string) => { world.calls.push(`disconnect ${id}`); return Promise.resolve() } }))
-vi.mock('../src/sitl/hud-video.ts', () => ({ leaveHud: () => Promise.resolve(), playOnHud: () => Promise.resolve() }))
 const { simulated, stopSitl } = await import('../src/sitl/run.ts')
 const { useLinks } = await import('../src/stores/vehicles.ts')
 
