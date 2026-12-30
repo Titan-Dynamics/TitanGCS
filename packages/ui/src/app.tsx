@@ -8,7 +8,7 @@ import './theme/motion.css'
 import './theme/glass.css'
 // the styles of every component, before those of the screens, so that a class works wherever it is used
 import './components/index.ts'
-import { Fragment, useSyncExternalStore, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { language, onLanguage, setLanguage } from '@tgcs/i18n'
 import { DialogHost } from './components/dialogs.tsx'
@@ -150,7 +150,7 @@ export async function mount(root: HTMLElement, host?: BrowserHost): Promise<void
   })
   createRoot(root).render(
     <InLanguage>{() => <>
-      {view === null ? <Shell /> : <PopOut view={view} />}
+      {view === null ? <Shell /> : view === '' ? <Waiting /> : <PopOut view={view} />}
       {view === null && <VideoHost />}
       <WindowHost />
       {view === null && inBrowser && <JoinOffer />}
@@ -165,6 +165,19 @@ export async function mount(root: HTMLElement, host?: BrowserHost): Promise<void
   )
   // what is typed right after Ctrl+K is lost for as long as its code is still on the way
   if (view === null) preload([Search])
+}
+/** A window that was made ready before anything was asked for, so that it is there at once (main/windows.ts): it hears what it is to show. */
+function Waiting() {
+  const [view, setView] = useState(() => new URLSearchParams(location.search).get('view') ?? '')
+  useEffect(() => {
+    if (!view) desktop.call('window.view', {}).then((given) => {
+      // its address says it from now on, as that of any other
+      history.replaceState(null, '', `?${new URLSearchParams({ ...given })}`)
+      document.title = given.title
+      setView(given.view)
+    }).catch(console.error)
+  }, [view])
+  return view ? <PopOut view={view} /> : null
 }
 /** Everything there is, made anew once another language is chosen: a text is translated as its element is made (jsx/translate.ts). */
 function InLanguage({ children }: { children(): ReactNode }) {

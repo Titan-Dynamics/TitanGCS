@@ -89,6 +89,7 @@ export function serveDesktop(port: Port, win: BrowserWindow, web: WebViews, sett
       (await dialog.showOpenDialog(win, { title, filters, ...(folder && { defaultPath: folder }), properties: ['openFile', 'multiSelections'] })).filePaths,
     'window.popOut': ({ view, title, width, height, onTop }) => windows.popOut(view, title, width, height, onTop),
     'window.inMain': ({ id }) => windows.showInMain(id),
+    'window.view': () => windows.given(win),
     'window.fullScreen': ({ on }) => {
       const next = on ?? !win.isFullScreen()
       win.setFullScreen(next)

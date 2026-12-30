@@ -56,6 +56,14 @@ const icon = app.isPackaged ? undefined : ['..', '../..'].map((up) => join(impor
  */
 const away = underTest && process.platform === 'win32' ? { x: -20_000, y: -20_000, type: 'toolbar', focusable: false, skipTaskbar: true } : undefined
 
+interface Given { view: string; title: string }
+/** A window whose page is there and shows nothing yet. `query` is its page's, for when it is loaded again; `give` says what it is to show. */
+interface Spare { win: BrowserWindow; query: Record<string, string>; give(what: Given): void }
+/** How long after the main window's page, or after the one before, the next spare is made: not while those still load. */
+const SPARE_AFTER = 4000
+/** A test counts the windows: only one that is about the spare has it. */
+const spares = !underTest || process.env['TGCS_SPARE'] !== undefined
+
 export class Windows {
   readonly #settings: Settings
   readonly #log: AppLog
@@ -67,6 +75,9 @@ export class Windows {
   readonly #web = new Map<BrowserWindow, WebViews>()
   readonly #popOuts = new Map<string, BrowserWindow>()
   #main: BrowserWindow | undefined
+  /** The next window of its own, ready before it is asked for: its page takes a second and more to load. */
+  #spare: Spare | undefined
+  readonly #given = new WeakMap<BrowserWindow, Promise<Given>>()
 
   readonly flashing: Flashing
 
@@ -99,7 +110,7 @@ export class Windows {
     for (const win of this.#served.keys()) win.webContents.send('tgcs:down', { name })
   }
   hostRestarted(name: HostName): void {
-    for (const win of this.#served.keys()) this.#connectHost(win, name, true)
+    for (const win of this.#served.keys()) if (win !== this.#spare?.win) this.#connectHost(win, name, true)
   }
 
   #connect(win: BrowserWindow): void {
@@ -107,6 +118,10 @@ export class Windows {
     const { port1, port2 } = new MessageChannelMain()
     this.#served.set(win, serveDesktop(portOf(port2), win, this.#web.get(win)!, this.#settings, this, this.#log, this.#launches, this.#platform))
     win.webContents.postMessage('tgcs:port', { name: 'desktop' }, [port1])
+    // one that shows nothing yet needs nothing of the vehicles
+    if (win !== this.#spare?.win) this.#connectHosts(win)
+  }
+  #connectHosts(win: BrowserWindow): void {
     for (const name of this.#hosts.keys()) this.#connectHost(win, name, false)
   }
   #connectHost(win: BrowserWindow, name: HostName, restarted: boolean): void {
@@ -120,7 +135,7 @@ export class Windows {
   #create(query: Record<string, string>, bounds: Partial<Rectangle>, title: string, bar: BrowserWindowConstructorOptions = {}, splash = false): BrowserWindow {
     const win = new BrowserWindow({
       ...bounds, ...bar, ...away, title, show: false, ...(icon && { icon }),
-      minWidth: query['view'] ? 320 : 800, minHeight: query['view'] ? 240 : 600,
+      minWidth: 'view' in query ? 320 : 800, minHeight: 'view' in query ? 240 : 600,
       backgroundColor: splash ? BLACK : colors(this.#settings).ground,
       webPreferences: {
         preload: join(import.meta.dirname, 'preload.cjs'),
@@ -130,7 +145,7 @@ export class Windows {
       },
     })
     win.webContents.on('console-message', ({ level, message, sourceId, lineNumber }) =>
-      this.#log.write(query['view'] ?? 'window', level === 'error' || level === 'warning' ? level : 'info', `${message}${level === 'error' && sourceId ? ` (${sourceId}:${lineNumber})` : ''}`))
+      this.#log.write(query['view'] || 'window', level === 'error' || level === 'warning' ? level : 'info', `${message}${level === 'error' && sourceId ? ` (${sourceId}:${lineNumber})` : ''}`))
     // the main one is there from the start (openMain)
     if (!underTest && query['view']) win.once('ready-to-show', () => win.show())
     else if (away) win.once('ready-to-show', () => win.showInactive())
@@ -205,6 +220,7 @@ export class Windows {
       this.#main = undefined
       // destroy() would not tell where they were
       for (const w of this.#popOuts.values()) w.close()
+      this.#spare?.win.destroy()
     })
     // a page that writes to a board holds on when it is reloaded, or closed; that is let go once the person insisted
     win.webContents.on('will-prevent-unload', (e) => {
@@ -215,6 +231,7 @@ export class Windows {
       if (!this.flashing.allows(win, () => app.quit())) e.preventDefault()
     })
     this.#main = win
+    win.webContents.once('did-finish-load', () => this.#makeSpare())
     const hash = splash ? 'splash' : ''
     return () => this.#load(win, query, hash)
   }
@@ -238,14 +255,57 @@ export class Windows {
     const key = `popout_${view}`
     const [x, y, w, h] = (/^-?\d+(,-?\d+){3}$/.exec(this.#settings.get(key) ?? '')?.[0].split(',').map(Number) ?? []) as (number | undefined)[]
     const kept = x !== undefined && y !== undefined && w !== undefined && h !== undefined && w > 0 && h > 0
-    const win = this.#create({ view, title }, kept ? { width: w, height: h, ...(onScreen(x, y) ? { x, y } : {}) } : { width: Math.round(width), height: Math.round(height) }, title)
+    const size = kept ? { width: w, height: h } : { width: Math.round(width), height: Math.round(height) }
+    const win = this.#take({ view, title }, { ...(kept && onScreen(x, y) ? { x, y } : this.#middle(size)), ...size })
     if (onTop) win.setAlwaysOnTop(true)
-    this.#load(win, { view, title })
     this.#popOuts.set(view, win)
     win.on('close', () => {
       const b = win.getNormalBounds()
       this.#settings.set({ [key]: [b.x, b.y, b.width, b.height].join() })
     })
     win.on('closed', () => this.#popOuts.delete(view))
+  }
+  /** Where a window of that size is in the middle of the screen the app is on. */
+  #middle({ width, height }: { width: number; height: number }): { x: number; y: number } | undefined {
+    if (!this.#main) return
+    const a = screen.getDisplayMatching(this.#main.getBounds()).workArea
+    return { x: a.x + Math.max(0, Math.round((a.width - width) / 2)), y: a.y + Math.max(0, Math.round((a.height - height) / 2)) }
+  }
+  /** The spare, which is there at once, or a new window where there is none. */
+  #take(what: Given, bounds: Partial<Rectangle>): BrowserWindow {
+    const spare = this.#spare
+    if (!spare) {
+      const win = this.#create({ ...what }, bounds, what.title)
+      this.#load(win, { ...what })
+      return win
+    }
+    this.#spare = undefined
+    const { win } = spare
+    Object.assign(spare.query, what)
+    if (!away) win.setBounds(bounds)
+    win.setTitle(what.title)
+    win.setBackgroundColor(colors(this.#settings).ground)
+    // one whose page is still loading is connected as it asks for its ports
+    if (this.#served.has(win)) this.#connectHosts(win)
+    spare.give(what)
+    if (!underTest) win.show()
+    this.#makeSpare()
+    return win
+  }
+  #makeSpare(): void {
+    if (spares) setTimeout(() => {
+      if (this.#spare || !this.#main) return
+      const query = { view: '' }
+      const win = this.#create(query, { width: 640, height: 480 }, title())
+      let give: Spare['give'] = () => undefined
+      this.#given.set(win, new Promise((done) => { give = done }))
+      this.#spare = { win, query, give }
+      win.on('closed', () => { if (this.#spare?.win === win) this.#spare = undefined })
+      this.#load(win, query)
+    }, SPARE_AFTER)
+  }
+  /** What the page of a spare is to show, once something is asked for. */
+  given(win: BrowserWindow): Promise<Given> {
+    return this.#given.get(win) ?? Promise.reject(new Error('This window was not made ready'))
   }
 }

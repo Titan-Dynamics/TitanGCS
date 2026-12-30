@@ -173,3 +173,22 @@ test('Link Stats that is moved out stays on top of the others', async ({ started
   await expect(w).toHaveCount(0)
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((b) => b.isAlwaysOnTop()).map((b) => b.getTitle()))).toEqual(['Link Stats'])
 })
+
+test.describe('with a window made ready', () => {
+  test.use({ env: { TGCS_SPARE: '1' } })
+  test('what is moved out is shown by the one that waits, and the next is made', async ({ started: { app, page } }) => {
+    const own = await app.waitForEvent('window', { timeout: 20_000 })
+    // it waits for what it is to show
+    await expect.poll(() => own.evaluate(() => document.querySelector('#root')?.childElementCount ?? -1)).toBeGreaterThanOrEqual(0)
+    await page.keyboard.press('Control+f')
+    await page.getByRole('button', { name: 'Open: MAVLink Inspector' }).click()
+    await page.getByRole('dialog', { name: 'MAVLink Inspector' }).getByRole('button', { name: 'Pop Out' }).click()
+    await expect(own).toHaveTitle('MAVLink Inspector')
+    await expect(own.locator('.popped')).toBeVisible()
+    expect(new URL(own.url()).searchParams.get('view')).toBe('window:inspector')
+    // loaded again it is still that
+    await own.reload()
+    await expect(own.locator('.popped')).toBeVisible()
+    await expect.poll(() => app.windows().length, { timeout: 20_000 }).toBe(3)
+  })
+})

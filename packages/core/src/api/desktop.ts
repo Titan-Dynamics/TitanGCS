@@ -67,6 +67,8 @@ export const desktopMethods = {
   'window.popOut': method(z.object({ view: z.string(), title: z.string(), width: z.number(), height: z.number(), onTop: z.boolean().optional() })).returns<void>(),
   /** From a window of its own: shows one of the app's windows (ui windows/registry.ts) in the main window, which comes to the front. */
   'window.inMain': method(z.object({ id: z.string() })).returns<void>(),
+  /** From a window that was made ready before anything was asked for (`?view=`): what it is to show, once something is. */
+  'window.view': method(z.object({})).returns<{ view: string; title: string }>(),
   'window.fullScreen': method(z.object({ on: z.boolean().optional() })).returns<boolean>(),
   /** macOS alone; the other systems have none. */
   'window.touchBar': method(touchBar).returns<void>(),
