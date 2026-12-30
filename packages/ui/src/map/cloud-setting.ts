@@ -2,7 +2,7 @@
 import { readSetting, useSetting } from '../stores/settings.ts'
 
 /** it was a switch for the real ones before: stores/moved-settings.ts */
-export const CLOUDS = 'Weather_Clouds'
+export const CLOUDS = 'Weather_Clouds', CLOUDS_DEFAULT = 'Decorative'
 /** Off; Decorative: TP's made-up ones, at its own density; Realtime: those that are there now, by satellites and the forecast */
-export const cloudKind = (): string => readSetting(CLOUDS, 'Off')
-export const useCloudKind = () => useSetting(CLOUDS, 'Off')
+export const cloudKind = (): string => readSetting(CLOUDS, CLOUDS_DEFAULT)
+export const useCloudKind = () => useSetting(CLOUDS, CLOUDS_DEFAULT)

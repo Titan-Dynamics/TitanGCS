@@ -7,7 +7,7 @@ import { UnitSettings } from '../config/pages/planner/parts.tsx'
 import { flyDemo } from '../sitl/DemoFlight.tsx'
 import { useSetting } from '../stores/settings.ts'
 import { chooseTheme, chosenTheme, themeKey, useThemes } from '../stores/themes.ts'
-import { useCloudKind } from '../map/cloud-setting.ts'
+import { CLOUDS_DEFAULT, useCloudKind } from '../map/cloud-setting.ts'
 
 const files = import.meta.glob<string>('./pictures/*.webp', { eager: true, query: '?url', import: 'default' })
 const picture = (name: string): string | undefined => files[`./pictures/${name}.webp`]
@@ -121,7 +121,7 @@ export function Welcome({ onAnswer }: { onAnswer(demo: boolean): void }) {
       </div>
       <div className="wgrid">
         <Toggle picture="adsb" title="ADS-B traffic" text="Live air traffic from adsb.fi" on={traffic} onChange={setTraffic} />
-        <Toggle picture="weather" title="Weather" text="Live wind, cloud cover, and rain" on={wind || clouds === 'Realtime' || rain} onChange={(on) => { setWind(on); setClouds(on ? 'Realtime' : 'Off'); setRain(on) }} />
+        <Toggle picture="weather" title="Weather" text="Live wind, cloud cover, and rain" on={wind || clouds === 'Realtime' || rain} onChange={(on) => { setWind(on); setClouds(on ? 'Realtime' : CLOUDS_DEFAULT); setRain(on) }} />
         <ThemeTile />
         <Tile picture="sitl" title="Simulate" text="Hyper-realistic synthetic video feed on SITL" onPress={() => onAnswer(true)}><Button size="small" variant="primary">Try demo</Button></Tile>
       </div>

@@ -78,6 +78,7 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
   await expect(height).toHaveCount(0)
   await toggle('Wind', 'Rain')
   await page.getByRole('button', { name: 'Map settings' }).click()
+  await expect(page.getByRole('combobox', { name: 'Clouds' })).toHaveText('Decorative')
   await clouds('Realtime')
   await page.keyboard.press('Escape')
   await expect(map).toHaveAttribute('data-weather', all)
