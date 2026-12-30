@@ -2,7 +2,7 @@ import './planner.css'
 import { languageOf, languages } from '@tgcs/i18n'
 import { useEffect, useState } from 'react'
 import { Button, Card, Checkbox, KeyValue, Segmented, Select, SettingCheck, showError } from '../../../components/index.ts'
-import { setAspect, useAspect } from '../../../fly/hud/aspect.ts'
+import { setAspect, useAspectChoice } from '../../../fly/hud/aspect.ts'
 import { MapSettings } from '../../../fly/map/MapSettings.tsx'
 import { GcsId, UnitSettings } from './parts.tsx'
 import { UpdatesCard, useAppInfo } from '../../../help/UpdatesCard.tsx'
@@ -71,7 +71,7 @@ function Appearance() {
   const [mode, setMode] = useSetting(modeKey, 'dark')
   const { list: themes, refused } = useThemes()
   const [moves, setMoves] = usePageTransitionChoice(), [autoHide, setAutoHide] = useAutoHide()
-  const aspect = useAspect()
+  const aspect = useAspectChoice()
   return (
     <Card title="Appearance">
       <KeyValue name="Theme"><Button title="Open the themes folder" onClick={openThemesFolder}>Open Folder</Button><Select label="Theme" onCard accent width={170} value={chosenTheme(theme)} onChange={chooseTheme} options={themes.map((t) => ({ value: t.id, label: t.problem ? `${t.name} (error)` : t.name }))} /></KeyValue>
@@ -81,7 +81,7 @@ function Appearance() {
       <KeyValue name="Page transitions"><Select label="Page transitions" onCard width={170} value={moves} onChange={setMoves}
         options={[{ value: 'theme', label: 'Theme setting' }, { value: 'off', label: 'Off' }, { value: 'blink', label: 'Blink' }, { value: 'swipe', label: 'Swipe' }, { value: 'zoom', label: 'Zoom' }, { value: 'crossfade', label: 'Crossfade' }, { value: 'slide', label: 'Slide' }, { value: 'blur', label: 'Blur' }]} /></KeyValue>
       <KeyValue name="Light or dark"><Select label="Light or dark" onCard width={170} value={mode} onChange={setMode} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System' }]} /></KeyValue>
-      <KeyValue name="HUD"><Select label="HUD shape" onCard width={170} value={aspect} onChange={setAspect} options={[{ value: '16:9', label: '16:9' }, { value: '4:3', label: '4:3' }, { value: 'free', label: 'Fill the space' }]} /></KeyValue>
+      <KeyValue name="HUD"><Select label="HUD shape" onCard width={170} value={aspect} onChange={setAspect} options={[{ value: 'auto', label: 'Auto' }, { value: '16:9', label: '16:9' }, { value: '4:3', label: '4:3' }, { value: 'free', label: 'Fill the space' }]} /></KeyValue>
       <Checkbox checked={autoHide} onChange={setAutoHide} tip="A press on the logo shows it. Choosing a theme sets it to the theme's.">Auto hide left panel when connected</Checkbox>
       {!inBrowser && <SettingCheck setting="show_splash" first>Show splash screen</SettingCheck>}
     </Card>

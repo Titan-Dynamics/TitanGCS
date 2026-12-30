@@ -5,7 +5,7 @@ import type { Progress, TransportSpec } from './link.ts'
 
 const autoEntry = z.object({
   Label: z.string(), Enabled: z.boolean(), Port: z.number().int(), Protocol: z.enum(['Tcp', 'Udp', 'Serial']),
-  Format: z.enum(['MAVLink', 'Video', 'CoT']), Direction: z.enum(['Inbound', 'Outbound']), ConfigString: z.string(),
+  Format: z.enum(['MAVLink', 'CoT']), Direction: z.enum(['Inbound', 'Outbound']), ConfigString: z.string(),
 })
 /** Something on this network that announced itself (mDNS): `_mavlink._udp` or `_rtsp._udp`. */
 export interface NetworkService { kind: 'mavlink' | 'rtsp'; id: string; name: string; host: string; port: number; path?: string | undefined }
@@ -18,7 +18,7 @@ export const connectMethods = {
     usb: z.boolean(),
     /** not now: SETUP's firmware page is open */
     blocked: z.boolean(),
-    /** TP's `AutoConnect` list. Its video entries are the video's business. */
+    /** the `AutoConnect` list */
     list: z.array(autoEntry),
     /** look for vehicles that announce themselves on this network */
     discover: z.boolean(),

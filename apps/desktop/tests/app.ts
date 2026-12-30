@@ -57,7 +57,7 @@ export async function launch(userData: string, query: string, o: { args?: string
     throw e
   }
 }
-/** The built app with its own settings, and nothing from the internet. `query` is the page's: `fake=1` puts a made-up quad behind it, and no test needs a vehicle. */
+/** The built app with its own settings, and nothing from the internet, nor the video of a simulator that runs on this computer. `query` is the page's: `fake=1` puts a made-up quad behind it, and no test needs a vehicle. */
 export const test = base.extend<Options & { started: Started; relaunch: () => Promise<Started> }>({
   query: ['fake=0', { option: true }],
   args: [[], { option: true }],
@@ -66,7 +66,7 @@ export const test = base.extend<Options & { started: Started; relaunch: () => Pr
   provokes: [undefined, { option: true }],
   started: async ({ query, settings, provokes, args, env }, use, info) => {
     const userData = await mkdtemp(join(tmpdir(), 'tgcs-e2e-'))
-    await writeFile(join(userData, 'settings.json'), JSON.stringify({ offline: 'True', MainMaximised: 'Normal', MainWidth: '1440', MainHeight: '900', ...settings }))
+    await writeFile(join(userData, 'settings.json'), JSON.stringify({ offline: 'True', MainMaximised: 'Normal', MainWidth: '1440', MainHeight: '900', Video_auto: '', ...settings }))
     const started = await launch(userData, query, { args, env })
     const problems: string[] = []
     started.page.on('console', (m) => m.type() === 'error' && problems.push(m.text()))

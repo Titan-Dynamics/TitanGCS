@@ -4,7 +4,7 @@ import { link } from '../stores/clients.ts'
 import { useHostState } from '../stores/follow.ts'
 import type { MirrorState } from '@tgcs/core/api/outputs.ts'
 import { Switch } from '../components/Switch.tsx'
-import { COT_SHARE } from '../windows/outputs/cot-share.ts'
+import { useCotShare } from '../windows/outputs/cot-share.ts'
 import { useOutput } from '../windows/outputs/parts.tsx'
 import './ConnectionPanel.css'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
@@ -81,7 +81,7 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
     <div className="feet">
       <GcsId small width={96} />
       <span className="grow" />
-      <LinkButton onClick={() => setDialog('options')}>More options</LinkButton>
+      <LinkButton onClick={() => setDialog('options')}>Options</LinkButton>
     </div>
   )
   return (
@@ -164,7 +164,7 @@ const NO_MIRROR: MirrorState = { links: [], log: [] }
  */
 function Outbound() {
   const state = useOutput('cot')
-  const [on, setOn] = useSetting(COT_SHARE, true)
+  const [on, setOn] = useCotShare()
   const mirror = useHostState(() => link.call('mirror.state', {}), (take) => link.on('mirror', take), NO_MIRROR)
   return (
     <>

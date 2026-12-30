@@ -64,18 +64,11 @@ async function tcpVehicle(): Promise<{ port: number; sockets: Set<Socket> }> {
 }
 
 describe('the AutoConnect list', () => {
-  it('starts as TP\'s, with TAK\'s multicast group', () => {
+  it('starts with the usual ports, and TAK\'s multicast group', () => {
     expect(autoDefaults.map((e) => [e.Label, e.Enabled, e.Port, e.Protocol, e.Format, e.Direction])).toEqual([
       ['Mavlink default port', true, 14550, 'Udp', 'MAVLink', 'Inbound'],
       ['Mavlink alt port', true, 14551, 'Udp', 'MAVLink', 'Inbound'],
       ['Mavlink sitl port', false, 5760, 'Tcp', 'MAVLink', 'Outbound'],
-      ['Video udp 5000 h264', true, 5000, 'Udp', 'Video', 'Inbound'],
-      ['Video udp 5100 h264', true, 5100, 'Udp', 'Video', 'Inbound'],
-      ['Video udp 5600 h264', true, 5600, 'Udp', 'Video', 'Inbound'],
-      ['Video udp 5601 h265', true, 5601, 'Udp', 'Video', 'Inbound'],
-      ['SkyViper', false, 554, 'Tcp', 'Video', 'Outbound'],
-      ['HereLink Wifi', false, 8554, 'Tcp', 'Video', 'Outbound'],
-      ['HereLink GCS', false, 8554, 'Tcp', 'Video', 'Outbound'],
       ['Serial', false, 57600, 'Serial', 'MAVLink', 'Outbound'],
       // ours: TAK's group of the network
       ['TAK multicast', true, 6969, 'Udp', 'CoT', 'Inbound'],
@@ -84,10 +77,12 @@ describe('the AutoConnect list', () => {
   it('is read as TP writes it, and goes back to the defaults when it is spoiled', () => {
     const own = entry({ Label: 'mine', Port: 14600 })
     expect(parseAutoList(JSON.stringify([own]))).toEqual([own])
-    expect(parseAutoList('[{"Label":"n","Enabled":true,"Port":1,"Protocol":0,"Format":1,"Direction":1,"ConfigString":"x"}]')).toEqual([entry({ Label: 'n', Port: 1, Protocol: 'Tcp', Format: 'Video', Direction: 'Outbound', ConfigString: 'x' })])
+    expect(parseAutoList('[{"Label":"n","Enabled":true,"Port":1,"Protocol":0,"Format":0,"Direction":1,"ConfigString":"x"}]')).toEqual([entry({ Label: 'n', Port: 1, Protocol: 'Tcp', Direction: 'Outbound', ConfigString: 'x' })])
     expect(parseAutoList('[]')).toEqual([])
     for (const bad of ['', '{', '"text"']) expect(parseAutoList(bad)).toEqual(autoDefaults)
     expect(parseAutoList('[null,{"Label":"half"}]')).toEqual([])
+    // video isn't of this list
+    expect(parseAutoList('[{"Label":"n","Enabled":true,"Port":1,"Protocol":0,"Format":1,"Direction":1,"ConfigString":"x"}]')).toEqual([])
   })
   it('connects to a vehicle that sends to a listened port, once, and gives the port up to the link', async () => {
     const port = await freeUdpPort()
@@ -170,13 +165,13 @@ describe('the AutoConnect list', () => {
     expect(said.connectFound).toEqual([{ transport: { kind: 'tcp', host: '127.0.0.1', port }, label: `TCP 127.0.0.1:${port}`, description: 'test', by: 'list' }])
     await until(() => sockets.size === 0)
   })
-  it('does nothing that is switched off, nothing for video, and nothing at all when told to be quiet', async () => {
+  it('does nothing that is switched off, and nothing at all when told to be quiet', async () => {
     const port = await freeUdpPort()
     const free = () => new Promise<boolean>((done) => {
       const s = createSocket('udp4').once('error', () => done(false)).bind(port, () => s.close(() => done(true)))
     })
     const a = start()
-    await a.client.call('connect.configure', { list: [entry({ Port: port, Enabled: false }), entry({ Port: port, Format: 'Video' })] })
+    await a.client.call('connect.configure', { list: [entry({ Port: port, Enabled: false })] })
     await wait(30)
     expect(await free()).toBe(true)
     const b = start({ quiet: true })

@@ -16,6 +16,7 @@ import { link, services } from '../stores/clients.ts'
 import { isTouch } from '../stores/form.ts'
 import { readField, useSelectedVehicle, useVehicles } from '../stores/vehicles.ts'
 import { Icon } from '../theme/Icon.tsx'
+import { cameraPort } from '../video/presets.ts'
 import { demoHome, withHome } from './demo.ts'
 import { radioAtStart } from './RadioCard.tsx'
 import { simulated, startVehicle, useSitl } from './run.ts'
@@ -81,7 +82,7 @@ export async function flyDemo(): Promise<void> {
   try {
     await startVehicle('Demo flight', {
       vehicle: 'plane', model: '', home: demoHome, folder: 'demo', wipe: true, speedup: HURRY, extra: '', release: 'OFFICIAL', wind: { speed: 0, direction: 0, turbulence: 0 },
-      logging: false, camera: { ...cameraDefaults, on: true }, radio: radioAtStart(),
+      logging: false, camera: { ...cameraDefaults, port: cameraPort(), on: true }, radio: radioAtStart(),
     })
   } finally {
     useDemo.setState({ starting: false })

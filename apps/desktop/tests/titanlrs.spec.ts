@@ -49,7 +49,7 @@ test('a TitanLRS TX and RX are shown with their link, and chosen from it for the
   }, 250)
   try {
     await page.locator('.top .chip.conn').click()
-    await page.getByRole('button', { name: 'More options' }).click()
+    await page.getByRole('button', { name: 'Options', exact: true }).click()
     await page.getByRole('checkbox', { name: 'Get the parameters when connecting' }).click()
     await page.getByRole('button', { name: 'OK', exact: true }).click()
     await addLink(page, 'UDP', port)

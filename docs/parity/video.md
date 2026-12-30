@@ -10,10 +10,10 @@ Tests. **U** `packages/services/test/video`, `packages/core/test/camera`, `packa
 |---|---|---|
 | P-VID-01 | Capture devices, their formats, Refresh, remembered | E with Chromium's made-up camera. A real camera: not proven |
 | P-VID-02 | RTSP over UDP, then TCP; Basic and Digest; begun anew after it broke off | U with a small server; G with H.264, H.265, JPEG and Digest. `rtsps`: not proven |
-| P-VID-03, 08, 09 | HereLink entries under Presets, HereLink Wifi with `herelinkip`, in place of TP's HereLink button, and SITL (`rtsp://127.0.0.1:8554/video`) where TP has SkyViper, by the maintainer: SkyViper stays in the AutoConnect list | U (addresses). The devices: not proven |
+| P-VID-03, 08, 09 | One list of streams known by name (`core/src/camera/presets.ts`), by the maintainer: SITL (`rtsp://127.0.0.1:8554/video`, or at its camera's port), HereLink Wifi (`herelinkip`) and HereLink GCS. They are under Presets, and under Video in Connection Options, where one that is ticked (`Video_auto`; SITL is at first) plays behind the HUD by itself once it is there and nothing else does, goes when it ends, and is waited for again. After Stop it first has to go away. SkyViper isn't in it | U (addresses; `services/test/video` "plays a stream by itself ..."), S (the simulator's camera). The devices: not proven |
 | P-VID-04 | MJPEG, tried again each second, Stop at any time | U, E |
 | P-VID-05 | Typed pipeline; its errors shown | U, E with `videotestsrc` on macOS. Finding GStreamer on Windows: not proven |
-| P-VID-06, 07 | UDP 5000, 5100, 5600, 5601 begin with their first packet, once | U (one port, and the list); H.264 and H.265 E |
+| P-VID-06, 07 | RTP in H.264 and H.265 on a UDP port, by its address (`udp://:5600`). The ports 5000, 5100, 5600 and 5601 are no longer listened on by themselves, by the maintainer, 2026-12-30 | U; E |
 | P-VID-10 | Streams that cameras report, the selector, Ctrl+Z | U; E with a made-up camera (stream, Ctrl+Z). The selector window: not proven |
 | P-VID-11 | Announced RTSP servers under Presets | not proven |
 | P-VID-12 | Gimbal video: on the map large or small, swapped, popped out; keys, mouse, menu, shortcuts | U, E. Pop out: not proven |

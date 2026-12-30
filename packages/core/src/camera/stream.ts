@@ -24,7 +24,7 @@ export const rtspPipeline = (url: string): string =>
   `rtspsrc location=${url} udp-reconnect=1 timeout=0 do-retransmission=false ! application/x-rtp ! decodebin3 ! ${tail}`
 /** TP DefaultPipeline */
 export const defaultPipeline = 'videotestsrc ! video/x-raw, width=1280, height=720, framerate=30/1 ! videoconvert ! video/x-raw,format=BGRA ! appsink name=outsink'
-/** What AutoConnect's UDP entries start. TP AutoConnect.cs */
+/** RTP on a port */
 export const rtpPipeline = (port: number, codec: 'H264' | 'H265'): string =>
   `udpsrc port=${port} buffer-size=90000 ! application/x-rtp,media=(string)video,clock-rate=(int)90000,encoding-name=(string)${codec} ! decodebin3 ! ${tail}`
 

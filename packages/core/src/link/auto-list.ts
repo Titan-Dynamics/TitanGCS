@@ -1,5 +1,4 @@
 /** TP's list of connections that make themselves (its `AutoConnect` setting), and which USB devices are flight controllers. */
-import { autoVideoDefaults } from '../camera/auto.ts'
 
 /** AutoConnect.cs ConnectionInfo, under its names: the setting is its JSON, which TP reads too. */
 export interface AutoEntry {
@@ -8,9 +7,9 @@ export interface AutoEntry {
   Port: number
   Protocol: 'Tcp' | 'Udp' | 'Serial'
   /** CoT: ours. TAK's multicast group (ConfigString) and port, listened to as the app starts, whatever else is connected */
-  Format: 'MAVLink' | 'Video' | 'CoT'
+  Format: 'MAVLink' | 'CoT'
   Direction: 'Inbound' | 'Outbound'
-  /** a host, for an outbound link; a pipeline, for video; the multicast group, for CoT */
+  /** a host, for an outbound link; the multicast group, for CoT */
   ConfigString: string
 }
 
@@ -21,9 +20,6 @@ export const autoDefaults: readonly AutoEntry[] = [
   mavlink('Mavlink default port', true, 14550, 'Udp', 'Inbound'),
   mavlink('Mavlink alt port', true, 14551, 'Udp', 'Inbound'),
   mavlink('Mavlink sitl port', false, 5760, 'Tcp', 'Outbound', '127.0.0.1'),
-  ...autoVideoDefaults.map((v): AutoEntry => ({
-    Label: v.label, Enabled: v.enabled, Port: v.port, Protocol: v.inbound ? 'Udp' : 'Tcp', Format: 'Video', Direction: v.inbound ? 'Inbound' : 'Outbound', ConfigString: v.pipeline,
-  })),
   mavlink('Serial', false, 57600, 'Serial', 'Outbound'),
   // ATAK's SA Multicast, where TAK's devices tell each other where they are
   { Label: 'TAK multicast', Enabled: true, Port: 6969, Protocol: 'Udp', Format: 'CoT', Direction: 'Inbound', ConfigString: '239.2.3.1' },
@@ -34,7 +30,7 @@ function oneOf<T extends string>(value: unknown, names: readonly T[]): T | undef
   if (typeof value === 'number') return names[value]
   return typeof value === 'string' ? names.find((n) => n.toLowerCase() === value.toLowerCase()) : undefined
 }
-/** The setting's list; the defaults when there is none or it can't be read. An entry that makes no sense is left out. */
+/** The setting's list; the defaults when there is none or it can't be read. An entry that makes no sense is left out, and so is video: camera/presets.ts. */
 export function parseAutoList(json: string): AutoEntry[] {
   if (!json.trim()) return [...autoDefaults]
   let list: unknown
@@ -49,7 +45,7 @@ export function parseAutoList(json: string): AutoEntry[] {
     const Format = oneOf(e?.['Format'], ['MAVLink', 'Video', 'CoT'])
     const Direction = oneOf(e?.['Direction'], ['Inbound', 'Outbound'])
     const Port = Number(e?.['Port'])
-    if (!e || !Protocol || !Format || !Direction || !Number.isInteger(Port) || Port < 1) return []
+    if (!e || !Protocol || !Format || Format === 'Video' || !Direction || !Number.isInteger(Port) || Port < 1) return []
     return [{ Label: String(e['Label'] ?? ''), Enabled: e['Enabled'] !== false, Port, Protocol, Format, Direction, ConfigString: String(e['ConfigString'] ?? '') }]
   })
 }

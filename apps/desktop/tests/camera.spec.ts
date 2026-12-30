@@ -30,7 +30,7 @@ const view = (page: Page, name: string) => page.getByRole('radiogroup', { name: 
 async function connect(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Connection', exact: true }).click()
   // the made-up vehicle answers nothing
-  await page.getByRole('button', { name: 'More options' }).click()
+  await page.getByRole('button', { name: 'Options', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Get the parameters when connecting' }).click()
   await page.getByRole('button', { name: 'OK', exact: true }).click()
   await addLink(page, 'TCP', `127.0.0.1:${(craft.address() as AddressInfo).port}`)

@@ -14,6 +14,8 @@
 .fly-progress .line>b.next{background:var(--tk-progress-flown);color:var(--tk-progress-next)}
 @container (max-width:240px){.fly-progress .line>b.num{width:8px;height:8px;margin:-4px 0 0 -4px;font-size:0}}
 .fly-progress .line>em{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--tk-progress-flown);box-shadow:0 0 0 2px var(--float)}
+/* swapped with the map, a video keeps to the HUD's shape as its marks do; freeform it covers all there is */
+.letterbox:not(.free)>div{position:relative;overflow:hidden}
 /* The map's own controls at its top left: the mission's strip, as wide as the map, where there is one, and under it one line
    with the button that brings the map back to the vehicle, the views, the ticks for the aircraft around and for the HUD
    where it is, and the settings after all of them; no further than the zoom's rail. */

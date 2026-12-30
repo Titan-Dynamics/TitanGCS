@@ -111,7 +111,7 @@ test('a vehicle by WebSocket: its log, a window of its own, and the link when it
   const v = await vehicle()
   try {
     await page.locator('.top .chip.conn').click()
-    await page.getByRole('button', { name: 'More options' }).click()
+    await page.getByRole('button', { name: 'Options', exact: true }).click()
     await expect(page.getByRole('region', { name: /^(Network discovery|Connect automatically)$/ })).toHaveCount(0)
     await page.getByRole('checkbox', { name: 'Get the parameters when connecting' }).click()
     await page.getByRole('button', { name: 'OK', exact: true }).click()

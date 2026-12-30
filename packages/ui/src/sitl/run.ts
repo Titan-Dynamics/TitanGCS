@@ -1,7 +1,7 @@
 /** Starts the simulator and connects to it. TP SITL.cs StartSITL, StartSwarmChain, StartSwarmSeperate. */
 import { create } from 'zustand'
 import type { SitlStatus } from '@tgcs/core/api/services.ts'
-import { cameraUrl, type CameraAtStart } from '@tgcs/core/api/services-camera.ts'
+import type { CameraAtStart } from '@tgcs/core/api/services-camera.ts'
 import type { RadioOptions } from '@tgcs/core/propagation/radio-link.ts'
 import { sleep } from '@tgcs/core/util/time.ts'
 import { showMessage } from '../components/dialogs.tsx'
@@ -12,7 +12,6 @@ import { services } from '../stores/clients.ts'
 import { connect, disconnect, useConnectOptions } from '../stores/connect.ts'
 import { readSetting, writeSetting } from '../stores/settings.ts'
 import { readParam, useLinks, useVehicles } from '../stores/vehicles.ts'
-import { leaveHud, playOnHud } from './hud-video.ts'
 import { added, type Printed } from './output.ts'
 
 export type SitlVehicle = 'copter' | 'plane' | 'rover' | 'sub'
@@ -77,7 +76,7 @@ async function run(what: string, swarm: boolean, start: (o: { signal: AbortSigna
 }
 async function leave(): Promise<void> {
   heard = false
-  await Promise.all([leaveHud(), ...simulated().map((l) => disconnect(l.id))])
+  await Promise.all(simulated().map((l) => disconnect(l.id)))
   ports.clear()
   running.clear()
 }
@@ -106,18 +105,6 @@ async function setWind(wind: Wind): Promise<void> {
     if (now(name) !== undefined && now(name) !== value) await writeParam(name, value, { vehicle, quiet: true })
 }
 
-/** The camera of the one vehicle that runs, on the HUD as soon as there is a picture. One that isn't on, or is switched off meanwhile, isn't waited for. */
-async function showCamera(port: number): Promise<void> {
-  const run = useSitl.getState().status.run
-  const camera = () => {
-    const { status } = useSitl.getState()
-    return status.run === run ? status.instances?.find((i) => i.port === port)?.camera : undefined
-  }
-  while (camera()?.on && !camera()?.live) await new Promise<void>((next) => { const stop = useSitl.subscribe(() => { stop(); next() }) })
-  const c = camera()
-  if (c?.live) await playOnHud(cameraUrl(c.port))
-}
-
 /** `show`: the FLY screen once it runs, as the SITL screen's Start does; a plugin that starts one leaves the person where they are. */
 export const startVehicle = (name: string, o: StartOptions, show = true): Promise<void> => run(name, false, async (call) => {
   const { home: { lat, lng, heading }, ...rest } = o
@@ -125,8 +112,6 @@ export const startVehicle = (name: string, o: StartOptions, show = true): Promis
   const { port, radio } = await services.call('sitl.start', { ...rest, lat, lng, alt, heading }, call)
   return async () => {
     if (show) navigate('fly')
-    // the link's window doesn't hold up the picture, nor the other way round
-    void showCamera(port)
     // a transmitter answers who speaks to it, which a link that only listens doesn't
     const through = radio !== undefined && !useConnectOptions.getState().readOnly
     if (await (through ? join(radio, 'SITL', true, 'udpcl') : join(port, 'SITL', true))) void setWind(o.wind)

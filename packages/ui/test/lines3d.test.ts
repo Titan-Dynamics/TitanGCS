@@ -103,5 +103,6 @@ describe('the same shapes', () => {
     expect(sameShapes(one, undefined)).toBe(false)
     expect(sameShapes(undefined, undefined)).toBe(true)
     expect(sameShapes({ walls: [] }, {})).toBe(true)
+    expect(sameShapes({ ...one, over: true }, one)).toBe(false)
   })
 })

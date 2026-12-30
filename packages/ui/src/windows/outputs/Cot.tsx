@@ -8,7 +8,7 @@ import { useSerialPorts } from '../../connection/ports.ts'
 import { inBrowser } from '../../stores/browser.ts'
 import { link, readSetting, useSetting, useSettingsFrom, useVehicleList } from '../../stores/index.ts'
 import { cotModes, cotSettingsOf, cotTarget, NO_HOST, readRows } from './cot-settings.ts'
-import { COT_SHARE } from './cot-share.ts'
+import { useCotShare } from './cot-share.ts'
 import { serialBauds, useOutput } from './parts.tsx'
 import { NOT_SHARED, setSharesWithTak, sharesWithTak } from '../../plugins/share.ts'
 import { isOn, usePlugins } from '../../plugins/store.ts'
@@ -17,7 +17,7 @@ import { isOn, usePlugins } from '../../plugins/store.ts'
 export default function Cot() {
   const state = useOutput('cot'), ports = useSerialPorts().ports
   const settings = useSettingsFrom('CoT')
-  const [share, setShare] = useSetting(COT_SHARE, true)
+  const [share, setShare] = useCotShare()
   const [saved, setMode] = useSetting('CoT_mode', 'TakMulticast')
   const mode = inBrowser && cotModes.some((m) => m.value === saved) ? '' : saved
   const [adapters, setAdapters] = useState<{ name: string; address: string }[]>([])

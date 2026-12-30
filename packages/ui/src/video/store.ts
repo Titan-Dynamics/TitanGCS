@@ -1,11 +1,12 @@
 /** What plays where, as the services tell it, and the settings of the video. TP Controls/FlightPlannerVideoOptions.cs */
 import { create } from 'zustand'
 import type { VideoChannel, VideoStatus } from '@tgcs/core/api/services-video.ts'
-import { autoSources, autoVideo } from '@tgcs/core/camera/auto.ts'
 import type { VideoSource } from '@tgcs/core/camera/stream.ts'
+import { inBrowser } from '../stores/browser.ts'
 import { services } from '../stores/clients.ts'
 import { fromLaptop, laptopVideo, useFromLaptop } from './feed.ts'
 import { onSettings, readSetting, writeSetting } from '../stores/settings.ts'
+import { presets } from './presets.ts'
 
 const off = (channel: VideoChannel): VideoStatus => ({ channel, run: 0, state: 'off', name: '', source: null, width: 0, height: 0, quiet: 0, error: '' })
 /** Each connection's runs are other ones, to a player too. */
@@ -58,14 +59,15 @@ export const isShown = (s: VideoStatus): boolean => s.state === 'playing' && s.w
 export const OVERLAY = 'CHK_hudshow'
 export const toggleOverlay = (): void => { writeSetting(OVERLAY, !readSetting(OVERLAY, true)) }
 
-/** The main window: streams that begin by themselves, from TP's AutoConnect setting. */
+/** The main window: the streams that begin by themselves. A browser can reach none of them. */
 export function followVideo(): void {
+  if (inBrowser) return
   let sent = ''
   const send = (): void => {
-    const auto = autoSources(autoVideo(readSetting('AutoConnect', ''))), key = JSON.stringify(auto)
+    const open = presets().filter((p) => p.on).map(({ label, source }) => ({ label, source })), key = JSON.stringify(open)
     if (key === sent) return
     sent = key
-    services.call('video.auto', auto).catch((e: unknown) => { console.error('No video begins by itself', e) })
+    services.call('video.auto', { open }).catch((e: unknown) => { console.error('No video begins by itself', e) })
   }
   services.onAttach(() => { sent = ''; send() })
   let timer: number | undefined

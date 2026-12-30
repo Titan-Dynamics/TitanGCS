@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { autoSources, autoVideo } from '../../src/camera/auto.ts'
+import { videoPresets } from '../../src/camera/presets.ts'
 import { ALT, clashes, CONTROL, defaultControls, keyText, mouseText, movement, parseControls, pressed, SHIFT } from '../../src/camera/controls.ts'
 import { addressSource, hereLinkUrl, nativeSource, pipelineSource, rtpPipeline, streamPipeline, streamSource, withScheme } from '../../src/camera/stream.ts'
 
@@ -61,9 +61,9 @@ describe('stream addresses', () => {
     expect(s(3, '5000')).toEqual({ kind: 'mpegts', port: 5000 })
     expect(streamPipeline({ type: 0, encoding: 1, uri: 'rtsp://h/x' } as never)).toContain('appsink name=outsink')
   })
-  it('listens on TP’s ports, and opens its streams only when they are on', () => {
-    expect(autoSources(autoVideo('')).listen.map((l) => `${l.port} ${l.codec}`)).toEqual(['5000 H264', '5100 H264', '5600 H264', '5601 H265'])
-    expect(autoSources(autoVideo('')).open).toEqual([])
-    expect(autoSources(autoVideo('[]'))).toEqual({ listen: [], open: [] })
+  it('knows the simulator’s camera first, at its port, then HereLink’s two', () => {
+    expect(videoPresets({ sitl: 9000, hereLink: '10.0.0.2' }).map((p) => [p.label, p.url])).toEqual([
+      ['SITL', 'rtsp://127.0.0.1:9000/video'], ['HereLink Wifi', 'rtsp://10.0.0.2:8554/fpv_stream'], ['HereLink GCS', 'rtsp://192.168.0.10:8554/H264Video'],
+    ])
   })
 })

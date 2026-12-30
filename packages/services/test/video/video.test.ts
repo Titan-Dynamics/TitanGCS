@@ -17,6 +17,7 @@ import { forPort, words } from '../../src/video/pipeline.ts'
 import { jpegHead, parseRtp, RtpReceiver } from '../../src/video/rtp.ts'
 import { inOrder } from '../../src/video/sps.ts'
 import { authorization, credentials, sdpVideo } from '../../src/video/rtsp.ts'
+import { RtspServer } from '../../src/video/rtsp-server.ts'
 
 const has = (program: string): boolean => { try { execFileSync(program, [program === 'ffmpeg' ? '-version' : '--version'], { stdio: 'ignore' }); return true } catch { return false } }
 const ffmpeg = has('ffmpeg'), gst = has('gst-launch-1.0')
@@ -272,17 +273,65 @@ describe('sources', () => {
     expect(states.at(-1)).toMatchObject({ state: 'off', error: '' })
     silent.close()
   })
-  it('begins by itself with the first packet, once', async () => {
-    const port = await freePort(), s = createSocket('udp4')
-    await video.handlers['video.auto']({ listen: [{ port, codec: 'H264', label: 'UDP' }], open: [] }, undefined as never)
-    expect(states).toHaveLength(0)
-    s.send(rtp(1, 1, true, IDR), port, '127.0.0.1')
-    await expect.poll(() => states.at(-1)).toMatchObject({ state: 'connecting', name: 'UDP', source: { port } })
-    await video.stop('hud')
-    s.send(rtp(2, 1, true, IDR), port, '127.0.0.1')
-    await wait(100)
-    expect(states.at(-1)?.state).toBe('off')
-    s.close()
+  it('plays a stream by itself once it is there, each time, but not one a person stopped until it was away', async () => {
+    const server = await RtspServer.open(0), port = server.port, url = `rtsp://127.0.0.1:${port}/video`
+    const looks = new Video({ dataDir: dir, logDir: dir, fetch, look: 40, emit: (_, s) => { states.push(s) } }), now = () => states.at(-1)?.state
+    const picture = setInterval(() => { server.send([SPS, PPS, IDR], true, performance.now()) }, 20)
+    try {
+      await looks.handlers['video.auto']({ open: [{ source: { kind: 'rtsp', url }, label: 'SITL' }] }, undefined as never)
+      await wait(150)
+      // there is a server, and no stream yet: nothing is said of it
+      expect(states).toHaveLength(0)
+      server.setStream(SPS, PPS, 1_000_000, 30)
+      await expect.poll(now).toBe('playing')
+      expect(states.at(-1)).toMatchObject({ name: 'SITL', source: { kind: 'rtsp', url } })
+      server.end()
+      await expect.poll(now).toBe('off')
+      server.setStream(SPS, PPS, 1_000_000, 30)
+      await expect.poll(now).toBe('playing')
+      await looks.handlers['video.stop']({ channel: 'hud' }, undefined as never)
+      await wait(300)
+      expect(now()).toBe('off')
+      server.end()
+      await wait(150)
+      server.setStream(SPS, PPS, 1_000_000, 30)
+      await expect.poll(now).toBe('playing')
+    } finally {
+      clearInterval(picture)
+      await looks.close()
+      await server.close()
+    }
+  })
+  it('waits on at an address that is none', async () => {
+    const looks = new Video({ dataDir: dir, logDir: dir, fetch, look: 20, emit: (_, x) => { states.push(x) } }), lost: unknown[] = [], caught = (e: unknown): void => { lost.push(e) }
+    process.on('unhandledRejection', caught)
+    try {
+      await looks.handlers['video.auto']({ open: [{ kind: 'mjpeg', url: 'http://[' } as const, { kind: 'tcp', host: '127.0.0.1', port: 99_999 } as const, { kind: 'rtsp', url: 'rtsp://[' } as const].map((source) => ({ source, label: 'x' })) }, undefined as never)
+      await wait(150)
+      expect([states, lost]).toEqual([[], []])
+    } finally {
+      process.off('unhandledRejection', caught)
+      await looks.close()
+    }
+  })
+  it('plays a UDP stream by itself with its first packet, and leaves the port to a person’s own', async () => {
+    const port = await freePort(), s = createSocket('udp4'), source = { kind: 'mpegts', port } as const
+    const looks = new Video({ dataDir: dir, logDir: dir, fetch, look: 40, emit: (_, x) => { states.push(x) } })
+    const send = setInterval(() => { s.send(rtp(1, 1, true, IDR), port, '127.0.0.1') }, 20)
+    try {
+      await looks.handlers['video.auto']({ open: [{ source, label: 'Mine' }] }, undefined as never)
+      await expect.poll(() => states.at(-1)).toMatchObject({ name: 'Mine', source })
+      await looks.handlers['video.stop']({ channel: 'hud' }, undefined as never)
+      await wait(150)
+      expect(states.at(-1)).toMatchObject({ state: 'off' })
+      await looks.handlers['video.start']({ channel: 'hud', source: { kind: 'rtp', port, codec: 'H264' } }, undefined as never)
+      await wait(150)
+      expect(states.at(-1)).toMatchObject({ source: { kind: 'rtp' }, error: '' })
+    } finally {
+      clearInterval(send)
+      await looks.close()
+      s.close()
+    }
   })
   it('skips a window that is behind to the next key frame', async () => {
     const port = await freePort(), got: VideoPacket[] = [], s = createSocket('udp4')

@@ -23,7 +23,7 @@ test('a ship from AIS_VESSEL shows on the FLY map, with its tooltip', async ({ s
   await new Promise<void>((done) => server.listen(port, '127.0.0.1', done))
   try {
     await page.locator('.top .chip.conn').click()
-    await page.getByRole('button', { name: 'More options' }).click()
+    await page.getByRole('button', { name: 'Options', exact: true }).click()
     await page.getByRole('checkbox', { name: 'Get the parameters when connecting' }).click()
     await page.getByRole('button', { name: 'OK', exact: true }).click()
     await addLink(page, 'TCP', `127.0.0.1:${port}`)

@@ -33,7 +33,7 @@ test('a stopped log gives way to the live aircraft, and is shown again when play
   }, 250)
   try {
     await page.locator('.top .chip.conn').click()
-    await page.getByRole('button', { name: 'More options' }).click()
+    await page.getByRole('button', { name: 'Options', exact: true }).click()
     await page.getByRole('checkbox', { name: 'Get the parameters when connecting' }).click()
     await page.getByRole('button', { name: 'OK', exact: true }).click()
     await addLink(page, 'UDP', port)

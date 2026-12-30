@@ -7,6 +7,7 @@ import { Field } from '../components/Field.tsx'
 import { NumberField } from '../components/NumberField.tsx'
 import { Select } from '../components/Select.tsx'
 import { useSetting } from '../stores/settings.ts'
+import { useStreams, type Stream } from '../video/presets.ts'
 
 /** The last is TAK's: Cursor on Target from a multicast group, and no link to a vehicle. */
 const kinds = { 'Udp Inbound': 'UDP, listen', 'Udp Outbound': 'UDP, to a host', 'Tcp Outbound': 'TCP, to a host', 'Tcp Inbound': 'TCP, listen', 'Serial Outbound': 'Serial, any port', 'Udp Multicast': 'UDP multicast, listen' }
@@ -26,23 +27,20 @@ export function NetworkDiscovery() {
 
 /** TP's `AutoConnect` list, which TP leaves to its config.xml: what is listened for, or tried, as the app starts. */
 export function AutoListEditor() {
-  const [json, setJson] = useSetting('AutoConnect', '')
+  const [json, setJson] = useSetting('AutoConnect', ''), video = useStreams()
   const list = parseAutoList(json)
   const save = (next: AutoEntry[]) => setJson(JSON.stringify(next))
   const change = (at: number, c: Partial<AutoEntry>) => save(list.map((e, i) => (i === at ? { ...e, ...c } : e)))
-  // each keeps its place in the list, which TP reads too
-  const all = list.map((e, i) => [e, i] as const)
-  const links = all.filter(([e]) => e.Format !== 'Video'), videos = all.filter(([e]) => e.Format === 'Video')
   return (
     <section className="col g8 auto-list" aria-label="Connect automatically">
       <div className="fx g8"><h3 className="cap grow">Connect automatically</h3>
-        <Button size="small" disabled={json === ''} onClick={() => setJson(null)}>Defaults</Button>
+        <Button size="small" disabled={json === '' && video.first} onClick={() => { setJson(null); video.reset() }}>Defaults</Button>
         <Button size="small" icon="plus" onClick={() => save([...list, { Label: 'New', Enabled: false, Port: 14552, Protocol: 'Udp', Format: 'MAVLink', Direction: 'Inbound', ConfigString: '' }])}>Add</Button>
       </div>
-      {links.length > 0 && (
+      {list.length > 0 && (
         <Card className="entries">
           <div className="row cap" aria-hidden><span /><span>Name</span><span>Type</span><span>Host</span><span>Port or baud</span><span /></div>
-          {links.map(([e, i]) => (
+          {list.map((e, i) => (
             <div className="row" key={i}>
               <Checkbox checked={e.Enabled} label={`Use ${e.Label}`} onChange={(on) => change(i, { Enabled: on })} />
               <Field onCard small aria-label="Name" value={e.Label} onChange={(v) => change(i, { Label: v })} />
@@ -56,14 +54,29 @@ export function AutoListEditor() {
           ))}
         </Card>
       )}
-      {videos.length > 0 && <>
-        <h3 className="cap">Video</h3>
-        <Card className="entries">
-          {videos.map(([e, i]) => (
-            <div className="row video" key={i}><Checkbox checked={e.Enabled} onChange={(on) => change(i, { Enabled: on })}>{e.Label}</Checkbox><span className="s12 t2">Port <span className="n">{e.Port}</span></span></div>
-          ))}
-        </Card>
-      </>}
+      <div className="fx g8"><h3 className="cap grow">Video</h3>
+        <Button size="small" icon="plus" aria-label="Add video" onClick={() => { video.setOwn([...video.own, { label: 'New', url: '', on: false }]) }}>Add</Button>
+      </div>
+      <Card className="entries">
+        <div className="row video cap" aria-hidden><span /><span>Name</span><span>URL</span><span /></div>
+        {video.app.map((s) => (
+          <div className="row video" key={s.label}>
+            <Checkbox checked={s.on} label={`Use ${s.label}`} onChange={(on) => { video.tick(s.label, on) }} />
+            <span className="el">{s.label}</span><span className="t2 el sel-text">{s.url}</span><span />
+          </div>
+        ))}
+        {video.own.map((s, i) => {
+          const change = (c: Partial<Stream>) => { video.setOwn(video.own.map((x, j) => (j === i ? { ...x, ...c } : x))) }
+          return (
+            <div className="row video" key={i}>
+              <Checkbox checked={s.on} label={`Use ${s.label}`} onChange={(on) => { change({ on }) }} />
+              <Field onCard small aria-label="Name" value={s.label} onChange={(label) => { change({ label }) }} />
+              <Field onCard small aria-label={`URL of ${s.label}`} placeholder="rtsp://host:8554/stream" value={s.url} onChange={(url) => { change({ url }) }} />
+              <IconButton icon="x" iconSize={14} label={`Remove ${s.label}`} onClick={() => { video.setOwn(video.own.filter((_, j) => j !== i)) }} />
+            </div>
+          )
+        })}
+      </Card>
     </section>
   )
 }

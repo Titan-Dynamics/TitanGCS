@@ -22,7 +22,7 @@ test('a lost link shows as lost, and its vehicle’s link quality falls to 0', S
   try {
     const chip = page.locator('.top .chip.conn')
     await chip.click()
-    await page.getByRole('button', { name: 'More options' }).click()
+    await page.getByRole('button', { name: 'Options', exact: true }).click()
     await page.getByRole('checkbox', { name: 'Get the parameters when connecting' }).click()
     await page.getByRole('button', { name: 'OK', exact: true }).click()
     await addLink(page, 'TCP', `127.0.0.1:${port}`)

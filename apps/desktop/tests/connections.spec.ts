@@ -1,7 +1,7 @@
 /** Links of every kind, opened as a person does, through the real link host: made-up vehicles on this computer's own ports. */
 import { createSocket } from 'node:dgram'
 import { createServer, type Socket } from 'node:net'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
@@ -35,11 +35,35 @@ const connected = async (page: Page) => {
 }
 test.use({ query: '' })
 
+test('a stream added in Connection Options is kept, and is under Presets after the app’s', async ({ started: { page, userData } }) => {
+  // the tab is there all along, and its list was looked at before
+  await page.getByRole('tab', { name: 'Video', exact: true }).click()
+  await page.getByRole('button', { name: 'Presets' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['SITL', 'HereLink Wifi', 'HereLink GCS'])
+  await page.keyboard.press('Escape')
+  await chip(page).click()
+  await page.getByRole('button', { name: 'Options', exact: true }).click()
+  const list = page.getByRole('region', { name: 'Connect automatically' }), use = (name: string) => list.getByRole('checkbox', { name: `Use ${name}` })
+  await expect(list.getByText('rtsp://127.0.0.1:8554/video')).toBeVisible()
+  await list.getByRole('button', { name: 'Add video' }).click()
+  await list.getByRole('textbox', { name: 'Name' }).last().fill('Goggles')
+  await list.getByRole('textbox', { name: 'URL of Goggles' }).fill('udp://:5600')
+  await use('HereLink GCS').click({ force: true })
+  await expect(use('Goggles')).not.toBeChecked()
+  await shot(page, 'connection-options-video')
+  await expect.poll(async () => { const s = JSON.parse(await readFile(join(userData, 'settings.json'), 'utf8')) as Record<string, string>; return [s['Video_auto'], s['Video_streams']] })
+    .toEqual(['HereLink GCS', JSON.stringify([{ label: 'Goggles', url: 'udp://:5600', on: false }])])
+  await page.getByRole('button', { name: 'OK', exact: true }).click()
+  await page.getByRole('button', { name: 'Presets' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['SITL', 'HereLink Wifi', 'HereLink GCS', 'Goggles'])
+  await shot(page, 'video-presets')
+})
+
 test('a link that was lost says why, and is dismissed or opened again', SMOKE, async ({ started: { page } }) => {
   const v = await vehicle()
   try {
     await chip(page).click()
-    await page.getByRole('button', { name: 'More options' }).click()
+    await page.getByRole('button', { name: 'Options', exact: true }).click()
     await page.getByRole('checkbox', { name: 'Get the parameters when connecting' }).click()
     await shot(page, 'connection-options')
     await page.getByRole('button', { name: 'OK', exact: true }).click()
@@ -153,7 +177,7 @@ test('a board that was unplugged gives way to the next vehicle; one that was arm
   const [first, second, third] = [await vehicle(), await vehicle(), await vehicle(true)]
   try {
     await chip(page).click()
-    await page.getByRole('button', { name: 'More options' }).click()
+    await page.getByRole('button', { name: 'Options', exact: true }).click()
     await page.getByRole('checkbox', { name: 'Get the parameters when connecting' }).click()
     await page.getByRole('button', { name: 'OK', exact: true }).click()
     await addLink(page, 'TCP', `127.0.0.1:${first.port}`)
@@ -187,7 +211,7 @@ test('UDP and TCP at once, and one that was added can be taken away', async ({ s
   const timer = setInterval(() => s.send(heartbeat(), port, '127.0.0.1', () => undefined), 200)
   try {
     await chip(page).click()
-    await page.getByRole('button', { name: 'More options' }).click()
+    await page.getByRole('button', { name: 'Options', exact: true }).click()
     await page.getByRole('checkbox', { name: 'Get the parameters when connecting' }).click()
     await page.getByRole('button', { name: 'OK', exact: true }).click()
     await addLink(page, 'TCP', `127.0.0.1:${v.port}`)

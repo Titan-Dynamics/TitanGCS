@@ -45,8 +45,8 @@ export function vehicleLines(map: GlMap, p: Pose): Line3[] {
   }
   return lines
 }
-/** The lines from a vehicle are not seen up to this many of its lengths from its middle, a little inside its edge, and whole from so many. */
-const EDGE = 0.35, WHOLE = 0.85
+/** The lines from a vehicle are not seen up to this many of its lengths from its middle, inside its edge, and whole from so many, a little outside it. */
+const EDGE = 0.25, WHOLE = 0.7
 /** Where a vehicle's lines fade in as they leave it, by how large it is drawn, which from afar is more than it is. By the maintainer. */
 export function linesFade(map: GlMap, key: string): Clear | undefined {
   const poses = posesOf(map), p = poses.get(key), span = poses.spans.get(key)
