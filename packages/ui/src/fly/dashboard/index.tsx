@@ -8,7 +8,8 @@ import { useUnits, writeSetting } from '../../stores/index.ts'
 import { arrange, BESIDE, roomFor, measure, nearest, widthOf } from './arrange.ts'
 import { EditTile } from './EditTile.tsx'
 import { GridPicker } from './GridPicker.tsx'
-import { withGrid } from '../layout/model.ts'
+import { resetDashboard, withGrid } from '../layout/model.ts'
+import { presets } from '../layout/presets.ts'
 import { keepLayout, layoutNow, useLayout } from '../layout/store.ts'
 import { useKeptTiles } from './kept.ts'
 import { useLook } from '../../theme/theme.ts'
@@ -141,7 +142,11 @@ export default function Dashboard() {
   const entries = (at: number, point: Anchor): MenuEntry[] => [
     { label: 'Add', onSelect: () => setAdding(at >= 0 ? { at: addAt(at + 1), anchor: cellOn(at) } : { at: addAt(tiles.length), anchor: point }) },
     ...(at >= 0 ? [{ label: 'Edit', onSelect: () => edit(at) }, { label: 'Remove', onSelect: () => save(removeTile(saved, at)) }] : []),
-    { label: 'Reset', onSelect: () => (joined ? writeSetting(setting, null) : save(resetTiles(useLook.getState().resetColors))) },
+    { label: 'Reset', onSelect: () => {
+      if (joined) writeSetting(setting, null)
+      else save(resetTiles(useLook.getState().resetColors))
+      if (!touch) keepLayout(resetDashboard(layoutNow(), presets.map((p) => p.layout)))
+    } },
     ...(touch ? [] : [{ label: 'Columns and Rows', onSelect: () => setGridding(point) }]),
   ]
   const names = keysOf(tiles), place = drag && cells[order.indexOf(drag.from)]

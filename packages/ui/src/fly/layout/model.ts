@@ -245,6 +245,19 @@ export function withGrid(l: Layout, grid: Grid | undefined): Layout {
   const sized = path ? changed(rest, path.slice(0, -1), (n) => (isLeaf(n) || n.dir !== 'down' ? n : { ...bare(n), px: { of: path.endsWith('a') ? 'a' : 'b', size: h } })) : rest
   return { ...sized, floats: l.floats.map((f) => (f.panel === DASHBOARD ? { ...f, w, h } : f)), grid }
 }
+/**
+ * The dashboard as it was at first: its columns and rows, its size and its place are again those of the layout among `presets` that
+ * has the same panels docked and floating; in one that is none of them it has no columns and rows, and the size it starts with.
+ */
+export function resetDashboard(l: Layout, presets: readonly Layout[]): Layout {
+  const { grid: _, ...rest } = l, parts = (x: Layout) => JSON.stringify([dockShape(x.dock), x.floats.map((f) => f.panel).sort()])
+  const first = presets.find((p) => parts(p) === parts(l)), path = pathOf(l.dock, DASHBOARD), over = path ? path.slice(0, -1) : undefined
+  const was = over === undefined || !first ? undefined : nodeAt(first.dock, over)
+  const sized = over === undefined ? rest : changed(rest, over, (n) => (isLeaf(n) || (!was && !n.px) ? n : { ...bare(n), ...(was && !isLeaf(was) && { ...(was.share !== undefined && { share: was.share }), ...(was.px && { px: was.px }) }) }))
+  const size = firstSize(DASHBOARD, { aspect: undefined, shut: false })
+  const floats = l.floats.map((f) => (f.panel === DASHBOARD ? first?.floats.find((p) => p.panel === DASHBOARD) ?? { ...f, ...size } : f))
+  return { ...sized, floats, ...(first?.grid && { grid: first.grid }) }
+}
 /** Without a panel; a tile's own choices go with it. */
 export function remove(l: Layout, panel: string): Layout {
   const out = lift(l, panel), { [panel]: _, ...tiles } = out.tiles
@@ -368,10 +381,11 @@ export function resized(b: Box, edges: Edges, dx: number, dy: number, min: Size,
 
 // ---- as it is kept
 
+/** What is docked where, however large each is. */
+const dockShape = (n: Dock | null): unknown => (n === null ? null : isLeaf(n) ? n.panel : [n.dir, dockShape(n.a), dockShape(n.b)])
 /** Whether two have the same panels in the same places, however large each is, and the dashboard in the same columns and rows. */
 export function sameShape(l: Layout, m: Layout): boolean {
-  const shape = (n: Dock | null): unknown => (n === null ? null : isLeaf(n) ? n.panel : [n.dir, shape(n.a), shape(n.b)])
-  const all = (x: Layout) => JSON.stringify([shape(x.dock), x.floats.map((f) => [f.panel, f.ax, f.ay]).sort(), Object.keys(x.tiles).sort(), x.grid && [x.grid.columns, x.grid.rows]])
+  const all = (x: Layout) => JSON.stringify([dockShape(x.dock), x.floats.map((f) => [f.panel, f.ax, f.ay]).sort(), Object.keys(x.tiles).sort(), x.grid && [x.grid.columns, x.grid.rows]])
   return all(l) === all(m)
 }
 export const writeLayout = (l: Layout): string =>

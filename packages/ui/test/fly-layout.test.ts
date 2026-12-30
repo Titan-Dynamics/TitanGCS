@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { tileOf } from '@tgcs/core/dashboard/tiles.ts'
 import {
-  atFoot, BAR, closes, DASHBOARD, dockAt, docked, floatAt, gridSize, HUD, leaf, MAP, newTile, panelsOf, readLayout, remove, resized, sameShape, setShare, snap, solve, split, STRIP, swapPanels, swapSides, TABS, targetAt, UNDER, withGrid, writeLayout,
+  atFoot, BAR, closes, DASHBOARD, dockAt, docked, floatAt, gridSize, HUD, leaf, MAP, newTile, panelsOf, readLayout, remove, resetDashboard, resized, sameShape, setShare, snap, solve, split, STRIP, swapPanels, swapSides, TABS, targetAt, UNDER, withGrid, writeLayout,
   type Box, type Layout, type View,
 } from '../src/fly/layout/model.ts'
 import { classic, presets } from '../src/fly/layout/presets.ts'
@@ -177,6 +177,16 @@ it('one strip has the tabs of both, and each side has its own again after it', (
   expect(oneStrip(sides, 'map', undefined)).toEqual(['c', 'd', 'a', 'b'])
   expect(oneStrip(sides, 'map', 'b;c;gone;')).toEqual(['b', 'c', 'd', 'a'])
   expect(fromOneStrip(['b', 'd', 'c', 'e'], sides, 'map')).toEqual({ hud: ['b'], map: ['c', 'd', 'e'] })
+})
+it('Reset has the dashboard as its layout had it at first, whatever columns and rows, size and place it was given', () => {
+  const all = presets.map((p) => p.layout), of = (id: string) => presets.find((p) => p.id === id)!.layout, six = { columns: 6, rows: 4 }
+  for (const id of ['classic', 'bar', 'map', 'columns']) expect(resetDashboard(withGrid(of(id), six), all), id).toEqual(of(id))
+  const moved = floatAt(withGrid(of('map'), six), DASHBOARD, { x: 20, y: 30, w: 900, h: 500 }, room)
+  expect(box(resetDashboard(moved, all), DASHBOARD)).toEqual(box(of('map'), DASHBOARD))
+  // one's own layout: no columns and rows, and the size it starts with
+  const own = resetDashboard(withGrid(floatAt(classic, DASHBOARD, { x: 400, y: 300, w: 900, h: 500 }, room), six), all)
+  expect(own.grid).toBeUndefined()
+  expect(box(own, DASHBOARD)).toMatchObject({ w: 460, h: 240 })
 })
 it('the video of Widgets is as wide as the map’s controls until it is given another size', () => {
   const room = { w: 1400, h: 800 }, view = (controls?: number) => ({ aspect: 4 / 3, shut: true, controls })
