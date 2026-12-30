@@ -17,11 +17,14 @@ import { flyTabs, isDisplayed, mapOpenDefault } from './tabs.tsx'
 import { useTouch } from '../stores/form.ts'
 import { TouchFly } from './touch/TouchFly.tsx'
 
-// the maintainer's layout: a little under half the width for the HUD side, and a freeform HUD starts at 16:9 of it
-const leftWidth = ({ width }: { width: number }) => width * 0.475
+/** The bar between two parts */
+const BAR = 6
+// the maintainer's layout: both splits start in the middle, and a freeform HUD at 16:9 of its side
+const halfWidth = ({ width }: { width: number }) => (width - BAR) / 2
+const halfHeight = ({ height }: { height: number }) => (height - BAR) / 2
 const hudHeight = ({ width }: { width: number }) => (width * 9) / 16
 /** The tabs under the HUD keep this much of the height. TP FlightData.cs LeastHudTabsShare. */
-const LEAST_TABS = 0.15, BAR = 6
+const LEAST_TABS = 0.15
 const mostHudHeight = ({ height }: { height: number }) => height * (1 - LEAST_TABS) - BAR
 /** How wide the HUD's side gets before its HUD, as tall as its shape makes it, takes the tabs' height; freeform it is twice as wide as tall at most. */
 const mostHudWidth = (shape: number) => (box: { width: number; height: number }) => mostHudHeight(box) * shape
@@ -66,11 +69,11 @@ function DesktopFly() {
     : <div className="col g6 grow"><div className="pn rel" style={{ aspectRatio: aspect === '4:3' ? '4 / 3' : '16 / 9', flex: 'none' }}>{hud}</div>{tabs}</div>
   const top = <div className="pn grow rel">{swapped ? <div className={`letterbox ${aspect === 'free' ? 'free' : aspect === '4:3' ? 'narrow' : ''}`}><div>{hud}</div></div> : map}</div>
   return (
-    <div className="body"><Splitter id="MainH" direction="across" initial={leftWidth} min={320} minOther={320} most={swapped ? undefined : mostHudWidth(shapes[aspect])} label="Size of the left side">
+    <div className="body"><Splitter id="MainH" direction="across" initial={halfWidth} min={320} minOther={320} most={swapped ? undefined : mostHudWidth(shapes[aspect])} label="Size of the left side">
       {[left, (
         <div key="right" className={`col grow fly-right ${under === undefined ? '' : 'open'}`}>
           {/* the map stays the same one, and is pushed up */}
-          <Splitter id="MapBottom" direction="down" sized="second" initial={250} min={80} minOther={160} open={under !== undefined} label="Size of the pane under the map">
+          <Splitter id="MapBottom" direction="down" sized="second" initial={halfHeight} min={80} minOther={160} open={under !== undefined} label="Size of the pane under the map">
             {[top, <div key="under" className="pn col grow fly-under"><Pages ids={sides.map} open={last} /></div>]}
           </Splitter>
           <Strip side="map" names={names} sides={sides} value={under} onChange={(id) => setMapOpen(id === under ? '' : id)} onOpen={openOn} label="Under the map" />
