@@ -1,5 +1,6 @@
 import type { MapMouseEvent } from 'maplibre-gl'
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { onPanelsMoving, panelsMoving } from '../../shell/shown.ts'
 import { TakLayer } from '../../map/tak.tsx'
 import { DowdingLayer, dowdingMenu } from '../dowding/index.tsx'
 import { speechConversion } from '@tgcs/core/state/speech.ts'
@@ -248,6 +249,8 @@ function FpvHud() {
   // were under them. By as much at both ends, the more of the two, so that its middle stays the middle of the view, where
   // the camera looks; and by no more than a quarter of the map
   const map = useMap()
+  // how its picture goes along with a panel that moves is by its view (layout/layout.css)
+  useLayoutEffect(() => { map.getContainer().parentElement!.dataset['view'] = mode }, [map, mode])
   const [inset, setInset] = useState(0)
   useEffect(() => {
     if (!there) return
@@ -255,6 +258,7 @@ function FpvHud() {
     if (!box) return
     const top = box.querySelector('.fly-top'), foot = box.querySelector('.fly-where')
     const measure = () => {
+      if (panelsMoving()) return
       const all = box.getBoundingClientRect(), over = top?.getBoundingClientRect(), under = foot?.getBoundingClientRect()
       // in the page's own pixels: the screen is drawn smaller while its layout is edited (layout/Canvas.tsx)
       const drawn = all.width / box.offsetWidth || 1
@@ -263,8 +267,9 @@ function FpvHud() {
     }
     const sizes = new ResizeObserver(measure)
     for (const el of [box, top, foot]) if (el) sizes.observe(el)
+    const arrived = onPanelsMoving(measure)
     measure()
-    return () => sizes.disconnect()
+    return () => { sizes.disconnect(); arrived() }
   }, [map, there])
   return there ? <div className={on ? 'fly-hudover on' : 'fly-hudover'} style={{ transitionDuration: `${HUD_FADE}ms`, top: inset, bottom: inset, '--inset': `${inset}px` } as CSSProperties}><HudPane overlay /></div> : null
 }

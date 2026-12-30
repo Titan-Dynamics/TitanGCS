@@ -12,7 +12,7 @@ import { useLook } from '../../theme/theme.ts'
 import { useTokens } from '../../theme/tokens.ts'
 import { desktop, fastRef, useField, useLinks, useParams, useSelectedKey, useSelectedVehicle, useSetting, useSettingsFrom, useUnits, writeSetting } from '../../stores/index.ts'
 import { onFields, readFields } from '../../stores/vehicles.ts'
-import { useScreenShown } from '../../shell/shown.ts'
+import { usePanelsMoving, useScreenShown } from '../../shell/shown.ts'
 import { HudBackground, useHudVideo } from '../../video/HudBackground.tsx'
 import { OVERLAY } from '../../video/store.ts'
 import { pluginMenu, usePluginHud } from '../../plugins/parts.tsx'
@@ -119,10 +119,11 @@ export function useHud(clear = false, live = true) {
 
 /**
  * The HUD of the selected vehicle with its right-click menu; a double click opens it in a window of its own. `onSwap` is left
- * out where there is no map to swap it with. `overlay`: the marks alone, over the 3D map. It rests while its screen is not in sight.
+ * out where there is no map to swap it with. `overlay`: the marks alone, over the 3D map. It rests while its screen is not in sight
+ * and while the panels move.
  */
 export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: () => void; popOut?: boolean; overlay?: boolean }) {
-  const live = useScreenShown()
+  const seen = useScreenShown(), live = !usePanelsMoving() && seen
   const video = useHudVideo() && !overlay
   const { data, options, aspect, showCells, view, choices, itemsMenu } = useHud(overlay || video, live)
   const [marks] = useSetting(OVERLAY, true), chosen = useAspectChoice()

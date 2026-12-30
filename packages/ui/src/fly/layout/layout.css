@@ -4,7 +4,8 @@
 .fly-canvas{flex:1 1 0;min-width:0;min-height:0;position:relative;transform-origin:50% 0;transition:transform var(--long) var(--ease-move)}
 /* each has its own order of what lies over what, so that nothing of one comes over another */
 .fly-panel{position:absolute;z-index:0;isolation:isolate;overflow:hidden}
-.fly-panel>.empty{flex:1 1 0}
+.fly-in{position:absolute;inset:0;border-radius:inherit;display:flex;flex-direction:column}
+.fly-in>.empty{flex:1 1 0}
 .fly-panel.floating.pn{box-shadow:var(--line-pn),var(--tk-shadow-menu)}
 .fly-panel.floating[data-panel="hud"]{background:var(--tk-video-background)}
 /* the video that floats is taken hold of anywhere, and both it and the map by their edges, which show under the mouse */
@@ -21,6 +22,15 @@
 .fly-panel.floating:is(.value,.tiles) .dash>:is(.empty,.tile[data-level="normal"]:not(.warned)){background:var(--glass)!important;backdrop-filter:var(--frost)}
 .fly-panel.value .dash{border-radius:inherit}
 :is(.fly-canvas.moving>.fly-panel,.fly-canvas.moving>.fly-edges,.fly-canvas.moving>.fly-bar,.fly-canvas.moving>.fe>.fe-box){transition:left var(--long) var(--ease-move),top var(--long) var(--ease-move),width var(--long) var(--ease-move),height var(--long) var(--ease-move)}
+/* The map's picture as its panel moves (Canvas.tsx holdOf): in the middle of it all the way, and larger than it. From above and from
+   the side it stays as large as it is; the view with a vehicle fills the panel whatever its size, and grows with it. */
+.fly-panel.held .map :is(.gl,.canvas,.fly-hudover){inset:auto!important;left:50%!important;top:50%!important;width:var(--hold-w);height:var(--hold-h);translate:-50% -50%}
+.fly-panel.held .map .fly-hudover{height:calc(var(--hold-h) - 2*var(--inset,0px))}
+.fly-panel.held .map:is([data-view="chase"],[data-view="fpv"]) :is(.gl,.canvas,.fly-hudover){scale:var(--hold-from)}
+.fly-canvas.moving>.fly-panel.held .map:is([data-view="chase"],[data-view="fpv"]) :is(.gl,.canvas,.fly-hudover){animation:fly-hold var(--long) var(--ease-move) both}
+/* the marks over the view from the vehicle are of another size there, and come back with it */
+.fly-canvas.moving>.fly-panel.held .map .fly-hudover{opacity:0;transition-duration:var(--quick)!important}
+@keyframes fly-hold{from{scale:var(--hold-from)}to{scale:var(--hold-to)}}
 .fly-panel.lifted{opacity:.35}
 
 /* a strip of tabs with the open one's page under it, or over it where the strip is at the foot */

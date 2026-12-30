@@ -241,11 +241,11 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
       } catch { /* the map was taken away */ }
     })
     // in the same frame as its box: its own way is every 50 ms, which lags behind a bar that is dragged and a panel that comes in.
-    // Out of sight it is drawn as it is back
+    // Out of sight it is drawn as it is back; not only then where it rests on the screen, which another size leaves empty
     const sizes = new ResizeObserver(() => {
       if (!box.current?.clientWidth) return
       m.resize()
-      if (mapSight(m).shown()) m.redraw()
+      if (sight.shown() || mapSight(m).shown()) m.redraw()
     })
     sizes.observe(box.current!)
     return () => {
