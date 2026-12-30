@@ -8,10 +8,10 @@ import { showMessage } from '../components/dialogs.tsx'
 import { writeParam } from '../params/write.ts'
 import { navigate } from '../shell/navigation.ts'
 import { loadInBackground } from '../stores/after-connect.ts'
-import { services } from '../stores/clients.ts'
+import { link, services } from '../stores/clients.ts'
 import { connect, disconnect, useConnectOptions } from '../stores/connect.ts'
 import { readSetting, writeSetting } from '../stores/settings.ts'
-import { readParam, useLinks, useVehicles } from '../stores/vehicles.ts'
+import { readField, readParam, useLinks, useVehicles } from '../stores/vehicles.ts'
 import { added, type Printed } from './output.ts'
 
 export type SitlVehicle = 'copter' | 'plane' | 'rover' | 'sub'
@@ -22,7 +22,8 @@ export const STABLE = 2
 export type Release = (typeof releases)[number][0]
 export interface Home { lat: number; lng: number; heading: number }
 export interface Wind { speed: number; direction: number; turbulence: number }
-export interface StartOptions { vehicle: SitlVehicle; model: string; home: Home; speedup: number; wipe: boolean; extra: string; release: Release; wind: Wind; logging: boolean; camera: CameraAtStart; radio: RadioOptions | undefined; folder?: string }
+/** `fast`: it starts at FAST until it may be armed, and goes at `speedup` from then on */
+export interface StartOptions { vehicle: SitlVehicle; model: string; home: Home; speedup: number; fast: boolean; wipe: boolean; extra: string; release: Release; wind: Wind; logging: boolean; camera: CameraAtStart; radio: RadioOptions | undefined; folder?: string }
 
 const idle: SitlStatus = { run: 0, running: false, printed: [] }
 /** `printed` is all of it: the status has only what came last */
@@ -105,12 +106,41 @@ async function setWind(wind: Wind): Promise<void> {
     if (now(name) !== undefined && now(name) !== value) await writeParam(name, value, { vehicle, quiet: true })
 }
 
+/** How many times faster than a clock one starts that is to be ready soon: it has found where it is in a few seconds, and not in half a minute. */
+const FAST = 10
+/** The longest it stays that fast, in ms once it is connected: what may not be armed for another reason is slowed down all the same. */
+const FAST_MS = 15_000
+/** the run whose speed a person chose: that is not changed for them */
+let chosen = -1
+/** The speed of what runs, by ArduPilot's SIM_SPEEDUP, which it follows as it flies: every vehicle's, as a swarm keeps together. */
+export async function setSpeed(speedup: number): Promise<void> {
+  chosen = useSitl.getState().status.run
+  const all = simulated().flatMap((l) => l.vehicles).filter((v) => readParam('SIM_SPEEDUP', v) !== undefined)
+  await Promise.all(all.map((vehicle) => writeParam('SIM_SPEEDUP', speedup, { vehicle, quiet: true })))
+}
+/** Its speed once it may be armed. Whoever connects to it, and whenever. */
+async function slowDown(speedup: number): Promise<void> {
+  const run = useSitl.getState().status.run
+  let since: number | undefined
+  for (; ; await sleep(250)) {
+    const { status } = useSitl.getState()
+    if (!status.running || status.run !== run || chosen === run) return
+    const vehicle = simulated().flatMap((l) => l.vehicles)[0]
+    if (vehicle === undefined) continue
+    since ??= Date.now()
+    if (readField<boolean>('prearmstatus', vehicle) !== true && Date.now() - since < FAST_MS) continue
+    const [set] = await link.call('params.write', { vehicle, values: [{ name: 'SIM_SPEEDUP', value: speedup }] }).catch(() => [])
+    if (set?.ok) return
+  }
+}
+
 /** `show`: the FLY screen once it runs, as the SITL screen's Start does; a plugin that starts one leaves the person where they are. */
 export const startVehicle = (name: string, o: StartOptions, show = true): Promise<void> => run(name, false, async (call) => {
-  const { home: { lat, lng, heading }, ...rest } = o
+  const { home: { lat, lng, heading }, fast, ...rest } = o, hurried = fast && o.speedup < FAST
   const alt = await services.call('sitl.homeAltitude', { lat, lng }, { signal: call.signal })
-  const { port, radio } = await services.call('sitl.start', { ...rest, lat, lng, alt, heading }, call)
+  const { port, radio } = await services.call('sitl.start', { ...rest, ...(hurried && { speedup: FAST }), lat, lng, alt, heading }, call)
   return async () => {
+    if (hurried) void slowDown(o.speedup)
     if (show) navigate('fly')
     // a transmitter answers who speaks to it, which a link that only listens doesn't
     const through = radio !== undefined && !useConnectOptions.getState().readOnly
