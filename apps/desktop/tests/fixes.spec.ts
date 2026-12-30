@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { SURVEY_DEFAULTS } from '../../../packages/core/src/mission/survey-mission.ts'
 import { writeSurvey } from '../../../packages/core/src/mission/survey-file.ts'
-import { expect, go, setupPage, SMOKE, test } from './app.ts'
+import { expect, go, setupPage, slow, SMOKE, test } from './app.ts'
 
 const home = { TXT_homelat: '-27.7654', TXT_homelng: '153.3301', TXT_homealt: '100', maplast_lat: '-27.7654', maplast_lng: '153.3301', maplast_zoom: '16' }
 const held = process.platform === 'darwin' ? 'Meta' : 'Control'
@@ -126,7 +126,7 @@ test.describe('with a vehicle that has every parameter', () => {
     const write = async (what: string) => {
       const before = (await faked(page)).length
       await page.getByRole('button', { name: /^Write/ }).first().click()
-      await expect(page.getByText(new RegExp(`The ${what} (was|were) written`)).first()).toBeVisible({ timeout: 15_000 })
+      await expect(page.getByText(new RegExp(`The ${what} (was|were) written`)).first()).toBeVisible({ timeout: slow(15_000) })
       return (await faked(page)).slice(before).filter((n) => /write/i.test(n))
     }
     await type(page, /^Rally/)

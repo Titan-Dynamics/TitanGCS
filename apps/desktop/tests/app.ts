@@ -103,6 +103,9 @@ export async function keepOutput(started: Started, info: TestInfo, problems: str
  * main area once, all quick on a runner without a graphics card. The rest run here: `pnpm test:e2e`. */
 export const SMOKE = { tag: '@smoke' }
 
+/** A limit of a test's own, ms, for CI's slow computer three times as long. */
+export const slow = (ms: number): number => (process.env['CI'] ? 3 * ms : ms)
+
 /** The left bar. With a vehicle there it comes in over the page while the mouse is on the logo. */
 export async function rail(page: Page): Promise<Locator> {
   const bar = page.getByRole('navigation', { name: 'Screens' }), logo = page.getByRole('button', { name: 'Show the screens' })
@@ -120,7 +123,7 @@ export async function away(page: Page): Promise<void> {
 export async function look(page: Page, name: 'light' | 'dark'): Promise<void> {
   await expect(async () => {
     await (await rail(page)).getByRole('button', { name: `Use the ${name} theme` }).click({ timeout: 2000 })
-  }).toPass({ timeout: 20_000 })
+  }).toPass({ timeout: slow(20_000) })
   await expect(page.locator('html')).toHaveAttribute('data-theme', name)
 }
 /**
@@ -131,7 +134,7 @@ export async function go(page: Page, screen: string): Promise<void> {
   const config = screen === 'CONFIG'
   await expect(async () => {
     await (await rail(page)).getByRole('button', { name: config ? 'SETUP' : screen, exact: true }).click({ timeout: 10_000 })
-  }).toPass({ timeout: 40_000 })
+  }).toPass({ timeout: slow(25_000) })
   await away(page)
   if (!config) return
   const section = page.getByRole('navigation', { name: 'Setup pages' }).getByRole('button', { name: 'Software', exact: true })
