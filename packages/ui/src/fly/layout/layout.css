@@ -101,8 +101,6 @@
 .fe-swap>.fe-knob{width:32px;height:32px;scale:calc(1/var(--s,1));background:var(--cy);color:var(--on-cy)}
 .fe-swap>.fe-knob:hover{filter:brightness(1.1)}
 .fe-swap.down>.fe-knob>svg{rotate:90deg}
-.fe-grip{position:absolute;z-index:63;translate:-50% -45%;width:52px;height:22px;border-radius:11px;display:grid;place-items:center;background:var(--cy);color:var(--on-cy);cursor:grab;touch-action:none;scale:calc(1/var(--s,1));box-shadow:var(--shade-menu)}
-.fe-grip>svg{rotate:90deg}
 .fe-drop{position:absolute;z-index:64;pointer-events:none;border-radius:var(--r-panel);background:color-mix(in srgb,var(--cy) 30%,transparent);box-shadow:inset 0 0 0 2.5px var(--cy);display:grid;place-items:center;transition:left var(--quick),top var(--quick),width var(--quick),height var(--quick)}
 /* one that floats is where the pointer has it, and not on its way there */
 .fe-drop.float{transition:none;background:color-mix(in srgb,var(--cy) 16%,transparent)}

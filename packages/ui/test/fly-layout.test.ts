@@ -51,12 +51,6 @@ describe('what an edit does', () => {
     expect(sameShape(l, presets.find((p) => p.id === 'mirrored')!.layout)).toBe(true)
     expect(sameShape(swapSides(l, ''), classic)).toBe(true)
   })
-  it('a column goes to the other edge with all that is in it', () => {
-    const l = dockAt(classic, { path: 'a' }, 'right', undefined, 0.475)
-    expect(sameShape(l, swapSides(classic, ''))).toBe(true)
-    // and not into itself
-    expect(dockAt(classic, { path: 'a' }, 'left', HUD)).toBe(classic)
-  })
   it('a panel that goes leaves its room to what is beside it, and the last one leaves none', () => {
     const l = remove(classic, HUD)
     expect(docked(l.dock)).toEqual([TABS, MAP, UNDER])
@@ -128,7 +122,7 @@ describe('the dashboard’s columns and rows', () => {
 })
 
 describe('a drag', () => {
-  const solved = solve(classic, room, narrow), at = (x: number, y: number, o = {}, moved = [HUD]) => targetAt({ x, y }, classic, solved, room, moved, o), map = solved.boxes.get(MAP)!, mid = { x: map.x + map.w / 2, y: map.y + map.h / 2 }
+  const solved = solve(classic, room, narrow), at = (x: number, y: number, free = false) => targetAt({ x, y }, classic, solved, room, HUD, free), map = solved.boxes.get(MAP)!, mid = { x: map.x + map.w / 2, y: map.y + map.h / 2 }
   it('docks at the edges of the whole, beside a panel near its sides, and swaps in its middle; between them it floats', () => {
     expect(at(room.w + 30, 300)).toEqual({ kind: 'dock', side: 'right', beside: undefined })
     expect(at(map.x + 40, mid.y)).toEqual({ kind: 'dock', side: 'left', beside: MAP })
@@ -136,10 +130,9 @@ describe('a drag', () => {
     expect(at(mid.x + 110, mid.y + 110)).toEqual({ kind: 'float' })
     expect(at(100, 100)).toEqual({ kind: 'stay' })
   })
-  it('one that floats goes anywhere, and several in one are only docked', () => {
-    expect(at(map.x + 40, mid.y, { free: true })).toEqual({ kind: 'float' })
-    expect(at(2, 300, { free: true })).toEqual({ kind: 'dock', side: 'left', beside: undefined })
-    expect(at(mid.x + 20, mid.y, { group: true }, [HUD, TABS]).kind).toBe('dock')
+  it('one that floats goes anywhere, and is docked at the edges of the whole alone', () => {
+    expect(at(map.x + 40, mid.y, true)).toEqual({ kind: 'float' })
+    expect(at(2, 300, true)).toEqual({ kind: 'dock', side: 'left', beside: undefined })
   })
   it('takes what floats to a line that is near', () => {
     const other = { x: 300, y: 300, w: 200, h: 100 }

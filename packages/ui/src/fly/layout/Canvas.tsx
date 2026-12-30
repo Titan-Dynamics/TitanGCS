@@ -50,7 +50,7 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
   const [live, setLive] = useState<Layout>(), now = live ?? layout
   const aspect = useAspect(), closed = groups.open.map === undefined, controls = useMapEdges((s) => s.controls)
   const viewOf = useCallback((l: Layout): View => ({ aspect: shapes[aspect], shut: closed && closes(l), controls }), [aspect, closed, controls])
-  const solved = useMemo<Solved>(() => (room ? solve(now, room, viewOf(now)) : { boxes: new Map(), bars: [], groups: [] }), [now, room, viewOf])
+  const solved = useMemo<Solved>(() => (room ? solve(now, room, viewOf(now)) : { boxes: new Map(), bars: [] }), [now, room, viewOf])
   // as they are drawn: the HUD is as large as its picture, whose frame is the panel's, with nothing round it
   const drawn = useMemo<Solved['boxes']>(() => new Map([...solved.boxes].map(([p, b]) => [p, p === HUD ? pictureIn(b, shapes[aspect]) : b])), [solved, aspect])
   const arrange = useArrange({ canvas: el, layout, room: room ?? { w: 0, h: 0 }, solved, viewOf, setLive })

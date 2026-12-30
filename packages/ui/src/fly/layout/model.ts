@@ -120,8 +120,6 @@ export interface Bar {
 export interface Solved {
   boxes: ReadonlyMap<string, Box>
   bars: readonly Bar[]
-  /** the parts with several panels in them, but for the whole */
-  groups: readonly { path: string; box: Box }[]
 }
 
 const leastDocked = (panel: string): Size =>
@@ -202,10 +200,9 @@ export function floatBox(f: Float, room: Size, view: View): Box {
   return { x: Math.round(clamp(x, 0, Math.max(0, room.w - w))), y: Math.round(clamp(y, 0, Math.max(0, room.h - h))), w: Math.round(w), h: Math.round(h) }
 }
 export function solve(l: Layout, room: Size, view: View): Solved {
-  const boxes = new Map<string, Box>(), bars: Bar[] = [], groups: { path: string; box: Box }[] = []
+  const boxes = new Map<string, Box>(), bars: Bar[] = []
   const put = (n: Dock, box: Box, path: string): void => {
     if (isLeaf(n)) return void boxes.set(n.panel, box)
-    if (path) groups.push({ path, box })
     const s = sizes(n, box, view), rest = s.room - s.size, across = n.dir === 'across', { x, y, w, h } = box
     bars.push({ path, dir: n.dir, box: across ? { x: x + s.size, y, w: BAR, h } : { x, y: y + s.size, w, h: BAR }, ...s, a: n.a, b: n.b })
     put(n.a, across ? { x, y, w: s.size, h } : { x, y, w, h: s.size }, `${path}a`)
@@ -213,7 +210,7 @@ export function solve(l: Layout, room: Size, view: View): Solved {
   }
   if (l.dock) put(l.dock, { x: 0, y: 0, ...room }, '')
   for (const f of l.floats) boxes.set(f.panel, floatBox(f, room, view))
-  return { boxes, bars, groups }
+  return { boxes, bars }
 }
 
 // ---- changing it
@@ -274,11 +271,10 @@ export function swapPanels(l: Layout, p: string, q: string): Layout {
   const swap = (n: Dock): Dock => (isLeaf(n) ? leaf(other(n.panel)) : { ...n, a: swap(n.a), b: swap(n.b) })
   return { ...l, dock: l.dock && swap(l.dock), floats: l.floats.map((f) => ({ ...f, panel: other(f.panel) })) }
 }
-/** Puts a panel, or the part of the docked ones at `{ path }`, at a side of another panel, or of the whole; `share` is its part of the room there. */
-export function dockAt(l: Layout, what: string | { path: string }, side: Side, beside?: string, share = 0.5): Layout {
-  const node = typeof what === 'string' ? leaf(what) : nodeAt(l.dock, what.path)
-  if (!node || (beside !== undefined && docked(node).includes(beside))) return l
-  const rest = typeof what === 'string' ? lift(l, what) : changed(l, what.path, () => null)
+/** Puts a panel at a side of another panel, or of the whole; `share` is its part of the room there. */
+export function dockAt(l: Layout, panel: string, side: Side, beside?: string, share = 0.5): Layout {
+  if (beside === panel) return l
+  const node = leaf(panel), rest = lift(l, panel)
   const first = side === 'left' || side === 'top', dir = side === 'left' || side === 'right' ? 'across' as const : 'down' as const
   const put = (n: Dock): Dock => ({ dir, a: first ? node : n, b: first ? n : node, share: first ? share : 1 - share })
   const at = beside === undefined ? '' : pathOf(rest.dock, beside)
@@ -325,9 +321,9 @@ const RIM = 14, BAND = 0.25
 /**
  * What letting go here does. At the edge of the whole, or past it: docked there. Over a docked panel: beside it near one of its
  * sides, in its place in the middle of it, and floating over it between the two. `free`: a panel that floats already, or a tile,
- * goes where it is taken, and is docked at the edges of the whole alone. `group`: several panels in one, which are docked only.
+ * goes where it is taken, and is docked at the edges of the whole alone.
  */
-export function targetAt(p: Point, l: Layout, { boxes }: Solved, room: Size, moved: readonly string[], { free = false, group = false }: { free?: boolean; group?: boolean } = {}): Target {
+export function targetAt(p: Point, l: Layout, { boxes }: Solved, room: Size, moved: string, free = false): Target {
   const rim: [Side, number][] = [['left', p.x], ['right', room.w - p.x], ['top', p.y], ['bottom', room.h - p.y]]
   const [side, far] = rim.reduce((best, one) => (one[1] < best[1] ? one : best))
   if (far < RIM) return { kind: 'dock', side, beside: undefined }
@@ -335,14 +331,14 @@ export function targetAt(p: Point, l: Layout, { boxes }: Solved, room: Size, mov
   for (const panel of docked(l.dock)) {
     const b = boxes.get(panel)
     if (!b || p.x < b.x || p.x > b.x + b.w || p.y < b.y || p.y > b.y + b.h) continue
-    if (moved.includes(panel)) return { kind: 'stay' }
+    if (panel === moved) return { kind: 'stay' }
     const at: [Side, number][] = [['left', (p.x - b.x) / b.w], ['right', (b.x + b.w - p.x) / b.w], ['top', (p.y - b.y) / b.h], ['bottom', (b.y + b.h - p.y) / b.h]]
     const [near, share] = at.reduce((best, one) => (one[1] < best[1] ? one : best))
-    if (share < BAND || group) return { kind: 'dock', side: near, beside: panel }
+    if (share < BAND) return { kind: 'dock', side: near, beside: panel }
     if (Math.hypot(p.x - b.x - b.w / 2, p.y - b.y - b.h / 2) < swapRadius(b)) return { kind: 'swap', with: panel }
     break
   }
-  return { kind: group ? 'stay' : 'float' }
+  return { kind: 'float' }
 }
 export const swapRadius = (b: Size): number => clamp(Math.min(b.w, b.h) * 0.16, 14, 60)
 

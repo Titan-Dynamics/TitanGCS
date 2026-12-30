@@ -17,7 +17,7 @@ import { useKeptTiles } from '../dashboard/kept.ts'
 import { useCustomNames } from '../dashboard/live.ts'
 import type { Groups } from './groups.ts'
 import {
-  DASHBOARD, dockAt, docked, firstSize, floatAt, floating, gridSize, has, HUD, isTile, leastFloating, MAP, nearestSide, newTile, nodeAt, placed, remove, resized, sameShape, snap, solve, swapPanels, swapRadius, swapSides, TABS, targetAt, UNDER, withGrid,
+  DASHBOARD, dockAt, firstSize, floatAt, floating, gridSize, has, HUD, isTile, leastFloating, MAP, nearestSide, newTile, placed, remove, resized, sameShape, snap, solve, swapPanels, swapRadius, swapSides, TABS, targetAt, UNDER, withGrid,
   type Box, type Edges, type Guides, type Layout, type Side, type Size, type Solved, type Target, type View,
 } from './model.ts'
 import { panelIcon, panelName } from './names.ts'
@@ -25,7 +25,7 @@ import { presets } from './presets.ts'
 import { edit, keepLayout, redo, undo, useEditing, useNamed } from './store.ts'
 
 /** What is dragged: a panel, or a part with several in it. `layout`: what it is taken from, which has a new tile in it. */
-type Source = { panel: string; layout: Layout; fresh: boolean } | { path: string; layout: Layout }
+interface Source { panel: string; layout: Layout; fresh: boolean }
 type Aim = Target | { kind: 'away' }
 interface Drag { source: Source; x: number; y: number; aim: Aim; /** where it would be */ at: Box | undefined; guides: Guides }
 const NONE: Guides = { x: [], y: [] }
@@ -48,12 +48,6 @@ export interface Arrange {
   editTile(tile: { panel: string; fresh: boolean } | undefined): void
 }
 
-/** a box round several */
-function around(boxes: readonly Box[]): Box | undefined {
-  if (!boxes.length) return undefined
-  const x = Math.min(...boxes.map((b) => b.x)), y = Math.min(...boxes.map((b) => b.y))
-  return { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y }
-}
 /** the part of a box at one of its sides */
 const sideOf = ({ x, y, w, h }: Box, side: Side, share: number): Box => ({
   left: { x, y, w: w * share, h }, right: { x: x + w * (1 - share), y, w: w * share, h }, top: { x, y, w, h: h * share }, bottom: { x, y: y + h * (1 - share), w, h: h * share },
@@ -64,7 +58,7 @@ const fitted = (s: Size, room: Size): Size => ({ w: Math.min(s.w, room.w * 0.8),
 const shareAt = (side: Side, b: Size | undefined, room: Size, most = 0.6): number => (b ? clamp(side === 'left' || side === 'right' ? b.w / room.w : b.h / room.h, 0.12, most) : 0.35)
 
 /** A panel at an edge of the whole, with its share of it: a dashboard whose rows are known is as high as they need along the top or the bottom. */
-function atEdge(l: Layout, what: string | { path: string }, side: Side, was: Size | undefined, room: Size, most?: number): { layout: Layout; share: number } {
+function atEdge(l: Layout, what: string, side: Side, was: Size | undefined, room: Size, most?: number): { layout: Layout; share: number } {
   const grid = what === DASHBOARD && (side === 'top' || side === 'bottom') ? l.grid : undefined
   const share = grid ? Math.min(0.6, gridSize(grid).h / room.h) : shareAt(side, was, room, most), next = dockAt(l, what, side, undefined, share)
   return { layout: grid ? withGrid(next, grid) : next, share }
@@ -122,32 +116,30 @@ export function useArrange({ canvas, layout, room, solved, viewOf, setLive }: Co
   const floats = (but: string) => layout.floats.filter((f) => f.panel !== but).flatMap((f) => solved.boxes.get(f.panel) ?? [])
 
   const start: Arrange['start'] = (e, source, press) => {
-    const panel = 'panel' in source ? source.panel : undefined, group = 'path' in source ? source.path : undefined
-    const mine = panel !== undefined ? [panel] : docked(nodeAt(layout.dock, group!))
-    const was = around(mine.flatMap((p) => solved.boxes.get(p) ?? [])), first = pointOn(e), fresh = 'fresh' in source && source.fresh
-    const flies = panel !== undefined && !fresh && floating(layout, panel), free = flies || (panel !== undefined && isTile(panel))
-    const view = viewOf(source.layout), size = panel === undefined ? undefined : flies ? was! : fitted(firstSize(panel, view, source.layout.grid), room)
+    const { panel, fresh } = source, was = solved.boxes.get(panel), first = pointOn(e)
+    const flies = !fresh && floating(layout, panel), free = flies || isTile(panel)
+    const view = viewOf(source.layout), size = flies ? was! : fitted(firstSize(panel, view, source.layout.grid), room)
     const shut = view.shut && panel === UNDER && flies
     let next = layout, aim: Aim = { kind: 'stay' }
     follow(e, (m) => {
       const p = pointOn(m)
       let at: Box | undefined, guides = NONE
-      aim = document.elementFromPoint(m.clientX, m.clientY)?.closest('.fe-tray') ? { kind: 'away' } : targetAt(p, layout, solved, room, mine, { free, group: group !== undefined })
+      aim = document.elementFromPoint(m.clientX, m.clientY)?.closest('.fe-tray') ? { kind: 'away' } : targetAt(p, layout, solved, room, panel, free)
       // one that floats goes with the pointer by where it was taken hold of, and any other has it in its middle
-      const loose = size && within({ ...size, x: flies ? was!.x + p.x - first.x : p.x - size.w / 2, y: flies ? was!.y + p.y - first.y : p.y - size.h / 2 }, room)
-      const snapped = loose && snap(loose, floats(panel!), room)
-      const what = panel ?? { path: group! }, edge = aim.kind === 'dock' && aim.beside === undefined ? atEdge(source.layout, what, aim.side, was ?? size, room) : undefined, share = edge?.share ?? 0.5
-      if (aim.kind === 'dock') next = edge?.layout ?? dockAt(source.layout, what, aim.side, aim.beside)
-      else if (aim.kind === 'swap') next = swapPanels(source.layout, panel!, aim.with)
-      else if (aim.kind === 'float' && snapped) {
-        next = floatAt(source.layout, panel!, snapped.box, room, shut, flies)
+      const loose = within({ ...size, x: flies ? was!.x + p.x - first.x : p.x - size.w / 2, y: flies ? was!.y + p.y - first.y : p.y - size.h / 2 }, room)
+      const snapped = snap(loose, floats(panel), room)
+      const edge = aim.kind === 'dock' && aim.beside === undefined ? atEdge(source.layout, panel, aim.side, was ?? size, room) : undefined, share = edge?.share ?? 0.5
+      if (aim.kind === 'dock') next = edge?.layout ?? dockAt(source.layout, panel, aim.side, aim.beside)
+      else if (aim.kind === 'swap') next = swapPanels(source.layout, panel, aim.with)
+      else if (aim.kind === 'float') {
+        next = floatAt(source.layout, panel, snapped.box, room, shut, flies)
         guides = snapped.guides
-      } else next = aim.kind === 'away' && panel !== undefined && !fresh ? remove(source.layout, panel) : layout
+      } else next = aim.kind === 'away' && !fresh ? remove(source.layout, panel) : layout
       // on the screen as it is now: what is dragged leaves its room to the others only once it is let go
-      if (aim.kind === 'float') at = snapped?.box
+      if (aim.kind === 'float') at = snapped.box
       else if (aim.kind === 'swap') at = solved.boxes.get(aim.with)
       else if (aim.kind === 'dock') at = sideOf(aim.beside === undefined ? { x: 0, y: 0, ...room } : solved.boxes.get(aim.beside)!, aim.side, share)
-      if (flies && snapped) setLive(floatAt(layout, panel!, snapped.box, room, shut, true))
+      if (flies) setLive(floatAt(layout, panel, snapped.box, room, shut, true))
       setDrag({ source, x: m.clientX, y: m.clientY, aim, at, guides })
     }, (done, moved) => {
       setDrag(undefined)
@@ -155,7 +147,7 @@ export function useArrange({ canvas, layout, room, solved, viewOf, setLive }: Co
       if (!moved) return done ? press?.() : undefined
       if (!done || (aim.kind === 'away' && fresh) || aim.kind === 'stay') return
       keepLayout(next)
-      if (fresh && panel !== undefined && isTile(panel)) editTile({ panel, fresh: true })
+      if (fresh && isTile(panel)) editTile({ panel, fresh: true })
     })
   }
   const resize: Arrange['resize'] = (e, panel, edges) => {
@@ -189,7 +181,7 @@ export function useArrange({ canvas, layout, room, solved, viewOf, setLive }: Co
       if (done && next) keepLayout(next)
     })
   }
-  const lifted = drag && drag.aim.kind !== 'stay' ? ('panel' in drag.source ? (floating(layout, drag.source.panel) && drag.aim.kind !== 'dock' && drag.aim.kind !== 'away' ? [] : [drag.source.panel]) : docked(nodeAt(layout.dock, drag.source.path))) : []
+  const lifted = drag && drag.aim.kind !== 'stay' && (!floating(layout, drag.source.panel) || drag.aim.kind === 'dock' || drag.aim.kind === 'away') ? [drag.source.panel] : []
   return { drag, lifted, start, resize, carry, tile, editTile }
 }
 
@@ -255,15 +247,11 @@ export function EditLayer({ layout, kept, solved, room, arrange, viewOf, setLive
           <Knob icon="swap" label={bar.dir === 'across' ? 'Swap left and right' : 'Swap top and bottom'} onClick={() => keepLayout(swapSides(kept, bar.path))} />
         </div>
       ))}
-      {!drag && solved.groups.map(({ path, box }) => (
-        <button key={path} type="button" className="fe-grip" aria-label="Move these panels together" data-tip="Move these panels together" data-group={path} style={{ left: box.x + box.w / 2 + (path.length - 1) * 64, top: box.y }}
-          onPointerDown={(e) => arrange.start(e, { path, layout: kept })}><Icon name="grip" size={14} /></button>
-      ))}
       {drag?.at && <div className={cx('fe-drop', drag.aim.kind)} style={placed(drag.at)}><span>{said(layout, drag.aim)}</span></div>}
       {target && <i className="fe-ring" style={{ left: target.x + target.w / 2, top: target.y + target.h / 2, width: swapRadius(target) * 2, height: swapRadius(target) * 2 }} />}
       {drag?.guides.x.map((x) => <i key={`x${x}`} className="fe-guide" style={{ left: x, top: 0, bottom: 0, width: 1 }} />)}
       {drag?.guides.y.map((y) => <i key={`y${y}`} className="fe-guide" style={{ top: y, left: 0, right: 0, height: 1 }} />)}
-      {drag && !floating(kept, 'panel' in drag.source ? drag.source.panel : '') && createPortal(<div className="fe-hand" style={{ left: drag.x, top: drag.y }}>{'panel' in drag.source ? <><Icon name={panelIcon(drag.source.panel)} size={16} />{panelName(drag.source.layout, drag.source.panel)}</> : <><Icon name="grip" size={16} />Panels</>}</div>, document.body)}
+      {drag && !floating(kept, drag.source.panel) && createPortal(<div className="fe-hand" style={{ left: drag.x, top: drag.y }}><Icon name={panelIcon(drag.source.panel)} size={16} />{panelName(drag.source.layout, drag.source.panel)}</div>, document.body)}
       {grid && <GridPicker anchor={grid} grid={kept.grid} count={tiles} onPick={(g) => keepLayout(withGrid(kept, g))} onClose={() => setGrid(undefined)} />}
       {arrange.tile && layout.tiles[arrange.tile.panel] && <TileWindow panel={arrange.tile.panel} fresh={arrange.tile.fresh} layout={kept} setLive={setLive} onClose={() => arrange.editTile(undefined)} />}
     </div>
