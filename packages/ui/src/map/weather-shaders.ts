@@ -350,6 +350,13 @@ void main() {
   if (color.a < .003) discard;
 }`
 
+// By the time of day (daylight.ts) the clouds are in its light, and what is far of them goes into the sky that is behind them: that
+// is of another color to each side. Without DAYLIGHT these are the shaders of the plain sky, line for line.
+const daylight = `
+#ifdef DAYLIGHT
+uniform vec3 tint;
+uniform float lit; // how much of that sky there is, 0..1
+#endif`
 // The clouds from over and from under them, and in the sky a veil of ice high over them.
 export const deckFragment = `precision highp float;
 in vec2 local;
@@ -365,6 +372,7 @@ uniform vec4 flash; // lightning: where, how far it lights the cloud, and how br
 uniform vec3 fog; // from where to where the haze is, and how much
 uniform vec3 fogColor;
 uniform vec4 sun; // towards it, and how many meters a unit is
+${daylight}
 out vec4 color;
 ${radarMap}
 ${cloudMap}
@@ -416,12 +424,19 @@ void main() {
     // straight from above they are as the satellites' pictures have them, and tilted as a camera there does
     vec3 rgb = mix(mix(vec3(.29,.38,.55),vec3(1.,.995,.96),lit),taken(cloudLight(vec4(lit,seen.gba),under,mu)),fog.z);
     float a = seen.a*(under ? 1.-.6*air : mix(min(1.,.34+.58*lit+.3*smoothstep(.6,1.,c)),.54+.32*lit,sizes.x))*smoothstep(.01,.08,c)*strength*edge;
+    #ifdef DAYLIGHT
+    rgb *= tint;
+    #endif
     // rain cells show on the clouds over them, and from under them these are dark
     if (rain > 0.) {
       if (under) rgb *= mix(1.,.45,smoothstep(.2,12.,rain));
       else { float wet = wetness(rain)*colored; rgb = mix(rgb,precipitation(rain)*mix(.72,1.05,lit),wet); a = max(a,wet*strength*edge); }
     }
-    rgb = mix(rgb,fogColor,under ? air : fog.z*smoothstep(fog.x,fog.y,length(look)));
+    float before = under ? air : fog.z*smoothstep(fog.x,fog.y,length(look));
+    #ifdef DAYLIGHT
+    a *= 1.-before*lit; before *= 1.-lit;
+    #endif
+    rgb = mix(rgb,fogColor,before);
     sum = vec4(rgb*a,a);
   }
   // what of the ground is before them covers them, and a hill goes into them softly
@@ -432,7 +447,12 @@ void main() {
     vec2 over = eye.xy + (local-eye.xy)*(high-eye.z)/up; // where the same look goes through the veil
     float some = clamp(coverAt(over,pixel).x-cover.y*.5,0.,1.);
     float a = .5*smoothstep(.6-.25*some,1.-.3*some,veil(over))*smoothstep(.05,.4,some)*veiled*edge;
-    sum += (1.-sum.a)*vec4(mix(taken(ICE),fogColor,airTo(length(look)*(high-eye.z)/up*sun.w))*a,a);
+    vec3 ice = taken(ICE);
+    float before = airTo(length(look)*(high-eye.z)/up*sun.w);
+    #ifdef DAYLIGHT
+    ice *= tint; a *= 1.-before*lit; before *= 1.-lit;
+    #endif
+    sum += (1.-sum.a)*vec4(mix(ice,fogColor,before)*a,a);
   }
   if (flash.w > 0.) {
     vec2 d = (local-flash.xy)/flash.z;

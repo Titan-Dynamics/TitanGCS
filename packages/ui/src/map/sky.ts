@@ -3,18 +3,18 @@ import type { Map as GlMap, SkySpecification } from 'maplibre-gl'
 import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { readSetting } from '../stores/index.ts'
 import { rgbOf, type TokenName } from '../theme/tokens.ts'
+import { hazeOf, skyOf, timeOfDay } from './daylight.ts'
 import { cameraEye } from './eye.ts'
 import type { Air } from './fog.ts'
 import { glCameraOf } from './internals.ts'
 
 /**
  * The setting for how much of the way to the horizon is in haze, in percent: 100 has it over the last three tenths of the
- * ground, as TP's 3D map has its own; 0 has none. By the maintainer half of that until it is changed, so that twice as much is
- * clear.
+ * ground, as TP's 3D map has its own; 0 has none. Until it is changed it is that of the Time of day (daylight.ts hazeOf).
  */
-export const HAZE = 'Map_Haze', HAZE_DEFAULT = 50
+export const HAZE = 'Map_Haze'
 /** 0 for none to 1 for all of it */
-export const haze = (): number => Math.min(1, Math.max(0, readSetting(HAZE, HAZE_DEFAULT) / 100))
+export const haze = (): number => Math.min(1, Math.max(0, readSetting(HAZE, hazeOf(timeOfDay())) / 100))
 /** The HUD's sky, half way to white, as the 3D map had it. TP Map3D.SkyColors. */
 const lighter = (name: TokenName): string => `rgb(${rgbOf(name).map((v) => Math.round(v * 0.5 + 127.5)).join(' ')})`
 /**
@@ -35,5 +35,5 @@ export function airOf(map: GlMap): Air {
   const color = rgbOf('map.sky3d.horizon').map((v) => (v * 0.5 + 127.5) / 255) as unknown as Air['color']
   // where MapLibre stops drawing the ground, in its own units (6.22 Camera.projectedCamera.farZ, as camera.ts depthRange reaches its camera)
   const far = glCameraOf(map)?.projectedCamera?.farZ ?? Infinity
-  return { color, metersPerUnit: metersPerPixel(map.getCenter().lat, map.getZoom()), invReach: 1 / (50_000 * (1 - 0.75 * haze())), invHeight: 1 / AIR_HEIGHT, eye: cameraEye(map).alt, far }
+  return { color, metersPerUnit: metersPerPixel(map.getCenter().lat, map.getZoom()), invReach: 1 / (50_000 * (1 - 0.75 * haze())), invHeight: 1 / AIR_HEIGHT, eye: cameraEye(map).alt, far, amount: 1 - skyOf(map) }
 }

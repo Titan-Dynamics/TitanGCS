@@ -3,12 +3,15 @@
  * the sensor of an FPV camera and, for the analog one, its radio link. The maintainer's ardupilot-sitl, sitl_video.py Renderer.
  */
 import { cameraPicture, isAnalog, type CameraMode } from '@tgcs/core/api/services-camera.ts'
+import { OFF } from '@tgcs/core/map3d/daylight.ts'
 import { metersPerWorld } from '@tgcs/core/util/mercator.ts'
+import { MADE_BASE, madeBase, madeCover, madeFrom, madeOver } from '../../map/made-clouds.ts'
 import { Clipmap } from './clipmap.ts'
 import { deckAt, SkyClouds } from './clouds.ts'
 import { bindProgram, filter, program, sharpen, target, type GL, type Program, type Target, type Values } from './gl.ts'
 import { HEIGHT, IMAGE, mercator, TILE } from './layers.ts'
 import { DROP_FLOATS, MOST_DROPS } from './lens.ts'
+import { Daylight, PLAIN, type Time } from './light.ts'
 import { NOISE, noisePicture } from './noise.ts'
 import { RainOnLens, streakFragment, streakVertex, waterFragment, waterVertex, wetFragment, type Rain } from './rain.ts'
 import * as shaders from './shaders.ts'
@@ -25,7 +28,6 @@ const RINGS = 540, SEGMENTS = 720, RING_FIRST = 0.4, RING_LAST = 160_000
 export const CAMERA_HEIGHT = 0.4
 /** the texture unit of the clouds' picture, after the ground's */
 const CLOUDS = 5
-const SUN_ELEVATION = 40, CLOUD_BASE = 2400, CLOUD_COVER = 0.42
 /**
  * The lens: vertical field of view at its center (degrees), barrel distortion, color fringing; the sensor: saturation, noise, how
  * much a bright light smears down its column, darker corners, s to read it out; how wide open it is for a drop on the glass, in
@@ -43,6 +45,8 @@ export interface View {
   roll: number; pitch: number; yaw: number
   /** the motors turn */
   shake: boolean
+  /** the ground's height where it started, once that is known */
+  home?: number | undefined
 }
 type Vec3 = [number, number, number]
 type Axes = readonly [Vec3, Vec3, Vec3]
@@ -82,6 +86,8 @@ export class Shared {
   readonly noise: WebGLTexture
   /** the clouds the map shows */
   readonly clouds: SkyClouds
+  /** the Time of day of Map Settings */
+  time: Time = { kind: OFF, hour: 0 }
   /** the scene's edges are smoothed with so many samples */
   readonly samples: number
   readonly #triangle: WebGLVertexArrayObject
@@ -185,6 +191,8 @@ export class Renderer {
   #waiting: Waiting[] = []
   #buffers: WebGLBuffer[] = []
   #exposure = 0.6
+  readonly #daylight = new Daylight()
+  #light = PLAIN
   /** the place the clouds and the ground's grain are laid out from, Mercator */
   #anchor: { x: number; y: number } | undefined
   /** m the wind has carried the clouds, east and north */
@@ -278,17 +286,18 @@ export class Renderer {
     if (!this.#anchor || Math.hypot(here.x - this.#anchor.x, here.y - this.#anchor.y) * meters > 200_000) this.#anchor = here
     this.#drift[0] += wind[0] * dt
     this.#drift[1] += wind[1] * dt
-    // mid-morning, as in most of the imagery
-    const azimuth = ((view.lat >= 0 ? 150 : 30) * Math.PI) / 180, elevation = (SUN_ELEVATION * Math.PI) / 180
-    const sun: Vec3 = [Math.sin(azimuth) * Math.cos(elevation), Math.cos(azimuth) * Math.cos(elevation), Math.sin(elevation)]
+    const light = this.#light = this.#daylight.at(this.#shared.time, view), sun = light.sun
     const above = alt - this.#ground
     // none of it is over the clouds it falls from
-    const base = this.#shared.clouds.sky?.base ?? this.#ground + CLOUD_BASE, wet = this.#rain
-    wet.step(dt, alt < base ? rain : { ...rain, rate: 0 }, { x: (here.x - this.#anchor.x) * meters, y: (this.#anchor.y - here.y) * meters, alt }, axes, view.shake, w / h)
+    // the clouds made up are the map's, in its light, and with Time of day Off its own: over the ground here, and with the simulator's wind
+    const own = this.#shared.time.kind === OFF, made = own ? this.#ground + MADE_BASE : madeBase(view.home ?? this.#ground, alt), cam = [(here.x - this.#anchor.x) * meters, (this.#anchor.y - here.y) * meters] as const
+    const base = this.#shared.clouds.sky?.base ?? made, wet = this.#rain
+    wet.step(dt, alt < base ? rain : { ...rain, rate: 0 }, { x: cam[0], y: cam[1], alt }, axes, view.shake, w / h)
     const common: Values = {
-      u_rain: wet.dark, u_sun: sun, u_cam: [(here.x - this.#anchor.x) * meters, (this.#anchor.y - here.y) * meters, alt], u_noise: 0,
+      u_rain: wet.dark, u_sun: sun, u_sunlight: light.sunlight, u_sun_flat: light.flat, u_disc: light.disc, u_sky_top: light.top, u_sky_toward: light.toward, u_sky_away: light.away, u_cloudlight: light.clouds, u_cam: [...cam, alt], u_noise: 0,
       // clear sky near the layer of clouds, and without Decorative ones
-      u_cloud: [this.#ground + CLOUD_BASE, (this.#shared.clouds.clear ? 0 : CLOUD_COVER) * Math.min(1, Math.max(0, (CLOUD_BASE - 300 - above) / 500)), -this.#drift[0], -this.#drift[1]],
+      u_cloud: [made, this.#shared.clouds.clear ? 0 : madeCover(own ? MADE_BASE - above : made - alt)], u_drift: this.#drift,
+      u_cloud_at: own ? madeFrom(-this.#drift[0], -this.#drift[1]) : madeOver(view.lat, view.lng, Date.now() / 1000, ...cam),
     }
 
     // The scene: the sky first, then the ground from the horizon inwards, so that nearer ground covers further ground. Seen from
@@ -331,7 +340,7 @@ export class Renderer {
 
     const pixel = (t: Target) => [1 / t.width, 1 / t.height], [a1, b1] = f.glow1, [a2, b2] = f.glow2
     // what is seen of the sky in rain: a drop has much of it in it
-    const dull = mixed([0.5, 0.62, 0.85], [0.52, 0.57, 0.62], wet.dark[0])
+    const dull = mixed([0.5, 0.62, 0.85], [0.52, 0.57, 0.62], wet.dark[0]).map((v, i) => v * light.top[i]!) as Vec3
     if (wet.streaks) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, f.scene.frame)
       gl.viewport(0, 0, f.scene.width, f.scene.height)
@@ -365,7 +374,7 @@ export class Renderer {
       u_wet: 4, u_drops: wet.count || wet.rate ? 1 : 0,
       u_scene: 0, u_glow1: 1, u_glow2: 2, u_noise: 3, u_sun_uv: [(su / tx) * 0.5 + 0.5, (sv / ty) * 0.5 + 0.5, front ? 1 : 0],
       u_tan: this.#half, u_src_tan: this.#sceneHalf, u_lens: [m.k1, m.k2, m.fringe], u_turn: this.#turned(axes, m.readout, dt),
-      u_shake: [view.shake ? 0.0007 : 0, 2.3, Math.random()], u_exposure: this.#exposure, u_sun_q: [su * bend, sv * bend],
+      u_shake: [view.shake ? 0.0007 : 0, 2.3, Math.random()], u_exposure: this.#exposure, u_flare: light.sunlight.map((v) => v * light.disc), u_sun_q: [su * bend, sv * bend],
       u_look: [m.saturation, m.grain, m.smear, m.vignette], u_seed: [Math.floor(Math.random() * 4096), Math.floor(Math.random() * 4096)],
     })
     let last = f.camera
@@ -456,7 +465,7 @@ export class Renderer {
     let sum = 0, count = 0
     for (let y = Math.floor(height * 0.3); y < height * 0.9; y += 8) for (let x = Math.floor(width / 6); x < (width * 5) / 6; x += 8, count++) sum += data[y * width + x]!
     const seen = (sum / count - 16) / 219
-    this.#exposure = Math.min(8, Math.max(0.08, this.#exposure * (0.44 / Math.max(seen, 0.03)) ** Math.min(1, first.dt / 0.4)))
+    this.#exposure = Math.min(8, Math.max(0.08, this.#exposure * (this.#light.meter / Math.max(seen, 0.03)) ** Math.min(1, first.dt / 0.4)))
     return { data, width, height, at: first.at }
   }
 

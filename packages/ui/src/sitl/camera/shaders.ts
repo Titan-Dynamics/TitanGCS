@@ -1,5 +1,6 @@
 /** The camera's shaders: the ones of the maintainer's ardupilot-sitl (sitl_video.py), in WebGL 2's language. */
 import { EARTH_RADIUS } from '@tgcs/core/mission/geodesy.ts'
+import { lensFlare, madeClouds, madeSky } from '../../map/made-clouds.ts'
 import { cloudMap } from '../../map/weather-shaders.ts'
 import { HEIGHT, IMAGE } from './layers.ts'
 
@@ -18,11 +19,10 @@ const scene = `${head}
 #define DEM_LEVELS ${HEIGHT.levels}
 #define DEM_N ${HEIGHT.n}.0
 const float EARTH_R = ${EARTH_RADIUS}.0;
-uniform vec3 u_sun;        // towards the sun: east, north, up
+${madeSky}uniform float u_sun_flat; // how much of the sun's light level ground takes, of what it does in the afternoon
 uniform vec3 u_cam;        // the camera: meters east and north of a fixed point, meters above sea level
-uniform vec4 u_cloud;      // cloud base (m above sea level), how much of the sky is cloud, drift so far (m east, north)
-uniform sampler2D u_noise;
-// The weather's clouds, where the map shows them: their height above the camera (m), how much of them is seen from there,
+uniform vec2 u_drift;      // how far the wind has taken the rain's clouds (m east, north)
+${madeClouds}// The weather's clouds, where the map shows them: their height above the camera (m), how much of them is seen from there,
 // how much of the ice high over them, and how much of 1 m a pixel is at 1 m.
 uniform vec4 u_deck;
 uniform float u_live;      // 1 while there are any: they take the place of the ones made up here
@@ -32,27 +32,7 @@ uniform vec2 u_rain;       // how much of the sky is rain cloud, and how much of
 
 // The sky it rains from: one gray, brightest overhead.
 vec3 dullSky(vec3 d) {
-    return vec3(0.56, 0.61, 0.67) * mix(0.72, 1.0, sqrt(clamp(d.z, 0.0, 1.0)));
-}
-
-vec3 skyColor(vec3 d) {
-    float up = clamp(d.z, 0.0, 1.0), mu = dot(d, u_sun);
-    // deep blue overhead, pale and bright towards the horizon, where the path through the air is long
-    vec3 c = mix(vec3(0.12, 0.28, 0.66), vec3(0.52, 0.68, 0.92), pow(1.0 - up, 3.5));
-    c = mix(c, vec3(0.88, 0.91, 0.95), pow(1.0 - up, 12.0) * 0.9);
-    // haze scatters sunlight forward: the sky is brighter and warmer round the sun
-    float g = max(mu, 0.0);
-    c += vec3(1.0, 0.86, 0.66) * (0.16 * pow(g, 3.0) + 0.9 * pow(g, 18.0) + 5.0 * pow(g, 260.0));
-    return c * (0.90 + 0.12 * mu * mu);
-}
-
-float cloudCover(vec2 p) {      // 0..1 over a point of the cloud layer
-    if (u_cloud.y <= 0.0) return 0.0;
-    vec2 q = (p + u_cloud.zw) / 14000.0;
-    float shape = texture(u_noise, q).r + (texture(u_noise, q * 3.1 + 0.31).r - 0.5) * 0.30
-                  + (texture(u_noise, q * 11.0 + 0.57).g - 0.5) * 0.07;
-    float edge = 1.0 - u_cloud.y - (texture(u_noise, q * 0.13 + 0.71).a - 0.5) * 0.4;
-    return smoothstep(edge, edge + 0.30, shape);
+    return u_sky_top * vec3(0.56, 0.61, 0.67) * mix(0.72, 1.0, sqrt(clamp(d.z, 0.0, 1.0)));
 }
 `
 
@@ -71,7 +51,7 @@ in vec2 v_ndc;
 out vec4 f_color;
 void rainCloud(vec3 d) {      // over all that is there, with some of its shape
     if (u_rain.x <= 0.0) return;
-    vec2 at = (u_cam.xy + d.xy * 1100.0 / max(d.z, 0.04) + u_cloud.zw) / 9000.0;
+    vec2 at = (u_cam.xy + d.xy * 1100.0 / max(d.z, 0.04) - u_drift) / 9000.0;
     float shape = texture(u_noise, at).r * 0.6 + texture(u_noise, at * 2.7 + 0.4).r * 0.4 - 0.5;
     f_color.rgb = mix(f_color.rgb, dullSky(d) * (1.0 + 0.55 * shape * smoothstep(0.02, 0.35, d.z)), u_rain.x);
     f_color.a *= 1.0 - u_rain.x;
@@ -83,27 +63,20 @@ void main() {
     if (u_live > 0.5) {
         vec4 cloud = texture(u_clouds, gl_FragCoord.xy * u_scene_px);
         float open = 1.0 - cloud.a * 0.97;
-        c = c * (1.0 - cloud.a) + cloud.rgb + vec3(1.0, 0.94, 0.82) * 300.0 * smoothstep(0.999976, 0.999990, mu) * open;
+        c = c * (1.0 - cloud.a) + cloud.rgb + u_disc * u_sunlight * vec3(1.0, 0.94, 0.82) * 300.0 * smoothstep(0.999976, 0.999990, mu) * open;
         f_color = vec4(c, open);
         rainCloud(d);
         return;
     }
-    // The cloud layer is a shell round the Earth: it comes down to the horizon instead of running on for ever.
-    float dz = max(u_cloud.x - u_cam.z, 1.0);
-    float t = -EARTH_R * d.z + sqrt(EARTH_R * EARTH_R * d.z * d.z + 2.0 * EARTH_R * dz + dz * dz);
+    float t = cloudAway(d.z, u_cam.z);
     vec2 at = u_cam.xy + d.xy * t;
-    float cover = cloudCover(at);
-    // Lit from the sun's side: where there is less cloud that way, this part catches the light.
-    float lit = clamp(0.55 + (cover - cloudCover(at + u_sun.xy * 500.0)) * 1.6, 0.0, 1.0);
-    float thick = smoothstep(0.1, 1.0, cover);
-    vec3 cloud = mix(vec3(0.50, 0.56, 0.66), vec3(1.45, 1.42, 1.36), lit * (1.0 - 0.45 * thick));   // from below: gray bases
-    cloud += vec3(1.0, 0.9, 0.72) * pow(max(mu, 0.0), 10.0) * (1.0 - thick) * 2.2;   // thin cloud glows against the sun
-    float far = 1.0 - exp(-t / 50000.0);
+    float cover = cloudCover(at), far = cloudHaze(t);
+    vec3 cloud = cloudShine(at, cover, mu, u_sun, u_cloudlight, u_disc * u_sunlight);
     cloud = mix(cloud, skyColor(normalize(vec3(d.xy, 0.0))), far);
     c = mix(c, cloud, cover * (1.0 - 0.6 * far));
     float through = 1.0 - cover * 0.97;
     // the sun's disc, far brighter than anything else: the lens and the sensor make the rest of it
-    c += vec3(1.0, 0.94, 0.82) * 300.0 * smoothstep(0.999976, 0.999990, mu) * through;
+    c += u_disc * u_sunlight * vec3(1.0, 0.94, 0.82) * 300.0 * smoothstep(0.999976, 0.999990, mu) * through;
     f_color = vec4(c, through);       // alpha: how much of the sun shows here (the ground writes 0)
     rainCloud(d);
 }
@@ -141,7 +114,7 @@ void main() {
         float c = gathered(solid(coverAt(p, pixel)), p);
         if (c > 0.01) {
             vec4 seen = volume(p, to * (under ? 0.055 : -0.055) / length(puffs[0].zw), threshold(c));
-            vec3 light = cloudLight(seen, under, mu);
+            vec3 light = u_cloudlight * cloudLight(seen, under, mu);
             float far = airTo(t);
             float a = seen.a * smoothstep(0.01, 0.08, c) * u_deck.y * (1.0 - 0.6 * far) * (1.0 - smoothstep(90000.0, 160000.0, t));
             sum = vec4(mix(light, haze, far) * a, a);
@@ -155,7 +128,7 @@ void main() {
         vec2 cover = coverAt(p, pixel);
         float some = clamp(cover.x - cover.y * 0.5, 0.0, 1.0), far = airTo(t);
         float a = 0.5 * smoothstep(0.6 - 0.25 * some, 1.0 - 0.3 * some, veil(p)) * smoothstep(0.05, 0.4, some) * u_deck.z * (1.0 - smoothstep(60000.0, 120000.0, t));
-        sum += (1.0 - sum.a) * vec4(mix(ICE, haze, far) * a, a);
+        sum += (1.0 - sum.a) * vec4(mix(ICE * u_cloudlight, haze, far) * a, a);
     }
     f_color = sum;
 }
@@ -272,24 +245,25 @@ void main() {
 
     // The pictures were taken in sunshine, so slopes are only nudged towards or away from the sun. Clouds shade them.
     vec3 n = normalize(v_normal);
-    float relief = mix(1.0, clamp(dot(n, u_sun) / u_sun.z, 0.3, 1.6), 0.6);
+    // A low sun's light is not told by its height alone, or each slope would be black or white.
+    float high = max(u_sun.z, 0.3), relief = mix(1.0, clamp((dot(n, u_sun) + high - u_sun.z) / high, 0.3, 1.6), 0.6);
     float z = u_cam.z + v_rel.z;
     float dist = length(v_rel), shade;
     if (u_live > 0.5) {
         shade = 0.0;
         float over = u_cam.z + u_deck.x - z;
         if (over > 0.0) {
-            vec2 p = (v_en + u_sun.xy * (over / u_sun.z)) * vec2(1.0, -1.0);
+            vec2 p = (v_en + u_sun.xy * (over / high)) * vec2(1.0, -1.0);
             float pixel = dist * u_deck.w / sqrt(max(abs(v_rel.z) / dist, 0.02));
             sizesFor(pixel);
             float c = gathered(solid(coverAt(p, pixel)), p), limit = threshold(c);
             if (c > 0.01) shade = smoothstep(limit, limit + 0.1, coarse(p, vec3(0.6, 0.16, 0.05))) * smoothstep(0.01, 0.08, c);
         }
-    } else shade = cloudCover(wp + u_sun.xy * ((u_cloud.x - z) / u_sun.z));
+    } else shade = cloudCover(wp + u_sun.xy * ((u_cloud.x - z) / high));
     float shadow = 1.0 - 0.62 * shade;
-    vec3 light = vec3(1.0, 0.95, 0.87) * relief * shadow * 0.80 + vec3(0.50, 0.62, 0.80) * 0.24;
+    vec3 light = u_sunlight * vec3(1.0, 0.95, 0.87) * relief * shadow * 0.80 * u_sun_flat + u_sky_top * vec3(0.50, 0.62, 0.80) * 0.24;
     // in the rain it comes from all of the sky, and wet ground is darker
-    light = mix(light, vec3(0.92, 0.97, 1.02) * 0.27 * mix(1.0, n.z, 0.5), u_rain.x);
+    light = mix(light, u_sky_top * vec3(0.92, 0.97, 1.02) * 0.27 * mix(1.0, n.z, 0.5), u_rain.x);
     vec3 c = mix(albedo, pow(albedo, vec3(1.12)) * 0.82, u_rain.x) * 3.4 * light;
 
     // Air between here and there: it dims what is far, blue first, and adds its own light.
@@ -389,6 +363,7 @@ uniform vec3 u_lens;         // barrel distortion k1, k2; color fringing
 uniform vec3 u_turn;         // how far the camera turns while the sensor is read out: about its right, up and back (rad)
 uniform vec3 u_shake;        // airframe vibration: amplitude (tan units), cycles down the picture, phase
 uniform float u_exposure;
+uniform vec3 u_flare;        // the sun's light in the lens, by the time of day
 uniform vec2 u_sun_q;        // the sun in the picture (same units as v_q * u_tan)
 uniform vec4 u_look;         // saturation, sensor noise, vertical smear (CCD), vignette
 uniform vec2 u_seed;
@@ -407,33 +382,14 @@ float hash(vec2 p) {
     q += dot(q, q.yzx + 33.33);
     return fract((q.x + q.y) * q.z);
 }
-float spot(vec2 p, vec2 at, float size, float soft) {
-    return 1.0 - smoothstep(size * (1.0 - soft), size, length(p - at));
-}
-float ring(vec2 p, vec2 at, float size, float width) {
-    float d = (length(p - at) - size) / width;
-    return exp(-d * d);
-}
-// Sunlight bouncing about inside the lens: a veil and rays round the sun, and ghosts strung along the line
-// from it through the middle of the picture.
-vec3 flare(vec2 p, vec2 s) {
+${lensFlare}
+// what only a real camera has
+vec3 smeared(vec2 p, vec2 s) {
     vec2 d = p - s;
-    float r = length(d), a = atan(d.y, d.x);
-    vec3 c = vec3(1.0, 0.90, 0.74) * (0.05 / (0.02 + r * r * 5.0) + 0.035 * exp(-r * 1.1));
-    float rays = pow(abs(cos(a * 3.0 + 0.6)), 140.0) + 0.35 * pow(abs(cos(a * 3.0 + 2.17)), 60.0);
-    c += vec3(1.0, 0.86, 0.66) * rays * 0.30 * exp(-r * 4.5);
-    c += vec3(0.30, 0.50, 1.00) * spot(p, s * -0.32, 0.10, 0.7) * 0.050;
-    c += vec3(1.00, 0.55, 0.22) * spot(p, s * -0.55, 0.045, 0.35) * 0.090;
-    c += vec3(0.35, 1.00, 0.55) * spot(p, s * -0.83, 0.15, 0.25) * 0.028;
-    c += vec3(0.85, 0.45, 1.00) * ring(p, s * -1.25, 0.26, 0.018) * 0.060;
-    c += vec3(1.00, 0.80, 0.45) * spot(p, s * 0.42, 0.030, 0.5) * 0.090;
-    c += vec3(0.45, 0.75, 1.00) * spot(p, s * 0.16, 0.070, 0.6) * 0.040;
-    c += vec3(1.00, 0.35, 0.25) * ring(p, s, 0.42, 0.012) * 0.022 + vec3(0.25, 0.45, 1.00) * ring(p, s, 0.45, 0.014) * 0.020;
     // smears and dust on the glass light up near the sun
     float dirt = pow(texture(u_noise, p * 0.23 + 0.4).a, 3.0) * 0.5 + pow(texture(u_noise, p * 2.3).g, 9.0) * 1.2;
-    c += vec3(1.0, 0.92, 0.80) * dirt * 0.07 * exp(-r * 2.6);
-    c += vec3(1.0) * u_look.z * exp(-pow(d.x / 0.014, 2.0));      // a CCD smears a bright light down its column
-    return c;
+    return vec3(1.0, 0.92, 0.80) * dirt * 0.07 * exp(-length(d) * 2.6)
+        + vec3(1.0) * u_look.z * exp(-pow(d.x / 0.014, 2.0));      // a CCD smears a bright light down its column
 }
 void main() {
     vec2 p = v_q * u_tan;
@@ -458,7 +414,7 @@ void main() {
     c *= u_exposure;
     vec2 uv = sceneUV(p, 1.0);
     c += texture(u_glow1, uv).rgb * 0.30 + texture(u_glow2, uv).rgb * 0.55;      // light spilling round bright things
-    c += flare(p, u_sun_q) * v_sun * u_exposure * 7.0;
+    c += u_flare * (veil(p, u_sun_q) + flare(p, u_sun_q) + smeared(p, u_sun_q)) * v_sun * u_exposure * 7.0;
     c *= 1.0 - u_look.w * smoothstep(0.0, 1.0, r2 / dot(u_tan, u_tan));          // the corners of a wide lens are darker
 
     // The sensor's response: highlights roll off into white, then gamma.

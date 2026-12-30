@@ -5,6 +5,7 @@ import type { ShownSky } from '../../map/shown-sky.ts'
 import { Encoder } from './encoder.ts'
 import { HEIGHT, mercator, tileHeight, type Fetched } from './layers.ts'
 import { CAMERA_HEIGHT, Renderer, Shared, type Picture, type View } from './renderer.ts'
+import type { Time } from './light.ts'
 import type { Rain } from './rain.ts'
 import { TileStore } from './tiles.ts'
 import { altitudeOf, ON_GROUND, Track } from './track.ts'
@@ -19,6 +20,8 @@ export type ToCamera =
   | { t: 'preview'; instance: number; on: boolean }
   /** the clouds of the map's weather, for all of them; without it they have clouds of their own, or none with `clear` */
   | { t: 'sky'; sky: ShownSky | undefined; clear: boolean }
+  /** the Time of day of Map Settings, for all of them */
+  | { t: 'time'; time: Time }
 export type FromCamera =
   | { t: 'picture'; instance: number; picture: { data: Uint8Array<ArrayBuffer>; key: boolean; at: number } | null }
   | { t: 'preview'; instance: number; width: number; height: number; data: Uint8ClampedArray<ArrayBuffer> }
@@ -37,7 +40,7 @@ const PREVIEW_WIDTH = 320
 type Settings = Extract<CameraFeed, { t: 'set' }>
 
 let shared: Shared | undefined
-let sky: ShownSky | undefined, clear = true
+let sky: ShownSky | undefined, clear = true, time: Time | undefined
 function graphics(): Shared {
   if (shared) return shared
   const canvas = new OffscreenCanvas(1, 1)
@@ -46,6 +49,7 @@ function graphics(): Shared {
   if (!gl) throw new Error("This computer's graphics can't draw the camera's picture")
   shared = new Shared(gl)
   shared.clouds.set(sky, clear)
+  if (time) shared.time = time
   return shared
 }
 
@@ -119,7 +123,7 @@ class Drawer {
     const pose = this.#track.sample(Date.now())
     if (pose) {
       const { height, ...at } = pose
-      this.#held = { view: { ...at, alt: altitudeOf(height, this.#home, this.armed) + CAMERA_HEIGHT, shake: this.armed === true }, at: now }
+      this.#held = { view: { ...at, alt: altitudeOf(height, this.#home, this.armed) + CAMERA_HEIGHT, shake: this.armed === true, home: this.#home }, at: now }
     }
     return this.#held && now - this.#held.at < HOLD_MS ? this.#held.view : undefined
   }
@@ -236,6 +240,11 @@ self.onmessage = ({ data: m }: MessageEvent<ToCamera>) => {
   if (m.t === 'sky') {
     ;({ sky, clear } = m)
     return shared?.clouds.set(sky, clear)
+  }
+  if (m.t === 'time') {
+    ;({ time } = m)
+    if (shared) shared.time = time
+    return
   }
   const drawer = drawers.get(m.instance)
   switch (m.t) {

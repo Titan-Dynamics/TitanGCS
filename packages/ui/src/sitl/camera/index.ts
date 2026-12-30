@@ -1,15 +1,18 @@
 /** The main window's part in the simulated vehicles' cameras: it has a worker draw them, and brings the pictures to the services, which stream them. */
 import { create } from 'zustand'
+import { HOUR_DEFAULT, OFF } from '@tgcs/core/map3d/daylight.ts'
 import type { CameraOptions, SitlCamera } from '@tgcs/core/api/services-camera.ts'
 import { showError } from '../../components/dialogs.tsx'
 import { cloudKind } from '../../map/cloud-setting.ts'
+import { HOUR, timeOfDay } from '../../map/daylight.ts'
 import { rainAt, useShownRain, useShownSky, type ShownSky } from '../../map/shown-sky.ts'
 import { services } from '../../stores/clients.ts'
-import { onSettings } from '../../stores/settings.ts'
+import { onSettings, readSetting } from '../../stores/settings.ts'
 import { readField, useVehicles } from '../../stores/vehicles.ts'
 import { simulated, useSitl } from '../run.ts'
 import type { FromCamera, ToCamera } from './camera.worker.ts'
 import { mercator } from './layers.ts'
+import type { Time } from './light.ts'
 
 /** How the drawing of each goes, by instance. */
 export interface Drawn { fps: number; /** tiles still to come */ loading: number; online: boolean }
@@ -59,6 +62,7 @@ function open(instance: number): void {
   if (!worker) {
     worker = start()
     tell({ t: 'sky', sky, clear })
+    tell({ t: 'time', time })
   }
   tell({ t: 'open', instance })
   about(instance)
@@ -103,12 +107,22 @@ function followSky(): void {
   tell({ t: 'sky', sky, clear })
 }
 
+/** The map's sun (map/daylight.ts). */
+let time: Time = { kind: OFF, hour: HOUR_DEFAULT }
+function followTime(): void {
+  const kind = timeOfDay(), hour = readSetting(HOUR, HOUR_DEFAULT)
+  if (kind === time.kind && hour === time.hour) return
+  time = { kind, hour }
+  tell({ t: 'time', time })
+}
+
 /** The main window alone. */
 export function followCameras(): void {
   useSitl.subscribe(sync)
   useShownSky.subscribe(followSky)
-  onSettings(followSky)
+  onSettings(() => { followSky(); followTime() })
   followSky()
+  followTime()
   sync()
   setInterval(() => { for (const instance of feeds.keys()) about(instance) }, 1000)
 }

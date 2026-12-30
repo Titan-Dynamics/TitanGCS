@@ -1,10 +1,11 @@
+import { AFTERNOON, GOLDEN_HOUR, HOUR_DEFAULT, OFF, REALTIME, SET_TIME } from '@tgcs/core/map3d/daylight.ts'
 import { ELEVATION_SOURCES } from '@tgcs/core/api/services.ts'
 import { SHOW_COT } from '../../map/tak.tsx'
 import { ELEVATION_SOURCE, elevationSource } from '@tgcs/core/api/services-config.ts'
 import { TfrStatus } from '../../map/airspace/Airspace.tsx'
 import { ADSB_MOST, ADSB_MOST_DEFAULT, ADSB_MODELS } from '../../map/airspace/traffic.ts'
 import { showWindow } from '../../windows/WindowHost.tsx'
-import { Button, Checkbox, ColorField, Dialog, Info, NumberField, prompt, Select, showError } from '../../components/index.ts'
+import { Button, Checkbox, ColorField, Dialog, Info, NumberField, prompt, Select, showError, Slider } from '../../components/index.ts'
 import { lineColors } from '../../map/index.ts'
 import { LENGTH, LINES } from '../../map/ModelLayer.tsx'
 import { ProviderPicker } from '../../map/ProviderPicker.tsx'
@@ -12,8 +13,9 @@ import { desktop, readSetting, useSetting, useSettingsFrom, writeSetting } from 
 import { HEIGHTS } from '../../map/wind.ts'
 import { WIND_HEIGHT } from '../../map/use-wind.ts'
 import { TRACKPAD } from '../../map/camera.ts'
-import { HAZE, HAZE_DEFAULT } from '../../map/sky.ts'
+import { HAZE } from '../../map/sky.ts'
 import { CLOUDS, useCloudKind } from '../../map/cloud-setting.ts'
+import { clockOf, hazeOf, HOUR, TIME_OF_DAY } from '../../map/daylight.ts'
 import { allKeys as all3D, COLOR, COLOR2, defaults as in3D, hasOwnColors, keys as keys3D, toArgb, useMap3D } from '../../map3d/settings.ts'
 import { COORD_SYSTEMS, coordSystem } from '../../map/coords.ts'
 import { css } from '../../theme/tokens.ts'
@@ -36,7 +38,7 @@ const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{sa
 const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
   'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'MapType', ELEVATION_SOURCE, 'mapCache',
-  'Weather_Wind', WIND_HEIGHT, CLOUDS, 'Weather_Rain', 'showairports', 'ShowNoFly', SHOW_COT, 'showtfr', 'enableadsb', ADSB_MOST, ADSB_MODELS, 'ClickSwapMAV',
+  'Weather_Wind', WIND_HEIGHT, CLOUDS, TIME_OF_DAY, HOUR, 'Weather_Rain', 'showairports', 'ShowNoFly', SHOW_COT, 'showtfr', 'enableadsb', ADSB_MOST, ADSB_MODELS, 'ClickSwapMAV',
   ...all3D.filter((k) => k !== keys3D.hud), HAZE, TRACKPAD,
 ]
 /**
@@ -54,6 +56,9 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   const [elevation, setElevation] = useSetting(ELEVATION_SOURCE, 'SRTM')
   const [access, setAccess] = useSetting('mapCache', 'ServerAndCache')
   const [clouds, setClouds] = useCloudKind()
+  const [time, setTime] = useSetting(TIME_OF_DAY, OFF as string), [hour, setHour] = useSetting(HOUR, HOUR_DEFAULT)
+  // each comes with its own Haze, whatever it was set to before
+  const chooseTime = (kind: string) => { writeSetting(HAZE, null); setTime(kind) }
   const [wind] = useSetting('Weather_Wind', false), [windHeight, setWindHeight] = useSetting(WIND_HEIGHT, 'Auto')
   const [traffic, setTraffic] = useSetting('enableadsb', false)
   const [most, setMost] = useSetting(ADSB_MOST, ADSB_MOST_DEFAULT)
@@ -110,7 +115,13 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             </div>
             {wind && <Under><span>Wind height:</span><Select label="Wind height" value={windHeight} onChange={setWindHeight} width={150} options={['Auto', ...HEIGHTS.map((h) => String(h.height))].map((v) => ({ value: v, label: v === 'Auto' ? v : `${v} m` }))} /></Under>}
             <Line label="Clouds"><Select label="Clouds" value={clouds} onChange={setClouds} width={182} options={[{ value: 'Off', label: 'Off' }, { value: 'Decorative', label: 'Decorative' }, { value: 'Realtime', label: 'Realtime' }]} /></Line>
-            <Amount label="Haze" setting={HAZE} first={HAZE_DEFAULT} min={0} max={100} step={10} decimals={0} unit="%" />
+            <Line label="Time of day">
+              <Select label="Time of day" value={time} onChange={chooseTime} width={182} options={[
+                { value: OFF, label: 'Off' }, { value: AFTERNOON, label: 'Afternoon' }, { value: GOLDEN_HOUR, label: 'Golden hour' }, { value: REALTIME, label: 'Realtime' }, { value: SET_TIME, label: 'Set time' },
+              ]} />
+            </Line>
+            {time === SET_TIME && <Under><span className="mono">{clockOf(hour)}</span><span className="grow fx"><Slider label="Hour of the day" value={hour} min={0} max={24} step={0.25} onChange={setHour} /></span></Under>}
+            <Amount label="Haze" setting={HAZE} first={hazeOf(time)} min={0} max={100} step={10} decimals={0} unit="%" />
           </Group>
           <Group title="Overlays">
             <Toggle label="Airports" setting="showairports" />

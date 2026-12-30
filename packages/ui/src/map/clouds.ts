@@ -2,13 +2,14 @@
  * The clouds over the map: TP's three layers (Scene/CloudField.cs, Rendering/Shaders.cs), a sheet of each round the camera
  * with weather shading, thinning out towards its edge and into the haze. They are above the vehicle, and
  * there while the camera is under them: from above, as the map is in 2D, there are none. They are the Decorative ones of the
- * Clouds setting (cloud-setting.ts); the Realtime ones are the weather's own (#renderDeck).
+ * Clouds setting (cloud-setting.ts) with Time of day Off: with a sun they are the sky's own (atmosphere.ts). The Realtime ones are the weather's (#renderDeck).
  */
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as GlMap } from 'maplibre-gl'
 import {
   BufferAttribute, BufferGeometry, Camera, DataTexture, DoubleSide, ExternalTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoBlending, PlaneGeometry, RawShaderMaterial, RedFormat, RepeatWrapping, Scene,
   UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from 'three'
+import { HOUR_DEFAULT, OFF } from '@tgcs/core/map3d/daylight.ts'
 import {
   CLOUD_FADE, CLOUD_LAYERS, CLOUD_SEED, CLOUD_TEXTURE, cloudBase, cloudTexture, DEFAULT_DENSITY, MAX_DENSITY,
 } from '@tgcs/core/map3d/clouds.ts'
@@ -18,10 +19,12 @@ import { multiply } from '@tgcs/core/map3d/matrix.ts'
 import { fogRange, viewRadius } from '@tgcs/core/map3d/tiles.ts'
 import { deckFragment, deckVertex, overFragment, overVertex, skyCloudFragment } from './weather-shaders.ts'
 import { fastRef } from '../stores/index.ts'
-import { onSettings } from '../stores/settings.ts'
+import { onSettings, readSetting } from '../stores/settings.ts'
 import { useVehicles } from '../stores/vehicles.ts'
 import { rgbOf } from '../theme/tokens.ts'
+import { Atmosphere, ATMOSPHERE } from './atmosphere.ts'
 import { viewHeight } from './camera.ts'
+import { daylightOf, HOUR, partOf, skyOf, timeOfDay } from './daylight.ts'
 import { driftDelay } from './drift.ts'
 import { cameraEye } from './eye.ts'
 import { baseOf } from './poses.ts'
@@ -34,6 +37,7 @@ import type { Reading } from './weather.ts'
 import { isReady, rendererOf } from './scene3d.ts'
 import { mapSight, repaint } from './sight.ts'
 import { haze } from './sky.ts'
+import { GLARE, SunGlare } from './sun-glare.ts'
 
 /** a sheet in meters east and north of the eye's place, at a height above sea level */
 const vertex = `precision highp float;
@@ -79,6 +83,10 @@ class Clouds implements CustomLayerInterface {
   #base = NaN
   #deck: ReturnType<typeof deckOf> | undefined
   #height = NaN
+  /** whether the deck is made for a sky by the time of day (daylight.ts) */
+  #lit = false
+  /** the sky by the time of day, while it is on the map */
+  sky: Atmosphere | undefined
   readonly #lightning = new Lightning()
   readonly #still = matchMedia('(prefers-reduced-motion: reduce)')
   #at = 0
@@ -114,9 +122,15 @@ class Clouds implements CustomLayerInterface {
     })), { matrixAutoUpdate: false, frustumCulled: false }))
   }
   render(gl: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput): void {
+    const lit = timeOfDay() !== OFF
+    if (lit !== this.#lit) {
+      this.#deck?.dispose()
+      this.#deck = undefined
+      this.#lit = lit
+    }
     const weather = weatherSky.get(this.#map)
     if (weather) return this.#renderDeck(gl, args, weather)
-    if (cloudKind() !== 'Decorative') return
+    if (cloudKind() !== 'Decorative' || (lit && !this.sky?.unable)) return
     const map = this.#map, eye = cameraEye(map)
     // from far above there are none: the highest is a few kilometers over the ground
     if (eye.alt > HIGHEST) return
@@ -194,7 +208,7 @@ class Clouds implements CustomLayerInterface {
     // the ice far over them is only seen in the sky
     const veiled = Math.min(1, Math.max(0, under / RISE))
     if (strength > 0 || veiled > 0) {
-      const deck = this.#deck ??= deckOf(), u = deck.material.uniforms
+      const deck = this.#deck ??= deckOf(this.#lit), u = deck.material.uniforms
       // all of the view from above, and as far as the ground is drawn from the side
       const radius = viewRadius(Math.max(1, eye.alt - map.getCenterElevation()))
       // The view is as wide as that at its middle, which is at the height of a vehicle it goes with: clouds far under one have more of it
@@ -206,6 +220,12 @@ class Clouds implements CustomLayerInterface {
       u.bend.value = under > 0 ? reach / meter / (2 * EARTH) : 0
       const noon = (c.y < 0.5 ? 150 : 30) * DEG, up = SUN * DEG
       u.sun.value.set(Math.sin(noon) * Math.cos(up), -Math.cos(noon) * Math.cos(up), Math.sin(up), reach / meter)
+      if (this.#lit) {
+        const { light, clouds: tint } = daylightOf(map, haze()), part = skyOf(map)
+        u.tint.value.set(...partOf(tint, part))
+        u.lit.value = part
+        if (part > 0) u.sun.value.set(light.dir[0], -light.dir[1], light.dir[2], reach / meter)
+      }
       u.height.value = this.#height * meter / reach
       // the last two rows of the matrix are the depth and w: the one is a line of the other
       const m = args.defaultProjectionData.mainMatrix, row = (i: number) => [m[i]!, m[i + 4]!, m[i + 8]!] as const, z = row(2), into = row(3)
@@ -270,12 +290,13 @@ export const hillsAt = (each: number): number => {
 }
 /** where the ice high over the clouds is, in meters */
 const VEIL = 8000
-function deckOf() {
+function deckOf(lit: boolean) {
   const uniforms = {
+    tint: { value: new Vector3(1, 1, 1) }, lit: { value: 0 },
     place: { value: new Matrix4() }, reach: { value: 1 }, height: { value: 0 }, bend: { value: 0 }, sun: { value: new Vector4() }, groundDepth: { value: null as ExternalTexture | null }, pixels: { value: new Vector2() }, depths: { value: new Vector4() }, eye: { value: new Vector3() }, strength: { value: 0 }, high: { value: 0 }, veiled: { value: 0 }, flash: { value: new Vector4() },
     fog: { value: new Vector3() }, fogColor: { value: new Vector3() }, ...CloudMap.uniforms(), ...RainMap.uniforms(), raining: { value: 0 }, colored: { value: 1 }, grain: { value: 1 / COARSE },
   }
-  const material = Object.assign(new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: deckVertex, fragmentShader: deckFragment, forceSinglePass: true, blending: NoBlending, depthTest: false, depthWrite: false, side: DoubleSide }), { uniforms })
+  const material = Object.assign(new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: deckVertex, fragmentShader: deckFragment, ...(lit && { defines: { DAYLIGHT: 1 } }), forceSinglePass: true, blending: NoBlending, depthTest: false, depthWrite: false, side: DoubleSide }), { uniforms })
   const geometry = new PlaneGeometry(2, 2, 96, 96)
   const mesh = Object.assign(new Mesh(geometry, material), { frustumCulled: false })
   const scene = new Scene()
@@ -291,12 +312,13 @@ const maps = new WeakSet<GlMap>()
 /** what else is drawn at a height, in MapLibre's own picture: seen before the clouds, so drawn after them */
 export const OVER = ['vehicle-models', 'scene-3d']
 /**
- * What is to be moved so that the weather lies in its order right under the first of OVER, or last of all: the shadows and the
- * rain on the ground, the clouds, and the wind over them. Imagery that is loaded or exchanged goes on top of them otherwise.
+ * What is to be moved so that the weather lies in its order right under the first of OVER, or last of all: the sky and the air
+ * before the ground, the shadows and the rain on it, the clouds, the wind over them, and the sun's glare over all of it.
+ * Imagery that is loaded or exchanged goes on top of them otherwise.
  */
 export function outOfPlace(order: readonly string[]): { ids: string[]; before: string | undefined } | undefined {
   const before = order.find((id) => OVER.includes(id)), has = (id: string) => order.filter((o) => o === id)
-  const ids = [...order.filter((id) => id.startsWith('weather-')), ...has('clouds'), ...has('wind')]
+  const ids = [...has(ATMOSPHERE), ...order.filter((id) => id.startsWith('weather-')), ...has('clouds'), ...has('wind'), ...has(GLARE)]
   const end = before === undefined ? order.length : order.indexOf(before)
   return ids.every((id, i) => order[end - ids.length + i] === id) ? undefined : { ids, before }
 }
@@ -312,6 +334,13 @@ export function addClouds(map: GlMap, own = true): void {
   const place = () => {
     try {
       if (clouds && !map.getLayer(clouds.id)) map.addLayer(clouds)
+      // Off: not there at all
+      const has = map.getLayer(ATMOSPHERE) !== undefined, wanted = own && timeOfDay() !== OFF
+      if (wanted && !has) {
+        const sky = clouds!.sky = new Atmosphere(map)
+        map.addLayer(sky)
+        map.addLayer(new SunGlare(map, sky))
+      } else if (has && !wanted) for (const id of [GLARE, ATMOSPHERE]) if (map.getLayer(id)) map.removeLayer(id)
       const wrong = outOfPlace(map.getLayersOrder())
       for (const id of wrong?.ids ?? []) map.moveLayer(id, wrong!.before)
     } catch { /* the map is gone, or between two styles */ }
@@ -321,9 +350,11 @@ export function addClouds(map: GlMap, own = true): void {
   map.on('styledata', place)
   if (!own) return
   // as Map Settings has it, at once: nothing else may draw the map for a while
-  let kind = cloudKind()
+  const chosen = () => [cloudKind(), timeOfDay(), readSetting(HOUR, HOUR_DEFAULT)].join()
+  let was = chosen()
   const off = onSettings(() => {
-    if (kind === (kind = cloudKind())) return
+    if (was === (was = chosen())) return
+    place()
     try { repaint(map) } catch { /* gone */ }
   })
   map.once('remove', off)
