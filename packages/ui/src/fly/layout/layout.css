@@ -7,13 +7,20 @@
 .fly-panel>.empty{flex:1 1 0}
 .fly-panel.floating.pn{box-shadow:var(--line-pn),var(--tk-shadow-menu)}
 .fly-panel.floating[data-panel="hud"]{background:var(--tk-video-background)}
+/* the video that floats is taken hold of anywhere, and by its edges, which show under the mouse */
+.fly-stage:not(.editing) .fly-panel.floating[data-panel="hud"]{cursor:grab;touch-action:none}
+.fly-stage:not(.editing) .fly-panel.floating[data-panel="hud"]:active{cursor:grabbing}
+.fly-edges{position:absolute;pointer-events:none;border-radius:var(--r-panel)}
+.fly-edges>.fe-edge{pointer-events:auto}
+.fly-edges>.fe-edge::after{opacity:0;transition:opacity var(--quick)}
+:is(.fly-edges:hover,.fly-panel[data-panel="hud"]:hover~.fly-edges)>.fe-edge::after{opacity:1}
 /* one value, and the dashboard, over a map or a picture: glass, for as long as nothing in it asks to be seen */
 .fly-panel.value{border-radius:var(--tk-dashboard-radius)}
 .fly-panel.value.floating{box-shadow:var(--tk-shadow-menu)}
 .fly-panel.floating.tiles{background:none;box-shadow:none}
 .fly-panel.floating:is(.value,.tiles) .dash>.tile[data-level="normal"]:not(.warned){background:var(--glass)!important;backdrop-filter:var(--frost)}
 .fly-panel.value .dash{border-radius:inherit}
-:is(.fly-canvas.moving>.fly-panel,.fly-canvas.moving>.fly-bar,.fly-canvas.moving>.fe>.fe-box){transition:left var(--long) var(--ease-move),top var(--long) var(--ease-move),width var(--long) var(--ease-move),height var(--long) var(--ease-move)}
+:is(.fly-canvas.moving>.fly-panel,.fly-canvas.moving>.fly-edges,.fly-canvas.moving>.fly-bar,.fly-canvas.moving>.fe>.fe-box){transition:left var(--long) var(--ease-move),top var(--long) var(--ease-move),width var(--long) var(--ease-move),height var(--long) var(--ease-move)}
 .fly-panel.lifted{opacity:.35}
 
 /* a strip of tabs with the open one's page under it, or over it where the strip is at the foot */
@@ -47,30 +54,35 @@
 .fe.dragging .fe-name{opacity:.5}
 .fe-knob{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--float);color:var(--t1);box-shadow:var(--shade-menu)}
 .fe-knob:hover{background:var(--cy);color:var(--on-cy)}
-.fe-knob.minus{position:absolute;left:8px;top:8px;scale:calc(1/var(--s,1));transform-origin:0 0}
-.fe-knob.minus:hover{background:var(--rd);color:var(--on)}
+/* takes it away: in its upper left corner, inside the bracket, and red once it is meant */
+.fe-knob.away{position:absolute;left:8px;top:8px;scale:calc(1/var(--s,1));transform-origin:0 0}
+.fe-knob.away:is(:hover,:focus-visible){background:var(--rd);color:var(--on)}
 .fe-tools{position:absolute;right:8px;top:8px;display:flex;gap:6px;scale:calc(1/var(--s,1));transform-origin:100% 0}
-/* a strip of tabs is no higher than the button */
-.fe-box.small:not(.over)>.minus{top:1px}
-/* a floating one has its minus on its corner, as an icon of a home screen; a small one its other buttons over it, while it is meant */
-.fe-box.over>.minus{left:-9px;top:-9px;z-index:1}
-.fe-box.small.over>.minus{scale:calc(.8/var(--s,1))}
+/* a small one has its buttons over it, while it is meant */
 .fe-box.small>.fe-tools{right:auto;left:50%;top:auto;bottom:100%;translate:-50% 0;transform-origin:50% 100%;padding-bottom:6px;visibility:hidden}
 .fe-box.small.low>.fe-tools{bottom:auto;top:100%;padding:6px 0 0;transform-origin:50% 0}
-.fe-box.small:is(:hover,:focus,:focus-within)>.fe-tools{visibility:visible}
+.fe-box.small>.away{left:5px;top:3px;scale:calc(.85/var(--s,1));visibility:hidden}
+.fe-box.small:is(:hover,:focus,:focus-within)>:is(.fe-tools,.away){visibility:visible}
 .fe-box.small:is(:hover,:focus-within){z-index:40!important}
 /* one that is low and wide, a bar or a strip, has them at its end */
 .fe-box.small.wide>.fe-tools{left:auto;right:8px;top:50%;bottom:auto;translate:0 -50%;transform-origin:100% 50%;padding:0;visibility:visible}
 .fe.dragging>.fe-box.small.wide>.fe-tools{visibility:hidden}
+.fe-box.small.wide>.away{left:8px;top:50%;translate:0 -50%;transform-origin:0 50%}
 .fe-edge{position:absolute;touch-action:none}
-.fe-edge:is(.n,.s){left:12px;right:12px;height:10px;cursor:ns-resize}
-.fe-edge:is(.w,.e){top:12px;bottom:12px;width:10px;cursor:ew-resize}
-.fe-edge.n{top:-5px}.fe-edge.s{bottom:-5px}.fe-edge.w{left:-5px}.fe-edge.e{right:-5px}
-.fe-edge:is(.nw,.ne,.sw,.se){width:18px;height:18px}
-.fe-edge:is(.nw,.se){cursor:nwse-resize}.fe-edge:is(.ne,.sw){cursor:nesw-resize}
-.fe-edge.nw{left:-9px;top:-9px}.fe-edge.ne{right:-9px;top:-9px}.fe-edge.sw{left:-9px;bottom:-9px}.fe-edge.se{right:-9px;bottom:-9px}
-/* the corners that show: the minus is on the fourth */
-.fe-edge:is(.ne,.sw,.se)::after{content:'';position:absolute;inset:4px;border-radius:50%;background:var(--cy);box-shadow:0 0 0 1.5px var(--float)}
+.fe-edge:is(.at-n,.at-s){left:12px;right:12px;height:10px;cursor:ns-resize}
+.fe-edge:is(.at-w,.at-e){top:12px;bottom:12px;width:10px;cursor:ew-resize}
+.fe-edge.at-n{top:-5px}.fe-edge.at-s{bottom:-5px}.fe-edge.at-w{left:-5px}.fe-edge.at-e{right:-5px}
+.fe-edge:is(.at-nw,.at-ne,.at-sw,.at-se){width:30px;height:30px}
+/* a small panel is not covered by them */
+.fe-box.small>.fe-edge:is(.at-nw,.at-ne,.at-sw,.at-se){width:20px;height:20px}
+.fe-edge:is(.at-nw,.at-se){cursor:nwse-resize}.fe-edge:is(.at-ne,.at-sw){cursor:nesw-resize}
+.fe-edge.at-nw{left:-8px;top:-8px}.fe-edge.at-ne{right:-8px;top:-8px}.fe-edge.at-sw{left:-8px;bottom:-8px}.fe-edge.at-se{right:-8px;bottom:-8px}
+/* a bracket on each corner, round it by a few pixels */
+.fe-edge:is(.at-nw,.at-ne,.at-sw,.at-se)::after{content:'';position:absolute;inset:4px;border:0 solid var(--cy);filter:drop-shadow(0 0 1.5px var(--k))}
+.fe-edge.at-nw::after{border-width:4px 0 0 4px;border-top-left-radius:calc(var(--r-panel) + 4px)}
+.fe-edge.at-ne::after{border-width:4px 4px 0 0;border-top-right-radius:calc(var(--r-panel) + 4px)}
+.fe-edge.at-sw::after{border-width:0 0 4px 4px;border-bottom-left-radius:calc(var(--r-panel) + 4px)}
+.fe-edge.at-se::after{border-width:0 4px 4px 0;border-bottom-right-radius:calc(var(--r-panel) + 4px)}
 .fe-swap{position:absolute;z-index:63;translate:-50% -50%}
 .fe-swap>.fe-knob{width:32px;height:32px;scale:calc(1/var(--s,1));background:var(--cy);color:var(--on-cy)}
 .fe-swap>.fe-knob:hover{filter:brightness(1.1)}
@@ -84,11 +96,6 @@
 .fe-ring{position:absolute;z-index:65;translate:-50% -50%;border-radius:50%;pointer-events:none;box-shadow:0 0 0 2.5px var(--cy)}
 .fe-guide{position:absolute;z-index:66;pointer-events:none;background:var(--mg)}
 .fe-hand{position:fixed;z-index:1000;translate:14px 14px;pointer-events:none;display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:16px;background:var(--float);color:var(--t1);box-shadow:var(--shade-menu);font-weight:var(--w7);white-space:nowrap}
-/* as a home screen's icons, a little */
-@keyframes jiggle{from{rotate:-.7deg}to{rotate:.7deg}}
-.jiggle{animation:jiggle .16s ease-in-out infinite alternate}
-.fe.dragging>.jiggle{animation:none}
-@media (prefers-reduced-motion:reduce){.jiggle{animation:none}}
 
 .fe-tray{position:absolute;left:0;right:0;bottom:0;height:176px;display:flex;flex-direction:column;border-radius:var(--r-panel);background:var(--p1);box-shadow:var(--line-pn);overflow:hidden;animation:fe-tray var(--long) var(--ease-move)}
 @keyframes fe-tray{from{translate:0 100%}}

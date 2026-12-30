@@ -51,7 +51,7 @@ test('the radar is dragged to the map’s top or its foot, whichever is nearer, 
     await page.mouse.up()
   }
   await drag(map.y + map.height * 0.6)
-  await expect.poll(async () => (await at()).y).toBe(foot.y)
+  await expect.poll(async () => (await at()).y).toBeCloseTo(foot.y, 0)
   await drag(map.y + map.height * 0.3)
   // once it has glided there: under the mission's strip
   await expect.poll(async () => Math.round((await at()).y - map.y)).toBe(56)

@@ -12,7 +12,7 @@
 .plane-facts .risk.bad{color:var(--rd)}
 /* the radar at FLY's bottom right, over the map's credit and beside the zoom's bar: a circle of the map's glass, as its buttons. A press on it makes it large, a
    rectangle over a quarter of the map, the lower right one or, from the top, the upper, and over whatever is there */
-.map>.over>.radar{--side:clamp(120px,24cqw,184px);--foot:28px;--top:12px;position:absolute;z-index:1;right:60px;bottom:calc(var(--foot) + var(--up,0)*max(0px,100% - var(--foot) - var(--side) - var(--top)));width:var(--side);height:var(--side);overflow:hidden;border-radius:50%;background:var(--tk-mapButton-background);box-shadow:var(--line-glass);opacity:0;transition:opacity var(--fade) ease,width var(--normal) var(--ease),height var(--normal) var(--ease),right var(--normal) var(--ease),bottom var(--normal) var(--ease),border-radius var(--normal) var(--ease)}
+.map>.over>.radar{--side:clamp(120px,24cqw,184px);--foot:28px;--top:12px;position:absolute;z-index:1;right:60px;bottom:calc(var(--foot) + var(--up,0)*max(0px,100% - var(--foot) - var(--side) - var(--top)));width:var(--side);height:var(--side);overflow:hidden;border-radius:50%;background:var(--tk-mapButton-background);box-shadow:var(--line-glass);opacity:0;transition:opacity var(--fade) ease,width var(--normal) var(--ease),height var(--normal) var(--ease),right var(--normal) var(--ease),bottom var(--normal) var(--ease),translate var(--normal) var(--ease),border-radius var(--normal) var(--ease)}
 .map>.over>.radar.on{opacity:1}
 .map>.over>.radar:not(.on){pointer-events:none}
 @starting-style{.map>.over>.radar.on{opacity:0}}
@@ -21,7 +21,7 @@
 /* under the mission's strip, where there is one */
 .map>.over:has(>.fly-top>.fly-progress)>.radar{--top:56px}
 /* dragged up or down (Radar.tsx) it is where the pointer has it; let go, it glides to the top or the foot */
-.map>.over>.radar.held{transition:none}
+.map>.over>.radar.held{transition:none;translate:none!important}
 /* it goes over to the map's edge where there is no zoom's bar: behind the vehicle and in it (fly.css .fly-free) */
 .map>.over:not(:has(>.fly-free.over.on))>.radar:not(.large){right:12px}
 .map>.over>.radar.large{z-index:2;right:12px;bottom:12px;width:calc(50% - 12px);height:calc(50% - 12px);border-radius:var(--r3);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tk-map-radar-line) 45%,transparent)}

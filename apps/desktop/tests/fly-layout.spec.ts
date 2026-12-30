@@ -101,7 +101,7 @@ test('a panel is dragged beside another, floats, changes its size, goes and come
   const right = await box(page, 'map')
   await drag(page, middle(await box(page, 'tabs:hud')), { x: right.x + right.width - 40, y: map.y }, 'layout-drag-dock')
   expect((await box(page, 'tabs:hud')).x).toBeGreaterThan((await box(page, 'map')).x)
-  // away with it, and back by Undo; away again by its minus, and back from the tray
+  // away with it, and back by Undo; away again by its X, and back from the tray
   const tabs = await box(page, 'tabs:hud')
   await drag(page, { x: tabs.x + tabs.width / 2, y: tabs.y + 60 }, middle((await page.getByRole('region', { name: 'Layout editor' }).boundingBox())!), 'layout-drag-away')
   await expect(panel(page, 'tabs:hud')).toHaveCount(0)
@@ -130,7 +130,8 @@ test('a panel is dragged beside another, floats, changes its size, goes and come
 
 test('a single value and a tab of its own, and a layout with a name', async ({ started: { page } }) => {
   await start(page)
-  await layout(page, 'Full map').click()
+  // with the HUD's tabs away, the strip under the map has them all
+  await cover(page, 'tabs:hud').getByRole('button', { name: 'Remove Tabs' }).click()
   await settled(page)
   const map = await box(page, 'map'), add = page.getByRole('group', { name: 'Panels to add' })
   await drag(page, middle((await add.getByRole('button', { name: 'Single value' }).boundingBox())!), { x: map.x + map.width * 0.7, y: map.y + map.height * 0.4 })
@@ -249,4 +250,69 @@ test('a window and the Connection panel lie over the panels that float', async (
   await settled(page)
   await shot(page, 'layout-connection-over')
   expect(await over('.fly-panel.floating', 'aside[aria-label="Connection"], [role="complementary"][aria-label="Connection"]')).toEqual([true])
+})
+
+test.describe('the video over the map', () => {
+  // the map with its tabs, and the video as Widgets has it
+  const over = { dock: { dir: 'down', a: { panel: 'map' }, b: { panel: 'tabs:map' } }, floats: [{ panel: 'hud', ax: -1, ay: -1, x: 12, y: 104, w: 376, h: 282, fit: true }], tiles: {} }
+  test.use({ query: 'fake=1&traffic=around', settings: { enableadsb: 'True', FlightData_Layout: JSON.stringify(over) } })
+  const wait = (page: Page) => page.waitForTimeout(500)
+  test('is as wide as the map’s controls, is dragged and made larger without the editor, and the map’s own parts go out of its way', async ({ started: { page, userData } }) => {
+    await expect(page.locator('.maplibregl-canvas').first()).toBeVisible()
+    await settled(page)
+    await mark(page)
+    const part = async (of: string) => (await page.locator(of).boundingBox())!
+    const line = await part('.fly-view'), first = await box(page, 'hud')
+    expect(first.x).toBeCloseTo(line.x, 0)
+    expect(first.width).toBeCloseTo(line.width, -1)
+    // also as the line grows, by the HUD's tick in the view from the vehicle
+    const view = (name: string) => page.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name, exact: true }), apart = async () => Math.abs((await box(page, 'hud')).width - (await part('.fly-view')).width)
+    expect(await apart()).toBeLessThan(2)
+    await view('FPV').click()
+    await expect.poll(async () => (await part('.fly-view')).width).toBeGreaterThan(line.width + 30)
+    await expect.poll(apart).toBeLessThan(2)
+    await view('2D').click()
+    await expect.poll(async () => (await box(page, 'hud')).width).toBeCloseTo(first.width, -1)
+    await settled(page)
+
+    const where = await part('.fly-where'), map = await box(page, 'map')
+    // over the wind and the position: they go over it
+    await drag(page, middle(first), { x: map.x + first.width / 2 + 10, y: map.y + map.height - first.height / 2 - 5 })
+    const low = await box(page, 'hud')
+    expect(low.y + low.height).toBeGreaterThan(where.y)
+    await expect.poll(async () => { const w = await part('.fly-where'); return w.y + w.height }).toBeLessThanOrEqual(low.y - 7)
+    await shot(page, 'layout-video-left')
+    // and back where they were once it is gone from there; a drag opened no window of the HUD's, nor the HUD in one of its own
+    await drag(page, middle(low), middle(map))
+    await expect.poll(async () => Math.round((await part('.fly-where')).y)).toBe(Math.round(where.y))
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+
+    // larger by a corner, in its shape
+    const mid = await box(page, 'hud')
+    await drag(page, { x: mid.x + mid.width - 1, y: mid.y + mid.height - 1 }, { x: mid.x + mid.width + 90, y: mid.y + mid.height + 60 })
+    const large = await box(page, 'hud')
+    expect(large.width).toBeGreaterThan(mid.width + 60)
+    expect(large.width / large.height).toBeCloseTo(mid.width / mid.height, 1)
+    expect(Math.round(large.x)).toBe(Math.round(mid.x))
+    await expect.poll(() => kept(userData)).not.toContain('"fit"')
+
+    // the radar: over the video from the foot, and under it from the top
+    const radar = page.getByRole('group', { name: 'ADS-B radar' })
+    await expect(radar).toBeVisible()
+    await drag(page, middle(large), { x: map.x + map.width - large.width / 2 - 14, y: map.y + map.height - large.height / 2 - 60 })
+    await wait(page)
+    const right = await box(page, 'hud'), round = (await radar.boundingBox())!
+    expect(round.y + round.height).toBeLessThanOrEqual(right.y - 7)
+    await shot(page, 'layout-video-right')
+    // put at the top by the person it stays there, and goes under the video that comes to it
+    await drag(page, middle({ ...round }), { x: middle(round).x, y: map.y + 80 })
+    await wait(page)
+    expect((await radar.boundingBox())!.y).toBeLessThan(map.y + 70)
+    await drag(page, middle(right), { x: middle(right).x, y: map.y + right.height / 2 + 70 })
+    await wait(page)
+    const high = await box(page, 'hud')
+    expect((await radar.boundingBox())!.y).toBeGreaterThanOrEqual(high.y + high.height + 7)
+    await shot(page, 'layout-video-top')
+    await same(page)
+  })
 })

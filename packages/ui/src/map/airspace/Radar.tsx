@@ -98,7 +98,9 @@ export function Radar() {
     if (e.button !== 0) return
     const el = box.current!, look = getComputedStyle(el), px = (name: string) => parseFloat(look.getPropertyValue(name)) || 0
     e.currentTarget.setPointerCapture(e.pointerId)
-    pull.current = { y: e.clientY, from: top ? 1 : 0, way: Math.max(1, el.parentElement!.clientHeight - el.offsetHeight - px('--foot') - px('--top')) }
+    // from where it is seen, which something over the map can have moved (fly/map/Corners.tsx)
+    const way = Math.max(1, el.parentElement!.clientHeight - el.offsetHeight - px('--foot') - px('--top')), at = el.getBoundingClientRect().top - el.parentElement!.getBoundingClientRect().top
+    pull.current = { y: e.clientY, from: Math.min(1, Math.max(0, 1 - (at - px('--top')) / way)), way }
   }
   const move = (e: ReactPointerEvent) => {
     const p = pull.current

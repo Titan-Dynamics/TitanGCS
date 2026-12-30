@@ -3,27 +3,30 @@
  * elsewhere, by a bar, a layout or a drag, is the same element all the while: the map and the video go on as they are.
  */
 import './layout.css'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { clamp } from '@tgcs/core/util/math.ts'
 import { Button, cx, EmptyState } from '../../components/index.ts'
 import { useShown } from '../../shell/shortcuts.ts'
 import { useLinger } from '../../theme/motion.ts'
 import { useAspect } from '../hud/aspect.ts'
 import { HudPane } from '../hud/HudPane.tsx'
+import { coverMap, useMapEdges } from '../map/edges.ts'
 import { FlyMap } from '../map/FlyMap.tsx'
 import { byId, Pages } from '../pages.tsx'
 import { Strip } from '../Strip.tsx'
-import { EditLayer, Tray, useArrange } from './Editor.tsx'
+import { edgesOf, EditLayer, Tray, useArrange } from './Editor.tsx'
 import type { Groups } from './groups.ts'
 import { atFoot, closes, DASHBOARD, docked, has, HUD, isTile, MAP, placed, setShare, solve, swapPanels, tabIn, TABS, UNDER, type Bar, type Box, type Layout, type Size, type Solved, type View } from './model.ts'
 import { TileWidget } from './TileWidget.tsx'
-import { edit, keepLayout, useEditing } from './store.ts'
+import { edit, keepLayout, layoutNow, useEditing } from './store.ts'
 
 const shapes = { '4:3': 4 / 3, '16:9': 16 / 9, free: undefined } as const
 /** how long the panels take to their new places: motion.long, and a little more */
 const MOVES = 420
 /** while it is edited the screen is drawn smaller, for the tray under it: the tray's height, and what is left round the screen */
 const TRAY = 176, ROUND = 18
+/** they go on as they are while a panel is dragged */
+const TheMap = memo(FlyMap), Hud = memo(HudPane)
 
 export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }) {
   const el = useRef<HTMLDivElement>(null), [room, setRoom] = useState<Size>()
@@ -42,10 +45,17 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
 
   // the layout while something of it is dragged, in place of the kept one
   const [live, setLive] = useState<Layout>(), now = live ?? layout
-  const aspect = useAspect(), closed = groups.open.map === undefined
-  const viewOf = useCallback((l: Layout): View => ({ aspect: shapes[aspect], shut: closed && closes(l) }), [aspect, closed])
+  const aspect = useAspect(), closed = groups.open.map === undefined, controls = useMapEdges((s) => s.controls)
+  const viewOf = useCallback((l: Layout): View => ({ aspect: shapes[aspect], shut: closed && closes(l), controls }), [aspect, closed, controls])
   const solved = useMemo<Solved>(() => (room ? solve(now, room, viewOf(now)) : { boxes: new Map(), bars: [], groups: [] }), [now, room, viewOf])
   const arrange = useArrange({ canvas: el, layout, room: room ?? { w: 0, h: 0 }, solved, viewOf, setLive })
+
+  // what floats over the map, on the map: its own parts go out of the way (map/Corners.tsx)
+  useLayoutEffect(() => {
+    const map = solved.boxes.get(MAP), order = now.floats.map((f) => f.panel)
+    coverMap('panels', map ? order.slice(order.indexOf(MAP) + 1).flatMap((p) => { const b = solved.boxes.get(p); return b ? [{ ...b, x: b.x - map.x, y: b.y - map.y }] : [] }) : [])
+  }, [solved, now.floats])
+  useEffect(() => () => coverMap('panels', []), [])
 
   // The panels go to their new places where the layout, the HUD's shape or a pane that opens says so; with a bar, a finger or
   // the window they are where that has them at once
@@ -61,10 +71,10 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
   }, [moving, why])
 
   const small = room && editing ? clamp((room.h - TRAY - ROUND * 2) / room.h, 0.4, 1) : 1
-  const swaps = has(layout, HUD) && has(layout, MAP) ? { onSwap: () => keepLayout(swapPanels(layout, HUD, MAP)) } : {}
+  const both = has(layout, HUD) && has(layout, MAP), swaps = useMemo(() => (both ? { onSwap: () => keepLayout(swapPanels(layoutNow(), HUD, MAP)) } : {}), [both])
   const content = (panel: string, box: Box): ReactNode => {
-    if (panel === MAP) return <FlyMap />
-    if (panel === HUD) return <div className={cx('letterbox', aspect === 'free' ? 'free' : aspect === '4:3' && 'narrow')}><div><HudPane {...swaps} /></div></div>
+    if (panel === MAP) return <TheMap />
+    if (panel === HUD) return <div className={cx('letterbox', aspect === 'free' ? 'free' : aspect === '4:3' && 'narrow')}><div><Hud {...swaps} /></div></div>
     if (panel === TABS) return <Group side="hud" groups={groups} label="Vehicle" />
     if (panel === UNDER) return <Group side="map" groups={groups} label="Under the map" foot={atFoot(now)} />
     const tile = now.tiles[panel]
@@ -78,6 +88,8 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
   const dash = has(layout, DASHBOARD) ? DASHBOARD : has(layout, TABS) && groups.open.hud === tabIn(DASHBOARD) ? TABS : has(layout, UNDER) && groups.open.map === tabIn(DASHBOARD) ? UNDER : undefined
   // always in the same order in the page, whichever is over which: an element that is moved in it would start over
   const panels = [...solved.boxes].sort(([a], [b]) => (a < b ? -1 : 1)), order = now.floats.map((f) => f.panel)
+  // the video is moved and made larger where it floats, also while nothing is edited
+  const video = editing || !order.includes(HUD) ? undefined : solved.boxes.get(HUD)
   return (
     <div className={cx('fly-stage', editing && 'editing')}>
       <div ref={el} className={cx('fly-canvas', moving && 'moving')} style={editing ? { transform: `translateY(${ROUND}px) scale(${small})`, '--s': small } as CSSProperties : undefined}>
@@ -85,11 +97,14 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
           const over = order.indexOf(panel)
           return (
             <div key={panel} data-panel={panel} inert={editing} style={{ ...placed(box), ...(over >= 0 && { zIndex: 10 + over }) }}
-              className={cx('fly-panel', !isTile(panel) && 'pn', over >= 0 && 'floating', isTile(panel) && 'value', panel === DASHBOARD && 'tiles', editing && isTile(panel) && 'jiggle', arrange.lifted.includes(panel) && 'lifted')}>
+              // not one in a menu or a window of it, which are its own in React and not in the page
+              {...(video && panel === HUD && { onPointerDown: (e: PointerEvent) => { if (e.currentTarget.contains(e.target as Node)) arrange.carry(e, HUD) } })}
+              className={cx('fly-panel', !isTile(panel) && 'pn', over >= 0 && 'floating', isTile(panel) && 'value', panel === DASHBOARD && 'tiles', arrange.lifted.includes(panel) && 'lifted')}>
               {content(panel, box)}
             </div>
           )
         })}
+        {video && <div className="fly-edges" style={{ ...placed(video), zIndex: 10 + order.indexOf(HUD) }} aria-hidden>{edgesOf.map(([at, edges]) => <i key={at} className={`fe-edge at-${at}`} onPointerDown={(e) => arrange.resize(e, HUD, edges)} />)}</div>}
         {solved.bars.filter((b) => !b.fixed).map((b) => (
           <BarBetween key={b.path} bar={b} label={barName(b)} onMove={(size) => setLive(setShare(layout, b.path, size / b.room))}
             onDone={(size) => { setLive(undefined); if (size !== undefined) keepLayout(setShare(layout, b.path, size / b.room)) }} onReset={() => keepLayout(setShare(layout, b.path, undefined))} />

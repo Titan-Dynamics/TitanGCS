@@ -41,6 +41,7 @@ import { AdsbLayer } from '../../map/airspace/AdsbLayer.tsx'
 import { Radar } from '../../map/airspace/Radar.tsx'
 import { AisLayer } from '../../map/airspace/AisLayer.tsx'
 import { clickTaken, takeClick } from '../../map/clicks.ts'
+import { Corners } from './Corners.tsx'
 import { hideMark, pinMark } from '../../map/PointerMark.tsx'
 import { insertPoi, PoiLayer, poiMenu } from '../../map/poi/PoiLayer.tsx'
 import { KmlLayer } from '../../plan/kml-overlay.tsx'
@@ -157,6 +158,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
           </div>
           <Free over><ZoomRail /></Free>
           <Radar />
+          <Corners />
           {/* the wind's dial, and beside it the scale over the position; those at the left without it */}
           <div className="fly-where">
             {wind && <Wind />}

@@ -71,7 +71,7 @@ describe('what an edit does', () => {
   })
   it('the HUD that floats over the map and the map change places', () => {
     const l = presets.find((p) => p.id === 'map')!.layout, s = swapPanels(l, HUD, MAP)
-    expect(docked(s.dock)).toEqual([HUD, UNDER])
+    expect(docked(s.dock)).toEqual([HUD])
     expect(s.floats.some((f) => f.panel === MAP)).toBe(true)
     expect(sameShape(swapPanels(s, HUD, MAP), l)).toBe(true)
   })
@@ -171,4 +171,14 @@ it('one strip has the tabs of both, and each side has its own again after it', (
   expect(oneStrip(sides, 'map', undefined)).toEqual(['c', 'd', 'a', 'b'])
   expect(oneStrip(sides, 'map', 'b;c;gone;')).toEqual(['b', 'c', 'd', 'a'])
   expect(fromOneStrip(['b', 'd', 'c', 'e'], sides, 'map')).toEqual({ hud: ['b'], map: ['c', 'd', 'e'] })
+})
+it('the video of Widgets is as wide as the map’s controls until it is given another size', () => {
+  const room = { w: 1400, h: 800 }, view = (controls?: number) => ({ aspect: 4 / 3, shut: true, controls })
+  const layout = presets.find((p) => p.id === 'widgets')!.layout, at = (l: typeof layout, controls?: number) => solve(l, room, view(controls)).boxes.get('hud')!
+  // before the map has said how wide they are, and as they change
+  expect([at(layout).w, at(layout, 412).w, at(layout, 412).h, at(layout, 300).w]).toEqual([376, 412, 309, 300])
+  // moved it still goes by them, also once it was kept; made larger it is as large as that
+  const box = at(layout, 412), moved = readLayout(writeLayout(floatAt(layout, 'hud', { ...box, x: 500 }, room, false, true)))!
+  expect(at(moved, 300).w).toBe(300)
+  expect(at(floatAt(layout, 'hud', { ...box, w: 600, h: 450 }, room), 300).w).toBe(600)
 })

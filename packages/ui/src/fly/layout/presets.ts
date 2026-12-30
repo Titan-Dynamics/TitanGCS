@@ -1,6 +1,6 @@
 /** The layouts there are to start from. Each is made anew: a person's own starts as a copy of one. */
 import { defaults, tileOf, type DashboardTile } from '@tgcs/core/dashboard/tiles.ts'
-import { DASHBOARD, gridSize, HUD, MAP, split, TABS, UNDER, type Float, type Layout } from './model.ts'
+import { DASHBOARD, gridSize, HUD, leaf, MAP, split, TABS, UNDER, type Float, type Layout } from './model.ts'
 
 export interface Preset { id: string; label: string; tip: string; layout: Layout }
 
@@ -10,8 +10,10 @@ const HUD_SIDE = 0.475
 const float = (panel: string, ax: Float['ax'], ay: Float['ay'], x: number, y: number, w: number, h: number): Float => ({ panel, ax, ay, x, y, w, h })
 const tile = (value: string): DashboardTile => ({ ...(defaults.find((t) => t.value === value) ?? tileOf(value)) })
 
-/** clear of the map's own controls at its top left, the mission's strip over them, and of what is at its foot */
-const UNDER_CONTROLS = 104, OVER_FOOT = 84
+/** clear of the map's own controls at its top left, the mission's strip over them, and of its credit */
+const UNDER_CONTROLS = 104, OVER_CREDIT = 28
+/** the HUD and video under the map's controls, from their left end to their right one */
+const video: Float = { ...float(HUD, -1, -1, 12, UNDER_CONTROLS, 376, 282), fit: true }
 
 const values = ['alt', 'groundspeed', 'airspeed', 'verticalspeed', 'battery_voltage', 'DistToHome'], TILE = { w: 124, h: 68, gap: 8 }
 const at = (i: number) => Math.round((i - (values.length - 1) / 2) * (TILE.w + TILE.gap))
@@ -24,13 +26,13 @@ export const presets: readonly Preset[] = [
   { id: 'bar', label: 'Bottom bar', tip: 'HUD, tabs and map, over a row of dashboard tiles', layout: {
     dock: { dir: 'down', a: split('across', column, side, 0.4), b: { panel: DASHBOARD }, px: { of: 'b', size: gridSize(row).h } }, floats: [], tiles: {}, grid: row,
   } },
+  // both by the maintainer: the map alone, and no tabs under it
   { id: 'map', label: 'Full map', tip: 'Map everywhere, with the HUD and the dashboard floating over it', layout: {
-    dock: split('down', MAP, UNDER), tiles: {},
-    floats: [float(HUD, -1, -1, 12, UNDER_CONTROLS, 340, 255), float(DASHBOARD, 0, 1, 0, OVER_FOOT, 620, 204)],
+    dock: leaf(MAP), tiles: {}, floats: [float(DASHBOARD, 1, 1, 8, 8, 620, 204), float(HUD, -1, 1, 8, 8, 640, 480)],
   } },
   { id: 'widgets', label: 'Widgets', tip: 'Map everywhere, with single values floating over it', layout: {
-    dock: split('down', MAP, UNDER), tiles: Object.fromEntries(values.map((v, i) => [`tile:${i + 1}`, tile(v)])),
-    floats: [float(HUD, -1, -1, 12, UNDER_CONTROLS, 300, 225), ...values.map((_, i) => float(`tile:${i + 1}`, 0, 1, at(i), OVER_FOOT, TILE.w, TILE.h))],
+    dock: leaf(MAP), tiles: { ...Object.fromEntries(values.map((v, i) => [`tile:${i + 1}`, tile(v)])), 'tile:7': tileOf('glide_ratio', { color: tile('yaw').color }) },
+    floats: [video, ...values.map((_, i) => float(`tile:${i + 1}`, 0, 1, at(i), OVER_CREDIT, TILE.w, TILE.h)), float('tile:7', 1, -1, 209, 205, 140, 76)],
   } },
   { id: 'video', label: 'Full HUD', tip: 'HUD and video everywhere, with the map floating over it', layout: {
     dock: split('down', HUD, UNDER), tiles: {},

@@ -50,9 +50,14 @@
 .map>.over>.fly-free.over.on>*{pointer-events:auto}
 @media (prefers-reduced-motion:reduce){.fly-free>*{transition:none}}
 /* the map's credit goes over to the edge while the zoom's bar is not there, as the radar does (airspace.css) */
-.map:has(>.over>.fly-top) .credit{transition:right var(--normal) var(--ease),bottom var(--normal) var(--ease)}
+.map:has(>.over>.fly-top) .credit{transition:right var(--normal) var(--ease),bottom var(--normal) var(--ease),translate var(--normal) var(--ease)}
 .map:has(>.over>.fly-top):not(:has(>.over>.fly-free.over.on)) .credit{right:12px}
 @media (prefers-reduced-motion:reduce){.map:has(>.over>.fly-top) .credit{transition:none}}
+/* out of the way of what floats over the map (Corners.tsx) they glide */
+.map>.over>.fly-top{transition:left var(--normal) var(--ease),right var(--normal) var(--ease),top var(--normal) var(--ease)}
+.map>.over .zoom{transition:right var(--normal) var(--ease),top var(--normal) var(--ease),bottom var(--normal) var(--ease),opacity 250ms ease}
+.map>.over>.fly-where{transition:translate var(--normal) var(--ease)}
+@media (prefers-reduced-motion:reduce){.map>.over>:is(.fly-top,.fly-where),.map>.over .zoom{transition:none}}
 /* the HUD's marks over the view from the vehicle: under the map's controls, and the map has the mouse */
 .fly-hudover{position:absolute;inset:0;z-index:9;pointer-events:none;opacity:0;transition:opacity 0s ease}
 .fly-hudover.on{opacity:1}

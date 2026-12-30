@@ -10,6 +10,12 @@ The panels of the FLY screen can be put anywhere: docked beside each other, or f
 
 **While it is edited** the panels can't be used, so that nothing meant for the layout reaches the vehicle. Every change is kept as it is made, and can be undone.
 
+**While it is not edited** a video that floats can still be moved, by dragging it anywhere on it, and made another size by its edges. It is not docked that way, nor taken to any line.
+
+**What floats over the map** is said to the map (`fly/map/edges.ts`), and the map's own parts go out of its way (`fly/map/clearance.ts`): the wind, the position and the credit go over it, the radar over it or, where the person put it at the top, under it, and the controls, the mission's strip and the zoom's bar take the room beside it.
+
+**The video of Widgets** is as wide as the map's controls, from the button that brings the map back to its settings, whatever is among them, until it is given a size of its own.
+
 **No library:** the HUD's shape sets the size of its side, and the strip under the map closes to its own height, which are rules of this screen. No layout library was compared for it.
 
 **Kept** in `FlightData_Layout`, those with a name in `FlightData_Layouts`, and the order of the tabs where there is one strip in `FlightData_OneStripTabs`. Without one, the screen is Titan Planner's two columns, from the sizes that were kept before (`split_MainH`, `split_SubMainLeft`, `split_MapBottom`, `HudSwap`).

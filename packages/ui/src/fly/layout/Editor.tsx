@@ -1,6 +1,6 @@
 /**
  * Editing the FLY screen's layout, as a phone's home screen is: its panels are taken hold of and put elsewhere, taken away with
- * their minus and brought back from the tray. Each change is kept as it is made, and Undo takes it back.
+ * the X in their corner and brought back from the tray. Each change is kept as it is made, and Undo takes it back.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
@@ -41,6 +41,8 @@ export interface Arrange {
   lifted: readonly string[]
   start(e: PointerEvent, source: Source, /** instead of a drag: a press */ press?: () => void): void
   resize(e: PointerEvent, panel: string, edges: Edges): void
+  /** moves one that floats, also while nothing is edited: it is not docked, nor taken to any line */
+  carry(e: PointerEvent, panel: string): void
   /** the tile whose window is open; one that was only just put there goes again with Cancel */
   tile: { panel: string; fresh: boolean } | undefined
   editTile(tile: { panel: string; fresh: boolean } | undefined): void
@@ -106,6 +108,12 @@ export function useArrange({ canvas, layout, room, solved, viewOf, setLive }: Co
     window.addEventListener('keydown', key, true)
     stop.current = () => over(false)
   }
+  /** The click that a drag ends with is none on what it began on. */
+  const noClick = () => {
+    const stopIt = (c: Event) => { c.stopPropagation(); c.preventDefault() }
+    window.addEventListener('click', stopIt, { capture: true, once: true })
+    setTimeout(() => window.removeEventListener('click', stopIt, true))
+  }
   /** a point of the window on the screen that is edited, which is drawn smaller */
   const pointOn = (m: { clientX: number; clientY: number }) => {
     const r = canvas.current!.getBoundingClientRect(), s = r.width / room.w || 1
@@ -132,14 +140,14 @@ export function useArrange({ canvas, layout, room, solved, viewOf, setLive }: Co
       if (aim.kind === 'dock') next = edge?.layout ?? dockAt(source.layout, what, aim.side, aim.beside)
       else if (aim.kind === 'swap') next = swapPanels(source.layout, panel!, aim.with)
       else if (aim.kind === 'float' && snapped) {
-        next = floatAt(source.layout, panel!, snapped.box, room, shut)
+        next = floatAt(source.layout, panel!, snapped.box, room, shut, flies)
         guides = snapped.guides
       } else next = aim.kind === 'away' && panel !== undefined && !fresh ? remove(source.layout, panel) : layout
       // on the screen as it is now: what is dragged leaves its room to the others only once it is let go
       if (aim.kind === 'float') at = snapped?.box
       else if (aim.kind === 'swap') at = solved.boxes.get(aim.with)
       else if (aim.kind === 'dock') at = sideOf(aim.beside === undefined ? { x: 0, y: 0, ...room } : solved.boxes.get(aim.beside)!, aim.side, share)
-      if (flies && snapped) setLive(floatAt(layout, panel!, snapped.box, room, shut))
+      if (flies && snapped) setLive(floatAt(layout, panel!, snapped.box, room, shut, true))
       setDrag({ source, x: m.clientX, y: m.clientY, aim, at, guides })
     }, (done, moved) => {
       setDrag(undefined)
@@ -161,17 +169,31 @@ export function useArrange({ canvas, layout, room, solved, viewOf, setLive }: Co
       next = floatAt(layout, panel, at.box, room, shut)
       setLive(next)
       setDrag({ source: { panel, layout, fresh: false }, x: m.clientX, y: m.clientY, aim: { kind: 'float' }, at: undefined, guides: at.guides })
-    }, (done) => {
+    }, (done, moved) => {
       setDrag(undefined)
       setLive(undefined)
+      if (moved) noClick()
+      if (done && next) keepLayout(next)
+    })
+  }
+  const carry: Arrange['carry'] = (e, panel) => {
+    const was = solved.boxes.get(panel)!, first = pointOn(e), shut = viewOf(layout).shut && panel === UNDER
+    let next: Layout | undefined
+    follow(e, (m) => {
+      const p = pointOn(m)
+      next = floatAt(layout, panel, within({ ...was, x: was.x + p.x - first.x, y: was.y + p.y - first.y }, room), room, shut, true)
+      setLive(next)
+    }, (done, moved) => {
+      setLive(undefined)
+      if (moved) noClick()
       if (done && next) keepLayout(next)
     })
   }
   const lifted = drag && drag.aim.kind !== 'stay' ? ('panel' in drag.source ? (floating(layout, drag.source.panel) && drag.aim.kind !== 'dock' && drag.aim.kind !== 'away' ? [] : [drag.source.panel]) : docked(nodeAt(layout.dock, drag.source.path))) : []
-  return { drag, lifted, start, resize, tile, editTile }
+  return { drag, lifted, start, resize, carry, tile, editTile }
 }
 
-const edgesOf: readonly [string, Edges][] = [
+export const edgesOf: readonly [string, Edges][] = [
   ['n', { top: true }], ['s', { bottom: true }], ['w', { left: true }], ['e', { right: true }], ['nw', { top: true, left: true }], ['ne', { top: true, right: true }], ['sw', { bottom: true, left: true }], ['se', { bottom: true, right: true }],
 ]
 /** a button on a panel: a press of it is not one on the panel */
@@ -201,7 +223,7 @@ export function EditLayer({ layout, kept, solved, room, arrange, viewOf, setLive
     else if (e.key === 'Enter' && isTile(panel)) arrange.editTile({ panel, fresh: false })
     else if (by && floats.includes(panel)) {
       const [x = 0, y = 0] = by, view = viewOf(kept), shut = view.shut && panel === UNDER
-      keepLayout(floatAt(kept, panel, e.shiftKey ? resized(b, { right: true, bottom: true }, x, y, leastFloating(panel), room, panel === HUD ? view.aspect : undefined) : within({ ...b, x: b.x + x, y: b.y + y }, room), room, shut))
+      keepLayout(floatAt(kept, panel, e.shiftKey ? resized(b, { right: true, bottom: true }, x, y, leastFloating(panel), room, panel === HUD ? view.aspect : undefined) : within({ ...b, x: b.x + x, y: b.y + y }, room), room, shut, !e.shiftKey))
     } else return
     e.preventDefault()
     e.stopPropagation()
@@ -212,18 +234,18 @@ export function EditLayer({ layout, kept, solved, room, arrange, viewOf, setLive
       {[...solved.boxes].map(([panel, b]) => {
         const over = floats.indexOf(panel), small = isSmall(b), name = panelName(layout, panel), tile = isTile(panel)
         return (
-          <div key={panel} className={cx('fe-box', over >= 0 && 'over', small && 'small', small && b.w >= 210 && 'wide', small && b.y < 44 && 'low', arrange.lifted.includes(panel) && 'lifted', tile && 'jiggle')} style={{ ...placed(b), zIndex: over + 1 }}
+          <div key={panel} className={cx('fe-box', over >= 0 && 'over', small && 'small', small && b.w >= 210 && 'wide', small && b.y < 44 && 'low', arrange.lifted.includes(panel) && 'lifted')} style={{ ...placed(b), zIndex: over + 1 }}
             role="group" tabIndex={0} aria-label={name} data-edit={panel}
             onPointerDown={(e) => arrange.start(e, { panel, layout: kept, fresh: false })}
             onDoubleClick={() => { if (tile) arrange.editTile({ panel, fresh: false }) }} onKeyDown={(e) => keys(e, panel, b)}>
-            <Knob className="minus" icon="minus" label={`Remove ${name}`} onClick={() => keepLayout(remove(kept, panel))} />
+            <Knob className="away" icon="x" label={`Remove ${name}`} onClick={() => keepLayout(remove(kept, panel))} />
             <div className="fe-tools">
               {tile && <Knob icon="gear" label={`Change ${name}`} onClick={() => arrange.editTile({ panel, fresh: false })} />}
               {panel === dash && <Knob icon="tools" label="Columns and Rows" onClick={({ currentTarget }) => setGrid((g) => (g ? undefined : currentTarget))} />}
               {over >= 0 ? <Knob icon="dockside" label={`Dock ${name}`} onClick={() => dock(panel, b)} /> : <Knob icon="pop" label={`Float ${name}`} onClick={() => float(panel, b)} />}
             </div>
             {!small && <span className="fe-name"><Icon name={panelIcon(panel)} size={16} /><span className="el">{name}</span></span>}
-            {over >= 0 && edgesOf.map(([at, edges]) => <i key={at} className={`fe-edge ${at}`} onPointerDown={(e) => arrange.resize(e, panel, edges)} />)}
+            {over >= 0 && edgesOf.map(([at, edges]) => <i key={at} className={`fe-edge at-${at}`} onPointerDown={(e) => arrange.resize(e, panel, edges)} />)}
           </div>
         )
       })}
