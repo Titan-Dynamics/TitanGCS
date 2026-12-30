@@ -5,7 +5,7 @@ import { HEIGHT, IMAGE, Layers, mercator, TILE, tileHeight, type TileKey } from 
 import { NOISE, noisePicture } from '../../src/sitl/camera/noise.ts'
 import { cameraAxes } from '../../src/sitl/camera/renderer.ts'
 import { toHeights, toYcc } from '../../src/sitl/camera/tiles.ts'
-import { Track } from '../../src/sitl/camera/track.ts'
+import { altitudeOf, ON_GROUND, Track } from '../../src/sitl/camera/track.ts'
 
 describe('the track', () => {
   const pose = (step: number, at: number, more: Partial<CameraPose> = {}): CameraPose => ({ step, at, lat: 1, lng: 2, height: step, roll: 0, pitch: 0, yaw: 0, ...more })
@@ -97,6 +97,10 @@ describe('the map', () => {
   })
 })
 
+it('is on the ground once the vehicle is disarmed, and at its height while it is armed or nothing says so', () => {
+  expect([true, undefined, false].map((armed) => altitudeOf(50, 240, armed))).toEqual([290, 290, ON_GROUND])
+  expect(altitudeOf(50, undefined, true)).toBe(ON_GROUND)
+})
 it('looks along the nose: north level, and up with the nose', () => {
   const near = (a: readonly number[], b: readonly number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i]!, 6))
   const [right, up, back] = cameraAxes(0, 0, 0)

@@ -7,12 +7,12 @@ import { HEIGHT, mercator, tileHeight, type Fetched } from './layers.ts'
 import { CAMERA_HEIGHT, Renderer, Shared, type Picture, type View } from './renderer.ts'
 import type { Rain } from './rain.ts'
 import { TileStore } from './tiles.ts'
-import { Track } from './track.ts'
+import { altitudeOf, ON_GROUND, Track } from './track.ts'
 
 export type ToCamera =
   | { t: 'open' | 'close'; instance: number }
   | { t: 'feed'; instance: number; feed: CameraFeed }
-  | { t: 'armed'; instance: number; armed: boolean }
+  | { t: 'armed'; instance: number; armed: boolean | undefined }
   /** the rain the map shows where it is, mm/h */
   | { t: 'rain'; instance: number; rate: number }
   /** a small picture of what it draws, now and then */
@@ -53,7 +53,7 @@ function graphics(): Shared {
 export const rainOfSlider = (percent: number): number => 60 * (percent / 100) ** 2
 
 class Drawer {
-  armed = false
+  armed: boolean | undefined
   rain = 0
   preview = false
   readonly #instance: number
@@ -118,9 +118,8 @@ class Drawer {
   #view(now: number): View | undefined {
     const pose = this.#track.sample(Date.now())
     if (pose) {
-      // on the ground until the map's height is there
-      const { height, ...at } = pose, alt = this.#home === undefined ? -1e9 : this.#home + height + CAMERA_HEIGHT
-      this.#held = { view: { ...at, alt, shake: this.armed }, at: now }
+      const { height, ...at } = pose
+      this.#held = { view: { ...at, alt: altitudeOf(height, this.#home, this.armed) + CAMERA_HEIGHT, shake: this.armed === true }, at: now }
     }
     return this.#held && now - this.#held.at < HOLD_MS ? this.#held.view : undefined
   }
@@ -146,7 +145,7 @@ class Drawer {
         this.#live = false
         post({ t: 'picture', instance: this.#instance, picture: null })
       }
-      this.#renderer.render({ ...s.home, alt: -1e9, roll: 0, pitch: 0, yaw: (s.home.heading * Math.PI) / 180, shake: false }, dt, 0, wind, now)
+      this.#renderer.render({ ...s.home, alt: ON_GROUND, roll: 0, pitch: 0, yaw: (s.home.heading * Math.PI) / 180, shake: false }, dt, 0, wind, now)
     } else if (!this.#encoder?.behind) {
       // a weak signal comes and goes: the slider sets how bad it is on average
       this.#weather = Math.min(1, Math.max(0, this.#weather + (Math.random() - 0.5) * 0.9 * Math.sqrt(dt) - (this.#weather - 0.5) * 0.6 * dt))

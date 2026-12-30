@@ -11,6 +11,14 @@ const SILENT = 5000
 const LATE = 80
 const TURN = 2 * Math.PI
 
+/** under any ground, where the camera is put on it (renderer.ts) */
+export const ON_GROUND = -1e9
+/**
+ * How high a vehicle is shown, m above sea level by the map, whose height at home is `home`. On the ground until that is there, and
+ * once it is disarmed, also in the air. `armed` is undefined while nothing says so.
+ */
+export const altitudeOf = (height: number, home: number | undefined, armed: boolean | undefined): number => (home === undefined || armed === false ? ON_GROUND : home + height)
+
 export class Track {
   #poses: CameraPose[] = []
 

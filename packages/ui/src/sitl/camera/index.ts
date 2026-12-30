@@ -88,7 +88,7 @@ function vehicleOf(instance: number): string | undefined {
 /** What is new about where a camera is: the motors shake it, and the rain the map shows falls on it too. */
 function about(instance: number): void {
   const v = vehicleOf(instance), lat = readField('lat', v), lng = readField('lng', v)
-  tell({ t: 'armed', instance, armed: v !== undefined && readField<boolean>('armed', v) === true })
+  tell({ t: 'armed', instance, armed: v === undefined ? undefined : readField<boolean>('armed', v) })
   const at = v !== undefined && lat && lng ? mercator(lat, lng) : undefined
   tell({ t: 'rain', instance, rate: at ? rainAt(useShownRain.getState().rain, at.x, at.y) : 0 })
 }
