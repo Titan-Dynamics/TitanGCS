@@ -27,7 +27,8 @@ it('paints stronger as lighter, with the highest frequency on top', () => {
   expect([...paintSpectrogram(Float32Array.from([NaN]), 1, 1, -80, -20)]).toEqual([0, 0, 4, 255])
 })
 it('has every format the services make, and knows which logs it is made of', () => {
-  expect(formats.map((f) => f.to).sort()).toEqual([...LOG_FORMATS].sort())
+  // the tour is made with the KML, and by itself from the Logs tab's Tools alone
+  expect(formats.map((f) => f.to).sort()).toEqual(LOG_FORMATS.filter((f) => f !== 'tour').sort())
   expect(takes(formatOf('log'), '/a.b/1.BIN')).toBe(true)
   expect(takes(formatOf('rtcm'), '/a/1.bin')).toBe(false)
   expect(takes(formatOf('kmz'), '/a.tlog/none')).toBe(false)
