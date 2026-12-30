@@ -40,6 +40,8 @@ export function checkName(text: string): string | undefined {
 export type End = (heading: number) => { x: number; y: number } | undefined
 /** On a map seen from above with north up. */
 export const flat = (reach: number): End => (h) => ({ x: Math.sin((h * Math.PI) / 180) * reach, y: -Math.cos((h * Math.PI) / 180) * reach })
+/** From one heading to another the short way round: `part` of the way, 0 to 1. */
+export const turned = (from: number, to: number, part: number): number => (part >= 1 ? to : from + (((((to - from) % 360) + 540) % 360) - 180) * part)
 /** The heading whose line on the screen goes from home the way a point does that is so far right of it and so far below it, in whole degrees, 0 to 359. */
 export function headingTo(right: number, down: number, end: End = flat(1)): number {
   let best = 0, most = -Infinity

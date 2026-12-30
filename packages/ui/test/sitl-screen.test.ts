@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { added, blocks, mostLines } from '../src/sitl/output.ts'
-import { addPlace, allPlaces, checkName, firstPlace, flat, givenPlaces, headingTo, parsePlaces, type End } from '../src/sitl/locations.ts'
+import { addPlace, allPlaces, checkName, firstPlace, flat, givenPlaces, headingTo, parsePlaces, turned, type End } from '../src/sitl/locations.ts'
 
 const field = { Name: 'Field', Lat: -27.5, Lng: 153.1, Heading: 90 }
 describe('simulator locations: TP SITL.cs', () => {
@@ -34,6 +34,10 @@ describe('simulator locations: TP SITL.cs', () => {
   })
   it('the heading is the way from home to the handle, and never 360', () => {
     expect(([[0, -9], [9, 0], [0, 9], [-9, 0], [9, -9], [-0.01, -9]] as const).map(([right, down]) => headingTo(right, down))).toEqual([0, 90, 180, 270, 45, 0])
+  })
+  it('the arrow turns to another heading the short way round, and ends at that one', () => {
+    expect([[90, 180], [350, 20], [20, 350], [0, 360]].map(([from, to]) => turned(from!, to!, 0.5))).toEqual([135, 365, 5, 0])
+    expect(turned(350, 20, 1)).toBe(20)
   })
   it('on a map that is turned and tilted it is the way on the ground', () => {
     // east is up, and what goes up the screen is half as long
