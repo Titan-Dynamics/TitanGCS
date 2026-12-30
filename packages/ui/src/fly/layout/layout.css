@@ -1,0 +1,109 @@
+/* the panels are put where model.ts says; what they look like is their own */
+.fly-stage{flex:1 1 0;min-width:0;min-height:0;position:relative;display:flex}
+.fly-canvas{flex:1 1 0;min-width:0;min-height:0;position:relative;transform-origin:50% 0;transition:transform var(--long) var(--ease-move)}
+/* each has its own order of what lies over what, so that nothing of one comes over another */
+.fly-panel{position:absolute;z-index:0;isolation:isolate;overflow:hidden}
+.fly-panel>.empty{flex:1 1 0}
+.fly-panel.floating.pn{box-shadow:var(--line-pn),var(--tk-shadow-menu)}
+.fly-panel.floating[data-panel="hud"]{background:var(--tk-video-background)}
+/* one value, and the dashboard, over a map or a picture: glass, for as long as nothing in it asks to be seen */
+.fly-panel.value{border-radius:var(--tk-dashboard-radius)}
+.fly-panel.value.floating{box-shadow:var(--tk-shadow-menu)}
+.fly-panel.floating.tiles{background:none;box-shadow:none}
+.fly-panel.floating:is(.value,.tiles) .dash>.tile[data-level="normal"]:not(.warned){background:var(--glass)!important;backdrop-filter:var(--frost)}
+.fly-panel.value .dash{border-radius:inherit}
+:is(.fly-canvas.moving>.fly-panel,.fly-canvas.moving>.fly-bar,.fly-canvas.moving>.fe>.fe-box){transition:left var(--long) var(--ease-move),top var(--long) var(--ease-move),width var(--long) var(--ease-move),height var(--long) var(--ease-move)}
+.fly-panel.lifted{opacity:.35}
+
+/* a strip of tabs with the open one's page under it, or over it where the strip is at the foot */
+.fly-group{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+.fly-group.foot{flex-direction:column-reverse}
+.fly-group>.fly-strip{flex:none}
+.fly-group>.fly-pages{flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+
+/* the bar between two docked parts: Splitter.css */
+.fly-bar{position:absolute;z-index:5;cursor:col-resize;touch-action:none;border-radius:var(--r1)}
+.fly-bar.down{cursor:row-resize}
+.fly-bar::before{content:'';position:absolute;inset:0 -2px;z-index:2}
+.fly-bar.down::before{inset:-2px 0}
+.fly-bar::after{content:'';position:absolute;left:2px;top:50%;width:2px;height:24px;margin-top:-12px;border-radius:1px;background:var(--p4)}
+.fly-bar.down::after{left:50%;top:2px;width:24px;height:2px;margin:0 0 0 -12px}
+.fly-bar:hover::after{background:var(--t3)}
+.fly-bar.drag{background:var(--cy)}
+.fly-bar:focus-visible{outline:0;background:var(--cy)}
+
+/* Edited. The screen is smaller, on a ground of its own; what is over it is as large as elsewhere (--s) */
+.fly-stage.editing>.fly-canvas{outline:1.5px dashed var(--p4);outline-offset:6px;border-radius:var(--r-panel)}
+.fe{position:absolute;inset:0;z-index:60;pointer-events:none}
+.fe>*{pointer-events:auto}
+.fe-box{position:absolute;cursor:grab;border-radius:var(--r-panel);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--cy) 45%,transparent);background:color-mix(in srgb,var(--k) 22%,transparent);touch-action:none;transition:background-color var(--quick)}
+.fe-box:hover{background:color-mix(in srgb,var(--cy) 14%,transparent)}
+.fe-box:focus-visible,.fe-box:focus{outline:0;box-shadow:inset 0 0 0 2px var(--cy)}
+.fe.dragging>.fe-box{cursor:grabbing;background:none}
+.fe.dragging>:is(.fe-box) :is(.fe-knob,.fe-edge){visibility:hidden}
+.fe-box.over{border-radius:var(--r-panel)}
+.fe-name{position:absolute;left:50%;top:50%;translate:-50% -50%;scale:calc(1/var(--s,1));display:flex;align-items:center;gap:8px;max-width:80%;height:34px;padding:0 14px;border-radius:17px;background:var(--float);color:var(--t1);box-shadow:var(--shade-menu);font-weight:var(--w7);white-space:nowrap;pointer-events:none}
+.fe.dragging .fe-name{opacity:.5}
+.fe-knob{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--float);color:var(--t1);box-shadow:var(--shade-menu)}
+.fe-knob:hover{background:var(--cy);color:var(--on-cy)}
+.fe-knob.minus{position:absolute;left:8px;top:8px;scale:calc(1/var(--s,1));transform-origin:0 0}
+.fe-knob.minus:hover{background:var(--rd);color:var(--on)}
+.fe-tools{position:absolute;right:8px;top:8px;display:flex;gap:6px;scale:calc(1/var(--s,1));transform-origin:100% 0}
+/* a strip of tabs is no higher than the button */
+.fe-box.small:not(.over)>.minus{top:1px}
+/* a floating one has its minus on its corner, as an icon of a home screen; a small one its other buttons over it, while it is meant */
+.fe-box.over>.minus{left:-9px;top:-9px;z-index:1}
+.fe-box.small.over>.minus{scale:calc(.8/var(--s,1))}
+.fe-box.small>.fe-tools{right:auto;left:50%;top:auto;bottom:100%;translate:-50% 0;transform-origin:50% 100%;padding-bottom:6px;visibility:hidden}
+.fe-box.small.low>.fe-tools{bottom:auto;top:100%;padding:6px 0 0;transform-origin:50% 0}
+.fe-box.small:is(:hover,:focus,:focus-within)>.fe-tools{visibility:visible}
+.fe-box.small:is(:hover,:focus-within){z-index:40!important}
+.fe-edge{position:absolute;touch-action:none}
+.fe-edge:is(.n,.s){left:12px;right:12px;height:10px;cursor:ns-resize}
+.fe-edge:is(.w,.e){top:12px;bottom:12px;width:10px;cursor:ew-resize}
+.fe-edge.n{top:-5px}.fe-edge.s{bottom:-5px}.fe-edge.w{left:-5px}.fe-edge.e{right:-5px}
+.fe-edge:is(.nw,.ne,.sw,.se){width:18px;height:18px}
+.fe-edge:is(.nw,.se){cursor:nwse-resize}.fe-edge:is(.ne,.sw){cursor:nesw-resize}
+.fe-edge.nw{left:-9px;top:-9px}.fe-edge.ne{right:-9px;top:-9px}.fe-edge.sw{left:-9px;bottom:-9px}.fe-edge.se{right:-9px;bottom:-9px}
+/* the corners that show: the minus is on the fourth */
+.fe-edge:is(.ne,.sw,.se)::after{content:'';position:absolute;inset:4px;border-radius:50%;background:var(--cy);box-shadow:0 0 0 1.5px var(--float)}
+.fe-swap{position:absolute;z-index:63;translate:-50% -50%}
+.fe-swap>.fe-knob{width:32px;height:32px;scale:calc(1/var(--s,1));background:var(--cy);color:var(--on-cy)}
+.fe-swap>.fe-knob:hover{filter:brightness(1.1)}
+.fe-swap.down>.fe-knob>svg{rotate:90deg}
+.fe-grip{position:absolute;z-index:63;translate:-50% -45%;width:52px;height:22px;border-radius:11px;display:grid;place-items:center;background:var(--cy);color:var(--on-cy);cursor:grab;touch-action:none;scale:calc(1/var(--s,1));box-shadow:var(--shade-menu)}
+.fe-grip>svg{rotate:90deg}
+.fe-drop{position:absolute;z-index:64;pointer-events:none;border-radius:var(--r-panel);background:color-mix(in srgb,var(--cy) 30%,transparent);box-shadow:inset 0 0 0 2.5px var(--cy);display:grid;place-items:center;transition:left var(--quick),top var(--quick),width var(--quick),height var(--quick)}
+/* one that floats is where the pointer has it, and not on its way there */
+.fe-drop.float{transition:none;background:color-mix(in srgb,var(--cy) 16%,transparent)}
+.fe-drop>span{padding:5px 12px;border-radius:14px;background:var(--cy);color:var(--on-cy);font-weight:var(--w7);white-space:nowrap;scale:calc(1/var(--s,1))}
+.fe-ring{position:absolute;z-index:65;translate:-50% -50%;border-radius:50%;pointer-events:none;box-shadow:0 0 0 2.5px var(--cy)}
+.fe-guide{position:absolute;z-index:66;pointer-events:none;background:var(--mg)}
+.fe-hand{position:fixed;z-index:1000;translate:14px 14px;pointer-events:none;display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:16px;background:var(--float);color:var(--t1);box-shadow:var(--shade-menu);font-weight:var(--w7);white-space:nowrap}
+/* as a home screen's icons, a little */
+@keyframes jiggle{from{rotate:-.7deg}to{rotate:.7deg}}
+.jiggle{animation:jiggle .16s ease-in-out infinite alternate}
+.fe.dragging>.jiggle{animation:none}
+@media (prefers-reduced-motion:reduce){.jiggle{animation:none}}
+
+.fe-tray{position:absolute;left:0;right:0;bottom:0;height:176px;display:flex;flex-direction:column;border-radius:var(--r-panel);background:var(--p1);box-shadow:var(--line-pn);overflow:hidden;animation:fe-tray var(--long) var(--ease-move)}
+@keyframes fe-tray{from{translate:0 100%}}
+.fe-tray>header{flex:none;display:flex;align-items:center;gap:8px;height:40px;padding:0 8px 0 14px}
+.fe-shelf{flex:1 1 0;min-height:0;display:flex;gap:12px;padding:0 14px 8px}
+.fe-layouts{flex:1 1 55%;min-width:0;display:flex;gap:8px;overflow-x:auto;padding:4px 2px}
+.fe-layout{position:relative;flex:none;width:122px}
+.fe-layout>button:first-child{width:100%;display:flex;flex-direction:column;align-items:center;gap:5px;padding:5px;border-radius:var(--r3);font-size:12px;font-weight:var(--w6);color:var(--t2)}
+.fe-layout>button:first-child>.el{max-width:100%}
+.fe-layout>button:first-child:hover{background:var(--p3);color:var(--t1)}
+.fe-layout>button[aria-pressed="true"]{color:var(--t1);background:var(--p3);box-shadow:inset 0 0 0 1.5px var(--cy)}
+.fe-more{position:absolute;right:8px;top:8px;width:24px;height:20px;background:var(--float);display:grid;place-items:center;border-radius:var(--r2);color:var(--t2)}
+.fe-more:hover{background:var(--p4);color:var(--t1)}
+.fe-thumb{position:relative;isolation:isolate;display:grid;place-items:center;height:72px;max-width:100%;border-radius:var(--r2);overflow:hidden;background:var(--k);color:var(--t2)}
+.fe-thumb>i{position:absolute;border-radius:2px;background:var(--p4);box-shadow:inset 0 0 0 .5px var(--k)}
+.fe-thumb>i.map{background:color-mix(in srgb,var(--gn) 45%,var(--p2))}
+.fe-thumb>i.hud{background:color-mix(in srgb,var(--cy) 65%,var(--p2))}
+.fe-thumb>i.over{box-shadow:0 0 0 1px var(--k)}
+.fe-panels{flex:1 1 45%;min-width:0;display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;overflow-y:auto;padding:4px 2px 4px 12px;border-left:1px solid var(--sep)}
+.fe-chip{height:30px;padding:0 12px 0 9px;display:flex;align-items:center;gap:7px;border-radius:15px;background:var(--p3);font-weight:var(--w6);font-size:12px;white-space:nowrap;cursor:grab;touch-action:none}
+.fe-chip:hover{background:var(--p4)}
+.fe-bin{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:var(--w7);font-size:15px;color:var(--rd);background:color-mix(in srgb,var(--rd) 14%,var(--p1));box-shadow:inset 0 0 0 2px var(--rd);border-radius:inherit}

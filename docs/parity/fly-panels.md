@@ -44,6 +44,10 @@ TP's dashboard as of `eb0ba7f0d` (P-DEV-01), in place of the Quick tab's rows an
 
 With all 511 fields changing at 5 Hz, the page took 33 to 51 ms of each second in three runs (development build of React, headless, on an Apple silicon Mac).
 
+## The layout
+
+Titan Planner has two columns, and a swap of the HUD with the map. Both are here as they were, and the panels can also be put elsewhere: `fly/layout/`, `docs/adr/0022-fly-layout.md`. Proof: `fly-layout.test.ts`, `fly-layout.spec.ts`; the swap and the bars, `fly-screen.spec.ts`.
+
 ## Differences on purpose
 
 - Messages: the newest is at the top, as in the mock. This TP version has it at the bottom.

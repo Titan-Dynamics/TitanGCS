@@ -1,14 +1,10 @@
 .flat{border-radius:0}
-/* the strip under the map is a panel of its own, or the foot of the one that is open over it */
-.fly-right>:last-child{border-radius:var(--r-panel);overflow:hidden;flex:none;transition:border-radius var(--normal)}
-.fly-right.open>:last-child{border-radius:0 0 var(--r-panel) var(--r-panel)}
-.fly-under{border-radius:var(--r-panel) var(--r-panel) 0 0}
 .page{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
-/* swapped with the map, the HUD keeps its shape between black bars */
+/* the HUD keeps its shape, between black bars in a panel of another */
 .letterbox{position:absolute;inset:0;background:var(--tk-video-background);display:grid;place-items:center;container-type:size}
-.letterbox>div{width:min(100cqw,177.78cqh);aspect-ratio:16/9}
+.letterbox>div{position:relative;width:min(100cqw,177.78cqh);aspect-ratio:16/9}
 .letterbox.narrow>div{width:min(100cqw,133.33cqh);aspect-ratio:4/3}
-.letterbox.free>div{width:min(100cqw,200cqh);height:min(100cqh,100cqw);aspect-ratio:auto}
+.letterbox.free>div{width:min(100cqw,200cqh);height:100cqh;aspect-ratio:auto}
 .fly-progress{height:36px;padding:0 24px;gap:12px;border-radius:18px}
 .fly-progress .line{container-type:inline-size;flex:1 1 0;min-width:40px;height:4px;border-radius:2px;background:var(--p4);position:relative}
 .fly-progress .line>i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--tk-progress-flown)}

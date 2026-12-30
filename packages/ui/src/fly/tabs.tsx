@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 import { lazy } from '../components/lazy.ts'
-import { EmptyState } from '../components/index.ts'
+import { EmptyState, type IconName } from '../components/index.ts'
 import { inBrowser } from '../stores/browser.ts'
 
 export interface FlyTab {
@@ -22,6 +22,10 @@ export const flyTabs: readonly FlyTab[] = ([
   ['tabGauges', 'Gauges', 'gauges'], ['tabTransponder', 'Transponder', 'transponder'], ['tabSwarm', 'Swarm', 'swarm'],
   ['tabLiveData', 'Live Data', 'livedata'], ['tabLinkStats', 'Link Stats', 'linkstats'],
 ] as const).map(([id, label, folder]) => ({ id, label, View: view(folder) }))
+export const tabIcons: Partial<Record<string, IconName>> = {
+  tabQuick: 'tools', tabActions: 'bolt', tabVideo: 'video', tabTuning: 'chart', tabStatus: 'list', tabInspector: 'search', tabPagePreFlight: 'check', tabScripts: 'file', tabTLogs: 'clock', tab3DMap: 'cube',
+  tabPagemessages: 'warn', tabParams: 'config', tabLiveData: 'chart', tabGauges: 'compass', tabTransponder: 'radio', tabSwarm: 'net', tabLinkStats: 'plug',
+}
 /**
  * Every tab is there: TP's layouts (DisplayView.cs, FlightData.cs updateDisplayTabControlActions), which left some out, are not
  * here, by the maintainer. But Scripts in a browser, which can't start Python.

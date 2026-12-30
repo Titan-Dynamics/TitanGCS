@@ -1,0 +1,17 @@
+# 0022. The FLY screen's layout
+
+Status: accepted, 2026-12-30.
+
+The panels of the FLY screen can be put anywhere: docked beside each other, or floating over the others. The layout is edited on the screen itself, from the button in the top bar.
+
+**What a layout is:** a tree of splits, each of two sides and the share the first one has, and a list of floating panels, each kept by the corner it is nearest to. A panel is the map, the HUD, one of the two strips of tabs, a tab of its own, or a single dashboard value. `packages/ui/src/fly/layout/model.ts` has all of it, without React, and works out each panel's box from it.
+
+**Why the panels are not nested in the page as they are in the tree:** a panel that gets another parent is made anew, and the map would load again and the video stop. Each one is a box placed by its numbers, always in the same order in the page, so that moving it changes numbers alone.
+
+**While it is edited** the panels can't be used, so that nothing meant for the layout reaches the vehicle. Every change is kept as it is made, and can be undone.
+
+**No library:** the HUD's shape sets the size of its side, and the strip under the map closes to its own height, which are rules of this screen. No layout library was compared for it.
+
+**Kept** in `FlightData_Layout`, those with a name in `FlightData_Layouts`, and the order of the tabs where there is one strip in `FlightData_OneStripTabs`. Without one, the screen is Titan Planner's two columns, from the sizes that were kept before (`split_MainH`, `split_SubMainLeft`, `split_MapBottom`, `HudSwap`).
+
+On a phone and a tablet FLY has a layout of its own (`fly/touch`), which this doesn't change.

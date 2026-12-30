@@ -1,0 +1,38 @@
+/** The layouts there are to start from. Each is made anew: a person's own starts as a copy of one. */
+import { defaults, tileOf, type DashboardTile } from '@tgcs/core/dashboard/tiles.ts'
+import { DASHBOARD, HUD, MAP, split, TABS, UNDER, type Float, type Layout } from './model.ts'
+
+export interface Preset { id: string; label: string; tip: string; layout: Layout }
+
+/** Titan Planner's two columns: the HUD over the tabs, and the map over those under it. TP FlightData.cs */
+const column = split('down', HUD, TABS), side = split('down', MAP, UNDER)
+const HUD_SIDE = 0.475
+const float = (panel: string, ax: Float['ax'], ay: Float['ay'], x: number, y: number, w: number, h: number): Float => ({ panel, ax, ay, x, y, w, h })
+const tile = (value: string): DashboardTile => ({ ...(defaults.find((t) => t.value === value) ?? tileOf(value)) })
+
+/** clear of the map's own controls at its top left, the mission's strip over them, and of what is at its foot */
+const UNDER_CONTROLS = 104, OVER_FOOT = 84
+
+const values = ['alt', 'groundspeed', 'airspeed', 'verticalspeed', 'battery_voltage', 'DistToHome'], TILE = { w: 124, h: 68, gap: 8 }
+const at = (i: number) => Math.round((i - (values.length - 1) / 2) * (TILE.w + TILE.gap))
+
+export const classic: Layout = { dock: split('across', column, side, HUD_SIDE), floats: [], tiles: {} }
+export const presets: readonly Preset[] = [
+  { id: 'classic', label: 'Classic', tip: 'HUD and tabs on the left, map on the right', layout: classic },
+  { id: 'mirrored', label: 'Map left', tip: 'Map on the left, HUD and tabs on the right', layout: { dock: split('across', side, column, 1 - HUD_SIDE), floats: [], tiles: {} } },
+  { id: 'map', label: 'Full map', tip: 'Map everywhere, with the HUD and the dashboard floating over it', layout: {
+    dock: split('down', MAP, UNDER), tiles: {},
+    floats: [float(HUD, -1, -1, 12, UNDER_CONTROLS, 340, 255), float(DASHBOARD, 0, 1, 0, OVER_FOOT, 620, 204)],
+  } },
+  { id: 'widgets', label: 'Widgets', tip: 'Map everywhere, with single values floating over it', layout: {
+    dock: split('down', MAP, UNDER), tiles: Object.fromEntries(values.map((v, i) => [`tile:${i + 1}`, tile(v)])),
+    floats: [float(HUD, -1, -1, 12, UNDER_CONTROLS, 300, 225), ...values.map((_, i) => float(`tile:${i + 1}`, 0, 1, at(i), OVER_FOOT, TILE.w, TILE.h))],
+  } },
+  { id: 'video', label: 'Full HUD', tip: 'HUD and video everywhere, with the map floating over it', layout: {
+    dock: split('down', HUD, UNDER), tiles: {},
+    floats: [float(MAP, 1, 1, 12, 50, 460, 320)],
+  } },
+  { id: 'columns', label: 'Three columns', tip: 'HUD and dashboard, map, and tabs', layout: {
+    dock: split('across', split('down', HUD, DASHBOARD), split('across', MAP, TABS, 0.62), 0.3), floats: [], tiles: {},
+  } },
+]

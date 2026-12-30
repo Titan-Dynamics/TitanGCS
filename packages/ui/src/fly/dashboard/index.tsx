@@ -1,33 +1,21 @@
 import './dashboard.css'
-import { useAdded } from '../../plugins/store.ts'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { colorFor, insertTile, moveTile, removeTile, replaceTile, resetTiles, tileOf, writeTiles, type DashboardTile } from '@tgcs/core/dashboard/tiles.ts'
 import { plannerUnits } from '@tgcs/core/dashboard/units.ts'
 import { cx, Menu, type Anchor, type MenuEntry } from '../../components/index.ts'
 import { useTouch } from '../../stores/form.ts'
-import { useLinks, useSelectedVehicle, useSettingsFrom, useUnits, writeSetting } from '../../stores/index.ts'
+import { useUnits, writeSetting } from '../../stores/index.ts'
 import { arrange, BESIDE, roomFor, measure, nearest, widthOf } from './arrange.ts'
 import { EditTile } from './EditTile.tsx'
 import { useKeptTiles } from './kept.ts'
 import { useLook } from '../../theme/theme.ts'
-import { token, useAmount } from '../../theme/tokens.ts'
+import { useAmount } from '../../theme/tokens.ts'
 import { useTheme } from './look.ts'
+import { useCustomNames, useFont, useLive } from './live.ts'
 import { isMenuKey, openMenu } from './menu-key.ts'
 import { Tile } from './Tile.tsx'
 import { ValueList } from './ValueList.tsx'
 
-/** Whether a vehicle's data is coming: its link is open, or a log is playing. TP HasVehicleData. */
-function useLive(): boolean {
-  const link = useSelectedVehicle()?.linkId
-  const state = useLinks((s) => (link === undefined ? undefined : s.links[link]?.state))
-  return state === 'open' || state === 'playback'
-}
-/** Until the app's font is there, the texts are measured in another one. */
-const onFont = (changed: () => void) => {
-  document.fonts.addEventListener('loadingdone', changed)
-  return () => document.fonts.removeEventListener('loadingdone', changed)
-}
-const hasFont = () => [getComputedStyle(document.body).fontFamily, token('font.figures')].map((f) => document.fonts.check(`600 12px ${f}`)).join()
 /** how far a tile is taken before it is dragged */
 const DRAG = 5
 
@@ -44,11 +32,7 @@ function keysOf(tiles: readonly DashboardTile[]): string[] {
 /** TP Controls/Dashboard.cs: tiles that fill the room, each as near twice as wide as high as their count allows, or in the theme's columns. */
 export default function Dashboard() {
   const { tiles: saved, setting, joined } = useKeptTiles(), touch = useTouch()
-  const customSettings = useSettingsFrom('customfield')
-  // TP has the names in capitals, since a NAMED_VALUE_FLOAT is looked up that way
-  // made anew as the plugins' values come and go, so that what lists the values does too
-  const pluginValues = useAdded('value')
-  const customNames = useMemo(() => new Map(Object.entries(customSettings).map(([k, v]) => [k, v.toUpperCase()])), [customSettings, pluginValues])
+  const customNames = useCustomNames()
   const units = useUnits(), planner = useMemo(() => plannerUnits(units), [units]), theme = useTheme(), live = useLive()
   const save = (next: readonly DashboardTile[]) => writeSetting(setting, writeTiles(next))
 
@@ -72,7 +56,7 @@ export default function Dashboard() {
     size.observe(el)
     return () => size.disconnect()
   }, [])
-  const font = useSyncExternalStore(onFont, hasFont), layout = useLook((s) => s.tile)
+  const font = useFont(), layout = useLook((s) => s.tile)
   const pad = useAmount('dashboard.padding'), gap = useAmount('dashboard.gap'), largest = useAmount('dashboard.numberMax'), { columns } = layout, room = useMemo(() => ({ pad, gap, columns }), [pad, gap, columns])
   const its = useMemo(() => (touch ? roomFor(tiles.length, width, height, room) : { height, room }), [touch, tiles.length, width, height, room]), over = its.height > height
   const cells = useMemo(() => arrange(tiles.length, width, its.height, its.room), [tiles.length, width, its])

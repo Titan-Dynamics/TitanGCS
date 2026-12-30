@@ -1,7 +1,7 @@
 import './touch-fly.css'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
-import { cx, Icon, type IconName } from '../../components/index.ts'
+import { cx, Icon } from '../../components/index.ts'
 import { preload } from '../../components/lazy.ts'
 import { tabId } from '../../plugins/parts.tsx'
 import { useAdded } from '../../plugins/store.ts'
@@ -21,7 +21,7 @@ import { FlyMap } from '../map/FlyMap.tsx'
 import { MissionProgressBar } from '../map/MissionOnMap.tsx'
 import { byId, Pages } from '../pages.tsx'
 import { usePreflight } from '../preflight/checks.ts'
-import { flyTabs, isDisplayed } from '../tabs.tsx'
+import { flyTabs, isDisplayed, tabIcons } from '../tabs.tsx'
 import { NoLaptop } from './NoLaptop.tsx'
 import { GoingSheet, RingInfo } from './Going.tsx'
 import { Lost, LostNote, useLost } from './Lost.tsx'
@@ -116,10 +116,6 @@ function Panel({ up, onUp, children }: { up: boolean; onUp(up: boolean): void; c
   )
 }
 
-const icons: Partial<Record<string, IconName>> = {
-  tabQuick: 'tools', tabActions: 'bolt', tabVideo: 'video', tabTuning: 'chart', tabStatus: 'list', tabInspector: 'search', tabPagePreFlight: 'check', tabScripts: 'file', tabTLogs: 'clock', tab3DMap: 'cube',
-  tabPagemessages: 'warn', tabParams: 'config', tabLiveData: 'chart', tabGauges: 'compass', tabTransponder: 'radio', tabSwarm: 'net', tabLinkStats: 'plug',
-}
 /** The strip on touch, by the tabs' names; every tab is in All, whatever is in it. */
 const TABS = 'FlightData_TouchTabs', first = 'tabQuick,tabActions,tabPagePreFlight,tabPagemessages,tabStatus,tabVideo,tabParams'
 function Tabs() {
@@ -141,7 +137,7 @@ function Tabs() {
           const at = inStrip.indexOf(n)
           return <button key={n} type="button" className={cx('tcard', editing && at >= 0 && 'on')} aria-pressed={editing ? at >= 0 : undefined}
             onClick={() => { if (editing) setKept((at >= 0 ? inStrip.filter((x) => x !== n) : [...inStrip, n]).join(',')); else { setOpen(n); show(false) } }}>
-            <Icon name={icons[n] ?? 'plug'} size={22} /><span className="el">{byId.get(n)?.label}</span>{editing && at >= 0 && <em>{at + 1}</em>}</button>
+            <Icon name={tabIcons[n] ?? 'plug'} size={22} /><span className="el">{byId.get(n)?.label}</span>{editing && at >= 0 && <em>{at + 1}</em>}</button>
         })}
       </div>
     </div>

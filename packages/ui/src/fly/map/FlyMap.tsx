@@ -254,8 +254,10 @@ function FpvHud() {
     const top = box.querySelector('.fly-top'), foot = box.querySelector('.fly-where')
     const measure = () => {
       const all = box.getBoundingClientRect(), over = top?.getBoundingClientRect(), under = foot?.getBoundingClientRect()
-      const most = Math.max(over ? over.bottom - all.top : 0, under ? all.bottom - under.top : 0)
-      setInset(Math.round(Math.min(most + CLEAR_OF, all.height / 4)))
+      // in the page's own pixels: the screen is drawn smaller while its layout is edited (layout/Canvas.tsx)
+      const drawn = all.width / box.offsetWidth || 1
+      const most = Math.max(over ? over.bottom - all.top : 0, under ? all.bottom - under.top : 0) / drawn
+      setInset(Math.round(Math.min(most + CLEAR_OF, box.offsetHeight / 4)))
     }
     const sizes = new ResizeObserver(measure)
     for (const el of [box, top, foot]) if (el) sizes.observe(el)

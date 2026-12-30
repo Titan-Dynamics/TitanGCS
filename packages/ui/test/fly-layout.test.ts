@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest'
+import { tileOf } from '@tgcs/core/dashboard/tiles.ts'
+import {
+  atFoot, BAR, closes, dockAt, docked, floatAt, HUD, leaf, MAP, newTile, panelsOf, readLayout, remove, resized, sameShape, setShare, snap, solve, split, STRIP, swapPanels, swapSides, TABS, targetAt, UNDER, writeLayout,
+  type Box, type Layout, type View,
+} from '../src/fly/layout/model.ts'
+import { classic, presets } from '../src/fly/layout/presets.ts'
+import { fromOneStrip, oneStrip } from '../src/fly/tab-arrangement.ts'
+
+const room = { w: 1400, h: 850 }, narrow: View = { aspect: 4 / 3, shut: true }, free: View = { aspect: undefined, shut: true }
+const box = (l: Layout, panel: string, view = narrow, size = room): Box => solve(l, size, view).boxes.get(panel)!
+/** the docked panels and the bars cover the room, and none is over another */
+const covers = (l: Layout, view: View, size = room) => {
+  const s = solve(l, size, view), all = [...docked(l.dock).map((p) => s.boxes.get(p)!), ...s.bars.map((b) => b.box)]
+  expect(all.reduce((sum, b) => sum + b.w * b.h, 0)).toBeCloseTo(size.w * size.h, 0)
+  for (const b of all) expect(b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.x + b.w <= size.w && b.y + b.h <= size.h).toBe(true)
+}
+
+describe('where the panels are', () => {
+  it('the classic layout is the two columns there were: the HUD of its shape over the tabs, the map over its strip', () => {
+    const hud = box(classic, HUD), map = box(classic, MAP), strip = box(classic, UNDER)
+    expect(hud.w / hud.h).toBeCloseTo(4 / 3, 1)
+    expect(hud.w).toBeCloseTo((room.w - BAR) * 0.475, -1)
+    expect([strip.h, map.h]).toEqual([STRIP, room.h - STRIP - BAR])
+    expect(box(classic, UNDER, { ...narrow, shut: false }).h).toBe(250 + STRIP)
+  })
+  it('every layout there is fills any window, whatever the HUD’s shape and with the tabs open or closed', () => {
+    for (const { layout } of presets) for (const aspect of [4 / 3, 16 / 9, undefined]) for (const shut of [true, false]) for (const size of [room, { w: 900, h: 560 }, { w: 2560, h: 1300 }]) covers(layout, { aspect, shut: shut && closes(layout) }, size)
+  })
+  it('the tabs under the HUD keep a part of the height, however wide its column is made', () => {
+    for (const view of [narrow, free, { aspect: 16 / 9, shut: true }]) {
+      const wide = setShare(classic, '', 0.95), { h } = box(wide, TABS, view)
+      expect(h / room.h).toBeGreaterThan(0.14)
+    }
+  })
+  it('a floating panel is all in sight in a window that got smaller, and keeps to its corner', () => {
+    const l = floatAt(classic, HUD, { x: 1000, y: 580, w: 380, h: 260 }, room), b = box(l, HUD, free), small = box(l, HUD, free, { w: 700, h: 400 })
+    expect([room.w - b.x - b.w, room.h - b.y - b.h]).toEqual([20, 10])
+    expect([700 - small.x - small.w, 400 - small.y - small.h]).toEqual([20, 10])
+    const tiny = box(l, HUD, free, { w: 300, h: 200 })
+    expect(tiny.x >= 0 && tiny.y >= 0 && tiny.x + tiny.w <= 300 && tiny.y + tiny.h <= 200).toBe(true)
+  })
+})
+
+describe('what an edit does', () => {
+  it('a bar’s two sides change places as a whole, each as large as it was', () => {
+    const l = swapSides(classic, '')
+    expect(docked(l.dock)).toEqual([MAP, UNDER, HUD, TABS])
+    expect(box(l, HUD).w).toBeCloseTo(box(classic, HUD).w, -1)
+    expect(box(l, HUD).x).toBeGreaterThan(box(l, MAP).x)
+    expect(sameShape(l, presets.find((p) => p.id === 'mirrored')!.layout)).toBe(true)
+    expect(sameShape(swapSides(l, ''), classic)).toBe(true)
+  })
+  it('a column goes to the other edge with all that is in it', () => {
+    const l = dockAt(classic, { path: 'a' }, 'right', undefined, 0.475)
+    expect(sameShape(l, swapSides(classic, ''))).toBe(true)
+    // and not into itself
+    expect(dockAt(classic, { path: 'a' }, 'left', HUD)).toBe(classic)
+  })
+  it('a panel that goes leaves its room to what is beside it, and the last one leaves none', () => {
+    const l = remove(classic, HUD)
+    expect(docked(l.dock)).toEqual([TABS, MAP, UNDER])
+    expect(box(l, TABS).h).toBe(room.h)
+    expect(remove({ dock: leaf(MAP), floats: [], tiles: {} }, MAP).dock).toBeNull()
+  })
+  it('it is docked beside another, and floats, and is there once', () => {
+    const beside = dockAt(classic, HUD, 'right', MAP), floats = floatAt(beside, HUD, { x: 10, y: 10, w: 300, h: 200 }, room)
+    for (const l of [beside, floats]) expect(panelsOf(l).filter((p) => p === HUD)).toHaveLength(1)
+    expect(box(beside, HUD).x).toBeGreaterThan(box(beside, MAP).x)
+    expect(docked(dockAt(floats, HUD, 'left').dock)[0]).toBe(HUD)
+  })
+  it('the HUD that floats over the map and the map change places', () => {
+    const l = presets.find((p) => p.id === 'map')!.layout, s = swapPanels(l, HUD, MAP)
+    expect(docked(s.dock)).toEqual([HUD, UNDER])
+    expect(s.floats.some((f) => f.panel === MAP)).toBe(true)
+    expect(sameShape(swapPanels(s, HUD, MAP), l)).toBe(true)
+  })
+  it('one that is let go stays where it was put, closed or not', () => {
+    for (const at of [{ x: 40, y: 60, w: 400, h: 300 }, { x: 500, y: 270, w: 400, h: 300 }, { x: 980, y: 530, w: 400, h: 300 }]) {
+      expect(box(floatAt(classic, UNDER, at, room), UNDER, { ...free, shut: false })).toEqual(at)
+      const l = floatAt(classic, UNDER, at, room), strip = box(l, UNDER, free), moved = { ...strip, x: strip.x + 5, y: strip.y - 5 }
+      const next = floatAt(l, UNDER, moved, room, true)
+      expect(box(next, UNDER, free)).toEqual(moved)
+      expect(box(next, UNDER, { ...free, shut: false }).h).toBe(300)
+    }
+  })
+  it('the tabs under the map close only where that makes room for something', () => {
+    expect([closes(classic), atFoot(classic)]).toEqual([true, true])
+    expect(closes({ dock: split('across', MAP, UNDER), floats: [], tiles: {} })).toBe(false)
+    expect(closes({ dock: leaf(UNDER), floats: [], tiles: {} })).toBe(false)
+    expect(atFoot(floatAt(classic, UNDER, { x: 0, y: 0, w: 400, h: 300 }, room))).toBe(false)
+  })
+})
+
+describe('a drag', () => {
+  const solved = solve(classic, room, narrow), at = (x: number, y: number, o = {}, moved = [HUD]) => targetAt({ x, y }, classic, solved, room, moved, o), map = solved.boxes.get(MAP)!, mid = { x: map.x + map.w / 2, y: map.y + map.h / 2 }
+  it('docks at the edges of the whole, beside a panel near its sides, and swaps in its middle; between them it floats', () => {
+    expect(at(room.w + 30, 300)).toEqual({ kind: 'dock', side: 'right', beside: undefined })
+    expect(at(map.x + 40, mid.y)).toEqual({ kind: 'dock', side: 'left', beside: MAP })
+    expect(at(mid.x, mid.y)).toEqual({ kind: 'swap', with: MAP })
+    expect(at(mid.x + 110, mid.y + 110)).toEqual({ kind: 'float' })
+    expect(at(100, 100)).toEqual({ kind: 'stay' })
+  })
+  it('one that floats goes anywhere, and several in one are only docked', () => {
+    expect(at(map.x + 40, mid.y, { free: true })).toEqual({ kind: 'float' })
+    expect(at(2, 300, { free: true })).toEqual({ kind: 'dock', side: 'left', beside: undefined })
+    expect(at(mid.x + 20, mid.y, { group: true }, [HUD, TABS]).kind).toBe('dock')
+  })
+  it('takes what floats to a line that is near', () => {
+    const other = { x: 300, y: 300, w: 200, h: 100 }
+    expect(snap({ x: 3, y: 100, w: 100, h: 50 }, [], room).box.x).toBe(0)
+    expect(snap({ x: 505, y: 303, w: 100, h: 50 }, [other], room)).toEqual({ box: { x: 508, y: 300, w: 100, h: 50 }, guides: { x: [508], y: [300] } })
+    expect(snap({ x: 650, y: 111, w: 101, h: 50 }, [], room).box.x + 50.5).toBe(700)
+    expect(snap({ x: 700, y: 120, w: 96, h: 50 }, [{ x: 600, y: 300, w: 200, h: 50 }], room, { right: true }).box).toEqual({ x: 700, y: 120, w: 100, h: 50 })
+  })
+  it('makes one larger from any side, no smaller than it can be, and a HUD in its shape', () => {
+    const b = { x: 100, y: 100, w: 200, h: 100 }, min = { w: 80, h: 40 }
+    expect(resized(b, { left: true, top: true }, -50, 20, min, room)).toEqual({ x: 50, y: 120, w: 250, h: 80 })
+    expect(resized(b, { left: true }, 500, 0, min, room)).toEqual({ x: 220, y: 100, w: 80, h: 100 })
+    const hud = resized(b, { right: true, bottom: true }, 100, 0, min, room, 4 / 3)
+    expect(hud.w / hud.h).toBeCloseTo(4 / 3)
+  })
+})
+
+describe('as it is kept', () => {
+  it('is read as it was written', () => {
+    for (const { layout } of presets) expect(readLayout(writeLayout(layout))).toEqual(layout)
+    const { layout, panel } = newTile(classic, tileOf('alt', { label: 'Height' })), l = floatAt(layout, panel, { x: 5, y: 5, w: 100, h: 60 }, room)
+    expect(readLayout(writeLayout(l))?.tiles[panel]?.label).toBe('Height')
+    expect(readLayout(writeLayout({ dock: null, floats: [], tiles: {} }))).toEqual({ dock: null, floats: [], tiles: {} })
+  })
+  it('is no layout where it can’t be read, and has no panel twice or that it doesn’t know', () => {
+    for (const bad of ['', 'x', '[]', '3', '{}', '{"dock":{"panel":"nothing"}}', '{"dock":3}']) expect(readLayout(bad)).toBeUndefined()
+    const l = readLayout({ dock: { dir: 'across', a: { panel: MAP }, b: { dir: 'down', a: { panel: MAP }, b: { panel: 'tile:9' } } }, floats: [{ panel: HUD, x: 1, y: 1, w: 1, h: 'a' }, { panel: HUD, x: 1, y: 1, w: 1, h: 1 }] })!
+    expect(panelsOf(l)).toEqual([MAP, HUD])
+    expect(l.floats[0]!.w).toBeGreaterThan(100)
+  })
+})
+
+it('one strip has the tabs of both, and each side has its own again after it', () => {
+  const sides = { hud: ['a', 'b'], map: ['c', 'd'] }
+  expect(oneStrip(sides, 'map', undefined)).toEqual(['c', 'd', 'a', 'b'])
+  expect(oneStrip(sides, 'map', 'b;c;gone;')).toEqual(['b', 'c', 'd', 'a'])
+  expect(fromOneStrip(['b', 'd', 'c', 'e'], sides, 'map')).toEqual({ hud: ['b'], map: ['c', 'd', 'e'] })
+})

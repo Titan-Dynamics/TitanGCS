@@ -1,0 +1,161 @@
+/**
+ * The panels of the FLY screen, each in its box (model.ts), with the bars between those that are docked. A panel that goes
+ * elsewhere, by a bar, a layout or a drag, is the same element all the while: the map and the video go on as they are.
+ */
+import './layout.css'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { clamp } from '@tgcs/core/util/math.ts'
+import { Button, cx, EmptyState } from '../../components/index.ts'
+import { useShown } from '../../shell/shortcuts.ts'
+import { useLinger } from '../../theme/motion.ts'
+import { useAspect } from '../hud/aspect.ts'
+import { HudPane } from '../hud/HudPane.tsx'
+import { FlyMap } from '../map/FlyMap.tsx'
+import { byId, Pages } from '../pages.tsx'
+import { Strip } from '../Strip.tsx'
+import { EditLayer, Tray, useArrange } from './Editor.tsx'
+import type { Groups } from './groups.ts'
+import { atFoot, closes, DASHBOARD, docked, has, HUD, isTile, MAP, placed, setShare, solve, swapPanels, tabIn, TABS, UNDER, type Bar, type Box, type Layout, type Size, type Solved, type View } from './model.ts'
+import { TileWidget } from './TileWidget.tsx'
+import { edit, keepLayout, useEditing } from './store.ts'
+
+const shapes = { '4:3': 4 / 3, '16:9': 16 / 9, free: undefined } as const
+/** how long the panels take to their new places: motion.long, and a little more */
+const MOVES = 420
+/** while it is edited the screen is drawn smaller, for the tray under it: the tray's height, and what is left round the screen */
+const TRAY = 176, ROUND = 18
+
+export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }) {
+  const el = useRef<HTMLDivElement>(null), [room, setRoom] = useState<Size>()
+  useLayoutEffect(() => {
+    const box = el.current
+    if (!box) return
+    const take = () => setRoom((r) => (r?.w === box.clientWidth && r.h === box.clientHeight ? r : { w: box.clientWidth, h: box.clientHeight }))
+    take()
+    const watch = new ResizeObserver(take)
+    watch.observe(box)
+    return () => watch.disconnect()
+  }, [])
+  const editing = useEditing((s) => s.on), shown = useShown()
+  useEffect(() => { if (!shown && useEditing.getState().on) edit(false) }, [shown])
+  useEffect(() => () => edit(false), [])
+
+  // the layout while something of it is dragged, in place of the kept one
+  const [live, setLive] = useState<Layout>(), now = live ?? layout
+  const aspect = useAspect(), closed = groups.open.map === undefined
+  const viewOf = useCallback((l: Layout): View => ({ aspect: shapes[aspect], shut: closed && closes(l) }), [aspect, closed])
+  const solved = useMemo<Solved>(() => (room ? solve(now, room, viewOf(now)) : { boxes: new Map(), bars: [], groups: [] }), [now, room, viewOf])
+  const arrange = useArrange({ canvas: el, layout, room: room ?? { w: 0, h: 0 }, solved, viewOf, setLive })
+
+  // The panels go to their new places where the layout, the HUD's shape or a pane that opens says so; with a bar, a finger or
+  // the window they are where that has them at once
+  const why = `${JSON.stringify([now.dock, now.floats])}|${aspect}|${closed}`, [last, setLast] = useState(why), [moving, setMoving] = useState(false)
+  if (why !== last) {
+    setLast(why)
+    setMoving(!live)
+  }
+  useEffect(() => {
+    if (!moving) return
+    const timer = setTimeout(() => setMoving(false), MOVES)
+    return () => clearTimeout(timer)
+  }, [moving, why])
+
+  const small = room && editing ? clamp((room.h - TRAY - ROUND * 2) / room.h, 0.4, 1) : 1
+  const swaps = has(layout, HUD) && has(layout, MAP) ? { onSwap: () => keepLayout(swapPanels(layout, HUD, MAP)) } : {}
+  const content = (panel: string, box: Box): ReactNode => {
+    if (panel === MAP) return <FlyMap />
+    if (panel === HUD) return <div className={cx('letterbox', aspect === 'free' ? 'free' : aspect === '4:3' && 'narrow')}><div><HudPane {...swaps} /></div></div>
+    if (panel === TABS) return <Group side="hud" groups={groups} label="Vehicle" />
+    if (panel === UNDER) return <Group side="map" groups={groups} label="Under the map" foot={atFoot(now)} />
+    const tile = now.tiles[panel]
+    if (tile) return <TileWidget tile={tile} size={box} onChange={(t) => keepLayout({ ...layout, tiles: { ...layout.tiles, [panel]: t } })} />
+    const id = tabIn(panel)
+    // a plugin's, and the plugin is off or not there yet
+    if (!id || !byId.get(id)) return <EmptyState icon="plug" title="Nothing to show">This panel is of a plugin that is not turned on.</EmptyState>
+    return <Pages ids={[id]} open={id} />
+  }
+  // always in the same order in the page, whichever is over which: an element that is moved in it would start over
+  const panels = [...solved.boxes].sort(([a], [b]) => (a < b ? -1 : 1)), order = now.floats.map((f) => f.panel)
+  return (
+    <div className={cx('fly-stage', editing && 'editing')}>
+      <div ref={el} className={cx('fly-canvas', moving && 'moving')} style={editing ? { transform: `translateY(${ROUND}px) scale(${small})`, '--s': small } as CSSProperties : undefined}>
+        {panels.map(([panel, box]) => {
+          const over = order.indexOf(panel)
+          return (
+            <div key={panel} data-panel={panel} inert={editing} style={{ ...placed(box), ...(over >= 0 && { zIndex: 10 + over }) }}
+              className={cx('fly-panel', !isTile(panel) && 'pn', over >= 0 && 'floating', isTile(panel) && 'value', panel === DASHBOARD && 'tiles', editing && isTile(panel) && 'jiggle', arrange.lifted.includes(panel) && 'lifted')}>
+              {content(panel, box)}
+            </div>
+          )
+        })}
+        {solved.bars.filter((b) => !b.fixed).map((b) => (
+          <BarBetween key={b.path} bar={b} label={barName(b)} onMove={(size) => setLive(setShare(layout, b.path, size / b.room))}
+            onDone={(size) => { setLive(undefined); if (size !== undefined) keepLayout(setShare(layout, b.path, size / b.room)) }} onReset={() => keepLayout(setShare(layout, b.path, undefined))} />
+        ))}
+        {room && panels.length === 0 && !editing && <EmptyState icon="layout" title="Nothing on this screen"><Button onClick={() => edit(true)}>Edit layout</Button></EmptyState>}
+        {editing && room && <EditLayer layout={now} kept={layout} solved={solved} room={room} arrange={arrange} viewOf={viewOf} setLive={setLive} />}
+      </div>
+      {editing && room && <Tray layout={layout} room={room} groups={groups} arrange={arrange} />}
+    </div>
+  )
+}
+
+/** The names the bars had before there were layouts, where they are the same ones. */
+function barName({ dir, a, b }: Bar): string {
+  const [first, second] = [docked(a), docked(b)], only = (list: string[], panel: string) => list.length === 1 && list[0] === panel
+  if (dir === 'across') return second.includes(MAP) || !first.includes(MAP) ? 'Size of the left side' : 'Size of the right side'
+  if (only(first, HUD) || only(second, HUD)) return 'Size of the HUD'
+  if (only(first, UNDER) || only(second, UNDER)) return 'Size of the pane under the map'
+  return 'Size of the upper part'
+}
+/** The bar between two docked parts. A double click puts it back. */
+function BarBetween({ bar: { dir, box, size, least, most }, label, onMove, onDone, onReset }: { bar: Bar; label: string; onMove(size: number): void; onDone(size?: number): void; onReset(): void }) {
+  const drag = useRef<{ from: number; size: number; to?: number }>(undefined), [held, setHeld] = useState(false), down = dir === 'down'
+  const at = (e: PointerEvent) => (down ? e.clientY : e.clientX)
+  const end = () => {
+    const d = drag.current
+    if (!d) return
+    drag.current = undefined
+    setHeld(false)
+    onDone(d.to)
+  }
+  const keys = (e: KeyboardEvent) => {
+    const by = { [down ? 'ArrowDown' : 'ArrowRight']: 1, [down ? 'ArrowUp' : 'ArrowLeft']: -1 }[e.key]
+    if (by === undefined) return
+    e.preventDefault()
+    onDone(clamp(size + by * (e.shiftKey ? 50 : 10), least, most))
+  }
+  return (
+    <div className={cx('fly-bar', down && 'down', held && 'drag')} style={placed(box)} role="separator" tabIndex={0} aria-label={label} aria-orientation={down ? 'horizontal' : 'vertical'} aria-valuenow={size} aria-valuemin={least} aria-valuemax={most}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        // as large as it is drawn: smaller while the layout is edited
+        drag.current = { from: at(e), size }
+        setHeld(true)
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current
+        if (!d) return
+        const box = e.currentTarget, drawn = box.getBoundingClientRect()[down ? 'width' : 'height'] / (down ? box.offsetWidth : box.offsetHeight) || 1
+        d.to = clamp(d.size + (at(e) - d.from) / drawn, least, most)
+        onMove(d.to)
+      }}
+      onPointerUp={end} onLostPointerCapture={end} onDoubleClick={onReset} onKeyDown={keys} />
+  )
+}
+
+/** A strip of tabs and the open one's page. Those under the map open upward from their strip at the foot of it, or down from it. */
+function Group({ side, groups, label, foot = false }: { side: 'hud' | 'map'; groups: Groups; label: string; foot?: boolean }) {
+  const open = groups.open[side], mine = groups.tabs[side], [last, setLast] = useState(open)
+  // what the pane shows on its way out, and nothing once it is closed
+  const there = useLinger(open !== undefined, MOVES)
+  if (open !== undefined && open !== last) setLast(open)
+  return (
+    <div className={cx('fly-group', foot && 'foot')}>
+      <Strip side={side} mine={mine} others={groups.one ? undefined : groups.tabs[side === 'hud' ? 'map' : 'hud']} removed={groups.removed} value={open} label={label}
+        onKeep={(m, o) => groups.keep(side, m, o)} onChange={(id) => groups.press(side, id)} onOpen={groups.setOpen} />
+      <div className="fly-pages" inert={open === undefined}><Pages ids={mine} open={open ?? (there ? last : undefined)} /></div>
+    </div>
+  )
+}
