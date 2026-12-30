@@ -127,7 +127,9 @@ export const setViewZoom = (map: GlMap, zoom: number | undefined): void => { cam
  */
 export const fovFor = (pitch: number): number => FLAT_FOV + (FOV - FLAT_FOV) * Math.min(1, Math.max(0, pitch) / FULL)
 export function fit(map: GlMap): void {
-  if (!free(map) || cameraOf(map).driven) return
+  const high = map.getContainer().clientHeight
+  // one that is hidden has no height to see it by, and a camera that can't be: it is done as the map is there again, with its size
+  if (!high || !free(map) || cameraOf(map).driven) return
   const pitch = map.getPitch(), fov = fovFor(pitch)
   // Where the picture starts is by how far the camera is, which is by its angle: with another angle the start that was set is
   // somewhere else, under the ground for a camera that has come much nearer, and MapLibre takes a camera whose picture starts
@@ -137,7 +139,7 @@ export function fit(map: GlMap): void {
     depthPixels(map, undefined)
     map.setVerticalFieldOfView(fov)
   }
-  const high = map.getContainer().clientHeight, away = high / 2 / Math.tan((fov * Math.PI) / 360)
+  const away = high / 2 / Math.tan((fov * Math.PI) / 360)
   // Tilted it starts where MapLibre's own does. That one ends at some 26 times the camera's height, a few kilometers near the
   // ground, and the air is whole there (fog.ts): the ground went into it, and came out at once as Chase or FPV was flown to
   depthPixels(map, pitch < FULL ? { near: away * 0.3, far: away * farTimes(map, away) } : { near: high / 50, far: Math.max(FAR / metersPerPixel(map.getCenter().lat, map.getZoom()), away * 30) })

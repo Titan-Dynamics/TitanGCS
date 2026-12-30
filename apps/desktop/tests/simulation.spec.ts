@@ -47,8 +47,12 @@ test.describe('one that will not start', () => {
     await expect(map(page)).toBeHidden()
     await expect(tile(page, 'Multirotor')).toBeDisabled()
     await expect(page.getByRole('spinbutton', { name: 'Simulation speed' })).toBeDisabled()
+    // left and opened again meanwhile, as Start itself does: the map is made anew where it is not seen
+    await go(page, 'FLY')
+    await go(page, 'SITL')
+    await expect(text).toContainText('Exited, code 9')
     await button(page, 'Stop').click()
-    await expect(map(page)).toBeVisible()
+    await expect(map(page).getByRole('slider', { name: 'Zoom' })).toBeVisible()
     await expect(text).toHaveCount(0)
     await expect(tile(page, 'Multirotor')).toBeEnabled()
     await expect(button(page, 'Start')).toBeVisible()
