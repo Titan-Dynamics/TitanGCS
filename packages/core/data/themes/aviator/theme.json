@@ -56,9 +56,8 @@
       "separator": "{surface.separator}"
     },
     "planTool": {
-      "background": "transparent",
       "hover": "{surface.control}",
-      "primary": "transparent",
+      "primary": "{mapButton.background}",
       "primaryText": "{text.primary}",
       "write": "{text.primary}",
       "writeHover": "{text.primary}",

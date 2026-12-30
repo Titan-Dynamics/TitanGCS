@@ -26,8 +26,9 @@
 .map .credit{position:absolute;right:60px;bottom:10px;font-size:10px;font-weight:var(--w6);color:var(--tk-map-label);text-shadow:0 0 3px var(--tk-map-halo),0 0 2px var(--tk-map-halo);pointer-events:none;max-width:45%;text-align:right}
 .map .zoom{position:absolute;right:12px;top:12px;bottom:12px;width:36px;border-radius:18px;padding:6px 0;flex-direction:column;justify-content:space-between;gap:6px;height:auto}
 .map .where.pill{height:30px;padding:0 12px;gap:10px;white-space:pre}
-.map .map-type{position:absolute;right:12px;top:12px;height:26px;padding:0 8px 0 10px;gap:6px}
-.map .map-type~.zoom,.map .zoom:has(~.map-type){top:46px}
+.map .map-type{position:absolute;right:12px;top:var(--map-type,12px);height:26px;padding:0 8px 0 10px;gap:6px}
+/* under the map's own choice, wherever a screen has that */
+.map .map-type~.zoom,.map .zoom:has(~.map-type){top:calc(var(--map-type,12px) + 34px)}
 .map .zoom .rail{flex:1;width:20px;position:relative;cursor:pointer;touch-action:none}
 .map .zoom .rail::before{content:'';position:absolute;left:calc(10px - var(--tk-map-zoom-line)/2);top:0;bottom:0;width:var(--tk-map-zoom-line);border-radius:2px;background:var(--p4)}
 .map .zoom .rail i{position:absolute;left:3px;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--t1)}

@@ -77,7 +77,7 @@
       "shadow": "{outline.glass},{shadow.menu}"
     },
     "planTool": {
-      "background": "{glass.control}",
+      "background": "{mapButton.background}",
       "hover": "{accent.color / 31%}",
       "primary": "{accent.color}",
       "primaryText": "{accent.text}",

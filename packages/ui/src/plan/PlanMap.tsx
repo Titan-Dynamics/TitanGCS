@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from
 import { TakLayer } from '../map/tak.tsx'
 import { PluginLayers } from '../plugins/parts.tsx'
 import type { MapMouseEvent } from 'maplibre-gl'
-import { Button, Disc, Icon, IconButton, Menu, Pill, type IconName, type MenuEntry } from '../components/index.ts'
+import { Button, Disc, Icon, IconButton, Menu, type IconName, type MenuEntry } from '../components/index.ts'
 import { mapMode, setMapMode } from '../map/view-mode.ts'
 import { ModelLayer } from '../map/ModelLayer.tsx'
 import { MapType } from '../map/MapType.tsx'
@@ -163,21 +163,21 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
             </div>
           </>}
           {!touch && <div className="plan-top">
-            <Pill className="plan-tools">
+            <div className="plan-tools">
               <Tool icon="folder" label="Load File" look="pri" onClick={show('Load File', loadEntries)} />
               <Tool icon="save" label="Save File" look="pri" onClick={() => void savePlan()} />
               <Tool icon="search" label="Find Location" onClick={() => void findLocation()} />
-            </Pill>
-            <Pill className="plan-tools">
+            </div>
+            <div className="plan-tools">
               <IconButton icon="undo" label="Undo" disabled={!editor.canUndo} onClick={() => editor.undo()} />
               <IconButton icon="redo" label="Redo" disabled={!editor.canRedo} onClick={() => editor.redo()} />
-            </Pill>
+            </div>
             <span className="grow" />
-            <Pill className="plan-tools">
+            <div className="plan-tools">
               <Tool icon="dl" label="Read" look="pri" worded disabled={!vehicle} onClick={() => void readPlan()} />
               <Tool icon="ul" label="Write" look="write" worded disabled={!vehicle} onClick={() => void writePlan()} />
               <Method onClick={show('How to write', methodEntries)} />
-            </Pill>
+            </div>
           </div>}
           {!touch && <div className="plan-left col g8">
             <Disc icon="poly" label="Polygon" onClick={show('Polygon', () => polygonEntries(centerOf()))} />

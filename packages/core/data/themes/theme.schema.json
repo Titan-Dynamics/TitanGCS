@@ -690,7 +690,7 @@
                 "string",
                 "number"
               ],
-              "default": "{glass.control}"
+              "default": "{mapButton.background}"
             },
             "hover": {
               "type": [

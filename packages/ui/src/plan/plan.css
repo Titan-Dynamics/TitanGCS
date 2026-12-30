@@ -1,16 +1,18 @@
 .plan-upper{height:100%;align-items:stretch}
 .plan-upper>.pn,.plan-lower{height:100%}
-.plan-map{position:absolute;inset:0;container-type:size}
+.plan-map{position:absolute;inset:0;container-type:size;--map-type:56px}
 /* a marker's own order stays among the markers, under the buttons */
 .plan-map .gl{isolation:isolate}
 .plan-map.aiming canvas{cursor:crosshair}
 .plan-panel{flex:none;max-width:60%}
 .plan-panel>.inside{flex:1;min-height:0;overflow:auto;padding:0 12px 12px}
 .plan-top{position:absolute;left:12px;right:12px;top:12px;display:flex;align-items:flex-start;gap:8px;pointer-events:none!important}
-.plan-top>.pill{pointer-events:auto}
+.plan-top>.plan-tools{pointer-events:auto}
 /* TP Controls/PlanMapOverlay.cs: the app's own buttons on the glass, each a chip; FlightPlanner.MapOverlay.cs AddPlanButtons says which is which */
-.plan-tools{height:38px;padding:0 4px;gap:4px}
-.plan-tools .ptool{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:var(--r2);background:var(--tk-planTool-background);font-size:12px;font-weight:var(--w7);white-space:nowrap}
+/* they float, each by itself */
+.plan-tools{display:flex;gap:6px}
+.plan-tools>button{height:36px;border-radius:var(--r3);box-shadow:var(--line-glass)}
+.plan-tools .ptool{display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--tk-planTool-background);font-size:12px;font-weight:var(--w7);white-space:nowrap}
 .plan-tools .ptool:hover:not(:disabled),.plan-tools .method:hover,.plan-tools .ib:hover:not(:disabled){background:linear-gradient(var(--tk-planTool-hover),var(--tk-planTool-hover)),var(--tk-planTool-background)}
 .plan-tools .ptool.pri,.plan-tools .ptool.pri:hover:not(:disabled){background:var(--tk-planTool-primary);color:var(--tk-planTool-primaryText)}
 /* the one that changes the vehicle: TuningLayout.StyleWrite has it in red */
@@ -18,14 +20,13 @@
 .plan-tools .ptool.write:hover:not(:disabled){background:var(--tk-planTool-writeHover)}
 .plan-tools .ptool.pri:hover:not(:disabled){filter:brightness(1.08)}
 .plan-tools .ptool:disabled{opacity:.45}
-.plan-tools .ib{width:30px;height:30px;border-radius:var(--r2);background:var(--tk-planTool-background)}
-.plan-tools .method{height:30px;padding:0 8px 0 10px;border-radius:var(--r2);background:var(--tk-planTool-background);color:var(--t1)}
+.plan-tools .ib{width:36px;background:var(--tk-planTool-background)}
+.plan-tools .method{padding:0 8px 0 10px;background:var(--tk-planTool-background);color:var(--t1)}
 .plan-map .credit{bottom:calc(var(--foot) + 36px)}
 .plan-left{position:absolute;left:12px;top:56px}
 .plan-scale{position:absolute;left:12px;pointer-events:none!important}
-/* under the map's own choice, down to what stands over the terrain profile */
-.plan-map .zoom{top:90px;bottom:var(--foot);max-height:none;height:auto}
-.plan-map .map-type{top:56px}
+/* down to what stands over the terrain profile */
+.plan-map .zoom{bottom:var(--foot);max-height:none;height:auto}
 .plan-pointer{position:absolute;left:12px;display:flex;gap:6px}
 .plan-pointer>.pill{height:30px;padding:0 12px;gap:10px}
 /* as wide whichever it says: what is beside it stays where it is */
