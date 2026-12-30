@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { tileOf } from '@tgcs/core/dashboard/tiles.ts'
 import {
-  atFoot, BAR, closes, DASHBOARD, dockAt, docked, floatAt, gridSize, HUD, leaf, MAP, newTile, panelsOf, pictureIn, readLayout, remove, resetDashboard, resized, sameShape, setShare, snap, solve, split, STRIP, swapPanels, swapSides, TABS, targetAt, UNDER, withGrid, writeLayout,
+  atFoot, asNamed, BAR, changeTo, closes, DASHBOARD, dockAt, docked, floatAt, gridSize, HUD, leaf, MAP, newTile, panelsOf, pictureIn, readLayout, remove, resetDashboard, resized, sameShape, setShare, snap, solve, split, STRIP, swapPanels, swapSides, TABS, targetAt, UNDER, withGrid, writeLayout,
   type Box, type Layout, type View,
 } from '../src/fly/layout/model.ts'
-import { classic, presets } from '../src/fly/layout/presets.ts'
+import { classic, presetFor, presets } from '../src/fly/layout/presets.ts'
 import { fromOneStrip, oneStrip } from '../src/fly/tab-arrangement.ts'
 
 const room = { w: 1400, h: 850 }, narrow: View = { aspect: 4 / 3, shut: true }, free: View = { aspect: undefined, shut: true }
@@ -39,6 +39,19 @@ describe('where the panels are', () => {
     expect([700 - small.x - small.w, 400 - small.y - small.h]).toEqual([20, 10])
     const tiny = box(l, HUD, free, { w: 300, h: 200 })
     expect(tiny.x >= 0 && tiny.y >= 0 && tiny.x + tiny.w <= 300 && tiny.y + tiny.h <= 200).toBe(true)
+  })
+})
+
+describe('what floats at the foot of the screen', () => {
+  const l: Layout = { dock: split('down', MAP, UNDER), tiles: {}, floats: [{ panel: HUD, ax: -1, ay: -1, x: 12, y: 100, w: 340, h: 255 }, { panel: DASHBOARD, ax: 0, ay: 1, x: 0, y: STRIP + BAR + 12, w: 620, h: 220 }] }, open = { ...narrow, shut: false }
+  it('goes up with the tabs there as they open, and the rest stays', () => {
+    const tabs = box(l, UNDER, open), dash = box(l, DASHBOARD, open), map = box(l, MAP), shut = box(l, DASHBOARD)
+    expect(map.y + map.h - shut.y - shut.h).toBe(12)
+    expect(dash.y + dash.h).toBeLessThanOrEqual(tabs.y)
+    expect(box(l, DASHBOARD).y - dash.y).toBe(tabs.h - STRIP)
+    expect(box(l, HUD, open)).toEqual(box(l, HUD))
+    // with no more room over it, it is at the top
+    expect(box(l, DASHBOARD, open, { w: 900, h: 420 }).y).toBe(0)
   })
 })
 
@@ -113,6 +126,23 @@ describe('the dashboard’s columns and rows', () => {
     expect(solve(l, room, narrow)).toEqual(solve(classic, room, narrow))
     expect(withGrid(l, undefined)).toEqual(classic)
     expect(sameShape(l, classic)).toBe(false)
+  })
+  it('a layout’s own take nothing from the person’s, which come back with one that has none', () => {
+    const preset = (id: string, now: Layout) => presetFor(presets.find((p) => p.id === id)!, now)
+    for (const mine of [{ columns: 4, rows: 4 }, undefined]) {
+      const row = preset('map', withGrid(classic, mine))
+      expect(row.grid).toEqual({ columns: 5, rows: 3 })
+      // another count there is that layout's too, and so it is after a start and with another preset between
+      const later = preset('bar', readLayout(writeLayout(withGrid(row, { columns: 9, rows: 1 })))!)
+      expect(later.grid).toEqual(eight)
+      expect(preset('widgets', later).grid).toEqual(mine)
+      expect(preset('mirrored', later).grid).toEqual(mine)
+      expect(preset('classic', later)).toEqual(withGrid(classic, mine))
+      // under a name it has its own alone
+      const named = asNamed(row)
+      expect([named.grid, 'own' in named]).toEqual([{ columns: 5, rows: 3 }, false])
+      expect(preset('classic', changeTo(named, later, false)).grid).toEqual(mine)
+    }
   })
   it('is kept with the layout, within what there can be', () => {
     expect(readLayout(writeLayout(withGrid(classic, eight)))?.grid).toEqual(eight)

@@ -2,7 +2,7 @@
 import { useCallback, useMemo } from 'react'
 import { create } from 'zustand'
 import { readSetting, useSetting, writeSetting } from '../../stores/settings.ts'
-import { HUD, MAP, readLayout, split, swapPanels, TABS, UNDER, writeLayout, type Layout } from './model.ts'
+import { asNamed, HUD, MAP, readLayout, split, swapPanels, TABS, UNDER, writeLayout, type Layout } from './model.ts'
 import { classic } from './presets.ts'
 
 /** Ours: the layout there is, and the ones a person has given a name. */
@@ -59,7 +59,7 @@ export function useNamed() {
   return {
     list,
     save: useCallback((name: string, layout: Layout) => {
-      const at = list.findIndex((n) => n.name === name), one = { name, layout }
+      const at = list.findIndex((n) => n.name === name), one = { name, layout: asNamed(layout) }
       set(writeNamed(at < 0 ? [...list, one] : list.with(at, one)))
     }, [list, set]),
     rename: useCallback((from: string, to: string) => set(writeNamed(list.filter((n) => n.name !== to || n.name === from).map((n) => (n.name === from ? { ...n, name: to } : n)))), [list, set]),

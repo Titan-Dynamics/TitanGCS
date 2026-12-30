@@ -1,8 +1,10 @@
 /** The layouts there are to start from. Each is made anew: a person's own starts as a copy of one. */
 import { defaults, tileOf, type DashboardTile } from '@tgcs/core/dashboard/tiles.ts'
-import { DASHBOARD, gridSize, HUD, leaf, leastFloating, MAP, split, TABS, UNDER, type Float, type Layout } from './model.ts'
+import { changeTo, DASHBOARD, gridSize, HUD, leaf, leastFloating, MAP, split, TABS, UNDER, type Float, type Layout } from './model.ts'
 
 export interface Preset { id: string; label: string; tip: string; layout: Layout }
+/** A preset in place of the layout there is. One without columns and rows has the person's own. */
+export const presetFor = ({ layout }: Preset, now: Layout): Layout => changeTo(layout, now, !layout.grid)
 
 /** Titan Planner's two columns: the HUD over the tabs, and the map over those under it. TP FlightData.cs */
 const column = split('down', HUD, TABS), side = split('down', MAP, UNDER)
@@ -28,7 +30,7 @@ export const presets: readonly Preset[] = [
   } },
   // by the maintainer: the map alone, and no tabs under it; and so Full HUD
   { id: 'map', label: 'Full map', tip: 'Map everywhere, with the HUD and the dashboard floating over it', layout: {
-    dock: leaf(MAP), tiles: {}, floats: [float(DASHBOARD, 1, 1, 8, 8, 620, 204), float(HUD, -1, 1, 8, 8, 640, 480)],
+    dock: leaf(MAP), tiles: {}, grid: { columns: 5, rows: 3 }, floats: [float(DASHBOARD, 1, 1, 8, 8, 620, 204), float(HUD, -1, 1, 8, 8, 640, 480)],
   } },
   { id: 'widgets', label: 'Widgets', tip: 'Map everywhere, with single values floating over it', layout: {
     dock: leaf(MAP), tiles: Object.fromEntries(values.map((v, i) => [`tile:${i + 1}`, tile(v)])),
@@ -38,6 +40,6 @@ export const presets: readonly Preset[] = [
     dock: leaf(HUD), tiles: {}, floats: [float(MAP, 1, 1, 8, 8, leastFloating(MAP).w, leastFloating(MAP).h)],
   } },
   { id: 'columns', label: 'Three columns', tip: 'HUD and dashboard, map, and tabs', layout: {
-    dock: split('across', split('down', HUD, DASHBOARD), split('across', MAP, TABS, 0.62), 0.3), floats: [], tiles: {},
+    dock: split('across', split('down', HUD, DASHBOARD), split('across', MAP, TABS, 0.62), 0.3), floats: [], tiles: {}, grid: { columns: 3, rows: 5 },
   } },
 ]

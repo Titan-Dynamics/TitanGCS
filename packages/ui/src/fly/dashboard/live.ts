@@ -1,4 +1,4 @@
-/** What a tile goes by besides the tile itself: the dashboard's, and one that stands alone on the FLY screen (layout/TileWidget.tsx). */
+/** What a tile goes by besides the tile itself: the dashboard's, and one that stands alone on the FLY screen. */
 import { useMemo, useSyncExternalStore } from 'react'
 import { useAdded } from '../../plugins/store.ts'
 import { useLinks, useSelectedVehicle, useSettingsFrom } from '../../stores/index.ts'

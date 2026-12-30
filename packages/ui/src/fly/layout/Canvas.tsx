@@ -9,6 +9,7 @@ import { Button, cx, EmptyState } from '../../components/index.ts'
 import { useShown } from '../../shell/shortcuts.ts'
 import { setPanelsMoving } from '../../shell/shown.ts'
 import { still, useLinger } from '../../theme/motion.ts'
+import { Tiles } from '../dashboard/Tiles.tsx'
 import { useAspect } from '../hud/aspect.ts'
 import { HudPane } from '../hud/HudPane.tsx'
 import { coverMap, useMapEdges } from '../map/edges.ts'
@@ -17,8 +18,7 @@ import { byId, Pages } from '../pages.tsx'
 import { Strip } from '../Strip.tsx'
 import { edgesOf, EditLayer, Tray, useArrange } from './Editor.tsx'
 import type { Groups } from './groups.ts'
-import { atFoot, closes, DASHBOARD, docked, has, HUD, isTile, MAP, pictureIn, placed, setShare, solve, swapPanels, tabIn, TABS, UNDER, type Bar, type Box, type Layout, type Size, type Solved, type View } from './model.ts'
-import { TileWidget } from './TileWidget.tsx'
+import { atFoot, closes, DASHBOARD, docked, floating, has, HUD, isTile, MAP, pictureIn, placed, remove, setShare, solve, swapPanels, tabIn, TABS, UNDER, type Bar, type Box, type Layout, type Size, type Solved, type View } from './model.ts'
 import { edit, keepLayout, layoutNow, useEditing } from './store.ts'
 
 const shapes = { '4:3': 4 / 3, '16:9': 16 / 9, free: undefined } as const
@@ -48,7 +48,8 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
 
   // the layout while something of it is dragged, in place of the kept one
   const [live, setLive] = useState<Layout>(), now = live ?? layout
-  const aspect = useAspect(), closed = groups.open.map === undefined, controls = useMapEdges((s) => s.controls)
+  // docked it is closed while the layout is edited, and what is over it where it is without it
+  const aspect = useAspect(), closed = groups.open.map === undefined || (editing && !floating(layout, UNDER)), controls = useMapEdges((s) => s.controls)
   const viewOf = useCallback((l: Layout): View => ({ aspect: shapes[aspect], shut: closed && closes(l), controls }), [aspect, closed, controls])
   const solved = useMemo<Solved>(() => (room ? solve(now, room, viewOf(now)) : { boxes: new Map(), bars: [] }), [now, room, viewOf])
   // as they are drawn: the HUD is as large as its picture, whose frame is the panel's, with nothing round it
@@ -92,13 +93,13 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
 
   const small = room && editing ? clamp((room.h - TRAY - ROUND * 2) / room.h, 0.4, 1) : 1
   const both = has(layout, HUD) && has(layout, MAP), swaps = useMemo(() => (both ? { onSwap: () => keepLayout(swapPanels(layoutNow(), HUD, MAP)) } : {}), [both])
-  const content = (panel: string, box: Box): ReactNode => {
+  const content = (panel: string): ReactNode => {
     if (panel === MAP) return <TheMap />
     if (panel === HUD) return <div className="fly-hud"><Hud {...swaps} /></div>
     if (panel === TABS) return <Group side="hud" groups={groups} label="Vehicle" />
     if (panel === UNDER) return <Group side="map" groups={groups} label="Under the map" foot={atFoot(now)} />
     const tile = now.tiles[panel]
-    if (tile) return <TileWidget tile={tile} size={box} onChange={(t) => keepLayout({ ...layout, tiles: { ...layout.tiles, [panel]: t } })} />
+    if (tile) return <Tiles one tiles={[tile]} save={([t]) => keepLayout(t ? { ...layout, tiles: { ...layout.tiles, [panel]: t } } : remove(layout, panel))} />
     const id = tabIn(panel)
     // a plugin's, and the plugin is off or not there yet
     if (!id || !byId.get(id)) return <EmptyState icon="plug" title="Nothing to show">This panel is of a plugin that is not turned on.</EmptyState>
@@ -121,7 +122,7 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
               // not one in a menu or a window of it, which are its own in React and not in the page
               {...(video && panel === HUD && { onPointerDown: (e: PointerEvent) => { if (e.currentTarget.contains(e.target as Node)) arrange.carry(e, HUD) } })}
               className={cx('fly-panel', !isTile(panel) && 'pn', over >= 0 && 'floating', isTile(panel) && 'value', panel === DASHBOARD && 'tiles', was && 'held', arrange.lifted.includes(panel) && 'lifted')}>
-              {own ? content(panel, will) : <div className="fly-in" style={was && insideOf(panel, was, will, atFoot(now))}>{content(panel, will)}</div>}
+              {own ? content(panel) : <div className="fly-in" style={was && insideOf(panel, was, will, atFoot(now))}>{content(panel)}</div>}
             </div>
           )
         })}

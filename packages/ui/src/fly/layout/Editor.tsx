@@ -4,24 +4,20 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject, type WheelEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { plannerUnits } from '@tgcs/core/dashboard/units.ts'
 import { colorFor, defaults, tileOf, type DashboardTile } from '@tgcs/core/dashboard/tiles.ts'
 import { clamp } from '@tgcs/core/util/math.ts'
 import { Button, cx, Icon, Menu, prompt, type IconName, type MenuEntry } from '../../components/index.ts'
 import { useShortcut } from '../../shell/shortcuts.ts'
-import { useUnits } from '../../stores/index.ts'
-import { useLook } from '../../theme/theme.ts'
 import { EditTile } from '../dashboard/EditTile.tsx'
 import { GridPicker } from '../dashboard/GridPicker.tsx'
 import { useKeptTiles } from '../dashboard/kept.ts'
-import { useCustomNames } from '../dashboard/live.ts'
 import type { Groups } from './groups.ts'
 import {
-  DASHBOARD, dockAt, firstSize, floatAt, floating, gridSize, has, HUD, isTile, leastFloating, MAP, nearestSide, newTile, placed, remove, resized, sameShape, snap, solve, swapPanels, swapRadius, swapSides, TABS, targetAt, UNDER, withGrid,
+  changeTo, DASHBOARD, dockAt, firstSize, floatAt, floating, gridSize, has, HUD, isTile, leastFloating, MAP, nearestSide, newTile, placed, remove, resized, sameShape, snap, solve, swapPanels, swapRadius, swapSides, TABS, targetAt, UNDER, withGrid,
   type Box, type Edges, type Guides, type Layout, type Side, type Size, type Solved, type Target, type View,
 } from './model.ts'
 import { panelIcon, panelName } from './names.ts'
-import { presets } from './presets.ts'
+import { presetFor, presets } from './presets.ts'
 import { edit, keepLayout, redo, undo, useEditing, useNamed } from './store.ts'
 
 /** What is dragged: a panel, or a part with several in it. `layout`: what it is taken from, which has a new tile in it. */
@@ -269,22 +265,13 @@ function said(l: Layout, aim: Aim): string {
 
 /** A tile's own window, the dashboard's: each change is on the screen as it is made. */
 function TileWindow({ panel, fresh, layout, setLive, onClose }: { panel: string; fresh: boolean; layout: Layout; setLive(l: Layout | undefined): void; onClose(): void }) {
-  const units = useUnits(), planner = useMemo(() => plannerUnits(units), [units]), customNames = useCustomNames(), bars = useLook((s) => s.tile.range === 'bar')
-  const [tile, setTile] = useState(layout.tiles[panel]!), latest = useRef(tile)
-  const show = (t: DashboardTile) => {
-    latest.current = t
-    setTile(t)
-    setLive({ ...layout, tiles: { ...layout.tiles, [panel]: t } })
-  }
+  const changed = (t: DashboardTile): Layout => ({ ...layout, tiles: { ...layout.tiles, [panel]: t } })
   const close = (next?: Layout) => {
     setLive(undefined)
     if (next) keepLayout(next)
     onClose()
   }
-  return (
-    <EditTile tile={tile} bars={bars} planner={planner} customNames={customNames} onChange={show} onCancel={() => close(fresh ? remove(layout, panel) : undefined)} onRemove={() => close(remove(layout, panel))}
-      onDone={() => close({ ...layout, tiles: { ...layout.tiles, [panel]: { ...latest.current, label: latest.current.label.trim() } } })} />
-  )
+  return <EditTile tile={layout.tiles[panel]!} onChange={(t) => setLive(changed(t))} onCancel={() => close(fresh ? remove(layout, panel) : undefined)} onRemove={() => close(remove(layout, panel))} onDone={(t) => close(changed(t))} />
 }
 
 /** A layout in small: its panels where they would be. */
@@ -340,7 +327,7 @@ export function Tray({ layout, room, groups, arrange }: { layout: Layout; room: 
     if (!from.dock && !isTile(panel)) return keepLayout(dockAt(from, panel, 'left'))
     const s = fitted(firstSize(panel, { aspect: 4 / 3, shut: false }, from.grid), room), at = { ...s, x: Math.round((room.w - s.w) / 2), y: Math.round((room.h - s.h) / 2) }
     // not right over another that was put there the same way
-    const taken = (b: Box) => from.floats.some((f) => { const o = solve({ ...from, floats: [f] }, room, { aspect: 4 / 3, shut: false }).boxes.get(f.panel); return o && Math.abs(o.x - b.x) < 12 && Math.abs(o.y - b.y) < 12 })
+    const taken = (b: Box) => from.floats.some((f) => { const o = solve({ ...from, dock: null, floats: [f] }, room, { aspect: 4 / 3, shut: false }).boxes.get(f.panel); return o && Math.abs(o.x - b.x) < 12 && Math.abs(o.y - b.y) < 12 })
     while (taken(at) && at.y + at.h + 28 < room.h) { at.x += 28; at.y += 28 }
     keepLayout(floatAt(from, panel, within(at, room), room))
     if (isTile(panel)) arrange.editTile({ panel, fresh: true })
@@ -366,8 +353,8 @@ export function Tray({ layout, room, groups, arrange }: { layout: Layout; room: 
       </header>
       <div className="fe-shelf">
         <div className="fe-layouts" role="group" aria-label="Layouts" onWheel={sideways}>
-          {presets.map((p) => thumb(p.id, p.label, p.tip, p.layout))}
-          {named.list.map((n) => thumb(`own:${n.name}`, n.name, undefined, n.layout, n.name))}
+          {presets.map((p) => thumb(p.id, p.label, p.tip, presetFor(p, layout)))}
+          {named.list.map((n) => thumb(`own:${n.name}`, n.name, undefined, changeTo(n.layout, layout, false), n.name))}
           <div className="fe-layout"><button type="button" onClick={() => void saveAs()}><span className="fe-thumb" style={{ aspectRatio: `${room.w} / ${room.h}` }}><Icon name="plus" size={20} /></span><span className="el">Save layout</span></button></div>
         </div>
         <div className="fe-panels" role="group" aria-label="Panels to add">

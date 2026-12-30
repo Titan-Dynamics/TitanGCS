@@ -344,3 +344,68 @@ test.describe('the video over the map', () => {
     await same(page)
   })
 })
+
+test.describe('the dashboard over the foot of the map', () => {
+  const over = { dock: { dir: 'down', a: { panel: 'map' }, b: { panel: 'tabs:map' } }, floats: [{ panel: 'tab:tabQuick', ax: 0, ay: 1, x: 0, y: 54, w: 620, h: 220 }], tiles: {} }
+  test.use({ settings: { FlightData_Layout: JSON.stringify(over) } })
+  test('the tabs that open at the foot of the map lie under nothing that floats there', async ({ started: { page } }) => {
+    await page.getByRole('tablist', { name: 'Under the map' }).getByRole('tab', { name: 'Messages' }).click()
+    await settled(page)
+    await shot(page, 'layout-over-tabs')
+    const tabs = await box(page, 'tabs:map'), dash = await box(page, 'tab:tabQuick')
+    expect(dash.y + dash.height).toBeLessThanOrEqual(tabs.y)
+    // edited, they are closed: what floats is where it is without them
+    await start(page)
+    expect((await box(page, 'tabs:map')).height).toBeLessThan(40)
+    await done(page)
+    await expect.poll(async () => (await box(page, 'tabs:map')).height).toBeGreaterThan(200)
+  })
+})
+
+test('the values of Widgets are changed where they are, and the dashboard’s columns and rows come back after other layouts', async ({ started: { page } }) => {
+  const tiles = page.locator('.dash>.tile'), grid = page.getByRole('dialog', { name: 'Columns and Rows' }), edits = page.getByRole('dialog', { name: 'Dashboard Tile' })
+  const change = async (name: string) => {
+    await page.getByRole('button', { name: 'Edit layout' }).click({ button: 'right' })
+    await page.getByRole('menuitemcheckbox', { name, exact: true }).click()
+    await settled(page)
+  }
+  await expect(tiles).toHaveCount(15)
+  await tiles.first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Columns and Rows' }).click()
+  await grid.getByRole('button', { name: '4 × 3', exact: true }).click()
+  await expect(tiles).toHaveCount(12)
+  await change('Cockpit')
+  await expect(tiles).toHaveCount(8)
+  await change('Widgets')
+  await expect(tiles).toHaveCount(6)
+  const speed = panel(page, 'tile:2').locator('.tile')
+  // each by a double click, and by the right button
+  await speed.dblclick()
+  await edits.getByRole('textbox', { name: 'Label' }).fill('Fast')
+  await edits.getByRole('button', { name: 'Done' }).click()
+  await expect(speed).toHaveAccessibleName(/^Fast/)
+  await speed.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  await expect(edits.getByRole('textbox', { name: 'Label' })).toHaveValue('Fast')
+  await edits.getByRole('button', { name: 'Cancel' }).click()
+  await panel(page, 'tile:3').locator('.tile').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Remove' }).click()
+  await expect(tiles).toHaveCount(5)
+  await change('Classic')
+  await expect(tiles).toHaveCount(12)
+})
+
+test('a single value is edited and removed where it is, without editing the layout', async ({ started: { page } }) => {
+  await start(page)
+  await page.getByRole('group', { name: 'Panels to add' }).getByRole('button', { name: 'Single value' }).click()
+  const edits = page.getByRole('dialog', { name: 'Dashboard Tile' }), one = panel(page, 'tile:1').locator('.tile')
+  await edits.getByRole('button', { name: 'Done' }).click()
+  await done(page)
+  await one.dblclick()
+  await edits.getByRole('textbox', { name: 'Label' }).fill('Mine')
+  await edits.getByRole('button', { name: 'Done' }).click()
+  await expect(one).toHaveAccessibleName(/^Mine/)
+  await one.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Remove' }).click()
+  await expect(panel(page, 'tile:1')).toHaveCount(0)
+})

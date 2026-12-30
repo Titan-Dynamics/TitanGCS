@@ -22,6 +22,6 @@ The panels of the FLY screen can be put anywhere: docked beside each other, or f
 
 **Kept** in `FlightData_Layout`, those with a name in `FlightData_Layouts`, and the order of the tabs where there is one strip in `FlightData_OneStripTabs`. Without one, the screen is Titan Planner's two columns, from the sizes that were kept before (`split_MainH`, `split_SubMainLeft`, `split_MapBottom`, `HudSwap`).
 
-The dashboard's columns and rows are the layout's too, so that it can be one row along the bottom in one and fill its tab in another. Its tiles are the same in all.
+The dashboard's columns and rows are the layout's too, so that it can be one row along the bottom in one and fill its tab in another. Its tiles are the same in all. A ready layout with columns and rows of its own takes nothing from the person's: they are kept beside it (`own`), and come back with one that has none.
 
 On a phone and a tablet FLY has a layout of its own (`fly/touch`), which this doesn't change.

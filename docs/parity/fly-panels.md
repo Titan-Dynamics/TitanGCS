@@ -50,7 +50,7 @@ Titan Planner has two columns, and a swap of the HUD with the map. Both are here
 
 | In Titan Planner | Where | Proof |
 |---|---|---|
-| Set View Count, the dashboard's columns and rows (`FlightData.cs` setViewCountToolStripMenuItem_Click, setQuickViewRowsCols), which `eb0ba7f0d` took out | Columns and Rows, in the dashboard's menu and on its panel while the layout is edited: `dashboard/GridPicker.tsx`, `layout/model.ts` withGrid. Each layout has its own; Automatic is by the room | `fly-layout.test.ts` "the dashboard's columns and rows"; D "or in the columns and rows that were picked"; `fly-layout.spec.ts` |
+| Set View Count, the dashboard's columns and rows (`FlightData.cs` setViewCountToolStripMenuItem_Click, setQuickViewRowsCols), which `eb0ba7f0d` took out | Columns and Rows, in the dashboard's menu and on its panel while the layout is edited: `dashboard/GridPicker.tsx`, `layout/model.ts` withGrid. Each layout can have its own; Classic, Switched and those without a dashboard have the person's. Automatic is by the room | `fly-layout.test.ts` "the dashboard's columns and rows"; D "or in the columns and rows that were picked"; `fly-layout.spec.ts` |
 
 Tiles there are no places for are not shown, and are kept. A place without a tile has a plus. TP asks for two numbers and has any count; here it is 12 by 8 at most.
 

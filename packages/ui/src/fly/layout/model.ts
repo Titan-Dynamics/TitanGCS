@@ -40,6 +40,8 @@ export interface Layout {
   tiles: Readonly<Record<string, DashboardTile>>
   /** the dashboard's columns and rows; without them they are by its room */
   grid?: Grid
+  /** the person's own columns and rows, null by its room, while the layout has others of its own: they come back with one that has none */
+  own?: Grid | null
 }
 export interface Grid { columns: number; rows: number }
 export const MOST_GRID: Grid = { columns: 12, rows: 8 }
@@ -209,7 +211,12 @@ export function solve(l: Layout, room: Size, view: View): Solved {
     put(n.b, across ? { x: x + s.size + BAR, y, w: rest, h } : { x, y: y + s.size + BAR, w, h: rest }, `${path}b`)
   }
   if (l.dock) put(l.dock, { x: 0, y: 0, ...room }, '')
-  for (const f of l.floats) boxes.set(f.panel, floatBox(f, room, view))
+  // what floats at the foot of the screen goes up with the tabs there as they open
+  const tabs = boxes.get(UNDER), up = tabs && !view.shut && !floating(l, UNDER) && atFoot(l) && tabs.y + tabs.h >= room.h ? tabs.h - STRIP : 0
+  for (const f of l.floats) {
+    const b = floatBox(f, room, view)
+    boxes.set(f.panel, f.ay === 1 && up ? { ...b, y: Math.max(0, b.y - up) } : b)
+  }
   return { boxes, bars }
 }
 
@@ -254,6 +261,15 @@ export function resetDashboard(l: Layout, presets: readonly Layout[]): Layout {
   const size = firstSize(DASHBOARD, { aspect: undefined, shut: false })
   const floats = l.floats.map((f) => (f.panel === DASHBOARD ? first?.floats.find((p) => p.panel === DASHBOARD) ?? { ...f, ...size } : f))
   return { ...sized, floats, ...(first?.grid && { grid: first.grid }) }
+}
+/** Changes to a layout from another. `plain`: one that says nothing of the dashboard's columns and rows, which are the person's own there. */
+export function changeTo(to: Layout, from: Layout, plain: boolean): Layout {
+  const own = from.own !== undefined ? from.own : from.grid ?? null, rest = asNamed(to)
+  return !plain ? { ...rest, own } : own ? { ...rest, grid: own } : rest
+}
+/** As it is kept under a name: with its own columns and rows, and none to come back. */
+export function asNamed({ own: _, ...l }: Layout): Layout {
+  return l
 }
 /** Without a panel; a tile's own choices go with it. */
 export function remove(l: Layout, panel: string): Layout {
@@ -390,7 +406,7 @@ export function sameShape(l: Layout, m: Layout): boolean {
   return all(l) === all(m)
 }
 export const writeLayout = (l: Layout): string =>
-  JSON.stringify({ dock: l.dock, floats: l.floats, ...(l.grid && { grid: l.grid }), tiles: Object.fromEntries(Object.entries(l.tiles).map(([id, t]) => [id, (JSON.parse(writeTiles([t])) as unknown[])[0]])) })
+  JSON.stringify({ dock: l.dock, floats: l.floats, ...(l.grid && { grid: l.grid }), ...(l.own !== undefined && { own: l.own }), tiles: Object.fromEntries(Object.entries(l.tiles).map(([id, t]) => [id, (JSON.parse(writeTiles([t])) as unknown[])[0]])) })
 
 type Raw = Record<string, unknown>
 const isRaw = (x: unknown): x is Raw => typeof x === 'object' && x !== null && !Array.isArray(x)
@@ -427,8 +443,9 @@ export function readLayout(value: unknown): Layout | undefined {
     return [{ panel: f['panel'], ax: third(f['ax']), ay: third(f['ay']), x, y, w: Math.max(min.w, w), h: Math.max(min.h, h), ...(f['fit'] === true && { fit: true as const }) }]
   })
   if (!whole && floats.length === 0 && raw['dock'] !== null) return undefined
-  const g = raw['grid'], many = (n: number, most: number) => clamp(Math.round(n), 1, most)
-  const grid = isRaw(g) && isNumber(g['columns']) && isNumber(g['rows']) ? { columns: many(g['columns'], MOST_GRID.columns), rows: many(g['rows'], MOST_GRID.rows) } : undefined
+  const many = (n: number, most: number) => clamp(Math.round(n), 1, most)
+  const gridIn = (g: unknown) => (isRaw(g) && isNumber(g['columns']) && isNumber(g['rows']) ? { columns: many(g['columns'], MOST_GRID.columns), rows: many(g['rows'], MOST_GRID.rows) } : undefined)
+  const grid = gridIn(raw['grid']), own = raw['own'] === null ? null : gridIn(raw['own'])
   // a tile that is nowhere is not kept
-  return { dock: whole, floats, ...(grid && { grid }), tiles: Object.fromEntries(Object.entries(tiles).filter(([id]) => seen.has(id))) }
+  return { dock: whole, floats, ...(grid && { grid }), ...(own !== undefined && { own }), tiles: Object.fromEntries(Object.entries(tiles).filter(([id]) => seen.has(id))) }
 }
