@@ -38,7 +38,7 @@ async function sitlStart(o: SitlStart, signal: AbortSignal): Promise<SitlState> 
   if (![lat, lng, heading].every(Number.isFinite) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new Error('sitl.start: home is a latitude and a longitude in degrees')
   const run = useSitl.getState().status.run
   await startVehicle(SITL_VEHICLES[o.vehicle], {
-    vehicle: o.vehicle, model: typeof o.model === 'string' ? o.model.trim() : '', home: { lat, lng, heading }, speedup: Math.min(100, Math.max(1, Number(o.speedup) || 1)), wipe: o.wipe === true, extra: '',
+    vehicle: o.vehicle, model: typeof o.model === 'string' ? o.model.trim() : '', home: { lat, lng, heading }, speedup: Math.min(100, Math.max(1, Number(o.speedup) || 1)), fast: readSetting('SITL_FastInitialize', true), wipe: o.wipe === true, extra: '',
     release: (releases[readSetting('sitl_download_version', STABLE)] ?? releases[STABLE]!)[0], wind: { speed: 0, direction: 0, turbulence: 0 }, logging: readSetting('SITL_Logging', true), camera: cameraAtStart(), radio: undefined,
   }, false)
   // a start that failed was told to the person in a window, and nothing runs

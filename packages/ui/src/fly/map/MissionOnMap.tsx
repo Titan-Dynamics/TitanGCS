@@ -37,12 +37,19 @@ const useRadius = (names: [string, string]): number => {
   return a ?? b ?? 0
 }
 
+/** The waypoints the selected vehicle has been to, by their numbers. */
+function useVisited(): ReadonlySet<number> {
+  const list = useSelectedVehicle()?.visited?.join() ?? ''
+  return useMemo(() => new Set(list ? list.split(',').map(Number) : []), [list])
+}
+
 /** The vehicle's mission, fence, rally points and where Guided takes it. TP FlightData.cs mainloop, WPOverlay2.cs. */
 export function MissionOnMap() {
   const { home, items } = useMission()
   const fence = useItems(1), rally = useItems(2)
   const vehicleClass = useField<VehicleClass>('vehicleClass', 'Copter')
   const wpno = useField('wpno', 0), mode = useField('mode', '')
+  const visited = useVisited()
   const units = useUnits()
   const [click] = useSetting('Map2D_ClickWaypointGoThere', true)
   const copterRadius = useRadius(['WP_RADIUS_M', 'WPNAV_RADIUS'])
@@ -111,7 +118,7 @@ export function MissionOnMap() {
   return (
     <>
       <FenceLayer items={fenceItems} home={home} />
-      <MissionLayer overlay={overlay} {...(flying && { current })} {...(click && { onClick: (n: number) => { if (n > 0) void goToWaypoint(n) } })} />
+      <MissionLayer overlay={overlay} visited={visited} {...(flying && { current })} {...(click && { onClick: (n: number) => { if (n > 0) void goToWaypoint(n) } })} />
       <RallyLayer items={rallyItems} altitude={altitude} />
       {target && <MapMarker at={target} z={2} alt={going?.guided?.alt}><div className="wpm active" role="img" aria-label="Guided target" data-tip={`Guided Mode\n${altitude(target)} ${ALT_MODES.find((m) => m.mode === altModeOf(target.frame))?.name ?? ''}`}>G</div></MapMarker>}
     </>
@@ -122,14 +129,17 @@ export function MissionOnMap() {
 export function MissionProgressBar() {
   const { home, items } = useMission()
   const wpno = useField('wpno', 0), left = useField('wp_dist', 0), mode = useField('mode', '')
+  const visited = useVisited()
   const unit = useUnits().dist
   const [shown] = useSetting('Map2D_ShowMissionProgress', true)
   const { legs, ends, along } = useMemo(() => missionLegs(home, items, wpno), [home, items, wpno])
   const total = legs.reduce((a, b) => a + b, 0)
   if (!shown || items.length === 0 || total === 0) return null
   const flying = mode.toLowerCase() === 'auto' && wpno > 0
-  const done = flying ? Math.max(0, Math.min(total, along - left)) : 0
   const starts = legs.map((_, i) => legs.slice(0, i + 1).reduce((a, b) => a + b, 0))
+  // once it is over, as far as it came
+  const done = flying ? Math.max(0, Math.min(total, along - left)) : Math.max(0, ...starts.filter((_, i) => visited.has(ends[i]!)))
+  const state = (end: number) => (flying && end === wpno ? 'next' : visited.has(end) || (end === 0 && (flying || visited.size > 0)) ? 'done' : 'ahead')
   const text = (m: number) => {
     const d = m * unit.multiplier
     return unit.name === 'm' && d >= 10_000 ? `${(d / 1000).toFixed(1)} km` : `${d.toFixed(0)} ${unit.name}`
@@ -143,7 +153,7 @@ export function MissionProgressBar() {
     <div className="pill fly-progress" data-part="mission-strip" role="progressbar" aria-label="Mission progress" aria-valuemin={0} aria-valuemax={Math.round(total)} aria-valuenow={Math.round(done)} aria-valuetext={`${text(done)} / ${text(total)}`}>
       <div className="line" data-part="mission-line">
         <i style={{ width: `${(done / total) * 100}%` }} />
-        {points.map((at, i) => <b key={i} data-part="mission-mark" data-state={flying && done >= at ? 'done' : flying && ends[i] === wpno ? 'next' : 'ahead'} className={cx(done >= at && flying && 'done', flying && ends[i] === wpno && 'next', numbered.has(i) && 'num')} style={{ left: `${(at / total) * 100}%` }}>{numbered.has(i) && (ends[i] || 'H')}</b>)}
+        {points.map((at, i) => <b key={i} data-part="mission-mark" data-state={state(ends[i]!)} className={cx(state(ends[i]!), numbered.has(i) && 'num')} style={{ left: `${(at / total) * 100}%` }}>{numbered.has(i) && (ends[i] || 'H')}</b>)}
         {flying && <em data-part="mission-vehicle" style={{ left: `${(done / total) * 100}%` }} />}
       </div>
     </div>

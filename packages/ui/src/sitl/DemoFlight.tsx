@@ -22,16 +22,8 @@ import { radioAtStart } from './RadioCard.tsx'
 import { simulated, startVehicle, useSitl } from './run.ts'
 import { advance, skip, steps, type Seen, type Step, type Tour } from './tour.ts'
 
-/**
- * `starting`: the simulator is on its way; `vehicle`: the plane the tour is of; `ready`: it has its mission, is in Auto, may be
- * armed and runs at the speed of a clock.
- */
+/** `starting`: the simulator is on its way; `vehicle`: the plane the tour is of; `ready`: it has its mission, is in Auto and may be armed. */
 const useDemo = create<{ starting: boolean; vehicle?: string | undefined; ready: boolean }>(() => ({ starting: false, ready: false }))
-/**
- * The simulator starts this many times faster than a clock, so that the plane has found where it is by the time its link is
- * open, in a few seconds and not in half a minute; from then on it runs as a clock does (realTime).
- */
-const HURRY = 8
 
 /** ArduPilot makes room for a mission at the end of its start, and refuses one before that as too long (Plane system.cpp, mission.init): its first mode comes after. */
 async function started(vehicle: string): Promise<void> {
@@ -64,15 +56,6 @@ async function mayArm(vehicle: string): Promise<void> {
   for (const until = Date.now() + 60_000; Date.now() < until && readField<boolean>('prearmstatus', vehicle) !== true; await sleep(250))
     if (!useVehicles.getState().vehicles[vehicle]) throw new Error('The simulator was disconnected')
 }
-/** The simulator at the speed of a clock: ArduPilot's SIM_SPEEDUP, which it follows as it runs. */
-async function realTime(vehicle: string): Promise<void> {
-  for (let i = 0; i < 6; i++) {
-    const [set] = await link.call('params.write', { vehicle, values: [{ name: 'SIM_SPEEDUP', value: 1 }] }).catch(() => [])
-    if (set?.ok) return
-    await sleep(500)
-  }
-  throw new Error('The simulated plane did not slow down to real time')
-}
 
 /** What the welcome's Try demo starts. */
 export async function flyDemo(): Promise<void> {
@@ -81,7 +64,7 @@ export async function flyDemo(): Promise<void> {
   navigate('fly')
   try {
     await startVehicle('Demo flight', {
-      vehicle: 'plane', model: '', home: demoHome, folder: 'demo', wipe: true, speedup: HURRY, extra: '', release: 'OFFICIAL', wind: { speed: 0, direction: 0, turbulence: 0 },
+      vehicle: 'plane', model: '', home: demoHome, folder: 'demo', wipe: true, speedup: 1, fast: true, extra: '', release: 'OFFICIAL', wind: { speed: 0, direction: 0, turbulence: 0 },
       logging: false, camera: { ...cameraDefaults, port: cameraPort(), on: true }, radio: radioAtStart(),
     })
   } finally {
@@ -98,7 +81,6 @@ export async function flyDemo(): Promise<void> {
     await link.call('plan.write', { vehicle, type: 0, items: withHome(alt), method: 'Standard' })
     await stayInAuto(vehicle)
     await mayArm(vehicle)
-    await realTime(vehicle)
     useDemo.setState({ ready: true })
   } catch (e) {
     useDemo.setState({ vehicle: undefined })

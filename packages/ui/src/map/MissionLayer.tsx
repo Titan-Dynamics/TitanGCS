@@ -41,8 +41,10 @@ const circleLayers = [{ id: 'route-circles', type: 'line' as const, paint: { 'li
 
 export interface MissionLayerProps {
   overlay: MissionOverlay
-  /** the waypoint being flown to, while one is: it is marked, and the legs before it are gray */
+  /** the waypoint being flown to, while one is: it is marked */
   current?: number
+  /** those the vehicle has been to: they are marked, and the legs between them are gray */
+  visited?: ReadonlySet<number>
   selected?: ReadonlySet<number>
   onClick?: (number: number, e: MouseEvent) => void
   onDoubleClick?: (number: number, e: MouseEvent) => void
@@ -70,7 +72,7 @@ export function HomeMark({ tip }: { tip?: string }) {
   return <div className="wpm home" role="img" aria-label="Home" data-tip={tip} style={byKind ? { background: markerColor(markerStyle(16, style).marker) } : undefined}>H</div>
 }
 /** A mission as it is flown. TP WPOverlay2.cs; what it shows is worked out by core/mission/overlay.ts. */
-export function MissionLayer({ overlay, current, selected, onClick, onDoubleClick, onContextMenu, onDragStart, onDrag, onDrop, onInsert, onInsertDrop, fixed, arrows = true }: MissionLayerProps) {
+export function MissionLayer({ overlay, current, visited, selected, onClick, onDoubleClick, onContextMenu, onDragStart, onDrag, onDrop, onInsert, onInsertDrop, fixed, arrows = true }: MissionLayerProps) {
   const map = useMap()
   const byKind = useAmount('map.waypoint.byKind') > 0
   const style = useMissionStyle()
@@ -92,7 +94,7 @@ export function MissionLayer({ overlay, current, selected, onClick, onDoubleClic
       if (!ends || s.path.length < 2) continue
       const [from, to] = ends
       const look = segmentStyle(s, style)
-      const flown = current !== undefined && s.end !== undefined && s.end.index + 1 < current
+      const flown = s.start !== undefined && s.end !== undefined && s.end.index + 1 !== current && visited?.has(s.start.index + 1) && visited.has(s.end.index + 1)
       let gone = 0
       const along = s.path.map((p, i) => (gone += i ? flatDistance(p, s.path[i - 1]!) : 0))
       const path = s.path.map((p, i): Point3 => ({ lat: p.lat, lng: p.lng, alt: from + (to - from) * (gone ? along[i]! / gone : 0) }))
@@ -111,7 +113,7 @@ export function MissionLayer({ overlay, current, selected, onClick, onDoubleClic
     }
     scene.set('mission', { lines })
     return () => { scene.set('mission', undefined) }
-  }, [map, heights, overlay, style, current, ground, arrows])
+  }, [map, heights, overlay, style, current, visited, ground, arrows])
   const inView = useInView()
   const markers = useMemo(() => {
     // a survey can have thousands: those in view, and as many of them as can be told apart
@@ -135,7 +137,7 @@ export function MissionLayer({ overlay, current, selected, onClick, onDoubleClic
       {markers.map((m) => (
         <MapMarker key={`${m.number}:${m.label}`} at={m} draggable={m.draggable && onDrop !== undefined && !fixed?.(m.number)} z={m.number === current ? 2 : 1} alt={heights.get(m.number)}
           onDragStart={() => onDragStart?.(m.number)} onDrag={(at) => onDrag?.(m.number, at)} onDrop={(at) => onDrop?.(m.number, at)}>
-          <div data-part="waypoint" data-state={m.number === current ? 'active' : m.number > 0 && current !== undefined && m.number < current ? 'done' : undefined} className={`wpm${m.number === 0 ? ' home' : m.number === current ? ' active' : current !== undefined && m.number < current ? ' done' : ''}${selected?.has(m.number) ? ' picked' : ''}${m.label.length > 2 ? ' long' : ''}`}
+          <div data-part="waypoint" data-state={m.number === current ? 'active' : visited?.has(m.number) ? 'done' : undefined} className={`wpm${m.number === 0 ? ' home' : m.number === current ? ' active' : visited?.has(m.number) ? ' done' : ''}${selected?.has(m.number) ? ' picked' : ''}${m.label.length > 2 ? ' long' : ''}`}
             style={byKind ? { background: markerColor(markerStyle(m.command, style).marker) } : undefined} data-tip={m.tooltip} aria-label={m.number === 0 ? 'Home' : `Waypoint ${m.label}`} role={onClick ? 'button' : 'img'}
             onClick={(e) => {
               if (!onClick) return

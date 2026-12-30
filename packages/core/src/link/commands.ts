@@ -220,15 +220,20 @@ export async function triggerCamera(link: Link, v: Vehicle): Promise<CommandResu
 /** TP setWPCurrentAsync */
 export async function setWPCurrent(link: Link, v: Vehicle, seq: number, signal?: AbortSignal): Promise<CommandResult> {
   check(link)
-  return link.exclusive(`${v.key}:setcurrent`, () =>
-    link.request<CommandResult>({
+  return link.exclusive(`${v.key}:setcurrent`, () => {
+    v.visited.choose(seq)
+    return link.request<CommandResult>({
       what: `set current waypoint ${seq}`, timeout: 2000, retries: 5, signal,
       send: () => link.send('MISSION_SET_CURRENT', { target_system: v.sysid, target_component: v.compid, seq }, v),
       // TP takes any MISSION_CURRENT for an answer; one for another waypoint is only the regular report
       expect: (done) => [link.subscribe('MISSION_CURRENT', v, (d) => {
         if (d.seq === seq) done({ outcome: 'accepted', text: 'ACCEPTED' })
       })],
-    }).catch(onTimeout))
+    }).catch((e: unknown) => {
+      v.visited.choose(undefined)
+      return onTimeout(e)
+    })
+  })
 }
 
 /** TP getHomePositionAsync. Altitude above sea level. */

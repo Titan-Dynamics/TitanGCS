@@ -15,6 +15,7 @@ import { useSitlHome } from './home.ts'
 import { OptionCard } from './OptionCard.tsx'
 import { RadioOptionsCard, radioAtStart } from './RadioCard.tsx'
 import { addPlace, allPlaces, builtInPlaces, checkName, firstPlace, parsePlaces } from './locations.ts'
+import { SpeedCard } from './SpeedCard.tsx'
 import { releases, STABLE, startSwarm, startVehicle, stopSitl, useSitl, type SitlVehicle } from './run.ts'
 import { Terminal } from './Terminal.tsx'
 
@@ -57,7 +58,7 @@ export default function Sitl() {
   const [heading, setHeading] = useState(chosen.Heading)
   const [version, setVersion] = useSetting('sitl_download_version', STABLE)
   const [model, setModel] = useState('')
-  const [speedup, setSpeedup] = useState(1)
+  const [speedup, setSpeedup] = useState(1), [fast, setFast] = useSetting('SITL_FastInitialize', true)
   const [wipe, setWipe] = useState(false)
   const [extra, setExtra] = useState('')
   const [logging, setLogging] = useSetting('SITL_Logging', true)
@@ -133,7 +134,7 @@ export default function Sitl() {
   const go = () => {
     if (active) void stopSitl()
     else if (swarm) startSwarmOf(tile.vehicle, one)
-    else void startVehicle(tile.name, { vehicle: tile.vehicle, model: model.trim() || tile.model, home: at, speedup, wipe, extra, release, wind, logging, camera: cameraAtStart(), radio: radioAtStart() })
+    else void startVehicle(tile.name, { vehicle: tile.vehicle, model: model.trim() || tile.model, home: at, speedup, fast, wipe, extra, release, wind, logging, camera: cameraAtStart(), radio: radioAtStart() })
   }
   const goes = active ? (ofSwarm ? 'Stop Swarm' : 'Stop') : swarm ? 'Start Swarm' : 'Start'
   // each has an id of its own: a touch meant for Start doesn't stop
@@ -160,9 +161,10 @@ export default function Sitl() {
         </MapView>
       </div>
       <div className="pn side">
-        {/* the camera of what runs, over the options, which are blurred from Start until Stop */}
+        {/* the speed and the camera of what runs, over the options, which are blurred from Start until Stop */}
         {!starting && seen && (
           <div className="sitl-now">
+            <SpeedCard />
             <CameraCard key={`${status.run} ${seen.instance}`} instance={seen.instance} camera={seen.camera} alone={printed.length === 1}>
               {printed.length > 1 && <KeyValue name="Vehicle"><Select label="Vehicle" onCard width={168} value={text!.vehicle} onChange={pick} options={printed.map((p) => ({ value: p.vehicle, label: nameOf(p.vehicle) }))} /></KeyValue>}
             </CameraCard>
@@ -186,6 +188,7 @@ export default function Sitl() {
             <KeyValue name="Version"><Select label="Version" onCard width={168} value={releases[version] ? version : STABLE} onChange={setVersion} options={releases.map(([, label], value) => ({ value, label }))} /></KeyValue>
             <KeyValue name="Model"><Combobox label="Model" onCard width={168} value={model} onChange={setModel} options={[{ value: '', label: 'Default' }, ...models.map((m) => ({ value: m, label: m }))]} allow={(t) => /^[\w+.:-]*$/.test(t)} /></KeyValue>
             <KeyValue name="Speed"><NumberField aria-label="Simulation speed" onCard width={96} unit="x" min={1} max={100} value={speedup} onChange={setSpeedup} /></KeyValue>
+            <KeyValue name="Fast initialize"><Checkbox label="Fast initialize" tip="10x speed until ready to arm" checked={fast} onChange={setFast} /></KeyValue>
             <KeyValue name="Wipe"><Checkbox label="Wipe" tip="Start with default parameters" checked={wipe} onChange={setWipe} /></KeyValue>
             <KeyValue name="Logging"><Checkbox label="Logging" tip="The vehicle writes DataFlash logs" checked={logging} onChange={setLogging} /></KeyValue>
             <KeyValue name="Wind speed"><NumberField aria-label="Wind speed" onCard width={96} unit="m/s" min={0} max={40} decimals={0} value={speed} onChange={setSpeed} /></KeyValue>

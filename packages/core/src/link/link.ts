@@ -453,6 +453,7 @@ export class Link {
       if (l.sysid === frame.sysid && l.compid === frame.compid) l.cb(frame, v)
 
     // every one of them: a radio's status counts for all the vehicles on its link, and the state leaves out what isn't for it
+    const armed = v.state.armed
     for (const o of this.vehicles.values()) {
       if (!o.visible && o !== v) continue
       o.state.options.severity = this.config.severity
@@ -460,6 +461,8 @@ export class Link {
       o.state.options.selected = o === this.selected
       o.state.handle(frame)
     }
+    // another flight
+    if (!armed && v.state.armed) v.visited.clear()
     v.lastValidPacket = this.playback ? this.logTime : wall
     this.#frame.emit({ frame, vehicle: v })
   }
@@ -518,6 +521,13 @@ export class Link {
         t.items(type as MissionType).clear()
         this.#mission.emit({ vehicle: t, type: type as MissionType })
       }
+    } else if (frame.is('MISSION_CURRENT')) {
+      v.visited.current(frame.data.seq)
+    } else if (frame.is('MISSION_ITEM_REACHED')) {
+      v.visited.reached(frame.data.seq)
+    } else if (frame.is('MISSION_SET_CURRENT')) {
+      // in a log; on a link setWPCurrent says so
+      target().visited.choose(frame.data.seq)
     } else if (frame.is('MISSION_ITEM') || frame.is('MISSION_ITEM_INT')) {
       const d = frame.data
       const item = itemFromWire(d, frame.name === 'MISSION_ITEM_INT')
