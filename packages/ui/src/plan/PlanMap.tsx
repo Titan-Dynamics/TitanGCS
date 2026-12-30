@@ -5,6 +5,7 @@ import type { MapMouseEvent } from 'maplibre-gl'
 import { Button, Disc, Icon, IconButton, Menu, Pill, type IconName, type MenuEntry } from '../components/index.ts'
 import { mapMode, setMapMode } from '../map/view-mode.ts'
 import { ModelLayer } from '../map/ModelLayer.tsx'
+import { MapType } from '../map/MapType.tsx'
 import { NorthButton } from '../map/NorthButton.tsx'
 import { TiltButton } from '../map/TiltButton.tsx'
 import { AreaSelect, MapView, PropagationLayer, Scale, useMap, VehicleLayer, ZoomRail, type LngLat } from '../map/index.ts'
@@ -236,22 +237,6 @@ function Parts() {
   usePlan()
   return partEntries('map', centerOf()).map((e) => (e !== 'divider' && 'label' in e ? <Disc key={e.label} icon={e.icon ?? 'plan'} label={e.label} disabled={e.disabled} onClick={e.onSelect} /> : null))
 }
-/** TP comboBoxMapType: the map under the plan, which the FLY map shares. */
-function MapType() {
-  const providers = useProviders()
-  const [type, setType] = useSetting('MapType', '')
-  const [anchor, setAnchor] = useState<Element>()
-  const shown = pickProvider(providers, type)
-  return (
-    <>
-      <button type="button" className="pill s12 plan-type" aria-haspopup="menu" aria-label={`Map type: ${shown?.name ?? ''}`} onClick={(e) => setAnchor(e.currentTarget)}>{shown?.name ?? 'Map type'}<Icon name="down" size={12} /></button>
-      {anchor && <Menu anchor={anchor} placement="below-end" label="Map type" onClose={() => setAnchor(undefined)} entries={providers.map((p) => ({
-        label: p.name, ...(p.id === shown?.id && { icon: 'check' as const }), onSelect: () => setType(p.id),
-      }))} />}
-    </>
-  )
-}
-
 function Propagation() {
   usePlan()
   return <PropagationLayer home={editor.home} />

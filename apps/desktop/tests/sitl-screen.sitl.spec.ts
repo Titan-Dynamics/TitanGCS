@@ -13,9 +13,13 @@ test('locations are kept, chosen and removed, and a swarm has its count and spac
   await open(page)
   const screen = page.getByRole('main', { name: 'SITL' })
   const where = screen.locator('.sitl-where .pill')
-  await expect(where).toHaveText('34.17442 -118.48099')
+  await expect(where).toContainText('34.1744240  -118.4809920')
+  await where.click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: 'Copy Location' })).toBeEnabled()
+  await expect(page.getByRole('menuitem', { name: 'Copy All' })).toBeEnabled()
+  await page.keyboard.press('Escape')
   await screen.getByRole('application').click({ position: { x: 200, y: 200 } })
-  await expect(where).not.toHaveText('34.17442 -118.48099')
+  await expect(where).not.toContainText('34.1744240  -118.4809920')
   const moved = (await where.textContent())!
   // the heading is turned by the arrow of its line, which leaves home where it is
   const home = (await screen.locator('.wpm.home').boundingBox())!, handle = (await screen.locator('.sitl-turn').boundingBox())!
@@ -35,7 +39,7 @@ test('locations are kept, chosen and removed, and a swarm has its count and spac
   await expect(screen.getByRole('spinbutton', { name: 'Heading' })).toHaveValue('90')
   await location.click()
   await page.getByRole('option', { name: 'Apollo XI Field' }).click()
-  await expect(where).toHaveText('34.17442 -118.48099')
+  await expect(where).toContainText('34.1744240  -118.4809920')
   await location.click()
   await page.getByRole('option', { name: 'Field', exact: true }).click()
   await expect(where).toHaveText(moved)

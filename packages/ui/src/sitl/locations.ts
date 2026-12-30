@@ -36,5 +36,16 @@ export function checkName(text: string): string | undefined {
   const taken = builtIn(text.trim())
   return taken && `Cannot overwrite the default ${taken.Name} location.`
 }
-/** The heading from home to a point of the screen so far right of it and so far below it, in whole degrees, 0 to 359. */
-export const headingTo = (right: number, down: number): number => (Math.round((Math.atan2(right, -down) * 180) / Math.PI) + 360) % 360
+/** Where the end of a heading's line is on the screen, so far right of home and so far below it; undefined behind the eye. */
+export type End = (heading: number) => { x: number; y: number } | undefined
+/** On a map seen from above with north up. */
+export const flat = (reach: number): End => (h) => ({ x: Math.sin((h * Math.PI) / 180) * reach, y: -Math.cos((h * Math.PI) / 180) * reach })
+/** The heading whose line on the screen goes from home the way a point does that is so far right of it and so far below it, in whole degrees, 0 to 359. */
+export function headingTo(right: number, down: number, end: End = flat(1)): number {
+  let best = 0, most = -Infinity
+  for (let h = 0; h < 360; h++) {
+    const p = end(h), along = p ? (p.x * right + p.y * down) / Math.hypot(p.x, p.y) : -Infinity
+    if (along > most) [best, most] = [h, along]
+  }
+  return best
+}

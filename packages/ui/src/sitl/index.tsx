@@ -1,13 +1,18 @@
 import './sitl.css'
 import type { Map as GlMap } from 'maplibre-gl'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Button, Card, Checkbox, Combobox, confirm, cx, Field, KeyValue, NumberField, ProgressBar, prompt, Segmented, Select, showMessage, Tabs, Tiles } from '../components/index.ts'
-import { MapMarker, MapView, Scale, useMap, ZoomRail, type LngLat } from '../map/index.ts'
+import { unitText } from '@tgcs/core/util/units.ts'
+import { Button, Card, Checkbox, Combobox, confirm, cx, Field, KeyValue, NumberField, ProgressBar, prompt, Segmented, Select, Tabs, Tiles } from '../components/index.ts'
+import { MapMarker, MapView, NorthButton, Scale, TiltButton, useMap, ZoomRail, type LngLat } from '../map/index.ts'
+import { WherePill } from '../map/WherePill.tsx'
+import { useGround } from '../map/heights.ts'
+import { MapType } from '../map/MapType.tsx'
 import { HomeMark } from '../map/MissionLayer.tsx'
+import { askPlace } from '../map/find.ts'
 import { swipeTo } from '../map/swipe.ts'
 import { useShortcut } from '../shell/shortcuts.ts'
 import { useTouchBarButtons } from '../shell/touch-bar.ts'
-import { services, useSetting } from '../stores/index.ts'
+import { services, useSetting, useUnits } from '../stores/index.ts'
 import { quadPlanePicture, subPicture } from '../theme/vehicle-pictures.tsx'
 import { cameraAtStart, CameraCard, CameraOptionsCard } from './CameraCard.tsx'
 import { HeadingDial } from './HeadingDial.tsx'
@@ -54,7 +59,7 @@ export default function Sitl() {
   const chosen = places.find((p) => p.Name === last) ?? firstPlace
   const home = useSitlHome((s) => s.home) ?? { lat: chosen.Lat, lng: chosen.Lng }
   const setHome = (to: { lat: number; lng: number }) => useSitlHome.setState({ home: to })
-  const map = useRef<GlMap>(undefined)
+  const map = useRef<GlMap>(undefined), alt = useGround()(home), units = useUnits()
   const [heading, setHeading] = useState(chosen.Heading)
   const [version, setVersion] = useSetting('sitl_download_version', STABLE)
   const [model, setModel] = useState('')
@@ -96,15 +101,8 @@ export default function Sitl() {
   useShortcut('Ctrl+D', 'Start a swarm of separate simulated copters', () => startSwarmOf('copter', false))
 
   const find = async () => {
-    const query = (await prompt({ title: 'Find Location', label: 'Enter a location to search for:', action: 'Find' }))?.trim()
-    if (!query) return
-    try {
-      const found = await services.call('geocode.search', { query })
-      if (found) goTo(found)
-      else await showMessage('Location Not Found', `Could not find location: '${query}'`)
-    } catch (e) {
-      await showMessage('Location Not Found', `Could not find location: '${query}'\nReason: ${e instanceof Error ? e.message : String(e)}`)
-    }
+    const place = await askPlace()
+    if (place) goTo(place)
   }
   const add = async () => {
     const name = (await prompt({ title: 'Save Location', label: 'Enter a name for this location:', action: 'Save', check: checkName }))?.trim()
@@ -149,14 +147,15 @@ export default function Sitl() {
         </div>
       )}
       <div className="pn rel" style={{ display: text && 'none' }}>
-        <MapView provider={useSetting('MapType', '')[0]} remember="sitl_map" label="Home location" onClick={({ lat, lng }) => setHome({ lat, lng })}>
+        <MapView provider={useSetting('MapType', '')[0]} remember="sitl_map" label="Home location" tilt cloudless onClick={({ lat, lng }) => setHome({ lat, lng })}>
           <Opens at={home} map={map} />
-          <MapMarker at={home} draggable onDrop={({ lat, lng }) => setHome({ lat, lng })}>
-            <div className="sitl-home"><HeadingDial heading={heading} onChange={setHeading} /><HomeMark tip="Home. Click on the map, or drag this, to put it somewhere else" /></div>
+          <MapMarker at={home} alt={alt} draggable onDrop={({ lat, lng }) => setHome({ lat, lng })}>
+            <div className="sitl-home"><HeadingDial at={home} alt={alt} heading={heading} onChange={setHeading} /><HomeMark tip="Home. Click on the map, or drag this, to put it somewhere else" /></div>
           </MapMarker>
           <div className="over">
-            <ZoomRail />
-            <div className="sitl-where col g6"><Scale /><span className="pill n" style={{ height: 30, padding: '0 12px' }}>{home.lat.toFixed(5)} {home.lng.toFixed(5)}</span></div>
+            <div className="sitl-view col g8"><TiltButton /><NorthButton /></div>
+            <ZoomRail /><MapType />
+            <div className="sitl-where col g6"><Scale /><WherePill at={home} height={alt === undefined ? undefined : `Ground ${unitText(units, 'alt', alt)}`} /></div>
           </div>
         </MapView>
       </div>

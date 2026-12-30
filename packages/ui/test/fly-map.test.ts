@@ -57,6 +57,11 @@ test('a position is pasted as the maps copy it, and as others write it', () => {
   }
   for (const text of ['37.4219983,-122.0840001', '37.4219983;-122.0840001', '37.4219983  -122.0840001']) expect(readPlace(text), text).toEqual(p)
   expect(readPlace('10S EG 81060 42040')).toEqual(readPlace('10SEG8106042040'))
+  // as other maps write them
+  for (const text of ['34.1744° N, 118.481° W', 'N34.1744 W118.481', '34.1744N 118.481W', '118.481 W, 34.1744 N', '(34.1744, -118.481)', '34°10\'27.84"N 118°28\'51.6"W', '34 10 27.84 N 118 28 51.6 W', "34° 10.464' N, 118° 28.86' W"])
+    expect(readPlace(text), text).toEqual({ lat: 34.1744, lng: -118.481 })
+  for (const text of ['34 N 35 S', '95 N 10 E', '34°70\'N 118°W', '34.17° 118.48°', '90210', '2150 Main St', '5 E 5th St'])
+    expect(readPlace(text), text).toBeUndefined()
   // a number alone is for its own box, also with a comma for its point
   for (const text of ['', '37.42', '37,42', '95 10', 'here', '1 2 3']) expect(readPlace(text), text).toBeUndefined()
 })

@@ -80,7 +80,6 @@
 .fly-where>.col{align-items:flex-start}
 .fly-where>.col>:is(.card,button){pointer-events:auto}
 .fly-where>.col>.card{flex-direction:row;align-items:center;min-height:30px;border-radius:var(--r3);background:var(--glass);box-shadow:var(--line-glass)}
-.fly-where>.col>button.pill{height:30px;padding:0 12px;gap:10px;white-space:pre}
 @container (max-width:520px){.fly-where .note{display:none}}
 /* the map's credit wraps beside the position, and goes over it where there is no room beside it */
 .map:has(.fly-where) .credit{max-width:calc(100% - 430px)}

@@ -7,7 +7,7 @@ import { findUnit, fromBase, nextUnit, plannerUnits } from '@tgcs/core/dashboard
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import type { CurrentState } from '@tgcs/core/state/current-state.ts'
 import { unitText } from '@tgcs/core/util/units.ts'
-import { Checkbox, Disc, Icon, Menu, Segmented, toClipboard, type MenuEntry } from '../../components/index.ts'
+import { Checkbox, Disc, Icon, Menu, Segmented, type MenuEntry } from '../../components/index.ts'
 import { rigged, useInside, useMapMode, type MapMode } from '../../map/view-mode.ts'
 import { LEAST, ModelLayer } from '../../map/ModelLayer.tsx'
 import { baseOf, posesOf } from '../../map/poses.ts'
@@ -31,7 +31,7 @@ import { HEIGHTS, windIn } from '../../map/wind.ts'
 import { useShownWind } from '../../map/use-wind.ts'
 import { fastRef, readField, selectVehicle, useAllFields, useField, useHasPlace, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList, useVehicles } from '../../stores/index.ts'
 import { flyToCoords, flyToHere, jumpToTag, pointCameraAtCoords, pointCameraHere, setHomeHere, setOriginHere, takeoff, triggerCamera, type Point } from './commands.tsx'
-import { coordSystem, coordText, copyText, nextSystem } from '../../map/coords.ts'
+import { WherePill } from '../../map/WherePill.tsx'
 import { MapSettings, TRACK, WIND_UNIT } from './MapSettings.tsx'
 import { sitlHere } from '../../sitl/home.ts'
 import { RemoteIdStatus } from '../../windows/outputs/RemoteIdStatus.tsx'
@@ -559,37 +559,9 @@ function Wind() {
   )
 }
 
-/**
- * The coordinate system, the vehicle's position in it, and its height: above home, which is not said, or above sea level with
- * Alt AMSL, which is. A press shows the next coordinate system; its menu copies it.
- */
+/** The vehicle's position, and its height: above home, which is not said, or above sea level with Alt AMSL, which is. */
 function Where() {
   const lat = useField('lat', 0), lng = useField('lng', 0), alt = useField('alt', 0), amsl = useField('altoffsethome', 0) !== 0
-  const units = useUnits()
-  const [text, setText] = useSetting('Map2D_CoordinateSystem', 'GEO')
-  const [menu, setMenu] = useState<{ x: number; y: number }>()
-  const system = coordSystem(text)
-  const fix = isPlaced({ lat, lng })
-  const place = fix ? coordText({ lat, lng }, system) ?? '-' : 'No position'
-  const height = unitText(units, 'alt', alt, 1)
-  return (
-    <>
-      <button type="button" className="pill n s12" data-tip="The vehicle's position: press for the next coordinate system, right-click to copy it" onClick={() => setText(nextSystem(system))}
-        onContextMenu={(e) => {
-          e.preventDefault()
-          e.stopPropagation()
-          setMenu({ x: e.clientX, y: e.clientY })
-        }}>
-        <span className="cy">{system}</span>
-        <span>{place}</span>
-        {fix && <span className="t2 note">{height}{amsl ? ' AMSL' : ''}</span>}
-      </button>
-      {menu && (
-        <Menu anchor={menu} label="Position" onClose={() => setMenu(undefined)} entries={[
-          { label: 'Copy Location', disabled: !fix, onSelect: () => toClipboard(copyText({ lat, lng }, system)) },
-          { label: 'Copy All', disabled: !fix, onSelect: () => toClipboard(`${system} ${place.replace(/\s+/g, ' ')} Alt ${height}`) },
-        ]} />
-      )}
-    </>
-  )
+  const height = unitText(useUnits(), 'alt', alt, 1)
+  return <WherePill at={isPlaced({ lat, lng }) ? { lat, lng } : undefined} height={`${height}${amsl ? ' AMSL' : ''}`} copied={`Alt ${height}`} />
 }

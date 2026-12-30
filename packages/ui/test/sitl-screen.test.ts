@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { added, blocks, mostLines } from '../src/sitl/output.ts'
-import { addPlace, allPlaces, checkName, firstPlace, givenPlaces, headingTo, parsePlaces } from '../src/sitl/locations.ts'
+import { addPlace, allPlaces, checkName, firstPlace, flat, givenPlaces, headingTo, parsePlaces, type End } from '../src/sitl/locations.ts'
 
 const field = { Name: 'Field', Lat: -27.5, Lng: 153.1, Heading: 90 }
 describe('simulator locations: TP SITL.cs', () => {
@@ -34,6 +34,13 @@ describe('simulator locations: TP SITL.cs', () => {
   })
   it('the heading is the way from home to the handle, and never 360', () => {
     expect(([[0, -9], [9, 0], [0, 9], [-9, 0], [9, -9], [-0.01, -9]] as const).map(([right, down]) => headingTo(right, down))).toEqual([0, 90, 180, 270, 45, 0])
+  })
+  it('on a map that is turned and tilted it is the way on the ground', () => {
+    // east is up, and what goes up the screen is half as long
+    const tilted: End = (h) => { const p = flat(100)(h - 90)!; return { x: p.x, y: p.y / 2 } }
+    expect(([[0, -9], [9, 0], [0, 9], [9, -4.5]] as const).map(([right, down]) => headingTo(right, down, tilted))).toEqual([90, 180, 270, 135])
+    // part of it behind the eye
+    expect(headingTo(1, 9, (h) => (h > 90 && h < 270 ? undefined : flat(1)(h)))).toBe(90)
   })
 })
 

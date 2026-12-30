@@ -70,10 +70,14 @@ export function startPlan(): void {
     if (kept && vehicle !== undefined) link.call('plan.places', { vehicle, home: kept }).catch(console.error)
   })
 }
-/** Home where it was clicked or dragged, at the ground's height, which may have to be fetched first. */
+/** Home where it was clicked, dragged or typed, at the ground's height. That may have to be downloaded, and home gets it then. */
 export async function placeHome(p: LatLng): Promise<void> {
-  if (ground.at(p) === undefined) await ground.fetch([p]).catch(() => undefined)
+  const known = ground.at(p) !== undefined
   editor.placeHome(p)
+  const placed = editor.home
+  if (known || !placed) return
+  const alt = (await ground.fetch([p]).catch(() => []))[0]
+  if (alt !== undefined && editor.home === placed) editor.followHome({ ...placed, alt })
 }
 
 /** How the vehicle's fence is set, with the areas given. TP TerrainProfilePanel.cs, FlightPlanner.MapOverlay.cs. */

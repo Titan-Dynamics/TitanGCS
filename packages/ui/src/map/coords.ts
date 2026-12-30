@@ -60,13 +60,29 @@ export function placeOf(c: CoordParts, system: CoordSystem): LngLat | undefined 
   const south = band < 'N' || (band === 'S' && !(north.lat > 31 && north.lat < 41))
   return rounded(south ? fromUtm({ x, y, zone: -Number(zone) }) : north)
 }
+// an angle in degrees, or with minutes and seconds
+const ANGLE = String.raw`(\d+(?:\.\d+)?)\s*[°º]?\s*(?:(\d+(?:\.\d+)?)\s*['′’]?\s*(?:(\d+(?:\.\d+)?)\s*(?:["″”]|'')?\s*)?)?`
+const HALF_FIRST = new RegExp(`^([NSEW])\\s*${ANGLE}[\\s,;]*([NSEW])\\s*${ANGLE}$`, 'i'), HALF_LAST = new RegExp(`^${ANGLE}([NSEW])[\\s,;]*${ANGLE}([NSEW])$`, 'i')
+/** "34.17° N, 118.48° W", "34°10'27.9\"N 118°28'51.6\"W", as other maps write them. */
+function readAngles(text: string): LngLat | undefined {
+  const first = HALF_FIRST.exec(text), last = HALF_LAST.exec(text)
+  const parts = first ? [first.slice(1, 5), first.slice(5, 9)] : last ? [[last[4], ...last.slice(1, 4)], [last[8], ...last.slice(5, 8)]] : []
+  const angles = parts.flatMap(([half = '', d, min = '0', sec = '0']) => {
+    const h = half.toUpperCase()
+    return Number(min) < 60 && Number(sec) < 60 ? [{ h, value: (Number(d) + Number(min) / 60 + Number(sec) / 3600) * (h === 'S' || h === 'W' ? -1 : 1) }] : []
+  })
+  const lat = angles.find((a) => 'NS'.includes(a.h)), lng = angles.find((a) => 'EW'.includes(a.h))
+  return lat && lng && { lat: Number(lat.value.toFixed(7)), lng: Number(lng.value.toFixed(7)) }
+}
 /** A whole position as it is copied, in any of the systems: "37.42, -122.08", "10S 581060 4142040", "10SEG8106042040". */
 export function readPlace(text: string): LngLat | undefined {
-  const t = text.trim(), utm = /^(\d{1,2}\s?[A-Z])[\s,]+(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)$/i.exec(t)
+  const t = text.trim().replace(/^\((.*)\)$/, '$1').trim(), utm = /^(\d{1,2}\s?[A-Z])[\s,]+(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)$/i.exec(t)
   if (utm) return placeOf({ zone: utm[1]!, x: Number(utm[2]), y: Number(utm[3]), mgrs: '' }, 'UTM')
   // "37,42" is one number, with a comma for its point
   const geo = /^\d+,\d+$/.test(t) ? undefined : /^([+-]?\d+(?:\.\d+)?)[\s,;]+([+-]?\d+(?:\.\d+)?)$/.exec(t)
   if (geo) return placeOf({ lat: Number(geo[1]), lng: Number(geo[2]), zone: '', mgrs: '' }, 'GEO')
+  const angles = readAngles(t)
+  if (angles) return placeOf({ ...angles, zone: '', mgrs: '' }, 'GEO')
   return placeOf({ zone: '', mgrs: t }, 'MGRS')
 }
 

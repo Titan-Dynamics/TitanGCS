@@ -251,5 +251,20 @@ test.describe('Find Location', () => {
     await find('Atlantis')
     await expect(page.getByText("Could not find location: 'Atlantis'")).toBeVisible()
     await expect(page.getByText('Nothing by that name')).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    // coordinates are not asked of anyone, and are where home goes, here and in SITL
+    await find('55H 696150.3 6084000')
+    const home = async () => {
+      const s = JSON.parse(await readFile(join(userData, 'settings.json'), 'utf8')) as Record<string, string>
+      return [Number(s['TXT_homelat']).toFixed(2), Number(s['TXT_homelng']).toFixed(2), Number(s['maplast_lat']).toFixed(2)]
+    }
+    await expect.poll(home, { timeout: 10_000 }).toEqual(['-35.37', '149.16', '-35.37'])
+    await go(page, 'SITL')
+    await page.getByRole('button', { name: 'Find', exact: true }).click()
+    await page.getByRole('textbox', { name: 'Enter a location to search for:' }).fill("34°10'27.84\"N 118°28'51.6\"W")
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.sitl-where .pill')).toContainText('34.1744000  -118.4810000')
+    expect(asked).toHaveLength(2)
   })
 })

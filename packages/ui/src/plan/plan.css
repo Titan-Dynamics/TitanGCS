@@ -25,7 +25,11 @@
 .plan-scale{position:absolute;left:12px;pointer-events:none!important}
 /* under the map's own choice, down to what stands over the terrain profile */
 .plan-map .zoom{top:90px;bottom:var(--foot);max-height:none;height:auto}
-.plan-type{position:absolute;right:12px;top:56px;height:26px;padding:0 8px 0 10px;gap:6px}
+.plan-map .map-type{top:56px}
+.plan-pointer{position:absolute;left:12px;display:flex;gap:6px}
+.plan-pointer>.pill{height:30px;padding:0 12px;gap:10px}
+/* as wide whichever it says: what is beside it stays where it is */
+.plan-pointer>button.pill{min-width:58px;justify-content:center}
 .plan-home{height:30px;padding:0 8px 0 12px;gap:10px}
 /* beside the mission's length at the map's other side, where there is no room for both: a press has the place */
 @container (max-width:860px){.plan-home .at{display:none}}

@@ -3,10 +3,12 @@ import { LngLatBounds, type Map as GlMap } from 'maplibre-gl'
 import { MAV_CMD } from '@tgcs/core/mavlink/generated/enums.ts'
 import { newpos, type LatLng } from '@tgcs/core/mission/geodesy.ts'
 import type { MissionItem } from '@tgcs/core/mission/item.ts'
-import { prompt, showMessage } from '../components/index.ts'
-import { services } from '../stores/index.ts'
+import { showMessage } from '../components/index.ts'
+import { askPlace } from '../map/find.ts'
+import { swipeTo } from '../map/swipe.ts'
 import { editor, usePlanScreen } from './context.ts'
 import { vehiclePosition } from './edit.ts'
+import { placeHome } from './state.ts'
 
 // what stands on the map keeps this much of it: the buttons left and right, the bars above and below, and a pin's own size
 const CLEAR = { left: 60 + 24, right: 60 + 24, top: 56 + 42, bottom: 50 + 14 }
@@ -51,15 +53,10 @@ export function zoomToHome(): void {
 }
 /** There, and near enough to see it. */
 export const goTo = (at: LatLng): void => void map()?.easeTo({ center: [at.lng, at.lat], zoom: Math.max(16, map()!.getZoom()), duration: 400 })
+/** One given by its coordinates is where the plan's home goes, too. */
 export async function findLocation(): Promise<void> {
-  const query = await prompt({ title: 'Location', label: 'Enter a location to search for:', placeholder: 'Perth Airport, Australia', action: 'Search' })
-  if (!query?.trim()) return
-  const fail = (reason: string) => showMessage('Find Location', `Could not find location: '${query.trim()}'\nReason: ${reason}`)
-  try {
-    const found = await services.call('geocode.search', { query })
-    if (!found) return await fail('Nothing by that name')
-    map()?.jumpTo({ center: [found.lng, found.lat], zoom: 16 })
-  } catch (e) {
-    await fail(e instanceof Error ? e.message : String(e))
-  }
+  const place = await askPlace(), m = map()
+  if (!place) return
+  if (m) swipeTo(m, place, 16)
+  if (place.typed) await placeHome({ lat: place.lat, lng: place.lng })
 }

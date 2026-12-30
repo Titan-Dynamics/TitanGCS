@@ -14,7 +14,7 @@ import { deletePicked } from '../src/plan/map-menu.ts'
 import { corner, removeCorner, utmGrid } from '../src/plan/PlanLayers.tsx'
 import { homeFollower, radiiOf } from '../src/plan/PlanSync.tsx'
 import { columnText, setColumn } from '../src/plan/cells.tsx'
-import { extraCommands } from '../src/plan/state.ts'
+import { extraCommands, placeHome } from '../src/plan/state.ts'
 import { moved } from '../src/plan/StyleEditor.tsx'
 import { cellLabel, heading, textColumns } from '../src/plan/table-cells.ts'
 import { clampRange, zoomRange } from '../src/plan/TerrainProfile.tsx'
@@ -125,6 +125,31 @@ describe('the plan\'s home beside the vehicle\'s', () => {
     expect(follow(at(undefined, false, 'b'), brisbane)).toBeUndefined()
     expect(follow(at(undefined, false, 'b'), edwards)).toBeUndefined()
     expect(follow(at(brisbane, false, 'b'), edwards)).toBeUndefined()
+  })
+})
+
+describe('home, placed', () => {
+  afterEach(() => void vi.restoreAllMocks())
+  it('is there at once, and has the ground’s height when that comes, but not over one placed meanwhile', async () => {
+    let arrive: (h: number[]) => void = () => undefined
+    vi.spyOn(ground, 'at').mockReturnValue(undefined)
+    vi.spyOn(ground, 'fetch').mockImplementation(() => new Promise((r) => { arrive = r }))
+    const before = { lat: 1, lng: 2, alt: 3 }, there = { lat: -31.9, lng: 115.9 }
+    editor.configure({ terrain: () => undefined })
+    editor.setHome(before)
+    const first = placeHome(there)
+    expect(editor.home).toEqual({ ...there, alt: 0 })
+    arrive([120])
+    await first
+    expect(editor.home).toEqual({ ...there, alt: 120 })
+    // its height is no step of its own
+    editor.undo()
+    expect(editor.home).toEqual(before)
+    const second = placeHome(there)
+    editor.setHome(before)
+    arrive([120])
+    await second
+    expect(editor.home).toEqual(before)
   })
 })
 

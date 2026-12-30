@@ -205,6 +205,31 @@ export function useFlip(box: RefObject<HTMLElement | null>): void {
     }
   })
 }
+/**
+ * A row as wide as what is in it goes over into its new width: its children with a `data-flip` name slide along, and one that is new
+ * fades in. `shape` is what its width goes by: its text may be another one many times a second, and as long as before.
+ */
+export function useFitted(row: RefObject<HTMLElement | null>, shape: string): void {
+  const last = useRef<{ width: number; at: Map<string, number> }>(undefined), move = useRef<Animation>(undefined)
+  useLayoutEffect(() => {
+    const el = row.current, was = last.current
+    if (!el) return
+    // while it is on its way it goes on from where it is
+    const from = move.current?.playState === 'running' ? el.getBoundingClientRect().width : was?.width
+    move.current?.cancel()
+    const all = [...el.querySelectorAll<HTMLElement>('[data-flip]')], { width } = el.getBoundingClientRect()
+    const at = new Map(all.map((c) => [c.dataset['flip']!, c.offsetLeft]))
+    last.current = { width, at }
+    if (!was || !from || !width || still()) return
+    const timing = { duration: normal(), easing: easeMove() }
+    if (from !== width) move.current = el.animate([{ width: `${from}px`, overflow: 'clip' }, { width: `${width}px`, overflow: 'clip' }], timing)
+    for (const c of all) {
+      const a = was.at.get(c.dataset['flip']!), b = c.offsetLeft
+      if (a === undefined) c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: normal(), easing: ease() })
+      else if (a !== b) c.animate([{ translate: `${a - b}px` }, { translate: '0' }], timing)
+    }
+  }, [shape])
+}
 
 // What folds
 

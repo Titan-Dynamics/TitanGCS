@@ -25,13 +25,14 @@
 .sitl-terminal{flex:1 1 0;min-height:0;overflow:auto;padding:8px 0 8px 10px;font:12px/1.35 var(--mono);white-space:pre;color:color-mix(in srgb,var(--t1) 85%,var(--p1));user-select:text}
 .sitl-terminal>div{min-height:1lh;width:max-content;min-width:100%}
 .sitl-terminal:focus-visible{outline-offset:-2px}
+.sitl-view{position:absolute;left:12px;top:12px}
 .sitl-where{position:absolute;left:12px;bottom:12px;align-items:flex-start}
 /* the heading as a line from home, of no size itself: home's marker stays on its place */
 .sitl-home{position:relative}
 .sitl-home>.wpm{position:relative}
 .sitl-dial{position:absolute;left:50%;top:50%;width:0;height:0}
 .sitl-dial>svg{position:absolute;width:1px;height:1px;overflow:visible;pointer-events:none;fill:none;stroke:var(--tk-accent-color);stroke-width:3}
-.sitl-dial circle{stroke:var(--tk-map-label);stroke-width:1.5;opacity:.6}
+.sitl-dial>svg>path{stroke:var(--tk-map-label);stroke-width:1.5;opacity:.6}
 .sitl-dial .edge{stroke:var(--tk-map-casing);stroke-width:5;opacity:.6}
 .sitl-turn{position:absolute;left:-18px;top:-18px;width:36px;height:36px;cursor:grab;touch-action:none}
 .sitl-turn>svg{display:block;fill:var(--tk-accent-color);stroke:var(--tk-map-casing);stroke-width:1.5;stroke-linejoin:round}
