@@ -132,8 +132,9 @@ export async function look(page: Page, name: 'light' | 'dark'): Promise<void> {
  */
 export async function go(page: Page, screen: string): Promise<void> {
   const config = screen === 'CONFIG'
+  // short tries: the rail goes away as the first vehicle comes, and a press would wait for it until its time is up
   await expect(async () => {
-    await (await rail(page)).getByRole('button', { name: config ? 'SETUP' : screen, exact: true }).click({ timeout: 10_000 })
+    await (await rail(page)).getByRole('button', { name: config ? 'SETUP' : screen, exact: true }).click({ timeout: 3000 })
   }).toPass({ timeout: slow(25_000) })
   await away(page)
   if (!config) return

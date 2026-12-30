@@ -51,8 +51,9 @@ jobs:
           package-manager-cache: false
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      # a test has three times as long as on a desk: this computer draws the hidden window slowly
-      - run: pnpm test:e2e --grep @smoke --workers=2 --timeout=90000
+      # A test has three times as long as on a desk: this computer draws the hidden window slowly. One at a time: two apps
+      # that draw a map each take all of it, and then neither answers for a minute
+      - run: pnpm test:e2e --grep @smoke --timeout=90000
       - name: Keep what the failed tests saw
         if: failure()
         uses: actions/upload-artifact@v4
