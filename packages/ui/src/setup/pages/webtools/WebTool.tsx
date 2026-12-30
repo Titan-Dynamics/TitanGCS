@@ -44,7 +44,7 @@ function ElectronPage({ tool, title, unreachable, first, margin = '-16px -18px -
       // the Connection panel where it lies over the page, too, and any of the app's windows that is over this place
       const under = (w: DOMRect) => r !== undefined && w.width > 0 && w.left < r.right && w.right > r.left && w.top < r.bottom && w.bottom > r.top
       const covered = document.querySelector('dialog:modal, .stage-area>.side[data-lies]') !== null || anyLayer() ||
-        [...document.querySelectorAll('[data-window] dialog')].some((w) => under(w.getBoundingClientRect()))
+        [...document.querySelectorAll('[data-window]:not([data-minimized]) dialog')].some((w) => under(w.getBoundingClientRect()))
       const next = !r || covered || !r.width || !r.height ? '' : [r.x, r.y, r.width, r.height].map(Math.round).join()
       if (next === shown) return
       shown = next

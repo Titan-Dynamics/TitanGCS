@@ -44,15 +44,13 @@ export async function chooseFolder(title: string): Promise<string | null> {
 }
 export const showInFolder = (path: string): void => void desktop.call('shell.showItem', { path }).catch((e: unknown) => showError('Open Log Folder', e))
 
-let windows = 0
-/** Opens the log browser on a log, each in a window of its own. */
-export function browseLog(path: string): void {
-  const id = `logbrowse ${++windows}`
+/** Opens the log browser on a log, each in a window of its own; `id` for one that is opened again. */
+export function browseLog(path: string, id = `logbrowse ${Date.now()} ${Math.random()}`): void {
   showNode(id, (step) => (
     <Dialog title="Log Browse" width="min(1500px, calc(100vw - 120px))" modal={false} step={step} onClose={() => closeWindow(id)}>
       <ErrorBoundary name="Log Browse"><Suspense fallback={null}><LogBrowse path={path} /></Suspense></ErrorBoundary>
     </Dialog>
-  ))
+  ), { icon: 'file', name: path.split(/[\\/]/).at(-1) ?? path, data: path })
 }
 /** TP's View Log: asks for a log and opens it. */
 export async function viewLog(): Promise<void> {

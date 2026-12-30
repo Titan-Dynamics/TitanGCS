@@ -6,6 +6,7 @@ import { writeSetting } from '../stores/settings.ts'
 import { modeKey } from '../stores/themes.ts'
 import { cx } from '../components/cx.ts'
 import { useShellActions } from './actions.ts'
+import { Minimized } from './Minimized.tsx'
 import { listed, navigate, useNavigation } from './navigation.ts'
 import { inBrowser } from '../stores/browser.ts'
 import { PluginIcon, usePluginPage, usePluginScreens } from '../plugins/Screen.tsx'
@@ -103,6 +104,7 @@ export function Rail({ mode, reveal }: { mode: 'push' | 'overlay'; reveal: 'alwa
       {plugins.map((p) => (
         <button key={p.id} type="button" className="rl" data-part="nav-item" data-tip={p.title} aria-label={p.title} aria-current={now === 'plugin' && pluginPage === p.id ? 'page' : undefined} onClick={p.open}><PluginIcon shape={p.icon} size={20} /><span className="el rl-name">{p.title.toUpperCase()}</span></button>
       ))}
+      <Minimized />
       <span className="grow" />
       <button type="button" className="rl sm" disabled={!tools} onClick={tools}><Icon name="tools" size={19} />TOOLS</button>
       <button type="button" className="rl sm" aria-label={`Use the ${other} theme`} onClick={() => writeSetting(modeKey, other)}><Icon name={other === 'light' ? 'sun' : 'moon'} size={19} />{other.toUpperCase()}</button>

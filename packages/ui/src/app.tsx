@@ -50,7 +50,7 @@ import { followVideo } from './video/store.ts'
 import { followCameras } from './sitl/camera/index.ts'
 import { startPlugins } from './plugins/store.ts'
 import { PluginShortcuts } from './plugins/parts.tsx'
-import { showWindow, WindowHost } from './windows/WindowHost.tsx'
+import { keepBar, showWindow, WindowHost } from './windows/WindowHost.tsx'
 import { followWarnings } from './windows/warnings/follow.ts'
 import { followLinkStats } from './windows/link-track.ts'
 import { followFlights } from './fly/summary/index.tsx'
@@ -140,6 +140,7 @@ export async function mount(root: HTMLElement, host?: BrowserHost): Promise<void
     followLinkStats()
     followAltAmsl()
     followFlights()
+    keepBar()
   }
   startStatistics(view === null).catch((e: unknown) => console.warn('No statistics are sent', e))
   // Enter in a box or a list can close what it is in, which gives the focus back to the button behind, and the same press would

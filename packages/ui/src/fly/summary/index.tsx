@@ -28,7 +28,9 @@ export function showSummary(e: FlightEnded): void {
   const name = useVehicles.getState().vehicles[e.vehicle]
   const about = `${name ? `${vehicleName(name)} ${e.sysid}` : `Vehicle ${e.sysid}`}, ${e.version}`
   const width = Math.min(900, window.innerWidth - 32)
-  showNode(id, (step) => <Summary e={e} about={about} width={width} step={step} onClose={() => closeWindow(id)} />)
+  showNode(id, (step) => <Summary e={e} about={about} width={width} step={step} onClose={() => closeWindow(id)} />,
+    // its way to a tenth of a meter
+    { icon: 'info', data: { ...e, path: e.path.map((p) => ({ lat: Number(p.lat.toFixed(6)), lng: Number(p.lng.toFixed(6)) })) } })
 }
 
 function Summary({ e, about, width, step, onClose }: { e: FlightEnded; about: string; width: number; step: number; onClose(): void }) {
