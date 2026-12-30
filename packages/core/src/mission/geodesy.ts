@@ -42,6 +42,11 @@ export const ARDUPILOT_METERS_PER_DEGREE = 111_319.5
 
 // ---- on the sphere ----
 
+/** a place this near 0, 0 is that of a vehicle without a fix, which can drift about there, in degrees */
+const NOWHERE = 0.01
+/** Whether a vehicle that says it is there knows where it is. */
+export const isPlaced = (p: LatLng): boolean => Number.isFinite(p.lat) && Number.isFinite(p.lng) && (Math.abs(p.lat) >= NOWHERE || Math.abs(p.lng) >= NOWHERE)
+
 /** Meters over the ground between two points on a sphere of EARTH_RADIUS, whatever their altitudes. */
 export function distance(a: LatLng, b: LatLng): number {
   const lat1 = a.lat * DEG

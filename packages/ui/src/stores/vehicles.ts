@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { create } from 'zustand'
 import type { FastState, LinkInfo, StatusMessage, VehicleInfo, VehicleKey } from '@tgcs/core/api/link.ts'
 import type { Param } from '@tgcs/core/params/param.ts'
+import { isPlaced } from '@tgcs/core/mission/geodesy.ts'
 import { MAV_COMPONENT, MAV_TYPE } from '@tgcs/core/mavlink/generated/enums.ts'
 import { enumName, enumWords } from '@tgcs/core/mavlink/names.ts'
 import { toast } from '../components/toasts.ts'
@@ -51,6 +52,11 @@ export function useAllFields(vehicle?: VehicleKey): Readonly<Fields> {
   const selected = useSelectedKey()
   const key = vehicle ?? selected
   return useStates((s) => (key === undefined ? nothing : s.states[key] ?? nothing))
+}
+/** Whether the selected vehicle knows where it is; while none is selected, as one gives way to the next, whether any does. */
+export const useHasPlace = (): boolean => {
+  const key = useSelectedKey()
+  return useStates((s) => (key === undefined ? Object.values(s.states) : [s.states[key]]).some((f) => f !== undefined && isPlaced({ lat: Number(f['lat']), lng: Number(f['lng']) })))
 }
 /** A field now, for an event handler. */
 export const readField = <T = number>(name: string, vehicle = useVehicles.getState().selected): T | undefined =>

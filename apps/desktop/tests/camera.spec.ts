@@ -1,4 +1,4 @@
-/** Chase: a press on the map is the map's, a drag goes round the vehicle, the camera is Chase's also where the vehicle says where it is only later, and the map is in 2D again once it is disconnected. */
+/** Chase and FPV are there once the vehicle knows where it is. In Chase a press on the map is the map's and a drag goes round the vehicle, and the map is in 2D again once it is disconnected. */
 import { createServer, type AddressInfo, type Server, type Socket } from 'node:net'
 import { encodeV2 } from '@tgcs/core/mavlink/frame.ts'
 import type { Page } from '@playwright/test'
@@ -11,7 +11,8 @@ const sockets = new Set<Socket>()
 const say = () => Buffer.concat([
   encodeV2('HEARTBEAT', { type: 1, autopilot: 3, base_mode: 81, custom_mode: 0, system_status: 3, mavlink_version: 3 }, who),
   encodeV2('ATTITUDE', { time_boot_ms: 1, roll: 0, pitch: 0, yaw: 0 }, who),
-  ...(placed ? [encodeV2('GLOBAL_POSITION_INT', { time_boot_ms: 1, lat: -277654000, lon: 1533301000, alt: 612_000, relative_alt: 600_000, hdg: 0 }, who)] : []),
+  // before its fix it says that it is at 0, 0, or drifts about there
+  encodeV2('GLOBAL_POSITION_INT', { time_boot_ms: 1, ...(placed ? { lat: -277654000, lon: 1533301000 } : { lat: 420, lon: -310 }), alt: 612_000, relative_alt: 600_000, hdg: 0 }, who),
 ])
 test.beforeAll(async () => {
   craft = createServer((s) => { sockets.add(s.on('error', () => undefined).on('data', () => undefined)) })
@@ -33,22 +34,25 @@ async function connect(page: Page): Promise<void> {
   await page.getByRole('checkbox', { name: 'Get the parameters when connecting' }).click()
   await page.getByRole('button', { name: 'OK', exact: true }).click()
   await addLink(page, 'TCP', `127.0.0.1:${(craft.address() as AddressInfo).port}`)
-  await expect(view(page, 'Chase')).toBeEnabled()
+  await expect(page.getByRole('button', { name: /^Connection: / })).toBeVisible()
   const panel = page.getByRole('complementary', { name: 'Connection' })
   if (await panel.isVisible()) await page.getByRole('button', { name: /^Connection: / }).click()
   await expect(panel).toBeHidden()
 }
 
-test('Chase, chosen before the vehicle says where it is: a click opens the map’s menu and a drag none', async ({ started: { page } }) => {
+test('Chase and FPV are there once the vehicle knows where it is; in Chase a click opens the map’s menu and a drag none', async ({ started: { page } }) => {
   placed = false
   await connect(page)
   const map = mapOf(page)
-  await view(page, 'Chase').click()
-  await page.waitForTimeout(500)
+  await expect(page.locator('.fly-where button.pill')).toContainText('No position')
+  await page.waitForTimeout(1000)
+  for (const name of ['Chase', 'FPV']) await expect(view(page, name)).toHaveCount(0)
   // the camera is driven: the browser has no touch of its own on the picture (fly/map/Director.tsx drive)
   const driven = () => map.locator('.maplibregl-canvas-container').evaluate((e) => e.style.touchAction === 'none')
   expect(await driven()).toBe(false)
   placed = true
+  await expect(view(page, 'FPV')).toBeVisible()
+  await view(page, 'Chase').click()
   await expect.poll(driven, { timeout: 10_000 }).toBe(true)
   await page.waitForTimeout(2500)
 

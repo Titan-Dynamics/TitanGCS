@@ -17,3 +17,8 @@
 .seg.acc>.sg:hover:not(:disabled,.sel){background:color-mix(in srgb,var(--p3),var(--t1) 10%)}
 .seg.acc>.sg.sel{color:var(--on-cy);font-weight:var(--w7)}
 .seg.acc>.sg.sel::before{background:var(--cy)}
+/* one that comes and goes, as the HUD's tick beside FLY's views (fly.css .fly-comes): its room opens and closes, the gap before it with it, and it fades */
+.seg>.sg.sg.comes{display:grid;grid-template-columns:0fr;align-items:center;flex:0 1 auto;padding:0;margin-left:-2px;opacity:0;transition:grid-template-columns var(--normal) var(--ease),margin var(--normal) var(--ease),opacity var(--normal) var(--ease),padding var(--normal) var(--ease),color var(--quick)}
+.seg>.sg.sg.comes.on{grid-template-columns:1fr;padding:0 11px;margin-left:0;opacity:1}
+.sg.comes>span{min-width:0;overflow:hidden}
+@media (prefers-reduced-motion:reduce){.seg>.sg.sg.comes{transition:none}}

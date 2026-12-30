@@ -1,13 +1,14 @@
 import { useEffect, useRef } from 'react'
 import type { Map as GlMap } from 'maplibre-gl'
 import type { VehicleKey } from '@tgcs/core/api/link.ts'
+import { isPlaced } from '@tgcs/core/mission/geodesy.ts'
 import { deepest, depthRange, fit, haltGlide, setDriven, settle, zoomTo } from '../../map/camera.ts'
 import { useMap } from '../../map/MapView.tsx'
 import { posesOf, type Pose } from '../../map/poses.ts'
 import { mapMode, rigged, setInside, setMapMode, type MapMode } from '../../map/view-mode.ts'
 import { eyeOf, type View } from '../../map/views.ts'
 import { useMap3D } from '../../map3d/settings.ts'
-import { useVehicles } from '../../stores/vehicles.ts'
+import { fastRef, useVehicles } from '../../stores/vehicles.ts'
 import { chaseControls, chaseOf } from './chase.ts'
 import { chaseView, flightAcross, flightBack, flightBetween, fpvView, freeView, step, type Flight } from './flight.ts'
 import { followOf } from './follow.ts'
@@ -27,7 +28,9 @@ export const recenter = (map: GlMap): void => centering.get(map)?.()
 
 /** No vehicle is connected. While others are, one of them is next, and the view stays for it. */
 const none = (s: { vehicles: object }): boolean => Object.keys(s.vehicles).length === 0
-/** With none there is nothing for Chase and FPV to go with: the map is seen from above again. */
+/** One that says where it is and does not know it: before its first fix, or started again. */
+const lost = (key: VehicleKey | undefined): boolean => { const f = key === undefined ? undefined : fastRef(key).current; return f !== undefined && !isPlaced(f) }
+/** With none, or one that is nowhere, there is nothing for Chase and FPV to go with: the map is seen from above again. */
 const leave = (map: GlMap): void => { if (rigged(mapMode(map))) setMapMode(map, '2d') }
 
 /** What the director reads of the component as it is at the moment. */
@@ -188,7 +191,7 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
   /** A look, each frame, once the vehicles' places are worked out (poses.ts). */
   const frame = (now: number) => {
     const alone = none(useVehicles.getState()), seen = poses.get(latest.current.vehicle)
-    if (alone) leave(map)
+    if (alone || lost(latest.current.vehicle)) leave(map)
     if (seen || !(flight || rigged(was))) left = seen
     const m = mapMode(map), p = seen ?? (alone ? left : undefined)
     const dt = last ? Math.min(1, (now - last) / 1000) : 0
