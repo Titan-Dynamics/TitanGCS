@@ -16,6 +16,8 @@ The panels of the FLY screen can be put anywhere: docked beside each other, or f
 
 **The video of Widgets** is as wide as the map's controls, from the button that brings the map back to its settings, whatever is among them, until it is given a size of its own.
 
+**A layout without tabs** has those that Search opens in a window of the page, which can be moved out to one of its own (`fly/TabWindow.tsx`).
+
 **No library:** the HUD's shape sets the size of its side, and the strip under the map closes to its own height, which are rules of this screen. No layout library was compared for it.
 
 **Kept** in `FlightData_Layout`, those with a name in `FlightData_Layouts`, and the order of the tabs where there is one strip in `FlightData_OneStripTabs`. Without one, the screen is Titan Planner's two columns, from the sizes that were kept before (`split_MainH`, `split_SubMainLeft`, `split_MapBottom`, `HudSwap`).

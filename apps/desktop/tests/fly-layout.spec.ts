@@ -252,6 +252,34 @@ test('a window and the Connection panel lie over the panels that float', async (
   expect(await over('.fly-panel.floating', 'aside[aria-label="Connection"], [role="complementary"][aria-label="Connection"]')).toEqual([true])
 })
 
+test.describe('a layout without tabs', () => {
+  test.use({ settings: { FlightData_Layout: JSON.stringify({ dock: { panel: 'map' }, floats: [], tiles: {} }) } })
+  test('a tab from Search opens in a window of the page, once', async ({ started: { app, page } }) => {
+    const find = async (name: string) => {
+      await page.keyboard.press('ControlOrMeta+k')
+      await page.getByRole('combobox', { name: 'Search everything' }).fill(name)
+      await page.getByRole('option', { name: new RegExp(`^${name}.*FLY tab`) }).first().click()
+    }
+    await expect(page.locator('.maplibregl-canvas').first()).toBeVisible()
+    const windows = app.windows().length, status = page.getByRole('dialog', { name: 'Status', exact: true })
+    await find('Status')
+    await expect(status).toBeVisible()
+    await expect(status.getByLabel('Search the status values')).toBeVisible()
+    await shot(page, 'layout-tab-window')
+    await find('Status')
+    await find('Messages')
+    const messages = page.getByRole('dialog', { name: 'Messages', exact: true })
+    await expect(messages).toBeVisible()
+    await expect(status).toHaveCount(1)
+    expect(app.windows()).toHaveLength(windows)
+    // the newest is over the one before it
+    for (const one of [messages, status]) {
+      await one.getByRole('button', { name: 'Close' }).click()
+      await expect(one).toHaveCount(0)
+    }
+  })
+})
+
 test.describe('the video over the map', () => {
   // the map with its tabs, and the video as Widgets has it
   const over = { dock: { dir: 'down', a: { panel: 'map' }, b: { panel: 'tabs:map' } }, floats: [{ panel: 'hud', ax: -1, ay: -1, x: 12, y: 104, w: 376, h: 282, fit: true }], tiles: {} }

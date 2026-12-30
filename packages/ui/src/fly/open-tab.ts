@@ -1,6 +1,5 @@
 /** The FLY tabs as they are kept, and opening one from elsewhere (Search everything). */
 import { navigate } from '../shell/navigation.ts'
-import { desktop } from '../stores/clients.ts'
 import { readSetting, writeSetting } from '../stores/settings.ts'
 import { isTouch } from '../stores/form.ts'
 import { useTouchState } from '../shell/touch/state.ts'
@@ -37,8 +36,8 @@ export function openFlyTab(id: string): void {
   }
   const layout = layoutNow(), strips = stripsOf(layout), panels = alone(layout)
   if (panels.has(id)) return navigate('fly')
-  // a layout without tabs: in a window of its own
-  if (!strips.length) return void desktop.call('window.popOut', { view: `fly:${id}`, title: flyTabs.find((t) => t.id === id)?.label ?? id, width: 620, height: 520 }).catch(console.error)
+  // a layout without tabs: in a window of the page
+  if (!strips.length) return void import('./TabWindow.tsx').then((m) => m.showTab(id)).catch(console.error)
   const names = flyTabs.map((t) => t.id).filter((n) => isDisplayed(n) && !panels.has(n))
   const sides = arranged(names, readSetting(keys.hud, NEVER), readSetting(keys.map, NEVER), readSetting(keys.removed, NEVER))
   const there = sides.map.includes(id) ? 'map' : 'hud'
