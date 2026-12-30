@@ -22,9 +22,9 @@ const row = { columns: 8, rows: 1 }
 export const classic: Layout = { dock: split('across', column, side, HUD_SIDE), floats: [], tiles: {} }
 export const presets: readonly Preset[] = [
   { id: 'classic', label: 'Classic', tip: 'HUD and tabs on the left, map on the right', layout: classic },
-  { id: 'mirrored', label: 'Map left', tip: 'Map on the left, HUD and tabs on the right', layout: { dock: split('across', side, column, 1 - HUD_SIDE), floats: [], tiles: {} } },
-  { id: 'bar', label: 'Bottom bar', tip: 'HUD, tabs and map, over a row of dashboard tiles', layout: {
-    dock: { dir: 'down', a: split('across', column, side, 0.4), b: { panel: DASHBOARD }, px: { of: 'b', size: gridSize(row).h } }, floats: [], tiles: {}, grid: row,
+  { id: 'mirrored', label: 'Switched', tip: 'Map on the left, HUD and tabs on the right', layout: { dock: split('across', side, column, 1 - HUD_SIDE), floats: [], tiles: {} } },
+  { id: 'bar', label: 'Cockpit', tip: 'HUD, tabs and map, over a row of dashboard tiles', layout: {
+    dock: { dir: 'down', a: split('across', split('down', MAP, TABS), HUD, 0.4), b: { panel: DASHBOARD }, px: { of: 'b', size: gridSize(row).h } }, floats: [], tiles: {}, grid: row,
   } },
   // by the maintainer: the map alone, and no tabs under it; and so Full HUD
   { id: 'map', label: 'Full map', tip: 'Map everywhere, with the HUD and the dashboard floating over it', layout: {

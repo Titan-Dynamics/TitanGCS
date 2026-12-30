@@ -62,7 +62,7 @@ test('the layouts there are, each with the same map all the while', async ({ sta
   await expect(page.locator('.maplibregl-canvas').first()).toBeVisible()
   await mark(page)
   await start(page)
-  for (const name of ['Map left', 'Bottom bar', 'Full map', 'Widgets', 'Full HUD', 'Three columns', 'Classic']) {
+  for (const name of ['Switched', 'Cockpit', 'Full map', 'Widgets', 'Full HUD', 'Three columns', 'Classic']) {
     await layout(page, name).click()
     await expect(layout(page, name)).toHaveAttribute('aria-pressed', 'true')
     await settled(page)
