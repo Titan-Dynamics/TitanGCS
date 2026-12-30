@@ -221,6 +221,8 @@ export const servicesMethods = {
   /** Ground height for home, waiting a few seconds for a cell that is downloading; 10 m when there is none. */
   'sitl.homeAltitude': method(z.object({ lat: z.number(), lng: z.number() })).returns<number>(),
   'sitl.stop': method(z.object({})).returns<void>(),
+  /** Deletes the dataflash logs of every vehicle that was simulated: the bytes freed, and how many are left as a program has them open. */
+  'sitl.deleteLogs': method(z.object({})).returns<{ freed: number; left: number }>(),
 } as const
 export interface ServicesEvents extends VideoServicesEvents, ParamsServicesEvents, FirmwareEvents, PluginServicesEvents {
   sitl: SitlStatus
