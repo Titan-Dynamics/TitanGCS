@@ -18,7 +18,7 @@
 .fly-panel.value{border-radius:var(--tk-dashboard-radius)}
 .fly-panel.value.floating{box-shadow:var(--tk-shadow-menu)}
 .fly-panel.floating.tiles{background:none;box-shadow:none}
-.fly-panel.floating:is(.value,.tiles) .dash>.tile[data-level="normal"]:not(.warned){background:var(--glass)!important;backdrop-filter:var(--frost)}
+.fly-panel.floating:is(.value,.tiles) .dash>:is(.empty,.tile[data-level="normal"]:not(.warned)){background:var(--glass)!important;backdrop-filter:var(--frost)}
 .fly-panel.value .dash{border-radius:inherit}
 :is(.fly-canvas.moving>.fly-panel,.fly-canvas.moving>.fly-edges,.fly-canvas.moving>.fly-bar,.fly-canvas.moving>.fe>.fe-box){transition:left var(--long) var(--ease-move),top var(--long) var(--ease-move),width var(--long) var(--ease-move),height var(--long) var(--ease-move)}
 .fly-panel.lifted{opacity:.35}
