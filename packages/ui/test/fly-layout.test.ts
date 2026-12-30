@@ -75,6 +75,12 @@ describe('what an edit does', () => {
     expect(s.floats.some((f) => f.panel === MAP)).toBe(true)
     expect(sameShape(swapPanels(s, HUD, MAP), l)).toBe(true)
   })
+  it('the map is no smaller than it starts as in the place of a small video, which has its own size again after', () => {
+    const small = floatAt(presets.find((p) => p.id === 'map')!.layout, HUD, { x: 40, y: 60, w: 300, h: 225 }, room), was = box(small, HUD)
+    const kept = (l: typeof small) => readLayout(writeLayout(l))!, swapped = kept(swapPanels(small, HUD, MAP))
+    expect(box(swapped, MAP)).toMatchObject({ w: 460, h: 320 })
+    expect(box(kept(swapPanels(swapped, HUD, MAP)), HUD)).toEqual(was)
+  })
   it('one that is let go stays where it was put, closed or not', () => {
     for (const at of [{ x: 40, y: 60, w: 400, h: 300 }, { x: 500, y: 270, w: 400, h: 300 }, { x: 980, y: 530, w: 400, h: 300 }]) {
       expect(box(floatAt(classic, UNDER, at, room), UNDER, { ...free, shut: false })).toEqual(at)

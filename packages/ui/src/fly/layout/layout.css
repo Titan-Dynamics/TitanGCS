@@ -7,13 +7,13 @@
 .fly-panel>.empty{flex:1 1 0}
 .fly-panel.floating.pn{box-shadow:var(--line-pn),var(--tk-shadow-menu)}
 .fly-panel.floating[data-panel="hud"]{background:var(--tk-video-background)}
-/* the video that floats is taken hold of anywhere, and by its edges, which show under the mouse */
+/* the video that floats is taken hold of anywhere, and both it and the map by their edges, which show under the mouse */
 .fly-stage:not(.editing) .fly-panel.floating[data-panel="hud"]{cursor:grab;touch-action:none}
 .fly-stage:not(.editing) .fly-panel.floating[data-panel="hud"]:active{cursor:grabbing}
 .fly-edges{position:absolute;pointer-events:none;border-radius:var(--r-panel)}
 .fly-edges>.fe-edge{pointer-events:auto}
 .fly-edges>.fe-edge::after{opacity:0;transition:opacity var(--quick)}
-:is(.fly-edges:hover,.fly-panel[data-panel="hud"]:hover~.fly-edges)>.fe-edge::after{opacity:1}
+:is(.fly-edges:hover,.fly-panel[data-panel="hud"]:hover~.fly-edges[data-of="hud"],.fly-panel[data-panel="map"]:hover~.fly-edges[data-of="map"])>.fe-edge::after{opacity:1}
 /* one value, and the dashboard, over a map or a picture: glass, for as long as nothing in it asks to be seen */
 .fly-panel.value{border-radius:var(--tk-dashboard-radius)}
 .fly-panel.value.floating{box-shadow:var(--tk-shadow-menu)}

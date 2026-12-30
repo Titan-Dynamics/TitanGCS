@@ -126,13 +126,14 @@ export interface Solved {
 
 const leastDocked = (panel: string): Size =>
   panel === DASHBOARD ? { w: 240, h: 48 } : panel === MAP ? { w: 320, h: 160 } : panel === HUD ? { w: 240, h: 160 } : panel === TABS ? { w: 320, h: 120 } : panel === UNDER ? { w: 320, h: STRIP + 80 } : isTile(panel) ? { w: 90, h: 48 } : { w: 240, h: 120 }
+/** The map's is what it starts as. */
 export const leastFloating = (panel: string): Size =>
-  panel === DASHBOARD ? { w: 220, h: 48 } : panel === MAP ? { w: 240, h: 160 } : panel === HUD ? { w: 180, h: 100 } : panel === TABS || panel === UNDER ? { w: 300, h: 160 } : isTile(panel) ? { w: 84, h: 44 } : { w: 220, h: 120 }
+  panel === DASHBOARD ? { w: 220, h: 48 } : panel === MAP ? { w: 460, h: 320 } : panel === HUD ? { w: 180, h: 100 } : panel === TABS || panel === UNDER ? { w: 300, h: 160 } : isTile(panel) ? { w: 84, h: 44 } : { w: 220, h: 120 }
 /** The room for a dashboard of so many columns and rows: a value with its label and its unit in each. */
 export const gridSize = ({ columns, rows }: Grid): Size => ({ w: Math.max(leastFloating(DASHBOARD).w, columns * 118 + 8), h: rows * 66 + 10 })
 /** How large a panel is as it starts to float. */
 export const firstSize = (panel: string, view: View, grid?: Grid): Size =>
-  panel === DASHBOARD && grid ? gridSize(grid) : panel === HUD ? { w: 380, h: Math.round(380 / (view.aspect ?? 16 / 9)) } : panel === MAP ? { w: 400, h: 260 } : panel === DASHBOARD ? { w: 460, h: 240 } : isTile(panel) ? { w: 140, h: 76 } : { w: 440, h: 340 }
+  panel === DASHBOARD && grid ? gridSize(grid) : panel === HUD ? { w: 380, h: Math.round(380 / (view.aspect ?? 16 / 9)) } : panel === MAP ? leastFloating(MAP) : panel === DASHBOARD ? { w: 460, h: 240 } : isTile(panel) ? { w: 140, h: 76 } : { w: 440, h: 340 }
 
 const isShut = (n: Dock, view: View) => view.shut && isLeaf(n) && n.panel === UNDER
 function least(n: Dock, view: View): Size {
@@ -192,7 +193,9 @@ function autoSize(n: Split, box: Box, room: number, hud: 'a' | 'b' | undefined):
 }
 /** A floating panel's box, all of it in sight however small the window is. */
 export function floatBox(f: Float, room: Size, view: View): Box {
-  const w = Math.min((f.fit && view.controls) || f.w, Math.max(60, room.w - EDGE * 2)), full = f.panel === HUD && view.aspect !== undefined ? Math.ceil(w / view.aspect) : f.h
+  // the map's own controls are no measure for the map itself
+  const min = leastFloating(f.panel), wide = (f.fit && f.panel !== MAP && view.controls) || f.w
+  const w = Math.min(Math.max(min.w, wide), Math.max(60, room.w - EDGE * 2)), full = f.panel === HUD && view.aspect !== undefined ? Math.ceil(w / view.aspect) : Math.max(min.h, f.h)
   const open = Math.min(full, Math.max(STRIP, room.h - EDGE * 2)), h = view.shut && f.panel === UNDER ? STRIP : open
   const x = f.ax < 0 ? f.x : f.ax > 0 ? room.w - w - f.x : (room.w - w) / 2 + f.x
   const y = f.ay < 0 ? f.y : f.ay > 0 ? room.h - h - f.y : (room.h - open) / 2 + f.y
@@ -404,7 +407,8 @@ export function readLayout(value: unknown): Layout | undefined {
   const third = (x: unknown) => (x === -1 || x === 1 ? x : 0)
   const whole = dock(raw['dock']), floats = (Array.isArray(raw['floats']) ? raw['floats'] : []).flatMap((f: unknown): Float[] => {
     if (!isRaw(f) || ![f['x'], f['y'], f['w'], f['h']].every(isNumber) || !known(f['panel'])) return []
-    const { x, y, w, h } = f as unknown as Box, min = leastFloating(f['panel'])
+    // the map may have the place of a smaller video, which has its size again as they change back
+    const { x, y, w, h } = f as unknown as Box, min = leastFloating(f['panel'] === MAP ? HUD : f['panel'])
     return [{ panel: f['panel'], ax: third(f['ax']), ay: third(f['ay']), x, y, w: Math.max(min.w, w), h: Math.max(min.h, h), ...(f['fit'] === true && { fit: true as const }) }]
   })
   if (!whole && floats.length === 0 && raw['dock'] !== null) return undefined

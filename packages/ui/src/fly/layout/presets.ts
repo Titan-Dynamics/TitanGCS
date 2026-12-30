@@ -1,6 +1,6 @@
 /** The layouts there are to start from. Each is made anew: a person's own starts as a copy of one. */
 import { defaults, tileOf, type DashboardTile } from '@tgcs/core/dashboard/tiles.ts'
-import { DASHBOARD, gridSize, HUD, leaf, MAP, split, TABS, UNDER, type Float, type Layout } from './model.ts'
+import { DASHBOARD, gridSize, HUD, leaf, leastFloating, MAP, split, TABS, UNDER, type Float, type Layout } from './model.ts'
 
 export interface Preset { id: string; label: string; tip: string; layout: Layout }
 
@@ -36,7 +36,7 @@ export const presets: readonly Preset[] = [
   } },
   { id: 'video', label: 'Full HUD', tip: 'HUD and video everywhere, with the map floating over it', layout: {
     dock: split('down', HUD, UNDER), tiles: {},
-    floats: [float(MAP, 1, 1, 12, 50, 460, 320)],
+    floats: [float(MAP, 1, 1, 12, 50, leastFloating(MAP).w, leastFloating(MAP).h)],
   } },
   { id: 'columns', label: 'Three columns', tip: 'HUD and dashboard, map, and tabs', layout: {
     dock: split('across', split('down', HUD, DASHBOARD), split('across', MAP, TABS, 0.62), 0.3), floats: [], tiles: {},

@@ -88,8 +88,9 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
   const dash = has(layout, DASHBOARD) ? DASHBOARD : has(layout, TABS) && groups.open.hud === tabIn(DASHBOARD) ? TABS : has(layout, UNDER) && groups.open.map === tabIn(DASHBOARD) ? UNDER : undefined
   // always in the same order in the page, whichever is over which: an element that is moved in it would start over
   const panels = [...solved.boxes].sort(([a], [b]) => (a < b ? -1 : 1)), order = now.floats.map((f) => f.panel)
-  // the video is moved and made larger where it floats, also while nothing is edited
-  const video = editing || !order.includes(HUD) ? undefined : solved.boxes.get(HUD)
+  // the video and the map are made larger where they float, also while nothing is edited; the video is moved as well, where a drag on the map moves what it shows
+  const sized = editing ? [] : [HUD, MAP].flatMap((panel) => { const box = order.includes(panel) && solved.boxes.get(panel); return box ? [{ panel, box }] : [] })
+  const video = sized.some((s) => s.panel === HUD)
   return (
     <div className={cx('fly-stage', editing && 'editing')}>
       <div ref={el} className={cx('fly-canvas', moving && 'moving')} style={editing ? { transform: `translateY(${ROUND}px) scale(${small})`, '--s': small } as CSSProperties : undefined}>
@@ -104,7 +105,11 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
             </div>
           )
         })}
-        {video && <div className="fly-edges" style={{ ...placed(video), zIndex: 10 + order.indexOf(HUD) }} aria-hidden>{edgesOf.map(([at, edges]) => <i key={at} className={`fe-edge at-${at}`} onPointerDown={(e) => arrange.resize(e, HUD, edges)} />)}</div>}
+        {sized.map(({ panel, box }) => (
+          <div key={panel} className="fly-edges" data-of={panel} style={{ ...placed(box), zIndex: 10 + order.indexOf(panel) }} aria-hidden>
+            {edgesOf.map(([at, edges]) => <i key={at} className={`fe-edge at-${at}`} onPointerDown={(e) => arrange.resize(e, panel, edges)} />)}
+          </div>
+        ))}
         {solved.bars.filter((b) => !b.fixed).map((b) => (
           <BarBetween key={b.path} bar={b} label={barName(b)} onMove={(size) => setLive(setShare(layout, b.path, size / b.room))}
             onDone={(size) => { setLive(undefined); if (size !== undefined) keepLayout(setShare(layout, b.path, size / b.room)) }} onReset={() => keepLayout(setShare(layout, b.path, undefined))} />
