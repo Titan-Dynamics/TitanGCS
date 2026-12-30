@@ -103,11 +103,13 @@ function leave(el: HTMLElement, way: Leaving): void {
   copy.setAttribute('popover', 'manual')
   document.body.append(copy)
   showLayer(copy)
-  const { to, share } = ways[way]
+  const { to, share } = ways[way], whole = { opacity: now.opacity, transform: now.transform }
   const gone = () => copy.remove()
   const delay = fillUp(copy)
   copy.style.setProperty('--hold', `${delay}ms`)
-  copy.animate([start, to], { duration: normal() * share, delay, easing: easeLeave(), fill: 'both' }).finished.then(gone, gone)
+  // one that is held for its bar comes all the way in meanwhile: a job done as its window opened left it standing there half seen
+  if (delay) copy.animate([start, whole], { duration: Math.min(delay, normal()) / 2, easing: ease(), fill: 'both' })
+  copy.animate([delay ? whole : start, to], { duration: normal() * share, delay, easing: easeLeave(), fill: delay ? 'forwards' : 'both' }).finished.then(gone, gone)
   // it only went out of sight with the screen it is on, or stayed after all
   queueMicrotask(() => { if (el.isConnected) gone() })
 }
