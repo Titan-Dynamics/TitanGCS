@@ -1,3 +1,4 @@
+import { smoothstep } from '@tgcs/core/util/math.ts'
 import type { GribField } from '@tgcs/core/weather/grib2.ts'
 
 /**
@@ -38,6 +39,17 @@ export function heightFor(setting: string, bar: number, vehicle: number, was?: n
   const off = (i: number) => Math.abs(Math.log(HEIGHTS[i]!.height / bar))
   const at = HEIGHTS.reduce((best, _, i) => (off(i) < off(best) ? i : best), 0)
   return at === 0 && vehicle > (was === 1 ? UP - 5 : UP) ? 1 : at
+}
+
+/** the wind's color from so many m/s: gray, green, yellow, red; and how much lighter than that it is drawn */
+export const WIND_COLORS = [[0, .72, .72, .72], [7, .04, .94, .72], [14, 1, .78, .18], [24, 1, .25, .23]] as const, WIND_LIGHTER = 0.35
+/** The color a wind of so many m/s has on the map, for what is said of it beside the map. */
+export function windColor(speed: number): string {
+  const color = [1, 2, 3].map((part) => {
+    const c = WIND_COLORS.reduce((was, stop, i) => (i ? was + (stop[part]! - was) * smoothstep(WIND_COLORS[i - 1]![0], stop[0], speed) : stop[part]!), 0)
+    return Math.round((c + (1 - c) * WIND_LIGHTER) * 255)
+  })
+  return `rgb(${color.join(' ')})`
 }
 
 /** The time nearest to now that there is wind for. */

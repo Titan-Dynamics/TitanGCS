@@ -84,7 +84,6 @@
       },
       "track": "#B07CFF",
       "guided": "{palette.pink}",
-      "compass": "{palette.cyan}",
       "vehicle": {
         "primary": "{palette.pink}",
         "secondary": "#A02EA8",

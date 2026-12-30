@@ -1831,13 +1831,6 @@
               ],
               "default": "#FFFFFF"
             },
-            "compass": {
-              "type": [
-                "string",
-                "number"
-              ],
-              "default": "#3CC8FF"
-            },
             "compassRing": {
               "type": [
                 "string",

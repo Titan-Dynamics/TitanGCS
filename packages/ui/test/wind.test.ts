@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { nextUnit, plannerUnits } from '@tgcs/core/dashboard/units.ts'
 import { displayUnits } from '@tgcs/core/util/units.ts'
 import { outOfPlace } from '../src/map/clouds.ts'
-import { filesFor, half, heightFor, HEIGHTS, pictureOf, pieceOf, timeFor, windIn } from '../src/map/wind.ts'
+import { filesFor, half, heightFor, HEIGHTS, pictureOf, pieceOf, timeFor, windColor, windIn } from '../src/map/wind.ts'
 
 const at = (setting: string, bar: number, vehicle = 0, was?: number) => HEIGHTS[heightFor(setting, bar, vehicle, was)]!.height
 
@@ -13,6 +13,12 @@ it('shows the wind as high as the scale bar is long, or at the height that is se
   expect(at('Auto', 20, 80)).toBe(100)
   expect(at('Auto', 20, 47, 1)).toBe(100)
   expect(at('Auto', 20, 47, 0)).toBe(10)
+})
+
+it('has a color for each speed, which the dial shares with the lines on the map', () => {
+  expect([0, 7, 14, 24, 60].map(windColor)).toEqual(['rgb(209 209 209)', 'rgb(96 245 209)', 'rgb(255 219 119)', 'rgb(255 131 127)', 'rgb(255 131 127)'])
+  // half of the way from the one to the next
+  expect(windColor(10.5)).toBe('rgb(175 232 164)')
 })
 
 it('keeps the weather over the imagery, also after that was exchanged', () => {

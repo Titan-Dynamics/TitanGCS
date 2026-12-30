@@ -59,7 +59,6 @@
       "ground": "{palette.night}",
       "halo": "#1A0509",
       "guided": "{palette.gold}",
-      "compass": "{palette.rouge}",
       "vehicle": {
         "primary": "#FF0000",
         "secondary": "#780000",

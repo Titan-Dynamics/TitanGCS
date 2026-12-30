@@ -1,4 +1,5 @@
 import { OCTAVES, PUFFS, ROUND, STREAKS } from './cloud-pattern.ts'
+import { WIND_COLORS, WIND_LIGHTER } from './wind.ts'
 
 // Rain in steps from so many mm/h, in the order of colors of the Bureau of Meteorology's radar: white and blue, green, yellow, red, black.
 export const rainSteps = [
@@ -445,11 +446,9 @@ void main() {
 export const WIND_LEVELS = 7
 /** a line's parts, at the most */
 export const WIND_PARTS = 30
-/** the wind's color from so many m/s: gray, green, yellow, red */
-const windColors = [[0,.72,.72,.72], [7,.04,.94,.72], [14,1,.78,.18], [24,1,.25,.23]] as const
-const windColor = windColors.map(([at, ...c], i) => {
+const windColor = WIND_COLORS.map(([at, ...c], i) => {
   const color = `vec3(${c.map((v) => v.toFixed(2)).join(',')})`
-  return i ? `c = mix(c,${color},smoothstep(${windColors[i-1]![0]}.,${at}.,speed));` : `vec3 c = ${color};`
+  return i ? `c = mix(c,${color},smoothstep(${WIND_COLORS[i-1]![0]}.,${at}.,speed));` : `vec3 c = ${color};`
 }).join(' ')
 // The wind's lines (wind-layer.ts), as air is drawn: long, thin and soft, fading at both ends, with a little sway. Each begins at a
 // place over the ground, grows along the wind's way from there, glides on along it and fades: the ribbon's points are that way, followed
@@ -575,7 +574,7 @@ void main() {
   float run = length(tangent);
   if (a.w <= 0. || run <= 0.) return;
   // lighter than the scale: green alone is lost over a forest
-  tint = mix(colorOf(speed),vec3(1.),.35);
+  tint = mix(colorOf(speed),vec3(1.),${WIND_LIGHTER});
   float half_ = 2.4*thick*large, ends = smoothstep(0.,.55,tip)*(1.-smoothstep(.7,1.,tip));
   seen = .5*strength*some*ends*smoothstep(0.,.25,phase)*(1.-smoothstep(.7,1.,phase))*smoothstep(.2,1.5,speed);
   // thinner than a pixel it is fainter, and fainter where it comes right at the eye; around the vehicle also far off

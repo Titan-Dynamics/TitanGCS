@@ -56,7 +56,6 @@
       "ground": "{palette.trench}",
       "halo": "#001A1F",
       "guided": "{palette.lime}",
-      "compass": "{palette.aqua}",
       "vehicle": {
         "primary": "{palette.aqua}",
         "secondary": "#00558F",

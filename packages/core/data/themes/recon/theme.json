@@ -124,7 +124,6 @@
       },
       "track": "{palette.mist}",
       "guided": "{palette.signal}",
-      "compass": "#FFFFFF",
       "vehicle": {
         "primary": "#FFFFFF",
         "secondary": "#000000",

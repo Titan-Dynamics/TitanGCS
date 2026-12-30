@@ -27,7 +27,7 @@ import { isShown, toggleOverlay, useVideo } from '../../video/store.ts'
 import { keysText } from '../../shell/shortcut-list.ts'
 import { useShortcut } from '../../shell/shortcuts.ts'
 import { AreaSelect, drawnSince, MapView, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, useZoom, VehicleLayer, ZoomRail, type LngLat, type MapViewProps, type TrackPoint } from '../../map/index.ts'
-import { HEIGHTS, windIn } from '../../map/wind.ts'
+import { HEIGHTS, windColor, windIn } from '../../map/wind.ts'
 import { useShownWind } from '../../map/use-wind.ts'
 import { fastRef, readField, selectVehicle, useAllFields, useField, useHasPlace, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList, useVehicles } from '../../stores/index.ts'
 import { flyToCoords, flyToHere, jumpToTag, pointCameraAtCoords, pointCameraHere, setHomeHere, setOriginHere, takeoff, triggerCamera, type Point } from './commands.tsx'
@@ -515,6 +515,7 @@ function TipText({ vehicle, template }: { vehicle: VehicleInfo; template: string
  * DataMapOverlay.DrawWind. By the maintainer with the sign for wind in it, at its bottom, which says what the dial
  * is of; and while the map shows the forecast's wind it is that one, at the middle of the map, with the height it is at under
  * it, and not the vehicle's own. A press shows the next of the units that a dashboard's wind has.
+ * The mark has the color that a wind so fast has on the map.
  */
 function Wind() {
   const map = useMap(), units = useUnits(), shown = useShownWind((s) => s.of.get(map))
@@ -545,8 +546,8 @@ function Wind() {
       <svg className="fly-wind" viewBox={`${-rim} ${-rim} ${rim * 2} ${rim * 2}`} aria-hidden>
         <circle r={rim - 5} style={{ fill: 'none', stroke: css('map.compassRing') }} strokeDasharray="1 3" />
         {speed >= 0.5 && (
-          <g transform={`rotate(${from + 180 - view.turned})`} style={{ fill: css('map.compass') }}>
-            <path d={`M0 ${2 - rim}L${size * 0.8} ${2 - rim + size * 1.1}H${-size * 0.8}Z`} />
+          <g transform={`rotate(${from + 180 - view.turned})`} style={{ fill: windColor(speed) }}>
+            <path className="fly-wind-to" d={`M0 ${-5 - rim}L${size * 0.8} ${-5 - rim + size * 1.1}H${-size * 0.8}Z`} />
             <circle cy={rim - 5} r="2.5" opacity=".65" />
           </g>
         )}
