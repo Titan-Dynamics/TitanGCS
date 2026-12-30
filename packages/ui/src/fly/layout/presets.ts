@@ -31,8 +31,8 @@ export const presets: readonly Preset[] = [
     dock: leaf(MAP), tiles: {}, floats: [float(DASHBOARD, 1, 1, 8, 8, 620, 204), float(HUD, -1, 1, 8, 8, 640, 480)],
   } },
   { id: 'widgets', label: 'Widgets', tip: 'Map everywhere, with single values floating over it', layout: {
-    dock: leaf(MAP), tiles: { ...Object.fromEntries(values.map((v, i) => [`tile:${i + 1}`, tile(v)])), 'tile:7': tileOf('glide_ratio', { color: tile('yaw').color }) },
-    floats: [video, ...values.map((_, i) => float(`tile:${i + 1}`, 0, 1, at(i), OVER_CREDIT, TILE.w, TILE.h)), float('tile:7', 1, -1, 209, 205, 140, 76)],
+    dock: leaf(MAP), tiles: Object.fromEntries(values.map((v, i) => [`tile:${i + 1}`, tile(v)])),
+    floats: [video, ...values.map((_, i) => float(`tile:${i + 1}`, 0, 1, at(i), OVER_CREDIT, TILE.w, TILE.h))],
   } },
   { id: 'video', label: 'Full HUD', tip: 'HUD and video everywhere, with the map floating over it', layout: {
     dock: split('down', HUD, UNDER), tiles: {},
