@@ -4,16 +4,18 @@
  */
 import { inBrowser } from '../../stores/browser.ts'
 import { link } from '../../stores/clients.ts'
-import { onSettings, readSetting } from '../../stores/settings.ts'
+import { onSettings, readSetting, useSetting } from '../../stores/settings.ts'
 import { cotSettingsOf, cotTarget } from './cot-settings.ts'
 
-export const COT_SHARE = 'CoT_share'
+const COT_SHARE = 'CoT_share', AT_FIRST = true
+const shares = (): boolean => readSetting(COT_SHARE, AT_FIRST)
+export const useCotShare = () => useSetting<boolean>(COT_SHARE, AT_FIRST)
 let following = false, busy = false, again = false
 async function sync(): Promise<void> {
   if (busy) return void (again = true)
   busy = true
   try {
-    const want = readSetting(COT_SHARE, true)
+    const want = shares()
     const running = (await link.call('output.states', {})).find((s) => s.id === 'cot')?.running === true
     const to = cotTarget(readSetting)
     if (want && !running && typeof to !== 'string') await link.call('output.start', { id: 'cot', to, settings: cotSettingsOf(readSetting) })
@@ -32,9 +34,9 @@ async function sync(): Promise<void> {
 export function followCotShare(): void {
   if (following || inBrowser) return
   following = true
-  let on = readSetting(COT_SHARE, true)
+  let on = shares()
   onSettings(() => {
-    const now = readSetting(COT_SHARE, true)
+    const now = shares()
     if (now === on) return
     on = now
     void sync()
