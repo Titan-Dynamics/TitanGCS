@@ -85,6 +85,8 @@ function leave(el: HTMLElement, way: Leaving): void {
   if (still() || !el.isConnected || el.getElementsByTagName('*').length > MOST) return
   // one that was still arriving goes back from where it had got to
   const was = getComputedStyle(el), start = { opacity: was.opacity, transform: was.transform }
+  // one that is minimized is not seen to go
+  if (was.visibility === 'hidden') return
   for (const a of el.getAnimations()) a.cancel()
   const r = el.getBoundingClientRect()
   if (!r.width || !r.height) return
@@ -108,6 +110,22 @@ function leave(el: HTMLElement, way: Leaving): void {
   copy.animate([start, to], { duration: normal() * share, delay, easing: easeLeave(), fill: 'both' }).finished.then(gone, gone)
   // it only went out of sight with the screen it is on, or stayed after all
   queueMicrotask(() => { if (el.isConnected) gone() })
+}
+/**
+ * A window goes to its place on the bar at the left, smaller and smaller, or comes back out of it, as a system's own do. It is
+ * seen on its way there though it is hidden by then, and over the bar.
+ */
+export function toBar(el: HTMLElement, place: DOMRect, back: boolean): void {
+  if (still()) return
+  for (const a of el.getAnimations()) a.cancel()
+  const r = el.getBoundingClientRect()
+  if (!r.width || !r.height) return
+  const small = Math.min(place.width / r.width, place.height / r.height), all = { visibility: 'visible', transformOrigin: '0 0' }
+  const by = `${place.left + (place.width - r.width * small) / 2 - r.left}px, ${place.top + (place.height - r.height * small) / 2 - r.top}px`
+  const way = [{ ...all, transform: 'translate(0, 0) scale(1)', opacity: 1 }, { ...all, opacity: .85, offset: .75 }, { ...all, transform: `translate(${by}) scale(${small})`, opacity: 0 }]
+  const timing = { duration: long() * 1.15, easing: token('motion.easeTurn'), direction: back ? 'reverse' as const : 'normal' as const }
+  el.animate(way, timing)
+  el.parentElement?.animate([{ zIndex: 60 }, { zIndex: 60 }], timing)
 }
 /** The element leaves in its way when its component goes. Call it before an effect that closes the element. */
 export function useLeave(el: RefObject<HTMLElement | null>, way: Leaving): void {

@@ -105,13 +105,13 @@ function StatusGraph({ name, onPopOut }: { name: string; onPopOut?: () => void }
   return <SeriesGraph series={series} onPopOut={onPopOut} />
 }
 /** In a window of its own, which goes on when the tab shows something else: as the inspector's. */
-function showGraph(name: string): void {
+export function showGraph(name: string): void {
   const id = `graph:status ${name}`
   showNode(id, (step) => (
     <Dialog title={name} width={720} modal={false} step={step} onClose={() => closeWindow(id)}>
       <div className="col graph-window"><StatusGraph name={name} /></div>
     </Dialog>
-  ))
+  ), { icon: 'chart' })
 }
 
 /**

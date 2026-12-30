@@ -22,6 +22,32 @@
 .rl.sm{height:46px}
 /* a plugin's screen, whose name is its writer's: no wider than the button */
 .rl-name{max-width:100%;padding:0 3px;box-sizing:border-box}
+/* the windows that were minimized, under the screens and in boxes, as they are no screens. Where there is no room for all they scroll, and
+   the list fades at an end that has more, as far as there is more to scroll to */
+.rl-windows{flex:0 1 auto;min-height:0;width:100%;display:flex;flex-direction:column;margin-top:6px;border-top:1px solid var(--sep);box-sizing:border-box;timeline-scope:--windows}
+/* a line at its end too, but only where it scrolls: there is no timeline where it doesn't */
+.rl-windows::after{content:'';flex:none;height:1px;background:var(--sep);opacity:0;animation:scrolls linear both}
+/* apart from the rest: the build would put it into `animation`, which takes none */
+.rail>.rl-windows::after{animation-timeline:--windows}
+@keyframes scrolls{from,to{opacity:1}}
+@property --fade-from{syntax:'<length>';inherits:false;initial-value:0px}
+@property --fade-to{syntax:'<length>';inherits:false;initial-value:0px}
+@keyframes fade-from{from{--fade-from:0px}to{--fade-from:28px}}
+@keyframes fade-to{from{--fade-to:28px}to{--fade-to:0px}}
+.rl-list{--fade:180deg;flex:0 1 auto;min-height:0;display:flex;flex-direction:column;gap:4px;padding:8px 5px;overflow:hidden auto;scrollbar-width:none;
+  mask-image:linear-gradient(var(--fade),transparent,var(--t1) var(--fade-from),var(--t1) calc(100% - var(--fade-to)),transparent);
+  scroll-timeline:--windows;animation:fade-from linear both,fade-to linear both;animation-timeline:scroll(self);animation-range:0px 28px,calc(100% - 28px) 100%}
+.rl-window{position:relative;flex:none}
+.rl-window.held{z-index:1}
+.rl-open{width:100%;isolation:isolate;box-sizing:border-box;border:1px solid var(--sep);background:var(--p2)}
+.rl-open>.rl-name{padding:0 1px;font-size:9px;text-transform:uppercase;letter-spacing:0}
+:is(.rl-open:hover,.held>.rl-open){background:var(--p3)}
+.held>.rl-open{box-shadow:var(--shade-menu)}
+/* its window is seen: as the screen that is */
+.rl-open[aria-pressed="true"]{color:var(--tk-nav-textActive);border-color:currentColor}
+.rl-open[aria-pressed="true"]::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--tk-nav-mark)}
+/* it goes by the scrolling, not by time */
+@media (prefers-reduced-motion:reduce){.rl-list,.rl-windows::after{animation-duration:auto!important}}
 .app>.main{flex:1 1 0;min-width:0;display:flex;flex-direction:column}
 .stage-area{flex:1 1 0;min-height:0;display:flex;position:relative;overflow:clip;margin-left:var(--tk-nav-width);transition:margin-left var(--normal) var(--ease-move)}
 .stage-area>.side{flex:none;display:flex;z-index:5;padding:0 var(--gut) var(--gut) 0}
@@ -77,6 +103,10 @@ header.top{height:40px;flex:none;display:flex;align-items:center;gap:5px;margin-
   .app>.rails>.mark{width:48px}
   .stage-area{margin-left:0}
   .rails>.rail>.rl{width:72px;height:48px;flex:0 1 72px}
+  .rl-windows{width:auto;min-width:0;margin:0;border:0;justify-content:center}
+  .rl-windows::after{display:none}
+  .rl-list{--fade:90deg;flex-direction:row;padding:4px;overflow:auto hidden;animation-timeline:scroll(self inline)}
+  .rl-window{width:64px}
   header.top{margin-left:48px}
   .pins{display:none}
 }

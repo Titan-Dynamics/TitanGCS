@@ -9,7 +9,7 @@ import { link, useLinks, useSetting, useVehicleList } from '../../stores/index.t
 import { poll } from '../../stores/follow.ts'
 import { closeWindow, showNode } from '../../windows/WindowHost.tsx'
 import { FieldGraph } from './FieldGraph.tsx'
-import { componentName, fieldKeyTitle, fieldsOf, formatBandwidth, formatField, formatRate, isGraphable, matches, type FieldKey } from './fields.ts'
+import { componentName, fieldKeyName, fieldKeyTitle, fieldsOf, formatBandwidth, formatField, formatRate, isGraphable, matches, type FieldKey } from './fields.ts'
 import { readings, watch } from './watch.ts'
 
 const REFRESH = 250
@@ -188,7 +188,7 @@ export function showGraph(k: FieldKey): void {
     <Dialog title={fieldKeyTitle(k)} width={720} modal={false} step={step} onClose={() => closeWindow(id)}>
       <div className="col graph-window"><FieldGraph k={k} /></div>
     </Dialog>
-  ))
+  ), { icon: 'chart', name: fieldKeyName(k), data: k })
 }
 
 /** Asked for again and again, which also redraws the values. */

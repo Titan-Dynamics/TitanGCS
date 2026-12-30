@@ -1,10 +1,14 @@
 import type { ComponentType } from 'react'
 import { inBrowser } from '../stores/browser.ts'
 import { desktop } from '../stores/clients.ts'
+import type { IconName } from '../theme/Icon.tsx'
 
 /** The Tools window's groups, in its order. */
 export const toolGroups = ['Vehicle', 'Firmware & Hardware', 'Logs', 'Maps & Terrain', 'Outputs & Links', 'Swarm', 'Video', 'TitanGCS', 'Developer'] as const
 export type ToolGroup = (typeof toolGroups)[number]
+export const groupIcons: Readonly<Record<ToolGroup, IconName>> = {
+  Vehicle: 'compass', 'Firmware & Hardware': 'plug', Logs: 'file', 'Maps & Terrain': 'layers', 'Outputs & Links': 'link', Swarm: 'net', Video: 'video', TitanGCS: 'config', Developer: 'wrench',
+}
 
 /**
  * A window of the app that is not modal: an EKF status, a mirror, a log browser. Any file named `*.windows.ts` that exports
@@ -23,6 +27,8 @@ export interface AppWindow {
    * app is full screen. A website that HELP or SETUP shows hides while a window of the page is over it (WebTool.tsx).
    */
   popOut?: { width: number; height: number }
+  /** on the bar at the left while it is minimized; its group's where it says none */
+  icon?: IconName
   /** where the Tools window lists it, and what it says about it there */
   tool?: {
     group: ToolGroup

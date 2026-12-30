@@ -1,11 +1,12 @@
 import './Dialog.css'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { useLeave } from '../theme/motion.ts'
 import { useForm } from '../stores/form.ts'
 import { Button, IconButton, type ButtonProps } from './Button.tsx'
 import { Checkbox } from './Checkbox.tsx'
 import { Field } from './Field.tsx'
 import { ProgressBar } from './ProgressBar.tsx'
+import { InWindow } from './window-context.ts'
 
 /** Sent to the <dialog> of a window that is not modal, to bring it back into view. */
 export const RAISE = 'tgcs-raise'
@@ -49,6 +50,9 @@ export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, w
   const form = useForm((s) => s.form)
   // on a phone a window that is not modal is a page of its own, left with Back
   const page = !modal && form === 'phone'
+  // to the bar at the left, where there is one
+  const held = useContext(InWindow), bar = !modal && form === 'desktop' ? held : undefined
+  useEffect(() => bar?.named(title), [bar, title])
   // a page of its own is the screen's size
   const sized = !modal && !page && height !== undefined
   // In the middle, also as what is in it comes and makes it larger, until it is first pressed: from then on it stays where it is
@@ -170,6 +174,7 @@ export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, w
         <h2 className="h2 el" id={name}>{title}</h2>
         {subtitle !== undefined && <span className="s12 t2 el">{subtitle}</span>}
         <span className="grow" />
+        {bar && <IconButton icon="minus" label="Minimize" onClick={bar.minimize} />}
         {onPopOut && form === 'desktop' && <IconButton icon="pop" label="Pop Out" onClick={onPopOut} />}
         {onClose && !page && <IconButton icon="x" label="Close" onClick={onClose} />}
       </header>}
