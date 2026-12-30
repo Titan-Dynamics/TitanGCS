@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { isPlaced } from '@tgcs/core/mission/geodesy.ts'
-import { missionOverlay } from '@tgcs/core/mission/overlay.ts'
-import { targetHeight } from '../src/map/MissionLayer.tsx'
+import { missionOverlay, segmentHeights } from '@tgcs/core/mission/overlay.ts'
+import { missionHeights, targetHeight } from '../src/map/MissionLayer.tsx'
 import { goingTo, legTo, pathTo } from '../src/map/path.ts'
 import { placeOnReturn } from '../src/map/place.ts'
 import { addPoint } from '../src/map/track-math.ts'
@@ -58,6 +58,13 @@ test('where the vehicle is going: the end of the leg to the waypoint it flies to
   expect(legTo(overlay, 2)?.path[0]).toMatchObject({ lat: 0.01, lng: 0 })
   // none while no waypoint is flown to, nor for one that isn't there
   expect([goingTo(overlay, 0), goingTo(overlay, 9)]).toEqual([undefined, undefined])
+})
+
+test('the leg from a takeoff straight up starts at the height it climbs to, and not at the next waypoint’s', () => {
+  const at = (lat: number, alt: number, command = 16) => ({ command, frame: 3, p1: 0, p2: 0, p3: 0, p4: 0, lat, lng: 0, alt })
+  const units = { dist: { name: 'm', multiplier: 1 }, alt: { name: 'm', multiplier: 1 }, speed: { name: 'm/s', multiplier: 1 } }
+  const overlay = missionOverlay({ lat: 1, lng: 0, alt: 0 }, [at(0, 20, 22), at(1.01, 80)], { vehicle: 'Copter', wpRadius: 2, loiterRadius: 0, units: units as never })
+  expect(overlay.segments.map((s) => segmentHeights(s, missionHeights(overlay, () => 500)))).toEqual([[520, 580]])
 })
 
 test('a place flown to in Guided is as high as its altitude frame says: above home, the sea, or the ground there', () => {

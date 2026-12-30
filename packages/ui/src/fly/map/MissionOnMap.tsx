@@ -10,7 +10,7 @@ import { cx } from '../../components/cx.ts'
 import { FenceLayer, MapMarker, MissionLayer, RallyLayer, useMap } from '../../map/index.ts'
 import { useMapMode } from '../../map/view-mode.ts'
 import { useGround } from '../../map/heights.ts'
-import { missionHeights, targetHeight } from '../../map/MissionLayer.tsx'
+import { missionHeights, targetHeight, useHovers } from '../../map/MissionLayer.tsx'
 import { glide } from '../../map/glide.ts'
 import { linesFade } from '../../map/models/lines.ts'
 import { baseOf, posesOf } from '../../map/poses.ts'
@@ -58,7 +58,8 @@ export function MissionOnMap() {
   // WPNAV_RADIUS is in centimeters, the others in meters
   const wpRadius = vehicleClass === 'Copter' ? (metric ? copterRadius : copterRadius / 100) : planeRadius
   const loiterRadius = useRadius(['WP_LOITER_RAD', 'WP_LOITER_RAD'])
-  const overlay = useMemo(() => missionOverlay(home, items, { vehicle: vehicleClass, wpRadius, loiterRadius, units }), [home, items, vehicleClass, wpRadius, loiterRadius, units])
+  const hovers = useHovers()
+  const overlay = useMemo(() => missionOverlay(home, items, { vehicle: vehicleClass, wpRadius, loiterRadius, units, hovers }), [home, items, vehicleClass, wpRadius, loiterRadius, units, hovers])
   const fenceItems = useMemo(() => fence.map((f) => f.item), [fence]), rallyItems = useMemo(() => rally.map((r) => r.item), [rally])
   const guided = useSelectedVehicle()?.guided
   const target = guided && mode.toLowerCase() === 'guided' && (guided.lat !== 0 || guided.lng !== 0) ? guided : undefined

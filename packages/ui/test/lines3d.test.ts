@@ -42,6 +42,12 @@ describe('lines', () => {
     fillLines(into, [line(2)], at, 1)
     expect([...into.cap, ...into.wide]).toEqual([1, 1, 1, 1, 2, 2, 2, 2])
   })
+  it('are dotted by their width, and not capped then', () => {
+    const into = lineArrays(2)
+    fillLines(into, [line(2, { dotted: true, width: 3 }), line(2)], at, 2)
+    expect([...into.dots, ...into.cap]).toEqual([12, 12, 12, 12, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1])
+    expect(sameShapes({ lines: [line(2)] }, { lines: [line(2, { dotted: true })] })).toBe(false)
+  })
   it('keep their mesh, its material and its arrays as they change, and grow them only for more pieces than they hold', () => {
     const part = new LinePart(), material = part.mesh.material
     part.fill([line(4)], at, 1)

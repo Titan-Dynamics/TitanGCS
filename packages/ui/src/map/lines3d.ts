@@ -6,8 +6,8 @@
 import { parseColor } from '@tgcs/core/theme/color.ts'
 
 export interface Point3 { lat: number; lng: number; alt: number }
-/** `fade`: it goes out towards its end, as a line that points on. `taper`: it comes to a point there, as an arrowhead. Width in pixels. */
-export interface Line3 { path: readonly Point3[]; color: string; width?: number; opacity?: number; fade?: boolean; taper?: boolean }
+/** `fade`: it goes out towards its end, as a line that points on. `taper`: it comes to a point there, as an arrowhead. `dotted`: by its width, on the screen. Width in pixels. */
+export interface Line3 { path: readonly Point3[]; color: string; width?: number; opacity?: number; fade?: boolean; taper?: boolean; dotted?: boolean }
 /** Upright, from `low` to `high` above sea level along its path */
 /** `fade`: as the 3D map has a fence's exclusions: `opacity` at the foot, this at `at` of the way up, and nothing at the top */
 export interface Wall3 { path: readonly { lat: number; lng: number; low: number; high: number }[]; color: string; opacity?: number; fade?: { at: number; opacity: number } }
@@ -30,7 +30,7 @@ export function sameShapes(a: Shapes3 | undefined, b: Shapes3 | undefined, deg =
   if (la.length !== lb.length || wa.length !== wb.length || !a.over !== !b.over) return false
   for (let i = 0; i < la.length; i++) {
     const x = la[i]!, y = lb[i]!
-    if (x.color !== y.color || x.width !== y.width || x.opacity !== y.opacity || x.fade !== y.fade || x.taper !== y.taper || x.path.length !== y.path.length) return false
+    if (x.color !== y.color || x.width !== y.width || x.opacity !== y.opacity || x.fade !== y.fade || x.taper !== y.taper || x.dotted !== y.dotted || x.path.length !== y.path.length) return false
     for (let k = 0; k < x.path.length; k++) {
       const p = x.path[k]!, q = y.path[k]!
       if (!near(p.lat, q.lat, deg) || !near(p.lng, q.lng, deg) || !near(p.alt, q.alt, m)) return false
@@ -60,26 +60,28 @@ function quads(index: Uint32Array, room: number): void {
   for (let s = 0; s < room; s++) index.set([s * 4, s * 4 + 1, s * 4 + 2, s * 4 + 2, s * 4 + 1, s * 4 + 3], s * 6)
 }
 
-/** A line's arrays, for `room` pieces: each piece's ends `a` and `b`, its corner, color, width in device pixels, and whether it is capped. */
-export interface LineArrays { room: number; a: Float32Array; b: Float32Array; corner: Float32Array; tint: Float32Array; wide: Float32Array; cap: Float32Array; index: Uint32Array }
+/** A line's arrays, for `room` pieces: each piece's ends `a` and `b`, its corner, color, width in device pixels, whether it is capped, and how long a dot of it is, 0 for a whole line. */
+export interface LineArrays { room: number; a: Float32Array; b: Float32Array; corner: Float32Array; tint: Float32Array; wide: Float32Array; cap: Float32Array; dots: Float32Array; index: Uint32Array }
 /** what each piece has of each array */
-export const LINE_SIZES = { a: 12, b: 12, tint: 16, wide: 4, cap: 4 } as const
+export const LINE_SIZES = { a: 12, b: 12, tint: 16, wide: 4, cap: 4, dots: 4 } as const
+/** a dot's length, by the line's width; what is between two is as long */
+const DOT = 2
 export function lineArrays(room: number): LineArrays {
   const corner = new Float32Array(room * 8), index = new Uint32Array(room * 6)
   // the same for every piece: they are written once
   for (let s = 0; s < room; s++) for (let v = 0; v < 4; v++) corner.set([v >> 1, v & 1 ? 1 : -1], s * 8 + v * 2)
   quads(index, room)
-  return { room, a: new Float32Array(room * 12), b: new Float32Array(room * 12), corner, tint: new Float32Array(room * 16), wide: new Float32Array(room * 4), cap: new Float32Array(room * 4), index }
+  return { room, a: new Float32Array(room * 12), b: new Float32Array(room * 12), corner, tint: new Float32Array(room * 16), wide: new Float32Array(room * 4), cap: new Float32Array(room * 4), dots: new Float32Array(room * 4), index }
 }
 export const lineCount = (list: readonly Line3[]): number => list.reduce((n, l) => n + Math.max(0, l.path.length - 1), 0)
 /** Writes the lines into arrays that hold them all (lineCount), each `width` times `dpr` wide; returns how many pieces they are. */
 export function fillLines(into: LineArrays, list: readonly Line3[], at: At, dpr: number): number {
-  const { a, b, tint, wide, cap } = into
+  const { a, b, tint, wide, cap, dots } = into
   let s = 0
   for (const l of list) {
     const color = rgb(l.color), opacity = l.opacity ?? 1, width = (l.width ?? 2) * dpr, last = l.path.length - 1
     // not one that is seen through, whose pieces would show twice where they overlap
-    const capped = opacity >= 1 && !l.fade && !l.taper ? 1 : 0
+    const capped = opacity >= 1 && !l.fade && !l.taper && !l.dotted ? 1 : 0
     const points = l.path.map((p) => at(p, p.alt))
     for (let i = 0; i < last; i++, s++) {
       for (let v = 0; v < 4; v++) {
@@ -90,6 +92,7 @@ export function fillLines(into: LineArrays, list: readonly Line3[], at: At, dpr:
         tint[s * 16 + v * 4 + 3] = opacity * (l.fade ? 1 - Math.max(0, along - 0.5) * 2 : 1)
         wide[s * 4 + v] = l.taper ? width * (1 - along) : width
         cap[s * 4 + v] = capped
+        dots[s * 4 + v] = l.dotted ? width * DOT : 0
       }
     }
   }

@@ -23,6 +23,7 @@ in vec2 corner;
 in vec4 tint;
 in float wide;
 in float cap;
+in float dots;
 uniform mat4 place;
 uniform vec2 size;
 uniform float near;
@@ -30,6 +31,7 @@ uniform vec3 about;
 uniform vec2 clear;
 out vec4 vTint;
 out vec3 vAt;
+out vec3 vDot;
 void main() {
   vec4 pa = place * vec4(a, 1.0), pb = place * vec4(b, 1.0);
   vec3 qa = a, qb = b;
@@ -59,6 +61,8 @@ void main() {
   // fades out, and they would show twice
   float capped = min(distance(qa, about), distance(qb, about)) < clear.y ? 0.0 : cap;
   p.xy += (across * corner.y * wide + on * (corner.x * 2.0 - 1.0) * wide * 0.5 * capped) / size * p.w;
+  // how far along it is on the screen, in pixels: with its depth, as what is between two corners is worked out in the space, and not on the screen
+  vDot = vec3(corner.x * len * 0.5 * p.w, p.w, dots);
   gl_Position = p;
 }`
 const wallVertex = `precision highp float;
@@ -80,11 +84,16 @@ void main() {
 const lineFragment = `precision highp float;
 in vec4 vTint;
 in vec3 vAt;
+in vec3 vDot;
 uniform vec3 about;
 uniform vec2 clear;
 out vec4 color;
 void main() {
   color = clear.y > 0.0 ? vec4(vTint.rgb, vTint.a * smoothstep(clear.x, clear.y, distance(vAt, about))) : vTint;
+  if (vDot.z > 0.0) {
+    float at = mod(vDot.x / vDot.y, vDot.z * 2.0);
+    color.a *= clamp(min(at, vDot.z - at) + 0.5, 0.0, 1.0);
+  }
 }`
 
 const renderers = new WeakMap<GlMap, WebGLRenderer>()
@@ -147,7 +156,7 @@ export class LinePart {
   count = 0
   #grow(room: number): void {
     const arrays = (this.#arrays = lineArrays(room)), geometry = kept()
-    const attributes = (this.#attributes = { a: changing(arrays.a, 3), b: changing(arrays.b, 3), tint: changing(arrays.tint, 4), wide: changing(arrays.wide, 1), cap: changing(arrays.cap, 1) })
+    const attributes = (this.#attributes = { a: changing(arrays.a, 3), b: changing(arrays.b, 3), tint: changing(arrays.tint, 4), wide: changing(arrays.wide, 1), cap: changing(arrays.cap, 1), dots: changing(arrays.dots, 1) })
     for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute)
     geometry.setAttribute('corner', new BufferAttribute(arrays.corner, 2))
     geometry.setIndex(new BufferAttribute(arrays.index, 1))

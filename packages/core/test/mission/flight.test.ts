@@ -9,7 +9,7 @@ import { loiterRadius, missionGraph } from '../../src/mission/flight.ts'
 import { distance, type LatLngAlt } from '../../src/mission/geodesy.ts'
 import type { MissionItem } from '../../src/mission/item.ts'
 import { newItem } from '../../src/mission/items.ts'
-import { DEFAULT_STYLE, legColumns, legTexts, markerStyle, missionOverlay, pathLength, readMissionStyle, segmentHeights, segmentStyle, writeMissionStyle } from '../../src/mission/overlay.ts'
+import { DEFAULT_STYLE, legColumns, legTexts, markerStyle, missionOverlay, pathLength, readMissionStyle, segmentHeights, segmentStyle, writeMissionStyle, type MissionOverlay } from '../../src/mission/overlay.ts'
 import { missionSegments, SEGMENT, type Segment } from '../../src/mission/segments.ts'
 import type { VehicleClass } from '../../src/state/current-state.ts'
 import { displayUnits, SI_UNITS } from '../../src/util/units.ts'
@@ -339,6 +339,21 @@ describe('WPOverlay2Tests', () => {
     near(build('Copter', here(Cmd.TAKEOFF), north(1000), north(2000), here(Cmd.DO_JUMP, 2, 3), north(3000), here(Cmd.RETURN_TO_LAUNCH)).length, 6000, 10)
     // with the loiter once round, entered and left 60 m short of its center
     near(build('Plane', here(Cmd.TAKEOFF), north(1000, Cmd.LOITER_TURNS, 5), here(Cmd.RETURN_TO_LAUNCH)).length, 2 * 940 + 2 * Math.PI * 60, 10)
+  })
+  it('has a takeoff go straight up to its altitude where the vehicle does, from home or where it has landed', () => {
+    const climbs = (o: MissionOverlay) => o.climbs.map((c) => [c.number, Math.round(distance(HOME, c)), c.alt, c.frame])
+    const up = { ...here(Cmd.TAKEOFF), alt: 40 }, vtol = { ...here(Cmd.VTOL_TAKEOFF), alt: 40 }
+    expect(climbs(build('Copter', up, north(1000)))).toEqual([[1, 0, 40, up.frame]])
+    // what it is for isn't known before a vehicle was connected
+    expect(climbs(build('Unknown', up, north(1000)))).toHaveLength(1)
+    // on its wings, but for a VTOL takeoff and a quadplane
+    expect(climbs(build('Plane', up, north(1000)))).toEqual([])
+    expect(climbs(build('Plane', vtol, north(1000)))).toHaveLength(1)
+    expect(missionOverlay(HOME, [up, north(1000)], { vehicle: 'Plane', wpRadius: 30, loiterRadius: 60, units: SI_UNITS, hovers: true }).climbs).toHaveLength(1)
+    // the second one from where it landed; one in the air leaves no ground
+    expect(climbs(build('Copter', up, north(1000, Cmd.LAND), up, north(2000)))).toEqual([[1, 0, 40, up.frame], [3, 1000, 40, up.frame]])
+    expect(climbs(build('Copter', north(1000), up, north(2000)))).toEqual([])
+    expect(missionOverlay(undefined, [up, north(1000)], { vehicle: 'Copter', wpRadius: 30, loiterRadius: 60, units: SI_UNITS }).climbs).toEqual([])
   })
   it('EveryLegCanBeSplitAndNamesWhatItIsBefore', () => {
     expect(build('Copter', here(Cmd.TAKEOFF), north(1000), north(2000), here(Cmd.RETURN_TO_LAUNCH)).inserts.map((i) => i.before)).toEqual([2, 3, 4])

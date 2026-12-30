@@ -4,10 +4,11 @@ import type { VehicleClass } from '@tgcs/core/state/current-state.ts'
 import { fencePolygons } from '@tgcs/core/mission/editor.ts'
 import { FOOT_ALPHA, MIDDLE, MIDDLE_ALPHA, UNDER, wallHeight } from '@tgcs/core/map3d/fence.ts'
 import type { MissionItem } from '@tgcs/core/mission/item.ts'
+import { SEGMENT } from '@tgcs/core/mission/segments.ts'
 import { toAsl } from '@tgcs/core/mission/items.ts'
 import { flatDistance, type LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
 import { markerColor, markerStyle, readMissionStyle, segmentHeights, segmentStyle, type InsertMarker, type MissionOverlay, type MissionStyle } from '@tgcs/core/mission/overlay.ts'
-import { readField, readParam, useSelectedKey, useSetting } from '../stores/index.ts'
+import { readField, readParam, useParam, useSelectedKey, useSetting } from '../stores/index.ts'
 import { useGround } from './heights.ts'
 import { posesOf } from './poses.ts'
 import { sceneOf, type Line3, type Point3 } from './scene3d.ts'
@@ -19,17 +20,23 @@ import { css, slot, token, useAmount, useTokens } from '../theme/tokens.ts'
 /**
  * The height above sea level each of a mission's markers is drawn at, by its number: home on the ground, the others where their
  * frame puts them, relative ones from the ground at home. TP Map3D Overlays/MissionOverlay.cs.
+ * A takeoff straight up has no marker, and is in it by where its climb ends.
  */
 export function missionHeights(overlay: MissionOverlay, ground: (p: LngLat) => number | undefined): Map<number, number> {
   const home = overlay.markers.find((m) => m.number === 0)
   const reference = home && (ground(home) ?? home.alt)
-  return new Map(overlay.markers.map((m) => {
+  return new Map([...overlay.climbs, ...overlay.markers].map((m) => {
     const under = ground(m)
     return [m.number, m.number === 0 ? under ?? m.alt : toAsl(m.alt, m.frame, reference ?? under ?? 0, under)]
   }))
 }
 /** That of a place a vehicle is sent to, in Guided: by its frame too, over the ground there for Terrain. `home`: the ground at home. */
 export const targetHeight = (to: MissionItem, home: number, ground: (p: LngLat) => number | undefined): number => toAsl(to.alt, to.frame, home, ground(to))
+/** Whether the vehicle is a quadplane that goes straight up at a plain TAKEOFF: Q_OPTIONS bit 1 has it take off as a plane. ArduPlane quadplane.cpp is_vtol_takeoff. */
+export function useHovers(): boolean {
+  const enabled = useParam('Q_ENABLE')?.value === 1, options = useParam('Q_OPTIONS')?.value ?? 0
+  return enabled && (options & 2) === 0
+}
 /** TP's rules, or the person's own in place of all of them (TP's setting missionstyle). */
 export function useMissionStyle(): MissionStyle {
   const [json] = useSetting('missionstyle', '')
@@ -106,6 +113,11 @@ export function MissionLayer({ overlay, current, visited, selected, onClick, onD
         const at = (t: number): Point3 => ({ lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t, alt: a.alt + (b.alt - a.alt) * t })
         if (long < 0.5) lines.push({ path: [at(0.5 - long / 2), at(0.5 + long / 2)], color, width: look.width * 4, taper: true })
       }
+    }
+    for (const c of overlay.climbs) {
+      const top = heights.get(c.number), foot = ground(c), look = segmentStyle({ kind: 'straight', flags: SEGMENT.FROM_TAKEOFF }, style)
+      const color = visited?.has(c.number) && look.color === token('map.route.line') ? token('map.route.done') : look.color
+      if (top !== undefined && foot !== undefined && top > foot) lines.push({ path: [{ ...c, alt: foot }, { ...c, alt: top }], color, width: look.width, dotted: true })
     }
     for (const m of overlay.markers) {
       const top = heights.get(m.number), foot = ground(m)

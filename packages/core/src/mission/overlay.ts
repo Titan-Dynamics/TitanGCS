@@ -7,7 +7,7 @@ import { MAV_CMD } from '../mavlink/generated/enums.ts'
 import type { VehicleClass } from '../state/current-state.ts'
 import type { DisplayUnits } from '../util/units.ts'
 import { formatFixed } from './dotnet.ts'
-import { hasLocation, isBookmark, isLand, isLocated, isLoiter, isNode, isRegionOfInterest, knownHome, loiterRadius, missionGraph } from './flight.ts'
+import { hasLocation, isBookmark, isLand, isLocated, isLoiter, isNode, isRegionOfInterest, isTakeoff, knownHome, liftOffs, loiterRadius, missionGraph } from './flight.ts'
 import { bearing, DEG, distance, type LatLngAlt } from './geodesy.ts'
 import type { MissionItem } from './item.ts'
 import { plainFrame, toAsl } from './items.ts'
@@ -36,9 +36,15 @@ export interface InsertMarker {
   after: number
   before: number
 }
+/** A takeoff straight up, from the ground at its place to its altitude in its frame (MAV_FRAME). */
+export interface Climb extends LatLngAlt {
+  number: number
+  frame: number
+}
 export interface MissionOverlay {
   markers: MissionMarker[]
   segments: Segment[]
+  climbs: Climb[]
   inserts: InsertMarker[]
   /** Meters along what is flown in its own order, once */
   length: number
@@ -49,9 +55,11 @@ export interface OverlayOptions {
   /** A plane's: the others' loiters without a radius are drawn as waypoints. */
   loiterRadius: number
   units: DisplayUnits
+  /** A plane that goes straight up at a plain TAKEOFF too, as a quadplane does */
+  hovers?: boolean
 }
 
-export function missionOverlay(home: LatLngAlt | undefined, items: readonly MissionItem[], { vehicle, wpRadius, loiterRadius: planes, units }: OverlayOptions): MissionOverlay {
+export function missionOverlay(home: LatLngAlt | undefined, items: readonly MissionItem[], { vehicle, wpRadius, loiterRadius: planes, units, hovers = false }: OverlayOptions): MissionOverlay {
   const loiter = vehicle === 'Plane' ? planes : wpRadius
   const graph = missionGraph(home, items)
   const segments = missionSegments(graph, vehicle, loiter)
@@ -85,7 +93,9 @@ export function missionOverlay(home: LatLngAlt | undefined, items: readonly Miss
     if (start && end && midpoint && meters >= Math.max(radiusOf(start.item), radiusOf(end.item)))
       inserts.push({ at: midpoint, after: start.index + 1, before: end.index + 1 })
   }
-  return { markers, segments, inserts, length }
+  const climbs = graph.nodes.filter(({ item }) => item.command === MAV_CMD.VTOL_TAKEOFF || (isTakeoff(item.command) && (vehicle !== 'Plane' || hovers)))
+    .flatMap((node) => liftOffs(node, graph.home).map((p): Climb => ({ ...p, number: node.index + 1, frame: node.item.frame })))
+  return { markers, segments, climbs, inserts, length }
 }
 export const pathLength = (path: readonly LatLngAlt[]): number => path.reduce((sum, p, i) => (i > 0 ? sum + distance(path[i - 1]!, p) : 0), 0)
 const bookmarkLabel = ({ command, p1 }: MissionItem): string =>

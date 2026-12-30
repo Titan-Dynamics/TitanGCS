@@ -222,6 +222,14 @@ export function locationOf(node: MissionNode, home: LatLngAlt | undefined): LatL
   const known = knownHome(home)
   return known && { lat: known.lat, lng: known.lng, alt: known.alt }
 }
+/** Where a takeoff leaves the ground: at home, unless something leads to it, and where the mission has landed before it. At the height it climbs to. */
+export function liftOffs(node: MissionNode, home: LatLngAlt | undefined): LatLngAlt[] {
+  const first = node.incoming.some((e) => e.repeat === undefined) ? undefined : knownHome(home)
+  const found: LatLngAlt[] = []
+  for (const p of [first, ...node.incoming.filter((e) => endsOnGround(e.from.item.command)).map((e) => locationOf(e.from, home))])
+    if (p && !found.some((a) => distance(a, p) < 0.1)) found.push({ lat: p.lat, lng: p.lng, alt: node.item.alt })
+  return found
+}
 /**
  * Where a takeoff takes off from: first where the mission does in its order, then where each jump back to it comes from,
  * landed or in the air, where it only climbs. At the height it climbs to.

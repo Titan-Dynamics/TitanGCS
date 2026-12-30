@@ -7,7 +7,7 @@ import { isCircleEnforced } from '@tgcs/core/mission/fence-check.ts'
 import { missionOverlay } from '@tgcs/core/mission/overlay.ts'
 import { areaText, distanceText, polygonArea } from '@tgcs/core/mission/polygons.ts'
 import { unitText } from '@tgcs/core/util/units.ts'
-import { circlePoints, collection, FenceLayer, GeoLayer, lineFeature, MapMarker, MissionLayer, polygonFeature, RallyLayer, useInView, useMap, useZoom, type LngLat } from '../map/index.ts'
+import { circlePoints, collection, FenceLayer, GeoLayer, lineFeature, MapMarker, MissionLayer, polygonFeature, RallyLayer, useHovers, useInView, useMap, useZoom, type LngLat } from '../map/index.ts'
 import { useParams, useUnits } from '../stores/index.ts'
 import { mac } from '../shell/shortcuts.ts'
 import { slot } from '../theme/tokens.ts'
@@ -46,8 +46,8 @@ export function Mission({ onOpen, onMenu }: Handlers) {
   const items = !live || !moving ? rows : rows.map((r) =>
     moving.has((r as { key?: number }).key ?? -1) ? { ...r, lat: r.lat + live.at.lat - live.from.lat, lng: r.lng + live.at.lng - live.from.lng } : r)
   const shownHome = live?.number === 0 && home ? { ...home, ...live.at } : home
-  const { wpRadius, loiterRadius } = settings
-  const overlay = useMemo(() => missionOverlay(shownHome, items, { vehicle: vehicleClass, wpRadius, loiterRadius, units }), [shownHome, items, vehicleClass, wpRadius, loiterRadius, units])
+  const { wpRadius, loiterRadius } = settings, hovers = useHovers()
+  const overlay = useMemo(() => missionOverlay(shownHome, items, { vehicle: vehicleClass, wpRadius, loiterRadius, units, hovers }), [shownHome, items, vehicleClass, wpRadius, loiterRadius, units, hovers])
   const selected = useMemo(() => {
     if (!edits) return new Set<number>()
     const keys = group.size ? group : new Set([row])
