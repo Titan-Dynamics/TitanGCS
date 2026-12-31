@@ -199,14 +199,14 @@ uniform float reach; // how much of the way to it
 out vec4 color;
 const float STEPS = 12.;
 void main() {
-  vec2 uv = ndc*.5+.5, by = (sun*.5+.5-uv)*reach/STEPS;
+  vec2 uv = ndc*.5+.5, to = (sun*.5+.5-uv)*reach;
+  // Nothing is known of what is past the screen's edge: the steps go as far as that. Left out one by one past it, each was a band
+  // across the sky with the sun at the edge.
+  vec2 edge = (step(0.,to)-uv)/(to+(step(0.,to)*2.-1.)*1e-6);
+  float inside = min(1.,min(edge.x,edge.y));
   vec3 sum = vec3(0.);
-  for (float i = 0.; i < STEPS; i++) {
-    vec2 at = uv+by*i;
-    // nothing is known of what is past the screen's edge
-    sum += texture(from,at).rgb*step(0.,min(min(at.x,at.y),min(1.-at.x,1.-at.y)));
-  }
-  color = vec4(sum/STEPS,1.);
+  for (float i = 0.; i < STEPS; i++) sum += texture(from,uv+to*inside*i/STEPS).rgb;
+  color = vec4(sum*inside/STEPS,1.);
 }`
 /** That light spread about, one way at a time. */
 export const spreadFragment = `precision highp float;
