@@ -124,17 +124,19 @@ export async function setAltitude(): Promise<void> {
     await run('Set altitude', () => link.call('vehicle.guided', { vehicle: v.key, lat: guided.lat, lng: guided.lng, ...to }))
 }
 
+/** the vehicles that a double click has sent somewhere since they connected */
+const doubled = new Set<string>()
 /**
- * Go here: asks for the altitude every time, where the press was. `quick`, a double click, does not: it goes at the last
- * target's, or at the one the vehicle flies at. On the ground with neither there is none to go by, and it asks.
+ * Go here: asks for the altitude every time, where the press was. `quick`, a double click, asks a vehicle's the first time
+ * alone, and goes at the last target's after that.
  */
 export async function flyToHere(at: LngLat, from?: Point, quick = false): Promise<void> {
   const v = await target()
   if (!v) return
   if (isMobile()) return begin(v, at)
-  const to = (quick ? guidedAlt(v) ?? flownAlt(v) : undefined) ?? (await askAlt(v, from))
+  const to = (quick && doubled.has(v.key) ? guidedAlt(v) : undefined) ?? (await askAlt(v, from))
   if (!to || to.alt === 0) return
-  await sendTo(v.key, at, to.alt, to.frame)
+  if ((await sendTo(v.key, at, to.alt, to.frame)) && quick) doubled.add(v.key)
 }
 
 /** On touch nothing goes there yet: the point is shown with the altitude, to be moved, and a slide sends it. */

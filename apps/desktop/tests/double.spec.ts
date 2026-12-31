@@ -33,11 +33,19 @@ for (const view of ['3D', 'Chase'])
     await press(page, x, y, 1)
     await press(page, x, y, 2)
     if (fps >= SMOOTH || view === 'Chase') {
-      // it goes there at the height it flies at, and asks nothing
+      // the first asks how high, as the menu's Go here does, and nothing is sent before that is answered
+      await expect(asked).toBeVisible()
+      expect(await goes()).toEqual([])
+      await asked.getByRole('textbox').fill('77')
+      await page.keyboard.press('Enter')
       await expect.poll(async () => (await goes()).length).toBe(1)
-      const [to] = await goes()
-      expect(to!.frame).toBe(3)
-      expect(to!.alt).toBeGreaterThan(2)
+      await expect(asked).toHaveCount(0)
+      // the next goes at that height, and asks nothing
+      await page.waitForTimeout(900)
+      await press(page, x + 60, y, 1)
+      await press(page, x + 60, y, 2)
+      await expect.poll(async () => (await goes()).length).toBe(2)
+      expect((await goes()).map(({ alt, frame }) => [alt, frame])).toEqual([[77, 3], [77, 3]])
       await expect(asked).toHaveCount(0)
     } else test.info().annotations.push({ type: 'not judged', description: `two clicks as a double click: the window draws ${fps} frames a second` })
   })

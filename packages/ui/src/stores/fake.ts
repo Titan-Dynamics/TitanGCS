@@ -275,7 +275,11 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
     'vehicle.setAltOffset': () => undefined,
     'link.setProtocol': () => undefined,
     'state.customFields': () => ({}),
-    'vehicle.guided': () => undefined,
+    'vehicle.guided': ({ vehicle, ...to }) => {
+      const { info } = find(vehicle)
+      info.guided = { command: 16, p1: 0, p2: 0, p3: 0, p4: 0, ...to }
+      server.emit('vehicle', info)
+    },
     'vehicle.setAlt': () => ok,
     'vehicle.reboot': () => ok,
     'vehicle.getHome': () => home,
