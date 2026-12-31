@@ -75,7 +75,7 @@ export function CameraCard({ instance, camera, alone, children }: { instance: nu
     <Card aria-label="Camera">
       <div className="fx g12">
         <span className="ct" style={{ fontWeight: 700 }}>Camera</span><span className="t2 s12 el grow" role="status">{text}</span>
-        <Button size="small" disabled={busy} variant={camera.on ? 'danger-text' : 'accent'} onClick={() => void turn()}>{camera.on ? 'Stop camera' : 'Start camera'}</Button>
+        <Button size="small" disabled={busy} variant={camera.on ? 'danger-text' : 'accent'} aria-label={camera.on ? 'Stop camera' : undefined} onClick={() => void turn()}>{camera.on ? 'Stop' : 'Start camera'}</Button>
       </div>
       {children}
       {camera.live && <Preview instance={instance} />}
