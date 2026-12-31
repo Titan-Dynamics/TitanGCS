@@ -3286,6 +3286,7 @@
   "Please enter a password": ["Introducir una contraseña", "Saisir un mot de passe", "Ein Passwort eingeben"],
   "Please enter the alt change you require. (20 = up 20, *2 = up by alt * 2)": ["Introducir el cambio de alt. (20 = subir 20, *2 = alt. * 2)", "Entrer le changement d’altitude voulu. (20 = monter de 20, *2 = altitude * 2)", "Gewünschte Höhenänderung eingeben. (20 = 20 höher, *2 = Höhe * 2)"],
   "Please enter the command ID": ["Introducir el ID del comando", "Entrer l’ID de la commande", "Befehls-ID eingeben"],
+  "Please enter the coords 'lat;long'": ["Introducir las coordenadas «lat;long»", "Saisir les coordonnées « lat;long »", "Koordinaten eingeben: «lat;long»"],
   "Please enter the coords 'lat;long;alt' or 'lat;long'": ["Introducir las coordenadas «lat;long;alt» o «lat;long»", "Saisir les coordonnées « lat;long;alt » ou « lat;long »", "Koordinaten als „lat;long;alt“ oder „lat;long“ eingeben"],
   "Please enter the coords 'lat;long;alt(abs)' or 'lat;long'": ["Introducir las coordenadas «lat;long;alt(abs)» o «lat;long»", "Saisir les coordonnées « lat;long;alt(abs) » ou « lat;long »", "Koordinaten als „lat;long;alt(abs)“ oder „lat;long“ eingeben"],
   "Please enter your item prefix": ["Introducir el prefijo del elemento", "Saisir le préfixe de l’élément", "Präfix des Werts eingeben"],

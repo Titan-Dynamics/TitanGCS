@@ -245,10 +245,10 @@ export function getHome(link: Link, v: Vehicle, signal?: AbortSignal): Promise<{
   })
 }
 
-/** TP setGuidedModeWP: switches to GUIDED first; a plane takes a mission item, the rest a position target. */
+/** TP setGuidedModeWP: switches to GUIDED first; a plane takes a mission item, the rest a position target. A rover or boat has no use for the altitude, and 0 is as good. */
 export async function guidedTo(link: Link, v: Vehicle, to: { lat: number; lng: number; alt: number; frame: number }, signal?: AbortSignal): Promise<void> {
   check(link)
-  if (to.alt === 0 || to.lat === 0 || to.lng === 0) throw new LinkError('Fly to needs a position and an altitude that is not 0')
+  if ((to.alt === 0 && v.firmware !== 'ArduRover') || to.lat === 0 || to.lng === 0) throw new LinkError('Fly to needs a position and an altitude that is not 0')
   const plane = v.firmware === 'ArduPlane'
   // before its mode is changed for it
   if (plane) notWhileWriting(v)

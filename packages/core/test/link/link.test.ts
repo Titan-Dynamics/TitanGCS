@@ -215,6 +215,19 @@ describe('commands', () => {
     expect(t.of('SET_POSITION_TARGET_GLOBAL_INT')[0]).toMatchObject({ lat_int: 345000000, lon_int: -1182500000, alt: 20, type_mask: 0xfdf8 })
     expect(vehicle().guided).toMatchObject({ lat: 34.5, alt: 20 })
   })
+  it('sends a rover to a point with no altitude, and refuses that for what flies', async () => {
+    const send = async (type: number) => {
+      const { t, link, heartbeat, say, vehicle } = openLink()
+      heartbeat(type)
+      const r = guidedTo(link, vehicle(), { lat: 34.5, lng: -118.25, alt: 0, frame: 3 }).then(() => t.of('SET_POSITION_TARGET_GLOBAL_INT')[0], (e: Error) => e.message)
+      await vi.advanceTimersByTimeAsync(20)
+      say('COMMAND_ACK', { command: 176, result: 0 })
+      return r
+    }
+    // MAV_TYPE: GROUND_ROVER, SURFACE_BOAT, QUADROTOR
+    for (const type of [10, 11]) expect(await send(type)).toMatchObject({ lat_int: 345000000, alt: 0, type_mask: 0xfdf8 })
+    expect(await send(2)).toContain('an altitude that is not 0')
+  })
   it('fails at once when the link closes', async () => {
     const { t, link, heartbeat, vehicle } = openLink()
     heartbeat()

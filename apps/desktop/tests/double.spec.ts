@@ -50,6 +50,18 @@ for (const view of ['3D', 'Chase'])
     } else test.info().annotations.push({ type: 'not judged', description: `two clicks as a double click: the window draws ${fps} frames a second` })
   })
 
+test.describe('a rover', () => {
+  test.use({ query: 'fake=1&type=10' })
+  test('is sent somewhere without being asked for an altitude', async ({ started: { page } }) => {
+    const b = (await page.getByRole('application', { name: 'Map', exact: true }).boundingBox())!
+    await press(page, b.x + b.width * 0.35, b.y + b.height * 0.6, 1)
+    await page.getByRole('menuitem', { name: 'Go here' }).click()
+    const sent = () => page.evaluate(() => (globalThis as unknown as { fakeSent: [string, { alt: number }][] }).fakeSent.filter(([m]) => m === 'vehicle.guided').map(([, p]) => p.alt))
+    await expect.poll(sent).toEqual([0])
+    await expect(page.getByRole('dialog', { name: 'Enter Guided Mode Alt' })).toHaveCount(0)
+  })
+})
+
 test('Chase: a drag is no click, wherever the click after it lands', async ({ started: { page } }) => {
   await page.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: 'Chase', exact: true }).click()
   await page.waitForTimeout(2000)
