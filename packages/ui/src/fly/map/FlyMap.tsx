@@ -102,7 +102,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
   return (
     <>
       <GimbalStage>
-      <MapView provider={provider} label="Map" tilt
+      <MapView provider={provider} label="Map" screen="fly" tilt
         onClick={(at, e) => {
           const press = e.originalEvent
           if (closing.current.now || touch?.still) return

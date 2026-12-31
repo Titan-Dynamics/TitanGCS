@@ -201,6 +201,8 @@ export function startRuntime({ post, load, canvas, online }: Surroundings): (m: 
       tak: () => call('tak'),
       pois: () => call('pois'),
       elevation: (points) => call('elevation', points),
+      view: () => call('mapView'),
+      capture: (o) => call('mapCapture', o),
     },
     hud: {
       onPaint(draw) {

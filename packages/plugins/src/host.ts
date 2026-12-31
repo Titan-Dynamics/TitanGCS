@@ -22,7 +22,7 @@ export interface Contribution { plugin: string; kind: Kind; key: string; value: 
 /** What each call needs. A name that is not here is no call. */
 export const CALLS = {
   send: 'vehicle.send', command: 'vehicle.send', setMode: 'vehicle.send', arm: 'vehicle.send', flyTo: 'vehicle.send',
-  pois: null, elevation: null, getParam: null, setParam: 'params.write', planItems: 'plan', planAdd: 'plan', planSet: 'plan', getSetting: null, setSetting: null,
+  pois: null, elevation: null, mapView: 'map.read', mapCapture: 'map.read', getParam: null, setParam: 'params.write', planItems: 'plan', planAdd: 'plan', planSet: 'plan', getSetting: null, setSetting: null,
   missionRead: 'mission.write', missionWrite: 'mission.write',
   sitlStatus: 'sitl', sitlStart: 'sitl', sitlStop: 'sitl', tak: 'tak',
   logsList: 'logs.read', logsOpen: 'logs.read', logsRows: 'logs.read', logsClose: 'logs.read',

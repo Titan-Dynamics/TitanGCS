@@ -16,6 +16,7 @@ import { isFinger } from '../stores/form.ts'
 import { useShown } from '../shell/shortcuts.ts'
 import { useSight } from '../shell/shown.ts'
 import { placeOnReturn } from './place.ts'
+import { offerMap } from './capture.ts'
 import { drawInSight, mapSight, setMapSight } from './sight.ts'
 import { blenderControls, deepest, dress, isDriven, placeOf, setDeepest, viewZoom, zoomBy } from './camera.ts'
 import { scaleBar } from './scale.ts'
@@ -115,6 +116,8 @@ export interface MapViewProps {
   /** layers and controls: they find the map with useMap */
   children?: ReactNode
   label?: string
+  /** the FLY or PLAN screen's map: a plugin with map.read may see it while it is shown (capture.ts) */
+  screen?: 'fly' | 'plan'
 }
 
 /** Writes down where a map is, for the next one to go on from: where a vehicle's camera is, that is from above. */
@@ -162,7 +165,7 @@ function stillClicks(el: HTMLElement): () => void {
   }
 }
 /** A map of the chosen provider, seen from above until it is tilted. Layers go inside it. */
-export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt = false, cloudless = false, onClick, onDoubleClick, onContextMenu, onPointer, children, label = 'Map' }: MapViewProps) {
+export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt = false, cloudless = false, onClick, onDoubleClick, onContextMenu, onPointer, children, label = 'Map', screen }: MapViewProps) {
   const box = useRef<HTMLDivElement>(null)
   const [start] = useState(opens), remember = start ? undefined : kept
   const [map, setMap] = useState<GlMap>()
@@ -250,7 +253,9 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
       if (sight.shown() || mapSight(m).shown()) m.redraw()
     })
     sizes.observe(box.current!)
+    const unoffer = screen ? offerMap(m, screen, () => was.current) : undefined
     return () => {
+      unoffer?.()
       sizes.disconnect()
       rest()
       // the next map, of this screen or another, goes on from here
@@ -262,7 +267,7 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
       forget(m)
       m.remove()
     }
-  }, [start, remember, tilt, cloudless, sight])
+  }, [start, remember, tilt, cloudless, sight, screen])
 
   // A map that stays while another screen is open (Shell.tsx): as its screen is left it says where it is, before the map of
   // the one that is opened asks, and as it is back it goes there, but for FLY's with a vehicle (place.ts)

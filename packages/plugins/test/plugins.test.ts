@@ -241,6 +241,19 @@ describe('the interface of api 2', () => {
     expect(total).toBe(0)
     expect(calls.map(([, m, a]) => [m, a])).toEqual([['logsList', []], ['logsOpen', ['a.tlog']], ['logsRows', ['L1', ['ATT'], 0, 1000]], ['logsClose', ['L1']], ['missionRead', [undefined]]])
   })
+  it('the map is seen only with map.read', async () => {
+    const errors: string[] = []
+    manager.set([file('peeker', { loaded: async (h) => {
+      for (const f of [() => h.map.view(), () => h.map.capture()]) await f().catch((e: Error) => errors.push(e.message))
+    } })], () => true)
+    await tick()
+    expect(errors).toHaveLength(2)
+    expect(errors.every((e) => e.includes('needs the permission'))).toBe(true)
+    expect(calls).toEqual([])
+    manager.set([file('looker', { loaded: async (h) => { await h.map.view(); await h.map.capture({ maxSize: 800 }) } }, ['map.read'])], () => true)
+    await tick()
+    expect(calls.map(([, m, a]) => [m, a])).toEqual([['mapView', []], ['mapCapture', [{ maxSize: 800 }]]])
+  })
   it('the simulator is started and stopped by a plugin that may, and by no other', async () => {
     manager.set([file('starter', { loaded: async (h) => { await h.sitl.start({ vehicle: 'copter' }) } }, ['vehicle.send'])], () => true)
     await tick()

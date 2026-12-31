@@ -54,7 +54,7 @@ Calls that act on a vehicle, the plan, logs or the simulator need a permission d
 | Send MAVLink messages and commands, set mode, arm, guided fly-to | `host.mavlink.send`, `command`, `setMode`, `arm`, `flyTo` |
 | Read and write parameters | `host.params.get`, `set` |
 | Read and edit the plan on the PLAN screen; read and write a vehicle's mission | `host.plan`, `host.mission` |
-| Draw points, lines, areas and circles on the FLY and PLAN maps as Cursor on Target (CoT) objects, share them with TAK, and read the objects TAK sends; read POIs and terrain elevation | `host.map.set`, `tak`, `pois`, `elevation` |
+| Draw points, lines, areas and circles on the FLY and PLAN maps as Cursor on Target (CoT) objects, share them with TAK, and read the objects TAK sends; read POIs and terrain elevation; see the map as it is shown | `host.map.set`, `tak`, `pois`, `elevation`, `view`, `capture` |
 | Add text items to the HUD, draw on it, and hide its built-in elements | `host.hud.addItem`, `onPaint`, `hide`, `setIcon` |
 | Provide values that the user can select to display on the Dashboard | `host.dashboard.addValue` |
 | Read log files (.tlog, .bin, .log, .ulg) | `host.logs` |
@@ -192,6 +192,7 @@ The schema is strict: an unknown key fails validation and the plugin is listed a
 | `logs.read` | `logs.list`, `logs.open` |
 | `sitl` | `sitl.status`, `sitl.start`, `sitl.stop` |
 | `tak` | `map.tak`, and `share: true` in `map.set` |
+| `map.read` | `map.view`, `map.capture` |
 | `microphone` | `audio.record`, and `getUserMedia({ audio })` in the plugin's page |
 | `camera` | `getUserMedia({ video })` in the plugin's page |
 
@@ -405,6 +406,21 @@ value.set(12.4)                                                                 
 const pois = await host.map.pois()                                                     // [{ name, lat, lng }]
 const [ground] = await host.map.elevation([{ lat, lng }])                              // meters AMSL, null where there is no data
 ```
+
+### The map in view
+
+```js
+// permission: map.read. The FLY map, or the PLAN map while PLAN is the screen that is open
+const view = await host.map.view()          // { screen, center, zoom, bearing, pitch, corners, width, height }
+const { image, view: at } = await host.map.capture({ maxSize: 1280 })   // a JPEG of the map with all that is drawn on it
+```
+
+- `corners` are the picture's four corners as latitudes and longitudes, clockwise from the top left. With `pitch` 0, a
+  pixel's place is between them in Web Mercator, whatever the `bearing`.
+- `capture` fails while the map is tilted (3D), and while neither FLY nor PLAN is open. It waits up to five seconds for
+  tiles still coming in. The picture is at most `maxSize` pixels (4096 at most) on its longer side.
+- Titan Planner gave plugins the maps themselves (`FDGMapControl`, `FPGMapControl`); these are what its plugins took
+  from them, the view area and `ToImage`.
 
 Once added by the user, a dashboard value behaves like any built-in tile (trend, bar, gauge, alert levels). Tiles are keyed by
 plugin folder name and value `id`; changing either orphans existing tiles.
