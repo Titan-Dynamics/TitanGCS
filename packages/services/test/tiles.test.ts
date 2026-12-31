@@ -116,33 +116,37 @@ describe('tiles', () => {
         }) as typeof fetch,
       }
     }
+    /** once so many wait, and 16 are loading */
+    const waits = (client: ReturnType<typeof hostWith>['client'], queued: number) => expect.poll(() => client.call('tiles.status', {})).toMatchObject({ queued, inFlight: 16 })
     it('loads the tiles asked for last first', async () => {
-      const net = slow(50)
-      const { host, client } = hostWith(net.fetch)
+      const net = slow(5, true), { host, client } = hostWith(net.fetch)
       await client.call('services.configure', { customUrl: 'https://tiles.example/{z}/{x}/{y}' })
       // the view it left: 80 tiles, more than can be loaded at once
       const left = Array.from({ length: 80 }, (_, i) => host.tile('Custom', 8, i, 0).catch(() => null))
-      await sleep(5)
-      const t0 = Date.now()
-      await Promise.all(Array.from({ length: 8 }, (_, i) => host.tile('Custom', 8, i, 1)))
-      // one round of the 8 that were already open, then these: not the ten rounds before them
-      expect(Date.now() - t0).toBeLessThan(400)
-      await Promise.all(left)
+      await waits(client, 64)
+      const now = Array.from({ length: 8 }, (_, i) => host.tile('Custom', 8, i, 1))
+      await waits(client, 72)
+      net.release()
+      await Promise.all([...now, ...left])
+      // the 16 that were already open, then these: not the 64 before them
+      expect(net.asked.slice(16, 24).every((path) => path.endsWith('/1'))).toBe(true)
     })
     it('a tile asked for again goes ahead of the others waiting', async () => {
-      const net = slow(40)
-      const { host, client } = hostWith(net.fetch)
+      const net = slow(5, true), { host, client } = hostWith(net.fetch)
       await client.call('services.configure', { customUrl: 'https://tiles.example/{z}/{x}/{y}' })
-      // the 8 that load at once, then the one asked for again, then more
-      const busy = Array.from({ length: 8 }, (_, i) => host.tile('Custom', 8, i, 4))
+      // the 16 that load at once, then the one asked for again, then more
+      const busy = Array.from({ length: 16 }, (_, i) => host.tile('Custom', 8, i, 4))
+      await waits(client, 0)
       const first = host.tile('Custom', 8, 0, 5)
+      await waits(client, 1)
       const rest = Array.from({ length: 40 }, (_, i) => host.tile('Custom', 8, i, 6).catch(() => null))
-      await sleep(5)
-      const t0 = Date.now()
+      await waits(client, 41)
       // still waiting, at the bottom; asked for again, it goes ahead
-      await Promise.all([host.tile('Custom', 8, 0, 5), first])
-      expect(Date.now() - t0).toBeLessThan(200)
-      await Promise.all([...busy, ...rest])
+      const again = host.tile('Custom', 8, 0, 5)
+      net.release()
+      await Promise.all([...busy, first, again, ...rest])
+      expect(net.asked[16]).toBe('/8/0/5')
+      expect(net.asked.filter((path) => path === '/8/0/5')).toHaveLength(1)
     })
     it('drops the oldest of far more than the map can be waiting for, and none of a view’s', async () => {
       // the first answers wait until all are asked for: otherwise a slow machine frees a place while they are

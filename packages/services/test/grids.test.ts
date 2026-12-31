@@ -93,7 +93,7 @@ describe('redrawing on the Web Mercator grid', () => {
     // a step of color is several pixels wide
     expect(worst).toBeLessThanOrEqual(1.6)
     // the service's own tiles are what is kept, and a second look asks for nothing
-    expect(existsSync(join(dataDir, 'tiles', id))).toBe(true)
+    await expect.poll(() => existsSync(join(dataDir, 'tiles', id))).toBe(true)
     const asked = net.urls.length
     expect(asked).toBeLessThanOrEqual(12)
     await host.tile(id, z, x, y)
