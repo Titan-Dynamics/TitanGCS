@@ -2,10 +2,11 @@ import { isTouch } from '../../stores/form.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import { MAV_CMD } from '@tgcs/core/mavlink/generated/enums.ts'
-import { Button, Card, confirm, KeyValue, NumberField, prompt, Select, showMessage, toastError, type ButtonProps } from '../../components/index.ts'
-import { armOrDisarm, setMode } from '../../shell/commands.ts'
+import { Button, Card, confirm, KeyValue, NumberField, prompt, Select, SettingCheck, showMessage, toastError, type ButtonProps } from '../../components/index.ts'
+import { armOrDisarm, rebootAutopilot, setMode } from '../../shell/commands.ts'
 import { useModes } from '../../shell/modes.ts'
 import { link, readField, useField, useItems, useParams, useUnits } from '../../stores/index.ts'
+import { ALT_AMSL } from './alt-amsl.ts'
 import { actionLabel, actions, LOITER_RADIUS, MAX_SPEED, mountModes, radiusParam, speedLimits, speedRefused, startRadius, startSpeed, waypointChoices } from './actions.ts'
 import { sendText } from './host.ts'
 import { showWindow } from '../../windows/WindowHost.tsx'
@@ -204,6 +205,11 @@ export function More({ v, mount }: For & { mount: boolean }) {
         <Do tip="What the gyros, accelerometers and radio read" run={async () => showWindow('rawsensors')}>Raw Sensors</Do>
         <Do tip="Set up a joystick, and fly with it" run={async () => showWindow('joystick')}>Joystick</Do>
         <Do disabled={!v} tip="Send a message to be kept in the vehicle's log" run={message}>Message</Do>
+      </Line>
+      <Line>
+        <Do disabled={!v} tip="Preflight calibration of the sensors" run={async () => v && doAction(v, actions.find((a) => a.id === 'Preflight_Calibration')!)}>Calibrate</Do>
+        <span style={{ display: 'flex', justifyContent: 'center', padding: '0 6px' }}><SettingCheck setting={ALT_AMSL} tip="Show the height above sea level in place of above home">Alt AMSL</SettingCheck></span>
+        <Do variant="danger-text" disabled={!v} tip="Restart the autopilot" run={async () => v && rebootAutopilot(v.key)}>Reboot</Do>
       </Line>
     </Card>
   )

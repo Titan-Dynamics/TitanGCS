@@ -192,6 +192,18 @@ test.describe('feet and knots', () => {
     await set('Set Loiter Radius', '300')
     await expect.poll(async () => (await sent(page, 'params.write'))[0]?.values?.[0]?.value).toBeCloseTo(91.44, 2)
   })
+  test('Calibrate is sent once it is confirmed, as Do Action has it', async ({ started: { page } }) => {
+    await page.getByRole('tab', { name: 'Actions', exact: true }).click()
+    const calibrations = async () => (await sent(page, 'vehicle.command')).filter((c) => c.command === 241)
+    const press = async (answer: string) => {
+      await page.getByRole('button', { name: 'Calibrate', exact: true }).click()
+      await page.getByRole('alertdialog', { name: 'Action' }).getByRole('button', { name: answer, exact: true }).click()
+    }
+    await press('Cancel')
+    expect(await calibrations()).toEqual([])
+    await press('Preflight Calibration')
+    await expect.poll(async () => (await calibrations()).map((c) => c.params?.[2])).toEqual([1])
+  })
   test('on the map of FLY', async ({ started: { page } }) => {
     const menu = async (...names: string[]) => {
       await page.getByRole('application', { name: 'Map', exact: true }).click({ button: 'right', position: { x: 300, y: 300 } })

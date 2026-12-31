@@ -18,7 +18,7 @@ Titan Planner (TP) files are under its root; `FlightData.cs` is `GCSViews/Flight
 | Set Speed, Altitude, Loiter Radius: start values, limits, units | `cards.tsx` Changes, `actions.ts` | actions.test; actions.sitl.spec (a copter climbs; speed accepted) |
 | Why a speed was refused: the mode, or a plane's limits; Alt AMSL stays on and follows home (`FlightData.cs` SpeedRefused, ShowAltAmsl, TP `43e057b72`) | `actions.ts`, `alt-amsl.ts` | actions.test; Alt AMSL on a vehicle not proven |
 | Set Mount: MNT_MODE, else DO_MOUNT_CONTROL | `cards.tsx` More | looked at (the command); MNT_MODE not proven |
-| Reboot with its question, by Ctrl+R, Do Action and the Tools window. No button of its own, nor Clear Track, and Alt AMSL is in SETTINGS, by the maintainer | `connection/keys.ts` | actions.sitl.spec (a reboot refused in the air) |
+| Reboot with its question, Alt AMSL (in SETTINGS too) and Calibrate, which is Do Action's Preflight Calibration, in the place of Clear Track, by the maintainer | `cards.tsx` More | actions.sitl.spec (a reboot refused in the air) |
 | Servos 5 to 16, names, PWM (`Controls/ServoOptions.cs`) | `outputs.tsx`, `output-steps.ts` | actions.test; actions.sitl.spec (servo 9) |
 | Relays (`Controls/RelayOptions.cs`), aux functions (DO_AUX_FUNCTION) | `outputs.tsx`, `output-steps.ts` | actions.test; looked at |
 
