@@ -23,14 +23,13 @@ import { isFinger, pixelRatio } from '../../stores/form.ts'
  */
 export function AdsbLayer() {
   const map = useMap()
-  const canvas = useRef<HTMLCanvasElement>(null)
   const [tip, setTip] = useState<string>()
   // a press on a plane keeps its tooltip open, as TP's DisplayICAO does; it is closed by its x, and all of them by Esc and by a press
   // beside the planes: those have moved on when one of them is to be pressed again
   const [kept, setKept] = useState<readonly string[]>([])
   const open = useRef(false)
   useEffect(() => { open.current = kept.length > 0 }, [kept])
-  const any = useTraffic((s) => s.planes.length > 0)
+  const any = useTraffic((s) => s.planes.length > 0), seen = useTraffic((s) => s.planes.some((p) => p.obstacle !== undefined))
   // turned off, the aircraft are forgotten, and the cards that were kept open with them
   const on = useTraffic((s) => s.on)
   const [wasOn, setWasOn] = useState(on)
@@ -38,41 +37,6 @@ export function AdsbLayer() {
     setWasOn(on)
     if (!on && kept.length) setKept([])
   }
-
-  useEffect(() => {
-    const el = canvas.current!, ctx = el.getContext('2d')!
-    let drawn = false
-    const paint = () => {
-      const { planes } = useTraffic.getState()
-      if (!planes.length && !drawn) return
-      const { clientWidth: w, clientHeight: h } = el, dpr = pixelRatio()
-      if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) Object.assign(el, { width: Math.round(w * dpr), height: Math.round(h * dpr) })
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      ctx.clearRect(0, 0, w, h)
-      drawn = planes.length > 0
-      const now = Date.now()
-      for (const p of planes) {
-        if (p.obstacle === undefined) continue
-        const at = predict(p, now), { x, y } = map.project([at.lng, at.lat])
-        if (x < -60 || y < -60 || x > w + 60 || y > h + 60) continue
-        ctx.strokeStyle = token('map.traffic.danger')
-        ctx.lineWidth = 3
-        ctx.beginPath()
-        ctx.arc(x, y, Math.max(2, p.obstacle / metersPerPixel(at.lat, map.getZoom())), 0, 2 * Math.PI)
-        ctx.stroke()
-      }
-    }
-    // every frame while there are aircraft, or their circles are still to be wiped, and the map is in sight (sight.ts)
-    const loop = frameLoop(mapSight(map), paint, () => drawn || useTraffic.getState().planes.length > 0)
-    const off = useTraffic.subscribe(loop.wake)
-    // with the map as it is drawn, so that a drag does not leave them a frame behind the ground: as VehicleLayer
-    map.on('render', paint)
-    return () => {
-      off()
-      loop.stop()
-      map.off('render', paint)
-    }
-  }, [map])
 
   useEffect(() => {
     if (!any) return
@@ -127,10 +91,43 @@ export function AdsbLayer() {
 
   return (
     <>
-      <canvas ref={canvas} aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />
+      {seen && <Obstacles />}
       {[...new Set([...kept, ...(tip ? [tip] : [])])].map((id) => <PlaneTip key={id} id={id} {...(kept.includes(id) && { onClose: () => setKept((k) => k.filter((i) => i !== id)) })} />)}
     </>
   )
+}
+
+/** Circles on the ground, with every frame: over all of the map, so there only while there are any. */
+function Obstacles() {
+  const map = useMap(), canvas = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const el = canvas.current!, ctx = el.getContext('2d')!
+    const paint = () => {
+      const { clientWidth: w, clientHeight: h } = el, dpr = pixelRatio()
+      if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) Object.assign(el, { width: Math.round(w * dpr), height: Math.round(h * dpr) })
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.clearRect(0, 0, w, h)
+      const now = Date.now()
+      for (const p of useTraffic.getState().planes) {
+        if (p.obstacle === undefined) continue
+        const at = predict(p, now), { x, y } = map.project([at.lng, at.lat])
+        if (x < -60 || y < -60 || x > w + 60 || y > h + 60) continue
+        ctx.strokeStyle = token('map.traffic.danger')
+        ctx.lineWidth = 3
+        ctx.beginPath()
+        ctx.arc(x, y, Math.max(2, p.obstacle / metersPerPixel(at.lat, map.getZoom())), 0, 2 * Math.PI)
+        ctx.stroke()
+      }
+    }
+    // while the map is in sight (sight.ts), and with the map as it is drawn, so that a drag does not leave them a frame behind the ground: as VehicleLayer
+    const loop = frameLoop(mapSight(map), paint)
+    map.on('render', paint)
+    return () => {
+      loop.stop()
+      map.off('render', paint)
+    }
+  }, [map])
+  return <canvas ref={canvas} aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />
 }
 
 /** A press on it is not one on the map, which would put a waypoint there: the map hears of it before React does. */

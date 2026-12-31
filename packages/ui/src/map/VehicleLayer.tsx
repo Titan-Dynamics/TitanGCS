@@ -26,15 +26,9 @@ export function VehicleLayer() {
   const [others] = useSetting('GMapMarkerBase_InactiveStyle', 'Transparent')
 
   useEffect(() => {
-    const el = canvas.current!
+    const poses = posesOf(map), eases = poses.use(), el = canvas.current
+    if (!el) return eases
     const ctx = el.getContext('2d')!
-    const poses = posesOf(map), eases = poses.use()
-    // with one vehicle there is no number to write: nothing is drawn, nor looked at each frame
-    if (vehicles.length < 2) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.clearRect(0, 0, el.width, el.height)
-      return eases
-    }
     let last = '', tokens: object | undefined
     /** Where it is and points, eased as its model would be, or as it last said before the first of that. */
     const place = (v: VehicleInfo) => {
@@ -50,16 +44,14 @@ export function VehicleLayer() {
       ctx.save()
       ctx.translate(p.x, p.y)
       if (!on && others !== 'Normal') ctx.globalAlpha = 0.5
-      if (vehicles.length > 1) {
-        ctx.font = `700 12px ${token('font.body')}`
-        ctx.textAlign = 'center'
-        ctx.lineWidth = 3
-        ctx.strokeStyle = token('map.halo')
-        ctx.fillStyle = token(on ? 'map.vehicle.numberActive' : 'map.vehicle.number')
-        // under the model, which is leastNow() across from above
-        ctx.strokeText(String(v.sysid), 0, leastNow() / 2 + 18)
-        ctx.fillText(String(v.sysid), 0, leastNow() / 2 + 18)
-      }
+      ctx.font = `700 12px ${token('font.body')}`
+      ctx.textAlign = 'center'
+      ctx.lineWidth = 3
+      ctx.strokeStyle = token('map.halo')
+      ctx.fillStyle = token(on ? 'map.vehicle.numberActive' : 'map.vehicle.number')
+      // under the model, which is leastNow() across from above
+      ctx.strokeText(String(v.sysid), 0, leastNow() / 2 + 18)
+      ctx.fillText(String(v.sysid), 0, leastNow() / 2 + 18)
       ctx.restore()
     }
     const paint = () => {
@@ -96,5 +88,6 @@ export function VehicleLayer() {
       map.off('render', paint)
     }
   }, [map, vehicles, selected, others])
-  return <canvas ref={canvas} className="canvas" style={{ zIndex: 2 }} aria-hidden="true" />
+  // with one vehicle there is no number to write: a canvas over all of the map would only be put together with it in each frame
+  return vehicles.length > 1 ? <canvas ref={canvas} className="canvas" style={{ zIndex: 2 }} aria-hidden="true" /> : null
 }
