@@ -120,9 +120,8 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
     shown = flight = undefined
   }
   /**
-   * The map's view at rest: the vehicle in the middle, from above, north up, at RECENTER. Always flown to, by the maintainer:
-   * as a change of view is from where the camera goes with the vehicle, and from a view of the map's own, which can be far
-   * from it, out, over the ground and in again, for longer the further it is. A 3D view stays one, as it is turned and tilted:
+   * The map's view at rest: the vehicle in the middle, from above, north up, at RECENTER. Always flown to, by the maintainer,
+   * and straight, with no way out and in again from afar. A 3D view stays one, as it is turned and tilted:
    * one that was moved away comes back as near as it is, and the next press takes it to RECENTER. With no vehicle: the same,
    * where the map is.
    */
@@ -140,7 +139,7 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
     // the flight is begun here: at the next look the view is not a new one
     if (m !== to) setMapMode(map, to)
     was = to
-    flight = flightBack(map, from, () => target(to, p, from), !rigged(m), flight !== undefined)
+    flight = flightBack(from, flight !== undefined)
   }
   /** Another vehicle was selected: the camera flies to it, in the view it has of this one. */
   const across = (m: MapMode, p: Pose) => {

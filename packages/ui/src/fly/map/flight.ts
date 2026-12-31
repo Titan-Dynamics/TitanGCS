@@ -75,20 +75,14 @@ export function flightBetween(was: MapMode, m: MapMode, from: View, now: number,
     ...(out && { via: 'chase' as const, ms: INTO, straight: true, ...(!flying && { leaves: was }) }),
   }
 }
+/** The flight back to the vehicle (Director.tsx back), by the maintainer straight there, in a second from however far. `flying`: it takes over from one on its way. */
+export const flightBack = (from: View, flying: boolean): Flight => ({ from, start: performance.now(), moving: flying, ms: 1000 })
 /**
- * The flight back to the vehicle (Director.tsx back), to the view `to` gives. `far`: from a view of the map's own, out, over
- * the ground and in again. `flying`: it takes over from one on its way.
- */
-export function flightBack(map: GlMap, from: View, to: () => View, far: boolean, flying: boolean): Flight {
-  // as long as MapLibre's own flights are, at their speed; no shorter than a change of view, nor more than thrice that
-  const ms = far ? Math.min(3 * FLIGHT, Math.max(FLIGHT, (1000 * over(map, from, to()).long) / 1.2)) : FLIGHT
-  return { from, start: performance.now(), moving: flying, far, ms }
-}
-/**
- * The flight to another vehicle, to the view of `m` that `to` gives: out, over the ground and in again, at twice the speed of
- * the one back, and into FPV by way of Chase's place behind it.
+ * The flight to another vehicle, to the view of `m` that `to` gives: out, over the ground and in again, and into FPV by way of
+ * Chase's place behind it.
  */
 export function flightAcross(map: GlMap, from: View, m: MapMode, to: () => View, flying: boolean): Flight {
+  // twice as fast as MapLibre's own flights are; no shorter than a change of view, nor more than twice that
   const ms = Math.min(2 * FLIGHT, Math.max(FLIGHT, (1000 * over(map, from, to()).long) / 2.4))
   return { from, start: performance.now(), moving: flying, far: true, ms, ...(m === 'fpv' && { via: 'chase' as const }) }
 }
