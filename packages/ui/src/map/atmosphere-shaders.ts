@@ -1,5 +1,6 @@
 /** The shaders of the map's sky and of its ground's light (atmosphere.ts), in meters east, north and up of the place under the eye, the heights over the sea. */
 import { AIR } from '@tgcs/core/map3d/sun.ts'
+import { DIMS } from './fog.ts'
 import { lensFlare, madeClouds, madeSky } from './made-clouds.ts'
 
 const f = (v: number): string => (Number.isInteger(v) ? `${v}.` : String(v))
@@ -304,7 +305,11 @@ void main() {
   float w = deep(uv);
   vec2 px = 3./vec2(textureSize(groundDepth,0));
   float wl = deep(uv-vec2(px.x,0.)), wr = deep(uv+vec2(px.x,0.)), wd = deep(uv-vec2(0.,px.y)), wu = deep(uv+vec2(0.,px.y));
-  float far = min(w/dot(wRow.xyz,d),2e5), tall = eye.z+d.z*far;
+  float far = w/dot(wRow.xyz,d);
+  // What is too far off for the depth is at the sea's height. Taken for nearer than it is, it was up in thin air: from 200 km on the
+  // ground had less haze the further it was, and none by the horizon.
+  if (w >= NONE && d.z < 0.) far = max(far,-eye.z/d.z);
+  float tall = max(eye.z+d.z*far,-500.);
   // The ground's slope, from its neighbours: what faces the sun is in its light.
   vec3 n = vec3(0.,0.,1.);
   if (far < 60000. && max(max(wl,wr),max(wd,wu)) < NONE && max(max(abs(wl-w),abs(wr-w)),max(abs(wd-w),abs(wu-w))) < .1*w) {
@@ -320,7 +325,7 @@ void main() {
   // the air between: what is far keeps less of its own light, blue first, and has the sky's of that side in its place
   float a = tall*haze.y, b = eye.z*haze.y, up = b-a, air = far*haze.x*(abs(up) > .001 ? (exp(-a)-exp(-b))/up : exp(-a));
   air = mix(air,column,above);
-  vec3 keep = exp(-air*vec3(.8,1.,1.45)), own = pow(was,vec3(2.2)), sum = vec3(0.);
+  vec3 keep = exp(-air*${DIMS}), own = pow(was,vec3(2.2)), sum = vec3(0.);
   // where the map stops drawing the ground it is all sky
   float gone = smoothstep(edge.x,edge.y,w)*(1.-smoothstep(.17,.34,-d.z)), airy = mix(1.-keep.g,1.,gone);
   // The sky of that side, and looking down, where all sides meet, that across from the sun's: each side's own went round the

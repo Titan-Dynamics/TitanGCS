@@ -1,8 +1,8 @@
 /** The light a simulated vehicle's camera has by the Time of day of Map Settings: the map's sun, and the camera's own colors times what that light is of an afternoon's. */
-import { AFTERNOON, lightOf, NIGHT_SKY, OFF, skyLight, sunFor, type Rgb } from '@tgcs/core/map3d/daylight.ts'
+import { lightOf, measureSun, NIGHT_SKY, OFF, skyLight, sunFor, type Rgb } from '@tgcs/core/map3d/daylight.ts'
 import { DEG } from '@tgcs/core/util/math.ts'
 
-export interface Time { kind: string; /** of SetTime */ hour: number }
+export interface Time { kind: string; /** of Custom */ hour: number }
 /** Colors are of what each is in the afternoon. */
 export interface CameraLight {
   /** towards what lights the scene: east, north, up */
@@ -35,9 +35,9 @@ const softer = (c: Rgb): Rgb => { const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.07
 
 export function cameraLight(kind: string, hour: number, lat: number, lng: number, now: Date): CameraLight {
   if (kind === OFF) return lat >= 0 ? NORTH : PLAIN
-  const at = sunFor(kind, hour, lat, lng, now), noon = sunFor(AFTERNOON, hour, lat, lng, now), light = lightOf(at, 0, HAZE), day = lightOf(noon, 0, HAZE)
+  const at = sunFor(kind, hour, lat, lng, now), measure = measureSun(lat), light = lightOf(at, 0, HAZE), day = lightOf(measure, 0, HAZE)
   const of = (a: Rgb, b: Rgb): Rgb => [0, 1, 2].map((i) => Math.min(3, a[i]! / b[i]!)) as Rgb
-  const sky = (up: number, round: number): Rgb => of(skyLight(up, round, at.elevation, 0, HAZE).map((v, i) => v + light.night * NIGHT_SKY[i]!) as Rgb, skyLight(up, round, noon.elevation, 0, HAZE))
+  const sky = (up: number, round: number): Rgb => of(skyLight(up, round, at.elevation, 0, HAZE).map((v, i) => v + light.night * NIGHT_SKY[i]!) as Rgb, skyLight(up, round, measure.elevation, 0, HAZE))
   const sunlight = softer(of(light.color, day.color)), top = sky(60, 90)
   return {
     sun: light.dir, sunlight, top, toward: sky(4, 25), away: sky(4, 180), clouds: sunlight.map((v, i) => 0.7 * v + 0.3 * top[i]!) as Rgb,

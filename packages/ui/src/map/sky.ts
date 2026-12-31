@@ -3,18 +3,18 @@ import type { Map as GlMap, SkySpecification } from 'maplibre-gl'
 import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { readSetting } from '../stores/index.ts'
 import { rgbOf, type TokenName } from '../theme/tokens.ts'
-import { hazeOf, litOf, timeOfDay } from './daylight.ts'
+import { litOf } from './daylight.ts'
 import { cameraEye } from './eye.ts'
 import type { Air } from './fog.ts'
 import { glCameraOf } from './internals.ts'
 
 /**
  * The setting for how much of the way to the horizon is in haze, in percent: 100 has it over the last three tenths of the
- * ground, as TP's 3D map has its own; 0 has none. Until it is changed it is that of the Time of day (daylight.ts hazeOf).
+ * ground; 0 has none. It is the same at every Time of day.
  */
-export const HAZE = 'Map_Haze'
+export const HAZE = 'Map_Haze', HAZE_DEFAULT = 10
 /** 0 for none to 1 for all of it */
-export const haze = (): number => Math.min(1, Math.max(0, readSetting(HAZE, hazeOf(timeOfDay())) / 100))
+export const haze = (): number => Math.min(1, Math.max(0, readSetting(HAZE, HAZE_DEFAULT) / 100))
 /** The HUD's sky, half way to white, as the 3D map had it. TP Map3D.SkyColors. */
 const lighter = (name: TokenName): string => `rgb(${rgbOf(name).map((v) => Math.round(v * 0.5 + 127.5)).join(' ')})`
 /**

@@ -33,11 +33,6 @@ export const AIR = {
 } as const
 /** How much the dust and water in the air scatter at sea level, per meter, by the Haze setting 0..1: clear air to a hazy day. */
 export const mieOf = (haze: number): number => 3e-6 + 26e-6 * haze * haze
-/**
- * How much of the ground's light the air takes on its way at sea level, per meter, by the Haze setting 0..1: with none the far
- * ground is dimmed by e through 150 km, as in the clearest air, with half of it through 19 km and with all through 8.
- */
-export const dimOf = (haze: number): number => 6.7e-6 + 69e-6 * haze + 43e-6 * haze * haze
 
 /** How far along a ray from `r` meters from the Earth's middle, `mu` the cosine of its angle from straight up, a sphere of `radius` is; NaN where it is missed. */
 const sphere = (r: number, mu: number, radius: number, near: boolean): number => {

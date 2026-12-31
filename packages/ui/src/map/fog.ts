@@ -19,6 +19,8 @@ import { TERRAIN } from './internals.ts'
 export interface Air { color: readonly [number, number, number]; metersPerUnit: number; invReach: number; invHeight: number; eye: number; /** where the map stops drawing the ground, in its own units: the air is whole there, and its edge not seen */ far: number; /** how much of it there is, 0..1: the light of a time of day has its own (atmosphere.ts) */ amount: number }
 /** the share of the way to the ground's far edge from which the ground goes into the air's color, whole at the edge */
 const EDGE_FROM = 0.55, EDGE_TO = 0.97
+/** how much of the air's dimming each color takes, blue the most: also with a Time of day (atmosphere-shaders.ts) */
+export const DIMS = 'vec3(0.85,1.2,1.9)'
 
 /** A vertex shader of the ground's with the eye's distance (the clip's w, in the map's own units) and the height of each point, in meters. */
 export const fogVertex = (source: string): string | undefined =>
@@ -37,7 +39,7 @@ export const fogFragment = (source: string): string | undefined =>
         + 'highp float tgcsP=v_tgcs_fog.y*u_tgcs_fog.z,tgcsE=u_tgcs_fog.w*u_tgcs_fog.z,tgcsUp=tgcsE-tgcsP;'
         + 'highp float tgcsMean=abs(tgcsUp)>0.001?(exp(-tgcsP)-exp(-tgcsE))/tgcsUp:exp(-tgcsP);'
         + 'highp float tgcsAir=v_tgcs_fog.x*u_tgcs_fog.x*u_tgcs_fog.y*tgcsMean*u_tgcs_fog_color.a;'
-        + 'vec3 tgcsKeep=exp(-tgcsAir*vec3(0.85,1.2,1.9));'
+        + `vec3 tgcsKeep=exp(-tgcsAir*${DIMS});`
         + 'fragColor.rgb=fragColor.rgb*tgcsKeep+u_tgcs_fog_color.rgb*fragColor.a*(1.0-tgcsKeep);'
         // Toward where the map stops drawing it, the ground goes all into the air's color: its edge is not seen against the sky.
         // Only what is looked at near level, which is where that edge is: from above the map's far end is just past the ground

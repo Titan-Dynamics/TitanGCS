@@ -138,19 +138,19 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
   await shot(page, 'weather-decorative-sky')
   await page.getByRole('button', { name: 'Map settings' }).click()
   await clouds('Off')
-  // the sun over the tilted map: each time of day draws, and only Set time has an hour
+  // the sun over the tilted map: each time of day draws, and only Custom has an hour
   const time = settings.getByRole('combobox', { name: 'Time of day' }), hour = settings.getByRole('slider', { name: 'Hour of the day' }), haze = settings.getByRole('spinbutton', { name: 'Haze' })
   await expect(time).toHaveText('Off')
-  await expect(haze).toHaveValue('50')
+  await expect(haze).toHaveValue('10')
   await haze.fill('80')
   await haze.press('Enter')
-  // each has its own haze, also after another was set
-  for (const [kind, hazy] of [['Afternoon', '30'], ['Golden hour', '50'], ['Realtime', '30'], ['Off', '50'], ['Set time', '30']] as const) {
+  // the haze that was set stays with each
+  for (const kind of ['Day', 'Golden hour', 'Night', 'Realtime', 'Off', 'Custom']) {
     await time.click()
     await page.getByRole('option', { name: kind, exact: true }).click()
     await expect(time).toHaveText(kind)
-    await expect(hour).toHaveCount(kind === 'Set time' ? 1 : 0)
-    await expect(haze).toHaveValue(hazy)
+    await expect(hour).toHaveCount(kind === 'Custom' ? 1 : 0)
+    await expect(haze).toHaveValue('80')
     await page.waitForTimeout(400)
   }
   await hour.fill('23')

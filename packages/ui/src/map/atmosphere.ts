@@ -12,7 +12,7 @@ import {
   Vector4, WebGLRenderTarget, type IUniform, type WebGLRenderer,
 } from 'three'
 import { REALTIME, type Light, type Rgb } from '@tgcs/core/map3d/daylight.ts'
-import { dimOf, mieOf } from '@tgcs/core/map3d/sun.ts'
+import { mieOf } from '@tgcs/core/map3d/sun.ts'
 import { parseColor } from '@tgcs/core/theme/color.ts'
 import { NOISE } from '../sitl/camera/noise.ts'
 import { fastRef } from '../stores/index.ts'
@@ -42,8 +42,6 @@ export interface Drawn { uniforms: ReturnType<typeof parts>['u']; rays: Rays; li
 const SIZE = 128
 /** the share of the way to the ground's far edge from which it goes into the sky (fog.ts) */
 const EDGE = [0.55, 0.97] as const
-/** over how many meters up the air thins by e, and the zoom from which out it is thinner */
-const AIR_HEIGHT = 1800, THINS = 11.3
 /** how often the sun of Realtime is looked at again while nothing else draws the map, in ms */
 const AGAIN = 30_000
 /** and while the clouds still go to another height */
@@ -172,12 +170,11 @@ export class Atmosphere implements CustomLayerInterface {
     u.white.value.set(...light.white)
     u.themeTop.value.set(...themed('map.sky3d.top'))
     u.themeHorizon.value.set(...themed('map.sky3d.horizon'))
-    // from far out it is thinner, or all of the ground would be in it
-    const grown = Math.max(1, 2 ** (0.65 * (THINS - map.getZoom())))
-    u.haze.value.set(dimOf(thick) / grown, 1 / (AIR_HEIGHT * grown))
+    // as much haze as with Off (sky.ts airOf): the setting alone says how much
+    u.haze.value.set(air.invReach, air.invHeight)
     // straight down it is all the air over the ground at the middle of the view, whose camera is too far off to measure it by
     u.above.value = 1 - amount
-    u.column.value = dimOf(thick) * AIR_HEIGHT * Math.exp(-Math.max(0, map.queryTerrainElevation(map.getCenter()) ?? 0) / (AIR_HEIGHT * grown))
+    u.column.value = air.invReach / air.invHeight * Math.exp(-Math.max(0, map.queryTerrainElevation(map.getCenter()) ?? 0) * air.invHeight)
     u.high.value = light.high
     // a camera that has the sun in its picture lets less of the light in
     const [round, up] = light.sunAt, sunIn = glareAt(onScreen(rays, [Math.cos(up) * Math.cos(round), Math.cos(up) * Math.sin(round), Math.sin(up)]), light).all

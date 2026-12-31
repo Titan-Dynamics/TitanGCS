@@ -5,9 +5,9 @@
 import { DEG } from '../util/math.ts'
 import { AIR, mieOf, sunAt, sunLight } from './sun.ts'
 
-/** Off: the plain sky; Afternoon and GoldenHour: a sun that stands still there; Realtime: as it is now over the place; SetTime: as it is there at an hour */
-export const OFF = 'Off', AFTERNOON = 'Afternoon', REALTIME = 'Realtime', SET_TIME = 'SetTime', GOLDEN_HOUR = 'GoldenHour'
-/** the hour for SetTime by the sun over the place, 0 to 24: at 12 it is highest */
+/** Off: the plain sky; Day, GoldenHour and Night: a sun that stands still there, Day's as at half past seven in the morning; Realtime: as it is now over the place; Custom: as it is there at an hour */
+export const OFF = 'Off', DAY = 'Day', GOLDEN_HOUR = 'GoldenHour', NIGHT = 'Night', REALTIME = 'Realtime', CUSTOM = 'Custom'
+/** the hour for Custom by the sun over the place, 0 to 24: at 12 it is highest */
 export const HOUR_DEFAULT = 17
 
 export type Rgb = [number, number, number]
@@ -38,15 +38,19 @@ const ease = (a: number, b: number, v: number): number => {
 }
 
 /** Degrees: the azimuth clockwise from north, and the elevation. */
-export function sunFor(kind: string, hour: number, lat: number, lng: number, now: Date): { azimuth: number; elevation: number } {
+export interface Sun { azimuth: number; elevation: number }
+/** The afternoon's sun, by whose light that of every time is measured (ui sitl/camera/light.ts). */
+export const measureSun = (lat: number): Sun => ({ azimuth: lat >= 0 ? 235 : 305, elevation: 36 })
+export function sunFor(kind: string, hour: number, lat: number, lng: number, now: Date): Sun {
   if (kind === REALTIME) return sunAt(now, lat, lng)
   // on a day of spring that has a long day everywhere
-  if (kind === SET_TIME) return sunAt(new Date(Date.UTC(now.getUTCFullYear(), 3, 25) + ((Number.isFinite(hour) ? hour : HOUR_DEFAULT) - lng / 15) * 3_600_000), lat, lng)
+  if (kind === CUSTOM) return sunAt(new Date(Date.UTC(now.getUTCFullYear(), 3, 25) + ((Number.isFinite(hour) ? hour : HOUR_DEFAULT) - lng / 15) * 3_600_000), lat, lng)
   if (kind === GOLDEN_HOUR) return { azimuth: lat >= 0 ? 250 : 290, elevation: 3.2 }
-  return { azimuth: lat >= 0 ? 235 : 305, elevation: 36 }
+  if (kind === NIGHT) return { azimuth: lat >= 0 ? 0 : 180, elevation: -30 }
+  return { azimuth: 90, elevation: 26 }
 }
 
-export function lightOf({ azimuth, elevation }: { azimuth: number; elevation: number }, altitude: number, haze: number): Light {
+export function lightOf({ azimuth, elevation }: Sun, altitude: number, haze: number): Light {
   const day = ease(-1.5, 1, elevation), night = ease(-2, -9, elevation), moon = ease(0.5, 1, night)
   const low = (1 - ease(4, 20, elevation)) * (1 - night), plain = sunLight(Math.max(elevation, -1), altitude, haze)
   // a low sun is redder to the eye than the air alone makes it: the color of it is told, not measured
