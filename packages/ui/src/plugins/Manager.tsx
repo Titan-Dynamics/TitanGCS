@@ -38,7 +38,7 @@ export default function Manager() {
   return (
     <div className="plugins col g8">
       <div className="fx g8">
-        <Button size="small" disabled={!path} onClick={() => void desktop.call('shell.showItem', { path }).catch((e: unknown) => showError('Plugins', e))}>Open Folder</Button>
+        <Button size="small" disabled={!path} onClick={() => void desktop.call('shell.openDataFolder', { folder: 'plugins' }).catch((e: unknown) => showError('Plugins', e))}>Open Folder</Button>
         <Button size="small" onClick={() => void refresh()}>Refresh</Button>
         {failed.length + broken.length > 0 && <Button size="small" variant="danger-text" onClick={() => setOpen(true)}>Errors</Button>}
         <span className="grow" />

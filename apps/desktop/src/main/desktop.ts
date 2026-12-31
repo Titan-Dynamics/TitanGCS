@@ -17,9 +17,9 @@ import type { WebViews } from './web-view.ts'
 import type { Windows } from './windows.ts'
 
 /** The folders TP has (Settings.GetUserDataDirectory, GetDefaultLogDir), under this app's own name. */
-export function folders(settings: Settings): { dataDir: string; logDir: string } {
+export function folders(): { dataDir: string; logDir: string } {
   const dataDir = join(app.getPath('documents'), 'TitanGCS')
-  return { dataDir, logDir: settings.get('logdirectory') || join(dataDir, 'logs') }
+  return { dataDir, logDir: join(dataDir, 'logs') }
 }
 
 /** A file that comes with a build of the app, beside it. */
@@ -42,7 +42,7 @@ export function serveDesktop(port: Port, win: BrowserWindow, web: WebViews, sett
       chooseRadio = undefined
     },
     'app.info': () => {
-      return { version: version(), platform: process.platform as AppInfo['platform'], runtime: `Electron ${process.versions.electron}`, ...(underTest && { test: true }), ...folders(settings) }
+      return { version: version(), platform: process.platform as AppInfo['platform'], runtime: `Electron ${process.versions.electron}`, ...(underTest && { test: true }), ...folders() }
     },
     ...platform,
     'app.takeLaunches': () => launches.take(),
@@ -60,7 +60,7 @@ export function serveDesktop(port: Port, win: BrowserWindow, web: WebViews, sett
       app.quit()
     },
     'themes.list': () => {
-      const folder = join(folders(settings).dataDir, 'themes')
+      const folder = join(folders().dataDir, 'themes')
       watchThemes(folder)
       return readOwnThemes(folder)
     },
@@ -100,7 +100,7 @@ export function serveDesktop(port: Port, win: BrowserWindow, web: WebViews, sett
     'shell.openExternal': ({ url }) => shell.openExternal(url),
     'shell.showItem': ({ path }) => shell.showItemInFolder(path),
     'shell.openDataFolder': async ({ folder }) => {
-      const path = join(folders(settings).dataDir, folder)
+      const path = join(folders().dataDir, folder)
       if (folder === 'themes') await prepareThemes(path)
       else await mkdir(path, { recursive: true })
       const failed = await shell.openPath(path)

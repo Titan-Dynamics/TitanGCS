@@ -34,16 +34,16 @@ export function UpdatesCard() {
       <div className="col"><span className="n" style={{ fontWeight: 700 }}>{info?.version ?? '-'}</span><span className="s12 t2">{check?.running ?? (dev ? 'Development builds' : 'Releases')}</span></div>
       {offered && (
         <div className="col g6" role="status">
-          <span className="bb">{offered.dev ? 'A new Dev build is available' : `TitanGCS ${offered.version} is available`}</span>
+          <span className="bb">{offered.dev ? 'A new dev build is available' : `TitanGCS ${offered.version} is available`}</span>
           {offered.changes.length > 0 && <><span className="s12 t2">{offered.changes.length === 1 ? 'Latest change' : 'Latest changes'}</span><ul className="s12">{offered.changes.map((c) => <li key={c}>{c}</li>)}</ul></>}
           <LinkButton className="s12" onClick={() => openPage(offered.page)}>See all changes</LinkButton>
         </div>
       )}
       <Checkbox checked={atStart} onChange={setAtStart}>Install updates on start</Checkbox>
-      <Checkbox checked={dev} onChange={setDev}>Dev (Beta) updates</Checkbox>
+      <Checkbox checked={dev} onChange={setDev}>Dev (beta) updates</Checkbox>
       <div className="fx g6 wrap">
         {offered && <Button variant="primary" onClick={() => void update()}>Update</Button>}
-        <Button disabled={checking} onClick={look}>{checking ? 'Checking…' : 'Check for Updates'}</Button>
+        <Button disabled={checking} onClick={look}>{checking ? 'Checking…' : 'Check for updates'}</Button>
         <Button onClick={() => openPage(releasesUrl)}>Releases</Button>
         <Button onClick={report}>Report issue</Button>
       </div>

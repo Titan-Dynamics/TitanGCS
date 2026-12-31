@@ -80,7 +80,7 @@ export const desktopMethods = {
   'shell.openExternal': method(z.object({ url: z.url({ protocol: /^https?$/ }) })).returns<void>(),
   'shell.showItem': method(z.object({ path: z.string() })).returns<void>(),
   /** Opens a folder of the app's data, made if it isn't there yet. */
-  'shell.openDataFolder': method(z.object({ folder: z.enum(['tiles', 'srtm', 'themes']) })).returns<void>(),
+  'shell.openDataFolder': method(z.object({ folder: z.enum(['tiles', 'srtm', 'themes', 'logs', 'plugins']) })).returns<void>(),
   /** Ends a Bluetooth search (Web Bluetooth's `requestDevice`) with one of those found, or with none. */
   'bluetooth.choose': method(z.object({ id: z.string().nullable() })).returns<void>(),
   ...webviewMethods,

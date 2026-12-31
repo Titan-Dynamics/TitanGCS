@@ -15,7 +15,7 @@ Tests: **P** `apps/desktop/tests/planner.spec.ts`, **S** `apps/desktop/tests/sit
 | `Params_BG`, `param_background_others`, `loadwpsonconnect` (on until turned off), rally points and fence after a connect (MainV2.cs doConnect, VehicleParamLoader.cs) | `stores/after-connect.ts` | `after-connect.test.ts` |
 | 2D map settings, track length; joystick once its window exists | `Planner.tsx`, `fly/map/MapSettings.tsx` | not proven from here |
 | Severity, No RC receiver, flight summary on disarm, vario | `planner/SpeechCard.tsx`, `speech/vario.ts` | `planner-page.test.ts`: the vario's tones |
-| Log folder, double-click and waypoint click | `Planner.tsx` | not proven |
+| Double-click and waypoint click | `Planner.tsx` | not proven |
 | Password for SETUP and CONFIG, TP's hash (`password_protect`, `password`) | `shell/password.tsx`, `shell/navigation.ts` | P: canceled, wrong, right |
 | Profiles: save, replace, load, names, reset. The first of General, which is the first card, by the maintainer | `planner/profiles.ts`, `main/settings.ts` | P: save; `planner-page.test.ts`: names; `apps/desktop/test/settings.test.ts`: files, loading, reset |
 | Every setting in a table (ConfigPlannerAdv.cs) | `planner/AllSettings.tsx` | P |
@@ -60,6 +60,7 @@ The guides, in a window of TOOLS. The version, updates and shortcuts are in SETT
 | Theme editor, TP's themes by name | no row asks for it | Dark, Light, the system's; HUD colors in the HUD's menu |
 | Layouts Basic, Advanced and Custom, a `custom.displayview` beside the app (`DisplayView.cs`) | the maintainer's choice, 2026-12-27 | Every page and tab is there, as TP's Advanced has them; SITL and the Scripts tab not in a browser. What only a layout of one's own could show is gone with it: the Commit Params button (Ctrl+Y stays), the tick for saving after a write, and the lock on the dashboard |
 | Aircraft icon: a picture of one's own for the vehicles (`custom_aircraft_icon`) | the maintainer's choice, 2026-12-27 | A vehicle is a model in the map, or the STL or GLB file that Map Settings names where there is one |
+| Log folder (`logdirectory`) | the maintainer's choice, 2026-12-30 | Logs are in `Documents/TitanGCS/logs` |
 | `SlowMachine` | it only stops the parameter table from filling by itself on a slow computer | the table draws only what is in sight |
 | `CHK_GDIPlus`, `autoHideMenuForce` | WinForms drawing, and a menu that hides | none needed |
 | crash reports | none are sent; `analyticsoptout` is there, for the statistics (0019) | none needed |

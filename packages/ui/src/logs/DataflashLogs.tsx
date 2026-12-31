@@ -53,20 +53,16 @@ export default function DataflashLogs() {
     { id: 'state', header: '', width: 60, align: 'right', render: stateOf },
     { id: 'size', header: 'Size', width: 70, align: 'right', render: (l) => <span className="n t2">{sizeText(l.size)}</span>, sort: (l) => l.size },
   ]
-  const folder = async () => {
+  const folder = () => {
     if (lastFile) return showInFolder(lastFile)
-    try {
-      showInFolder((await desktop.call('app.info', {})).logDir)
-    } catch (e) {
-      await showError('Open Log Folder', e)
-    }
+    desktop.call('shell.openDataFolder', { folder: 'logs' }).catch((e: unknown) => showError('Open Log Folder', e))
   }
   const hint = vehicle === undefined ? '' : armed ? 'Disarm the vehicle to list its logs.' : list ? '' : 'Press Refresh to list the logs on the vehicle.'
   return (
     <div className="col grow g6 dfl">
       <div className="fx g6 wrap">
         <Button size="small" variant="primary" tip={inBrowser ? 'Open a log of this computer in the log browser' : 'Pick a log (.bin or .tlog) and open it in the UAV Log Viewer, in a window of its own'} onClick={() => void viewLog()}>View Log</Button>
-        <Button size="small" tip="Open the folder the logs download to" onClick={() => void folder()}>Open Log Folder</Button>
+        <Button size="small" tip="Open the folder the logs download to" onClick={folder}>Open Log Folder</Button>
         <MenuButton className="btn sm" label="The log index, and converting, analyzing and geotagging with logs" entries={tools}>Tools<Icon name="down" size={12} /></MenuButton>
         <span className="grow" />
         <Button size="small" variant="primary" disabled={!idle || vehicle === undefined} tip="Get the list of logs on the vehicle" onClick={() => void listLogs()}>Refresh</Button>

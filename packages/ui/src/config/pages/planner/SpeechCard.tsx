@@ -14,14 +14,14 @@ export const callouts: readonly { key: Key; name: string; ask: readonly Question
   { key: 'speechwaypointenabled', name: 'Waypoint', ask: [{ key: 'speechwaypoint', title: 'Notification', label: say_ }] },
   { key: 'speechmodeenabled', name: 'Mode', ask: [{ key: 'speechmode', title: 'Notification', label: say_ }] },
   { key: 'speechbatteryenabled', name: 'Battery warning', ask: [
-    { key: 'speechbattery', title: 'Notification', label: say_ }, { key: 'speechbatteryvolt', title: 'Battery Level', label: 'What Voltage do you want to warn at?', kind: 'number' },
-    { key: 'speechbatterypercent', title: 'Battery Level', label: 'What percentage do you want to warn at?', kind: 'number' }] },
+    { key: 'speechbattery', title: 'Notification', label: say_ }, { key: 'speechbatteryvolt', title: 'Battery level', label: 'What voltage do you want to warn at?', kind: 'number' },
+    { key: 'speechbatterypercent', title: 'Battery level', label: 'What percentage do you want to warn at?', kind: 'number' }] },
   { key: 'speechaltenabled', name: 'Altitude warning', ask: [
-    { key: 'speechalt', title: 'Notification', label: say_ }, { key: 'speechaltheight', title: 'Min Alt', label: 'What altitude do you want to warn at? (relative to home)', kind: 'altitude' }] },
+    { key: 'speechalt', title: 'Notification', label: say_ }, { key: 'speechaltheight', title: 'Min alt', label: 'What altitude do you want to warn at? (relative to home)', kind: 'altitude' }] },
   { key: 'speecharmenabled', name: 'Arm and disarm', ask: [{ key: 'speecharm', title: 'Arm', label: say_ }, { key: 'speechdisarm', title: 'Disarmed', label: say_ }] },
   { key: 'speechlowspeedenabled', name: 'Low speed', ask: [
-    { key: 'speechlowgroundspeed', title: 'Ground Speed', label: say_ }, { key: 'speechlowgroundspeedtrigger', title: 'Speed trigger', label: 'What speed do you want to warn at (m/s)?', kind: 'number' },
-    { key: 'speechlowairspeed', title: 'Air Speed', label: say_ }, { key: 'speechlowairspeedtrigger', title: 'Speed trigger', label: 'What speed do you want to warn at (m/s)?', kind: 'number' }] },
+    { key: 'speechlowgroundspeed', title: 'Ground speed', label: say_ }, { key: 'speechlowgroundspeedtrigger', title: 'Speed trigger', label: 'What speed do you want to warn at (m/s)?', kind: 'number' },
+    { key: 'speechlowairspeed', title: 'Air speed', label: say_ }, { key: 'speechlowairspeedtrigger', title: 'Speed trigger', label: 'What speed do you want to warn at (m/s)?', kind: 'number' }] },
   { key: 'speechcustomenabled', name: 'Time interval', ask: [{ key: 'speechcustom', title: 'Notification', label: say_ }] },
   { key: 'speechadsbenabled', name: 'Traffic', ask: [] },
 ]
@@ -94,7 +94,7 @@ export function SpeechCard() {
         options={severities.map((s, value) => ({ value, label: value === 0 ? s : value === 7 ? 'Everything' : `${s} and above` }))} /></KeyValue>
       <Checkbox checked={noRc} onChange={setNoRc}>No RC receiver</Checkbox>
       <Checkbox checked={summary} onChange={setSummary}>Show a flight summary on disarm</Checkbox>
-      <KeyValue name="Vario: the climb rate as a tone"><Button onClick={toggleVario}>{vario ? 'Stop Vario' : 'Start Vario'}</Button></KeyValue>
+      <KeyValue name="Vario: the climb rate as a tone"><Button onClick={toggleVario}>{vario ? 'Stop vario' : 'Start vario'}</Button></KeyValue>
     </Card>
   )
 }

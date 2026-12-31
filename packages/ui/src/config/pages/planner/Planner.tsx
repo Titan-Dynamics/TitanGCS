@@ -5,12 +5,13 @@ import { Button, Card, Checkbox, KeyValue, Segmented, Select, SettingCheck, show
 import { setAspect, useAspectChoice } from '../../../fly/hud/aspect.ts'
 import { MapSettings } from '../../../fly/map/MapSettings.tsx'
 import { GcsId, UnitSettings } from './parts.tsx'
-import { UpdatesCard, useAppInfo } from '../../../help/UpdatesCard.tsx'
+import { UpdatesCard } from '../../../help/UpdatesCard.tsx'
 import { protect } from '../../../shell/password.tsx'
 import { ShortcutGrid } from '../../../shell/ShortcutGrid.tsx'
 import { inBrowser } from '../../../stores/browser.ts'
 import { desktop, useSetting, writeSetting } from '../../../stores/index.ts'
 import { loadProfile } from '../../../stores/settings.ts'
+import { optOutKey } from '../../../analytics/index.ts'
 import { FORM, forms } from '../../../stores/form.ts'
 import { chooseTheme, chosenTheme, modeKey, openThemesFolder, themeKey, useThemes } from '../../../stores/themes.ts'
 import { useAutoHide, usePageTransitionChoice } from '../../../theme/panels.ts'
@@ -30,7 +31,7 @@ export const rates = [
   { key: 'CMB_raterc', name: 'RC', hz: [...common, 25, 35, 50], first: 2 },
   { key: 'CMB_ratesensors', name: 'Sensors', hz: [...common, 25, 50, 100], first: 2 },
 ] as const
-export const ratePresets = { Fast: [4, 4, 4, 4, 4], Medium: [4, 2, 2, 2, 2], Slow: [2, 1, 1, 0, 1] } as const
+export const ratePresets = { Fast: [8, 4, 4, 4, 4], Medium: [4, 2, 2, 2, 2], Slow: [2, 1, 1, 0, 1] } as const
 const presetNames = ['Fast', 'Medium', 'Slow'] as const
 const rateName = (hz: number) => (hz < 0 ? "Vehicle's own" : hz === 0 ? 'Off' : `${hz} Hz`)
 
@@ -49,19 +50,11 @@ function Rates() {
   )
 }
 
-/** The first of General, with no card of its own. */
-function Profile() {
+function useProfiles() {
   const [list, setList] = useState<{ names: string[]; current: string }>({ names: [], current: '' })
   const read = () => void desktop.call('profiles.list', {}).then(setList, () => undefined)
   useEffect(read, [])
-  return (
-    <>
-      <KeyValue name="Profile in use"><Select label="Profile in use" onCard width={170} value={list.current} placeholder="Default" onChange={(name) => void loadProfile(name).catch((e: unknown) => showError('The profile was not loaded', e)).then(read)}
-        options={[...(list.current && !list.names.includes(list.current) ? [list.current] : []), ...list.names].map((n) => ({ value: n, label: n || 'Default' }))} /></KeyValue>
-      <div className="fx g6"><Button onClick={() => void saveProfile(list.names, list.current).then((saved) => saved && read())}>Save</Button><span className="grow" />
-        <Button variant="danger-text" onClick={() => void resetSettings(list.current)}>Reset</Button></div>
-    </>
-  )
+  return { ...list, read }
 }
 
 function Language() {
@@ -77,7 +70,7 @@ function Appearance() {
   const aspect = useAspectChoice()
   return (
     <Card title="Appearance">
-      <KeyValue name="Theme"><Button title="Open the themes folder" onClick={openThemesFolder}>Open Folder</Button><Select label="Theme" onCard accent width={170} value={chosenTheme(theme)} onChange={chooseTheme} options={themes.map((t) => ({ value: t.id, label: t.problem ? `${t.name} (error)` : t.name }))} /></KeyValue>
+      <KeyValue name="Theme"><Button title="Open the themes folder" onClick={openThemesFolder}>Open folder</Button><Select label="Theme" onCard accent width={170} value={chosenTheme(theme)} onChange={chooseTheme} options={themes.map((t) => ({ value: t.id, label: t.problem ? `${t.name} (error)` : t.name }))} /></KeyValue>
       {refused && <span className="s12 yl" role="alert">{refused}</span>}
       <Language />
       <KeyValue name="Interface"><Select label="Interface" onCard width={170} value={form} onChange={setForm} options={forms.map((f) => ({ value: f, label: f }))} /></KeyValue>
@@ -92,24 +85,20 @@ function Appearance() {
 }
 
 function General() {
-  const info = useAppInfo()
-  const [folder, setFolder] = useSetting('logdirectory', '')
-  const [protectedNow] = useSetting('password_protect', false)
+  const { names, current, read } = useProfiles()
+  const [protectedNow] = useSetting('password_protect', false), [refused, setRefused] = useSetting(optOutKey, false)
   const [map, setMap] = useState(false)
-  const browse = async () => {
-    const path = await desktop.call('file.choosePath', { title: 'Log Folder', filters: [], directory: true }).catch((e: unknown) => showError('Log Folder', e))
-    if (path) setFolder(path)
-  }
-  const shown = folder || info?.logDir || ''
   return (
     <Card title="General">
-      <Profile />
-      {!inBrowser && <KeyValue name="Log folder"><span className="el s12" style={{ maxWidth: 150, direction: 'rtl' }} data-tip={shown}>{`\u200E${shown}`}</span><Button onClick={() => void browse()}>Browse</Button></KeyValue>}
+      <KeyValue name="Profile"><Select label="Profile" onCard width={170} value={current} placeholder="Default" onChange={(name) => void loadProfile(name).catch((e: unknown) => showError('The profile was not loaded', e)).then(read)}
+        options={[...(current && !names.includes(current) ? [current] : []), ...names].map((n) => ({ value: n, label: n || 'Default' }))} />
+        <Button onClick={() => void saveProfile(names, current).then((saved) => saved && read())}>Save</Button></KeyValue>
       <SettingCheck setting="ask_mode_change">Ask before changing mode</SettingCheck>
-      <Checkbox checked={protectedNow} onChange={(on) => void protect(on)}>Password protect SETUP and SETTINGS</Checkbox>
-      <SettingCheck setting="analyticsoptout" tip="Which screens and tools are used, under a random id. With this ticked nothing is sent.">Opt out of anonymous statistics</SettingCheck>
+      <Checkbox checked={protectedNow} onChange={(on) => void protect(on)}>Password protect setup and settings</Checkbox>
+      <Checkbox checked={!refused} onChange={(on) => setRefused(!on)} tip="Which screens and tools are used, under a random id">Share anonymous usage data</Checkbox>
       {/* the window of FLY's map */}
-      <div className="fx g6 wrap"><Button onClick={() => setMap(true)}>Map Settings</Button><Button onClick={() => showWindow('all-settings')}>All Settings</Button></div>
+      <div className="fx g6 wrap"><Button onClick={() => setMap(true)}>Map settings</Button><Button onClick={() => showWindow('all-settings')}>All settings</Button>
+        <Button variant="danger-text" onClick={() => void resetSettings(current)}>Reset all settings</Button></div>
       {map && <MapSettings onClose={() => setMap(false)} />}
     </Card>
   )
@@ -119,7 +108,7 @@ function General() {
 export default function Planner() {
   return (
     <>
-      <h1 className="h1">TitanGCS Settings</h1>
+      <h1 className="h1">TitanGCS settings</h1>
       <div className="planner">
         <div className="col">
           <General />
@@ -137,12 +126,11 @@ export default function Planner() {
           </Card>
           <Card title="Default units">
             <UnitSettings onCard />
-            <span className="t3 s12">Software pages show raw values, not these units.</span>
           </Card>
         </div>
         <div className="col"><SpeechCard /><StorageCard />{!inBrowser && <UpdatesCard />}</div>
       </div>
-      <h2 className="h2">Keyboard Shortcuts</h2>
+      <h2 className="h2">Keyboard shortcuts</h2>
       <ShortcutGrid columns={4} />
     </>
   )

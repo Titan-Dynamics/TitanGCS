@@ -9,20 +9,20 @@ export function checkProfileName(name: string): string | undefined {
 }
 /** True when one was saved. */
 export async function saveProfile(names: readonly string[], current: string): Promise<boolean> {
-  const name = (await prompt({ title: 'Save Profile', label: 'Save the current settings as a profile named:', value: current, action: 'Save', check: checkProfileName }))?.trim()
+  const name = (await prompt({ title: 'Save profile', label: 'Save the current settings as a profile named:', value: current, action: 'Save', check: checkProfileName }))?.trim()
   if (!name) return false
   const there = names.find((n) => n.toLowerCase() === name.toLowerCase())
-  if (there !== undefined && !(await confirm({ title: 'Save Profile', text: `A profile named '${there}' exists. Replace it with the current settings?`, action: 'Replace' }))) return false
+  if (there !== undefined && !(await confirm({ title: 'Save profile', text: `A profile named '${there}' exists. Replace it with the current settings?`, action: 'Replace' }))) return false
   try {
     await desktop.call('profiles.save', { name: there ?? name })
   } catch (e) {
-    await showError('Save Profile', e)
+    await showError('Save profile', e)
     return false
   }
-  await showMessage('Save Profile', `Configuration saved as '${there ?? name}'.`)
+  await showMessage('Save profile', `Configuration saved as '${there ?? name}'.`)
   return true
 }
 export async function resetSettings(current: string): Promise<void> {
-  if (!(await confirm({ title: 'Reset Settings', text: `Reset all settings to their defaults${current ? ` in the '${current}' profile` : ''}?\n\nTitanGCS will close and start again.`, action: 'Reset', danger: true }))) return
+  if (!(await confirm({ title: 'Reset all settings', text: `Reset all settings to their defaults${current ? ` in the '${current}' profile` : ''}?\n\nTitanGCS will close and start again.`, action: 'Reset', danger: true }))) return
   await desktop.call('settings.reset', {}).catch((e: unknown) => showError('The settings were not reset', e))
 }

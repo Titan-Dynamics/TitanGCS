@@ -25,8 +25,7 @@ const tilesNow = () => writeTiles(loadTiles({ ...settingsFrom('dashboardItem'), 
 
 /** Keeps the link host's configuration as the settings have it. The main window does this; the host tells every vehicle. */
 export async function configureLinkHost(): Promise<void> {
-  const logDir = () => desktop.call('app.info', {}).then((i) => i.logDir, () => '')
-  let dir = await logDir()
+  const logDir = await desktop.call('app.info', {}).then((i) => i.logDir, () => '')
   const sent: Record<string, unknown> = {}
   // only what changed: new rates ask every vehicle for its streams again
   const changes = <T extends object>(of: string, all: T): Partial<T> | undefined => {
@@ -38,7 +37,7 @@ export async function configureLinkHost(): Promise<void> {
   }
   const failed = (e: unknown) => console.error('The link host was not configured', e)
   const send = () => {
-    const host = changes('host.', config(dir))
+    const host = changes('host.', config(logDir))
     if (host) link.call('host.configure', host).catch(failed)
     const speech = changes('speech.', speechConfigOf())
     if (speech) link.call('speech.configure', speech).catch(failed)
@@ -61,14 +60,5 @@ export async function configureLinkHost(): Promise<void> {
     for (const k of Object.keys(sent)) delete sent[k]
     send()
   })
-  let folder = readSetting('logdirectory', '')
-  onSettings(() => {
-    const now = readSetting('logdirectory', '')
-    if (now === folder) return send()
-    folder = now
-    void logDir().then((d) => {
-      dir = d
-      send()
-    })
-  })
+  onSettings(send)
 }

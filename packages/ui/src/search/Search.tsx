@@ -55,7 +55,7 @@ const screenNames = { fly: 'Flight data', plan: 'Mission, fence and rally points
 /** what else finds a screen */
 const screenWords: Partial<Record<keyof typeof screenNames, string>> = {
   fly: 'data', sitl: 'simulation simulator', setup: 'config tuning parameters',
-  settings: 'TitanGCS preferences units theme language layout profile telemetry rates speech voice severity GCS ID password log folder keyboard shortcuts updates',
+  settings: 'TitanGCS preferences units theme language layout profile telemetry rates speech voice severity GCS ID password keyboard shortcuts updates',
 }
 
 function pageEntry(p: Page, usable: boolean): Entry {

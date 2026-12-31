@@ -95,6 +95,13 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <Toggle label="Smooth movement" setting={keys3D.smooth} />
             <Toggle label="Trackpad controls" setting={TRACKPAD} />
           </Group>
+          <Group title="On the map">
+            <div className="fx g6"><Toggle label="Click on waypoint to go there" setting="Map2D_ClickWaypointGoThere" /><Info text="Makes it the current waypoint and switches to Auto, after asking." /></div>
+            <Toggle label="Wind compass" setting="Map2D_ShowWind" />
+            <Toggle label="Mission progress" setting="Map2D_ShowMissionProgress" />
+            <Toggle label="Position" setting="Map2D_ShowPosition" />
+            <Line label="Coordinates"><Select label="Coordinates" value={coordSystem(system)} onChange={setSystem} width={110} options={COORD_SYSTEMS.map((v) => ({ value: v, label: v }))} /></Line>
+          </Group>
         </div>
         <div className="col g16">
           <Group title="Map">
@@ -136,13 +143,6 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <Toggle label="TFRs (US temporary flight restrictions)" setting="showtfr" />
             <TfrStatus />
           </Group>
-          <Group title="On the map">
-            <div className="fx g6"><Toggle label="Click on waypoint to go there" setting="Map2D_ClickWaypointGoThere" /><Info text="Makes it the current waypoint and switches to Auto, after asking." /></div>
-            <Toggle label="Wind compass" setting="Map2D_ShowWind" />
-            <Toggle label="Mission progress" setting="Map2D_ShowMissionProgress" />
-            <Toggle label="Position" setting="Map2D_ShowPosition" />
-            <Line label="Coordinates"><Select label="Coordinates" value={coordSystem(system)} onChange={setSystem} width={110} options={COORD_SYSTEMS.map((v) => ({ value: v, label: v }))} /></Line>
-          </Group>
           <Group title="Swarm">
             <Toggle label="Click on vehicle to select" setting="ClickSwapMAV" off />
           </Group>
@@ -151,14 +151,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
     </Dialog>
   )
 }
-async function openCache(): Promise<void> {
-  try {
-    const { dataDir } = await desktop.call('app.info', {})
-    await desktop.call('shell.showItem', { path: `${dataDir}/tiles` })
-  } catch (e) {
-    await showError('The map cache folder couldn’t be opened', e)
-  }
-}
+const openCache = () => desktop.call('shell.openDataFolder', { folder: 'tiles' }).catch((e: unknown) => showError('The map cache folder couldn’t be opened', e))
 /** TP AskAdsbServer: the server, and a TCP one's port. False if canceled. */
 async function askTraffic(): Promise<boolean> {
   const answer = await prompt({ title: 'ADS-B server', label: 'Server IP or API base URL (see ardupilot.org/planner/docs/common-adsb.html). Live data from adsb.fi is for personal, non-commercial use.', value: readSetting('adsbserverv2', readSetting('adsbserver', '')) || 'https://opendata.adsb.fi', action: 'OK' })

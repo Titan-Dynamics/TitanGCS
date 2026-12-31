@@ -66,10 +66,10 @@ export function Shell() {
   const [panel, setPanel] = useState(false)
   const connecting = useConnects((s) => s.list.find((c) => !c.quiet && !c.canceling))
   const connected = useVehicles((s) => Object.keys(s.vehicles).length > 0), armed = useField('armed', false), nav = useNavRules()
-  useShortcut('F2', 'Open the FLY screen', () => navigate('fly'))
-  useShortcut('F3', 'Open the PLAN screen', () => navigate('plan'))
+  useShortcut('F2', 'Open the fly screen', () => navigate('fly'))
+  useShortcut('F3', 'Open the plan screen', () => navigate('plan'))
   // TP's F4 is its CONFIG, which is in SETUP here
-  useShortcut('F4', 'Open the SETUP screen', () => navigate('setup'))
+  useShortcut('F4', 'Open the setup screen', () => navigate('setup'))
   useParamKeys()
   useMapKeys()
   useToolKeys()

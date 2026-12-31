@@ -96,7 +96,7 @@ test('those that work everywhere', async ({ started: { page } }) => {
   const tabs = page.getByRole('main', { name: 'FLY' }).getByRole('tablist').first().getByRole('tab')
   const names = await tabs.allInnerTexts()
   for (let n = Math.min(10, names.length); n >= 1; n--) {
-    await press(page, 'FLY screen', 'Ctrl+1 to 0', `Ctrl+${n % 10}`)
+    await press(page, 'Fly screen', 'Ctrl+1 to 0', `Ctrl+${n % 10}`)
     await expect(tabs.nth(n - 1), `${n}`).toHaveAttribute('aria-selected', 'true')
   }
 })
@@ -111,7 +111,7 @@ test('those of PLAN', async ({ started: { app, page, userData } }) => {
     await page.mouse.click(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy)
     await page.waitForTimeout(100)
   }
-  const key = (keys: string) => press(page, 'PLAN screen', keys)
+  const key = (keys: string) => press(page, 'Plan screen', keys)
   await click(230, -60)
   await expect(rows).toHaveCount(8)
   await key('Ctrl+Z')
@@ -205,7 +205,7 @@ test('those of a page or a window, and that is all of them', async ({ started: {
   await pages.getByRole('button', { name: 'Motor Setup', exact: true }).click()
   await expect(page.getByRole('button', { name: /^Stop/ }).first()).toBeVisible()
   const stops = await calls(page, 'motor.stop')
-  await press(page, 'Motor Setup', 'Escape')
+  await press(page, 'Motor setup', 'Escape')
   await expect.poll(() => calls(page, 'motor.stop')).toBe(stops + 1)
 
   const log = join(userData, 'flight.bin')
@@ -217,7 +217,7 @@ test('those of a page or a window, and that is all of them', async ({ started: {
   const w = page.getByRole('dialog', { name: 'Review Log [Legacy]' })
   await w.getByRole('button', { name: 'Load A Log' }).click()
   await expect(w.getByText('ArduCopter V')).toBeVisible({ timeout: 20_000 })
-  await press(page, 'Log Browse', 'Ctrl+G')
+  await press(page, 'Log browse', 'Ctrl+G')
   await page.getByRole('textbox', { name: 'Enter Line Number' }).fill('500')
   await page.keyboard.press('Enter')
   await expect(w.getByRole('row', { name: /^500\b/ }).or(w.getByText('500', { exact: true })).first()).toBeVisible()

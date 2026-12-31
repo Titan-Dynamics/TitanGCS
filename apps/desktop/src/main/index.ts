@@ -105,14 +105,14 @@ if (!app.requestSingleInstanceLock({ args: ownArguments(), folder: process.cwd()
     app.once('browser-window-created', (_e, win) => win.webContents.once('did-finish-load', () => start()?.works()))
     const load = windows.openMain(Object.fromEntries(new URLSearchParams(process.env['TGCS_QUERY'] ?? '')))
     keepCrashes()
-    serveApp(join(folders(settings).dataDir, 'plugins'))
+    serveApp(join(folders().dataDir, 'plugins'))
     load()
     // the link host reads the ground for vehicles that ask for it (TERRAIN_REQUEST), from the services' elevation folder
-    const link = new Host('link', 'linkhost.mjs', (n) => windows.hostDown(n), (n) => windows.hostRestarted(n), () => [folders(settings).dataDir])
+    const link = new Host('link', 'linkhost.mjs', (n) => windows.hostDown(n), (n) => windows.hostRestarted(n), () => [folders().dataDir])
     const services = new Host('services', 'services.mjs', (n) => {
       tiles.fail()
       windows.hostDown(n)
-    }, (n) => windows.hostRestarted(n), () => [...Object.values(folders(settings)), resources()])
+    }, (n) => windows.hostRestarted(n), () => [...Object.values(folders()), resources()])
     const configure = configureAll(settings, [services, link])
     // each has to have the newest of the other
     const giveVideo = () => {

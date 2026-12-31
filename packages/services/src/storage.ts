@@ -11,7 +11,7 @@ const CELL = /^[NS]\d\d[EW]\d{3}\.hgt$/i
 const TILE = /^[^/]+\/\d+\/\d+\/\d+\.(jpe?g|png)$/i
 const SITL_LOG = /^[^/]+\/logs\/\d+\.bin$/i
 const RECORDING = /\.(mp4|webm|png)$/i
-/** Other programs have files with these endings, and the log folder is any that was picked: how each begins as a log */
+/** Other files have these endings too: how each begins as a log */
 const BEGINS: Readonly<Record<string, string>> = { '.bin': '\xa3\x95', '.log': 'FMT', '.ulg': 'ULog' }
 
 async function isLog(path: string): Promise<boolean> {

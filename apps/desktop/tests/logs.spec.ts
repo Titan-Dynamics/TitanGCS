@@ -157,6 +157,10 @@ test('the Logs tab makes files of a log, and opens one in the old browser, from 
   await copyFile(FLIGHT, log)
   await choose(app, log)
   await page.getByRole('tab', { name: 'Logs', exact: true }).click()
+  // the folder itself, not where it is
+  await app.evaluate(({ shell }) => { shell.openPath = (path) => { (globalThis as { opened?: string }).opened = path; return Promise.resolve('') } })
+  await page.getByRole('button', { name: 'Open Log Folder' }).first().click()
+  await expect.poll(() => app.evaluate(() => (globalThis as { opened?: string }).opened)).toBe(join(userData, 'TitanGCS', 'logs'))
   const pick = async (name: string) => {
     await page.getByRole('button', { name: /^The log index, and/ }).click()
     await page.getByRole('menuitem', { name, exact: true }).click()
