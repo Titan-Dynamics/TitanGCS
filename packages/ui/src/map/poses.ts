@@ -13,7 +13,7 @@ import { clamp, DEG } from '@tgcs/core/util/math.ts'
 import { fastRef, readField, readParam, readSetting } from '../stores/index.ts'
 import { groundOf } from './heights.ts'
 import { frameLoop, mapSight, type FrameLoop } from './sight.ts'
-import { drawnAt } from './track.ts'
+import { drawnOn, type Flown } from './track-math.ts'
 import { useLinks, useVehicles } from '../stores/vehicles.ts'
 
 export interface Pose {
@@ -35,7 +35,8 @@ export interface Pose {
   model: { roll: number; pitch: number; yaw: number; noseUp: number }
   name: ModelName
 }
-interface View { tracker: VehicleTracker; place: string; at: number; pose: Pose | undefined }
+/** `way`: where it was drawn while it was armed, `alt` above home */
+interface View { tracker: VehicleTracker; way: Flown[]; place: string; at: number; pose: Pose | undefined }
 
 /**
  * What a vehicle's heights above home count from, above sea level: the ground at home, as TP's 3D map has it
@@ -71,6 +72,9 @@ export class Poses {
   constructor(map: GlMap) {
     this.#map = map
   }
+  way(key: string): readonly Flown[] {
+    return this.#views.get(key)?.way ?? []
+  }
   get(key: string | undefined): Pose | undefined {
     return key === undefined ? undefined : this.#views.get(key)?.pose
   }
@@ -96,7 +100,7 @@ export class Poses {
     const now = performance.now()
     // Back in sight: each vehicle is where it is now, and not eased there from where it was when its screen was left, with the
     // camera that goes with it
-    if (back) for (const view of this.#views.values()) view.tracker.reset()
+    if (back) for (const view of this.#views.values()) { view.tracker.reset(); view.way.length = 0 }
     this.#update(now)
     for (const each of this.#heard) each(now)
     // the models are in the map's own picture, which is drawn again as one of them has moved
@@ -113,7 +117,7 @@ export class Poses {
   }
   #position(key: string): LatLngAlt {
     const f = fastRef(key).current!
-    return { lat: f.lat, lng: f.lng, alt: baseOf(key) + f.alt }
+    return { lat: f.lat, lng: f.lng, alt: f.alt }
   }
   #update(now: number): void {
     const { vehicles, selected } = useVehicles.getState()
@@ -121,7 +125,7 @@ export class Poses {
     for (const key of this.#views.keys()) if (!vehicles[key] || !this.#known(key)) this.#views.delete(key)
     for (const v of Object.values(vehicles)) {
       if (v.canNode || this.#views.has(v.key) || !['open', 'playback'].includes(links[v.linkId]?.state ?? '') || !this.#known(v.key)) continue
-      this.#views.set(v.key, { tracker: new VehicleTracker(), place: '', at: 0, pose: undefined })
+      this.#views.set(v.key, { tracker: new VehicleTracker(), way: [], place: '', at: 0, pose: undefined })
     }
     const first = fastRef(selected ?? [...this.#views.keys()][0] ?? '').current
     if (first) this.#frame.update(first.lat, first.lng)
@@ -131,19 +135,20 @@ export class Poses {
       const place = `${f.lat} ${f.lng} ${f.alt}`
       // the vehicle's clock and a log's are others than this one, so a fix is as old as the last change seen here
       if (view.place !== place) Object.assign(view, { place, at: now })
-      const ground = this.#map.queryTerrainElevation([f.lng, f.lat]) ?? 0
+      // heights are over home on the way, or the vehicle would climb there as home's own height comes in
+      const base = baseOf(key), ground = (this.#map.queryTerrainElevation([f.lng, f.lat]) ?? 0) - base
       const scene = this.scenes.find((s) => s.key === key)
       const t = view.tracker, armed = readField<boolean>('armed', key) === true
       t.update(this.#frame, {
-        position: this.#position(key), time: view.at, velocity: { x: readField('vx', key) ?? 0, y: readField('vy', key) ?? 0, z: readField('vz', key) ?? 0 },
+        position: this.#position(key), time: view.at, velocity: { x: f.vx, y: f.vy, z: f.vz },
         roll: f.roll, pitch: f.pitch, yaw: f.yaw, navBearing: f.nav_bearing, gpsHeading: f.groundcourse,
         targetBearing: f.target_bearing, turn: turnOf(f.groundspeed, f.roll), armed,
       }, ground + (this.stands.get(key) ?? 0), smooth, now, scene?.tailsitter)
       const at = this.#frame.toLatLng(t.x, t.y)
-      if (!smooth) drawnAt(key, undefined)
-      else if (armed) drawnAt(key, { lat: at.lat, lng: at.lng, alt: t.z - baseOf(key) })
+      if (!smooth) view.way.length = 0
+      else if (armed) drawnOn(view.way, { lat: at.lat, lng: at.lng, alt: t.z, time: now })
       view.pose = {
-        key, lat: at.lat, lng: at.lng, alt: t.z, roll: t.roll, pitch: t.pitch, yaw: t.yaw, bearing: t.navBearing, target: t.targetBearing, course: t.gpsHeading, turn: t.turn, model: { ...t.model },
+        key, lat: at.lat, lng: at.lng, alt: base + t.z, roll: t.roll, pitch: t.pitch, yaw: t.yaw, bearing: t.navBearing, target: t.targetBearing, course: t.gpsHeading, turn: t.turn, model: { ...t.model },
         name: scene?.model ?? modelFor(vehicles[key]!.type, readParam('Q_ENABLE', key)?.value === 1),
       }
     }

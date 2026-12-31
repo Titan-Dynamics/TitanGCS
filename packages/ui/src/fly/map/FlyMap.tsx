@@ -12,7 +12,7 @@ import { Checkbox, Disc, Icon, Menu, Segmented, type MenuEntry } from '../../com
 import { rigged, useInside, useMapMode, type MapMode } from '../../map/view-mode.ts'
 import { LEAST, ModelLayer } from '../../map/ModelLayer.tsx'
 import { baseOf, posesOf } from '../../map/poses.ts'
-import { smoothTrack } from '../../map/track-math.ts'
+import { wayCame, type Flown } from '../../map/track-math.ts'
 import { trailFade } from '../../map/trail.ts'
 import { cameraEye, pixelsPerMeter } from '../../map/eye.ts'
 import { isPlaced, northEastOf } from '@tgcs/core/mission/geodesy.ts'
@@ -27,7 +27,7 @@ import { defaults as in3D, keys as keys3D } from '../../map3d/settings.ts'
 import { isShown, toggleOverlay, useVideo } from '../../video/store.ts'
 import { keysText } from '../../shell/shortcut-list.ts'
 import { useShortcut } from '../../shell/shortcuts.ts'
-import { AreaSelect, drawnSince, MapView, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, useZoom, VehicleLayer, ZoomRail, type LngLat, type MapViewProps, type TrackPoint } from '../../map/index.ts'
+import { AreaSelect, MapView, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, useZoom, VehicleLayer, ZoomRail, type LngLat, type MapViewProps } from '../../map/index.ts'
 import { HEIGHTS, windColor, windIn } from '../../map/wind.ts'
 import { useShownWind } from '../../map/use-wind.ts'
 import { fastRef, readField, selectVehicle, useAllFields, useField, useHasPlace, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList, useVehicles } from '../../stores/index.ts'
@@ -368,9 +368,9 @@ export function mapMenu(at: LngLat, overlap: boolean, several: boolean, copter: 
 }
 
 /**
- * The way the selected vehicle came, at the heights it flew: a curve through where it was every third of a second, and from
- * the last of those to the vehicle itself, where it is drawn now: with Smooth Movement by every place it was drawn at since, and
- * straight without. It fades out as it comes up to the vehicle (map/trail.ts).
+ * The way the selected vehicle came, at the heights it flew: where it was drawn (map/poses.ts), so that nothing of it moves
+ * once it is there, and before this map was in sight a curve through the places it said. It fades out as it comes up to the
+ * vehicle (map/trail.ts).
  * Flight Path in Map Settings turns it off.
  */
 function Track() {
@@ -379,15 +379,13 @@ function Track() {
   // not made again as it grows while the map is out of sight: as it is back, or a picture is taken of it, as it is then
   const points = useTrack(vehicle, useMapShown(map))
   const [shown] = useSetting(TRACK, true)
-  const end = useRef<{ at: TrackPoint; base: number }>(undefined)
+  // where the line ends that is made as the way grows: from there on it is drawn with the vehicle, frame by frame
+  const end = useRef<Flown>(undefined)
   useEffect(() => {
     if (vehicle === undefined || !shown) return
-    const scene = sceneOf(map), base = baseOf(vehicle)
-    // without the newest, which the vehicle as it is drawn may not have reached: the line would go past it and back
-    const [last, newest] = [points.at(-2), points.at(-1)], up = (p: TrackPoint) => ({ ...p, alt: base + p.alt })
-    const path = smoothTrack(points.slice(0, -1).map(up), newest?.drawn && up(newest))
-    end.current = last && { at: last, base }
-    scene.set('track', { lines: [{ path, color: token('map.track'), width: 2.5 }] })
+    const scene = sceneOf(map), base = baseOf(vehicle), way = wayCame(points, posesOf(map).way(vehicle))
+    end.current = way.at(-1)
+    scene.set('track', { lines: [{ path: way.map((p) => ({ ...p, alt: base + p.alt })), color: token('map.track'), width: 2.5 }] })
     return () => {
       end.current = undefined
       scene.set('track', undefined)
@@ -400,10 +398,12 @@ function Track() {
     const off = poses.use(() => {
       // to the vehicle while it is armed, as the path is of then: disarmed and carried off, no line goes after it
       const p = readField<boolean>('armed', vehicle) === true ? poses.get(vehicle) : undefined, from = end.current
-      const now = p && from ? `${from.at.lat} ${from.at.lng} ${p.lat.toFixed(7)} ${p.lng.toFixed(7)} ${p.alt.toFixed(1)}` : ''
+      const now = from ? `${from.time} ${p ? `${p.lat.toFixed(7)} ${p.lng.toFixed(7)} ${p.alt.toFixed(2)}` : ''}` : ''
       if (now === was) return
       was = now
-      const path = p && from && [...[from.at, ...drawnSince(vehicle, from.at)].map((q) => ({ lat: q.lat, lng: q.lng, alt: from.base + q.alt })), { lat: p.lat, lng: p.lng, alt: p.alt }]
+      const way = poses.way(vehicle), base = baseOf(vehicle)
+      const path = from && [from, ...way.slice(way.findLastIndex((q) => q.time <= from.time) + 1)].map((q) => ({ lat: q.lat, lng: q.lng, alt: base + q.alt }))
+      if (p) path?.push({ lat: p.lat, lng: p.lng, alt: p.alt })
       scene.set('track-head', path ? { lines: [{ path, color: token('map.track'), width: 2.5 }] } : undefined)
     })
     return () => {

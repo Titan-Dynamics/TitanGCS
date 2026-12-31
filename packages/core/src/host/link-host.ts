@@ -218,7 +218,7 @@ export class LinkHost {
         s.update(link.now())
         const fast: FastState = {
           key: v.key, time: v.lastValidPacket, roll: s.roll, pitch: s.pitch, yaw: s.yaw, lat: s.lat, lng: s.lng, alt: s.alt, altasl: s.altasl,
-          airspeed: s.airspeed, groundspeed: s.groundspeed, verticalspeed: s.verticalspeed, groundcourse: s.groundcourse,
+          airspeed: s.airspeed, groundspeed: s.groundspeed, verticalspeed: s.verticalspeed, groundcourse: s.groundcourse, vx: s.vx, vy: s.vy, vz: s.vz,
           nav_roll: s.nav_roll, nav_pitch: s.nav_pitch, nav_bearing: s.nav_bearing, target_bearing: s.target_bearing,
         }
         const sum = Object.values(fast).slice(2).join()

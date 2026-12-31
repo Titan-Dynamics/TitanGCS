@@ -1,76 +1,73 @@
-/** The way a vehicle came, right behind it: with its movement eased it has no corners there, whatever its reports are like. */
+/** The way a vehicle came, right behind it: it is where the vehicle was drawn, and has no corners, whatever its reports are like. */
 import { expect, test } from 'vitest'
 import { WorldFrame } from '@tgcs/core/map3d/frame.ts'
 import { VehicleTracker } from '@tgcs/core/map3d/tracker.ts'
-import { DrawnWay, growTrack, smoothTrack, type Flown } from '../src/map/track-math.ts'
+import { drawnOn, wayCame, type Flown } from '../src/map/track-math.ts'
 
 const METERS = 111_320, HOME = { lat: 34, lng: -118 }, EAST = METERS * Math.cos((HOME.lat * Math.PI) / 180)
-interface Flight { speed: number; radius: number; hz: number; noise: number }
-/** A circle, reported so many times a second, each place off by some and each report late by another time. */
-function reports({ speed, radius, hz, noise }: Flight) {
+/** `fro`: every other place is off by so many meters; `says`: the speed it says, by the one it flies at; `faster`: a log played so fast */
+interface Flight { speed: number; radius: number; hz: number; fro?: number; says?: number; faster?: number }
+/** A circle, reported so many times a second, each report late by another time. */
+function reports({ speed, radius, hz, fro = 0, says = 1, faster = 1 }: Flight) {
   let seed = 1
-  const some = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1
-  return Array.from({ length: 12 * hz }, (_, i) => {
-    const t = i / hz, a = (speed * t) / radius
+  const some = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  return Array.from({ length: 20 * hz }, (_, i) => {
+    const t = i / hz, a = (speed * faster * t) / radius, off = i % 2 ? fro : -fro
     return {
-      seen: t * 1000 + 40 + Math.abs(some()) * 60, vx: speed * Math.cos(a), vy: speed * Math.sin(a),
-      at: { lat: HOME.lat + (radius * Math.sin(a) + some() * noise) / METERS, lng: HOME.lng + (radius * (1 - Math.cos(a)) + some() * noise) / EAST, alt: 100 + some() * 0.3 },
+      seen: t * 1000 + 40 + some() * 40, vx: speed * says * Math.cos(a), vy: speed * says * Math.sin(a),
+      at: { lat: HOME.lat + (radius * Math.sin(a) + off / 2) / METERS, lng: HOME.lng + (radius * (1 - Math.cos(a)) + off / 2) / EAST, alt: 100 + off },
     }
   })
 }
-/** The sharpest corner of the line in its last 25 m, in degrees, over every frame of a flight. */
-function sharpest(flight: Flight, eased: boolean): number {
-  const said = reports(flight), tracker = new VehicleTracker(), frame = new WorldFrame(), way = new DrawnWay()
+/** Flies it, and says how sharp the sharpest corner of its way is, sideways or up and down, in degrees a meter over a circle's own, and how far it is off the circle. */
+function fly(flight: Flight): { corner: number; off: number } {
+  const said = reports(flight), tracker = new VehicleTracker(), frame = new WorldFrame(), way: Flown[] = []
   frame.update(HOME.lat, HOME.lng)
-  let track: Flown[] = [], next = 0, tick = 0, worst = 0
-  for (let now = 200; now < 11_500; now += 1000 / 60) {
+  let next = 0, off = 0
+  for (let now = 200; now < 19_000; now += 1000 / 60) {
     while (said[next + 1] && said[next + 1]!.seen <= now) next++
     const r = said[next]!
     tracker.update(frame, { position: r.at, time: r.seen, velocity: { x: r.vx, y: r.vy, z: 0 }, roll: 0, pitch: 0, yaw: 0, navBearing: 0, gpsHeading: 0, targetBearing: 0, turn: 0, armed: true }, 0, true, now)
-    const vehicle = { ...frame.toLatLng(tracker.x, tracker.y), alt: tracker.z }
-    if (eased) way.add(vehicle, now)
-    if (now >= tick) {
-      tick = now + 300
-      track = growTrack(track, eased ? way : undefined, r.at, 200, now) ?? track
-    }
-    const newest = track.at(-1), last = track.at(-2)
-    if (now < 4000 || !last) continue
-    worst = Math.max(worst, cornerOf([...smoothTrack(track.slice(0, -1), newest?.drawn && newest), ...way.since(last), vehicle]))
+    const at = { ...frame.toLatLng(tracker.x, tracker.y), alt: tracker.z, time: now }
+    drawnOn(way, at)
+    if (now > 8000) off = Math.max(off, Math.abs(Math.hypot((at.lng - HOME.lng) * EAST - flight.radius, (at.lat - HOME.lat) * METERS) - flight.radius))
   }
-  return worst
-}
-function cornerOf(line: Flown[]): number {
-  const flat = line.map((p) => ({ x: (p.lng - HOME.lng) * EAST, y: (p.lat - HOME.lat) * METERS })).filter((p, i, all) => i === 0 || Math.hypot(p.x - all[i - 1]!.x, p.y - all[i - 1]!.y) > 0.02)
-  let left = 25, worst = 0
-  for (let i = flat.length - 2; i > 0 && left > 0; i--) {
-    const [a, b, c] = [flat[i - 1]!, flat[i]!, flat[i + 1]!], turned = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x)
-    worst = Math.max(worst, Math.abs(Math.atan2(Math.sin(turned), Math.cos(turned))) * 57.3)
-    left -= Math.hypot(c.x - b.x, c.y - b.y)
-  }
-  return worst
+  const at = way.filter((p) => p.time > 8000).map((p) => [(p.lng - HOME.lng) * EAST, (p.lat - HOME.lat) * METERS, p.alt] as const)
+  const ways = at.slice(1).map((p, i) => p.map((v, k) => v - at[i]![k]!))
+  const corner = Math.max(...ways.slice(1).map((b, i) => {
+    const a = ways[i]!, long = Math.hypot(...b)
+    return (Math.acos(Math.min(1, a.reduce((sum, v, k) => sum + v * b[k]!, 0) / Math.hypot(...a) / long)) * 57.3) / long
+  })) - 57.3 / flight.radius
+  return { corner, off }
 }
 
-test.each([
-  { speed: 20, radius: 80, hz: 4, noise: 0.3 }, { speed: 18, radius: 40, hz: 4, noise: 0.3 }, { speed: 20, radius: 80, hz: 10, noise: 0.3 },
-  { speed: 20, radius: 80, hz: 2, noise: 0 }, { speed: 6, radius: 15, hz: 4, noise: 0.3 },
-])('no corners behind a vehicle whose movement is eased: $speed m/s, $radius m, $hz Hz', (flight) => {
-  const corner = sharpest(flight, true)
-  expect(corner).toBeLessThan(13)
-  // of what it says, with a straight piece to where it is drawn, they are of up to 44
-  expect(corner).toBeLessThan(sharpest(flight, false) * 0.55)
+test.each<Flight>([
+  { speed: 22, radius: 80, hz: 10 }, { speed: 22, radius: 80, hz: 4 }, { speed: 18, radius: 50, hz: 4 }, { speed: 22, radius: 80, hz: 2 }, { speed: 22, radius: 80, hz: 1 },
+  // as a simulator had it: the place goes to and fro with each report, and moves on faster than the speed it says
+  { speed: 22, radius: 80, hz: 2, fro: 0.25 }, { speed: 26, radius: 100, hz: 2, fro: 0.25, says: 0.83 },
+  // it says no speed; a log is played four times as fast
+  { speed: 22, radius: 120, hz: 4, says: 0 }, { speed: 15, radius: 200, hz: 8, faster: 4 },
+])('no corners behind a vehicle: %o', (flight) => {
+  const { corner, off } = fly(flight)
+  expect(corner).toBeLessThan(1.5)
+  // by no more than it flies in a third of a second
+  expect(off).toBeLessThan((flight.speed * (flight.faster ?? 1)) / 3)
 })
 
-test('a vehicle that is not eased has its track of what it says, and one that stands still adds nothing to it', () => {
-  const at = (north: number): Flown => ({ lat: HOME.lat + north / METERS, lng: HOME.lng, alt: 10 }), way = new DrawnWay()
-  let track = growTrack([], undefined, at(0), 5, 0)!
-  expect(track).toEqual([at(0)])
-  way.add(at(6), 300)
-  track = growTrack(track, way, at(5), 5, 300)!
-  expect(track.at(-1)).toEqual({ ...at(6), drawn: true })
-  way.add(at(6.01), 600)
-  expect(growTrack(track, way, at(5.9), 5, 600)).toBeUndefined()
-  // no map has drawn it for a while: what it says again, and nothing of where it was drawn before
-  track = growTrack(track, way, at(20), 5, 3000)!
-  expect(track.at(-1)).toEqual(at(20))
-  expect(way.since(track.at(-1)!)).toEqual([])
+test('is where the vehicle was drawn, and before that by the places it said', () => {
+  const north = (m: number, time: number, lng = 0): Flown => ({ lat: HOME.lat + m / METERS, lng: HOME.lng + lng / EAST, alt: 10, time })
+  const said = Array.from({ length: 20 }, (_, i) => north(6 * i, 300 * i)), drawn: Flown[] = []
+  for (let t = 3000; t <= 5700; t += 10) drawnOn(drawn, north(t / 50, t, 1))
+  expect(drawn.length).toBeLessThan(60)
+  const way = wayCame(said, drawn)
+  expect(way.slice(-drawn.length)).toEqual(drawn)
+  expect(way[0]).toEqual(said[0])
+  way.slice(1).forEach((p, i) => { expect(p.time).toBeGreaterThan(way[i]!.time) })
+  // without what was drawn, as for a map that was not in sight; and a track that began again has nothing of before
+  expect(wayCame(said, []).at(-1)).toEqual(said.at(-1))
+  expect(wayCame(said.slice(-2), drawn)[0]!.time).toBe(said.at(-2)!.time)
+  expect(wayCame([], drawn)).toEqual([])
+  // to another place at once: it starts there
+  drawnOn(drawn, north(5000, 6000))
+  expect(drawn).toHaveLength(1)
 })

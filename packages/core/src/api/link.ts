@@ -176,6 +176,10 @@ export interface FastState {
   groundspeed: number
   verticalspeed: number
   groundcourse: number
+  /** m/s north, east, down: with the place it is of, or a turn has the last one's */
+  vx: number
+  vy: number
+  vz: number
   nav_roll: number
   nav_pitch: number
   nav_bearing: number

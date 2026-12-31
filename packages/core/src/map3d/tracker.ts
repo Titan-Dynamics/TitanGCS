@@ -57,7 +57,7 @@ export class Kalman {
 
 /** What a vehicle reports */
 export interface Fix {
-  /** altitude above sea level */
+  /** altitude above whatever `lowest` is above too */
   position: LatLngAlt
   /** when, in the clock `update` is given */
   time: number
@@ -74,6 +74,64 @@ export interface Fix {
   turn: number
   armed: boolean
 }
+/** How fast what is drawn goes over to where the vehicle is taken to be, in 1/s: slower is smoother, and further off in a turn. */
+const PULL = 2.5
+/** How much of what a fix says anew is taken, with half a second between two: of the place, the speed, the turn, and of how much faster it moves than it says. */
+const TAKEN = { place: 0.5, speed: 0.6, turn: 0.3, more: 0.03 }, EACH = 0.5
+/** how far off a fix may be, in meters, to say more of its speed than of its place */
+const LEARNS = 2
+/** how long a turn is carried on past a fix, in seconds */
+const TURNS = 1
+/** how long a way its speed is measured over, in ms, to tell whether the one it says is right */
+const MEASURED = 400
+/** and how long it has to be wrong before the measured one is taken, in seconds: a place that steps aside once is no speed */
+const WRONG = 1
+
+/**
+ * Where a vehicle is along one axis, in meters: carried on from fix to fix by its speed and its turn, which are evened out over
+ * the fixes, and drawn on its way there with no step in its speed. So the way it is drawn along has no corners, whatever the
+ * fixes are like: seldom, a little to and fro, or of another speed than they say.
+ */
+class Way {
+  #place = 0
+  #speed = 0
+  #turn = 0
+  /** it moves this much faster than it says */
+  #more = 0
+  #rate = 0
+  /** where it is drawn */
+  value = 0
+  /** Goes straight there, `since` seconds after the fix. */
+  reset(place: number, speed: number, since: number): void {
+    this.#place = place
+    this.#speed = this.#rate = speed
+    this.#turn = this.#more = 0
+    this.value = place + speed * since
+  }
+  /** `after`: seconds since the last one */
+  fix(place: number, speed: number, after: number): void {
+    const part = after / EACH, slow = Math.min(1, part * part)
+    this.#place += this.#speed * after + (this.#turn * after * after) / 2
+    this.#speed += this.#turn * after
+    const off = place - this.#place
+    // by a little at a time: a step is no speed
+    this.#more += (TAKEN.more * slow * Math.max(-LEARNS, Math.min(LEARNS, off))) / after
+    const faster = speed + this.#more - this.#speed
+    this.#place += (1 - (1 - TAKEN.place) ** part) * off
+    this.#speed += (1 - (1 - TAKEN.speed) ** part) * faster
+    this.#turn += (TAKEN.turn * slow * faster) / after
+  }
+  /** `since`: seconds since the fix; `dt`: since it was drawn last */
+  update(since: number, dt: number): void {
+    const s = Math.min(since, CARRY / 1000), t = Math.min(s, TURNS)
+    const place = this.#place + this.#speed * s + this.#turn * (t * t / 2 + t * (s - t)), rate = since < CARRY / 1000 ? this.#speed + this.#turn * t : 0
+    // a spring that is damped just enough not to go past it, about a place that moves
+    const off = this.value - (place - rate * dt), k = (this.#rate - rate + PULL * off) * dt, left = Math.exp(-PULL * dt)
+    this.value = place + (off + k) * left
+    this.#rate = rate + (this.#rate - rate - PULL * k) * left
+  }
+}
+
 /** For a vehicle that is one. `hoverAngle`: 90 and Q_TRIM_PITCH */
 export interface Tailsitter { expect: Expect; hoverAngle: number }
 
@@ -86,13 +144,18 @@ const FRAME_LIMIT = 60
 const NOSE_UP_EASE = 0.3
 
 /**
- * Carries the last fix along by its velocity, then filters. The position is filtered in UTM, so that moving the scene's
+ * Carries the fixes along by their velocity (Way), and filters the angles. The position is in UTM, so that moving the scene's
  * origin doesn't make the vehicle slide.
  */
 export class VehicleTracker {
-  readonly #east = new Kalman(0.02, 1.5)
-  readonly #north = new Kalman(0.02, 1.5)
-  readonly #altitude = new Kalman(0.02, 1.5)
+  readonly #east = new Way()
+  readonly #north = new Way()
+  readonly #altitude = new Way()
+  /** the last fixes, as far back as its speed is measured over; the newest last */
+  #fixes: { time: number; at: readonly [number, number, number] }[] = []
+  #drawn = 0
+  /** for how long the speed it says has been wrong, in seconds */
+  #wrong = 0
   readonly #roll = new Kalman(0.015, 2)
   readonly #pitch = new Kalman(0.015, 2)
   readonly #yaw = new Kalman(0.015, 2.5)
@@ -112,7 +175,7 @@ export class VehicleTracker {
   #noseUp = 0
   #lastModel = 0
 
-  /** in the scene; z above sea level */
+  /** in the scene; z above what the fixes' altitude is above */
   x = 0
   y = 0
   z = 0
@@ -145,11 +208,12 @@ export class VehicleTracker {
       this.#started = false
       return this.#updateModel(fix, false, now, tailsitter)
     }
-    const at = project(fix.position, fix.velocity, Math.max(0, Math.min(CARRY, now - fix.time)) / 1000)
-    const local = frame.toLocal(at.lat, at.lng)
-    const east = local.x + frame.originE
-    const north = local.y + frame.originN
-    const first = !this.#started || frame.zoneVersion !== this.#zoneVersion
+    const since = Math.max(0, now - fix.time) / 1000, ways = [this.#east, this.#north, this.#altitude]
+    const on = (seconds: number) => {
+      const at = project(fix.position, fix.velocity, seconds), local = frame.toLocal(at.lat, at.lng)
+      return [local.x + frame.originE, local.y + frame.originN, at.alt] as const
+    }
+    const at = on(0), first = !this.#started || frame.zoneVersion !== this.#zoneVersion
     if (first) {
       this.#roll.reset(roll)
       this.#pitch.reset(pitch)
@@ -161,15 +225,28 @@ export class VehicleTracker {
       this.#started = true
       this.#zoneVersion = frame.zoneVersion
     }
-    if (first || !fix.armed || Math.hypot(east - this.#east.value, north - this.#north.value) > JUMP) {
-      this.#east.reset(east)
-      this.#north.reset(north)
-      this.#altitude.reset(at.alt)
+    const last = first ? undefined : this.#fixes.at(-1), after = last ? (fix.time - last.time) / 1000 : 0
+    if (!last || !fix.armed || after > CARRY / 1000 || after < 0 || Math.hypot(at[0] - this.#east.value, at[1] - this.#north.value) > JUMP) {
+      const next = on(1), s = Math.min(since, CARRY / 1000)
+      ways.forEach((w, i) => { w.reset(at[i]!, next[i]! - at[i]!, s) })
+      this.#fixes = [{ time: fix.time, at }]
+    } else {
+      if (after > 0) {
+        const next = on(1), old = this.#fixes[0]!, seconds = (fix.time - old.time) / 1000
+        const says = at.map((v, i) => next[i]! - v), moved = at.map((v, i) => (v - old.at[i]!) / seconds)
+        // it says no speed, or a log is played faster than it was flown
+        this.#wrong = seconds >= MEASURED / 1000 && Math.hypot(...moved.map((v, i) => v - says[i]!)) > 2 + Math.hypot(...says) / 2 ? this.#wrong + after : 0
+        ways.forEach((w, i) => { w.fix(at[i]!, (this.#wrong > WRONG ? moved : says)[i]!, after) })
+        this.#fixes.push({ time: fix.time, at })
+        while (fix.time - this.#fixes[1]!.time >= MEASURED) this.#fixes.shift()
+      }
+      for (const w of ways) w.update(since, Math.max(0, now - this.#drawn) / 1000)
     }
-    this.x = this.#east.update(east, now) - frame.originE
-    this.y = this.#north.update(north, now) - frame.originN
+    this.#drawn = now
+    this.x = this.#east.value - frame.originE
+    this.y = this.#north.value - frame.originN
     // on the ground the altitude often reads below it
-    this.z = Math.max(this.#altitude.update(at.alt, now), lowest)
+    this.z = Math.max(this.#altitude.value, lowest)
     this.roll = this.#roll.updateAngle(roll, now)
     this.pitch = this.#pitch.updateAngle(pitch, now)
     this.yaw = this.#yaw.updateAngle(yaw, now)

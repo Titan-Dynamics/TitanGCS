@@ -136,7 +136,7 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
     const alt = flying ? h + 3 * Math.sin(t / 5) : 0
     return {
       key: c.info.key, time: Date.now(), roll: bank, pitch: flying ? (c.plane ? 3 : -5) + Math.sin(t) : 0, yaw: heading, ...pos, alt, altasl: alt + home.alt,
-      airspeed: flying ? v + Math.sin(t / 3) : 0, groundspeed: flying ? v + 1.5 * Math.cos(turn) : 0, verticalspeed: flying ? 0.6 * Math.cos(t / 5) : 0, groundcourse: heading,
+      airspeed: flying ? v + Math.sin(t / 3) : 0, groundspeed: flying ? v + 1.5 * Math.cos(turn) : 0, verticalspeed: flying ? 0.6 * Math.cos(t / 5) : 0, groundcourse: heading, vx: flying ? v * Math.cos(heading * DEG) : 0, vy: flying ? v * Math.sin(heading * DEG) : 0, vz: flying ? -0.6 * Math.cos(t / 5) : 0,
       nav_roll: bank, nav_pitch: 0, nav_bearing: heading, target_bearing: (heading + 12) % 360,
     }
   }

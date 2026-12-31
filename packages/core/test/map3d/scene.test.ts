@@ -53,6 +53,16 @@ describe('VehicleTracker', () => {
     t.update(f, to(80), 1600, false, 4000)
     expect(all()).toEqual([80, 80, 80, 80, 80])
   })
+  it('takes a place that steps aside for no speed, and goes there without swinging past it', () => {
+    const f = frameAt(), t = new VehicleTracker(), seen: number[] = []
+    for (let now = 0; now < 8000; now += 16) {
+      const time = Math.floor(now / 200) * 200
+      t.update(f, fix({ time, velocity: { x: 20, y: 0, z: 0 }, position: { ...newpos(here, 0, time / 50), alt: time < 3000 ? 1700 : 1740 } }), 1600, true, now)
+      seen.push(t.z)
+    }
+    expect(Math.max(...seen)).toBeLessThan(1745)
+    expect(Math.abs(seen.at(-1)! - 1740)).toBeLessThan(1.5)
+  })
   it('moves on by its velocity between two fixes, and not for long after the last', () => {
     const f = frameAt()
     const t = new VehicleTracker()
