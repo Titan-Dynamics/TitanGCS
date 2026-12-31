@@ -91,9 +91,9 @@ Tests: `apps/desktop/tests/logs.spec.ts` (logs.spec), `apps/desktop/tests/logs.s
 - `ExtLibs/Utilities/Spectrogram.cs` 256: the weakest and the strongest have the same red. Ours goes from dark to light.
 - Remote DataFlash Log said nothing of what came. Ours shows it.
 
-## View Log
+## Review log
 
-- View Log opens a `.bin` or a `.tlog` in the UAV Log Viewer, a website, in a window of its own (`main/log-viewer.ts`). The log is read from this computer and not sent anywhere; the site can read that one log alone. One window: another log takes the place of the one before, and it has the app's theme (`logs/viewer.ts`; logs.spec).
+- Review log opens a `.bin` or a `.tlog` in the UAV Log Viewer, a website, in a window of its own (`main/log-viewer.ts`). The log is read from this computer and not sent anywhere; the site can read that one log alone. One window: another log takes the place of the one before, and it has the app's theme (`logs/viewer.ts`; logs.spec).
 - Text logs and ULogs, and every log in a browser, open in Log Browse, as Review Log [Legacy] in the Logs tab's Tools does.
 
 ## Not ported

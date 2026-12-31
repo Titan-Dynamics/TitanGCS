@@ -238,7 +238,7 @@ test.describe('Find Location', () => {
   test('goes to a place by its name, and says when there is none', async ({ started: { page, userData } }) => {
     await page.keyboard.press('F3')
     const find = async (text: string) => {
-      await page.getByRole('button', { name: 'Find Location' }).click()
+      await page.getByRole('button', { name: 'Find', exact: true }).click()
       await page.getByRole('textbox', { name: 'Enter a location to search for:' }).fill(text)
       await page.keyboard.press('Enter')
     }

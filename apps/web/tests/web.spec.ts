@@ -144,7 +144,7 @@ test('a vehicle by WebSocket: its log, a window of its own, and the link when it
 
     // the log of it, in the browser's storage
     await page.getByRole('tab', { name: 'Logs' }).click()
-    await page.getByRole('button', { name: 'Open Log Folder' }).click()
+    await page.getByRole('button', { name: 'Log folder' }).click()
     const files = page.getByRole('dialog', { name: 'Files in this browser' })
     await expect(files.getByText(/\.tlog$/).first()).toBeVisible()
     await shot(page, 'folder')

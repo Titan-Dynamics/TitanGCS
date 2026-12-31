@@ -123,12 +123,12 @@ test.describe('the log viewer, a website', () => {
     await use({ TGCS_LOG_VIEWER: `http://127.0.0.1:${(site.address() as AddressInfo).port}/` })
     site.close()
   } })
-  test('View Log opens a log in it, in one window, and a text log in the log browser', async ({ started: { app, page, userData } }) => {
+  test('Review log opens a log in it, in one window, and a text log in the log browser', async ({ started: { app, page, userData } }) => {
     const { size } = await stat(FLIGHT), second = join(userData, 'a second #1.bin'), text = join(userData, 'text.log')
     await copyFile(FLIGHT, second)
     await writeFile(text, 'FMT, 128, 89, FMT, BBnNZ, Type,Length,Name,Format,Columns\n')
     await page.getByRole('tab', { name: 'Logs', exact: true }).click()
-    const view = page.getByRole('button', { name: 'View Log' })
+    const view = page.getByRole('button', { name: 'Review log', exact: true })
     await choose(app, FLIGHT)
     const [viewer] = await Promise.all([app.waitForEvent('window'), view.click()])
     await expect(viewer.getByText(`log://file/copter-flight.bin ${size}`)).toBeVisible()
@@ -159,7 +159,7 @@ test('the Logs tab makes files of a log, and opens one in the old browser, from 
   await page.getByRole('tab', { name: 'Logs', exact: true }).click()
   // the folder itself, not where it is
   await app.evaluate(({ shell }) => { shell.openPath = (path) => { (globalThis as { opened?: string }).opened = path; return Promise.resolve('') } })
-  await page.getByRole('button', { name: 'Open Log Folder' }).first().click()
+  await page.getByRole('button', { name: 'Log folder' }).first().click()
   await expect.poll(() => app.evaluate(() => (globalThis as { opened?: string }).opened)).toBe(join(userData, 'TitanGCS', 'logs'))
   const pick = async (name: string) => {
     await page.getByRole('button', { name: /^The log index, and/ }).click()

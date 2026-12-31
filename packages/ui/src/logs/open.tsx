@@ -9,7 +9,7 @@ import { showViewer } from './viewer.ts'
 
 const LogBrowse = lazy(() => import('./LogBrowse.tsx'))
 export const LOG_FILTERS = [{ name: 'Logs', extensions: ['bin', 'log', 'tlog', 'ulg'] }, { name: 'All files', extensions: ['*'] }]
-/** the folder the last log came from, and the last that View Log opened */
+/** the folder the last log came from, and the last that Review log opened */
 const FOLDER = 'LogBrowse_folder', VIEWED = 'FlightData_ViewLogFolder'
 export const fileName = (path: string): string => path.split(/[\\/]/).pop() ?? path
 const folderOf = (path: string): string => path.slice(0, path.length - fileName(path).length - 1)
@@ -62,9 +62,9 @@ export function openLog(path: string): void {
   if (inBrowser || /\.(log|ulg)$/i.test(path)) return browseLog(path)
   showViewer(path)
 }
-/** View Log: asks for a log and opens it. */
+/** Review log: asks for a log and opens it. */
 export async function viewLog(): Promise<void> {
-  const path = await chooseLog('View Log', inBrowser ? LOG_FILTERS : [{ name: 'Logs', extensions: ['bin', 'tlog'] }, { name: 'All files', extensions: ['*'] }], VIEWED)
+  const path = await chooseLog('Review log', inBrowser ? LOG_FILTERS : [{ name: 'Logs', extensions: ['bin', 'tlog'] }, { name: 'All files', extensions: ['*'] }], VIEWED)
   if (path) openLog(path)
 }
 /** Review Log [Legacy]: the same, in the log browser. */

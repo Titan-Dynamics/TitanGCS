@@ -164,9 +164,9 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
           </>}
           {!touch && <div className="plan-top">
             <div className="plan-tools">
-              <Tool icon="folder" label="Load File" look="pri" onClick={show('Load File', loadEntries)} />
-              <Tool icon="save" label="Save File" look="pri" onClick={() => void savePlan()} />
-              <Tool icon="search" label="Find Location" onClick={() => void findLocation()} />
+              <Tool icon="folder" label="Load" look="pri" onClick={show('Load File', loadEntries)} />
+              <Tool icon="save" label="Save" look="pri" onClick={() => void savePlan()} />
+              <Tool icon="search" label="Find" onClick={() => void findLocation()} />
             </div>
             <div className="plan-tools">
               <IconButton icon="undo" label="Undo" disabled={!editor.canUndo} onClick={() => editor.undo()} />
