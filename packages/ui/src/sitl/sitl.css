@@ -27,6 +27,9 @@
 .sitl-terminal:focus-visible{outline-offset:-2px}
 .sitl-view{position:absolute;left:12px;top:12px}
 .sitl-where{position:absolute;left:12px;bottom:12px;align-items:flex-start}
+/* home's place and its heading on one line: the list of places has the room the rest leaves */
+.sitl-place{display:flex;align-items:center;gap:8px;min-height:30px}
+.sitl-place>.k{flex:none;color:var(--t2)}
 /* the heading as a line from home, of no size itself: home's marker stays on its place */
 .sitl-home{position:relative}
 .sitl-home>.wpm{position:relative}

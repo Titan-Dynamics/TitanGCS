@@ -701,6 +701,7 @@
   "Choose a radio": ["Elegir una radio", "Choisir une radio", "Funkmodul wählen"],
   "Choose a serial port.": ["Elegir un puerto serie.", "Choisir un port série.", "Seriellen Port wählen."],
   "Choose a stream": ["Elegir un flujo", "Choisir un flux", "Stream wählen"],
+  "Choose...": ["Elegir...", "Choisir...", "Wählen..."],
   "Choose a vehicle": ["Elegir un vehículo", "Choisir un véhicule", "Fahrzeug wählen"],
   "Choose file…": ["Elegir archivo…", "Choisir un fichier…", "Datei wählen…"],
   "Choose Folder…": ["Elegir carpeta…", "Choisir un dossier…", "Ordner wählen…"],

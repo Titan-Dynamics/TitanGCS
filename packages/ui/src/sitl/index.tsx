@@ -20,7 +20,7 @@ import { HeadingDial } from './HeadingDial.tsx'
 import { useSitlHome } from './home.ts'
 import { OptionCard } from './OptionCard.tsx'
 import { RadioOptionsCard, radioAtStart } from './RadioCard.tsx'
-import { addPlace, allPlaces, builtInPlaces, checkName, firstPlace, parsePlaces } from './locations.ts'
+import { addPlace, allPlaces, builtInPlaces, checkName, firstPlace, parsePlaces, placeAt } from './locations.ts'
 import { SpeedCard } from './SpeedCard.tsx'
 import { releases, STABLE, startSwarm, startVehicle, stopSitl, useSitl, type SitlVehicle } from './run.ts'
 import { Terminal } from './Terminal.tsx'
@@ -52,16 +52,21 @@ function Opens({ at, map: to }: { at: LngLat; map: RefObject<GlMap | undefined> 
   return null
 }
 
+/** the list of places is as wide as its line has room */
+const GROWS = { flex: '1 1 0', minWidth: 0 } as const
 /** TP GCSViews/SITL.cs, its SIMULATION screen. */
 export default function Sitl() {
   const [saved, setSaved] = useSetting('sitl_saved_locations', '')
   const [last, setLast] = useSetting('sitl_last_location', firstPlace.Name)
   const own = parsePlaces(saved), places = allPlaces(own)
-  const chosen = places.find((p) => p.Name === last) ?? firstPlace
-  const home = useSitlHome((s) => s.home) ?? { lat: chosen.Lat, lng: chosen.Lng }
+  // where it starts, and with the heading of: the place chosen last
+  const named = places.find((p) => p.Name === last) ?? firstPlace
+  const home = useSitlHome((s) => s.home) ?? { lat: named.Lat, lng: named.Lng }
+  // the place home is at, which the list shows; none once home is somewhere else
+  const chosen = placeAt(places, home, last)
   const setHome = (to: { lat: number; lng: number }) => useSitlHome.setState({ home: to })
   const map = useRef<GlMap>(undefined), alt = useGround()(home), units = useUnits()
-  const [heading, setHeading] = useState(chosen.Heading)
+  const [heading, setHeading] = useState(named.Heading)
   const [version, setVersion] = useSetting('sitl_download_version', STABLE)
   const [model, setModel] = useState('')
   const [speedup, setSpeedup] = useState(1), [fast, setFast] = useSetting('SITL_FastInitialize', true)
@@ -113,7 +118,7 @@ export default function Sitl() {
     setLast(name)
   }
   const remove = async () => {
-    if (!(await confirm({ title: 'Remove Location', text: `Remove location '${chosen.Name}'?`, action: 'Remove', danger: true }))) return
+    if (!chosen || !(await confirm({ title: 'Remove Location', text: `Remove location '${chosen.Name}'?`, action: 'Remove', danger: true }))) return
     setSaved(JSON.stringify(parsePlaces(saved).filter((p) => p.Name !== chosen.Name)))
     choose(firstPlace.Name)
   }
@@ -176,12 +181,17 @@ export default function Sitl() {
             value: t.id, title: t.name, text: t.about, label: t.name, art: <svg className="sitl-art" width="56" height="56" viewBox="0 0 64 64" fill="currentColor">{t.picture}</svg>,
           }))} />
           <Card title="Home Location">
-            <KeyValue name="Location"><Select label="Location" onCard width={204} value={chosen.Name} onChange={(n) => choose(n)} options={places.map((p) => ({ value: p.Name, label: p.Name, ...(!builtInPlaces.includes(p) && { group: own.includes(p) ? 'Saved' : 'ArduPilot' }) }))} /></KeyValue>
-            <KeyValue name="Heading"><NumberField aria-label="Heading" onCard width={96} unit="°" min={0} max={360} value={heading} onChange={setHeading} /></KeyValue>
+            {/* by the maintainer on one line: the list of places has the room the rest leaves */}
+            <div className="sitl-place">
+              <span className="k">Location</span>
+              <Select label="Location" onCard style={GROWS} value={chosen?.Name} placeholder="Choose..." onChange={(n) => choose(n)} options={places.map((p) => ({ value: p.Name, label: p.Name, ...(!builtInPlaces.includes(p) && { group: own.includes(p) ? 'Saved' : 'ArduPilot' }) }))} />
+              <span className="k">Heading</span>
+              <NumberField aria-label="Heading" onCard width={78} unit="°" min={0} max={360} value={heading} onChange={setHeading} />
+            </div>
             <div className="fx g4">
               <Button size="small" className="grow" tip="Goes to a place or an address" onClick={() => void find()}>Find</Button>
               <Button size="small" className="grow" tip="Keeps home and its heading under a name you give" onClick={() => void add()}>Add</Button>
-              <Button size="small" className="grow" disabled={!own.includes(chosen)} onClick={() => void remove()}>Remove</Button>
+              <Button size="small" className="grow" disabled={!chosen || !own.includes(chosen)} onClick={() => void remove()}>Remove</Button>
             </div>
           </Card>
           <Card title="Options">

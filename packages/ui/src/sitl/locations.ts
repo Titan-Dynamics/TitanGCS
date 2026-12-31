@@ -2,6 +2,7 @@
  * Places to start the simulator at: those built in, of which the first is the default, the person's own, under
  * `sitl_saved_locations`, and ArduPilot's.
  */
+import { flatDistance } from '@tgcs/core/mission/geodesy.ts'
 import { ardupilotPlaces } from './ardupilot-places.ts'
 
 export interface Place { Name: string; Lat: number; Lng: number; Heading: number }
@@ -29,6 +30,24 @@ export function parsePlaces(json: string): Place[] {
 export const givenPlaces: readonly Place[] = ardupilotPlaces.map(([Name, Lat, Lng, Heading]) => ({ Name, Lat, Lng, Heading }))
 /** Those built in, the person's own, then ArduPilot's: one of those the person has a place of the same name as gives way to it. */
 export const allPlaces = (own: readonly Place[]): Place[] => [...builtInPlaces, ...own, ...givenPlaces.filter((g) => !own.some((p) => same(p.Name, g.Name)))]
+/** how near a place home is to be at it, in meters: about a field's length */
+export const AT = 500
+/**
+ * The place home is at, which the list of places shows: the one of this name, that was chosen last, if home is that near it,
+ * else the nearest that is; none where home is far from them all. By the maintainer: the list said Apollo XI Field with home
+ * anywhere in the world.
+ */
+export function placeAt(places: readonly Place[], home: { lat: number; lng: number }, name?: string): Place | undefined {
+  const far = (p: Place): number => flatDistance({ lat: p.Lat, lng: p.Lng }, home)
+  const named = places.find((p) => p.Name === name)
+  if (named && far(named) <= AT) return named
+  let best: Place | undefined, least = AT
+  for (const p of places) {
+    const d = far(p)
+    if (d <= least) [best, least] = [p, d]
+  }
+  return best
+}
 /** One of the same name, whatever its case, is replaced. */
 export const addPlace = (list: readonly Place[], p: Place): Place[] => [...list.filter((x) => !same(x.Name, p.Name)), p]
 export function checkName(text: string): string | undefined {
