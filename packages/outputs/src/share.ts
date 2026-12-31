@@ -49,7 +49,7 @@ export function shareWith(o: ShareOptions): { feature: FeatureFactory<typeof sha
   let known: Known[] | undefined
   const joined = new Map<string, Joined>(), running: Running = new Map()
   let web: Server | undefined, page: RequestListener | undefined
-  let server: WebSocketServer | undefined, name = 'Laptop', code: { token: Uint8Array; until: number } | undefined, controller: string | undefined, dashboard: string | undefined
+  let server: WebSocketServer | undefined, name = 'Computer', code: { token: Uint8Array; until: number } | undefined, controller: string | undefined, dashboard: string | undefined
   let changed = (): void => undefined
   let inControl: HostContext['control'] = {}
   let timer: ReturnType<typeof setInterval> | undefined
@@ -109,7 +109,7 @@ export function shareWith(o: ShareOptions): { feature: FeatureFactory<typeof sha
       const list = await load(), before = list.find((k) => k.id === h.device)
       const token = h.token !== undefined && code && code.until > Date.now() && same(h.token, tokenId(code.token)) ? code.token : undefined
       const key = h.token !== undefined ? token && deviceKey(token, h.device) : before && unhex(before.key)
-      if (!key || !same(h.proof, helloProof(key, nonce, h))) return refuse(h.token !== undefined ? 'That code is used up or too old. Scan the one on the laptop now.' : 'The laptop doesn’t know this device any more. Scan its code.')
+      if (!key || !same(h.proof, helloProof(key, nonce, h))) return refuse(h.token !== undefined ? 'That code is used up or too old. Scan the one on the computer now.' : 'The computer doesn’t know this device any more. Scan its code.')
       const device: Known = { id: h.device, name: h.name, key: hex(key) }
       if (token) fresh() // it works once
       known = [...list.filter((k) => k.id !== h.device), device]
@@ -137,7 +137,7 @@ export function shareWith(o: ShareOptions): { feature: FeatureFactory<typeof sha
     const close = o.attach(forDevice({
       postMessage: (r) => tell({ r }),
       onMessage: heard(listeners),
-    }, () => ({ role: me.role, controller: nameOf(controller) ?? 'The laptop' })))
+    }, () => ({ role: me.role, controller: nameOf(controller) ?? 'The computer' })))
     const closeVideo = o.video?.({ postMessage: (v) => tell({ v }), onMessage: heard(videos) }, () => ws.bufferedAmount > BEHIND)
     me.end = () => {
       close()
@@ -169,7 +169,7 @@ export function shareWith(o: ShareOptions): { feature: FeatureFactory<typeof sha
   }
 
   const start = async (as: string) => {
-    name = as.trim() || hostname().replace(/\.(local|lan|home)$/i, '').slice(0, 60) || 'Laptop'
+    name = as.trim() || hostname().replace(/\.(local|lan|home)$/i, '').slice(0, 60) || 'Computer'
     await load()
     if (!server) {
       page = o.page?.()
@@ -198,7 +198,7 @@ export function shareWith(o: ShareOptions): { feature: FeatureFactory<typeof sha
   }
   const stop = async () => {
     clearInterval(timer)
-    for (const id of [...joined.keys()]) drop(id, 'The laptop stopped')
+    for (const id of [...joined.keys()]) drop(id, 'The computer stopped')
     const s = server, h = web
     server = web = code = undefined
     if (s) {

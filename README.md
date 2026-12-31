@@ -69,8 +69,9 @@ missions, parameter files and logs.
 
 <img alt="The same flight on a tablet and a phone" src=".github/screenshots/devices.webp">
 
-- Layouts made for touch. Commands that matter are sent by sliding, not by a stray tap.
-- **Join a laptop**: scan its code and the phone shows the same flight, with video. The laptop decides who has control.
+- A phone has a layout made for touch, where commands that matter are sent by sliding. A tablet has the full interface, or that one if you
+  choose it.
+- **Join a computer**: scan its code and the phone shows the same flight, with video. The computer decides who has control.
 - The Android app connects by itself too, over USB, UDP and TCP.
 
 ### In your colors
@@ -114,7 +115,7 @@ The installers are not signed yet, so the system asks the first time:
 | Linux x64 | 🧪 Built, needs testers | |
 | Android 8 or later | 🧪 Early | USB serial, UDP and TCP links |
 | Chrome and Edge | 🧪 Early | USB serial, Bluetooth and WebSocket links. UDP, TCP, SITL and scripts need the desktop app |
-| iPhone and iPad | 🧪 Early | In the browser, joined to a laptop |
+| iPhone and iPad | 🧪 Early | In the browser, joined to a computer |
 | macOS, Intel | ❌ | No build |
 
 ## Build from source

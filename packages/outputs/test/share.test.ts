@@ -22,7 +22,7 @@ const QUIET = { 'scripts.state': { run: null, output: '' }, 'output.states': [],
 
 /** A device as the interface has it, against the real server. */
 class Device {
-  readonly port = new LaptopPort(() => 'The laptop can’t be reached.')
+  readonly port = new LaptopPort(() => 'The computer can’t be reached.')
   readonly link: LinkClient = createClient(this.port)
   role: Role = 'view'
   controller: string | undefined
@@ -147,7 +147,7 @@ describe('a phone joined to a laptop', () => {
     const a = device('pixel')
     await a.join(await code(), 'control')
     expect(a.role).toBe('view')
-    await expect(arm(a.link)).rejects.toThrow('The laptop has control')
+    await expect(arm(a.link)).rejects.toThrow('The computer has control')
     await expect(a.link.call('vehicle.setMode', { vehicle: 'a/1/1', mode: 'RTL' })).rejects.toThrow()
     expect(none()).toEqual([])
     // it asked with the code; only the laptop's person gives it

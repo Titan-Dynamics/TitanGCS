@@ -26,7 +26,7 @@ export async function dial(to: JoinCode | Laptop, self: Self, want: Role, heard:
       last = e
     }
   }
-  throw last instanceof Error ? last : new Error('The laptop has no address')
+  throw last instanceof Error ? last : new Error('The computer has no address')
 }
 function one(host: string, to: JoinCode | Laptop, self: Self, want: Role, heard: Heard, open: OpenSocket, silent: number): Promise<Session> {
   const token = 'token' in to ? to.token : undefined, key = 'token' in to ? deviceKey(to.token, self.id) : to.key

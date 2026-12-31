@@ -57,7 +57,7 @@ function self() {
 let own: Port | undefined, session: Session | undefined, run = 0, timer: ReturnType<typeof setTimeout> | undefined
 /** This device's own link host, to go back to. */
 export const ownLinkHost = (port: Port): void => { own = port }
-const port = new LaptopPort(() => `${useLaptop.getState().name || 'The laptop'} can't be reached.`), videoPort = new LaptopPort(() => 'The laptop can’t be reached.', (v) => ({ v }))
+const port = new LaptopPort(() => `${useLaptop.getState().name || 'The computer'} can't be reached.`), videoPort = new LaptopPort(() => 'The computer can’t be reached.', (v) => ({ v }))
 
 async function connect(to: JoinCode | Laptop, want: Role): Promise<void> {
   const mine = ++run

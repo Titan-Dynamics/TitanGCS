@@ -9,7 +9,7 @@ export interface VideoFrom { now(): VideoClient | undefined; follow(cb: (c: Vide
 
 /** An address may have a password in it, and a capture device or a pipeline's pictures don't leave the laptop. */
 export function forOthers(s: VideoStatus): VideoStatus {
-  if (s.source?.kind === 'device' || s.source?.kind === 'pipeline') return { ...s, source: null, state: 'error', width: 0, height: 0, name: '', error: `${s.source.kind === 'device' ? 'A capture device’s' : 'A pipeline’s'} video is shown on the laptop only.` }
+  if (s.source?.kind === 'device' || s.source?.kind === 'pipeline') return { ...s, source: null, state: 'error', width: 0, height: 0, name: '', error: `${s.source.kind === 'device' ? 'A capture device’s' : 'A pipeline’s'} video is shown on the computer only.` }
   const clean = (t: string) => t.replace(/\/\/[^/\s]*@/g, '//').replace(/\?\S*/g, '')
   return { ...s, name: clean(s.name), error: clean(s.error), source: s.source && { kind: 'hls', url: '' } }
 }

@@ -12,7 +12,7 @@ export function LaptopCard() {
   const joined = l.status === 'joined' || l.status === 'lost'
   return (
     <>
-      <div className="sec"><h3 className="cap">Laptop</h3></div>
+      <div className="sec"><h3 className="cap">Computer</h3></div>
       {joined ? (
         <Card className="lcard">
           <div className="fx g8"><Icon name="monitor" /><span className="bb el grow">{l.name}</span>{l.status === 'lost' ? <Tag tone="bad">Not reached</Tag> : l.role === 'control' ? <Tag tone="accent">You have control</Tag> : <Tag>View only</Tag>}</div>
@@ -20,9 +20,9 @@ export function LaptopCard() {
         </Card>
       ) : (
         <Card className="lcard">
-          <span className="t2">See and fly the aircraft over the laptop’s link, on the same Wi-Fi.</span>
+          <span className="t2">See and fly the aircraft over the computer’s link, on the same Wi-Fi.</span>
           <div className="fx g8">
-            <Button busy={l.status === 'joining'} onClick={() => setScan(true)}>Scan the Laptop’s Code</Button>
+            <Button busy={l.status === 'joining'} onClick={() => setScan(true)}>Scan the Computer’s Code</Button>
             {l.known !== undefined && <Button disabled={l.status === 'joining'} onClick={() => void joinKnown().catch((e: unknown) => showError(`Could not join ${l.known}`, e))}>Join {l.known}</Button>}
           </div>
         </Card>
@@ -68,8 +68,8 @@ export function Join({ offer, onClose }: { offer?: JoinCode; onClose(): void }) 
     })
   }
   if (!code) return (
-    <Dialog title="Scan the Laptop’s Code" width={460} onClose={onClose}>
-      <span className="t2">On the laptop: Connection, Phones and Tablets.</span>
+    <Dialog title="Scan the Computer’s Code" width={460} onClose={onClose}>
+      <span className="t2">On the computer: Connection, Phones and Tablets.</span>
       <Camera onRead={read} />
       <label className="col g4"><span className="t2">Or paste the code’s address</span><Field value={text} onChange={read} placeholder="http://…/#join?…" /></label>
       {text !== '' && <span className="rd" role="alert">That is not a code of TitanGCS.</span>}
@@ -77,11 +77,11 @@ export function Join({ offer, onClose }: { offer?: JoinCode; onClose(): void }) 
   )
   return (
     <Dialog title={`Join ${code.name}`} width={460} onClose={onClose} footer={<><Button size="large" onClick={onClose}>Cancel</Button><Button size="large" variant="primary" busy={busy} onClick={join}>Join</Button></>}>
-      <span className="t2">Check that the laptop shows the same words:</span>
+      <span className="t2">Check that the computer shows the same words:</span>
       <span className="share-words">{wordsOf(code)}</span>
       <Segmented label="What this device does" look="accent" value={want} onChange={setWant} options={[{ value: 'view', label: 'View' }, { value: 'control', label: 'Control' }]} />
-      <span className="t2">{want === 'view' ? 'The map, HUD and messages. Nothing can be sent to the aircraft.' : 'Also fly it. The laptop has to agree.'}</span>
-      <label className="col g4"><span className="t2">This device’s name on the laptop</span><Field value={name} onChange={setName} /></label>
+      <span className="t2">{want === 'view' ? 'The map, HUD and messages. Nothing can be sent to the aircraft.' : 'Also fly it. The computer has to agree.'}</span>
+      <label className="col g4"><span className="t2">This device’s name on the computer</span><Field value={name} onChange={setName} /></label>
     </Dialog>
   )
 }

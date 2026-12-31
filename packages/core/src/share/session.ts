@@ -92,7 +92,7 @@ export function readJoinLink(link: string): JoinCode | undefined {
   }))
   const hosts = (q.get('h') ?? '').split(',').filter((h) => /^\d{1,3}(\.\d{1,3}){3}$/.test(h)), port = Number(q.get('p')), token = q.get('t') ?? ''
   if (!hosts.length || !Number.isInteger(port) || port < 1 || port > 65535 || !/^[0-9a-f]{32}$/.test(token)) return undefined
-  let name = 'Laptop'
+  let name = 'Computer'
   try {
     name = decodeURIComponent(q.get('n') ?? name)
   } catch { /* only what it is called */ }

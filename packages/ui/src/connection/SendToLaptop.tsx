@@ -25,14 +25,14 @@ export function SendToLaptop() {
       await openRadio(id)
       await link.call('mirror.add', { to: { kind: 'native', id, label }, write: false })
     } catch (e) {
-      await showError('Could not send to the laptop', e)
+      await showError('Could not send to the computer', e)
     } finally { setBusy(false) }
   }
   return (
     <>
-      <div className="sec"><h3 className="cap">Send it to a laptop</h3></div>
+      <div className="sec"><h3 className="cap">Send it to a computer</h3></div>
       {state?.links.map((l) => <Card row key={l.id}><Icon name="monitor" /><div className="col grow"><span className="bb el">{l.address}</span><span className="s12 t2">{l.status}, UDP</span></div><Button onClick={() => void link.call('mirror.remove', { id: l.id }).catch((e: unknown) => showError('Could not stop it', e))}>Stop</Button></Card>)}
-      <div className="fx g8"><div className="grow"><Field value={to} onChange={setTo} aria-label="The laptop’s address" placeholder="192.168.1.20" /></div><Button busy={busy} disabled={!host || port < 1 || port > 65535} onClick={() => void start()}>Send</Button></div>
+      <div className="fx g8"><div className="grow"><Field value={to} onChange={setTo} aria-label="The computer’s address" placeholder="192.168.1.20" /></div><Button busy={busy} disabled={!host || port < 1 || port > 65535} onClick={() => void start()}>Send</Button></div>
     </>
   )
 }

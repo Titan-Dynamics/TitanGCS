@@ -35,7 +35,7 @@ export function reportVideo(channel: VideoChannel, run: number, r: { width?: num
   const s = useVideo.getState()[channel]
   if (s.run === run) useVideo.setState({ [channel]: { ...s, ...r, state: r.error ? 'error' : 'playing' } })
 }
-const own = (): void => { if (fromLaptop()) throw new Error('This is done on the laptop.') }
+const own = (): void => { if (fromLaptop()) throw new Error('This is done on the computer.') }
 
 export const useVideo = create<Record<VideoChannel, VideoStatus>>(() => {
   const take = (s: VideoStatus): void => { if (!fromLaptop()) useVideo.setState({ [s.channel]: s }) }

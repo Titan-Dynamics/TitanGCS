@@ -50,7 +50,7 @@ function FromLaptop() {
   return (
     <div className="vtab">
       <div className="vtop"><div className="vstatus" role="status"><i className={cx('vdot', tone)} /><span className="vstate">{text}</span></div></div>
-      <p className="t2 m0">The laptop’s video is shown behind the HUD. Start and stop it on the laptop.</p>
+      <p className="t2 m0">The computer’s video is shown behind the HUD. Start and stop it on the computer.</p>
       <Display />
     </div>
   )

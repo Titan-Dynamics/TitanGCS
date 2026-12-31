@@ -39,7 +39,7 @@ function firmware(method: string, params: unknown): boolean {
 export function answerTo(role: Role, controller: string, method: string, params: unknown): Answer {
   if (Object.hasOwn(OWN, method)) return { say: OWN[method] }
   if (VIEW.has(method)) return { pass: true }
-  if (!CONTROL.has(method) || firmware(method, params)) return { refuse: 'This is done on the laptop.' }
+  if (!CONTROL.has(method) || firmware(method, params)) return { refuse: 'This is done on the computer.' }
   return role === 'control' ? { pass: true } : { refuse: `${controller} has control. Ask for control first.` }
 }
 
