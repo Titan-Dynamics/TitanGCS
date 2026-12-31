@@ -39,6 +39,16 @@ export class Relief {
   }
   /** Brings it to a place of the world, `reach` each way; true while there is more to look up. What it had stays until all of it is there. */
   update(x: number, y: number, reach: number): boolean {
+    // with no terrain the map is flat: all of it is at 0, and there is nothing to look up
+    if (!this.#map.getTerrain()) {
+      if (this.#at) {
+        this.#at = this.#wanted = ''
+        this.#heights.fill(0)
+        this.#pixels.fill(0)
+        this.texture.needsUpdate = true
+      }
+      return false
+    }
     const n = this.#points, step = 2 ** Math.ceil(Math.log2(reach / ((n - 1) / 2)))
     const i0 = Math.round(x / step) - (n - 1) / 2, j0 = Math.round(y / step) - (n - 1) / 2, at = `${step}:${i0}:${j0}`
     if (this.#whole && at === this.#wanted) return false
