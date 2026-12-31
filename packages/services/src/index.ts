@@ -97,6 +97,7 @@ export class ServicesHost {
         if (s.sitlDir !== undefined) sitl.ownDir = s.sitlDir || undefined
       },
       'tiles.providers': () => tiles.list(),
+      'tiles.status': () => tiles.status,
       'tiles.prefetch': async (p, ctx) => {
         // TP TilePrefetcherMenu's name
         const name = `Area ${((p.area.north + p.area.south) / 2).toFixed(4)}, ${((p.area.west + p.area.east) / 2).toFixed(4)}`

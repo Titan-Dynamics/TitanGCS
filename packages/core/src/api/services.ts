@@ -129,6 +129,8 @@ export const servicesMethods = {
   ...sshMethods,
   ...pluginServicesMethods,
   'tiles.providers': method(z.object({})).returns<MapProvider[]>(),
+  /** The map's downloads: how many wait, how many run, and how many may at once. */
+  'tiles.status': method(z.object({})).returns<{ queued: number; inFlight: number; atOnce: number }>(),
   /** Downloads an area for offline use, as TP's Prefetch. */
   'tiles.prefetch': method(z.object({ provider: z.string(), area, minZoom: z.number().int(), maxZoom: z.number().int() }))
     .returns<{ fetched: number; failed: number }, Progress>(),

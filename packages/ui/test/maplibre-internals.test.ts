@@ -43,6 +43,15 @@ const internals: [string, RegExp][] = [
   ['Map.terrain.tileManager.update(camera, world, terrain)', /\bthis\.terrain\.tileManager\.update\(this\._camera\.projectedCamera,/],
   ['TerrainTileManager.update has the heights’ own tiles chosen first, for the same camera', /\bupdate\((\w+),(\w+),(\w+)\)\{this\.tileManager\.update\(\1,\2,\3\),this\._renderableTilesKeys=\[\]/],
   ['the camera’s place as the tiles are chosen: by its center, elevation, pitch and distance', /\.worldZFromAltitude\(1,\w+\),\w+=\w+\*\w+\.worldSize,\w+=\w+\.cameraToCenterDistance\/\w+;return \w+\(\w+\.worldFromLngLat\(\w+\.lng,\w+\.lat,\w+\.elevation\),\w+\.pitch,\w+\.bearing,/],
+  // drawingOf and DrawnTile
+  ['Map._render(time) as a frame calls it', /\bthis\._render\(\w+\)/],
+  ['Map.painter.renderToTexture made anew with the terrain', /\bthis\.painter\.renderToTexture=new \w+\(this\.painter,this\.terrain\)/],
+  ['RenderToTexture.rttSize by Terrain.qualityFactor', /\bthis\.rttSize=\w+\.tileManager\.tileSize\*\w+\.qualityFactor\b/],
+  ['RenderToTexture.prepareForRender and renderLayer', /\bprepareForRender\([^)]*\)\{[\s\S]*?\brenderLayer\(/],
+  ['TerrainTileManager.getRenderableTiles', /\bgetRenderableTiles\(\)\{return this\._renderableTilesKeys\.map/],
+  ['TileManager._inViewTiles.getAllTiles', /\bthis\._inViewTiles\.getAllTiles\(\)/],
+  ['TileManager._outOfViewCache of so many', /\bthis\._outOfViewCache\.setMaxSize\(/],
+  ['Tile.rttObjects', /\brttObjects\b/],
   // terrain.ts: the heights' coarser tiles, down to the fifth zoom, are asked for with every one in view
   ['TileManager._addTerrainIdealTiles', /\b_addTerrainIdealTiles\(\w+\)\{/],
 ]

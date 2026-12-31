@@ -71,6 +71,8 @@ function lacks(source: keyof typeof lacking, key: string, at: At | undefined): v
   if (of.size > LACKING) of.delete(of.keys().next().value!)
   again ??= setTimeout(refresh, AGAIN_MS)
 }
+/** how many of the ground's tiles wait for heights of their own */
+export const waitingHeights = (): number => lacking[DEM].size
 function refresh(): void {
   again = lacking[DEM].size + lacking[COLORS].size > 0 ? setTimeout(refresh, AGAIN_MS) : undefined
   for (const m of maps) {

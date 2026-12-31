@@ -72,6 +72,8 @@ export class Poses {
   constructor(map: GlMap) {
     this.#map = map
   }
+  /** how many times the scene's origin has moved */
+  get moves(): number { return this.#frame.version }
   way(key: string): readonly Flown[] {
     return this.#views.get(key)?.way ?? []
   }

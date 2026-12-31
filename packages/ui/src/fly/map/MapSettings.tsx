@@ -19,6 +19,7 @@ import { HOUR, TIME_OF_DAY } from '../../map/daylight.ts'
 import { allKeys as all3D, COLOR, COLOR2, defaults as in3D, hasOwnColors, keys as keys3D, toArgb, useMap3D } from '../../map3d/settings.ts'
 import { COORD_SYSTEMS, coordSystem } from '../../map/coords.ts'
 import { css } from '../../theme/tokens.ts'
+import { STATS } from './Nerds.tsx'
 
 /**
  * Each line with the setting that draws it. TP's window has Direction to WP and Target Heading the other way round: there,
@@ -39,7 +40,7 @@ const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
   'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'MapType', ELEVATION_SOURCE, 'mapCache',
   'Weather_Wind', WIND_HEIGHT, CLOUDS, TIME_OF_DAY, HOUR, 'Weather_Rain', 'showairports', 'ShowNoFly', SHOW_COT, 'showtfr', 'enableadsb', ADSB_MOST, ADSB_MODELS, 'ClickSwapMAV',
-  ...all3D.filter((k) => k !== keys3D.hud), HAZE, TRACKPAD,
+  ...all3D.filter((k) => k !== keys3D.hud), HAZE, TRACKPAD, STATS,
 ]
 /**
  * The one map's settings: TP's Map2DSettingsDialog.cs and what the tilted map takes of its Map3DSettingsDialog.cs.
@@ -104,7 +105,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
         <div className="col g16">
           <Group title="Map">
             <Line label="Type"><ProviderPicker /></Line>
-            <Line label="Elevation" info="Not the terrain sent to vehicles."><Select label="Elevation" value={elevationSource(elevation)} onChange={setElevation} width={150} options={ELEVATION_SOURCES.map((v) => ({ value: v, label: v }))} /></Line>
+            <Line label="Elevation" info="Ground heights for the map. Fused: SRTM up close, Mapzen farther out and where SRTM has none. SRTM: 30 m detail, large downloads. Mapzen: worldwide, small downloads. Vehicles are always sent SRTM."><Select label="Elevation" value={elevationSource(elevation)} onChange={setElevation} width={150} options={ELEVATION_SOURCES.map((v) => ({ value: v, label: v }))} /></Line>
             <Line label="Track length"><NumberField value={track} onChange={setTrack} min={100} max={200000} step={100} width={110} aria-label="Track length" /></Line>
             <Line label="Map access"><Select label="Map access" value={access} onChange={setAccess} width={150} options={[{ value: 'ServerAndCache', label: 'Server and cache' }, { value: 'ServerOnly', label: 'Server only' }, { value: 'CacheOnly', label: 'Cache only' }]} /></Line>
             <div className="fx g8">
@@ -143,6 +144,9 @@ export function MapSettings({ onClose }: { onClose(): void }) {
           </Group>
           <Group title="Swarm">
             <Toggle label="Click on vehicle to select" setting="ClickSwapMAV" off />
+          </Group>
+          <Group title="System">
+            <Toggle label="Stats for nerds" setting={STATS} off />
           </Group>
         </div>
       </div>

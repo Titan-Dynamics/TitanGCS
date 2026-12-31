@@ -35,6 +35,7 @@ import { fastRef, readField, selectVehicle, useAllFields, useField, useHasPlace,
 import { flyToCoords, flyToHere, jumpToTag, pointCameraAtCoords, pointCameraHere, setHomeHere, setOriginHere, takeoff, triggerCamera, type Point } from './commands.tsx'
 import { WherePill } from '../../map/WherePill.tsx'
 import { MapSettings, TRACK, WIND_UNIT } from './MapSettings.tsx'
+import { NerdStats } from './Nerds.tsx'
 import { sitlHere } from '../../sitl/home.ts'
 import { RemoteIdStatus } from '../../windows/outputs/RemoteIdStatus.tsx'
 import { MapPictures } from '../../windows/outputs/web-images.ts'
@@ -160,6 +161,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
           </div>
           <Free over><ZoomRail /></Free>
           <Radar />
+          <NerdStats />
           <Corners />
           {/* the wind's dial, and beside it the scale over the position; those at the left without it */}
           <div className="fly-where">

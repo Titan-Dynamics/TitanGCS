@@ -34,7 +34,7 @@ Tests: **U** `packages/core/test/map3d/{terrain,scene,overlays}.test.ts` (TP's T
 | P-3D-06 | POIs and rally points in the 2D map's pictures (the disc in the POI's color, the purple disc with a white R: `GMapMarkerPOI.Draw`, `GMapMarkerRallyPt.Draw`), square to the camera, their names under the mouse (TP `68c53725c`) | `Overlays/PointsOverlay.cs` | E, L; `packages/core/test/poi/poi.test.ts` for the outline's color |
 | P-3D-06 | The turn arc for planes only (TP `43e057b72`) | `Common.IsPlane` | U went with the old engine, which the maintainer took out: MapLibre draws the 3D map |
 | P-3D-10 | A telemetry log shows in it | `Map3D.Vehicles.cs` | S, with a log of a vehicle on the ground. Speed, pause and rewind: not proven |
-| P-3D-11 | Stats For Nerds | `Map3D.cs` | E |
+| P-3D-11 | Stats For Nerds | `Map3D.cs` | E, on the one map again: `fly/map/Nerds.tsx`, `map/nerds.ts`; `apps/desktop/tests/stats.spec.ts`, `packages/ui/test/frame-stats.test.ts` |
 | P-3D-12 | Hidden: nothing is drawn. No vehicle: one picture a second | `Map3D.cs` | E |
 | P-3D-12 | Memory freed after a minute hidden | `Map3D.cs` | not proven in the app; U for the terrain's own went with the old engine, which the maintainer took out: MapLibre draws the 3D map |
 | P-3D-12 | Goes back to the 2D map's place on disconnect | `Map3D.cs` | S |
@@ -69,7 +69,7 @@ By the maintainer the 2D map and this one are one: `packages/ui/src/map`, MapLib
 | Chase starts 3.4 lengths of the model behind it and a third of one above, every time; the wheel goes a tenth nearer or further with each notch | `fly/map/chase.ts` | not looked at since |
 | PLAN's compass: its needle points north, a press turns the map north up. FLY has Re-center for that | `map/NorthButton.tsx` | L: turned 60°, back to 0 after a press |
 
-Not as the 2D map had them: a leg's dashes (jumps and takeoff legs are solid), the casing under the legs, the part of the leg behind the vehicle in another color, ADS-B pictures as flat pictures (each is a solid now). Not on the one map yet: the HUD over the map, Stats For Nerds, legs that follow the ground for terrain altitudes, loiter circles at their height, what plugins, KML, photos and the gimbal draw (on the ground as before). The old engine was taken out by the maintainer, and MapLibre draws the 3D map: what is left in `packages/ui/src/map3d` is its settings (`settings.ts`), the vehicles' models (`sources.ts`, read in `model.worker.ts`), the vehicles the link host knows (`vehicles.ts`) and the clouds' shader (`gl/shaders.ts`). The app tests that count on the flat map's lines and settings names are stale.
+Not as the 2D map had them: a leg's dashes (jumps and takeoff legs are solid), the casing under the legs, the part of the leg behind the vehicle in another color, ADS-B pictures as flat pictures (each is a solid now). Not on the one map yet: the HUD over the map, legs that follow the ground for terrain altitudes, loiter circles at their height, what plugins, KML, photos and the gimbal draw (on the ground as before). The old engine was taken out by the maintainer, and MapLibre draws the 3D map: what is left in `packages/ui/src/map3d` is its settings (`settings.ts`), the vehicles' models (`sources.ts`, read in `model.worker.ts`), the vehicles the link host knows (`vehicles.ts`) and the clouds' shader (`gl/shaders.ts`). The app tests that count on the flat map's lines and settings names are stale.
 
 ## Speed
 
