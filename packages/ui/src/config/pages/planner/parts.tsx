@@ -18,5 +18,5 @@ export function UnitSettings({ onCard, width, wide = width }: { onCard?: boolean
 /** The system ID this station speaks as: the setting gcsid, 255 until it is changed. */
 export function GcsId({ onCard, small, width = 130 }: { onCard?: boolean; small?: boolean; width?: number }) {
   const [gcs, setGcs] = useSetting('gcsid', 255)
-  return <KeyValue name="GCS ID"><NumberField aria-label="GCS ID" onCard={onCard} small={small} width={width} min={1} max={4294967295} value={gcs} onChange={(v) => setGcs(Math.trunc(v))} /></KeyValue>
+  return <KeyValue name="GCS ID"><NumberField aria-label="GCS ID" onCard={onCard} small={small} width={width} min={1} max={255} value={gcs} onChange={(v) => setGcs(Math.trunc(v))} /></KeyValue>
 }
