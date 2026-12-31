@@ -7,10 +7,10 @@ export interface Room { pad: number; gap: number; /** the most in a row; 0: as m
 const ASPECT = 2
 /**
  * What rows of unlike length cost, in the same measure as a tile's shape, where twice too wide or twice too high is 0.69: a
- * grid whose rows all have as many tiles is taken unless one that hasn't is that much nearer the shape. By the maintainer;
- * TP's goes by the shape alone, and has full rows only for an even number of tiles.
+ * grid whose rows all have as many tiles is taken unless one that hasn't is that much nearer the shape. By the maintainer.
+ * More than 0.5, as far from the shape as fifteen tiles are both 3 and 5 across, in a panel right between the two.
  */
-const RAGGED = 0.5
+const RAGGED = 0.7
 /** the narrowest a tile of a theme's columns gets before there are fewer of them, in a panel narrower than WIDE */
 const NARROW = 100, WIDE = 560
 /** in a tile: at its sides, over its label and under its number */

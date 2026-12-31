@@ -46,6 +46,13 @@ describe('the tiles fill the room', () => {
     expect(rowsOf(arrange(13, 1235, 680)).map((r) => r.length)).toEqual([4, 3, 3, 3])
     expect(rowsOf(arrange(11, 900, 300)).map((r) => r.length)).toEqual([4, 4, 3])
   })
+  it('the fifteen it starts with are in full rows, in a panel of any usual shape', () => {
+    const ragged: string[] = []
+    for (const height of [300, 460, 690]) for (let width = height; width <= height * 4; width += 10) {
+      if (new Set(rowsOf(arrange(15, width, height)).map((r) => r.length)).size > 1) ragged.push(`${width} x ${height}`)
+    }
+    expect(ragged).toEqual([])
+  })
   it('or in the theme’s columns, fewer in a narrow panel, and each stays in its own', () => {
     const rows = (count: number, width: number) => rowsOf(arrangeIn(count, width, 448, { pad: 4, gap: 4, columns: 5 }))
     expect(rows(15, 649).map((r) => r.length)).toEqual([5, 5, 5])
