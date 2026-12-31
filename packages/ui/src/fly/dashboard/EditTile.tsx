@@ -1,9 +1,12 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { hex, readColor } from '@tgcs/core/theme/color.ts'
 import { COLORS, tileOf, type AlertWhen, type DashboardTile } from '@tgcs/core/dashboard/tiles.ts'
-import { CLOCK, findUnit, fromBase, toBase, unitsOf, type PlannerUnits } from '@tgcs/core/dashboard/units.ts'
+import { CLOCK, findUnit, fromBase, plannerUnits, toBase, unitsOf } from '@tgcs/core/dashboard/units.ts'
 import { decimalsIn, hasUnits, isMeasure, unitFor, valueOf } from '@tgcs/core/dashboard/values.ts'
 import { Button, Combobox, Dialog, Field, NumberField, Select, Tick, type Option } from '../../components/index.ts'
+import { useUnits } from '../../stores/index.ts'
+import { useLook } from '../../theme/theme.ts'
+import { useCustomNames } from './live.ts'
 import { valueOptions } from './ValueList.tsx'
 import { smoothChoices } from '../inspector/graph.ts'
 
@@ -14,14 +17,23 @@ const MOST = 1e7
 const colorName = (color: string): string => (!readColor(color) ? 'None' : color.startsWith('#') ? color.toUpperCase() : color.replace(/(?<=[a-z])(?=[A-Z])/g, ' '))
 
 /** TP DashboardTileWindow.cs. The tile shows each change as it is made; Cancel, or Escape, puts it back as it was. */
-export function EditTile({ tile, bars, planner, customNames, onChange, onRemove, onDone, onCancel }: {
-  tile: DashboardTile; /** the theme draws bars */ bars: boolean; planner: PlannerUnits; customNames: ReadonlyMap<string, string>; onChange(tile: DashboardTile): void; onRemove(): void; onDone(): void; onCancel(): void
+export function EditTile({ tile: kept, onChange, onRemove, onDone: done, onCancel }: {
+  tile: DashboardTile; onChange(tile: DashboardTile): void; onRemove(): void; onDone(tile: DashboardTile): void; onCancel(): void
 }) {
+  const units = useUnits(), planner = useMemo(() => plannerUnits(units), [units]), customNames = useCustomNames(), /* the theme draws bars */ bars = useLook((s) => s.tile.range === 'bar')
+  const [tile, setTile] = useState(kept), latest = useRef(kept)
+  const show = (next: DashboardTile) => {
+    latest.current = next
+    setTile(next)
+    onChange(next)
+  }
+  // with what the field being left has just given it
+  const onDone = () => done({ ...latest.current, label: latest.current.label.trim() })
   const options = useMemo(() => valueOptions(customNames, planner), [customNames, planner])
   const value = valueOf(tile.value), unit = value && unitFor(value, tile.unit, planner), measure = value !== undefined && isMeasure(value)
   // levels and a bar's ends are typed in the tile's unit, or minutes for a clock
   const typed = unit?.key === CLOCK ? findUnit('time', 'min', planner) : unit
-  const change = (more: Partial<DashboardTile>) => onChange({ ...tile, ...more })
+  const change = (more: Partial<DashboardTile>) => show({ ...latest.current, ...more })
   const row = (name: string, cell: ReactNode, inside = false) => <div className={inside ? 'line in' : 'line'}><span>{name}</span>{cell}</div>
   const number = (name: string, key: 'barFrom' | 'barTo' | 'caution' | 'warning') => (
     <NumberField
@@ -50,7 +62,7 @@ export function EditTile({ tile, bars, planner, customNames, onChange, onRemove,
     >
       <div className="dash-edit">
         {/* another value starts as that value is shown */}
-        {row('Value', <Combobox onCard label="Value" options={options} value={tile.value} onChange={(v) => onChange(tileOf(v, { color: tile.color, trend: tile.trend, caution: NaN, warning: NaN }))} />)}
+        {row('Value', <Combobox onCard label="Value" options={options} value={tile.value} onChange={(v) => show(tileOf(v, { color: tile.color, trend: tile.trend, caution: NaN, warning: NaN }))} />)}
         {row('Label', <Field onCard aria-label="Label" value={tile.label} placeholder={value?.label ?? ''} onChange={(v) => change({ label: v })} />)}
         {value && hasUnits(value) && row('Units', (
           <Select onCard label="Units" value={tile.unit} onChange={(v) => change({ unit: v })} options={[{ value: '', label: `Default (${unitFor(value, '', planner)!.name})` }, ...unitsOf(value.quantity).map((u) => ({ value: u.key, label: u.name }))]} />

@@ -47,6 +47,25 @@ export function onScreenShown(screen: Screen | undefined, listener: (shown: bool
   })
 }
 
+let moving = false
+const movers = new Set<() => void>()
+/**
+ * FLY's panels are on their way to other places (fly/layout/Canvas.tsx): the map, the HUD and the video in them rest meanwhile, as
+ * the pictures they are, and are drawn as they are now once the panels are there.
+ */
+export function setPanelsMoving(on: boolean): void {
+  if (on === moving) return
+  moving = on
+  for (const l of [...movers]) l()
+}
+export const panelsMoving = (): boolean => moving
+/** Calls `listener` as they start and as they are there. Returns what stops it. */
+export const onPanelsMoving = (listener: () => void): (() => void) => {
+  movers.add(listener)
+  return () => void movers.delete(listener)
+}
+export const usePanelsMoving = (): boolean => useSyncExternalStore(onPanelsMoving, panelsMoving, panelsMoving)
+
 /**
  * The screen a component is on: Shell.tsx puts each of its screens in one. There is none outside them (the top bar, a window over
  * the screens, a window of its own), and what is there is in sight as long as the window is. A portal keeps the screen it came from.

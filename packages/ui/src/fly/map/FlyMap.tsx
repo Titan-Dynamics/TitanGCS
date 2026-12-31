@@ -1,5 +1,6 @@
 import type { MapMouseEvent } from 'maplibre-gl'
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { onPanelsMoving, panelsMoving } from '../../shell/shown.ts'
 import { TakLayer } from '../../map/tak.tsx'
 import { DowdingLayer, dowdingMenu } from '../dowding/index.tsx'
 import { speechConversion } from '@tgcs/core/state/speech.ts'
@@ -41,6 +42,7 @@ import { AdsbLayer } from '../../map/airspace/AdsbLayer.tsx'
 import { Radar } from '../../map/airspace/Radar.tsx'
 import { AisLayer } from '../../map/airspace/AisLayer.tsx'
 import { clickTaken, takeClick } from '../../map/clicks.ts'
+import { Corners } from './Corners.tsx'
 import { hideMark, pinMark } from '../../map/PointerMark.tsx'
 import { insertPoi, PoiLayer, poiMenu } from '../../map/poi/PoiLayer.tsx'
 import { KmlLayer } from '../../plan/kml-overlay.tsx'
@@ -157,6 +159,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
           </div>
           <Free over><ZoomRail /></Free>
           <Radar />
+          <Corners />
           {/* the wind's dial, and beside it the scale over the position; those at the left without it */}
           <div className="fly-where">
             {wind && <Wind />}
@@ -246,6 +249,8 @@ function FpvHud() {
   // were under them. By as much at both ends, the more of the two, so that its middle stays the middle of the view, where
   // the camera looks; and by no more than a quarter of the map
   const map = useMap()
+  // how its picture goes along with a panel that moves is by its view (layout/layout.css)
+  useLayoutEffect(() => { map.getContainer().parentElement!.dataset['view'] = mode }, [map, mode])
   const [inset, setInset] = useState(0)
   useEffect(() => {
     if (!there) return
@@ -253,14 +258,18 @@ function FpvHud() {
     if (!box) return
     const top = box.querySelector('.fly-top'), foot = box.querySelector('.fly-where')
     const measure = () => {
+      if (panelsMoving()) return
       const all = box.getBoundingClientRect(), over = top?.getBoundingClientRect(), under = foot?.getBoundingClientRect()
-      const most = Math.max(over ? over.bottom - all.top : 0, under ? all.bottom - under.top : 0)
-      setInset(Math.round(Math.min(most + CLEAR_OF, all.height / 4)))
+      // in the page's own pixels: the screen is drawn smaller while its layout is edited (layout/Canvas.tsx)
+      const drawn = all.width / box.offsetWidth || 1
+      const most = Math.max(over ? over.bottom - all.top : 0, under ? all.bottom - under.top : 0) / drawn
+      setInset(Math.round(Math.min(most + CLEAR_OF, box.offsetHeight / 4)))
     }
     const sizes = new ResizeObserver(measure)
     for (const el of [box, top, foot]) if (el) sizes.observe(el)
+    const arrived = onPanelsMoving(measure)
     measure()
-    return () => sizes.disconnect()
+    return () => { sizes.disconnect(); arrived() }
   }, [map, there])
   return there ? <div className={on ? 'fly-hudover on' : 'fly-hudover'} style={{ transitionDuration: `${HUD_FADE}ms`, top: inset, bottom: inset, '--inset': `${inset}px` } as CSSProperties}><HudPane overlay /></div> : null
 }

@@ -97,7 +97,7 @@ test('the dashboard: Titan Planner’s tiles, moved by dragging, edited in their
 
   // the menu is TP's: a tile goes, and another comes after the one pressed
   await tiles.nth(1).click({ button: 'right' })
-  await expect(page.getByRole('menuitem')).toHaveText(['Add', 'Edit', 'Remove', 'Reset'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Add', 'Edit', 'Remove', 'Reset', 'Columns and Rows'])
   await choose(page, 'Remove')
   await expect(tiles).toHaveCount(14)
   await tiles.nth(0).click({ button: 'right' })
@@ -243,6 +243,8 @@ test('the HUD: its three styles, the marks that open their windows, its menu and
   await shot(page, 'hud-swapped')
   await menu('Swap With Map')
   await expect.poll(async () => (await box()).width).toBeCloseTo(small, 0)
+  // the panels go to their places
+  await expect(page.locator('.fly-panel.held')).toHaveCount(0)
 
   // a double-click takes it out
   const b = await box(), out = app.waitForEvent('window')

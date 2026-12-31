@@ -6,6 +6,7 @@ import { BLINK_MS } from '../hud/titan/rules.ts'
 import { Tag } from '../components/Tag.tsx'
 import { cx } from '../components/cx.ts'
 import { JoystickChip } from '../joystick/JoystickChip.tsx'
+import { LayoutButton } from '../fly/layout/LayoutButton.tsx'
 import { useConnections, useField, useSelectedVehicle, useVehicleList, vehicleName } from '../stores/vehicles.ts'
 import { Icon } from '../theme/Icon.tsx'
 import { useShellActions } from './actions.ts'
@@ -27,6 +28,7 @@ export function TopBar({ panelOpen, onTogglePanel }: { panelOpen: boolean; onTog
       {vehicle && <VehicleState key={vehicle.key} vehicle={vehicle} />}
       <JoystickChip />
       <span className="grow" />
+      <LayoutButton />
       <Chip aria-label={`Search everything, ${key}`} data-tip={`Search everything, ${key}`} style={{ padding: '0 9px' }} disabled={!search} onClick={search}><Icon name="search" /></Chip>
       <ConnectionChip vehicle={vehicle} open={panelOpen} onClick={onTogglePanel} />
     </header>

@@ -62,6 +62,10 @@ describe('the tiles fill the room', () => {
     expect(narrow[3]!.map((c) => c.left)).toEqual(narrow[0]!.slice(0, 3).map((c) => c.left))
     expect([rows(6, 649), rows(3, 649)].map((all) => all.map((r) => r.length))).toEqual([[3, 3], [3]])
   })
+  it('or in the columns and rows that were picked, each place there however many tiles there are', () => {
+    const rows = (count: number, columns: number, high: number) => rowsOf(arrangeIn(count, 1400, 76, { pad: 4, gap: 4, columns: 5, grid: { columns, rows: high } })).map((r) => r.length)
+    expect([rows(15, 8, 1), rows(3, 8, 1), rows(15, 4, 2), rows(0, 2, 1)]).toEqual([[8], [8], [4, 4], [2]])
+  })
   it('with none there is the place of one, to add it', () => {
     expect(arrange(0, 300, 200)).toEqual(arrange(1, 300, 200))
     expect(arrange(1, 300, 200)).toEqual([{ left: PAD, top: PAD, right: 300 - PAD, bottom: 200 - PAD }])

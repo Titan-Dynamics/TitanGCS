@@ -32,3 +32,14 @@ export function arrangeTabs(tabs: readonly string[], hudDefaults: readonly strin
   for (const name of place(tabs.filter((n) => !off.has(n)))) (mapDefaults.includes(name) ? map : hud).push(name)
   return { hud, map }
 }
+
+/** Both sides in one strip, in a layout with only the one: in the order kept for that, and what it doesn't name after them. */
+export function oneStrip(sides: Sides, first: keyof Sides, order: string | undefined): string[] {
+  const all = first === 'hud' ? [...sides.hud, ...sides.map] : [...sides.map, ...sides.hud], known = split(order).filter((n, i, list) => all.includes(n) && list.indexOf(n) === i)
+  return [...known, ...all.filter((n) => !known.includes(n))]
+}
+/** The two sides after a change of the one strip: each keeps its own, in its own order, and a tab that was added goes to `first`. */
+export function fromOneStrip(next: readonly string[], sides: Sides, first: keyof Sides): Sides {
+  const added = next.filter((n) => !sides.hud.includes(n) && !sides.map.includes(n)), kept = { hud: sides.hud.filter((n) => next.includes(n)), map: sides.map.filter((n) => next.includes(n)) }
+  return { ...kept, [first]: [...kept[first], ...added] }
+}

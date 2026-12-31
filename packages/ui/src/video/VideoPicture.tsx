@@ -3,6 +3,7 @@ import type { VideoChannel } from '@tgcs/core/api/services-video.ts'
 import { player, type Picture } from './player.ts'
 import { token } from '../theme/tokens.ts'
 import { pixelRatio } from '../stores/form.ts'
+import { onPanelsMoving, panelsMoving } from '../shell/shown.ts'
 
 export type Fit = 'fill' | 'cover' | 'contain'
 /** Where a picture of this size goes in a box, so that presses can be found on it as well. */
@@ -18,6 +19,8 @@ export function VideoPicture({ channel, fit, style, keep = false, className }: {
   useEffect(() => {
     const el = ref.current!, ctx = el.getContext('2d', { alpha: false, desynchronized: true })!, p = player(channel)
     const draw = (picture: Picture | null): void => {
+      // the last picture goes along with a panel that moves
+      if (panelsMoving() && el.dataset['shown'] !== undefined) return
       const dpr = pixelRatio(), w = Math.round(el.clientWidth * dpr), h = Math.round(el.clientHeight * dpr)
       if (!w || !h) return
       if (el.width !== w || el.height !== h) { el.width = w; el.height = h }
@@ -33,7 +36,8 @@ export function VideoPicture({ channel, fit, style, keep = false, className }: {
     }
     const stop = p.listen(draw), sizes = new ResizeObserver(() => { draw(p.picture) })
     sizes.observe(el)
-    return () => { stop(); sizes.disconnect() }
+    const there = onPanelsMoving(() => { draw(p.picture) })
+    return () => { stop(); there(); sizes.disconnect() }
   }, [channel, fit, keep])
   return <canvas ref={ref} data-video={channel} aria-hidden="true" className={className} style={{ display: 'block', width: '100%', height: '100%', ...style }} />
 }

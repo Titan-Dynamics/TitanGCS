@@ -85,6 +85,12 @@ header.top{height:40px;flex:none;display:flex;align-items:center;gap:5px;margin-
 /* where a docked mode that is dragged would go: before or after this one */
 .pins>.sg[data-drop="before"]{box-shadow:inset 2px 0 0 var(--cy)}
 .pins>.sg[data-drop="after"]{box-shadow:inset -2px 0 0 var(--cy)}
+/* The button for the FLY screen's layout: its icon alone, in the accent while it is edited. It comes and goes with that screen,
+   its room in the bar with it */
+.top .layout-edit{width:32px;height:32px;color:var(--t1);transition:width var(--normal) var(--ease),margin var(--normal) var(--ease),opacity var(--normal) var(--ease),scale var(--normal) var(--ease),color var(--quick)}
+.top .layout-edit:is(:hover,[aria-pressed="true"]):not(:disabled){background:none;color:var(--cy)}
+.top .layout-edit:not(.on){width:0;margin-right:-5px;opacity:0;scale:.6}
+@starting-style{.top .layout-edit.on{width:0;margin-right:-5px;opacity:0;scale:.6}}
 .top .conn{gap:8px;padding:0 9px}
 .top .conn[aria-expanded="true"]{background:var(--p3)}
 .top .conn>.tag{height:16px;padding:0 5px}

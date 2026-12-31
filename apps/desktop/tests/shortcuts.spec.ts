@@ -18,6 +18,7 @@ const files = (app: ElectronApplication, path: string) => app.evaluate(({ dialog
 /** Pressed in another test, which looks at more of it. */
 const elsewhere: Record<string, string> = {
   'Everywhere F12': 'connections.spec', 'Everywhere Ctrl+T': 'connections.spec', 'Everywhere Alt+H': 'video.spec',
+  'Layout editor Ctrl+Z': 'fly-layout.spec', 'Layout editor Ctrl+Y': 'fly-layout.spec', 'Layout editor Ctrl+Shift+Z': 'fly-layout.spec', 'Layout editor Escape': 'fly-layout.spec',
 }
 const done = new Set<string>() // a test that fails starts a new process, where the ones before it are not known
 /** Presses a shortcut of the list, by its place and keys. */

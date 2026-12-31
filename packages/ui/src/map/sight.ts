@@ -1,18 +1,18 @@
 /**
  * Whether a map is on the screen (shell/shown.ts). FLY's and PLAN's maps stay while another screen is open, out of sight, and
  * nothing of theirs is drawn or moved each frame meanwhile: as their screen is back they are drawn again, as things are then.
- * A picture taken of a map out of sight holds it in sight while it is taken (keepInSight).
+ * A picture taken of a map out of sight holds it in sight while it is taken (keepInSight). It rests too while FLY's panels move.
  */
 import { useCallback, useSyncExternalStore } from 'react'
 import type { Map as GlMap } from 'maplibre-gl'
-import { sightOf, type Sight } from '../shell/shown.ts'
+import { onPanelsMoving, panelsMoving, sightOf, type Sight } from '../shell/shown.ts'
 
 /** A map's sight: its screen's, or in sight for as long as something holds it (keepInSight). */
 interface Held { readonly sight: Sight; hold(): () => void }
 function heldOver(screen: Sight): Held {
   let holds = 0
   const told = new Set<() => void>()
-  const shown = (): boolean => holds > 0 || screen.shown()
+  const shown = (): boolean => holds > 0 || (screen.shown() && !panelsMoving())
   const tell = (): void => { for (const t of [...told]) t() }
   return {
     sight: {
@@ -27,10 +27,11 @@ function heldOver(screen: Sight): Held {
           listener(now)
         }
         told.add(check)
-        const off = screen.onChange(check)
+        const off = screen.onChange(check), moved = onPanelsMoving(check)
         return () => {
           told.delete(check)
           off()
+          moved()
         }
       },
     },

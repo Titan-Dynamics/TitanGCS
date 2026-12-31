@@ -30,6 +30,8 @@ missions, parameter files and logs.
 - **A HUD that keeps up.** Titan, Aviator, Recon and Legacy styles, drawn with every frame between the vehicle's reports,
   over live video if you like.
 - **Your dashboard.** Tiles with trends, bars, units and warning levels. Tabs dock, move and pop out into windows.
+- **Your layout.** Put the map, the HUD, the tabs and single values where you want them, docked or floating, by dragging
+  them; start from a ready layout, and keep your own by name.
 - **Many vehicles.** Several links at once, several vehicles on each, formations and swarms.
 
 ### Watch the weather
