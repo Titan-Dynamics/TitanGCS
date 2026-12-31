@@ -23,7 +23,7 @@ corepack pnpm dev       # the app from source, reloading the interface as it cha
 |---|---|
 | `corepack pnpm dev` | The app from source; main, link host and services restart the app when they change |
 | `corepack pnpm build` | Builds main, preload, link process and renderer into `apps/desktop/dist` |
-| `corepack pnpm package` | Installers for this machine's system in `apps/desktop/release`; or name the systems: `package mac win linux` |
+| `corepack pnpm package` | Installers for this machine's system in `apps/desktop/release`; or name the systems: `package mac win linux linux-arm64` |
 | `corepack pnpm web` / `web:build` / `web:start` | The app for a browser at http://localhost:5180: from source, built, or the build served |
 | `corepack pnpm test:web` | The browser app in this computer's Chrome, hidden; `TGCS_CHROME=<Chrome's program>` where it isn't in the usual place |
 | `corepack pnpm check` | Types, lint and unit tests |
@@ -36,7 +36,7 @@ corepack pnpm dev       # the app from source, reloading the interface as it cha
 - `package` builds the installers (dmg and zip on macOS, setup.exe and zip on Windows, AppImage and deb on Linux), with
   `version.txt`, `checksums.txt` and `ChangeLog.txt`, then starts the packaged app hidden and runs its tests. It can
   make all three systems' packages on a Mac; the native parts for each are kept by `pnpm-workspace.yaml`
-  (`supportedArchitectures`).
+  (`supportedArchitectures`). `linux-arm64` is for a Raspberry Pi 5, and is made on an ARM computer.
 - The updater's address is fixed at build time from `TGCS_UPDATE_URL` (CI sets it to this repository's releases), and
   can be changed with the `update_url` setting.
 
@@ -51,9 +51,10 @@ GitHub Actions, `.github/workflows/ci.yml`, as Titan Planner's `main.yml`:
 - **Nightly** (`.github/workflows/nightly.yml`): the whole of the app's tests on `development`, which holds nothing back
   either. SITL and the packaged app are tested locally before a release to `main` (`corepack pnpm test:sitl`,
   `corepack pnpm package`).
-- **package**, on every push and pull request, on macOS, Windows and Linux: the installers for each system
+- **package**, on every push and pull request, on macOS, Windows and Linux, x64 and ARM: the installers for each system
   (`pnpm package <system> --no-tests`, with `TGCS_UPDATE_URL` set), kept as the run's artifacts. Without `--no-tests`,
-  as locally, the package for this computer is also started and tested. Each job has a time limit that fails it rather
+  as locally, the package for this computer is also started and tested. The Linux ones are installed and started there
+  (`packaged.spec.ts`), ARM's with as little OpenGL as a Raspberry Pi has. Each job has a time limit that fails it rather
   than let it hang.
 - **android**, on every push and pull request: the Android app's `.apk` (`corepack pnpm --filter @tgcs/mobile apk`), with the same
   version. It is signed by the key in the `ANDROID_KEYSTORE` secret; the app has no updater, and a newer one is installed over it.

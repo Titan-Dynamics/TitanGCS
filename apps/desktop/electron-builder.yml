@@ -19,6 +19,9 @@ files:
 asarUnpack:
   - dist/native/**
   - dist/scripts/**
+# an AppImage that starts by itself: the older starter needs libfuse2, which Debian, Raspberry Pi OS and Ubuntu no longer come with
+toolsets:
+  appimage: 1.0.3
 # the start of a package looks for an update of the code first: src/main/start.ts
 extraMetadata:
   main: dist/start.mjs

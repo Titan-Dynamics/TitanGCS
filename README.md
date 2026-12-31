@@ -117,6 +117,7 @@ is a folder with a JSON file: [write your own](docs/themes.md).
 | **Windows** 10 or later | `TitanGCS-…-win-x64-setup.exe`, or the `.zip` to run without installing |
 | **macOS**, Apple silicon | `TitanGCS-…-mac-arm64.dmg` |
 | **Linux**, x64 | `TitanGCS-…-linux-x86_64.AppImage`, or the `.deb` |
+| **Raspberry Pi 5**, 64-bit OS | `TitanGCS-…-linux-arm64.deb`, or the `.AppImage` |
 | **Android** 8 or later | `TitanGCS-…-android.apk` |
 
 Get them from the [latest release](https://github.com/Titan-Dynamics/TitanGCS/releases/latest), or the newest changes from
@@ -135,6 +136,7 @@ The installers are not signed yet, so the system asks the first time:
 | Windows x64 | ✅ In use | |
 | macOS, Apple silicon | ✅ In use | |
 | Linux x64 | 🧪 Built, needs testers | |
+| Raspberry Pi 5 | 🧪 Built, needs testers | 64-bit Raspberry Pi OS, Bookworm or later |
 | Android 8 or later | 🧪 Early | USB serial, UDP and TCP links |
 | Chrome and Edge | 🧪 Early | USB serial, Bluetooth and WebSocket links. UDP, TCP, SITL and scripts need the desktop app |
 | iPhone and iPad | 🧪 Early | In the browser, joined to a computer |

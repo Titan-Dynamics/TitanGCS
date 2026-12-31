@@ -48,5 +48,9 @@ describe('a release', () => {
     expect(packageFor(sums.keys(), 'darwin', 'arm64')).toMatch(/mac-arm64\.zip$/)
     expect(packageFor(sums.keys(), 'darwin', 'x64')).toBeUndefined()
     expect(packageFor(sums.keys(), 'linux', 'x64')).toMatch(/AppImage$/)
+    // a Raspberry Pi's, whichever comes first, and none where there is only the other
+    expect(packageFor(sums.keys(), 'linux', 'arm64')).toBeUndefined()
+    const both = ['T-0.2.0-linux-arm64.deb', 'T-0.2.0-linux-arm64.AppImage', 'T-0.2.0-linux-x86_64.AppImage']
+    for (const names of [both, both.toReversed()]) expect([packageFor(names, 'linux', 'x64'), packageFor(names, 'linux', 'arm64')]).toEqual([both[2], both[1]])
   })
 })

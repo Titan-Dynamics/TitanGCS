@@ -4,7 +4,7 @@ Tests: `D` is `apps/desktop/test/updater.test.ts`, `LG` is `logging.test.ts` the
 
 | In Titan Planner | Source | Here | Proof |
 |---|---|---|---|
-| P-SYS-01 Packages | `Msi/`, `Linux/build.sh` | `electron-builder.yml`, `scripts/package.ts` | G, for macOS arm64 (dmg, zip), Windows x64 (installer, zip) and Linux x64 (AppImage, deb). K and the connection specs ran on the packaged Mac app. The Windows and Linux ones were only looked into, never started |
+| P-SYS-01 Packages | `Msi/`, `Linux/build.sh` | `electron-builder.yml`, `scripts/package.ts` | G, for macOS arm64 (dmg, zip), Windows x64 (installer, zip) and Linux x64 and arm64 (AppImage, deb). K and the connection specs ran on the packaged Mac app, K on the Windows one, and CI runs K on each Linux one. arm64 is for a Raspberry Pi 5, and was not tried on one |
 | P-SYS-02 A new release is looked for once a day, a Dev build at each start with "Dev (Beta) updates" or on a Dev build | `Update.cs` CheckForUpdate | `updater.ts`, `shell/platform.tsx` | D "offers a newer release ...", "follows the development builds or the releases ...". P "without an address it says so". Once a day: not proven |
 | The five latest changes, this project's first | `UpdateNotice.cs` | `release.ts` parseChangeLog | N, TP's four `UpdateNoticeTests` by name; P "a new version is shown ..." |
 | Progress, checksum, then the swap | `UpdateDownload.cs`, `Updater` | `updater.ts` | D "downloads, checks ...", "keeps nothing ...", "swaps the app ..." (a small signed app on macOS). The app's own code alone (`code.ts`, `start.ts`): D `code.test.ts` and "gets the code alone ...". By hand on macOS, 2026-12-26, two packages: 0.5.0.1 got 9 MB, started as 0.5.0.2 with its signature whole; broken code gave way to the package's own. The Windows installer: D "stays on Windows until the installer has a window ...", "makes way for an installer that shows nothing ..."; by hand on Windows 11, 2026-12-27, with an installation for one person: 0.5.0.999 to 0.5.0.1000 and three more, from the small window to the installer's and the new app's with none of the time without one, and in front of another program's window; the installer's alone in light too. An installation for all users: not proven |
@@ -19,7 +19,7 @@ Tests: `D` is `apps/desktop/test/updater.test.ts`, `LG` is `logging.test.ts` the
 | P-OFF-04 Works without a network | | | The specs run with `offline` set. Not proven with the network off |
 | P-FIX-44 The Bluetooth search can't crash the app | | Web Bluetooth | E "a Bluetooth radio ..." (connections) |
 | P-FIX-46 Packages are whole | | G | G |
-| P-UP-06 Linux packages | `Linux/build.sh` | AppImage and deb | G. Not started on Linux |
+| P-UP-06 Linux packages | `Linux/build.sh` | AppImage and deb | G, and K in CI, on Ubuntu |
 | P-UP-18 A bad port driver doesn't hide the others | `CommsSerialPort.cs` | `ports.ts` | Not proven for a bad driver |
 | P-UP-26 Vehicle text can't make a link | `CustomMessageBox.cs` | Our dialogs show text as text and know no `[link;...]` markup, so there is nothing to neutralize | `LinkMarkupTests` don't apply |
 | The computer stays awake while the app is open | `MainV2.cs`, line 922 | `main/platform.ts`; the screen too, while a vehicle is armed | Not proven |

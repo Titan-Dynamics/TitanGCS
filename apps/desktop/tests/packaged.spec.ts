@@ -2,7 +2,8 @@
 import { expect, go, test } from './app.ts'
 
 test.skip(!process.env['TGCS_APP'], 'for a packaged app: node scripts/package.ts')
-test.use({ query: '' })
+// CI's computers have no graphics card: there the processor draws, which Chromium takes only when told to
+test.use({ query: '', args: ['--ignore-gpu-blocklist'] })
 
 test('runs from its package, with its native parts and its files', async ({ started: { app, page } }) => {
   const about = await app.evaluate(({ app: a }) => ({ packaged: a.isPackaged, path: a.getAppPath(), name: a.getName(), version: a.getVersion() }))
@@ -13,6 +14,13 @@ test('runs from its package, with its native parts and its files', async ({ star
     const { link, services } = (globalThis as unknown as { tgcsHosts: Record<string, { running: boolean }> }).tgcsHosts
     return [link!.running, services!.running]
   })).toEqual([true, true])
+  // the maps need WebGL 2, and it a driver that has enough
+  const driver = await page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    return gl && String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER))
+  })
+  console.log('Drawn by', driver)
+  expect(driver).not.toBeNull()
   // the serial ports come from a native part
   await page.locator('.top .chip.conn').click()
   await expect(page.getByRole('button', { name: 'Add link' })).toBeVisible()
