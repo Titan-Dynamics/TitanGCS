@@ -33,17 +33,18 @@ let version = 0, again: ReturnType<typeof setTimeout> | undefined
  * TileManager._addTerrainIdealTiles). There were none: that ground stood at sea level, also where it is five kilometers up,
  * and which of it was that coarse changed with every turn and tilt, so it went and came.
  */
-export const LOWEST = 9
+const LOWEST = 9
 const tiles = (): string[] => [`dem://${version}/{z}/{x}/{y}`]
 export const demSource = (from = elevationSource(readSetting(ELEVATION_SOURCE, ''))): RasterDEMSourceSpecification =>
   ({ type: 'raster-dem', tiles: tiles(), tileSize: 256, encoding: 'terrarium', minzoom: 0, maxzoom: FINEST[from] })
 /**
  * The same heights for the terrain's colors (PropagationLayer.tsx), in which sea and what isn't known have none (NO_HEIGHT). A
- * source of its own, too, as one that the ground is made of is loaded coarser than what is seen of it.
+ * source of its own, too, as one that the ground is made of is loaded coarser than what is seen of it. As coarse as the ground's
+ * for the far end of a tilted map: from zoom 9 on, the colors ended where that one's coarser tiles began.
  */
 export const COLORS = 'terrain-colors'
 const colorTiles = (): string[] => [`dem://${version}/known/{z}/{x}/{y}`]
-const colorSource = (): RasterDEMSourceSpecification => ({ ...demSource(), minzoom: LOWEST, tiles: colorTiles() })
+const colorSource = (): RasterDEMSourceSpecification => ({ ...demSource(), tiles: colorTiles() })
 
 /** Heights as Terrarium has them: red and green the whole meters above -32768, blue the 256ths. Sea and what isn't known are at `none`. */
 export function terrarium(heights: Float32Array, none = 0): Uint8ClampedArray<ArrayBuffer> {

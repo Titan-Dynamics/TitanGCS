@@ -7,7 +7,7 @@ const protocols = vi.hoisted(() => new Map<string, unknown>())
 vi.mock('maplibre-gl', async (real) => ({ ...(await real<object>()), addProtocol: (name: string, load: unknown) => protocols.set(name, load) }))
 
 import { services } from '../src/stores/index.ts'
-import { COLORS, setColors } from '../src/map/terrain.ts'
+import { COLORS, demSource, setColors } from '../src/map/terrain.ts'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -48,4 +48,17 @@ it('are there, and those on their way are asked for again until the map has them
   expect(sources.size).toBe(0)
   await vi.advanceTimersByTimeAsync(8000)
   expect(again).toHaveLength(1)
+})
+
+it('are there for the far ground of a tilted map too, from tiles as coarse as the ground has them', async () => {
+  vi.stubGlobal('ImageData', class { constructor(readonly data: Uint8ClampedArray) {} })
+  vi.stubGlobal('createImageBitmap', (image: unknown) => Promise.resolve(image))
+  const sources = new Map<string, { tiles: string[]; minzoom: number }>()
+  setColors({ getSource: (id: string) => sources.get(id), addSource: (id: string, s: { tiles: string[]; minzoom: number }) => sources.set(id, s) } as unknown as GlMap, true)
+  const { tiles, minzoom } = sources.get(COLORS)!
+  expect(minzoom).toBe(demSource().minzoom)
+  const asked = vi.spyOn(services, 'call').mockImplementation(() => Promise.resolve({ heights: new Float32Array(128 * 128).fill(40), loading: false }) as never)
+  const url = tiles[0]!.replace('{z}', '6').replace('{x}', '11').replace('{y}', '25')
+  expect([...((await (protocols.get(url.split(':')[0]!) as Load)({ url })).data as { data: Uint8ClampedArray }).data.slice(0, 4)]).toEqual([128, 40, 0, 255])
+  expect(asked).toHaveBeenCalledWith('elevation.grid', expect.objectContaining({ coarse: true }))
 })
