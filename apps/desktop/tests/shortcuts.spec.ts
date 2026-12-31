@@ -34,15 +34,17 @@ test('those that work everywhere', async ({ started: { page } }) => {
     await all(keys)
     await expect(page.getByRole('main', { name })).toBeVisible()
   }
-  // the map's two: the view from the vehicle and back, and the HUD over that view
+  // the map's: the view from the vehicle and back. Alt+H is the video's alone, and leaves the HUD over that view
   const views = page.getByRole('radiogroup', { name: 'View' }), hud = page.getByRole('checkbox', { name: 'HUD', exact: true })
   // once the map is back with its vehicle, which the views that go with it wait for
   await expect(views.getByRole('radio', { name: 'Chase', exact: true })).toBeEnabled()
   await press(page, '3D map', 'Alt+F', 'Alt+f')
   await expect(views.getByRole('radio', { name: 'FPV', exact: true })).toBeChecked()
   const shown = await hud.isChecked()
-  await press(page, '3D map', 'Alt+H', 'Alt+h')
-  await expect(hud).toBeChecked({ checked: !shown })
+  await page.keyboard.press('Alt+h')
+  await page.waitForTimeout(200)
+  await expect(hud).toBeChecked({ checked: shown })
+  await page.keyboard.press('Alt+h')
   await press(page, '3D map', 'Alt+F', 'Alt+f')
   await expect(views.getByRole('radio', { name: 'Chase', exact: true })).toBeChecked()
   // each opens its window, in the page

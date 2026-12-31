@@ -26,7 +26,7 @@ Tests: **U** `packages/core/test/map3d/{terrain,scene,overlays}.test.ts` (TP's T
 | P-3D-07 | ADS-B, hidden by terrain, facts under the mouse | `Overlays/AdsbOverlay.cs` | U; E with one made-up aircraft. One behind a hill: not looked at |
 | P-3D-08 | Three cloud layers, haze, sky | `Rendering/` | U (clouds), L |
 | | Not TP's: the ground's pictures in the theme's `map.imagery` tone, as the 2D maps' | | U went with the old engine, which the maintainer took out: MapLibre draws the 3D map; E "in the Recon theme" |
-| P-3D-09, P-VID-26 | HUD Overlay, Alt+H | `Map3D.cs` | E, L |
+| P-3D-09, P-VID-26 | HUD Overlay, by its tick: Alt+H is the video's alone | `Map3D.cs` | E, L |
 | P-3D-09 | Settings under TP's keys, Reset, Camera Dist and Height off in FPV | `Map3DSettingsDialog.cs` | E |
 | P-3D-09 | Smooth Movement | `Scene/` | U |
 | P-3D-05 | The chase camera stays out of the model (TP `43e057b72`) | `Scene/ChaseClearance.cs` | U (TP's tests) went with the old engine, which the maintainer took out: MapLibre draws the 3D map |

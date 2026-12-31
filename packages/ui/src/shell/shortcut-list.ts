@@ -27,7 +27,6 @@ export const shortcutList: readonly { where: string; keys: string; text: string 
   { where: 'Layout editor', keys: 'Ctrl+Shift+Z', text: 'Redo a change of the layout' },
   { where: 'Layout editor', keys: 'Escape', text: 'Done with the layout' },
   { where: '3D map', keys: 'Alt+F', text: 'Look from the vehicle, and back' },
-  { where: '3D map', keys: 'Alt+H', text: 'Show the HUD over the 3D map, and hide it' },
   { where: 'Plan screen', keys: 'Ctrl+Z', text: 'Undo a change to the plan' },
   { where: 'Plan screen', keys: 'Ctrl+Y', text: 'Redo a change to the plan' },
   { where: 'Plan screen', keys: 'Ctrl+Shift+Z', text: 'Redo a change to the plan' },

@@ -24,7 +24,6 @@ import { Hold } from '../touch/Hold.tsx'
 import { Director, HUD_FADE, RECENTER, recenter, useCentered } from './Director.tsx'
 import { HudPane } from '../hud/HudPane.tsx'
 import { defaults as in3D, keys as keys3D } from '../../map3d/settings.ts'
-import { isShown, toggleOverlay, useVideo } from '../../video/store.ts'
 import { keysText } from '../../shell/shortcut-list.ts'
 import { useShortcut } from '../../shell/shortcuts.ts'
 import { AreaSelect, MapView, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, useZoom, VehicleLayer, ZoomRail, type LngLat, type MapViewProps } from '../../map/index.ts'
@@ -206,11 +205,6 @@ function ViewSwitch({ vehicle, children }: { vehicle: boolean; children?: ReactN
   const [traffic, setTraffic] = useSetting('enableadsb', false)
   // TP's key of its 3D map
   useShortcut('Alt+F', 'Look from the vehicle, and back', () => { if (vehicle) setMode(mode === 'fpv' ? 'chase' : 'fpv') })
-  // TP's key is the video's, where the HUD has it, and of the HUD over the view from the vehicle otherwise
-  useShortcut('Alt+H', 'Show the HUD over the 3D map, and hide it', () => {
-    if (mode !== 'fpv' || isShown(useVideo.getState().hud)) toggleOverlay()
-    else setHud(!hud)
-  })
   return (
     <>
       {children}
