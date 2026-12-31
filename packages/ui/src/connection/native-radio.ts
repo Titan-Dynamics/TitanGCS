@@ -12,6 +12,8 @@ export interface NativeHost {
   onUsb(changed: () => void): void
   keepRunning(on: boolean, text: string): Promise<void>
   keepScreenOn(on: boolean): Promise<void>
+  /** Android's own bars, above and below the app: `ground` is #rrggbb */
+  colorBars(ground: string, light: boolean): Promise<void>
 }
 export const native = (): NativeHost | undefined => (globalThis as { tgcsNative?: NativeHost }).tgcsNative
 

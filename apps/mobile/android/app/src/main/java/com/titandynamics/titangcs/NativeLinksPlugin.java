@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Color;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbDeviceConnection;
 import android.hardware.usb.UsbManager;
@@ -387,6 +388,17 @@ public class NativeLinksPlugin extends Plugin {
         getActivity().runOnUiThread(() -> {
             if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            call.resolve();
+        });
+    }
+
+    /** The app's color and light or dark setting, on Android's bars. */
+    @PluginMethod
+    public void colorBars(PluginCall call) {
+        String ground = call.getString("ground", "#101112");
+        boolean light = call.getBoolean("light", false);
+        getActivity().runOnUiThread(() -> {
+            ((MainActivity) getActivity()).colorBars(Color.parseColor(ground), light);
             call.resolve();
         });
     }

@@ -10,6 +10,7 @@ interface NativeLinks {
   close(o: { id: string }): Promise<void>
   keepRunning(o: { on: boolean; text: string }): Promise<void>
   keepScreenOn(o: { on: boolean }): Promise<void>
+  colorBars(o: { ground: string; light: boolean }): Promise<void>
   addListener(event: 'data', f: (e: { id: string; data: string }) => void): Promise<PluginListenerHandle>
   addListener(event: 'gone', f: (e: { id: string; why: string }) => void): Promise<PluginListenerHandle>
   addListener(event: 'usb', f: () => void): Promise<PluginListenerHandle>
@@ -53,5 +54,6 @@ export async function startNative(plugin: NativeLinks = registerPlugin<NativeLin
     onUsb: (changed) => void plugin.addListener('usb', changed),
     keepRunning: (on, text) => plugin.keepRunning({ on, text }),
     keepScreenOn: (on) => plugin.keepScreenOn({ on }),
+    colorBars: (ground, light) => plugin.colorBars({ ground, light }),
   }
 }

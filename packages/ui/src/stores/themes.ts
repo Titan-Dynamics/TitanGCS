@@ -2,10 +2,11 @@
 import { readTheme, resolveTheme, type Theme, type ThemeSource } from '@tgcs/core/theme/index.ts'
 import { create } from 'zustand'
 import { toast } from '../components/toasts.ts'
+import { native } from '../connection/native-radio.ts'
 import { takeThemeColors } from '../map3d/settings.ts'
 import { builtin, standard } from '../theme/builtin.ts'
 import { autoHideKey } from '../theme/panels.ts'
-import { applyTheme, windowColors, type Mode } from '../theme/theme.ts'
+import { applyTheme, useLook, windowColors, type Mode } from '../theme/theme.ts'
 import { desktop } from './clients.ts'
 import { onSettings, readSetting, writeSetting } from './settings.ts'
 
@@ -98,6 +99,12 @@ export async function startThemes(main: boolean): Promise<void> {
   await readList().catch((e: unknown) => { console.error('The themes could not be read', e) })
   follow(main)
   onSettings(() => { follow(main) })
+  const bars = native()
+  if (bars) {
+    const color = () => void bars.colorBars(windowColors().split(' ')[0]!, useLook.getState().light).catch(console.error)
+    color()
+    useLook.subscribe(color)
+  }
   desktop.on('themes', () => { readList().then(() => follow(main), console.error) })
 }
 export const openThemesFolder = (): void => void desktop.call('shell.openDataFolder', { folder: 'themes' })
