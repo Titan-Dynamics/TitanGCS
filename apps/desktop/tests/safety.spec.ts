@@ -182,7 +182,7 @@ test.describe('feet and knots', () => {
   test('what is typed goes out in meters and m/s, converted once', SMOKE, async ({ started: { page } }) => {
     await page.getByRole('tab', { name: 'Actions', exact: true }).click()
     const set = async (name: string, value: string) => {
-      await page.getByLabel(name.replace('Set ', ''), { exact: true }).first().fill(value)
+      await page.getByRole('spinbutton', { name: name.replace('Set ', '') }).first().fill(value)
       await page.getByRole('button', { name, exact: true }).click()
     }
     await set('Set Speed', '40')

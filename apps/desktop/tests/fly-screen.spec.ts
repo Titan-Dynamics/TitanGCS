@@ -527,10 +527,6 @@ test('the map: it glides with the vehicle until it is dragged, zooms in steps to
   await where.click()
   await expect(where).toContainText('MGRS')
 
-  // the way it came is cleared from Actions
-  await tab(page, 'Actions')
-  await page.getByRole('button', { name: 'Clear Track' }).click()
-
   // points: changed, dragged, written, and read without doubles
   await menu(mid.x + 200, mid.y + 30, 'POI', 'Add here')
   await poi.getByRole('textbox', { name: 'Name' }).fill('Gate')

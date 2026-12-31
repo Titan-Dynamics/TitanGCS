@@ -2,6 +2,7 @@ import './planner.css'
 import { languageOf, languages } from '@tgcs/i18n'
 import { useEffect, useState } from 'react'
 import { Button, Card, Checkbox, KeyValue, Segmented, Select, SettingCheck, showError } from '../../../components/index.ts'
+import { ALT_AMSL } from '../../../fly/actions/alt-amsl.ts'
 import { setAspect, useAspectChoice } from '../../../fly/hud/aspect.ts'
 import { MapSettings } from '../../../fly/map/MapSettings.tsx'
 import { GcsId, UnitSettings } from './parts.tsx'
@@ -94,6 +95,7 @@ function General() {
         options={[...(current && !names.includes(current) ? [current] : []), ...names].map((n) => ({ value: n, label: n || 'Default' }))} />
         <Button onClick={() => void saveProfile(names, current).then((saved) => saved && read())}>Save</Button></KeyValue>
       <SettingCheck setting="ask_mode_change">Ask before changing mode</SettingCheck>
+      <SettingCheck setting={ALT_AMSL} tip="In place of above home">Show altitude above sea level (AMSL)</SettingCheck>
       <Checkbox checked={protectedNow} onChange={(on) => void protect(on)}>Password protect setup and settings</Checkbox>
       <Checkbox checked={!refused} onChange={(on) => setRefused(!on)} tip="Which screens and tools are used, under a random id">Share anonymous usage data</Checkbox>
       {/* the window of FLY's map */}

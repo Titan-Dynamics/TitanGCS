@@ -46,7 +46,7 @@ test('a copter is flown from the Actions tab, and its log is played afterwards',
   await shot(page, 'sitl-actions')
 
   // refused in the air, and said so
-  await set('Reboot').click()
+  await page.keyboard.press('ControlOrMeta+r')
   await expect(page.getByRole('alertdialog', { name: 'Reboot' })).toContainText('Disarm the vehicle first.')
   await page.keyboard.press('Escape')
 

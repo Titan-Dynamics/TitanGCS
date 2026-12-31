@@ -2,13 +2,11 @@ import { isTouch } from '../../stores/form.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import { MAV_CMD } from '@tgcs/core/mavlink/generated/enums.ts'
-import { Button, Card, confirm, NumberField, prompt, Select, showMessage, toastError, type ButtonProps } from '../../components/index.ts'
-import { clearTrack } from '../../map/index.ts'
-import { armOrDisarm, rebootAutopilot, setMode } from '../../shell/commands.ts'
+import { Button, Card, confirm, KeyValue, NumberField, prompt, Select, showMessage, toastError, type ButtonProps } from '../../components/index.ts'
+import { armOrDisarm, setMode } from '../../shell/commands.ts'
 import { useModes } from '../../shell/modes.ts'
-import { link, readField, useField, useItems, useParams, useSetting, useUnits } from '../../stores/index.ts'
+import { link, readField, useField, useItems, useParams, useUnits } from '../../stores/index.ts'
 import { actionLabel, actions, LOITER_RADIUS, MAX_SPEED, mountModes, radiusParam, speedLimits, speedRefused, startRadius, startSpeed, waypointChoices } from './actions.ts'
-import { ALT_AMSL } from './alt-amsl.ts'
 import { sendText } from './host.ts'
 import { showWindow } from '../../windows/WindowHost.tsx'
 import { resume } from './ResumeMission.tsx'
@@ -19,14 +17,14 @@ interface For { v: VehicleInfo | undefined }
 
 /**
  * A button of the Actions tab. It works until what it was pressed for is done, so that nothing is sent twice by a double click.
- * In the accent, as TP's are there (its theme's buttons), unless it warns; one that is on or off (a mode, Alt AMSL) is in it
+ * In the accent, unless it warns; one that is on or off (a mode) is in it
  * only while it is on.
  */
 export function Do({ run, why, tip, variant = 'accent', ...rest }: Omit<ButtonProps, 'onClick'> & { run: () => Promise<unknown>; why?: string | undefined }) {
   const [busy, setBusy] = useState(false)
   const button = <Button size="small" variant={variant} {...rest} tip={why ? undefined : tip} disabled={rest.disabled || busy || why !== undefined} onClick={() => {
     setBusy(true)
-    run().catch((e: unknown) => toastError(typeof rest.children === 'string' ? rest.children : 'Failed', e)).finally(() => setBusy(false))
+    run().catch((e: unknown) => toastError(rest['aria-label'] ?? (typeof rest.children === 'string' ? rest.children : 'Failed'), e)).finally(() => setBusy(false))
   }} />
   // one that is off takes no pointer, so what is around it says why
   return why ? <span className="why" data-tip={why} aria-description={why}>{button}</span> : button
@@ -102,23 +100,25 @@ export function Mission({ v, lands }: For & { lands: boolean }) {
 }
 
 /** A number, and the button that has the vehicle take it. */
-function Change({ name, tip, v, value, onValue, ...field }: For & {
-  name: string; tip: string; value: number; onValue(n: number): void; unit: string; min: number; max: number; step?: number; decimals: number; onSet?: never; run(): Promise<unknown>
+function Change({ label, name, tip, v, value, onValue, ...field }: For & {
+  label: string; /** what the button does, for its answers */ name: string; tip: string; value: number; onValue(n: number): void; unit: string; min: number; max: number; step?: number; decimals: number; onSet?: never; run(): Promise<unknown>
 }) {
   const { run, ...number } = field
   const line = useRef<HTMLDivElement>(null)
   // what is typed and can't be used goes back to the number before as the button is pressed, which must not be what is sent
   const refused = useRef(false)
   return (
-    <div className="line" ref={line} onPointerDownCapture={() => {
+    <div ref={line} onPointerDownCapture={() => {
       refused.current = line.current?.querySelector('[aria-invalid=true]') != null
     }}>
-      <Do disabled={!v} tip={tip} run={async () => {
-        if (refused.current) await showMessage(name, `This is not a number from ${number.min} to ${number.max}. Nothing was sent.`)
-        else await run()
-        refused.current = false
-      }}>{name}</Do>
-      <NumberField {...number} value={value} onChange={onValue} onCard small aria-label={name.replace('Set ', '')} data-tip={tip} />
+      <KeyValue name={label}>
+        <NumberField {...number} value={value} onChange={onValue} onCard small width={96} aria-label={label} data-tip={tip} />
+        <Do disabled={!v} tip={tip} aria-label={name} run={async () => {
+          if (refused.current) await showMessage(name, `This is not a number from ${number.min} to ${number.max}. Nothing was sent.`)
+          else await run()
+          refused.current = false
+        }}>Set</Do>
+      </KeyValue>
     </div>
   )
 }
@@ -147,20 +147,20 @@ export function Changes({ v, circles }: For & { circles: boolean }) {
   }, [circles, vehicle, name])
   const radiusNow = of(radius, units.dist.name) ?? round((kept ?? LOITER_RADIUS) * units.dist.multiplier, 0)
   return (
-    <Card title={circles ? 'Speed, Altitude, Loiter radius' : 'Speed and Altitude'}>
+    <Card title="Vehicle state">
       <Change
-        name="Set Speed" tip="Fly at this speed, until the mission or another mode changes it" v={v} value={speedNow} onValue={(value) => setSpeed({ unit: units.speed.name, value })}
+        label="Speed" name="Set Speed" tip="Fly at this speed, until the mission or another mode changes it" v={v} value={speedNow} onValue={(value) => setSpeed({ unit: units.speed.name, value })}
         unit={units.speed.name} min={least} max={most} decimals={1}
         run={async () => v && report('Set Speed', () => commandLong(v.key, MAV_CMD.DO_CHANGE_SPEED, [0, speedNow / units.speed.multiplier, 0, 0, 0, 0, 0]),
           () => speedRefused(v.firmware, readField<string>('mode', v.key) ?? '', param, units.speed))}
       />
       <Change
-        name="Set Altitude" tip={v?.firmware === 'ArduCopter2' ? 'Stop here and fly at this height above home. Only in Guided.' : 'Fly at this height above home'} v={v} value={altNow} onValue={(value) => setAlt({ unit: units.alt.name, value })}
+        label="Altitude" name="Set Altitude" tip={v?.firmware === 'ArduCopter2' ? 'Stop here and fly at this height above home. Only in Guided.' : 'Fly at this height above home'} v={v} value={altNow} onValue={(value) => setAlt({ unit: units.alt.name, value })}
         unit={units.alt.name} min={0} max={10000} step={10} decimals={0} run={async () => v && changeAltitude(v, Math.trunc(altNow) / units.alt.multiplier)}
       />
       {circles && (
         <Change
-          name="Set Loiter Radius" tip="How wide it circles, which it keeps from now on. Below zero is counterclockwise." v={v} value={radiusNow} onValue={(value) => setRadius({ unit: units.dist.name, value })}
+          label="Loiter radius" name="Set Loiter Radius" tip="How wide it circles, which it keeps from now on. Below zero is counterclockwise." v={v} value={radiusNow} onValue={(value) => setRadius({ unit: units.dist.name, value })}
           unit={units.dist.name} min={-10000} max={10000} step={10} decimals={0}
           run={async () => v && setParam('Set Loiter Radius', v, name ?? 'WP_LOITER_RAD', Math.trunc(radiusNow) / units.dist.multiplier)}
         />
@@ -177,13 +177,11 @@ export function More({ v, mount }: For & { mount: boolean }) {
   const params = useParams()
   const [action, setAction] = useState(actions[0]!.id)
   const [mode, setMount] = useState(0)
-  const [amsl, setAmsl] = useSetting(ALT_AMSL, false)
   const message = async () => {
     if (!v) return
     const text = await prompt({ title: 'Enter Message', label: 'Enter Message to be logged', action: 'Send' })
     if (text !== null) await report('Message', () => sendText(v.key, 5, text))
   }
-  const reboot = async () => { if (v) await rebootAutopilot(v.key) }
   return (
     <Card title="More">
       <Line>
@@ -206,16 +204,6 @@ export function More({ v, mount }: For & { mount: boolean }) {
         <Do tip="What the gyros, accelerometers and radio read" run={async () => showWindow('rawsensors')}>Raw Sensors</Do>
         <Do tip="Set up a joystick, and fly with it" run={async () => showWindow('joystick')}>Joystick</Do>
         <Do disabled={!v} tip="Send a message to be kept in the vehicle's log" run={message}>Message</Do>
-      </Line>
-      <Line>
-        <Do tip="Clear the path flown from the map" run={async () => clearTrack()}>Clear Track</Do>
-        <Do
-          tip="Show the height above sea level in place of above home" aria-pressed={amsl} variant={amsl ? 'accent' : 'default'}
-          run={async () => setAmsl(!amsl)}
-        >
-          Alt AMSL
-        </Do>
-        <Do variant="danger-text" disabled={!v} tip="Restart the autopilot" run={reboot}>Reboot</Do>
       </Line>
     </Card>
   )

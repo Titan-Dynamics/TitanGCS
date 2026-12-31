@@ -18,6 +18,8 @@
   .actions-outs>.outs{display:contents}
 }
 .actions .line{display:flex;align-items:center;gap:4px}
+/* as high as a line */
+.actions:not(.tact-sheet) .kv{min-height:26px}
 .actions .line>*{flex:1 1 0;min-width:0}
 .actions .line>.num{flex:0 0 84px}
 .actions .line .btn{padding:0 6px;justify-content:center}

@@ -44,7 +44,7 @@ export const drawnSince = (key: VehicleKey, from: TrackPoint): readonly TrackPoi
 export function recordTracks(): void {
   timer ??= setInterval(tick, 300)
 }
-/** Clear Track. */
+/** The path flown, gone from the map: a log that is played starts, or jumps. */
 export function clearTrack(key?: VehicleKey): void {
   if (key === undefined) tracks.clear()
   else tracks.delete(key)
