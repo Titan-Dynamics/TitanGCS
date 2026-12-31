@@ -144,8 +144,14 @@ export function fit(map: GlMap): void {
   const away = high / 2 / Math.tan((fov * Math.PI) / 360)
   // Tilted it starts where MapLibre's own does. That one ends at some 26 times the camera's height, a few kilometers near the
   // ground, and the air is whole there (fog.ts): the ground went into it, and came out at once as Chase or FPV was flown to
-  depthPixels(map, pitch < FULL ? { near: away * 0.3, far: away * farTimes(map, away) } : { near: high / 50, far: Math.max(FAR / metersPerPixel(map.getCenter().lat, map.getZoom()), away * 30) })
+  depthPixels(map, pitch < FULL ? { near: away * NEAR, far: away * farTimes(map, away) } : { near: high / 50, far: Math.max(FAR / metersPerPixel(map.getCenter().lat, map.getZoom()), away * 30) })
 }
+/**
+ * Where the picture from above starts, of the way to the middle of the view. The ground's depth is kept in bytes that can't tell
+ * the middle of their range (weather-shaders.ts past): from 0.3 on that was right at the ground, which stood up to 300 m too high
+ * there, out of the clouds that were over it.
+ */
+export const NEAR = 0.1
 /**
  * How many times as far as the middle of the view the picture from above goes: four, and as much more, by doubling, as the
  * ground needs. The middle is at the height of a vehicle the map goes with (follow.ts), and zoomed in on one that is 2000 m
