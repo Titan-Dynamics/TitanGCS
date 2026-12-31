@@ -12,7 +12,7 @@ import { confirm, showError, showMessage } from '../components/dialogs.tsx'
 import { toast } from '../components/toasts.ts'
 import { desktop, link } from '../stores/clients.ts'
 import { useJoystick as state, useJoystickLive as live, type JoystickState } from '../stores/joystick.ts'
-import { readSetting, writeSetting } from '../stores/settings.ts'
+import { onProfile, readSetting, writeSetting } from '../stores/settings.ts'
 import { controllers, onControllers } from './devices.ts'
 import { joysticks, padAxes, readPad, type Found, type Joystick } from './gamepad.ts'
 
@@ -103,7 +103,9 @@ async function list(): Promise<void> {
 export function startJoysticks(mine = false): void {
   if (timer !== undefined) return
   owner = mine
-  set({ rate: clampRate(readSetting('joystick_rate_hz', DEFAULT_RATE)), elevons: readSetting('joy_elevons', false), manual: readSetting('joy_manual_control', false) })
+  set(options())
+  // one that flies goes on as it is
+  onProfile(() => { if (watching > 0 && !now().enabled && !now().dirty) loadFirst() })
   if (owner) link.on('joystickButton', ({ action, ok, text }) => toast({ key: `joystick ${action}`, tone: ok ? 'success' : 'error', title: ok ? action : `${action} failed`, text: ok ? undefined : text }))
   window.addEventListener('gamepadconnected', tick)
   window.addEventListener('gamepaddisconnected', tick)
@@ -219,6 +221,7 @@ const firstOf = (devices: readonly string[]): string => {
   const last = readSetting('joystick_name', '')
   return devices.includes(last) ? last : devices[0] ?? ''
 }
+const options = () => ({ rate: clampRate(readSetting('joystick_rate_hz', DEFAULT_RATE)), elevons: readSetting('joy_elevons', false), manual: readSetting('joy_manual_control', false) })
 let vehicle: ConfigType | undefined
 const defaultType = (device: string) => defaultConfigType(configStore, device, vehicle, readSetting('joystick_config_type', '-'))
 function load(type: ConfigType, device: string, keep?: JoyConfig): void {
@@ -230,7 +233,12 @@ function load(type: ConfigType, device: string, keep?: JoyConfig): void {
     void showError("The joystick's saved settings can't be read", e)
   }
   preview = undefined
-  set({ chosen: device, type, config, dirty: false })
+  set({ chosen: device, type, config, ...options(), dirty: false })
+}
+/** The one used last, as it was saved. */
+function loadFirst(): void {
+  const device = firstOf(now().devices)
+  load(defaultType(device), device)
 }
 /** With changes unsaved, asks whether to save them first. */
 async function leave(): Promise<void> {
@@ -262,10 +270,7 @@ export async function followVehicle(type: ConfigType | undefined): Promise<void>
 /** A page shows the joystick, until what is returned is called. */
 export function watchJoystick(): () => void {
   startJoysticks()
-  if (watching++ === 0 && !now().enabled) {
-    const device = firstOf(now().devices)
-    load(defaultType(device), device)
-  }
+  if (watching++ === 0 && !now().enabled) loadFirst()
   pace()
   return () => {
     watching--

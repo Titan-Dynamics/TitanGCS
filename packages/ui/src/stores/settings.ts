@@ -40,6 +40,14 @@ export async function loadSettings(): Promise<void> {
   for (const [key, value] of Object.entries(movedSettings(values))) writeSetting(key, value)
 }
 export const onSettings = (cb: () => void): (() => void) => useSettings.subscribe(cb)
+const again = new Set<() => void>()
+/** For what reads its settings once, as it starts: `cb` reads them again as another profile is loaded. */
+export const onProfile = (cb: () => void): void => { again.add(cb) }
+export async function loadProfile(name: string): Promise<void> {
+  // each setting that differs has come by the time this is answered
+  await desktop.call('profiles.load', { name })
+  for (const cb of again) cb()
+}
 export const settingsFrom = (prefix: string): Record<string, string> => Object.fromEntries(Object.entries(useSettings.getState().values).filter(([k]) => k.startsWith(prefix)))
 /** Every setting whose key starts with `prefix`: TP keeps some lists as a setting for each entry. */
 export function useSettingsFrom(prefix: string): Readonly<Record<string, string>> {

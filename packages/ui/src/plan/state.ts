@@ -6,6 +6,7 @@ import type { ExtraCommands } from '@tgcs/core/mission/commands.ts'
 import type { LatLng } from '@tgcs/core/mission/geodesy.ts'
 import type { MissionItem } from '@tgcs/core/mission/item.ts'
 import { link, readField, readParam, readSetting, readUnits, useVehicles, writeSetting } from '../stores/index.ts'
+import { onProfile } from '../stores/settings.ts'
 import { editor, usePlanScreen, type PlanSettings } from './context.ts'
 import { ground } from './ground.ts'
 
@@ -38,23 +39,43 @@ export function extraCommands(labels: string, ids: string): ExtraCommands | unde
   return { labels: Object.fromEntries(names), ids: Object.fromEntries(Object.entries(read(ids)).filter((e): e is [string, number] => typeof e[1] === 'number')) }
 }
 
-let started = false
-/** Once, as the screen is first opened: what was set the last time. */
-export function startPlan(): void {
-  if (started) return
-  started = true
-  const { alt, dist } = readUnits()
+/** setWPParams: meters, from the first of the names the vehicle has. */
+export function radiiOf(param: (name: string) => number | undefined): { wpRadius?: number; loiterRadius?: number } {
+  const cm = param('WPNAV_RADIUS')
+  const wp = param('WP_RADIUS_M') ?? (cm === undefined ? param('WP_RADIUS') : cm / 100)
+  const loiter = param('LOITER_RADIUS') ?? param('WP_LOITER_RAD')
+  return { ...(wp !== undefined && { wpRadius: wp }), ...(loiter !== undefined && { loiterRadius: loiter }) }
+}
+
+/** What was set the last time. */
+export function readKept(): void {
+  const { alt, dist } = readUnits(), connected = useVehicles.getState().selected !== undefined
   const settings: PlanSettings = {
+    ...usePlanScreen.getState().settings,
     // TP's designer has these, in whatever unit
     wpRadius: readSetting('TXT_WPRad', 30) / dist.multiplier, loiterRadius: readSetting('TXT_loiterrad', 45) / dist.multiplier,
     defaultAlt: readSetting('TXT_DefaultAlt', 100) / alt.multiplier, altWarning: readSetting('fpminaltwarning', 0) / alt.multiplier,
-    altMode: altModeOf(readSetting('FPaltmode', 3)) ?? 3, verifyHeight: false, spline: false,
+    altMode: altModeOf(readSetting('FPaltmode', 3)) ?? 3,
+    ...(connected && radiiOf((name) => readParam(name)?.value)),
   }
-  usePlanScreen.setState({ settings, ground: ground.fetch })
+  usePlanScreen.setState({ settings })
   const { wpRadius, defaultAlt, altMode } = settings
-  editor.configure({ units: readUnits(), wpRadius, defaultAlt, altMode, terrain: ground.at, extraCommands: extraCommands(readSetting('PlannerExtraCommand', ''), readSetting('PlannerExtraCommandIDs', '')) ?? { labels: {}, ids: {} } })
+  editor.configure({ units: readUnits(), wpRadius, defaultAlt, altMode, extraCommands: extraCommands(readSetting('PlannerExtraCommand', ''), readSetting('PlannerExtraCommandIDs', '')) ?? { labels: {}, ids: {} } })
+  // a mission that is drawn, and a vehicle, have their own
+  if (editor.home && (connected || editor.items(0).length)) return
   const home = { lat: readSetting('TXT_homelat', 0), lng: readSetting('TXT_homelng', 0), alt: readSetting('TXT_homealt', 0) / alt.multiplier }
-  if (!editor.home && (home.lat !== 0 || home.lng !== 0)) editor.setHome(home)
+  const kept = home.lat !== 0 || home.lng !== 0 ? home : undefined
+  if (kept || editor.home) editor.setHome(kept)
+}
+let started = false
+/** Once, as the screen is first opened. */
+export function startPlan(): void {
+  if (started) return
+  started = true
+  usePlanScreen.setState({ ground: ground.fetch })
+  editor.configure({ terrain: ground.at })
+  readKept()
+  onProfile(readKept)
   let kept = editor.home
   editor.onChange(() => {
     // a file loaded has its own altitude frame go on

@@ -2,7 +2,7 @@ import { loadTiles, SETTING, writeTiles } from '@tgcs/core/dashboard/tiles.ts'
 import { plannerUnits } from '@tgcs/core/dashboard/units.ts'
 import { inBrowser } from './browser.ts'
 import { desktop, link } from './clients.ts'
-import { onSettings, readSetting, settingsFrom, writeSetting } from './settings.ts'
+import { onProfile, onSettings, readSetting, settingsFrom, writeSetting } from './settings.ts'
 import { speechConfigOf } from './speech-config.ts'
 import { readUnits } from './units.ts'
 
@@ -51,9 +51,13 @@ export async function configureLinkHost(): Promise<void> {
     for (const [field, name] of Object.entries(names)) if (readSetting(field, '') !== name) writeSetting(field, name)
   }
   link.on('customFields', keep)
-  link.onAttach(() => {
+  const fields = () => {
     const known = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`customfield${i}`, readSetting(`customfield${i}`, '').toUpperCase()]).filter(([, name]) => name !== ''))
     link.call('state.customFields', { known }).then(keep, failed)
+  }
+  onProfile(fields)
+  link.onAttach(() => {
+    fields()
     for (const k of Object.keys(sent)) delete sent[k]
     send()
   })

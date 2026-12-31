@@ -9,7 +9,7 @@ import { idOf, named } from '../analytics/events.ts'
 import { track } from '../analytics/track.ts'
 import { inBrowser } from '../stores/browser.ts'
 import { desktop } from '../stores/clients.ts'
-import { readSetting, writeSetting } from '../stores/settings.ts'
+import { onProfile, readSetting, writeSetting } from '../stores/settings.ts'
 import { ErrorBoundary } from '../shell/ErrorBoundary.tsx'
 import type { IconName } from '../theme/Icon.tsx'
 import { toBar } from '../theme/motion.ts'
@@ -29,10 +29,16 @@ export function useShown(): ReadonlySet<string> {
   const { open, away } = useOpen()
   return useMemo(() => new Set(open.map((o) => o.id).filter((id) => !away.includes(id))), [open, away])
 }
-/** Puts back what the bar had when the app was closed, and keeps it from then on. The main window does this, once. */
+/** Puts back what the bar had when the app was closed, or the profile's, and keeps it from then on. The main window does this, once. */
 export function keepBar(): void {
   // but a tool that is no more
-  useOpen.setState({ bar: readBar(readSetting(barKey, '')).filter((m) => /[: ]/.test(m.id) || appWindows.some((w) => w.id === m.id)) })
+  const kept = () => readBar(readSetting(barKey, '')).filter((m) => /[: ]/.test(m.id) || appWindows.some((w) => w.id === m.id))
+  useOpen.setState({ bar: kept() })
+  // those that are open stay on it
+  onProfile(() => useOpen.setState(({ open, bar }) => {
+    const mine = bar.filter((b) => open.some((o) => o.id === b.id))
+    return { bar: [...mine, ...kept().filter((k) => !mine.some((m) => m.id === k.id))] }
+  }))
   useOpen.subscribe((s, was) => { if (s.bar !== was.bar) writeSetting(barKey, writeBar(s.bar)) })
 }
 const dialogOf = (id: string) => document.querySelector<HTMLElement>(`[data-window="${CSS.escape(id)}"] dialog`)

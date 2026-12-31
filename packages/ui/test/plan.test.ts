@@ -12,9 +12,10 @@ import { ground, groundCache, groundFollower, TRIES } from '../src/plan/ground.t
 import { homeOf, timeText } from '../src/plan/cards.tsx'
 import { deletePicked } from '../src/plan/map-menu.ts'
 import { corner, removeCorner, utmGrid } from '../src/plan/PlanLayers.tsx'
-import { homeFollower, radiiOf } from '../src/plan/PlanSync.tsx'
+import { homeFollower } from '../src/plan/PlanSync.tsx'
 import { columnText, setColumn } from '../src/plan/cells.tsx'
-import { extraCommands, placeHome } from '../src/plan/state.ts'
+import { writeSetting } from '../src/stores/settings.ts'
+import { extraCommands, placeHome, radiiOf, readKept } from '../src/plan/state.ts'
 import { moved } from '../src/plan/StyleEditor.tsx'
 import { cellLabel, heading, textColumns } from '../src/plan/table-cells.ts'
 import { clampRange, zoomRange } from '../src/plan/TerrainProfile.tsx'
@@ -150,6 +151,24 @@ describe('home, placed', () => {
     arrive([120])
     await second
     expect(editor.home).toEqual(before)
+  })
+})
+
+describe('another profile', () => {
+  const home = (lat: number | null) => { writeSetting('TXT_homelat', lat); writeSetting('TXT_homelng', lat) }
+  afterEach(() => { home(null); editor.setHome(undefined) })
+  it('has a home of its own, or none, but a mission that is drawn keeps the one it has', () => {
+    home(45)
+    readKept()
+    expect(editor.home).toMatchObject({ lat: 45, lng: 45 })
+    home(null)
+    readKept()
+    expect(editor.home).toBeUndefined()
+    editor.setHome({ lat: 1, lng: 2, alt: 3 })
+    editor.addItems([wp(1, 2)])
+    home(45)
+    readKept()
+    expect(editor.home).toEqual({ lat: 1, lng: 2, alt: 3 })
   })
 })
 

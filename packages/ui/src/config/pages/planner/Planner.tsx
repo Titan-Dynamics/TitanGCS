@@ -10,11 +10,12 @@ import { protect } from '../../../shell/password.tsx'
 import { ShortcutGrid } from '../../../shell/ShortcutGrid.tsx'
 import { inBrowser } from '../../../stores/browser.ts'
 import { desktop, useSetting, writeSetting } from '../../../stores/index.ts'
+import { loadProfile } from '../../../stores/settings.ts'
 import { FORM, forms } from '../../../stores/form.ts'
 import { chooseTheme, chosenTheme, modeKey, openThemesFolder, themeKey, useThemes } from '../../../stores/themes.ts'
 import { useAutoHide, usePageTransitionChoice } from '../../../theme/panels.ts'
 import { showWindow } from '../../../windows/WindowHost.tsx'
-import { loadProfile, resetSettings, saveProfile } from './profiles.ts'
+import { resetSettings, saveProfile } from './profiles.ts'
 import { PluginsCard } from '../../../plugins/Card.tsx'
 import { StorageCard } from '../../../storage/StorageCard.tsx'
 import { SpeechCard } from './SpeechCard.tsx'
@@ -55,7 +56,7 @@ function Profile() {
   useEffect(read, [])
   return (
     <>
-      <KeyValue name="Profile in use"><Select label="Profile in use" onCard width={170} value={list.current} placeholder="Default" onChange={(name) => void loadProfile(name).then(read)}
+      <KeyValue name="Profile in use"><Select label="Profile in use" onCard width={170} value={list.current} placeholder="Default" onChange={(name) => void loadProfile(name).catch((e: unknown) => showError('The profile was not loaded', e)).then(read)}
         options={[...(list.current && !list.names.includes(list.current) ? [list.current] : []), ...list.names].map((n) => ({ value: n, label: n || 'Default' }))} /></KeyValue>
       <div className="fx g6"><Button onClick={() => void saveProfile(list.names, list.current).then((saved) => saved && read())}>Save</Button><span className="grow" />
         <Button variant="danger-text" onClick={() => void resetSettings(list.current)}>Reset</Button></div>

@@ -22,9 +22,6 @@ export async function saveProfile(names: readonly string[], current: string): Pr
   await showMessage('Save Profile', `Configuration saved as '${there ?? name}'.`)
   return true
 }
-export async function loadProfile(name: string): Promise<void> {
-  await desktop.call('profiles.load', { name }).catch((e: unknown) => showError('The profile was not loaded', e))
-}
 export async function resetSettings(current: string): Promise<void> {
   if (!(await confirm({ title: 'Reset Settings', text: `Reset all settings to their defaults${current ? ` in the '${current}' profile` : ''}?\n\nTitanGCS will close and start again.`, action: 'Reset', danger: true }))) return
   await desktop.call('settings.reset', {}).catch((e: unknown) => showError('The settings were not reset', e))

@@ -2,15 +2,8 @@ import { useEffect } from 'react'
 import { useField, useItems, useParams, useSelectedVehicle, useSetting, useUnits } from '../stores/index.ts'
 import type { LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
 import { editor, usePlanScreen, vehicleClassOf } from './context.ts'
-import { extraCommands, setPlanSettings } from './state.ts'
+import { extraCommands, radiiOf, setPlanSettings } from './state.ts'
 
-/** TP setWPParams: meters, from the first of the names the vehicle has. */
-export function radiiOf(param: (name: string) => number | undefined): { wpRadius?: number; loiterRadius?: number } {
-  const cm = param('WPNAV_RADIUS')
-  const wp = param('WP_RADIUS_M') ?? (cm === undefined ? param('WP_RADIUS') : cm / 100)
-  const loiter = param('LOITER_RADIUS') ?? param('WP_LOITER_RAD')
-  return { ...(wp !== undefined && { wpRadius: wp }), ...(loiter !== undefined && { loiterRadius: loiter }) }
-}
 const nowhere: LatLngAlt = { lat: 0, lng: 0, alt: 0 }
 const real = (p: LatLngAlt | undefined): p is LatLngAlt => !!p && p.lat !== 0 && p.lng !== 0
 

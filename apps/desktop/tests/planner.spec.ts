@@ -51,6 +51,32 @@ test('settings are kept, a profile brings them back, and a canceled question cha
   await page.keyboard.press('Escape')
 })
 
+test('another profile changes what was open already', async ({ started: { page, userData } }) => {
+  await writeFile(join(userData, 'settings_Other.json'), JSON.stringify({
+    CoT_share: 'False', offline: 'True', altunits: 'Feet', distunits: 'Feet', TXT_WPRad: '77', TXT_DefaultAlt: '123', FPaltmode: '0', TXT_homelat: '45.98', TXT_homelng: '7.76', TXT_homealt: '9000',
+    Interface_Minimized: JSON.stringify([{ id: 'nmea', title: 'NMEA' }]),
+  }))
+  const plan = async (radius: string, alt: string, frame: string) => {
+    await go(page, 'PLAN')
+    await expect(page.getByRole('spinbutton', { name: 'WP Radius' })).toHaveValue(radius)
+    await expect(page.getByRole('spinbutton', { name: 'Default Alt' })).toHaveValue(alt)
+    await expect(page.getByRole('combobox', { name: 'Altitude frame' })).toHaveText(frame)
+  }
+  await plan('30', '100', 'Relative')
+  await open(page)
+  await pick(page, 'Profile in use', 'Other')
+  await expect(page.getByRole('combobox', { name: 'Altitude', exact: true })).toHaveText('Feet')
+  const bar = page.getByRole('group', { name: 'Minimized windows' })
+  await expect(bar.getByRole('button', { name: 'NMEA' })).toBeVisible()
+  await plan('77', '123', 'Absolute')
+  await expect(page.getByRole('button', { name: /Home 45\.98/ })).toBeVisible()
+  await open(page)
+  await pick(page, 'Profile in use', 'Default')
+  await expect(bar).toHaveCount(0)
+  await plan('30', '100', 'Relative')
+  await expect(page.getByRole('button', { name: 'Home Not set' })).toBeVisible()
+})
+
 test('SETUP and CONFIG can be behind a password', async ({ started: { page } }) => {
   await open(page)
   const tick = page.getByRole('checkbox', { name: /Password protect/ })
