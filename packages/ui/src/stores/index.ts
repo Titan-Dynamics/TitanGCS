@@ -1,7 +1,7 @@
 export { desktop, link, services } from './clients.ts'
 export { readSetting, useSetting, useSettingsFrom, writeSetting } from './settings.ts'
 export {
-  fastRef, isPlane, readAboveHome, readField, readMessages, readParam, selectVehicle, useAllFields, useField, useConnections, useLinkList, useLinks, useMessages, useParam, useParams, useSelectedKey, useSelectedVehicle,
+  fastRef, readAboveHome, readField, readMessages, readParam, selectVehicle, useAllFields, useField, useConnections, useLinkList, useLinks, useMessages, useParam, useParams, useSelectedKey, useSelectedVehicle,
   useHasPlace, useVehicleList, useVehicles, vehicleName,
 } from './vehicles.ts'
 export { useConnects, connect, disconnect, linkQuality } from './connect.ts'

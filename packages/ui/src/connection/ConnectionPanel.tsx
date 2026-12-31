@@ -24,7 +24,7 @@ import { can, inBrowser, nativeLinks } from '../stores/browser.ts'
 import { baudKey, connect, connectAuto, disconnect, leave, linkQuality, reopen, useConnectOptions, useConnects, type Connecting } from '../stores/connect.ts'
 import { readSetting, useSetting, useSettingsFrom } from '../stores/settings.ts'
 import { refreshParams } from '../params/actions.ts'
-import { isPlane, readParamCount, selectVehicle, useConnections, useField, useLinks, useSelectedKey, useVehicleList, vehicleName } from '../stores/vehicles.ts'
+import { vehicleIcon, readParamCount, useParam, selectVehicle, useConnections, useField, useLinks, useSelectedKey, useVehicleList, vehicleName } from '../stores/vehicles.ts'
 import { useShellActions } from '../shell/actions.ts'
 import { GcsId } from '../config/pages/planner/parts.tsx'
 import { AddedLinks, useEntries } from './AddLink.tsx'
@@ -203,14 +203,14 @@ const pick = (active: boolean, onSwitch: () => void) => (active ? {} : {
 function VehicleCard({ vehicle, active, onSwitch }: { vehicle: VehicleInfo; active: boolean; onSwitch(): void }) {
   const armed = useField('armed', false, vehicle.key)
   const mode = useField('mode', '', vehicle.key)
-  const battery = useField('battery_remaining', 0, vehicle.key)
+  const battery = useField('battery_remaining', 0, vehicle.key), quad = useParam('Q_ENABLE', vehicle.key)?.value === 1
   const quality = useField('linkqualitygcs', 0, vehicle.key)
   const on = useLinks((s) => s.links[vehicle.linkId]?.label)
   const lost = useLinks((s) => s.links[vehicle.linkId]?.state === 'closed')
   return (
     <Card active={active} className="vcard" aria-label={vehicleName(vehicle)} {...pick(active, onSwitch)}>
       <div className="fx g8" style={{ height: 26 }}>
-        <Icon name={isPlane(vehicle) ? 'fly' : 'cube'} />
+        <Icon name={vehicleIcon(vehicle, quad)} size={18} />
         <span className="bb s14 el">{vehicleName(vehicle)}</span>
         <Tag style={{ height: 18, padding: '0 6px' }}>{vehicle.sysid}</Tag>
         <span className="grow" />

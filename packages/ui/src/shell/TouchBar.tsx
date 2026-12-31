@@ -4,11 +4,12 @@ import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import { t } from '@tgcs/i18n'
 import { desktop } from '../stores/clients.ts'
 import { rgbOf, useTokens, type TokenName } from '../theme/tokens.ts'
-import { driven, readField, useField, useSelectedVehicle, useVehicles } from '../stores/vehicles.ts'
+import { readField, useField, useSelectedVehicle, useVehicles } from '../stores/vehicles.ts'
 import { useShellActions } from './actions.ts'
 import { armOrDisarm, setMode } from './commands.ts'
 import { toolbarModes, useConfiguredModes, useModes, usePins } from './modes.ts'
-import { listed, navigate, screenButton, useNavigation } from './navigation.ts'
+import { listed, navigate, useNavigation } from './navigation.ts'
+import { useScreenButton } from './screen-button.ts'
 import { touchBarButton, useTouchBar } from './touch-bar.ts'
 import { inBrowser } from '../stores/browser.ts'
 
@@ -43,10 +44,10 @@ function OfVehicle({ vehicle }: { vehicle: VehicleInfo }) {
 const hex = (name: TokenName) => `#${rgbOf(name).map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`
 /** `vehicle` is on FLY's alone; its modes are asked for on the others too, so that they are there with FLY. */
 function Shows({ vehicle }: Pick<TouchBarState, 'vehicle'>) {
-  const screen = useNavigation((s) => s.screen), { buttons } = useTouchBar(), kind = driven(useSelectedVehicle())
+  const screen = useNavigation((s) => s.screen), { buttons } = useTouchBar(), button = useScreenButton()
   useTokens((s) => s.all)
   const state: TouchBarState = {
-    screens: listed.filter((s) => s !== 'sitl' || !inBrowser).map((s) => ({ id: s, label: t(screenButton(s, kind).label) })), screen, vehicle: screen === 'fly' ? vehicle : undefined,
+    screens: listed.filter((s) => s !== 'sitl' || !inBrowser).map((s) => ({ id: s, label: t(button(s).label) })), screen, vehicle: screen === 'fly' ? vehicle : undefined,
     buttons: buttons.map(({ id, label, enabled = true, tone }) => ({ id, label: t(label), enabled, ...(tone && { color: hex(`touchBar.${tone}`) }) })),
     colors: { arm: hex('touchBar.danger'), separator: hex('touchBar.separator') },
     texts: { mode: t('Mode'), cancel: t('Cancel'), search: t('Search everything') },

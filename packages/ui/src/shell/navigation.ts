@@ -1,6 +1,4 @@
 import { create } from 'zustand'
-import type { Driven } from '../stores/vehicles.ts'
-import type { IconName } from '../theme/Icon.tsx'
 
 /**
  * TP's top menu, in its order: FLY is its DATA, SITL its SIMULATION. By the maintainer its CONFIG is a section of SETUP, and what
@@ -11,9 +9,6 @@ export const screens = ['fly', 'plan', 'setup', 'sitl', 'plugin', 'settings'] as
 export type Screen = (typeof screens)[number]
 /** those listed at the top of the rail */
 export const listed = screens.filter((s): s is Exclude<Screen, 'settings' | 'plugin'> => s !== 'settings' && s !== 'plugin')
-/** What a screen's button says and shows: FLY is DRIVE for a vehicle that never flies. */
-export const screenButton = (s: Exclude<Screen, 'plugin'>, kind?: Driven): { label: string; icon: IconName } =>
-  s === 'fly' && kind ? { label: 'DRIVE', icon: kind } : { label: s.toUpperCase(), icon: s === 'settings' ? 'gear' : s }
 export const useNavigation = create<{ screen: Screen; /** which of each screen's own pages to show */ pages: Partial<Record<Screen, string>> }>(() => ({ screen: 'fly', pages: {} }))
 
 let guard: { ask(screen: Screen): Promise<boolean>; needed(screen: Screen): boolean } | undefined

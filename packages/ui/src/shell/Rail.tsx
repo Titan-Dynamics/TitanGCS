@@ -4,11 +4,11 @@ import { Icon } from '../theme/Icon.tsx'
 import { useLook } from '../theme/theme.ts'
 import { writeSetting } from '../stores/settings.ts'
 import { modeKey } from '../stores/themes.ts'
-import { driven, useSelectedVehicle } from '../stores/vehicles.ts'
 import { cx } from '../components/cx.ts'
 import { useShellActions } from './actions.ts'
 import { Minimized } from './Minimized.tsx'
-import { listed, navigate, screenButton, useNavigation } from './navigation.ts'
+import { listed, navigate, useNavigation } from './navigation.ts'
+import { useScreenButton } from './screen-button.ts'
 import { inBrowser } from '../stores/browser.ts'
 import { PluginIcon, usePluginPage, usePluginScreens } from '../plugins/Screen.tsx'
 
@@ -84,7 +84,7 @@ export function Rail({ mode, reveal }: { mode: 'push' | 'overlay'; reveal: 'alwa
     return () => { window.removeEventListener('pointerdown', press) }
   }, [over])
   useGlide(box, ':scope>[aria-current]', [{ of: '::before' }])
-  const now = useNavigation((s) => s.screen), kind = driven(useSelectedVehicle())
+  const now = useNavigation((s) => s.screen), button = useScreenButton()
   const plugins = usePluginScreens(), pluginPage = usePluginPage()
   const tools = useShellActions((s) => s.tools)
   const light = useLook((s) => s.light), other = light ? 'dark' : 'light'
@@ -100,7 +100,7 @@ export function Rail({ mode, reveal }: { mode: 'push' | 'overlay'; reveal: 'alwa
       {hides && <i className="edge" />}
     <nav className={cx('rail', over && 'over')} ref={box} data-part="nav" aria-label="Screens">
       {listed.filter((s) => s !== 'sitl' || !inBrowser).map((s) => {
-        const { label, icon } = screenButton(s, kind)
+        const { label, icon } = button(s)
         return <button key={s} type="button" className="rl" data-part="nav-item" aria-current={s === now ? 'page' : undefined} onClick={() => navigate(s)}><Icon name={icon} size={20} />{label}</button>
       })}
       {plugins.map((p) => (

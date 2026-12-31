@@ -6,11 +6,12 @@ import { useParamDownload } from '../../stores/after-connect.ts'
 import { useForm } from '../../stores/form.ts'
 import { writeSetting } from '../../stores/settings.ts'
 import { modeKey } from '../../stores/themes.ts'
-import { driven, useField, useSelectedVehicle, useVehicles } from '../../stores/vehicles.ts'
+import { useField, useVehicles } from '../../stores/vehicles.ts'
 import { useLook } from '../../theme/theme.ts'
 import { appWindows } from '../../windows/registry.ts'
 import { ErrorBoundary, PartBoundary } from '../ErrorBoundary.tsx'
-import { navigate, screenButton, useNavigation, type Screen } from '../navigation.ts'
+import { navigate, useNavigation, type Screen } from '../navigation.ts'
+import { useScreenButton } from '../screen-button.ts'
 import { ArmSheet, ModeSheet } from './sheets.tsx'
 import { More } from './More.tsx'
 import { followTouch, useTouchState } from './state.ts'
@@ -81,13 +82,13 @@ function Foot() {
   const phone = useForm((s) => s.form === 'phone')
   const now = useNavigation((s) => s.screen), page = useTouchState((s) => s.page)
   const light = useLook((s) => s.light), other = light ? 'dark' : 'light'
-  const kind = driven(useSelectedVehicle())
+  const button = useScreenButton()
   const more = page === 'more' || (phone && page === undefined && (now === 'sitl' || now === 'settings'))
   const item = (label: string, icon: IconName, on: boolean, go: () => void, name?: string) => (
     <button key={label} type="button" className={cx('tnav', on && 'on')} data-part="nav-item" aria-label={name} aria-current={on ? 'page' : undefined} onClick={go}><Icon name={icon} size={22} /><span>{label}</span></button>
   )
   const screen = (s: Exclude<Screen, 'plugin'>) => {
-    const { label, icon } = screenButton(s, kind)
+    const { label, icon } = button(s)
     return item(label, icon, page === undefined && now === s && !more, () => {
       navigate(s)
       if (s === 'setup') useTouchState.setState({ listing: true })
