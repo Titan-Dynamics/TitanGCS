@@ -65,7 +65,7 @@ function Language() {
 
 function Appearance() {
   const [theme] = useSetting(themeKey, ''), [form, setForm] = useSetting<string>(FORM, 'Auto')
-  const [mode, setMode] = useSetting(modeKey, 'dark')
+  const [mode, setMode] = useSetting(modeKey, 'system')
   const { list: themes, refused } = useThemes()
   const [moves, setMoves] = usePageTransitionChoice(), [autoHide, setAutoHide] = useAutoHide()
   const aspect = useAspectChoice()

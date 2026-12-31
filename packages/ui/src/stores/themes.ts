@@ -76,7 +76,7 @@ function complain(why: string): void {
   said = why
 }
 function follow(main: boolean): void {
-  const { sources, list } = useThemes.getState(), id = chosenTheme(readSetting(themeKey, ''), list), mode = readSetting(modeKey, 'dark') as Mode
+  const { sources, list } = useThemes.getState(), id = chosenTheme(readSetting(themeKey, ''), list), mode = readSetting(modeKey, 'system') as Mode
   const wrong = list.find((t) => t.id === id)?.problem
   if (wrong) complain(wrong)
   else {

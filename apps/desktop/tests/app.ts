@@ -66,7 +66,7 @@ export const test = base.extend<Options & { started: Started; relaunch: () => Pr
   provokes: [undefined, { option: true }],
   started: async ({ query, settings, provokes, args, env }, use, info) => {
     const userData = await mkdtemp(join(tmpdir(), 'tgcs-e2e-'))
-    await writeFile(join(userData, 'settings.json'), JSON.stringify({ offline: 'True', MainMaximised: 'Normal', MainWidth: '1440', MainHeight: '900', Video_auto: '', ...settings }))
+    await writeFile(join(userData, 'settings.json'), JSON.stringify({ offline: 'True', MainMaximised: 'Normal', MainWidth: '1440', MainHeight: '900', Video_auto: '', ui_theme: 'dark', ...settings }))
     const started = await launch(userData, query, { args, env })
     const problems: string[] = []
     started.page.on('console', (m) => m.type() === 'error' && problems.push(m.text()))

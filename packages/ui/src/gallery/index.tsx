@@ -46,7 +46,7 @@ export default function Gallery() {
   const [slide, setSlide] = useState(40)
   const [folded, setFolded] = useState(true)
   const [open, setOpen] = useState<'modal' | 'free' | 'progress'>()
-  const [theme, setTheme] = useSetting(modeKey, 'dark')
+  const [theme, setTheme] = useSetting(modeKey, 'system')
   const choices = [{ value: 'a', label: 'Map' }, { value: 'b', label: 'Video' }, { value: 'c', label: 'Off', disabled: true }]
   const fences = [{ value: 0, label: 'Report only' }, { value: 1, label: 'RTL', hint: '1' }, { value: 2, label: 'Land' }, { value: 3, label: 'Brake', disabled: true }]
   return (
