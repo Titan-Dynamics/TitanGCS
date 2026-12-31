@@ -7,7 +7,8 @@ const zoom = async (page: Page, by: number, times: number) => {
   await page.waitForTimeout(2000)
 }
 
-test.setTimeout(60_000)
+// each view is waited for, and without a graphics card each turn of the wheel is
+test.setTimeout(180_000)
 test('weather fields on the map survive the tilt and stop when disabled', async ({ started: { page } }) => {
   let offline = false, asked = 0
   const errors: string[] = []

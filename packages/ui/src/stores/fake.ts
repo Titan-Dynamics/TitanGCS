@@ -405,6 +405,8 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
     'swarm.goTo': () => undefined,
     'inspector.watch': ({ vehicle, names, watcher }) => void watched.set(watcher, { vehicle, names }),
     'host.configure': () => undefined,
+    'speech.configure': () => undefined,
+    'share.dashboard': () => undefined,
   } satisfies Partial<Handlers<typeof linkMethods>>
   const rest = Object.fromEntries(Object.keys(linkMethods).map((name) => [name, () => unavailable(name)])) as unknown as Handlers<typeof linkMethods>
   const server = serve<typeof linkMethods, LinkEvents>(port, linkMethods, recorded({ ...rest, ...setupHandlers((e, d) => server.emit(e, d)), ...optionalHandlers((e, d) => server.emit(e, d)), ...extras.handlers, ...outputsHandlers((e, d) => server.emit(e, d as never)), ...handlers }))

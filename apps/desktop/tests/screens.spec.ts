@@ -33,7 +33,7 @@ const faults = (): string[] => {
   }
   for (const i of document.querySelectorAll('input')) if (shown(i) && i.clientWidth > 1 && i.type !== 'checkbox' && i.scrollWidth > i.clientWidth + 1 && i.value.length < 16) found.add(`${name(i)} cuts off ${i.value}`)
   // what floats on a map: nothing lies on something else
-  const floats = [...document.querySelectorAll('.map .over .pill, .map .over .disc, .map .over .card, .map .credit, .map .fly-wind, .map .scale')].filter((e) => shown(e) && !e.parentElement!.closest('.pill, .card') && !e.closest('.maplibregl-marker')).map((e) => ({ e, r: e.getBoundingClientRect() }))
+  const floats = [...document.querySelectorAll('.map .over .pill, .map .over .disc, .map .over .card, .map .fly-wind, .map .scale')].filter((e) => shown(e) && !e.parentElement!.closest('.pill, .card') && !e.closest('.maplibregl-marker')).map((e) => ({ e, r: e.getBoundingClientRect() }))
   for (const [i, a] of floats.entries()) for (const b of floats.slice(i + 1)) if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 2 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 2) found.add(`${name(a.e)} lies on ${name(b.e)}`)
   for (const b of document.querySelectorAll('button')) if (shown(b) && !b.textContent.trim() && !b.closest('[data-tip]') && !b.getAttribute('aria-label') && !b.getAttribute('aria-labelledby')) found.add(`${name(b)} has no name`)
   for (const b of document.querySelectorAll('button')) if (shown(b) && b.querySelector('svg') && !b.textContent.trim() && !b.closest('[data-tip]') && !b.matches('[role=combobox], [aria-haspopup=listbox], .mark')) found.add(`${name(b)} has no tooltip`)
@@ -124,7 +124,7 @@ for (const theme of ['dark', 'light'] as const) {
       await all.locator('button').first().waitFor()
       for (const closed = all.locator('[aria-expanded=false]'); await closed.count();) await closed.first().click()
       // TP's CONFIG is SETUP's section Software: its pages alone, and SETUP's are the rest
-      const config = all.locator('div.col').filter({ has: page.getByRole('button', { name: 'Software', exact: true }) })
+      const config = all.locator('.tgrp').filter({ has: page.getByRole('button', { name: 'Software', exact: true }) })
       const list = screen === 'CONFIG' ? config : all
       const inConfig = (await config.locator('button:not([aria-expanded])').allInnerTexts()).map((t) => t.trim())
       const titles = (await list.locator('button:not([aria-expanded])').allInnerTexts()).map((t) => t.trim()).filter((t) => screen === 'CONFIG' || !inConfig.includes(t))

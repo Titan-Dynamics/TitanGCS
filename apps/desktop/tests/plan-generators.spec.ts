@@ -119,9 +119,10 @@ test.describe('over FLY', () => {
     await expect(window.getByText(/^Center: -?\d+\.\d{6}, /)).toBeVisible()
     await expect(window.getByText('Tick the aircraft to stack.')).toBeVisible()
     await expect(window.getByRole('button', { name: 'Send Stacked Orbit' })).toBeDisabled()
+    // with the first one ticked those that are not stacked with it can't be
     const planes = window.getByRole('checkbox').and(page.locator(':enabled'))
+    await planes.first().check({ force: true })
     const n = await planes.count()
-    expect(n).toBeGreaterThan(0)
     for (let i = 0; i < n; i++) await planes.nth(i).check({ force: true })
     await expect(window.getByText(new RegExp(`^${n} aircraft, `))).toBeVisible()
     await shot(page, 'stacked-orbit')
