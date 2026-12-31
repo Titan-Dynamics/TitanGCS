@@ -1,4 +1,4 @@
-.tplan{flex:1 1 0;min-width:0;min-height:0;display:flex;--foot:12px}
+.tplan{flex:1 1 0;min-width:0;min-height:0;display:flex}
 .tplan-map{position:relative;flex:1 1 0;min-width:0;min-height:0}
 .tplan-side{display:flex;flex-direction:column;min-height:0;min-width:0;width:min(400px,46%);background:var(--p1)}
 .tplan[data-upright]{flex-direction:column}
@@ -14,8 +14,8 @@
 .tplan-list:not(.settings) .plan-bar{min-height:0;padding:0 8px 4px}
 .tplan-list.settings .plan-bar{max-height:50%;overflow:auto}
 .tplan .plan-list>.head{height:44px}
-.tplan .plan-map .credit{bottom:46px;left:12px;right:auto;font-size:9px}
-.tplan .tmap-right{--foot:auto;top:8px;bottom:auto}
+.tplan .plan-map .credit{bottom:calc(var(--plan-foot) + 36px);left:12px;right:auto;font-size:9px}
+.tplan .tmap-right{top:8px;bottom:auto}
 .tplan .tmap:disabled{opacity:.5}
 .tplan .tmap{width:56px;height:56px}
 .tplan .plan-profile{right:12px}

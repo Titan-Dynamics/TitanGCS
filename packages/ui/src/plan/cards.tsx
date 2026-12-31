@@ -111,12 +111,12 @@ function ValueBox({ rowKey, id, label, text }: { rowKey: number; id: Parameters<
 // ---- home ----
 
 /** TP Controls/HomeEditor.cs: what is typed is taken with Set Home. */
-export function HomePill({ bottom }: { bottom: number }) {
+export function HomePill() {
   const { home, units } = usePlan()
   const [anchor, setAnchor] = useState<Element>()
   return (
     <>
-      <button type="button" className="pill abs n s12 plan-home" style={{ right: 60, bottom }} aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? undefined : e.currentTarget)}>
+      <button type="button" className="pill abs n s12 plan-home" aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? undefined : e.currentTarget)}>
         <Icon name="home" size={14} /><span>Home</span>
         {home ? <><span className="t2 at">{home.lat.toFixed(5)}  {home.lng.toFixed(5)}</span><span className="t2">{unitText(units, 'alt', home.alt)} ASL</span></> : <span className="yl">Not set</span>}
         <Icon name="up" size={14} />
@@ -180,18 +180,18 @@ export function timeText(seconds: number): string {
 }
 const ENDS = { done: '', circling: ', then loiters', repeating: ', then repeats', unknown: ' or more' } as const
 /** TP lbl_distance and the estimate: how far and how long the mission is. */
-export function Estimate({ bottom }: { bottom: number }) {
+export function Estimate() {
   const { home, type, units, settings, vehicleClass } = usePlan()
   const params = useParams()
   const { rows } = editor
   if (type !== 0) {
     const what = type === 1 ? `${rows.length} fence point${rows.length === 1 ? '' : 's'}` : `${rows.length} rally point${rows.length === 1 ? '' : 's'}`
-    return <div className="pill abs n s12" style={{ left: 12, bottom, height: 30, padding: '0 12px' }}>{what}</div>
+    return <div className="pill abs n s12 plan-long">{what}</div>
   }
   const speeds = flightSpeeds(vehicleClass, settings.loiterRadius, (n) => params.get(n)?.value)
   const { meters, seconds, end } = estimateMission(home, rows, speeds)
   return (
-    <div className="pill abs n s12 plan-long" style={{ left: 12, bottom, height: 30, padding: '0 12px', gap: 10 }} aria-label="Estimate">
+    <div className="pill abs n s12 plan-long" aria-label="Estimate">
       <span>{distanceText(meters, units.dist.name === 'ft')}</span>
       <span className="t2" data-tip="By the vehicle's speed and climb rates, without wind">{`${timeText(seconds)} at ${unitText(units, 'speed', speeds.speed)}${ENDS[end]}`}</span>
       <span className="t2">{rows.length} waypoint{rows.length === 1 ? '' : 's'}</span>
@@ -200,7 +200,7 @@ export function Estimate({ bottom }: { bottom: number }) {
 }
 const groundUnder = groundFollower(pointerGround)
 /** Where the pointer is, and before it the coordinate system, which the list goes by too: apart, as what is said of the pointer is another width all the time. */
-export function PointerCard({ bottom }: { bottom: number }) {
+export function PointerCard() {
   const at = usePointer((s) => s.at)
   const units = useUnits()
   const [text, setText] = useSetting('fpcoordmouse', 'GEO')
@@ -211,7 +211,7 @@ export function PointerCard({ bottom }: { bottom: number }) {
   const from = (p: { lat: number; lng: number }, to: { lat: number; lng: number }) => `${distanceText(distanceOf(p, to), feet)}  ${((bearingOf(p, to) + 360) % 360).toFixed(0)}°`
   const height = at && groundUnder(at)
   return (
-    <div className="plan-pointer n s12 nw" style={{ bottom }}>
+    <div className="plan-pointer n s12 nw">
       <button type="button" className="pill cy" aria-label={`Coordinates: ${system}`} onClick={() => setText(nextSystem(system))}>{system}</button>
       {at && <div className="pill">
         <span>{coordText(at, system) ?? '-'}</span>

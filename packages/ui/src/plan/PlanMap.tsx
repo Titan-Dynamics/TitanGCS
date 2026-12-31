@@ -85,7 +85,7 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
   const touch = useMobile(), phone = useForm((s) => s.form === 'phone'), adding = useTouchPlan((s) => s.adding)
   // over a phone's map there is no room for it until it is asked for
   const [terrain, setTerrain] = useState(false)
-  const profileShown = !touch || (terrain && !adding)
+  const profileShown = profile !== undefined && (!touch || (terrain && !adding))
   const [saved, save] = useSetting('plan_terrain_profile_height', 142)
   const [live, setLive] = useState<number>()
   const [open] = useSetting('plan_terrain_profile_open', true)
@@ -110,11 +110,11 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
     { label: 'Map type', items: providers.map((p) => ({ label: p.name, checked: p.id === pickProvider(providers, type_)?.id, onSelect: () => setType(p.id) })) },
     { label: 'Zoom to', items: zoomEntries() }, { label: 'Find Location', onSelect: () => void findLocation() },
     ...(plan().map && !isLimited() ? [{ label: '3D', checked: mapMode(plan().map!) !== '2d', onSelect: () => setMapMode(plan().map!, mapMode(plan().map!) === '2d' ? '3d' : '2d') }] : []),
-    { label: 'Terrain Profile', checked: terrain, onSelect: () => setTerrain(!terrain) }, { label: 'Grid', checked: grid, onSelect: () => setGrid(!grid) }, 'divider',
+    { label: 'Terrain Profile', checked: terrain, disabled: !profile, onSelect: () => setTerrain(!terrain) }, { label: 'Grid', checked: grid, onSelect: () => setGrid(!grid) }, 'divider',
     { label: 'Inject Custom Map', onSelect: () => void injectCustomMap() },
   ]
   return (
-    <div className={`plan-map${drawing || pick ? ' aiming' : ''}`} style={{ '--foot': `${foot}px` } as CSSProperties} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }} onDrop={(e) => {
+    <div className={`plan-map${drawing || pick ? ' aiming' : ''}`} data-dragged={live !== undefined || undefined} style={{ '--plan-foot': `${foot}px` } as CSSProperties} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }} onDrop={(e) => {
       if (!e.dataTransfer.files.length) return
       e.preventDefault()
       void Promise.all([...e.dataTransfer.files].map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))).then((files) => takeFiles(files))
@@ -192,17 +192,17 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
           {card !== undefined && type === 0 && editor.row(card) && <WaypointCard key={card} rowKey={card} onClose={() => setCard(undefined)} />}
           {(pick ?? drawing) && <div className="pill plan-prompt s14">{pick ? pick.prompt : touch ? 'Tap to place each corner' : 'Click to place each corner'}
             {pick ? <Button size="small" onClick={() => pick.done(undefined)}>Cancel</Button> : <><Button size="small" variant="primary" onClick={finishDrawing}>Done</Button></>}</div>}
-          {!touch && <div className="plan-scale" style={{ bottom: foot + 72 }}><Scale /></div>}
-          {!touch && <PointerCard bottom={foot + 36} />}
-          {!adding && <Estimate bottom={foot} />}
-          {!phone && <HomePill bottom={foot} />}
-          {profileShown && <TerrainProfile profile={profile} height={height} onHeight={(h, done) => {
+          {!touch && <div className="plan-scale"><Scale /></div>}
+          {!touch && <PointerCard />}
+          {!adding && <Estimate />}
+          {!phone && <HomePill />}
+          <TerrainProfile profile={profile} shown={profileShown} height={height} onHeight={(h, done) => {
             const most = (plan().map?.getContainer().clientHeight ?? 600) - 220
             const next = Math.min(Math.max(120, most), h)
             if (!done) return setLive(next)
             setLive(undefined)
             save(Math.round(next))
-          }} />}
+          }} />
         </div>
       </MapView>
       {menu && <Menu anchor={menu} entries={mapEntries(menu.at, menu.target)} label="Plan map" onClose={() => setMenu(undefined)} />}

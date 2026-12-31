@@ -299,6 +299,13 @@ test('a latitude past the pole is refused where it is typed, and one of a file l
 
 test('home, measuring, the polygon’s card, the profile, the style and the docking', async ({ started: { page } }) => {
   const { click, map } = await open(page)
+  const profile = page.getByRole('region', { name: 'Terrain profile' })
+  await expect(profile).toHaveCount(0)
+  // it is there while the plan has a route: home is one end of it
+  await click(-150, -90)
+  await expect(profile.getByRole('img')).toBeVisible()
+  await page.keyboard.press(undo)
+  await expect(profile).toHaveCount(0)
   await click(-150, -90)
   await click(150, -60)
   await page.getByRole('button', { name: /^Home/ }).last().click()
@@ -331,7 +338,6 @@ test('home, measuring, the polygon’s card, the profile, the style and the dock
   await expect(card).toBeHidden()
   await expect(rows(page)).toHaveCount(2)
 
-  const profile = page.getByRole('region', { name: 'Terrain profile' })
   const chart = (await profile.getByRole('img').boundingBox())!
   await page.mouse.move(chart.x + 200, chart.y + 40)
   await page.mouse.down()
