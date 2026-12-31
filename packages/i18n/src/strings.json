@@ -1222,6 +1222,8 @@
   "Draw it": ["Dibujarlo", "Le tracer", "Zeichnen"],
   "Draw them in PLAN": ["Dibujarlas en PLAN", "Les tracer dans PLAN", "In PLAN zeichnen"],
   "Dress it up the way you like": ["A tu gusto", "Habillez-le à votre goût", "Ganz nach Geschmack"],
+  "DRIVE": ["CONDUCIR", "CONDUITE", "FAHRT"],
+  "DRIVE tab": ["Pestaña CONDUCIR", "Onglet CONDUITE", "FAHRT-Tab"],
   "Drone {0} {1}": ["Dron {0} {1}", "Drone {0} {1}", "Drohne {0} {1}"],
   "DroneCAN compass": ["Brújula DroneCAN", "Compas DroneCAN", "DroneCAN-Kompass"],
   "DroneCAN Inspector": ["Inspector DroneCAN", "Inspecteur DroneCAN", "DroneCAN-Inspektor"],

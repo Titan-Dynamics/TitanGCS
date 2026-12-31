@@ -16,13 +16,13 @@ import { setupPages } from '../setup/index.tsx'
 import { useShellActions } from '../shell/actions.ts'
 import { armingAsks, armOrDisarm, setMode } from '../shell/commands.ts'
 import { useModes } from '../shell/modes.ts'
-import { navigate, screens } from '../shell/navigation.ts'
+import { navigate, screenButton, screens } from '../shell/navigation.ts'
 import { pluginScreens } from '../plugins/Screen.tsx'
 import { isShown, isUsable, usePageContext, type Page } from '../shell/PagedScreen.tsx'
 import { keysText, shortcutList } from '../shell/shortcut-list.ts'
 import { useSetting, writeSetting } from '../stores/index.ts'
 import { inBrowser } from '../stores/browser.ts'
-import { useField, useParams, useSelectedVehicle } from '../stores/vehicles.ts'
+import { driven, useField, useParams, useSelectedVehicle } from '../stores/vehicles.ts'
 import { useLeave } from '../theme/motion.ts'
 import { modeKey } from '../stores/themes.ts'
 import { useLook } from '../theme/theme.ts'
@@ -54,7 +54,7 @@ const AGAIN = 'recent/'
 const screenNames = { fly: 'Flight data', plan: 'Mission, fence and rally points', setup: 'Install, set up and tune the vehicle', sitl: 'Simulation', settings: 'TitanGCS settings' }
 /** what else finds a screen */
 const screenWords: Partial<Record<keyof typeof screenNames, string>> = {
-  fly: 'data', sitl: 'simulation simulator', setup: 'config tuning parameters',
+  fly: 'data fly drive', sitl: 'simulation simulator', setup: 'config tuning parameters',
   settings: 'TitanGCS preferences units theme language layout profile telemetry rates speech voice severity GCS ID password keyboard shortcuts updates',
 }
 
@@ -70,7 +70,7 @@ function useEntries(vehicle: VehicleInfo | undefined, modes: readonly { name: st
   const tools = useShellActions((s) => s.tools)
   const armed = useField<boolean>('armed', false, vehicle?.key)
   return useMemo(() => {
-    const { light } = useLook.getState(), other = light ? 'dark' : 'light'
+    const { light } = useLook.getState(), other = light ? 'dark' : 'light', fly = screenButton('fly', driven(vehicle))
     const list: Entry[] = []
     if (vehicle && context.connected) {
       for (const m of modes) list.push({ id: `mode/${m.name}`, group: 'Do', kind: 'Flight mode', icon: 'rtl', title: `Set mode ${m.name}`, detail: '', words: m.name, about: `Asks the vehicle to change to ${m.name}, at once.`, run: () => void setMode(vehicle.key, m.name) })
@@ -79,8 +79,8 @@ function useEntries(vehicle: VehicleInfo | undefined, modes: readonly { name: st
     if (!inBrowser) list.push({ id: 'welcome', group: 'Do', kind: 'Command', icon: 'fly', title: 'Welcome', detail: '', words: 'intro demo flight tour first start', run: () => void welcome() })
     list.push({ id: 'theme', group: 'Do', kind: 'Command', icon: other === 'light' ? 'sun' : 'moon', title: `Use the ${other} theme`, detail: '', words: 'dark light appearance', run: () => writeSetting(modeKey, other) })
     for (const p of pluginScreens()) list.push({ id: `screen/plugin/${p.id}`, group: 'Go to', kind: 'Screen', icon: 'tools', title: p.title, detail: 'Plugin', run: p.open })
-    for (const s of screens) if (s !== 'plugin' && (s !== 'sitl' || !inBrowser)) list.push({ id: `screen/${s}`, group: 'Go to', kind: 'Screen', icon: s === 'settings' ? 'gear' : s, title: s.toUpperCase(), detail: screenNames[s], words: screenWords[s] ?? '', run: () => navigate(s) })
-    for (const t of flyTabs) if (isDisplayed(t.id)) list.push({ id: `tab/${t.id}`, group: 'Go to', kind: 'Tab', icon: 'fly', title: t.label, detail: 'FLY tab', run: () => openFlyTab(t.id) })
+    for (const s of screens) if (s !== 'plugin' && (s !== 'sitl' || !inBrowser)) list.push({ id: `screen/${s}`, group: 'Go to', kind: 'Screen', icon: screenButton(s, driven(vehicle)).icon, title: screenButton(s, driven(vehicle)).label, detail: screenNames[s], words: screenWords[s] ?? '', run: () => navigate(s) })
+    for (const t of flyTabs) if (isDisplayed(t.id)) list.push({ id: `tab/${t.id}`, group: 'Go to', kind: 'Tab', icon: fly.icon, title: t.label, detail: fly.icon === 'fly' ? 'FLY tab' : 'DRIVE tab', run: () => openFlyTab(t.id) })
     for (const p of setupPages) if (isShown(p, context)) list.push(pageEntry(p, isUsable(p, context)))
     for (const s of plannerSettings) list.push({ id: `setting/${s.name}`, group: 'Go to', kind: 'Setting', icon: 'gear', title: s.name, detail: 'SETTINGS', words: s.words, run: () => navigate('settings') })
     for (const w of appWindows) list.push({ id: `window/${w.id}`, group: 'Tools', kind: w.tool?.group ?? 'Window', icon: 'tools', title: w.title, detail: w.tool?.text ?? '', words: w.keywords, off: w.needsVehicle && !context.connected ? 'Needs a connected vehicle' : undefined, run: () => showWindow(w.id) })

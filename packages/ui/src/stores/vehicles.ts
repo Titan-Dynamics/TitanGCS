@@ -119,6 +119,10 @@ export function vehicleName(v: VehicleInfo): string {
 }
 const wings = new Set<number>([MAV_TYPE.FIXED_WING, MAV_TYPE.VTOL_TAILSITTER_DUOROTOR, MAV_TYPE.VTOL_TAILSITTER_QUADROTOR, MAV_TYPE.VTOL_TILTROTOR])
 export const isPlane = (v: VehicleInfo): boolean => wings.has(v.type)
+/** What goes on the ground or in the water, and never flies. Each is an icon as well. */
+export type Driven = 'rover' | 'boat' | 'sub'
+const drives: Readonly<Record<number, Driven>> = { [MAV_TYPE.GROUND_ROVER]: 'rover', [MAV_TYPE.SURFACE_BOAT]: 'boat', [MAV_TYPE.SUBMARINE]: 'sub' }
+export const driven = (v: VehicleInfo | undefined): Driven | undefined => v && drives[v.type]
 
 // The selection is the interface's, and every window has the same one. The link host has no event for it, so the windows
 // tell each other; a reloaded window remembers its own.
