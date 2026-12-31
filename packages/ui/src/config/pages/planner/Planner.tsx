@@ -126,7 +126,7 @@ export default function Planner() {
             <SettingCheck setting="CHK_resetapmonconnect" tip="Pulses DTR as a serial port opens. Leave off for an ESP32 or ELRS TX, which it would reset">Reboot board on serial connect (DTR)</SettingCheck>
             <GcsId onCard />
           </Card>
-          <Card title="Default units">
+          <Card title="Default display units">
             <UnitSettings onCard />
           </Card>
         </div>

@@ -39,8 +39,10 @@ export function UpdatesCard() {
           <LinkButton className="s12" onClick={() => openPage(offered.page)}>See all changes</LinkButton>
         </div>
       )}
-      <Checkbox checked={atStart} onChange={setAtStart}>Install updates on start</Checkbox>
-      <Checkbox checked={dev} onChange={setDev}>Dev (beta) updates</Checkbox>
+      <div className="fx g16 wrap">
+        <Checkbox checked={atStart} onChange={setAtStart}>Install updates on start</Checkbox>
+        <Checkbox checked={dev} onChange={setDev}>Dev (beta) updates</Checkbox>
+      </div>
       <div className="fx g6 wrap">
         {offered && <Button variant="primary" onClick={() => void update()}>Update</Button>}
         <Button disabled={checking} onClick={look}>{checking ? 'Checking…' : 'Check for updates'}</Button>
