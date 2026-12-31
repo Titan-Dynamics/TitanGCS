@@ -46,8 +46,10 @@ export type CotChange = { object: CotObject } | { remove: string }
 
 interface Node { name: string; attributes: Record<string, string>; children: Node[]; text: string }
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
+/** a number that is of no character stays as it was written: anyone on the network can send one, and `fromCodePoint` throws */
+const character = (n: number): string | undefined => (n <= 0x10ffff ? String.fromCodePoint(n) : undefined)
 const plain = (s: string): string => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (all, e: string) =>
-  (e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENTITIES[e] ?? all))
+  (e[0] === '#' ? character(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENTITIES[e]) ?? all)
 const TOKEN = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[([\s\S]*?)\]\]>|<(\/?)([\w:.-]+)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g
 const ATTRIBUTE = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
 /** The first element of the text, with all in it; undefined where it is not closed as it was opened. */

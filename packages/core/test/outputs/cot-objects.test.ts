@@ -60,6 +60,11 @@ describe('what comes in', () => {
     expect(got).toMatchObject([{ object: { uid: 'a', name: 'Zoë' } }, { object: { uid: 'b', lat: 3 } }])
     expect(reader.push(bytes(' type="a-f-G" stale="' + LATER + '"><point lat="5" lon="6"/></event>'), NOW)).toMatchObject([{ object: { uid: 'c', lat: 5 } }])
   })
+  it('a character that there is none of stays as it was written, and the next event is read', () => {
+    const named = (name: string) => event('uid="a" type="a-f-G"', `<point lat="1" lon="2"/><detail><contact callsign="${name}"/></detail>`), reader = new CotReader()
+    for (const [sent, name] of [['&#x110000;', '&#x110000;'], ['&#99999999999999999999;', '&#99999999999999999999;'], ['&#x1F681; &#65;', '\u{1F681} A']] as const)
+      expect(reader.push(bytes(named(sent)), NOW)).toMatchObject([{ object: { uid: 'a', name } }])
+  })
   it('a packet of the mesh in TAK’s protobuf', () => {
     const varint = (n: number): number[] => { const out = []; while (n >= 128) { out.push(n % 128 | 128); n = Math.floor(n / 128) } return [...out, n] }
     const field = (n: number, body: number[]) => [n << 3 | 2, ...varint(body.length), ...body]
