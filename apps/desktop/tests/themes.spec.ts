@@ -8,9 +8,9 @@ import type { Page } from '@playwright/test'
 import { call, expect, go, resize, shot, test } from './app.ts'
 
 const token = (page: Page, name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(`--tk-${n}`).trim().toLowerCase(), name)
-const folder = async (page: Page) => join(((await page.evaluate(call, ['desktop', 'app.info', {}] as const)) as { dataDir: string }).dataDir, 'themes')
-const put = async (page: Page, id: string, files: Record<string, string | object>) => {
-  const to = join(await folder(page), id)
+// not asked of the app: `call` connects the page again, and it would miss what is saved next
+const put = async (userData: string, id: string, files: Record<string, string | object>) => {
+  const to = join(userData, 'TitanGCS', 'themes', id)
   await mkdir(to, { recursive: true })
   for (const [name, text] of Object.entries(files)) await writeFile(join(to, name), typeof text === 'string' ? text : JSON.stringify(text))
 }
@@ -108,9 +108,9 @@ test.describe('Recon', () => {
   })
 })
 test.describe('one of files', () => {
-  test('changes colors, measures, panels, tiles, the HUD and the map, and follows its files as they are saved', async ({ started: { page } }) => {
+  test('changes colors, measures, panels, tiles, the HUD and the map, and follows its files as they are saved', async ({ started: { page, userData } }) => {
     await resize(page, 1440, 900)
-    await put(page, 'loud', { 'theme.json': loud, 'theme.css': '[data-part="button"]{text-transform:uppercase}.chip[data-guard]{display:none}' })
+    await put(userData, 'loud', { 'theme.json': loud, 'theme.css': '[data-part="button"]{text-transform:uppercase}.chip[data-guard]{display:none}' })
     await use(page, { ui_theme_id: 'loud' })
     await again(page)
     await expect.poll(() => token(page, 'accent-color')).toBe('#b6ff00')
@@ -126,19 +126,19 @@ test.describe('one of files', () => {
     await shot(page, 'theme-loud')
     await page.mouse.click(700, 500)
     // saved again: no restart
-    await put(page, 'loud', { 'theme.json': { ...loud, dark: { ...loud.dark, accent: { color: '#00E5FF', text: '#000000' } } } })
+    await put(userData, 'loud', { 'theme.json': { ...loud, dark: { ...loud.dark, accent: { color: '#00E5FF', text: '#000000' } } } })
     await expect.poll(() => token(page, 'accent-color')).toBe('#00e5ff')
     // a mistake is said, and the last good one stays
-    await put(page, 'loud', { 'theme.json': '{ "version": 1, "name": "Loud", ' })
+    await put(userData, 'loud', { 'theme.json': '{ "version": 1, "name": "Loud", ' })
     await expect(page.locator('.toast', { hasText: 'Theme not applied' })).toContainText('not valid JSON')
     expect(await token(page, 'accent-color')).toBe('#00e5ff')
-    await put(page, 'loud', { 'theme.json': loud })
+    await put(userData, 'loud', { 'theme.json': loud })
     await expect.poll(() => token(page, 'accent-color')).toBe('#b6ff00')
   })
-  test('is chosen in SETTINGS, live, in dark and in light', async ({ started: { page } }) => {
+  test('is chosen in SETTINGS, live, in dark and in light', async ({ started: { page, userData } }) => {
     await resize(page, 1440, 900)
-    await put(page, 'loud', { 'theme.json': loud })
-    await put(page, 'wrong', { 'theme.json': { version: 1, name: 'Wrong', dark: { accent: { colour: '#FFF' } }, light: {} } })
+    await put(userData, 'loud', { 'theme.json': loud })
+    await put(userData, 'wrong', { 'theme.json': { version: 1, name: 'Wrong', dark: { accent: { colour: '#FFF' } }, light: {} } })
     await again(page)
     await go(page, 'SETTINGS')
     const pick = async (name: string) => { await page.getByRole('combobox', { name: 'Theme', exact: true }).click(); await page.getByRole('option', { name, exact: true }).click() }
