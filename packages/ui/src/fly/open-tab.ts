@@ -1,7 +1,7 @@
 /** The FLY tabs as they are kept, and opening one from elsewhere (Search everything). */
 import { navigate } from '../shell/navigation.ts'
 import { readSetting, writeSetting } from '../stores/settings.ts'
-import { isTouch } from '../stores/form.ts'
+import { isMobile } from '../stores/form.ts'
 import { useTouchState } from '../shell/touch/state.ts'
 import { has, panelsOf, tabIn, TABS, UNDER, type Layout } from './layout/model.ts'
 import { layoutNow } from './layout/store.ts'
@@ -30,7 +30,7 @@ export const alone = (l: Layout): Set<string> => new Set(panelsOf(l).flatMap((p)
 /** Shows the tab wherever it is; one that was removed is put back under the HUD, as "+" does. */
 export function openFlyTab(id: string): void {
   // on touch there is the one strip, with every tab in All
-  if (isTouch()) {
+  if (isMobile()) {
     navigate('fly', id)
     return useTouchState.setState({ up: true, all: false })
   }

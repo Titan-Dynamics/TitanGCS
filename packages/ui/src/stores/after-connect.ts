@@ -1,6 +1,6 @@
 /** What a connect goes on with in the background, by the options of CONFIG's TitanGCS page. TP MainV2.cs doConnect, VehicleParamLoader.cs. */
 import { create } from 'zustand'
-import { isTouch } from './form.ts'
+import { isMobile } from './form.ts'
 import type { VehicleInfo, VehicleKey } from '@tgcs/core/api/link.ts'
 import { MAV_AUTOPILOT, MAV_COMPONENT, MAV_PROTOCOL_CAPABILITY, MAV_TYPE } from '@tgcs/core/mavlink/generated/enums.ts'
 import { distanceOf } from '@tgcs/core/mission/geodesy.ts'
@@ -11,7 +11,7 @@ import { readSetting } from './settings.ts'
 import { readField, readParam, useLinks, useVehicles } from './vehicles.ts'
 
 /** Whether the connect itself waits for the parameters, or they follow once it is done. */
-export const paramsInBackground = (): boolean => readSetting('Params_BG', isTouch())
+export const paramsInBackground = (): boolean => readSetting('Params_BG', isMobile())
 
 /** The download under way that no window shows: a phone and a tablet say so under their top bar. */
 export const useParamDownload = create<{ now: { percent: number } | undefined }>(() => ({ now: undefined }))

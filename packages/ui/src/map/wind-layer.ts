@@ -5,7 +5,7 @@ import {
 } from 'three'
 import { multiply } from '@tgcs/core/map3d/matrix.ts'
 import { smoothstep } from '@tgcs/core/util/math.ts'
-import { isTouch } from '../stores/form.ts'
+import { isFinger } from '../stores/form.ts'
 import { viewHeight } from './camera.ts'
 import { mapMode, rigged } from './view-mode.ts'
 import { Relief } from './relief.ts'
@@ -45,7 +45,7 @@ const GOES = 250, COMES = 600
 /** the wind is even over so many of the screen's pixels: zoomed out the model has more places than that, and lines were ragged by it */
 const EVEN = 5
 /** the next picture after so many ms: 60 a second, and half of that on a phone and a tablet */
-const next = (): number => (isTouch() ? 30 : 10)
+const next = (): number => (isFinger() ? 30 : 10)
 
 /** `smaller`: with smaller ones of it too, for a map that is zoomed out */
 function textureOf({ width, height, pixels }: WindMap, smaller = false): DataTexture {

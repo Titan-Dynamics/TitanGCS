@@ -8,7 +8,7 @@ import { ask } from '../../components/dialogs.tsx'
 import { link, readField, readSetting, readUnits, services, useLinks, useVehicles, writeSetting } from '../../stores/index.ts'
 import type { LngLat } from '../../map/MapView.tsx'
 import { parseCoords } from '../../map/coords.ts'
-import { isTouch } from '../../stores/form.ts'
+import { isMobile } from '../../stores/form.ts'
 import { askSlide, useTouchState } from '../../shell/touch/state.ts'
 import { navigate } from '../../shell/navigation.ts'
 
@@ -69,7 +69,7 @@ function AltDialog({ value, frame, unit, at, onAnswer }: { value: string; frame:
   const [f, setFrame] = useState(frame)
   const error = /^\s*-?\d+\s*$/.test(alt) ? undefined : 'This must be a whole number'
   const ok = () => { if (!error) onAnswer({ alt: alt.trim(), frame: f }) }
-  if (isTouch()) return <AltPad value={value} frame={frame} unit={unit} onAnswer={onAnswer} />
+  if (isMobile()) return <AltPad value={value} frame={frame} unit={unit} onAnswer={onAnswer} />
   return (
     <Popover anchor={at ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 }} onClose={() => onAnswer(null)} role="dialog" label="Enter Guided Mode Alt" className="menu" style={{ padding: 8, minWidth: 0 }}
       onKeyDown={(e) => {
@@ -131,7 +131,7 @@ export async function setAltitude(): Promise<void> {
 export async function flyToHere(at: LngLat, from?: Point, quick = false): Promise<void> {
   const v = await target()
   if (!v) return
-  if (isTouch()) return begin(v, at)
+  if (isMobile()) return begin(v, at)
   const to = (quick ? guidedAlt(v) ?? flownAlt(v) : undefined) ?? (await askAlt(v, from))
   if (!to || to.alt === 0) return
   await sendTo(v.key, at, to.alt, to.frame)
@@ -163,7 +163,7 @@ export async function flyToCoords(): Promise<void> {
   const p = text === null ? undefined : parseCoords(text)
   if (!p) return
   const typed = p.alt === undefined ? undefined : p.alt / readUnits().alt.multiplier
-  if (isTouch()) return begin(v, p, typed)
+  if (isMobile()) return begin(v, p, typed)
   const to = typed === undefined ? await askAlt(v) : { alt: typed, frame: guidedAlt(v)?.frame ?? readSetting('guided_alt_frame', REL as number) }
   if (!to || to.alt === 0) return
   await run('Go to coords', () => link.call('vehicle.guided', { vehicle: v.key, lat: p.lat, lng: p.lng, alt: to.alt, frame: to.frame }))
@@ -184,7 +184,7 @@ export async function takeoff(): Promise<void> {
 export async function goToWaypoint(seq: number): Promise<void> {
   const v = await target()
   if (!v) return
-  const yes = isTouch() ? await askSlide(`Slide to waypoint ${seq}`) : await confirm({
+  const yes = isMobile() ? await askSlide(`Slide to waypoint ${seq}`) : await confirm({
     // its title and which one, and no more, by the maintainer
     title: `Go to Waypoint ${seq}`, text: '', action: 'Confirm', showAgain: 'Map2DClickWaypointGoThere',
   })

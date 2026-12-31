@@ -14,7 +14,7 @@ import { PoiLayer } from '../map/poi/PoiLayer.tsx'
 import { Airspace } from '../map/airspace/Airspace.tsx'
 import { useSetting } from '../stores/index.ts'
 import { mac } from '../shell/shortcuts.ts'
-import { useForm, useTouch } from '../stores/form.ts'
+import { useForm, useMobile } from '../stores/form.ts'
 import { Hold } from '../fly/touch/Hold.tsx'
 import { useTouchPlan } from './touch-plan.ts'
 import { ErrorBoundary } from '../shell/ErrorBoundary.tsx'
@@ -81,7 +81,7 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
   const [button, setButton] = useState<{ anchor: Element; label: string; entries: () => MenuEntry[] }>()
   const [card, setCard] = useState<number>()
   const [grid, setGrid] = useState(false)
-  const touch = useTouch(), phone = useForm((s) => s.form === 'phone'), adding = useTouchPlan((s) => s.adding)
+  const touch = useMobile(), phone = useForm((s) => s.form === 'phone'), adding = useTouchPlan((s) => s.adding)
   // over a phone's map there is no room for it until it is asked for
   const [terrain, setTerrain] = useState(false)
   const profileShown = !touch || (terrain && !adding)

@@ -7,7 +7,7 @@ import type { Map as GlMap } from 'maplibre-gl'
 import { DEG, easeInOutCubic } from '@tgcs/core/util/math.ts'
 import { metersPerPixel, metersPerWorld } from '@tgcs/core/util/mercator.ts'
 import { readSetting } from '../stores/index.ts'
-import { isTouch } from '../stores/form.ts'
+import { isFinger } from '../stores/form.ts'
 import { onSettings } from '../stores/settings.ts'
 import { keepAround, type Eye } from './around.ts'
 import { addClouds } from './clouds.ts'
@@ -174,7 +174,7 @@ const farTimes = (map: GlMap, away = map.getContainer().clientHeight / 2 / Math.
  * fetch. Not on a phone or a tablet, which have no memory for it.
  */
 function eyeFor(map: GlMap): Eye | undefined {
-  if (isTouch()) return undefined
+  if (isFinger()) return undefined
   const c = map.getCenter(), high = map.getContainer().clientHeight || 1, fov = Math.max(map.getVerticalFieldOfView(), FOV)
   const eye = eyeOf({ lat: c.lat, lng: c.lng, alt: map.getCenterElevation(), d: eyeDistance(map.getZoom(), fov, c.lat, high), bearing: map.getBearing(), pitch: map.getPitch(), roll: 0, fov })
   const height = Math.max(2, eye.alt - (map.queryTerrainElevation([eye.lng, eye.lat]) ?? 0))

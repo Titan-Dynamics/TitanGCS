@@ -40,11 +40,11 @@
 .tfoot>.mark,.tfoot>.grow{display:none}
 
 /* on its side the screens are at the left */
-[data-touch]:not([data-upright]) .app.touch{grid-template:auto minmax(0,1fr)/auto minmax(0,1fr);grid-template-areas:'foot bar' 'foot main'}
-[data-touch]:not([data-upright]) .tfoot{flex-direction:column;padding:8px 4px 8px 8px;width:80px}
-[data-touch]:not([data-upright]) .tnav{flex:0 1 60px;min-height:48px;width:100%}
-[data-touch]:not([data-upright])[data-form="phone"] .tfoot{justify-content:space-between}
-[data-touch]:not([data-upright])[data-form="phone"] .tbar{padding:6px 8px}
+[data-mobile]:not([data-upright]) .app.touch{grid-template:auto minmax(0,1fr)/auto minmax(0,1fr);grid-template-areas:'foot bar' 'foot main'}
+[data-mobile]:not([data-upright]) .tfoot{flex-direction:column;padding:8px 4px 8px 8px;width:80px}
+[data-mobile]:not([data-upright]) .tnav{flex:0 1 60px;min-height:48px;width:100%}
+[data-mobile]:not([data-upright])[data-form="phone"] .tfoot{justify-content:space-between}
+[data-mobile]:not([data-upright])[data-form="phone"] .tbar{padding:6px 8px}
 [data-form="tablet"]:not([data-upright]) .tfoot>:is(.mark,.grow){display:grid;place-items:center}
 [data-form="tablet"]:not([data-upright]) .tfoot>.mark{height:48px;flex:none}
 
@@ -77,9 +77,9 @@
 .tmore>svg{color:var(--t2);flex:none}
 .tmore:disabled{color:var(--t2)}
 
-[data-touch]:not([data-upright])[data-form="phone"] .tgrid{grid-template-columns:repeat(3,1fr)}
-[data-touch]:not([data-upright])[data-form="phone"] .wb:has(>.tdisarm){display:grid;grid-template-columns:1.4fr 1fr;align-items:start}
-[data-touch]:not([data-upright])[data-form="phone"] .wb>.tdisarm{border:0;margin:0;padding:0;grid-column:2;grid-row:1/3}
+[data-mobile]:not([data-upright])[data-form="phone"] .tgrid{grid-template-columns:repeat(3,1fr)}
+[data-mobile]:not([data-upright])[data-form="phone"] .wb:has(>.tdisarm){display:grid;grid-template-columns:1.4fr 1fr;align-items:start}
+[data-mobile]:not([data-upright])[data-form="phone"] .wb>.tdisarm{border:0;margin:0;padding:0;grid-column:2;grid-row:1/3}
 
 .tlock{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;background:transparent;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:0 12px calc(80px + env(safe-area-inset-bottom));touch-action:none}
 .tlock::backdrop{background:color-mix(in srgb,var(--k) 45%,transparent)}

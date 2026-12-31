@@ -7,12 +7,13 @@ import { useVehicles } from '../src/stores/vehicles.ts'
 
 describe('touch', () => {
   beforeEach(() => useVehicles.setState({ selected: 'a/1/1' }))
-  it('is laid out by the pointer and the shorter side, or as it was chosen', () => {
-    expect(formOf('Auto', false, 412, 915)).toBe('desktop')
+  it('is the mobile interface on a phone and the full one on a tablet, or as it was chosen', () => {
+    expect(formOf('Auto', false, 412, 915)).toBe('full')
     expect(formOf('Auto', true, 915, 412)).toBe('phone')
-    expect(formOf('Auto', true, 960, 600)).toBe('tablet')
-    expect(formOf('Desktop', true, 412, 915)).toBe('desktop')
-    expect(formOf('Touch', false, 1280, 800)).toBe('tablet')
+    expect(formOf('Auto', true, 960, 600)).toBe('full')
+    expect(formOf('Full', true, 412, 915)).toBe('full')
+    expect(formOf('Mobile', true, 412, 915)).toBe('phone')
+    expect(formOf('Mobile', false, 1280, 800)).toBe('tablet')
   })
   it('sends only what was slid to the end', () => {
     expect(isSent(89, 100)).toBe(false)

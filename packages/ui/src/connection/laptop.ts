@@ -45,7 +45,7 @@ const keep = (l: Laptop) => {
   useLaptop.setState({ known: l.name })
 }
 export function deviceName(): string {
-  return localStorage.getItem(`${SELF}:name`) ?? (useForm.getState().form === 'tablet' ? 'Tablet' : 'Phone')
+  return localStorage.getItem(`${SELF}:name`) ?? (useForm.getState().form === 'phone' ? 'Phone' : 'Tablet')
 }
 export const setDeviceName = (name: string): void => localStorage.setItem(`${SELF}:name`, name.trim().slice(0, 60) || 'Phone')
 function self() {

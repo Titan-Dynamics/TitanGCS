@@ -1,6 +1,6 @@
 import './actions.css'
 import { useLinks, useParams, useSelectedVehicle } from '../../stores/index.ts'
-import { useTouch } from '../../stores/form.ts'
+import { useMobile } from '../../stores/form.ts'
 import { ActionTiles } from '../touch/ActionTiles.tsx'
 import { shownFor } from './actions.ts'
 import { Changes, Flight, Mission, More } from './cards.tsx'
@@ -11,7 +11,7 @@ export default function Actions() {
   const v = useSelectedVehicle()
   const open = useLinks((s) => v !== undefined && s.links[v.linkId]?.state === 'open' && !s.links[v.linkId]?.readOnly)
   const params = useParams()
-  const touch = useTouch()
+  const touch = useMobile()
   const shown = shownFor(open, v?.firmware, params, v?.paramCount ?? 0)
   const to = open ? v : undefined
   // what was picked, typed and last set is one vehicle's

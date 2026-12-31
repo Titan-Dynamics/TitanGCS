@@ -2,7 +2,7 @@ import './fly.css'
 import { useEffect } from 'react'
 import { preload } from '../components/lazy.ts'
 import { useShortcut } from '../shell/shortcuts.ts'
-import { useTouch } from '../stores/form.ts'
+import { useMobile } from '../stores/form.ts'
 import { FlyCanvas } from './layout/Canvas.tsx'
 import { useGroups } from './layout/groups.ts'
 import { useLayout } from './layout/store.ts'
@@ -10,7 +10,7 @@ import { flyTabs } from './tabs.tsx'
 import { TouchFly } from './touch/TouchFly.tsx'
 
 export default function Fly() {
-  return useTouch() ? <TouchFly /> : <DesktopFly />
+  return useMobile() ? <TouchFly /> : <DesktopFly />
 }
 /** The panels where the person's layout has them (layout/model.ts), which starts as Titan Planner's two columns. */
 function DesktopFly() {

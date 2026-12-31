@@ -2,7 +2,7 @@ import './Tools.css'
 import { useEffect, useState } from 'react'
 import type { SensorValues } from '@tgcs/core/state/sensors.ts'
 import { Button, cx, EmptyState, Field, Icon } from '../components/index.ts'
-import { isTouch, useTouch } from '../stores/form.ts'
+import { isFinger, useMobile } from '../stores/form.ts'
 import { useField, useSelectedKey } from '../stores/index.ts'
 import { appWindows, inOwnWindow } from '../windows/registry.ts'
 import { closeWindow, runTool, showWindow } from '../windows/WindowHost.tsx'
@@ -15,9 +15,9 @@ export default function Tools() {
   const [search, setSearch] = useState('')
   const connected = useSelectedKey() !== undefined
   // it comes after the dialog has looked for what to focus
-  useEffect(() => { if (!isTouch()) focusSearch() }, [])
+  useEffect(() => { if (!isFinger()) focusSearch() }, [])
   const { groups, shown, all } = toolList(appWindows, search)
-  const touch = useTouch(), [part, setPart] = useState<string>()
+  const touch = useMobile(), [part, setPart] = useState<string>()
   const chosen = touch && !search.trim() ? (groups.find((g) => g.group === part) ?? groups[0])?.group : undefined
   return (
     <div className="tools">
@@ -63,7 +63,7 @@ function Tool({ row, connected }: { row: ToolRow; connected: boolean }) {
     setBusy(false)
   }
   // a finger comes down on what was not meant: what stops an aircraft in the air is off while it is armed
-  const armed = useField('armed', false), inFlight = isTouch() && armed && NOT_ARMED.has(row.id)
+  const armed = useField('armed', false), inFlight = isFinger() && armed && NOT_ARMED.has(row.id)
   const off = (row.needsVehicle && !connected) || inFlight
   return (
     <div className="tool" data-tip={row.text}>

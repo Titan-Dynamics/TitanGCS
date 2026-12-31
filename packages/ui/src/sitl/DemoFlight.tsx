@@ -13,7 +13,7 @@ import { showError } from '../components/dialogs.tsx'
 import { layerShown, showLayer } from '../components/layer.ts'
 import { navigate } from '../shell/navigation.ts'
 import { link, services } from '../stores/clients.ts'
-import { isTouch } from '../stores/form.ts'
+import { isMobile } from '../stores/form.ts'
 import { readField, useSelectedVehicle, useVehicles } from '../stores/vehicles.ts'
 import { Icon } from '../theme/Icon.tsx'
 import { cameraPort } from '../video/presets.ts'
@@ -74,7 +74,7 @@ export async function flyDemo(): Promise<void> {
   // it did not start, or was canceled, and that was said
   if (vehicle === undefined) return
   // what a finger has in place of the top bar is not pointed at
-  if (!isTouch()) useDemo.setState({ vehicle })
+  if (!isMobile()) useDemo.setState({ vehicle })
   try {
     await started(vehicle)
     const alt = await services.call('sitl.homeAltitude', demoHome)

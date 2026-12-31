@@ -87,10 +87,11 @@ Do these in the shared parts first (`packages/ui/src/components`: `Menu` is used
 
 ## Which layout
 
-One value for the whole interface: `desktop`, `phone` or `tablet`, as `data-form` on the root, from one store that components ask.
+One value for the whole interface: `full`, `phone` or `tablet`, as `data-form` on the root, from one store that components ask.
 
-- `(pointer: coarse)` as the main pointer, and the screen's shorter side under 600: `phone`. Coarse and 600 or more: `tablet`. Else `desktop`.
-- A setting in SETTINGS overrides it: Auto, Desktop, Touch.
+- `(pointer: coarse)` as the main pointer, and the screen's shorter side under 600: `phone`. Else `full`, on a tablet too.
+- A setting in SETTINGS overrides it: Auto, Full, Mobile. Mobile is `phone` or, from 600 on, `tablet`.
+- The full interface is drawn smaller on a touch screen narrower than 800.
 - Today's narrow layout goes by the width alone (`Shell.css`, `max-width:899px`), so an 8 inch tablet on its side gets the
   desktop's. That rule stays, for a narrow desktop window.
 - Phone: five at the foot, FLY, PLAN, SETUP, TOOLS, MORE. **MORE has the rest of the rail**: SETTINGS, HELP, SITL, LIGHT. Tablet: all

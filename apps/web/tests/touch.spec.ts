@@ -1,13 +1,20 @@
 /** The app on a phone and a tablet, with a made-up vehicle. */
+import type { Page } from '@playwright/test'
 import { expect, shot, test } from './app.ts'
 import { hold, slide } from './touch.ts'
+
+/** With a made-up vehicle, in the mobile interface: a tablet has it where it is chosen. */
+async function open(page: Page, url: string): Promise<void> {
+  await page.evaluate(() => localStorage.setItem('tgcs:settings', JSON.stringify({ Interface_Form: 'Mobile' })))
+  await page.goto(`${url}?fake=1&quiet=1`)
+}
 
 const sizes = { phone: [412, 915], 'phone on its side': [915, 412], tablet: [1280, 800], 'tablet upright': [800, 1280], 'small tablet': [960, 600] } as const
 for (const [name, [width, height]] of Object.entries(sizes)) {
   test.describe(name, () => {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true })
     test('every screen is within reach, nothing runs off it, and what is pressed is large enough', async ({ app: { page, url, errors } }) => {
-      await page.goto(`${url}?fake=1&quiet=1`)
+      await open(page, url)
       const foot = page.getByRole('navigation', { name: 'Screens' })
       await foot.waitFor()
       await expect(page.locator('[data-part="vehicle-state"]')).toContainText('Auto')
@@ -34,7 +41,7 @@ for (const [name, width, height, columns] of [['phone', 440, 760, 1], ['small ph
   test.describe(`Map Settings on a ${name}`, () => {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true })
     test('is as wide as its window', async ({ app: { page, url } }) => {
-      await page.goto(`${url}?fake=1&quiet=1`)
+      await open(page, url)
       await page.locator('.tmap', { hasText: 'Map' }).first().tap()
       const box = page.getByRole('dialog', { name: 'Map settings' })
       await expect(box).toBeVisible()
@@ -58,7 +65,7 @@ for (const [name, width, height, columns] of [['phone', 440, 760, 1], ['small ph
 test.describe('commands', () => {
   test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true })
   test('a mode goes at the end of the slide, and not when it is let go sooner, taken away or canceled', async ({ app: { page, url } }) => {
-    await page.goto(`${url}?fake=1&quiet=1`)
+    await open(page, url)
     const state = page.locator('[data-part="vehicle-state"]'), rtl = page.getByRole('button', { name: 'RTL', exact: true })
     await expect(state).toContainText('Auto')
     await rtl.tap()
@@ -83,7 +90,7 @@ test.describe('commands', () => {
 test.describe('a tap on the map', () => {
   test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true })
   test('is a click: FLY’s menu for that point, and a waypoint in PLAN; one that closes something does only that', async ({ app: { page, url } }) => {
-    await page.goto(`${url}?fake=1&quiet=1`)
+    await open(page, url)
     const map = page.getByRole('application', { name: 'Map', exact: true }), menu = page.getByRole('menu', { name: 'Map' })
     await expect(page.locator('[data-part="vehicle-state"]')).toContainText('Auto')
     await map.locator('canvas').first().waitFor()
@@ -119,7 +126,7 @@ test.describe('a tap on the map', () => {
     await shot(page, 'touch-tap-plan')
   })
 })
-for (const [name, width, form, scale] of [['a phone', 412, 'phone', 0.75], ['a wide phone', 480, 'phone', 0.75], ['a tablet', 800, 'tablet', 1]] as const)
+for (const [name, width, form, scale] of [['a phone', 412, 'phone', 0.75], ['a wide phone', 480, 'phone', 0.75], ['a tablet', 800, 'full', 1], ['a small tablet', 600, 'full', 0.75]] as const)
   test.describe(name, () => {
     test.use({ viewport: { width, height: 1100 }, hasTouch: true, isMobile: true })
     test(`has its page at ${scale} of its size, and keeps its layout`, async ({ app: { page } }) => {
@@ -128,7 +135,7 @@ for (const [name, width, form, scale] of [['a phone', 412, 'phone', 0.75], ['a w
       await expect(page.locator('html')).toHaveAttribute('data-form', form)
     })
   })
-test('with a mouse it is the desktop’s, also in a small window', async ({ app: { page } }) => {
-  await expect(page.locator('html')).toHaveAttribute('data-form', 'desktop')
+test('with a mouse it is the full one, also in a small window', async ({ app: { page } }) => {
+  await expect(page.locator('html')).toHaveAttribute('data-form', 'full')
   await expect(page.locator('.tfoot')).toHaveCount(0)
 })

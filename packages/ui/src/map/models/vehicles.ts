@@ -12,7 +12,7 @@ import { toast } from '../../components/index.ts'
 import { ownModel } from '../../map3d/own-model.ts'
 import { hasOwnColors } from '../../map3d/settings.ts'
 import { MapSources, modelUrl, type ModelShapes } from '../../map3d/sources.ts'
-import { isTouch, pixelRatio } from '../../stores/form.ts'
+import { isMobile, pixelRatio } from '../../stores/form.ts'
 import { desktop, readSetting } from '../../stores/index.ts'
 import { rgbOf, type TokenName } from '../../theme/tokens.ts'
 import { cameraEye, modelSeen } from '../eye.ts'
@@ -25,7 +25,7 @@ const RAD = Math.PI / 180
 /** the least a vehicle's model is on the screen, in pixels: what it is from above and from far, its own size taking over near it */
 export const LEAST = 88
 /** the same on this device: three quarters of it on a phone and a tablet, whose maps are small */
-export const leastNow = (): number => (isTouch() ? LEAST * 0.75 : LEAST)
+export const leastNow = (): number => (isMobile() ? LEAST * 0.75 : LEAST)
 /** The model's own axes to east, north and up: turned nose up, rolled, pitched and turned to its heading. TP VehicleOverlay.DrawModel. */
 const turned = ({ roll, pitch, yaw, noseUp }: Pose['model']): Mat4 => [rot('z', -yaw), rot('x', pitch), rot('y', roll), rot('x', noseUp)].reduce(multiply)
 

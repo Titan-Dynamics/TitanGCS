@@ -4,21 +4,21 @@ import { toast } from '../components/toasts.ts'
 import { link } from '../stores/clients.ts'
 import { readSetting } from '../stores/settings.ts'
 import { readField, readMessages } from '../stores/vehicles.ts'
-import { isTouch } from '../stores/form.ts'
+import { isMobile } from '../stores/form.ts'
 import { askSlide, useTouchState } from './touch/state.ts'
 
 const failed = (r: CommandResult) => r.outcome === 'rejected' || r.outcome === 'timeout'
 
 const ARM_QUESTION = 'ArmVehicleConfirmation'
 /** Whether arming asks first: on touch always, by a slide. */
-export const armingAsks = (): boolean => isTouch() || isAsked(ARM_QUESTION)
+export const armingAsks = (): boolean => isMobile() || isAsked(ARM_QUESTION)
 
 /** TP ToolStripVehicleState.ArmButton_Click: asks before arming, and offers to force what the vehicle refused, with its reasons. `asked`: a slide has asked already. */
 export async function armOrDisarm(vehicle: VehicleKey, asked = false): Promise<void> {
   const arm = !readField<boolean>('armed', vehicle)
   const action = arm ? 'Arm' : 'Disarm'
   // on touch a slide asks, whatever it was pressed on: arming's is under what there is to check
-  if (isTouch() && !asked) {
+  if (isMobile() && !asked) {
     if (arm) return useTouchState.setState({ sheet: 'arm' })
     if (!(await askSlide('Slide to disarm', true)) || !readField<boolean>('armed', vehicle)) return
   }
@@ -73,7 +73,7 @@ export async function rebootAutopilot(vehicle: VehicleKey, o: { text?: string; c
 
 /** TP SetMode: asks first in a failsafe. `asked`: a slide has asked whether to change it, which leaves the failsafe's question. */
 export async function setMode(vehicle: VehicleKey, mode: string, asked = false): Promise<void> {
-  if (isTouch() && !asked) {
+  if (isMobile() && !asked) {
     // Loiter is one tap
     if (mode.toLowerCase() !== 'loiter' && !(await askSlide(`Slide to ${mode}`))) return
     asked = true

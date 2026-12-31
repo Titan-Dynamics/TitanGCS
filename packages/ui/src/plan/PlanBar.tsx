@@ -2,7 +2,7 @@ import { ALT_MODES } from '@tgcs/core/mission/items.ts'
 import type { MissionType } from '@tgcs/core/mission/item.ts'
 import { unitText } from '@tgcs/core/util/units.ts'
 import { Button, Checkbox, IconButton, LinkButton, NumberField, Segmented, Select, Tag } from '../components/index.ts'
-import { useTouch } from '../stores/form.ts'
+import { useMobile } from '../stores/form.ts'
 import { useTouchPlan } from './touch-plan.ts'
 import { useSetting } from '../stores/index.ts'
 import { Icon } from '../theme/Icon.tsx'
@@ -14,7 +14,7 @@ import { PLAN_NAMES, problemText } from './table-cells.ts'
 
 /** What is over the table. TP FlightPlanner.Table.cs ShowPlanSettings says which plan has which of them. */
 export function PlanBar({ profile }: { profile: MissionProfile | undefined }) {
-  const plan = usePlan(), touch = useTouch(), open = useTouchPlan((s) => s.settings)
+  const plan = usePlan(), touch = useMobile(), open = useTouchPlan((s) => s.settings)
   const { type, settings: s, units, vehicle, vehicleClass } = plan
   // by the maintainer beside the map on a new install: TP's is under it
   const [docking, setDocking] = useSetting('FP_docking', 'Right')

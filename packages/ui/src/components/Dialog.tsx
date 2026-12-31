@@ -51,7 +51,7 @@ export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, w
   // on a phone a window that is not modal is a page of its own, left with Back
   const page = !modal && form === 'phone'
   // to the bar at the left, where there is one
-  const held = useContext(InWindow), bar = !modal && form === 'desktop' ? held : undefined
+  const held = useContext(InWindow), bar = !modal && form === 'full' ? held : undefined
   useEffect(() => bar?.named(title), [bar, title])
   // a page of its own is the screen's size
   const sized = !modal && !page && height !== undefined
@@ -175,7 +175,7 @@ export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, w
         {subtitle !== undefined && <span className="s12 t2 el">{subtitle}</span>}
         <span className="grow" />
         {bar && <IconButton icon="minus" label="Minimize" onClick={bar.minimize} />}
-        {onPopOut && form === 'desktop' && <IconButton icon="pop" label="Pop Out" onClick={onPopOut} />}
+        {onPopOut && form === 'full' && <IconButton icon="pop" label="Pop Out" onClick={onPopOut} />}
         {onClose && !page && <IconButton icon="x" label="Close" onClick={onClose} />}
       </header>}
       {children !== undefined && <div className="wb">{children}</div>}

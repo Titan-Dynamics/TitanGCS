@@ -22,7 +22,7 @@ import { useField, useVehicles } from '../stores/vehicles.ts'
 import { turn, turns, useArrive, usePanel, useStay } from '../theme/motion.ts'
 import { useConnectionRules, useNavRules, usePageTransitions } from '../theme/panels.ts'
 import { views } from './views.tsx'
-import { useTouch } from '../stores/form.ts'
+import { useMobile } from '../stores/form.ts'
 import { TouchShell } from './touch/TouchShell.tsx'
 import { useTouchState } from './touch/state.ts'
 import { ScreenOf, setScreenInSight } from './shown.ts'
@@ -46,7 +46,7 @@ export function Shell() {
   const now = useNavigation((s) => s.screen)
   const [seen, setSeen] = useState<readonly Screen[]>([now])
   if (!seen.includes(now)) setSeen([...seen, now])
-  const touch = useTouch(), under = useTouchState((s) => s.page !== undefined)
+  const touch = useMobile(), under = useTouchState((s) => s.page !== undefined)
   // the screen in sight, by Page transitions. Swipe, beside the list of screens: it gives way to the one chosen, both
   // moving (motion.ts turn). Blink: the one chosen is there at once, and fades in. Off: it is there
   // all but Off and Blink go with a picture of the screen that leaves (motion.ts turn)

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { colorFor, insertTile, moveTile, removeTile, replaceTile, tileOf, type DashboardTile } from '@tgcs/core/dashboard/tiles.ts'
 import { plannerUnits } from '@tgcs/core/dashboard/units.ts'
 import { cx, Icon, Menu, type Anchor, type MenuEntry } from '../../components/index.ts'
-import { useTouch } from '../../stores/form.ts'
+import { useMobile } from '../../stores/form.ts'
 import { useUnits } from '../../stores/index.ts'
 import { arrange, BESIDE, roomFor, measure, nearest, widthOf } from './arrange.ts'
 import { EditTile } from './EditTile.tsx'
@@ -36,7 +36,7 @@ function keysOf(tiles: readonly DashboardTile[]): string[] {
 export function Tiles({ tiles: saved, save, grid: picked, one = false, onGrid, onReset }: {
   tiles: readonly DashboardTile[]; save(tiles: readonly DashboardTile[]): void; grid?: Grid | undefined; one?: boolean; onGrid?: ((grid: Grid | undefined) => void) | undefined; onReset?(): void
 }) {
-  const touch = useTouch(), grid = one ? ONE : picked
+  const touch = useMobile(), grid = one ? ONE : picked
   const customNames = useCustomNames()
   const units = useUnits(), planner = useMemo(() => plannerUnits(units), [units]), theme = useTheme(), live = useLive()
 

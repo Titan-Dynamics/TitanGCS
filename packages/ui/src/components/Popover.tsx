@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, type CSSProperties, type KeyboardEv
 import { createPortal } from 'react-dom'
 import { clamp } from '@tgcs/core/util/math.ts'
 import { useLeave } from '../theme/motion.ts'
-import { useTouch } from '../stores/form.ts'
+import { useMobile } from '../stores/form.ts'
 import { IconButton } from './Button.tsx'
 import { cx } from './cx.ts'
 import { layerShown, showLayer } from './layer.ts'
@@ -65,7 +65,7 @@ export function tallest(own: number, control: { top: number; bottom: number } | 
  * is a sheet from the foot of the screen, over a scrim that takes the press which closes it.
  */
 export function Popover({ anchor, onClose, children, placement = 'below', role, label, id, className, style, fit, takeFocus = true, onKeyDown, ref, title = label, anchored }: PopoverProps) {
-  const sheet = useTouch() && !anchored
+  const sheet = useMobile() && !anchored
   const scrim = useRef<HTMLDivElement>(null)
   const own = useRef<HTMLDivElement>(null)
   const el = ref ?? own

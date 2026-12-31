@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { isReceived, sticksOf } from '@tgcs/core/setup/channels.ts'
 import { checksOf, stepsOf, stickOf, surfacesOf, type Check, type Step, type Surface, type SurfaceKind, type Way } from '@tgcs/core/setup/surfaces.ts'
 import { say } from '../../../speech/speaker.ts'
-import { useTouch } from '../../../stores/form.ts'
+import { useFinger } from '../../../stores/form.ts'
 import { Button, Card, Checkbox, cx, Icon, IconButton, LinkButton, Tag } from '../../../components/index.ts'
 import { useParamValue } from '../../../params/index.ts'
 import { useField, useParams, useSelectedKey, useSetting } from '../../../stores/index.ts'
@@ -144,7 +144,7 @@ function Checks() {
 }
 /** On a phone, which lies on the wing while the hands are on the sticks. */
 function ReadOut({ text }: { text: string }) {
-  const touch = useTouch(), [on, setOn] = useSetting('Surfaces_ReadOut', false)
+  const touch = useFinger(), [on, setOn] = useSetting('Surfaces_ReadOut', false)
   useEffect(() => { if (touch && on) say(text, 'surfaces') }, [touch, on, text])
   return touch ? <Checkbox checked={on} onChange={setOn}>Read the questions out loud</Checkbox> : null
 }

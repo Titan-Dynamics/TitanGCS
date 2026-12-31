@@ -124,8 +124,8 @@ docs/                  docs/adr (decisions), docs/parity (proof of each parity a
   `apps/web/src/shims`, or `web:build` fails.
 - Every call between processes goes through `core/src/rpc`: a method map with a zod schema for each method's parameters
   (`core/src/api/*.ts`), `serve()` on one side and `createClient()` on the other. There is no generic channel.
-- On a phone and a tablet the frame, FLY and PLAN are others: `shell/touch`, `fly/touch`, `plan/TouchPlan.tsx`; which it is, is in `stores/form.ts`. The
-  `Interface_Form` setting chooses it. A phone joined to a laptop (docs/adr/0017-joined-devices.md) may call only what `core/src/share/access.ts` lists.
+- The mobile interface, which a phone has, and a tablet where it is chosen, has another frame, FLY and PLAN: `shell/touch`, `fly/touch`, `plan/TouchPlan.tsx`; which it is, is in `stores/form.ts`. The
+  `Interface_Form` setting chooses it. A phone joined to a computer (docs/adr/0017-joined-devices.md) may call only what `core/src/share/access.ts` lists.
 - Link, parsing, logging and file work run outside the renderer. The renderer receives state; it does not poll sockets.
 - A link host feature is a `FeatureFactory` (`core/src/host/feature.ts`): it gets each link with `ctx.onLink`, its
   frames with `link.onFrame`, and sends with `link.send`, which refuses on read-only links and during playback.

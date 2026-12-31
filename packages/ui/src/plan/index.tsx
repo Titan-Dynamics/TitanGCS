@@ -18,7 +18,7 @@ import { useProfile } from './TerrainProfile.tsx'
 import { PlanSync } from './PlanSync.tsx'
 import { PlanList } from './PlanList.tsx'
 import { TouchPlan } from './TouchPlan.tsx'
-import { useTouch } from '../stores/form.ts'
+import { useMobile } from '../stores/form.ts'
 import { startPlan } from './state.ts'
 import { readPlan, takePlan, writePlan } from './transfer.tsx'
 
@@ -73,7 +73,7 @@ export default function Screen() {
   startPlan()
   const [docking] = useSetting('FP_docking', 'Right')
   const right = docking === 'Right'
-  const profile = useProfile(), touch = useTouch()
+  const profile = useProfile(), touch = useMobile()
   if (touch) return <div className="body plan"><PlanSync /><Keys /><TouchPlan profile={profile} /><Panel /></div>
   return (
     <div className="body plan">

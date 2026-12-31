@@ -8,7 +8,7 @@ import { useGround } from '../map/heights.ts'
 import { MapMarker, useMap, useMissionStyle, type LngLat } from '../map/index.ts'
 import { sceneOf } from '../map/scene3d.ts'
 import { readField } from '../stores/index.ts'
-import { useTouch } from '../stores/form.ts'
+import { useFinger } from '../stores/form.ts'
 import { token, useAmount } from '../theme/tokens.ts'
 import { usePlan, usePlanScreen } from './context.ts'
 import { useDrawing } from './drawing.ts'
@@ -27,7 +27,7 @@ export function Ghost() {
   const map = useMap()
   const plan = usePlan()
   const [mode] = useMapMode()
-  const touch = useTouch()
+  const touch = useFinger()
   const pick = usePlanScreen((s) => s.pick !== undefined), drawing = useDrawing((s) => s.corners !== undefined)
   const [at, setAt] = useState<LngLat>()
   const [, again] = useState(0)

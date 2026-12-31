@@ -33,7 +33,7 @@ import { SendToLaptop } from './SendToLaptop.tsx'
 import { LaptopCard } from './JoinLaptop.tsx'
 import { useLaptop } from './laptop.ts'
 import { ShareCard } from './ShareCard.tsx'
-import { useTouch } from '../stores/form.ts'
+import { useFinger } from '../stores/form.ts'
 import { AllowPort } from './AllowPort.tsx'
 import { useSerialPorts } from './ports.ts'
 import { DesktopDownload } from './DesktopDownload.tsx'
@@ -63,7 +63,7 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
   const found = useSerialPorts(), error = found.error
   // flight controllers first
   const ports = found.ports.toSorted((a, b) => Number(isFlightController(b)) - Number(isFlightController(a)))
-  const touch = useTouch(), joined = useLaptop((s) => s.status === 'joined' || s.status === 'lost')
+  const finger = useFinger(), joined = useLaptop((s) => s.status === 'joined' || s.status === 'lost')
   const any = links.length > 0
   const free = ports.filter((p) => !links.some((l) => l.state !== 'closed' && l.label === p.path))
   // nothing at all to connect to, in the app: only what adds a link is there, and no word about what is not
@@ -104,7 +104,7 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
           ))}
         </>}
         {!inBrowser && !joined && <TakInbound any={any} />}
-        {touch && <LaptopCard />}
+        {finger && <LaptopCard />}
         {nativeLinks() && any && !joined && <SendToLaptop />}
         {!inBrowser && any && <ShareCard />}
         {/* the links are the laptop's while this device is joined to it */}

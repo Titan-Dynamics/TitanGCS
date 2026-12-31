@@ -1,5 +1,5 @@
 import { resetTiles, writeTiles, type DashboardTile } from '@tgcs/core/dashboard/tiles.ts'
-import { useTouch } from '../../stores/form.ts'
+import { useMobile } from '../../stores/form.ts'
 import { writeSetting } from '../../stores/index.ts'
 import { useLook } from '../../theme/theme.ts'
 import { resetDashboard, withGrid } from '../layout/model.ts'
@@ -10,7 +10,7 @@ import { Tiles } from './Tiles.tsx'
 
 /** The Dashboard tab: the tiles that are kept, in the layout's columns and rows; on a phone and a tablet, which have none, by the room. */
 export default function Dashboard() {
-  const { tiles, setting, joined } = useKeptTiles(), touch = useTouch(), { grid } = useLayout()
+  const { tiles, setting, joined } = useKeptTiles(), touch = useMobile(), { grid } = useLayout()
   const save = (next: readonly DashboardTile[]) => writeSetting(setting, writeTiles(next))
   return (
     <Tiles
