@@ -1,5 +1,11 @@
 apply plugin: 'com.android.application'
 
+// the desktop app's version, and behind it CI's build number (0.7.0.123), which each package has to be above the installed one's by
+def build = System.getenv('TGCS_BUILD') ?: ''
+def version = new groovy.json.JsonSlurper().parse(file('../../../desktop/package.json')).version + (build ? ".$build" : '')
+// the key every package is signed with: Android puts one over another only where both have the same
+def keystore = System.getenv('TGCS_KEYSTORE')
+
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
@@ -10,16 +16,27 @@ android {
     defaultConfig {
         applicationId "com.titandynamics.titangcs"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+        versionCode build ? build.toInteger() : 1
+        versionName version
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (keystore) {
+            release {
+                storeFile file(keystore)
+                storePassword System.getenv('TGCS_KEYSTORE_PASSWORD')
+                keyAlias 'titangcs'
+                keyPassword System.getenv('TGCS_KEYSTORE_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            signingConfig keystore ? signingConfigs.release : signingConfigs.debug
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

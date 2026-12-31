@@ -12,4 +12,10 @@
 - `Relay.java` answers `/relay/<host>/`, for the same servers as `apps/web/scripts/relay.ts`. A test compares the lists.
 - Only a port with the USB ids of a module is sent heartbeats to find its speed.
 
-Building needs a JDK 21 and the Android SDK: `corepack pnpm --filter @tgcs/mobile apk`.
+- The page lies between Android's bars, which have the theme's color (`MainActivity.colorBars`).
+- It doesn't update itself: Android installs a package only with the person's consent, so it shows no update settings, and a newer
+  package is installed over it. For that every package has the same signature, and a `versionCode` (CI's run number) above the last.
+
+Building needs a JDK 21 and the Android SDK: `corepack pnpm --filter @tgcs/mobile apk` makes `apps/mobile/release/TitanGCS-<version>-android.apk`.
+It is signed by the key file `TGCS_KEYSTORE` names, with its password in `TGCS_KEYSTORE_PASSWORD` and the alias `titangcs` (in CI the secrets
+`ANDROID_KEYSTORE`, in base64, and `ANDROID_KEYSTORE_PASSWORD`), and without one by the computer's own debug key.

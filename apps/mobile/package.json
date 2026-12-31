@@ -8,7 +8,7 @@
   "scripts": {
     "build": "node scripts/build.ts",
     "sync": "node scripts/build.ts && cap sync android",
-    "apk": "node scripts/build.ts && cap sync android && cd android && ./gradlew assembleDebug"
+    "apk": "node scripts/apk.ts"
   },
   "dependencies": {
     "@capacitor/android": "9.2.1",

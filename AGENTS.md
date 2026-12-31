@@ -55,7 +55,9 @@ GitHub Actions, `.github/workflows/ci.yml`, as Titan Planner's `main.yml`:
   (`pnpm package <system> --no-tests`, with `TGCS_UPDATE_URL` set), kept as the run's artifacts. Without `--no-tests`,
   as locally, the package for this computer is also started and tested. Each job has a time limit that fails it rather
   than let it hang.
-- **publish**, after package and check, on pushes to `development` and `main` only: a push to `development` replaces the `development-build` prerelease, and a
+- **android**, on every push and pull request: the Android app's `.apk` (`corepack pnpm --filter @tgcs/mobile apk`), with the same
+  version. It is signed by the key in the `ANDROID_KEYSTORE` secret; the app has no updater, and a newer one is installed over it.
+- **publish**, after package, android and check, on pushes to `development` and `main` only: a push to `development` replaces the `development-build` prerelease, and a
   push to `main` creates the `TitanGCS-<version>` release, marked latest. The in-app updater reads both
   (`<releases>/latest/download/version.txt`, and `<releases>/download/development-build/version.txt` for Dev
   updates), as the app is opened; every build's version ends in CI's run number (`0.5.0.123`), so nobody has to raise
