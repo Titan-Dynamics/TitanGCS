@@ -2,6 +2,7 @@ import { MercatorCoordinate, type CustomLayerInterface, type Map as GlMap } from
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { within } from '@tgcs/core/util/time.ts'
 import { useSetting } from '../stores/index.ts'
+import { useSteady } from '../stores/steady.ts'
 import { useMap } from './MapView.tsx'
 import { FORECAST, localArea, nearest, nothing, PICTURE, regionArea, serves, skyReading, weatherGrid, worldArea, type Field, type Grid } from './weather.ts'
 import { groundOf, onGround } from './heights.ts'
@@ -55,9 +56,9 @@ function Conditions({ wind, rain, clouds }: { wind: boolean; rain: boolean; clou
   const [field, setField] = useState<Field | null>()
   // what the satellites see, of each area; null when they were asked and none answered
   const [tiers, setTiers] = useState<Tiers | null>()
-  const [cover, setCover] = useState<number>()
+  const [cover, setCover] = useSteady<number | undefined>(() => undefined)
   // how high the clouds are: over the vehicle, or else the middle of the map
-  const [near, setNear] = useState<CloudHeight>()
+  const [near, setNear] = useSteady<CloudHeight | undefined>(() => undefined, (was, now) => was?.base === now?.base && was?.ground === now?.ground)
   const sky = useMemo(() => (tiers === undefined || (tiers && cover === undefined && !field) ? undefined : skyReading(clouds, field ?? (tiers ? nothing : undefined), cover)), [clouds, field, tiers, cover])
   const cloudMap = useRef<CloudMap>(undefined)
   // the wind has a source of its own
@@ -92,7 +93,7 @@ function Conditions({ wind, rain, clouds }: { wind: boolean; rain: boolean; clou
       // none are drawn until it is known how high they are, or that it isn't to be had
       if (!asked) return
       const field = around.value ?? forecast.value, at = placeOf({ x, y }, vehiclePlace()), now = held.at(at.x, at.y, ceiling, around.value, () => field && nearest(field, at.x, at.y), (lat, lng) => landAround(lat, lng, groundOf))
-      setNear((was) => (was?.base === now.base && was.ground === now.ground ? was : now))
+      setNear(now)
     }
     const lookUp = async () => {
       const load = ceilingNow()
@@ -189,7 +190,7 @@ function Conditions({ wind, rain, clouds }: { wind: boolean; rain: boolean; clou
       known()
       off()
     }
-  }, [map, active, clouds])
+  }, [map, active, clouds, setCover, setNear])
 
   const shown = useMemo(() => sky && near && { reading: sky, low: near.base, base: near.ground + near.base }, [sky, near])
   useEffect(() => {

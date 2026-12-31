@@ -13,6 +13,7 @@ import { tileUrl } from '../stores/browser.ts'
 import { isFinger, pixelRatio, useForm } from '../stores/form.ts'
 import { useLimited } from './quality.ts'
 import { readSetting, services, useUnits, useVehicles, writeSetting } from '../stores/index.ts'
+import { useSteady } from '../stores/steady.ts'
 import { useShown } from '../shell/shortcuts.ts'
 import { useSight } from '../shell/shown.ts'
 import { placeOnReturn } from './place.ts'
@@ -328,7 +329,7 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
 /** The zoom of the view that is shown (camera.ts viewZoom), as everyone else counts it. */
 export function useZoom(): number {
   const map = useMap()
-  const [zoom, setZoom] = useState(() => viewZoom(map) + 1)
+  const [zoom, setZoom] = useSteady(() => viewZoom(map) + 1)
   useEffect(() => {
     const on = () => { setZoom(viewZoom(map) + 1) }
     map.on('zoom', on)
@@ -338,7 +339,7 @@ export function useZoom(): number {
       map.off('zoom', on)
       map.off('moveend', on)
     }
-  }, [map])
+  }, [map, setZoom])
   return zoom
 }
 

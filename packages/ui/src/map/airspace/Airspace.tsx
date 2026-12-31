@@ -9,6 +9,7 @@ import { shortDateText } from '@tgcs/core/util/time.ts'
 import { confirm } from '../../components/index.ts'
 import { desktop, link, useSetting, writeSetting } from '../../stores/index.ts'
 import { usePoll } from '../../stores/follow.ts'
+import { useSteady } from '../../stores/steady.ts'
 import { nearArea } from '../area.ts'
 import { circlePoints, collection, GeoLayer, lineFeature, polygonFeature } from '../layers.tsx'
 import { useMap, type LngLat } from '../MapView.tsx'
@@ -21,15 +22,12 @@ const dataDir = () => (folder ??= desktop.call('app.info', {}).then((i) => i.dat
 /** The middle of the map, once it has moved so far (m). */
 function useCenter(step: number): LatLng {
   const map = useMap()
-  const [center, setCenter] = useState<LatLng>(() => map.getCenter().wrap())
+  const [center, setCenter] = useSteady<LatLng>(() => map.getCenter().wrap(), (was, now) => distanceOf(was, now) <= step)
   useEffect(() => {
-    const moved = () => {
-      const { lat, lng } = map.getCenter().wrap()
-      setCenter((c) => (distanceOf(c, { lat, lng }) > step ? { lat, lng } : c))
-    }
+    const moved = () => { setCenter(map.getCenter().wrap()) }
     map.on('moveend', moved)
     return () => { map.off('moveend', moved) }
-  }, [map, step])
+  }, [map, setCenter])
   return center
 }
 /** how far a tilted map is asked for, m, though it goes on to the horizon */
@@ -37,15 +35,12 @@ const FAR = 100_000
 /** What is in view, once that has moved by half of itself, or is half as large again: what is asked for has as much again around it. */
 function useView(): { area: MapArea; pixel: number } {
   const map = useMap()
-  const [view, setView] = useState(() => viewOf(map))
+  const [view, setView] = useSteady(() => viewOf(map), (was, now) => !isFar(was.area, now.area))
   useEffect(() => {
-    const moved = () => {
-      const now = viewOf(map)
-      setView((was) => (isFar(was.area, now.area) ? now : was))
-    }
+    const moved = () => { setView(viewOf(map)) }
     map.on('moveend', moved)
     return () => { map.off('moveend', moved) }
-  }, [map])
+  }, [map, setView])
   return view
 }
 const viewOf = (map: GlMap) => ({ area: nearArea(map, FAR), pixel: 360 / (512 * 2 ** map.getZoom()) })

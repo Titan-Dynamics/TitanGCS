@@ -33,6 +33,7 @@ import { AreaSelect, MapView, NorthButton, PropagationLayer, MapMarker, recordTr
 import { HEIGHTS, windColor, windIn } from '../../map/wind.ts'
 import { useShownWind } from '../../map/use-wind.ts'
 import { fastRef, readField, selectVehicle, useAllFields, useField, useHasPlace, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList, useVehicles } from '../../stores/index.ts'
+import { useSteady } from '../../stores/steady.ts'
 import { flyToCoords, flyToHere, jumpToTag, pointCameraAtCoords, pointCameraHere, setHomeHere, setOriginHere, takeoff, triggerCamera, type Point } from './commands.tsx'
 import { WherePill } from '../../map/WherePill.tsx'
 import { MapSettings, TRACK, WIND_UNIT } from './MapSettings.tsx'
@@ -492,17 +493,16 @@ function Vehicles({ onSelect }: { onSelect(): void }) {
 /** Where the vehicle is drawn, as it moves: the state's own position comes a few times a second. Looked at while the map is in sight. */
 function usePlace(vehicle: string): (LngLat & { alt: number }) | undefined {
   const map = useMap()
-  const [at, setAt] = useState<LngLat & { alt: number }>()
+  const [at, setAt] = useSteady<(LngLat & { alt: number }) | undefined>(() => undefined, (was, now) => was?.lat === now?.lat && was?.lng === now?.lng && was?.alt === now?.alt)
   useEffect(() => {
     const look = () => {
       const f = fastRef(vehicle).current
-      const next = f && isPlaced(f) ? { lat: f.lat, lng: f.lng, alt: Math.round(baseOf(vehicle) + f.alt) } : undefined
-      setAt((was) => (was?.lat === next?.lat && was?.lng === next?.lng && was?.alt === next?.alt ? was : next))
+      setAt(f && isPlaced(f) ? { lat: f.lat, lng: f.lng, alt: Math.round(baseOf(vehicle) + f.alt) } : undefined)
     }
     look()
     const loop = frameLoop(mapSight(map), look)
     return () => loop.stop()
-  }, [map, vehicle])
+  }, [map, vehicle, setAt])
   return at
 }
 /** Always beside the selected vehicle, at its height: the person's own text. */
@@ -535,18 +535,17 @@ function Wind() {
   const own = { from: useField('wind_dir', 0), speed: useField('wind_vel', 0) }
   const [key, setKey] = useSetting(WIND_UNIT, '')
   const planner = plannerUnits(units), unit = findUnit('speed', key, planner)!
-  const [view, setView] = useState({ turned: 0, speed: 0, from: 0 })
+  const [view, setView] = useSteady(() => ({ turned: 0, speed: 0, from: 0 }), (was, now) => was.turned === now.turned && was.speed === now.speed && was.from === now.from)
   useEffect(() => {
     // no more often than what is read of it changes: a map that follows a vehicle moves in every frame
     const look = () => {
       const { lat, lng } = map.getCenter(), at = shown && windIn(shown.wind, lat, lng)
-      const now = { turned: Math.round(map.getBearing()), speed: Math.round((at?.speed ?? 0) * 20) / 20, from: Math.round(at?.from ?? 0) }
-      setView((was) => (was.turned === now.turned && was.speed === now.speed && was.from === now.from ? was : now))
+      setView({ turned: Math.round(map.getBearing()), speed: Math.round((at?.speed ?? 0) * 20) / 20, from: Math.round(at?.from ?? 0) })
     }
     look()
     map.on('move', look)
     return () => { map.off('move', look) }
-  }, [map, shown])
+  }, [map, shown, setView])
   const { from, speed } = shown ? view : own, level = shown && HEIGHTS[shown.height]
   const value = fromBase(unit, speed), text = value.toFixed(value < 10 ? 1 : 0), said = `${text} ${unit.symbol}`, size = 6 + 4 * Math.min(1, speed / 10)
   const rim = level ? 36 : 27, high = level && `${Math.round(level.height * units.alt.multiplier)} ${units.alt.name}`

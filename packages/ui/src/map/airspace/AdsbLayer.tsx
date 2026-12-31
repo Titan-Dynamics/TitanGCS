@@ -16,6 +16,7 @@ import { frameLoop, mapSight } from '../sight.ts'
 import { useScreenShown } from '../../shell/shown.ts'
 import { token } from '../../theme/tokens.ts'
 import { isFinger, pixelRatio } from '../../stores/form.ts'
+import { useSteady } from '../../stores/steady.ts'
 
 /**
  * What goes with the aircraft around, which are drawn in the map's own picture at their height (ModelLayer.tsx): their facts
@@ -23,7 +24,7 @@ import { isFinger, pixelRatio } from '../../stores/form.ts'
  */
 export function AdsbLayer() {
   const map = useMap()
-  const [tip, setTip] = useState<string>()
+  const [tip, setTip] = useSteady<string | undefined>(() => undefined)
   // a press on a plane keeps its tooltip open, as TP's DisplayICAO does; it is closed by its x, and all of them by Esc and by a press
   // beside the planes: those have moved on when one of them is to be pressed again
   const [kept, setKept] = useState<readonly string[]>([])
@@ -80,7 +81,7 @@ export function AdsbLayer() {
       map.off('mouseout', leave)
       map.off('click', click)
     }
-  }, [map, any])
+  }, [map, any, setTip])
   const some = kept.length > 0
   useEffect(() => {
     if (!some) return
