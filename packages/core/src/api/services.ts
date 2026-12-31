@@ -42,6 +42,9 @@ export interface MapProvider {
 /** Where the ground's heights come from that no file of the person's own has. The vehicles are sent SRTM's whichever it is. */
 export const ELEVATION_SOURCES = ['SRTM', 'Mapzen'] as const
 export type ElevationSource = (typeof ELEVATION_SOURCES)[number]
+/** What the app keeps on disk that a person can delete */
+export const STORAGE_KINDS = ['terrain', 'tiles', 'logs', 'recordings', 'sitl'] as const
+export type StorageKind = (typeof STORAGE_KINDS)[number]
 export interface MapArea { west: number; south: number; east: number; north: number }
 /** A GeoTIFF file in use: heights, or imagery for the GDAL Custom map. */
 export interface ElevationModel {
@@ -221,8 +224,10 @@ export const servicesMethods = {
   /** Ground height for home, waiting a few seconds for a cell that is downloading; 10 m when there is none. */
   'sitl.homeAltitude': method(z.object({ lat: z.number(), lng: z.number() })).returns<number>(),
   'sitl.stop': method(z.object({})).returns<void>(),
-  /** Deletes the dataflash logs of every vehicle that was simulated: the bytes freed, and how many are left as a program has them open. */
-  'sitl.deleteLogs': method(z.object({})).returns<{ freed: number; left: number }>(),
+  /** How much of the disk a kind takes. */
+  'storage.size': method(z.object({ kind: z.enum(STORAGE_KINDS) })).returns<{ bytes: number }>(),
+  /** Deletes all of a kind but the files in `keep`, which are being written: the bytes freed, and how many files are left as they are in use. */
+  'storage.clear': method(z.object({ kind: z.enum(STORAGE_KINDS), keep: z.array(z.string()) })).returns<{ freed: number; left: number }, Progress>(),
 } as const
 export interface ServicesEvents extends VideoServicesEvents, ParamsServicesEvents, FirmwareEvents, PluginServicesEvents {
   sitl: SitlStatus

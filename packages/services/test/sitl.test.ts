@@ -235,14 +235,6 @@ describe.skipIf(process.platform !== 'win32')('ending', () => {
     }
   }, 20_000)
 })
-it('deletes the logs of every vehicle, and nothing else', async () => {
-  const { client, dataDir } = hostWith(noFetch), dir = join(dataDir, 'sitl')
-  expect(await client.call('sitl.deleteLogs', {})).toEqual({ freed: 0, left: 0 })
-  const logs = ['plane/logs/00000001.BIN', 'plane/logs/00000002.BIN', 'quad2/logs/00000001.BIN'].map((f) => put(join(dir, f), 'x'.repeat(100)))
-  const kept = ['plane/eeprom.bin', 'plane/logs/LASTLOG.TXT', 'plane/logs/notes.bin', 'ArduPlane.exe'].map((f) => put(join(dir, f), 'x'))
-  expect(await client.call('sitl.deleteLogs', {})).toEqual({ freed: 300, left: 0 })
-  expect([logs.some((f) => existsSync(f)), kept.every((f) => existsSync(f))]).toEqual([false, true])
-})
 describe.skipIf(process.platform === 'win32')('running', () => {
   /** A stand-in for the simulator. */
   function program(body: string) {

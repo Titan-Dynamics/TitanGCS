@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test'
+import { mkdir, readdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { expect, go, resize, shot, test } from './app.ts'
 
 const open = async (page: Page) => {
@@ -73,4 +75,21 @@ test('SETUP and CONFIG can be behind a password', async ({ started: { page } }) 
   await page.getByRole('button', { name: 'Use the light theme' }).click()
   await resize(page, 1024, 700)
   await shot(page, 'planner-light-1024')
+})
+
+test('Storage deletes what it says, once it is asked for', async ({ started: { page, userData } }) => {
+  const srtm = join(userData, 'TitanGCS', 'srtm')
+  await mkdir(srtm, { recursive: true })
+  for (const name of ['N45E007.hgt', 'mine.tif']) await writeFile(join(srtm, name), Buffer.alloc(2 * 2 ** 20))
+  await open(page)
+  await expect(page.getByText('2.0 MB', { exact: true })).toBeVisible()
+  const remove = page.getByRole('button', { name: 'Delete terrain' }), ask = page.getByRole('alertdialog', { name: 'Delete terrain' })
+  await remove.click()
+  await ask.getByRole('button', { name: 'Cancel' }).click()
+  expect(await readdir(srtm)).toHaveLength(2)
+  await remove.click()
+  await ask.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByText('Freed 2.0 MB')).toBeVisible()
+  await expect(remove).toBeDisabled()
+  expect(await readdir(srtm)).toEqual(['mine.tif'])
 })

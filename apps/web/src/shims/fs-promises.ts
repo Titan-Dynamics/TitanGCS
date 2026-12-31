@@ -47,6 +47,7 @@ export async function readdir(p: string, { withFileTypes = false, recursive = fa
 }
 export const rename = files.rename
 export const rm = files.remove
+export const rmdir = (p: string): Promise<void> => files.remove(p)
 export const unlink = (p: string): Promise<void> => files.remove(p)
 export const copyFile = files.copy
 export const cp = files.copy

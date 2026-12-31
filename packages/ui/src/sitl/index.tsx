@@ -2,7 +2,7 @@ import './sitl.css'
 import type { Map as GlMap } from 'maplibre-gl'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { unitText } from '@tgcs/core/util/units.ts'
-import { Button, Card, Checkbox, Combobox, confirm, cx, Field, KeyValue, NumberField, ProgressBar, prompt, Segmented, Select, showError, Tabs, Tiles, toast } from '../components/index.ts'
+import { Button, Card, Checkbox, Combobox, confirm, cx, Field, KeyValue, NumberField, ProgressBar, prompt, Segmented, Select, Tabs, Tiles } from '../components/index.ts'
 import { MapMarker, MapView, NorthButton, Scale, TiltButton, useMap, ZoomRail, type LngLat } from '../map/index.ts'
 import { WherePill } from '../map/WherePill.tsx'
 import { useGround } from '../map/heights.ts'
@@ -15,8 +15,7 @@ import { useTouchBarButtons } from '../shell/touch-bar.ts'
 import { services, useSetting, useUnits } from '../stores/index.ts'
 import { quadPlanePicture, subPicture } from '../theme/vehicle-pictures.tsx'
 import { cameraAtStart, CameraCard, CameraOptionsCard } from './CameraCard.tsx'
-import { countText } from '../logs/vehicle-logs.ts'
-import { formatSize } from '../windows/maps/text.ts'
+import { clearStorage } from '../storage/clear.ts'
 import { HeadingDial } from './HeadingDial.tsx'
 import { useSitlHome } from './home.ts'
 import { OptionCard } from './OptionCard.tsx'
@@ -118,13 +117,6 @@ export default function Sitl() {
     setSaved(JSON.stringify(parsePlaces(saved).filter((p) => p.Name !== chosen.Name)))
     choose(firstPlace.Name)
   }
-  const deleteLogs = async () => {
-    if (!(await confirm({ title: 'Delete logs', text: 'Delete all SITL logs?', action: 'Delete', danger: true }))) return
-    try {
-      const { freed, left } = await services.call('sitl.deleteLogs', {})
-      toast({ title: `Freed ${formatSize(freed)}`, text: left > 0 ? `${countText(left, 'log')} in use` : undefined })
-    } catch (e) { await showError('Delete logs', e) }
-  }
   // from a start to Stop what they print is in the map's place, and the rest is off: TP SITL.Layout.cs ShowRunning. The first
   // vehicle's until another is picked
   const text = printed.find((p) => picked.run === status.run && p.vehicle === picked.vehicle) ?? printed[0]
@@ -198,7 +190,7 @@ export default function Sitl() {
             <KeyValue name="Speed"><NumberField aria-label="Simulation speed" onCard width={96} unit="x" min={1} max={100} value={speedup} onChange={setSpeedup} /></KeyValue>
             <KeyValue name="Fast initialize"><Checkbox label="Fast initialize" tip="10x speed until ready to arm" checked={fast} onChange={setFast} /></KeyValue>
             <KeyValue name="Wipe"><Checkbox label="Wipe" tip="Start with default parameters" checked={wipe} onChange={setWipe} /></KeyValue>
-            <KeyValue name="Logging"><Button size="small" onClick={() => void deleteLogs()}>Delete logs</Button><Checkbox label="Logging" tip="The vehicle writes DataFlash logs" checked={logging} onChange={setLogging} /></KeyValue>
+            <KeyValue name="Logging"><Button size="small" onClick={() => void clearStorage('sitl')}>Delete logs</Button><Checkbox label="Logging" tip="The vehicle writes DataFlash logs" checked={logging} onChange={setLogging} /></KeyValue>
             <KeyValue name="Wind speed"><NumberField aria-label="Wind speed" onCard width={96} unit="m/s" min={0} max={40} decimals={0} value={speed} onChange={setSpeed} /></KeyValue>
             <KeyValue name="Wind direction"><NumberField aria-label="Wind direction" data-tip="The direction it blows from" onCard width={96} unit="°" min={0} max={359} decimals={0} value={direction} onChange={setDirection} /></KeyValue>
             <KeyValue name="Turbulence"><NumberField aria-label="Turbulence" onCard width={96} unit="m/s" min={0} max={20} decimals={0} value={turbulence} onChange={setTurbulence} /></KeyValue>

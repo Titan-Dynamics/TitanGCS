@@ -341,6 +341,10 @@ export class Video {
 
   // ---- files
 
+  /** The files that are being written. */
+  get writing(): string[] {
+    return [...this.#files.values()].map((f) => f.path)
+  }
   #file(id: number): { file: FileHandle; path: string; writing: Promise<unknown> } {
     const f = this.#files.get(id)
     if (!f) throw new Error('The file is closed')

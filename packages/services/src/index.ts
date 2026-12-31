@@ -18,6 +18,7 @@ import { pluginHandlers } from './plugins/plugins.ts'
 import { writeDat } from './terrain/dat.ts'
 import { ParamFiles } from './params/params.ts'
 import { HOME, MODELS, Sitl } from './sitl/sitl.ts'
+import { Storage } from './storage.ts'
 import { OfflineMaps } from './tiles/offline.ts'
 import { TileService } from './tiles/tiles.ts'
 import { Video } from './video/index.ts'
@@ -60,6 +61,7 @@ export class ServicesHost {
     const paramFiles = new ParamFiles(join(dataDir, 'params'), fetch, this.#stopping.signal, (vehicles) => this.#emit('paramDocs', { vehicles }))
 
     this.#video = new Video({ dataDir, logDir, fetch, emit: (e, d) => this.#emit(e, d) })
+    const storage = new Storage({ dataDir, logDir, busy: () => this.#video.writing })
     const logs = (this.#logs = logService({ dataDir, logDir, fetch, signal: this.#stopping.signal, offline: () => tiles.settings.offline }))
 
     type Download = { name: string; provider: string; area: { west: number; south: number; east: number; north: number }; minZoom: number; maxZoom: number }
@@ -137,6 +139,8 @@ export class ServicesHost {
         if (tiles.settings.offline) throw new Error('The app is set to work offline')
         return geocode(fetch, p.query, ctx.signal)
       },
+      'storage.size': (p, ctx) => storage.size(p.kind, ctx.signal),
+      'storage.clear': (p, ctx) => storage.clear(p.kind, p.keep, ctx.signal, ctx.progress).finally(() => tiles.refresh()),
       ...logs.handlers,
       ...this.#video.handlers,
       ...geotagHandlers({ elevation }),
@@ -150,7 +154,6 @@ export class ServicesHost {
       'sitl.options': () => ({ models: MODELS, home: HOME }),
       'sitl.homeAltitude': (p) => homeAltitude(elevation, p.lat, p.lng),
       'sitl.stop': () => sitl.stop(),
-      'sitl.deleteLogs': () => sitl.deleteLogs(),
       'sitl.camera': ({ instance, ...changes }) => sitl.camera(instance).set(changes),
       'sitl.cameraFeed': (p, ctx) => sitl.camera(p.instance).feed(ctx.closed ? AbortSignal.any([ctx.signal, ctx.closed]) : ctx.signal, ctx.progress),
       'sitl.cameraPicture': (p) => sitl.camera(p.instance).picture(p.picture),

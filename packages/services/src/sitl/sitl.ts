@@ -5,7 +5,7 @@ import { newpos } from '@tgcs/core/mission/geodesy.ts'
 import type { RadioOptions } from '@tgcs/core/propagation/radio-link.ts'
 import { sleep } from '@tgcs/core/util/time.ts'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { delimiter, join } from 'node:path'
 import type { Fetch } from '../http.ts'
@@ -218,24 +218,6 @@ export class Sitl {
     })
     this.#queue = run.catch(() => undefined)
     return run
-  }
-
-  /** Each vehicle has a folder, and its logs in one of that. What numbers them stays, as do its parameters. */
-  async deleteLogs(): Promise<{ freed: number; left: number }> {
-    let freed = 0, left = 0
-    for (const vehicle of await readdir(this.#dir).catch(() => [])) {
-      const folder = join(this.#dir, vehicle, 'logs')
-      for (const name of await readdir(folder).catch(() => [])) {
-        if (!/^\d+\.bin$/i.test(name)) continue
-        const path = join(folder, name)
-        try {
-          const { size } = await stat(path)
-          await rm(path)
-          freed += size
-        } catch { left++ }
-      }
-    }
-    return { freed, left }
   }
 
   #exclusive<T>(signal: AbortSignal, work: (abort: AbortSignal) => Promise<T>): Promise<T> {

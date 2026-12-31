@@ -16,6 +16,7 @@ import { useAutoHide, usePageTransitionChoice } from '../../../theme/panels.ts'
 import { showWindow } from '../../../windows/WindowHost.tsx'
 import { loadProfile, resetSettings, saveProfile } from './profiles.ts'
 import { PluginsCard } from '../../../plugins/Card.tsx'
+import { StorageCard } from '../../../storage/StorageCard.tsx'
 import { SpeechCard } from './SpeechCard.tsx'
 
 
@@ -138,7 +139,7 @@ export default function Planner() {
             <span className="t3 s12">Software pages show raw values, not these units.</span>
           </Card>
         </div>
-        <div className="col"><SpeechCard />{!inBrowser && <UpdatesCard />}</div>
+        <div className="col"><SpeechCard /><StorageCard />{!inBrowser && <UpdatesCard />}</div>
       </div>
       <h2 className="h2">Keyboard Shortcuts</h2>
       <ShortcutGrid columns={4} />
