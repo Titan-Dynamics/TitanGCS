@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { speechDefaults, type SpeechConfig } from '@tgcs/core/api/speech.ts'
 import { severityText } from '@tgcs/core/state/severity.ts'
-import { Button, Card, Checkbox, IconButton, KeyValue, prompt, Select } from '../../../components/index.ts'
+import { Button, Card, Checkbox, Fold, IconButton, KeyValue, prompt, Select } from '../../../components/index.ts'
 import { link, readSetting, readUnits, useSetting, writeSetting } from '../../../stores/index.ts'
 import { hush, say, voiceKey, voices } from '../../../speech/speaker.ts'
 import { toggleVario, useVario } from '../../../speech/vario.ts'
@@ -45,12 +45,12 @@ export async function askTexts(questions: readonly Question[]): Promise<boolean>
   return true
 }
 
-function Callout({ of: { key, name, ask }, off }: { of: (typeof callouts)[number]; off: boolean }) {
+function Callout({ of: { key, name, ask } }: { of: (typeof callouts)[number] }) {
   const [on, set] = useSetting(key, false)
   return (
     <div className="fx g4" style={{ minHeight: 24 }}>
-      <Checkbox checked={on} disabled={off} onChange={(v) => void (v ? askTexts(ask) : Promise.resolve(true)).then((yes) => yes && set(v))}>{name}</Checkbox>
-      {on && !off && ask.length > 0 && <IconButton icon="gear" iconSize={13} label={`Change what ${name} says`} onClick={() => void askTexts(ask)} />}
+      <Checkbox checked={on} onChange={(v) => void (v ? askTexts(ask) : Promise.resolve(true)).then((yes) => yes && set(v))}>{name}</Checkbox>
+      {on && ask.length > 0 && <IconButton icon="gear" iconSize={13} label={`Change what ${name} says`} onClick={() => void askTexts(ask)} />}
     </div>
   )
 }
@@ -79,13 +79,17 @@ export function SpeechCard() {
   }
   return (
     <Card title="Messages and speech">
-      <Checkbox checked={on} onChange={(v) => {
-        setOn(v)
-        if (!v) hush()
-      }}>Enable speech</Checkbox>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2px 8px', paddingLeft: 24 }}>
-        {callouts.map((c) => <Callout key={c.key} of={c} off={!on} />)}
-        <Checkbox checked={armedOnly} disabled={!on} onChange={setArmedOnly}>Only when armed</Checkbox>
+      <div className="col">
+        <Checkbox checked={on} onChange={(v) => {
+          setOn(v)
+          if (!v) hush()
+        }}>Enable speech</Checkbox>
+        <Fold open={on}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2px 8px', padding: '8px 0 0 24px' }}>
+            {callouts.map((c) => <Callout key={c.key} of={c} />)}
+            <Checkbox checked={armedOnly} onChange={setArmedOnly}>Only when armed</Checkbox>
+          </div>
+        </Fold>
       </div>
       <KeyValue name="Voice"><Select label="Voice" onCard width={190} disabled={!list.length} value={list.some((v) => v.voiceURI === voice) ? voice : ''} onChange={setVoice}
         options={[{ value: '', label: list.length ? "The system's voice" : 'No voices on this computer' }, ...list.map((v) => ({ value: v.voiceURI, label: v.name, hint: v.lang }))]} />

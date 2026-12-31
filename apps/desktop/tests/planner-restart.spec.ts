@@ -20,18 +20,18 @@ const all = (page: Page) => page.locator('.planner').evaluate((root) => Object.f
  * themes (shell.spec, and the theme's own tests), of which one with its own colors takes Light or dark away.
  * Interface as Touch is another frame, which apps/web/tests/touch.spec.ts has.
  */
-const apart = [/^Profile$/, /^Language$/, /^Theme$/, /^Interface$/, /^Password protect/, /^radio /, /^Voice$/, / file$/]
+const apart = [/^Profile$/, /^Language$/, /^Theme$/, /^Interface$/, /^Password protect/, /^radio /, /^Voice$/, / file$/, /^Enable speech$/]
 
 test('each setting is kept and takes effect', async ({ started, relaunch }) => {
   // some forty settings, each a press or two in a window that is slow to answer while it is not shown
   test.setTimeout(420_000)
   let { page } = started
   await open(page)
-  const before = await all(page)
-  // the callouts can be ticked once speech is on
+  // the callouts are there once speech is on
   await page.getByRole('checkbox', { name: 'Enable speech' }).click()
+  const before = await all(page)
   for (const [name, was] of Object.entries(before)) {
-    if (name === 'Enable speech' || apart.some((a) => a.test(name))) continue
+    if (apart.some((a) => a.test(name))) continue
     if (typeof was === 'boolean') {
       await page.locator('.planner').getByRole('checkbox', { name, exact: true }).click()
       const asks = page.getByRole('dialog').getByRole('textbox')
