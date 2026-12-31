@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
+import { IconButton } from '../components/Button.tsx'
 import { Menu } from '../components/Menu.tsx'
 import { Chip, LinkBars } from '../components/Pill.tsx'
 import { BLINK_MS } from '../hud/titan/rules.ts'
@@ -29,7 +30,7 @@ export function TopBar({ panelOpen, onTogglePanel }: { panelOpen: boolean; onTog
       <JoystickChip />
       <span className="grow" />
       <LayoutButton />
-      <Chip aria-label={`Search everything, ${key}`} data-tip={`Search everything, ${key}`} style={{ padding: '0 9px' }} disabled={!search} onClick={search}><Icon name="search" /></Chip>
+      <IconButton icon="search" label={`Search everything, ${key}`} iconSize={22} className="bare" disabled={!search} onClick={search} />
       <ConnectionChip vehicle={vehicle} open={panelOpen} onClick={onTogglePanel} />
     </header>
   )
