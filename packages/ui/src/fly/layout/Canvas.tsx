@@ -6,6 +6,7 @@ import './layout.css'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { clamp } from '@tgcs/core/util/math.ts'
 import { Button, cx, EmptyState } from '../../components/index.ts'
+import { PartBoundary } from '../../shell/ErrorBoundary.tsx'
 import { useShown } from '../../shell/shortcuts.ts'
 import { setPanelsMoving } from '../../shell/shown.ts'
 import { still, useLinger } from '../../theme/motion.ts'
@@ -18,6 +19,7 @@ import { byId, Pages } from '../pages.tsx'
 import { Strip } from '../Strip.tsx'
 import { edgesOf, EditLayer, Tray, useArrange } from './Editor.tsx'
 import type { Groups } from './groups.ts'
+import { panelName } from './names.ts'
 import { atFoot, closes, DASHBOARD, docked, floating, has, HUD, isTile, MAP, pictureIn, placed, remove, setShare, solve, swapPanels, tabIn, TABS, UNDER, type Bar, type Box, type Layout, type Size, type Solved, type View } from './model.ts'
 import { edit, keepLayout, layoutNow, useEditing } from './store.ts'
 
@@ -122,7 +124,7 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
               // not one in a menu or a window of it, which are its own in React and not in the page
               {...(video && panel === HUD && { onPointerDown: (e: PointerEvent) => { if (e.currentTarget.contains(e.target as Node)) arrange.carry(e, HUD) } })}
               className={cx('fly-panel', !isTile(panel) && 'pn', over >= 0 && 'floating', isTile(panel) && 'value', panel === DASHBOARD && 'tiles', was && 'held', arrange.lifted.includes(panel) && 'lifted')}>
-              {own ? content(panel) : <div className="fly-in" style={was && insideOf(panel, was, will, atFoot(now))}>{content(panel)}</div>}
+              <PartBoundary name={panelName(now, panel)}>{own ? content(panel) : <div className="fly-in" style={was && insideOf(panel, was, will, atFoot(now))}>{content(panel)}</div>}</PartBoundary>
             </div>
           )
         })}

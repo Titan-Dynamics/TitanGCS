@@ -56,6 +56,11 @@
 .screen{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;container:screen/inline-size}
 /* a screen that is kept awake while another is open (Shell.tsx): as large as it was, beside the page where nothing of it is seen */
 .screen.away{position:absolute;inset:0 auto 0 -200vw;width:100%;visibility:hidden;pointer-events:none}
+/* in the place of a part that failed (ErrorBoundary.tsx): of the left bar, which has no room for a line, the sign alone */
+.failed{flex:none;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:4px 8px;width:100%;min-height:40px;padding:4px 12px;color:var(--yl)}
+.app>.failed{position:absolute;left:0;top:0;bottom:0;z-index:20;width:var(--tk-nav-width);padding:0}
+.app>.failed>:not(svg){display:none}
+:is(.fly-panel,.fly-hudover,.tfly-map,.tfly-hud)>.failed{height:100%}
 /* a page of panels with the ground between them */
 .body{flex:1 1 0;min-height:0;display:flex;gap:var(--gut);padding:0 var(--gut) var(--gut) 0}
 

@@ -1,5 +1,6 @@
 import type { MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { PartBoundary } from '../../shell/ErrorBoundary.tsx'
 import { onPanelsMoving, panelsMoving } from '../../shell/shown.ts'
 import { TakLayer } from '../../map/tak.tsx'
 import { DowdingLayer, dowdingMenu } from '../dowding/index.tsx'
@@ -274,7 +275,7 @@ function FpvHud() {
     measure()
     return () => { sizes.disconnect(); arrived() }
   }, [map, there, covers])
-  return there ? <div className={on ? 'fly-hudover on' : 'fly-hudover'} style={{ transitionDuration: `${HUD_FADE}ms`, top: inset, bottom: inset, '--inset': `${inset}px` } as CSSProperties}><HudPane overlay /></div> : null
+  return there ? <div className={on ? 'fly-hudover on' : 'fly-hudover'} style={{ transitionDuration: `${HUD_FADE}ms`, top: inset, bottom: inset, '--inset': `${inset}px` } as CSSProperties}><PartBoundary name="HUD and video"><HudPane overlay /></PartBoundary></div> : null
 }
 /** the room between the map's controls and the HUD over it, in px */
 const CLEAR_OF = 8
