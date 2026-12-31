@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { Map as GlMap } from 'maplibre-gl'
 import type { VehicleKey } from '@tgcs/core/api/link.ts'
 import { isPlaced } from '@tgcs/core/mission/geodesy.ts'
-import { deepest, depthRange, fit, haltGlide, setDriven, settle, zoomTo } from '../../map/camera.ts'
+import { deepest, depthRange, fit, haltGlide, setDriven, settle } from '../../map/camera.ts'
 import { useMap } from '../../map/MapView.tsx'
 import { posesOf, type Pose } from '../../map/poses.ts'
 import { mapMode, rigged, setInside, setMapMode, type MapMode } from '../../map/view-mode.ts'
@@ -122,17 +122,12 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
   /**
    * The map's view at rest: the vehicle in the middle, from above, north up, at RECENTER. Always flown to, by the maintainer,
    * and straight, with no way out and in again from afar. A 3D view stays one, as it is turned and tilted:
-   * one that was moved away comes back as near as it is, and the next press takes it to RECENTER. With no vehicle: the same,
-   * where the map is.
+   * one that was moved away comes back as near as it is, and the next press takes it to RECENTER.
    */
   const back = () => {
-    const p = poses.get(latest.current.vehicle), m = mapMode(map), to = m === '3d' ? '3d' : '2d', away = free.apart
+    if (!poses.get(latest.current.vehicle)) return
+    const m = mapMode(map), to = m === '3d' ? '3d' : '2d', away = free.apart
     free.rejoin()
-    if (!p) {
-      if (m === '3d') return zoomTo(map, RECENTER - 1)
-      if (m !== '2d') setMapMode(map, '2d')
-      return settle(map)
-    }
     const from = shown ?? viewOf(map)
     lands = to === '3d' && away ? map.getZoom() : RECENTER - 1
     drive(true)

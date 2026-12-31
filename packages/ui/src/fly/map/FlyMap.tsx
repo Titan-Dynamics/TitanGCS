@@ -28,7 +28,7 @@ import { PAD } from './clearance.ts'
 import { useMapEdges } from './edges.ts'
 import { keysText } from '../../shell/shortcut-list.ts'
 import { useShortcut } from '../../shell/shortcuts.ts'
-import { AreaSelect, MapView, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, useZoom, VehicleLayer, ZoomRail, type LngLat, type MapViewProps } from '../../map/index.ts'
+import { AreaSelect, MapView, NorthButton, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, useZoom, VehicleLayer, ZoomRail, type LngLat, type MapViewProps } from '../../map/index.ts'
 import { HEIGHTS, windColor, windIn } from '../../map/wind.ts'
 import { useShownWind } from '../../map/use-wind.ts'
 import { fastRef, readField, selectVehicle, useAllFields, useField, useHasPlace, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList, useVehicles } from '../../stores/index.ts'
@@ -147,7 +147,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
         {touch?.children}
         {touch ? <div className="over"><div className="tmap-right col g8">
           <button type="button" className="tmap" onClick={() => setSettings(true)}><Icon name="layers" size={22} />Map</button>
-          <Recenter touch />
+          {placed && <Recenter touch />}
           <TouchViews vehicle={placed} />
         </div></div> : <div className="over">
           {/* the mission's strip, as wide as the map, where there is one; under it the map's own controls in a line, its
@@ -155,7 +155,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
           <div className="fly-top">
             <MissionProgressBar />
             <div className="fly-view" data-coach="views">
-              <ViewSwitch vehicle={placed}><Recenter /></ViewSwitch>
+              <ViewSwitch vehicle={placed}>{placed ? <Recenter /> : <NorthButton />}</ViewSwitch>
               <Disc icon="gear" label="Map settings" onClick={() => setSettings(true)} />
             </div>
           </div>
@@ -183,7 +183,8 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
 
 /**
  * Back to the vehicle, from above and north up: the map's view at rest. In 3D it stays 3D: back to the vehicle first, then to that zoom (Director.tsx recenter). By the maintainer in place of
- * TP's Follow and of the compass that turned the map north up: the map goes with the vehicle until it is moved away from it.
+ * TP's Follow: the map goes with the vehicle until it is moved away from it. While there is none that knows where it is, the
+ * compass that turns the map north up is in its place (NorthButton.tsx); not in the mobile interface, where nothing turns the map.
  */
 function Recenter({ touch = false }: { touch?: boolean }) {
   const map = useMap()

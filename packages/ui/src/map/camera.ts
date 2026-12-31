@@ -291,8 +291,6 @@ export function zoomBy(map: GlMap, steps: number): void {
   }
   zooming.set(map, { to, frame: requestAnimationFrame(step) })
 }
-/** Takes a free view to a zoom, as it is tilted and turned. */
-export const zoomTo = (map: GlMap, zoom: number): void => glide(map, { pitch: map.getPitch(), zoom }, 900)
 /** Turns a free view north up, at the tilt it has. */
 export function faceNorth(map: GlMap): void {
   if (free(map)) glide(map, { pitch: map.getPitch(), bearing: 0 }, 700)

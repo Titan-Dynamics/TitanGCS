@@ -25,7 +25,7 @@ Sources read: `GCSViews/FlightData.cs`, `Controls/{DataMapOverlay,Map2DSettingsD
 - ADSB turned off forgets at once what this computer's feeds brought, where TP keeps the aircraft until they are old, and the map fades them out over 0.4 s; what the vehicle itself hears stays, as in TP. `packages/outputs/test/traffic.test.ts` "reads a receiver over TCP".
 - The HUD over the view from the vehicle is between the map's controls at the top and at the bottom, by as much at both ends so that its middle stays the middle of the view.
 - Every part of the controls' line is as high, as round and of the same glass as the map's buttons are in the theme.
-- The map's controls, by the maintainer: the mission's strip as wide as the map, and under it one line at the left with Re-center, the views, a tick for ADSB (TP's `enableadsb`, which Map Settings has too, with its server), the HUD's tick in the view from the vehicle, and Map Settings, a gear, after all of them.
+- The map's controls, by the maintainer: the mission's strip as wide as the map, and under it one line at the left with Re-center, or PLAN's compass while no vehicle that knows where it is is connected, the views, a tick for ADSB (TP's `enableadsb`, which Map Settings has too, with its server), the HUD's tick in the view from the vehicle, and Map Settings, a gear, after all of them.
 - Map settings apply as they are changed; TP applies them as the window closes.
 - The legend's boxes turn off the line beside them. The distance-to-home balloon has its unit and waits for a home.
 - The takeoff altitude is in meters, as in TP, and the box says so. Fly To Coords checks its coordinates. The EKF origin can be set over the sea (TP refuses where it has no ground height).

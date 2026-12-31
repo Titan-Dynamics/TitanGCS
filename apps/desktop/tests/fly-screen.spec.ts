@@ -704,3 +704,20 @@ test('what a radio reports of its link is offered for a tile', async ({ started:
   await expect(tile).toContainText('dBm')
   await shot(page, 'dashboard-radio-tile')
 })
+
+test.describe('With no vehicle', () => {
+  test.use({ query: '' })
+  test('the compass is where Re-center is with one, and turns the map north up', async ({ started: { page } }) => {
+    const compass = page.getByRole('button', { name: 'North up' }), box = (await page.getByRole('application', { name: 'Map', exact: true }).boundingBox())!
+    const turned = () => compass.evaluate((b) => b.style.getPropertyValue('--turn')), at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    await expect(page.getByRole('button', { name: 'Re-center' })).toHaveCount(0)
+    expect(await turned()).toBe('-45deg')
+    await page.mouse.move(at.x, at.y)
+    await page.mouse.down({ button: 'middle' })
+    await page.mouse.move(at.x + 120, at.y, { steps: 5 })
+    await page.mouse.up({ button: 'middle' })
+    await expect.poll(turned).not.toBe('-45deg')
+    await compass.click()
+    await expect.poll(turned).toBe('-45deg')
+  })
+})
