@@ -11,12 +11,15 @@
  * a few more lines as they are handed to WebGL, on the context the map and this app's layers share, and the air's measures as
  * the ground's program is put to use. A MapLibre whose shaders read otherwise is left as it is: the ground then has no haze, and
  * nothing else changes (fog.test.ts holds the text).
+ *
+ * The sky's shader gets the same way in (skyUnder): MapLibre's sky ends at a line, where it takes the ground to end, and leaves
+ * what is under that line to the ground. Where the ground ends before it, the map's dark background showed between the two.
  */
 import type { Map as GlMap } from 'maplibre-gl'
-import { TERRAIN } from './internals.ts'
+import { SKY, TERRAIN } from './internals.ts'
 
 /** The air as it is now: its color 0 to 1, meters in one of the map's own units, 1 / meters through which sea level's air dims by e, 1 / meters over which it thins by e, and the eye's height, meters above sea level. */
-export interface Air { color: readonly [number, number, number]; metersPerUnit: number; invReach: number; invHeight: number; eye: number; /** where the map stops drawing the ground, in its own units: the air is whole there, and its edge not seen */ far: number; /** how much of it there is, 0..1: the light of a time of day has its own (atmosphere.ts) */ amount: number }
+export interface Air { color: readonly [number, number, number]; metersPerUnit: number; invReach: number; invHeight: number; eye: number; /** where the map stops drawing the ground, in its own units: the air is whole there, and its edge not seen */ far: number; /** how much of it there is, 0..1: the light of a time of day has its own (atmosphere.ts) */ amount: number; /** how much of its color is under the sky's line where no ground is drawn, 0..1: none from above, where there is no sky */ under: number }
 /** the share of the way to the ground's far edge from which the ground goes into the air's color, whole at the edge */
 const EDGE_FROM = 0.55, EDGE_TO = 0.97
 /** how much of the air's dimming each color takes, blue the most: also with a Time of day (atmosphere-shaders.ts) */
@@ -47,24 +50,46 @@ export const fogFragment = (source: string): string | undefined =>
         + 'highp float tgcsDown=(u_tgcs_fog.w-v_tgcs_fog.y)/max(v_tgcs_fog.x*u_tgcs_fog.x,1.0);'
         + 'fragColor.rgb=mix(fragColor.rgb,u_tgcs_fog_color.rgb*fragColor.a,smoothstep(u_tgcs_edge.x,u_tgcs_edge.y,v_tgcs_fog.x)*(1.0-smoothstep(0.17,0.34,tgcsDown))*u_tgcs_fog_color.a);}')
     : undefined
+/**
+ * The sky's fragment shader with the air's color under the line it ends at, u_tgcs_under of it. The ground is drawn over it,
+ * and where there is none the far ground's own color is seen, into which the sky goes at that line too: past the far end of
+ * the world's map, which is at 85 degrees north and south and from far out nearer than the map draws; where the far ground is
+ * lower than MapLibre takes it to be, from high up; and where its pictures have not come. By the maintainer: the map's edge
+ * goes softly into the sky, always. Before, a dark bar stood between them.
+ */
+export const skyUnder = (source: string): string | undefined =>
+  source.includes(SKY.fragmentIn) && source.includes(SKY.fragmentOver)
+    ? source.replace(SKY.fragmentIn, `uniform float u_tgcs_under;${SKY.fragmentIn}`).replace(SKY.fragmentOver, `${SKY.fragmentOver} else {fragColor=u_horizon_color*u_tgcs_under;}`)
+    : undefined
 
 const hooked = new WeakSet<WebGL2RenderingContext>()
 /**
- * Has the ground's shaders given the air as they are made, before the map draws its ground for the first time; `airNow` says
- * what it is as the ground is drawn, read once a frame. Undefined: none.
+ * Has the ground's shaders, and the sky's, given the air as they are made, before the map draws for the first time; `airNow`
+ * says what it is as they are drawn, read once a frame. Undefined: none.
  */
 export function hookFog(map: GlMap, airNow: () => Air | undefined): void {
   const gl = map.getCanvas().getContext('webgl2') as WebGL2RenderingContext | null
   if (!gl || hooked.has(gl)) return
   hooked.add(gl)
-  const ours = new WeakSet<WebGLShader>(), attached = new WeakMap<WebGLProgram, WebGLShader[]>()
+  const ours = new WeakSet<WebGLShader>(), skies = new WeakSet<WebGLShader>(), attached = new WeakMap<WebGLProgram, WebGLShader[]>()
   const places = new WeakMap<WebGLProgram, { fog: WebGLUniformLocation | null; color: WebGLUniformLocation | null; edge: WebGLUniformLocation | null }>()
+  const unders = new WeakMap<WebGLProgram, WebGLUniformLocation | null>()
   const shaderSource = gl.shaderSource.bind(gl), attachShader = gl.attachShader.bind(gl), linkProgram = gl.linkProgram.bind(gl), glUseProgram = gl.useProgram.bind(gl)
   let air: Air | undefined, read = -Infinity
+  // once a frame: the ground is drawn piece by piece
+  const look = (): Air | undefined => {
+    const now = performance.now()
+    if (now - read > 4) {
+      read = now
+      air = airNow()
+    }
+    return air
+  }
   gl.shaderSource = (shader, source) => {
-    const fragment = fogFragment(source)
+    const fragment = fogFragment(source), sky = fragment === undefined ? skyUnder(source) : undefined
     if (fragment !== undefined) ours.add(shader)
-    shaderSource(shader, fragment ?? fogVertex(source) ?? source)
+    if (sky !== undefined) skies.add(shader)
+    shaderSource(shader, fragment ?? sky ?? fogVertex(source) ?? source)
   }
   gl.attachShader = (program, shader) => {
     attached.set(program, [...(attached.get(program) ?? []), shader])
@@ -72,18 +97,17 @@ export function hookFog(map: GlMap, airNow: () => Air | undefined): void {
   }
   gl.linkProgram = (program) => {
     linkProgram(program)
-    if ((attached.get(program) ?? []).some((s) => ours.has(s))) places.set(program, { fog: gl.getUniformLocation(program, 'u_tgcs_fog'), color: gl.getUniformLocation(program, 'u_tgcs_fog_color'), edge: gl.getUniformLocation(program, 'u_tgcs_edge') })
+    const shaders = attached.get(program) ?? []
+    if (shaders.some((s) => ours.has(s))) places.set(program, { fog: gl.getUniformLocation(program, 'u_tgcs_fog'), color: gl.getUniformLocation(program, 'u_tgcs_fog_color'), edge: gl.getUniformLocation(program, 'u_tgcs_edge') })
+    if (shaders.some((s) => skies.has(s))) unders.set(program, gl.getUniformLocation(program, 'u_tgcs_under'))
   }
   gl.useProgram = (program) => {
     glUseProgram(program)
+    const under = program && unders.get(program)
+    if (under) gl.uniform1f(under, look()?.under ?? 0)
     const at = program && places.get(program)
     if (!at) return
-    const now = performance.now()
-    // once a frame: the ground is drawn piece by piece
-    if (now - read > 4) {
-      read = now
-      air = airNow()
-    }
+    const air = look()
     gl.uniform4f(at.fog, air?.metersPerUnit ?? 0, air?.invReach ?? 0, air?.invHeight ?? 0, air?.eye ?? 0)
     gl.uniform4f(at.color, air?.color[0] ?? 0, air?.color[1] ?? 0, air?.color[2] ?? 0, air?.amount ?? 0)
     const far = air && Number.isFinite(air.far) && air.far > 0 ? air.far : 1e30

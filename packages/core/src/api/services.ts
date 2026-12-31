@@ -186,8 +186,8 @@ export const servicesMethods = {
   'elevation.scan': method(z.object({})).returns<{ files: ElevationModel[]; skipped: { path: string; why: string }[] }, Progress>(),
   /** The one-degree cells of an area without heights on disk, at most 400. Asks for none of them. */
   'elevation.missing': method(z.object({ area })).returns<{ name: string; area: MapArea }[]>(),
-  /** Heights of an area as the map shows it, for TP's terrain colors. */
-  'elevation.grid': method(z.object({ area, columns: z.number().int().min(1).max(4000), rows: z.number().int().min(1).max(4000) })).returns<TerrainGrid>(),
+  /** Heights of an area as the map shows it, for TP's terrain colors and the map's ground. `coarse`: of the world's own tiles, for ground too wide for cells. */
+  'elevation.grid': method(z.object({ area, columns: z.number().int().min(1).max(4000), rows: z.number().int().min(1).max(4000), coarse: z.boolean().optional() })).returns<TerrainGrid>(),
   /** Where a vehicle at an altitude is in sight of home's antenna: TP's RF coverage. Meters and degrees. */
   'elevation.sight': method(z.object({
     home: z.object({ lat: z.number(), lng: z.number(), alt: z.number() }), altitude: z.number(), antenna: z.number(), range: z.number().min(0).max(100_000),

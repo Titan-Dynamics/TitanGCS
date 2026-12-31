@@ -6,6 +6,7 @@ import { Elevation } from '../src/elevation/elevation.ts'
 import { sight, terrainGrid } from '../src/elevation/grid.ts'
 import { parseHeader } from '../src/elevation/dted.ts'
 import { ascName, cellName, parseAsc, parseHgt, sampleAsc, sampleGrid, SRTM1_URL, SRTM3_URL } from '../src/elevation/srtm.ts'
+import { tileBounds } from '@tgcs/core/util/mercator.ts'
 import { ZipWriter } from '../src/zip.ts'
 import { fakeFetch, hostWith, noFetch, put, tempDir } from './helpers.ts'
 import { readFileSync } from 'node:fs'
@@ -285,6 +286,37 @@ describe('Mapzen’s tiles', () => {
     const down = await terrainGrid(mapzen(dir, () => { throw new Error('no network') }).e, area, 128, 128, stop)
     expect(down.loading).toBe(true)
     expect(down.heights[0]).toBe(7)
+  })
+  it('give ground too wide for cells its heights, whichever source is chosen: the far ground of a tilted map stood at sea level', async () => {
+    const dir = tempDir(), stop = new AbortController().signal
+    // a tile of the map's ground at zoom 5, the south-east quarter of the world's tile 4/11/6: 11 degrees wide, over a hundred cells
+    const area = tileBounds(5, 23, 13)
+    // land in that quarter's upper half, 10 m higher a pixel eastward; the sea's floor in its lower one
+    const { e, asked } = mapzen(dir, () => tile((x, y) => (y < 192 ? 4000 + x * 10 : -50)))
+    e.source = 'SRTM'
+    expect(await terrainGrid(e, area, 128, 128, stop)).toMatchObject({ tooWide: true, loading: false })
+    expect(asked).toEqual([])
+    const g = await terrainGrid(e, area, 128, 128, stop, true)
+    // one tile as coarse as the grid is: a height for each of its pixels
+    expect(asked).toEqual(['4/11/6'])
+    expect(g).toMatchObject({ loading: false, tooWide: false })
+    expect([g.heights[0], g.heights[127], g.heights[60 * 128 + 5]].map((h) => Math.round(h!))).toEqual([4000 + 1280, 4000 + 2550, 4000 + 1330])
+    expect([g.heights[64 * 128], g.heights[127 * 128 + 127]]).toEqual([NaN, NaN])
+  })
+  it('have a cell on disk stand in for a far tile that is not to be had, and say so where it failed', async () => {
+    const dir = tempDir(), stop = new AbortController().signal, area = { west: 20, east: 21.40625, south: 9.9, north: 11.2 }
+    put(join(dir, 'N10E020.hgt'), hgt(() => 50))
+    const none = mapzen(dir, () => null)
+    none.e.source = 'SRTM'
+    const g = await terrainGrid(none.e, area, 64, 64, stop, true)
+    expect(g.loading).toBe(false)
+    // the cell from 10 to 11 north and 20 to 21 east has its heights, and what is beside it none: nothing is fetched for it
+    expect(new Set(g.heights)).toEqual(new Set([50, NaN]))
+    expect(g.heights[32 * 64 + 10]).toBe(50)
+    expect(g.heights[32 * 64 + 60]).toBeNaN()
+    const down = mapzen(dir, () => { throw new Error('no network') })
+    down.e.source = 'SRTM'
+    expect(await terrainGrid(down.e, area, 64, 64, stop, true)).toMatchObject({ loading: true })
   })
   it('are fewer and coarser for places far apart', async () => {
     const { e, asked } = mapzen(tempDir(), () => tile(() => 1))

@@ -118,7 +118,7 @@ export class ServicesHost {
         return { files: files.map(model), skipped }
       },
       'elevation.missing': (p) => elevation.missing(p.area),
-      'elevation.grid': (p, ctx) => terrainGrid(elevation, p.area, p.columns, p.rows, ctx.signal),
+      'elevation.grid': (p, ctx) => terrainGrid(elevation, p.area, p.columns, p.rows, ctx.signal, p.coarse),
       'elevation.sight': (p, ctx) => sight(elevation, p, ctx.signal),
       'tiles.wmsLayers': (p) => tiles.wmsLayers(p.url),
       'tiles.wmtsLayers': (p) => tiles.wmtsLayers(p.url),

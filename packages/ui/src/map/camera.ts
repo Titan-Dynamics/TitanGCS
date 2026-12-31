@@ -3,7 +3,7 @@
  * drives it, its glides and controls, and the map dressed for it. The mouse and the trackpad turn it as Blender's do, and as in
  * Blender the view from above is all but without perspective, so that what is high up is over its place on the ground there.
  */
-import type { Map as GlMap } from 'maplibre-gl'
+import { LngLat, MercatorCoordinate, type Map as GlMap } from 'maplibre-gl'
 import { DEG, easeInOutCubic } from '@tgcs/core/util/math.ts'
 import { metersPerPixel, metersPerWorld } from '@tgcs/core/util/mercator.ts'
 import { readSetting } from '../stores/index.ts'
@@ -14,7 +14,7 @@ import { addClouds } from './clouds.ts'
 import { setTerrain } from './terrain.ts'
 import { cameraEye } from './eye.ts'
 import { hookFog } from './fog.ts'
-import { glCameraOf, tiledSourceOf, tileManagersOf } from './internals.ts'
+import { glCameraOf, groundTilesOf, tiledSourceOf, tileManagersOf, type GroundTiles, type Projected } from './internals.ts'
 import { airOf, haze, sky } from './sky.ts'
 import { cameraOf, free, mapMode, note, setMapMode } from './view-mode.ts'
 import { eyeDistance, eyeOf } from './views.ts'
@@ -91,6 +91,7 @@ const held = new WeakSet<object>()
  * so that hills came and went as the nose went up and down. By the maintainer.
  */
 function holdDetail(map: GlMap): void {
+  holdGround(map)
   // the sources by MapLibre's own list of them (6.22 Style.tileManagers), and not a copy of the whole style each time
   const sources = tileManagersOf(map) ?? {}
   for (const id of Object.keys(sources)) {
@@ -104,6 +105,42 @@ function holdDetail(map: GlMap): void {
       const over = cameraOf(map).overGround
       return own(centerZoom, toTile2d, over === undefined ? toTileUp : Math.min(over, toCenter3d * 0.999), toCenter3d, fov)
     }
+  }
+}
+/**
+ * The camera the tiles the ground is drawn in are chosen for, in place of a driven one (holdGround): where that is, `over`
+ * meters over the ground, but looking straight down at the ground under it, at the zoom that has what is as far as large.
+ */
+export function groundCamera(camera: Pick<Projected, 'zoom' | 'cameraToCenterDistance' | 'worldSize'>, eye: { lat: number; lng: number; alt: number }, over: number) {
+  // in pixels, as MapLibre has its own: a meter at the eye's latitude, times the world's width
+  const far = over * MercatorCoordinate.fromLngLat([eye.lng, eye.lat], 0).meterInMercatorCoordinateUnits() * camera.worldSize
+  return { center: new LngLat(eye.lng, eye.lat), elevation: eye.alt - over, pitch: 0, pitchInRadians: 0, cameraToCenterDistance: far, zoom: camera.zoom + Math.log2(camera.cameraToCenterDistance / far) }
+}
+const grounded = new WeakSet<object>()
+/**
+ * The tiles the ground is drawn in, by the camera's height over the ground too, as every source's are (holdDetail). MapLibre
+ * chooses them by its own rule, which nothing sets (6.22 TerrainTileManager.update, without the sources' calculateTileZoom):
+ * by the camera's height over the middle of its view. For a driven camera that looks level that middle is at its own height:
+ * the further ground was all taken for seen at no angle, and drawn in a few tiles of the whole world, coarser the nearer to
+ * level the nose came, and finer again as it went up or down. So MapLibre chooses them for another camera, at the same place
+ * and looking straight down (groundCamera), for which its rule comes to the sources' own; what is in view it still finds by the
+ * camera as it is, whose picture's edges that one keeps. The heights' own tiles, which it has chosen first, are chosen for
+ * the camera as it is. By the maintainer: the ground is the same however the nose is. With another MapLibre it is as it was.
+ */
+function holdGround(map: GlMap): void {
+  const tiles = groundTilesOf(map)
+  if (!tiles || grounded.has(tiles) || typeof tiles.update !== 'function' || typeof tiles.tileManager?.update !== 'function') return
+  grounded.add(tiles)
+  const own = tiles.update
+  tiles.update = function (this: GroundTiles, camera: Projected, world: unknown, terrain: unknown): boolean {
+    const over = cameraOf(map).overGround, heights = this.tileManager
+    if (over === undefined || camera.projection !== 'mercator' || typeof heights?.update !== 'function') return own.call(this, camera, world, terrain)
+    const eye = cameraEye(map), put = groundCamera(camera, eye, over * metersPerWorld(eye.lat))
+    if (!Object.values(put).every((v) => typeof v !== 'number' || Number.isFinite(v))) return own.call(this, camera, world, terrain)
+    const seen = Object.create(camera, Object.fromEntries(Object.entries(put).map(([k, value]) => [k, { value, enumerable: true }]))) as Projected
+    const theirs = heights.update
+    heights.update = function (this: unknown, _seen: Projected, w: unknown, t: unknown): unknown { return theirs.call(this, camera, w, t) }
+    try { return own.call(this, seen, world, terrain) } finally { heights.update = theirs }
   }
 }
 /**
@@ -204,6 +241,8 @@ export function dress(map: GlMap, clouds = true): void {
   // each source the style has, now and as more come
   holdDetail(map)
   map.on('styledata', () => holdDetail(map))
+  // the ground is made anew as the heights' source changes (terrain.ts changed)
+  map.on('terrain', () => holdGround(map))
   // zoomed out past the line while tilted, it levels; not on its own way in from there
   map.on('zoom', () => { if (mapMode(map) === '3d' && farOut(map) && !glides.has(map) && !cameraOf(map).driven) setMapMode(map, '2d') })
   fit(map)

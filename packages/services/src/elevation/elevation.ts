@@ -196,10 +196,10 @@ export class Elevation {
 
   /**
    * Mapzen's tiles of an area at a zoom, all at once: `altitude` has them then. False where one could not be fetched, which is
-   * tried again after a while.
+   * tried again after a while. `of`: another source than the one chosen.
    */
-  async prepare(area: MapArea, zoom: number): Promise<boolean> {
-    if (this.source !== 'Mapzen' || !this.#tile) return true
+  async prepare(area: MapArea, zoom: number, of: ElevationSource = this.source): Promise<boolean> {
+    if (of !== 'Mapzen' || !this.#tile) return true
     const n = 2 ** zoom, limit = (lat: number) => Math.min(Math.max(lat, -MAX_LATITUDE), MAX_LATITUDE)
     const from = spotAt(limit(area.north), area.west, zoom), to = spotAt(limit(area.south), area.east, zoom)
     const wide = area.east - area.west >= 360 ? n : ((to.x - from.x + n) % n) + 1, coming: Promise<unknown>[] = [], keys: string[] = []
@@ -249,6 +249,15 @@ export class Elevation {
     }
     const tile = await this.#heights(zoom, x, y), alt = tile && heightAt(tile, px, py)
     return Number.isNaN(alt) ? undefined : alt
+  }
+
+  /**
+   * What the world's tiles have of a place at a zoom, the sea with its floor, once `prepare` has them there; undefined where
+   * they are not to be had. For ground too wide for cells (grid.ts), whichever source is chosen: the person's own files, which
+   * are of ground near them, are not looked into.
+   */
+  async world(lat: number, lng: number, zoom: number): Promise<number | undefined> {
+    return (await this.#mapzen(lat, lng, 'never', zoom)) ?? undefined
   }
 
   /**

@@ -98,6 +98,20 @@ TP `Terrain/TerrainQuadtree.cs`, `Map3D.cs` ViewRadius. `packages/ui/src/map/aro
   behind the camera had its heights before it was turned to.
 - The service: a grid says it is on its way only where a height of its own is not known, and a cell that is not on disk is
   looked for once in two seconds, not at each of a tile's 16 384 points (0.6 s a tile before).
+- The far ground has its heights too. MapLibre draws it in tiles coarser than zoom 9, which had none: a tile that wide is
+  over dozens of SRTM cells. It stood at sea level, the plateau behind Everest five kilometers under its place, and came up
+  as the map was turned or tilted and its tiles were finer ones. Those tiles are of the world's own heights now (Mapzen's,
+  `services/src/elevation/grid.ts` far), whichever source is chosen. Measured in the app (hidden window, 2026-12-31): before,
+  the ground's tiles of zoom 3 to 8 in a view over Everest had no heights; after, each has those of the tile a zoom coarser.
+  `packages/services/test/elevation.test.ts`.
+- The tiles the ground is drawn in are chosen by the camera's height over the ground in Chase and FPV too, as the sources'
+  are (`map/camera.ts` holdGround). MapLibre's own rule has the height over the middle of the view, which is none for a level
+  look. Measured the same day, FPV 330 m up, nose from 25 degrees down to 15 up: before, another set of tiles at every angle
+  within 10 degrees of level, the coarsest at level; after, the same set from 3 down to 10 up, and nearer ones only where
+  they leave the picture. `packages/ui/test/camera-depth.test.ts`.
+- The sky has the far ground's color under the line it ends at too (`map/fog.ts` skyUnder). MapLibre's draws nothing there:
+  from far out and looking north, where the world's map ends at 85 degrees before the sky begins, a dark bar stood between
+  the two. `packages/ui/test/fog.test.ts`.
 
 ## Bugs in TP fixed here
 

@@ -22,24 +22,27 @@ const maps = new Set<GlMap>()
 let version = 0, again: ReturnType<typeof setTimeout> | undefined
 
 /**
- * From how far out the ground has its heights: the map is flat from further out than zoom 10 (camera.ts). It is also the tile
- * MapLibre keeps under every finer one, and draws a place with while that place's own heights are on their way
- * (TerrainTileManager.getSourceTile), as TP's 3D map starts a tile from its nearest ancestor with heights
- * (TerrainQuadtree.Request, whose roots are of this zoom too). So it has to have heights: one of zoom 9 is over four
- * one-degree cells at most, which the service reads and fetches; a wider one came back as sea (elevation/grid.ts), and ground
- * that waited for its heights stood at sea level, a wall down from the ground beside it.
+ * The coarsest tile whose heights are of the elevation service's cells: one of zoom 9 is over four one-degree cells at most,
+ * which the service reads and fetches. It is the tile MapLibre keeps under every finer one, and draws a place with while that
+ * place's own heights are on their way (TerrainTileManager.getSourceTile), as TP's 3D map starts a tile from its nearest
+ * ancestor with heights (TerrainQuadtree.Request, whose roots are of this zoom too).
+ *
+ * Coarser ones are of the world's own tiles (services elevation/grid.ts far). MapLibre draws the far ground of a tilted map
+ * with them, the coarser the further, and reads from them how high the ground stands as it chooses what is in view (6.22
+ * TileManager._addTerrainIdealTiles). There were none: that ground stood at sea level, also where it is five kilometers up,
+ * and which of it was that coarse changed with every turn and tilt, so it went and came.
  */
 export const LOWEST = 9
 const tiles = (): string[] => [`dem://${version}/{z}/{x}/{y}`]
 export const demSource = (from = elevationSource(readSetting(ELEVATION_SOURCE, ''))): RasterDEMSourceSpecification =>
-  ({ type: 'raster-dem', tiles: tiles(), tileSize: 256, encoding: 'terrarium', minzoom: LOWEST, maxzoom: FINEST[from] })
+  ({ type: 'raster-dem', tiles: tiles(), tileSize: 256, encoding: 'terrarium', minzoom: 0, maxzoom: FINEST[from] })
 /**
  * The same heights for the terrain's colors (PropagationLayer.tsx), in which sea and what isn't known have none (NO_HEIGHT). A
  * source of its own, too, as one that the ground is made of is loaded coarser than what is seen of it.
  */
 export const COLORS = 'terrain-colors'
 const colorTiles = (): string[] => [`dem://${version}/known/{z}/{x}/{y}`]
-export const colorSource = (): RasterDEMSourceSpecification => ({ ...demSource(), tiles: colorTiles() })
+export const colorSource = (): RasterDEMSourceSpecification => ({ ...demSource(), minzoom: LOWEST, tiles: colorTiles() })
 
 /** Heights as Terrarium has them: red and green the whole meters above -32768, blue the 256ths. Sea and what isn't known are at `none`. */
 export function terrarium(heights: Float32Array, none = 0): Uint8ClampedArray<ArrayBuffer> {
@@ -112,7 +115,7 @@ async function heights(z: number, x: number, y: number, known = false): Promise<
   if (had) return createImageBitmap(new ImageData(had, SIDE, SIDE))
   const area = tileBounds(z, x, y)
   // without the services, or their heights, the ground is level: a map with no terrain beats none
-  const grid = await services.call('elevation.grid', { area, columns: SIDE, rows: SIDE }).catch(() => undefined)
+  const grid = await services.call('elevation.grid', { area, columns: SIDE, rows: SIDE, ...(z < LOWEST && { coarse: true }) }).catch(() => undefined)
   if (grid?.loading) {
     again ??= setTimeout(refresh, AGAIN_MS)
     if (known ? !grid.heights.some(Number.isFinite) : !fill(grid.heights, SIDE)) return null

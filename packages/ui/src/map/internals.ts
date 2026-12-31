@@ -19,6 +19,23 @@ export interface GlCamera {
 /** The map's camera: maplibre-gl 6.22 Map._camera. sky.ts reads where it stops drawing, and camera.ts sets the depth range it draws. */
 export const glCameraOf = (map: GlMap): GlCamera | undefined => (map as unknown as { _camera?: GlCamera })._camera
 
+/**
+ * The camera as it is drawn, maplibre-gl 6.22 ProjectedCamera, as far as camera.ts reads it: which projection it is of, its
+ * zoom, how far it is from the middle of its view, in pixels, and the world's width in those.
+ */
+export interface Projected { readonly projection?: string; readonly zoom: number; readonly cameraToCenterDistance: number; readonly worldSize: number }
+/**
+ * The tiles the ground is drawn in: maplibre-gl 6.22 TerrainTileManager. `update` chooses them for a camera, by MapLibre's own
+ * rule, after it has had the manager of the heights' tiles, `tileManager`, choose its own for the same camera.
+ */
+export interface GroundTiles {
+  update?(camera: Projected, world: unknown, terrain: unknown): boolean
+  tileManager?: { update?(camera: Projected, world: unknown, terrain: unknown): unknown }
+}
+/** The tiles a map's ground is drawn in (6.22 Map.terrain.tileManager); none on a flat map. camera.ts has them chosen for a camera of its own (holdGround). */
+export const groundTilesOf = (map: GlMap): GroundTiles | undefined =>
+  (map as unknown as { terrain?: { tileManager?: GroundTiles } | null }).terrain?.tileManager
+
 /** A tile's name: maplibre-gl 6.22 OverscaledTileID. `key` among a source's tiles, its zoom, and the name of the coarser one over it. */
 export interface TileId { key: string; canonical: { z: number }; scaledTo(z: number): TileId }
 /** maplibre-gl 6.22 new OverscaledTileID(overscaledZ, wrap, z, x, y) */
@@ -68,4 +85,13 @@ export const TERRAIN = {
   vertexEnd: 'gl_Position=projectTileFor3D(a_pos3d.xy,ele-ele_delta);}',
   fragmentIn: 'in vec2 v_texture_pos;void main() {',
   fragmentEnd: 'fragColor=texture(u_texture,vec2(v_texture_pos.x,1.0-v_texture_pos.y));}',
+} as const
+/**
+ * Lines of the sky's fragment shader, as maplibre-gl 6.22 has them in its bundle (sky.fragment.glsl): its first uniforms, and the
+ * end of what it draws over the line the sky ends at. fog.ts has it draw under that line too, and leaves a shader without them
+ * as it is. fog.test.ts finds them.
+ */
+export const SKY = {
+  fragmentIn: 'uniform vec4 u_sky_color;uniform vec4 u_horizon_color;uniform vec2 u_horizon;',
+  fragmentOver: '} else {fragColor=u_sky_color;}}',
 } as const

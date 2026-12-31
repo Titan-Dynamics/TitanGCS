@@ -39,6 +39,12 @@ const internals: [string, RegExp][] = [
     /\bconstructor\((\w+),(\w+),(\w+),(\w+),(\w+)\)\{[\s\S]{0,200}?this\.overscaledZ=\1[,;]this\.wrap=\2[,;]this\.canonical=new \w+\(\3,\+?\4,\+?\5\)[,;]this\.key=/,
   ],
   ['OverscaledTileID.scaledTo(z)', /\bscaledTo\(\w+\)\{/],
+  // groundTilesOf, and what camera.ts holdGround has the ground's own tiles chosen by
+  ['Map.terrain.tileManager.update(camera, world, terrain)', /\bthis\.terrain\.tileManager\.update\(this\._camera\.projectedCamera,/],
+  ['TerrainTileManager.update has the heights’ own tiles chosen first, for the same camera', /\bupdate\((\w+),(\w+),(\w+)\)\{this\.tileManager\.update\(\1,\2,\3\),this\._renderableTilesKeys=\[\]/],
+  ['the camera’s place as the tiles are chosen: by its center, elevation, pitch and distance', /\.worldZFromAltitude\(1,\w+\),\w+=\w+\*\w+\.worldSize,\w+=\w+\.cameraToCenterDistance\/\w+;return \w+\(\w+\.worldFromLngLat\(\w+\.lng,\w+\.lat,\w+\.elevation\),\w+\.pitch,\w+\.bearing,/],
+  // terrain.ts: the heights' coarser tiles, down to the fifth zoom, are asked for with every one in view
+  ['TileManager._addTerrainIdealTiles', /\b_addTerrainIdealTiles\(\w+\)\{/],
 ]
 
 it.each(internals)('finds %s in the MapLibre the app has', (_, pattern) => {

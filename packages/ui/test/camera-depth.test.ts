@@ -1,5 +1,6 @@
+import { MercatorCoordinate } from 'maplibre-gl'
 import { expect, it } from 'vitest'
-import { NEAR, timesFor } from '../src/map/camera.ts'
+import { groundCamera, NEAR, timesFor } from '../src/map/camera.ts'
 
 it('draws the ground under a vehicle the map is zoomed in on, however high that is', () => {
   // the camera over the middle of the view, that middle over the sea, in meters: the ground is as far under it at the most
@@ -19,4 +20,17 @@ it('has the ground read back from its depth where it is, for the clouds to be be
     // of the way to the middle of the view, from hills to valleys
     for (let w = 0.75; w < 1.5; w += 0.0001) expect(Math.abs(y / (back(digits(x + y / w)) - x) - w), `at ${w} of ${times}`).toBeLessThan(0.0003)
   }
+})
+it('has the ground’s own tiles chosen for a camera straight over the ground: for a level look MapLibre took it to be at no height, and drew the far ground in a few tiles', () => {
+  // an FPV camera 600 m from the middle of its view, which is at its own height, 330 m over the ground
+  const worldSize = 512 * 2 ** 16, eye = { lat: 46, lng: 7.7, alt: 3100 }, camera = { zoom: 16, cameraToCenterDistance: 1040, worldSize }
+  const g = groundCamera(camera, eye, 330), each = MercatorCoordinate.fromLngLat([7.7, 46], 0).meterInMercatorCoordinateUnits() * worldSize
+  // where the eye is, the ground under it in the middle, and as far from that as the eye is high
+  expect([g.center.lat, g.center.lng, g.elevation, g.pitch, g.pitchInRadians]).toEqual([46, 7.7, 2770, 0, 0])
+  expect(g.cameraToCenterDistance / each).toBeCloseTo(330, 6)
+  // what is as far is as large: the zoom is deeper by as much as the middle is nearer
+  expect(2 ** g.zoom * g.cameraToCenterDistance).toBeCloseTo(2 ** 16 * 1040, 3)
+  // and whichever way the nose is, where the middle of the driven camera's view goes with it
+  expect(groundCamera({ ...camera, zoom: 14.5, cameraToCenterDistance: 1040 * 2 ** 1.5 }, eye, 330).zoom).toBeCloseTo(g.zoom, 9)
+  expect(groundCamera(camera, eye, 1).zoom - g.zoom).toBeCloseTo(Math.log2(330), 9)
 })
