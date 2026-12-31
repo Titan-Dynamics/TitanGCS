@@ -7,7 +7,7 @@ export const SIZE = 72
 /**
  * Half an aircraft is no smaller than this, in meters, for one of the usual size (a light one, scale 0.5). In the map's own
  * views (2D, 3D) it is as large on the screen at every zoom, as the vehicle is, and its own size (50 m across) takes over only
- * where that is larger, near it; from the vehicle's (Chase, FPV) it is 100 m across, small in its orb of 500 (ModelLayer
+ * where that is larger, near it; from the vehicle's (Chase, FPV) it is 100 m across, small in its circle of 500 (ModelLayer
  * ADSB_SIZE). A larger kind is larger by its scale. By the maintainer
  */
 export const SHEET_REAL = 25, SHEET_NEAR = 50

@@ -31,12 +31,11 @@ void main() {
 }`
 
 /**
- * An aircraft around, in Chase and FPV: a ball of light in its color, white at its heart and glowing out, in a
- * circle of that color, square to the camera. TP's 3D map has the circle (Overlays/AdsbOverlay.cs); the ball is the
- * maintainer's. With a theme whose `map.traffic.corners` is on, the four corners of a square round a dot in its place, their
- * lines as wide on the screen whatever their size, over a dark edge: the mark Recon's HUD had for the waypoint.
+ * An aircraft around, in Chase and FPV: a circle in its color, square to the camera, or the four corners of a square in a theme
+ * whose `map.traffic.corners` is on. Both are a square's outline, a circle's as round as it can be, left open on its four
+ * sides, a circle only where the theme gives it gaps. Its line is as wide on the screen whatever its size, over a dark edge.
  */
-const glowVertex = `precision highp float;
+const markVertex = `precision highp float;
 in vec3 position;
 uniform mat4 place;
 uniform vec2 size;
@@ -46,34 +45,30 @@ void main() {
   vAt = position.xy;
   gl_Position = vec4(middle.xy + position.xy * size * middle.w, middle.z, middle.w);
 }`
-const glowFragment = `precision highp float;
+const markFragment = `precision highp float;
 in vec2 vAt;
 uniform vec3 tint;
 uniform float strength;
-// of the corners, in pixels: half their square, 0 for the ball of light; from the middle to the edge of what is drawn; one of the screen's own
-uniform vec3 corners;
+// in pixels. Of its outline: half its side, how round its corners are, and how far from the middle its line
+// begins, above and below and then on the left and the right
+uniform vec4 outline;
+// from its middle to the edge of what is drawn, one of the screen's own, and 1 with a dot in its middle
+uniform vec3 drawn;
 uniform vec3 casing;
 out vec4 color;
 void main() {
-  if (corners.x > 0.0) {
-    vec2 p = abs(vAt) * corners.y;
-    float side = corners.x, arm = side * 0.45, one = corners.z;
-    // how far from the nearest of a corner's two arms, and from the dot's edge as if it were such a line
-    float d = min(length(vec2(p.x - side, max(max(side - arm - p.y, p.y - side), 0.0))), length(vec2(p.y - side, max(max(side - arm - p.x, p.x - side), 0.0))));
-    d = min(d, max(length(p) - one * 0.9, 0.0));
-    float line = 1.0 - smoothstep(one * 0.9 - 0.5, one * 0.9 + 0.5, d), dark = 1.0 - smoothstep(one * 1.8 - 0.5, one * 1.8 + 0.5, d);
-    float all = mix(dark * 0.55, 1.0, line);
-    if (all <= 0.0) discard;
-    color = vec4(mix(casing, tint, line), all * strength);
-    return;
-  }
-  float r = length(vAt);
-  if (r > 1.0) discard;
-  float ring = 1.0 - smoothstep(0.0, 0.035, abs(r - 0.93));
-  float heart = exp(-r * r * 42.0);
-  float bloom = exp(-r * r * 6.0) * 0.6 + exp(-r * r * 1.6) * 0.14;
-  float alpha = clamp(max(ring * 0.9, heart + bloom), 0.0, 1.0);
-  color = vec4(mix(tint, vec3(1.0), clamp(heart * 0.85 + bloom * 0.15, 0.0, 1.0)), alpha * strength);
+  // the four sides are alike, and each half of one: the upper half of the right one
+  vec2 p = abs(vAt) * drawn.x, q = vec2(max(p.x, p.y), min(p.x, p.y));
+  float bend = outline.y, middle = outline.x - bend, from = p.x > p.y ? outline.w : outline.z, one = drawn.y;
+  vec2 c = q - middle;
+  // how far from its line, from the line's end, and from the dot's edge as if it were such a line
+  float d = abs(length(max(c, 0.0)) + min(c.x, 0.0) - bend), up = max(from - middle, 0.0);
+  if (q.y < from) d = length(q - vec2(middle + sqrt(max(bend * bend - up * up, 0.0)), from));
+  if (drawn.z > 0.0) d = min(d, max(length(p) - one * 0.9, 0.0));
+  float line = 1.0 - smoothstep(one * 0.9 - 0.5, one * 0.9 + 0.5, d), dark = 1.0 - smoothstep(one * 1.8 - 0.5, one * 1.8 + 0.5, d);
+  float all = mix(dark * 0.55, 1.0, line);
+  if (all <= 0.0) discard;
+  color = vec4(mix(casing, tint, line), all * strength);
 }`
 /**
  * An aircraft by its category, its model (airspace/models.ts) level at its height and turned to where it heads. Its body is
@@ -201,9 +196,9 @@ export const bodyDepthMaterial = (of: RawShaderMaterial): RawShaderMaterial =>
 /** A propeller's or a rotor's disc. */
 export const discMaterial = (): RawShaderMaterial =>
   new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: plainVertex, fragmentShader: plainFragment, transparent: true, depthWrite: false, side: DoubleSide, uniforms: { place: { value: new Matrix4() }, base: { value: new Vector4() } } })
-/** An aircraft's light, or the corners in its place. */
-export const glowMaterial = (): RawShaderMaterial =>
+/** An aircraft's circle, or its corners. */
+export const markMaterial = (): RawShaderMaterial =>
   new RawShaderMaterial({
-    glslVersion: GLSL3, vertexShader: glowVertex, fragmentShader: glowFragment, transparent: true, depthWrite: false, side: DoubleSide,
-    uniforms: { place: { value: new Matrix4() }, size: { value: new Vector2() }, tint: { value: new Vector3() }, strength: { value: 1 }, corners: { value: new Vector3() }, casing: { value: new Vector3() } },
+    glslVersion: GLSL3, vertexShader: markVertex, fragmentShader: markFragment, transparent: true, depthWrite: false, side: DoubleSide,
+    uniforms: { place: { value: new Matrix4() }, size: { value: new Vector2() }, tint: { value: new Vector3() }, strength: { value: 1 }, outline: { value: new Vector4() }, drawn: { value: new Vector3() }, casing: { value: new Vector3() } },
   })

@@ -190,6 +190,7 @@
       "poi": "#FFFFFF",
       "traffic": {
         "corners": 1,
+        "dot": 1,
         "away": {
           "near": "{palette.red}",
           "middle": "{palette.amber}",

@@ -2684,6 +2684,34 @@
                   ],
                   "default": 0
                 },
+                "rounded": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": 0
+                },
+                "brackets": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": 0
+                },
+                "dot": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": 0
+                },
+                "gaps": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": 0
+                },
                 "away": {
                   "type": "object",
                   "additionalProperties": false,

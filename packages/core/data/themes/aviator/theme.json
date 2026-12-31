@@ -83,6 +83,10 @@
       "target": "{palette.blue}"
     },
     "map": {
+      "traffic": {
+        "corners": 1,
+        "rounded": 0.25
+      },
       "route": {
         "line": "#FFFFFF",
         "width": 2.5,

@@ -1,5 +1,5 @@
 /**
- * The vehicles as models at their height, from whatever side the map is looked at, and the aircraft around, with their lights in
+ * The vehicles as models at their height, from whatever side the map is looked at, and the aircraft around, as marks in
  * Chase and FPV. TP Map3D.Vehicles.cs, VehicleOverlay.DrawModel and Overlays/AdsbOverlay.cs: a model for each type or the person's
  * own file, the selected vehicle in the chosen two colors, the others half transparent; an aircraft red near the vehicle,
  * then yellow, then green, and gray on the ground. The aircraft are drawn by MapLibre in its own picture, so the ground hides
@@ -53,7 +53,7 @@ class Models implements CustomLayerInterface {
   }
   #warm = false
   render(gl: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput): void {
-    // the programs of an aircraft's glow and of its solid, the first time, before one is seen from the side and waits for them
+    // the programs of an aircraft's mark and of its solid, the first time, before one is seen from the side and waits for them
     if (!this.#warm) {
       this.#warm = true
       rendererOf(this.#map, gl).compile(Object.assign(new Scene(), { children: this.#aircraft.kinds() }), this.#camera)

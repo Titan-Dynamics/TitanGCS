@@ -39,6 +39,10 @@
       "groundBottom": "#414F07"
     },
     "map": {
+      "traffic": {
+        "corners": 1,
+        "brackets": 1
+      },
       "corner": {
         "background": "{accent.color}"
       },

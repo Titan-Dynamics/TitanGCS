@@ -395,6 +395,10 @@
         "danger": "#FF0000",
         "grounded": "rgba(169,169,169,0.5)",
         "corners": 0,
+        "rounded": 0,
+        "brackets": 0,
+        "dot": 0,
+        "gaps": 0,
         "away": {
           "near": "#FF0000",
           "middle": "#FFFF00",

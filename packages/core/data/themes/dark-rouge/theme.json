@@ -118,6 +118,9 @@
         "casingWidth": 2
       },
       "orbit": "{palette.rouge}",
+      "traffic": {
+        "gaps": 0.45
+      },
       "sky3d": {
         "top": "#3A0814",
         "horizon": "#FF3B4E"
