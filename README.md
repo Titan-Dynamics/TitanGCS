@@ -41,7 +41,7 @@ missions, parameter files and logs.
 
 ### Watch the weather
 
-<img alt="Clouds and wind over the coast and among the Himalayas, flying in the rain, and above the clouds" src=".github/screenshots/weather.webp">
+<img alt="Clouds and wind over the coast and among the Himalayas, and flying in the rain, from behind and from above" src=".github/screenshots/weather.webp">
 
 - Clouds from satellites, rain from radars and wind from 10 m to 12 km up, on the 2D and the 3D map.
 
@@ -179,6 +179,7 @@ with your version filled in.
   [ArduPilot](https://ardupilot.org), whose [firmware](https://firmware.ardupilot.org/), simulator and
   [terrain heights](https://terrain.ardupilot.org/) (SRTM) it uses
 - Motor diagrams: [ArduPilot documentation](https://ardupilot.org/copter/docs/connect-escs-and-motors.html) (CC BY-SA 3.0)
+- Terrain heights on the map: [Mapzen's terrain tiles](https://registry.opendata.aws/terrain-tiles/) on AWS
 - Live traffic: [adsb.fi](https://adsb.fi) open data, for personal, non-commercial use
 - Airports: [OurAirports](https://ourairports.com/data/) (public domain). US flight restrictions: [FAA](https://tfr.faa.gov/)
 - Weather: clouds from [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/) and [EUMETSAT](https://view.eumetsat.int), rain from
