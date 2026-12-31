@@ -265,6 +265,19 @@ describe('Fused', () => {
     expect((await terrainGrid(e, under(9, 40.5, 60.5), 128, 128, stop)).loading).toBe(false)
     expect(e.fetching).toBe(false)
   })
+  it('has the RF coverage of a long range from a few of Mapzen’s tiles, over the sea too, and fetches no cell for it', async () => {
+    const cells: string[] = [], dir = tempDir()
+    const fetch = ((u: string | URL) => { cells.push(String(u)); return Promise.reject(new Error('none')) }) as typeof globalThis.fetch
+    for (const [source, range] of [['Fused', 300_000], ['SRTM', 2_000_000]] as const) {
+      const asked = new Set<string>()
+      const e = new Elevation(dir, fetch, stop, { gap: 0, tile: (z: number, x: number, y: number) => { asked.add(`${z}/${x}/${y}`); return Promise.resolve(tile((_, row) => (row < 128 ? 20 : -900))) } })
+      e.source = source
+      const r = await sight(e, { home: { lat: 34, lng: 179, alt: 0 }, altitude: 500, antenna: 2, range, clearance: 5 }, stop)
+      expect(r).toMatchObject({ missing: false, outline: { length: 361 } })
+      expect(asked.size).toBeLessThan(150)
+    }
+    expect(cells).toEqual([])
+  }, 30_000)
   it('has Mapzen’s near too until SRTM’s cell is there, and for good where that has holes', async () => {
     const dir = tempDir(), { e } = fused(dir)
     const g = await terrainGrid(e, under(12, 30.5, 40.5), 128, 128, stop)

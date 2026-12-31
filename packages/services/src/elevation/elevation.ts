@@ -369,9 +369,9 @@ export class Elevation {
 
   /**
    * `fetch` is about a cell that isn't here: wait for its download, let it come while the answer is null, or leave it. `zoom`:
-   * of the tile to read, where the heights are Mapzen's. `from`: another source than the one chosen.
+   * of the tile to read, where the heights are Mapzen's. `from`: another source than the one chosen. `low` and `cells` as `grid`'s.
    */
-  async altitude(lat: number, lng: number, fetch: 'now' | 'later' | 'never' = 'now', { zoom = FINEST, from = this.source }: { zoom?: number; from?: ElevationSource } = {}): Promise<Altitude | null> {
+  async altitude(lat: number, lng: number, fetch: 'now' | 'later' | 'never' = 'now', { zoom = FINEST, from = this.source, low = true, cells = true }: { zoom?: number; from?: ElevationSource; low?: boolean; cells?: boolean } = {}): Promise<Altitude | null> {
     const name = cellName(lat, lng)
     if (!name) return null
     if (from === 'Fused') {
@@ -388,11 +388,13 @@ export class Elevation {
       if (alt === null) return null
       if (alt !== undefined) {
         if (alt >= 0) return { alt, source: 'Mapzen' }
+        if (!low) return { alt: 0, source: 'Ocean' }
         // The sea, or land that lies lower, which SRTM tells apart: its own heights by the shore, some of them false, are not taken
-        const low = await this.altitude(lat, lng, fetch, { from: 'SRTM' })
-        return low && { alt: low.alt < 0 ? Math.max(alt, low.alt) : 0, source: low.alt < 0 ? 'Mapzen' : 'Ocean' }
+        const srtm = await this.altitude(lat, lng, fetch, { from: 'SRTM' })
+        return srtm && { alt: srtm.alt < 0 ? Math.max(alt, srtm.alt) : 0, source: srtm.alt < 0 ? 'Mapzen' : 'Ocean' }
       }
     }
+    if (!cells) return null
     if (this.#downloads.isOcean(name)) return { alt: 0, source: 'Ocean' }
     if (!((this.#absent.get(name) ?? 0) > Date.now())) {
       const cell = await this.#cell(name)

@@ -17,6 +17,16 @@ describe('RF coverage, as TP SightGen', () => {
     const east = newpos(home, 90, 2000)
     expect(outline[90]).toEqual({ lat: expect.closeTo(east.lat, 6), lng: expect.closeTo(east.lng, 6) })
   })
+  it('goes as far as it is asked to, and takes no more time for it', async () => {
+    const heights = async (range: number) => {
+      let n = 0
+      const { outline } = await coverage({ ...s, range }, () => { n++; return Promise.resolve(100) })
+      expect(distance(home, outline[90]!) / range).toBeCloseTo(1, 1)
+      return n
+    }
+    const near = await heights(20_000)
+    for (const range of [105_000, 1_000_000]) expect(await heights(range)).toBeLessThan(near * 1.01)
+  })
   it('ends where the ground comes within the clearance of the vehicle', async () => {
     // a wall to the east, 1000 m out, higher than the vehicle less its clearance
     const wall: Ground = (_, lng) => Promise.resolve(distance(home, { lat: home.lat, lng }) >= 1000 && lng > home.lng ? 196 : 100)

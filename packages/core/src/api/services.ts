@@ -193,7 +193,7 @@ export const servicesMethods = {
   'elevation.grid': method(z.object({ area, columns: z.number().int().min(1).max(4000), rows: z.number().int().min(1).max(4000), coarse: z.boolean().optional() })).returns<TerrainGrid>(),
   /** Where a vehicle at an altitude is in sight of home's antenna: TP's RF coverage. Meters and degrees. */
   'elevation.sight': method(z.object({
-    home: z.object({ lat: z.number(), lng: z.number(), alt: z.number() }), altitude: z.number(), antenna: z.number(), range: z.number().min(0).max(100_000),
+    home: z.object({ lat: z.number(), lng: z.number(), alt: z.number() }), altitude: z.number(), antenna: z.number(), range: z.number().min(0),
     clearance: z.number(),
   })).returns<Coverage>(),
   /** A place by its name, over the internet; null when nothing is called that. */

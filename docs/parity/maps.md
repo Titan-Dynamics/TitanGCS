@@ -40,6 +40,7 @@ The same policy forbids bulk download and "prefetch features". TP offers them fo
 - Propagation settings apply at once. TP waits until the map is moved.
 - Where both terrain colorings are on in an old settings file, clearance is drawn.
 - The terrain's colors are drawn from the map's own height tiles, so they reach the horizon in 3D and need no cell size.
+- The RF coverage takes any range: past 20 km the ground is looked at 2,000 times each way, and far out it is of the world's own tiles (`grid.ts` sight). 1,000 km takes as long as 20 (1.2 to 1.9 s, 2026-12-31).
 - Polar maps end at 85.05 degrees, as Web Mercator does.
 - The list of maps is by name, None first. TP keeps the order they are registered in.
 - GeoTIFF files are found by Scan Again, without a restart, as `.tif` and `.tiff`.

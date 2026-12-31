@@ -15,8 +15,8 @@ export interface Coverage { outline: { lat: number; lng: number }[]; /** terrain
 /** Ground height; null when it isn't known. */
 export type Ground = (lat: number, lng: number) => Promise<number | null>
 
-/** Every this many meters the ground is compared with the line of sight. */
-const SAMPLE = 10
+/** Every this many meters the ground is compared with the line of sight, and farther apart where the way would take more than `MOST`: a long one takes no more time than that. */
+const SAMPLE = 10, MOST = 2000
 /** how many ways it looks from home, a degree apart */
 const WAYS = 360
 
@@ -35,7 +35,7 @@ export async function coverage(s: Sight, ground: Ground, signal?: AbortSignal): 
     if (signal?.aborted) break
     const end = newpos(home, way, s.range)
     const length = distance(home, end)
-    const points = Math.trunc(length / SAMPLE) + 1
+    const points = Math.trunc(length / Math.max(SAMPLE, length / MOST)) + 1
     let horizon = -Infinity
     let seen = { lat: home.lat, lng: home.lng }
     for (let a = 1; a <= points; a++) {

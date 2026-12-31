@@ -1,6 +1,7 @@
 /** Heights for the propagation layers: a grid for the terrain colors, and the line of sight's. */
 import type { MapArea, TerrainGrid } from '@tgcs/core/api/services.ts'
 import { coverage, type Coverage, type Sight } from '@tgcs/core/propagation/index.ts'
+import { wrap180 } from '@tgcs/core/util/math.ts'
 import { latOfY, mercatorY, metersPerWorld } from '@tgcs/core/util/mercator.ts'
 import { pause } from '../pause.ts'
 import type { Elevation } from './elevation.ts'
@@ -54,10 +55,14 @@ export async function terrainGrid(elevation: Elevation, area: MapArea, columns: 
 export async function sight(elevation: Elevation, s: Sight, signal: AbortSignal): Promise<Coverage> {
   // some eight of Mapzen's tiles across, however far it goes
   const zoom = zoomFor(Math.max(s.range, 1) / 4 / 256 / metersPerWorld(s.home.lat)), far = s.range / (metersPerWorld(0) / 360), wide = far / Math.cos((s.home.lat * Math.PI) / 180)
-  await elevation.prepare({ west: s.home.lng - wide, east: s.home.lng + wide, south: s.home.lat - far, north: s.home.lat + far }, zoom)
+  const area = { west: s.home.lng - wide, east: s.home.lng + wide, south: s.home.lat - far, north: s.home.lat + far }
+  // Far out it has the world's own tiles, by the same rules as terrainGrid: no cell is fetched, and one on disk stands in where they are few
+  const cells = (Math.floor(area.east) - Math.floor(area.west) + 1) * (Math.floor(area.north) - Math.floor(area.south) + 1), narrow = cells <= MOST_CELLS
+  const coarse = !narrow || (elevation.source === 'Fused' && zoom < NEAR), from = coarse ? 'Mapzen' : elevation.source
+  await elevation.prepare(area, zoom, from)
   let n = 0
   return coverage(s, async (lat, lng) => {
     if (++n % 2000 === 0) await pause()
-    return (await elevation.altitude(lat, lng, 'later', { zoom }))?.alt ?? null
+    return (await elevation.altitude(lat, wrap180(lng), coarse ? 'never' : 'later', { zoom, from, low: !coarse, cells: narrow }))?.alt ?? null
   }, signal)
 }
