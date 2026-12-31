@@ -93,17 +93,19 @@ map, from above alone and north up, with pictures as fine as Full's.
 - It has no ground with heights, and all that is on it lies on it. The vehicle is a picture of its model from right above, made
   once and turned to its heading (`map/VehicleSprites.tsx`), and the aircraft around are flat pictures in place of models
   (`map/airspace/sheet.ts`, `map/models/flat.ts`). Propagation colors the ground all the same.
-- Of the weather it has the rain alone, as Full has it from above, and there is no time of day. What was chosen of them is
-  there again with Full.
+- Of the weather it has the rain and the wind, as Full has them from above, and no clouds, and there is no time of day. What was
+  chosen of them is there again with Full. The wind's lines are the same, on a sheet of their own over the map
+  (`map/wind-sheet.ts`): as a layer in it they had the whole map drawn again thirty times a second.
 - The middle button does nothing there, and two fingers on a trackpad zoom, with Trackpad controls off. Re-center first brings
   the map back at the zoom it has, and then takes it to 15.
 - The map, the HUD and the radar are drawn together, 30 times a second at most (`map/pace.ts`), the map only once something on
   it has moved by half a pixel or turned by a quarter of a degree (`map/poses.ts` `looksAs`), and the radar four times a second.
   Measured with the made-up vehicle flying at zoom 15 and aircraft around it (hidden window, 1440 × 900 at 150 %, Intel Arc B390,
-  2026-12-31), the graphics card's 3D use of the app alone: 18.6% with Full, 7.4% with Limited and 7.5% with its rain.
+  2026-12-31), the graphics card's 3D use of the app alone: 18.6% with Full, 7.4% with Limited and 7.5% with its rain. The wind adds
+  one to two percent on its sheet, and more than four as a layer of the map; on a map at rest, which costs nothing, it takes 1.6%.
 
 `apps/desktop/tests/quality.spec.ts`, `apps/desktop/tests/weather.spec.ts`, `packages/ui/test/pace.test.ts`,
-`packages/ui/test/terrain-colors.test.ts`.
+`packages/ui/test/terrain-colors.test.ts`, `packages/ui/test/wind-sheet.test.ts`.
 
 ## The ground round the camera
 

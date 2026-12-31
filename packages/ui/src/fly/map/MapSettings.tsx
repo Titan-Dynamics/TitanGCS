@@ -62,7 +62,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   const [wind] = useSetting('Weather_Wind', false), [windHeight, setWindHeight] = useSetting(WIND_HEIGHT, 'Auto')
   const [traffic, setTraffic] = useSetting('enableadsb', false)
   const [most, setMost] = useSetting(ADSB_MOST, ADSB_MOST_DEFAULT)
-  // Limited has the rain alone of the weather, and no models of the aircraft: what was chosen is there again with Full
+  // Limited has no clouds, no time of day and no models of the aircraft: what was chosen is there again with Full
   const limited = useLimited()
   const saved = useSettingsFrom('mapicondesc_default')['mapicondesc_default'] ?? tooltipDefault
   const tooltip = async (on: boolean) => {
@@ -119,10 +119,10 @@ export function MapSettings({ onClose }: { onClose(): void }) {
           </Group>
           <Group title="Weather" info="Sends map locations to Open-Meteo and RainViewer (both non-commercial use only) and NASA or EUMETSAT. Clouds are from satellites, up to an hour old, and rain from radars, up to 45 minutes old, or a forecast where there are none. Decorative clouds are made up. Lightning is not measured. Wind is NOAA's forecast: on Auto it is higher the further out the map is.">
             <div className="fx g12 wrap">
-              <Toggle label="Wind" setting="Weather_Wind" off none={limited} />
+              <Toggle label="Wind" setting="Weather_Wind" off />
               <Toggle label="Rain" setting="Weather_Rain" off />
             </div>
-            {wind && !limited && <Under><span>Wind height:</span><Select label="Wind height" value={windHeight} onChange={setWindHeight} width={150} options={['Auto', ...HEIGHTS.map((h) => String(h.height))].map((v) => ({ value: v, label: v === 'Auto' ? v : `${v} m` }))} /></Under>}
+            {wind && <Under><span>Wind height:</span><Select label="Wind height" value={windHeight} onChange={setWindHeight} width={150} options={['Auto', ...HEIGHTS.map((h) => String(h.height))].map((v) => ({ value: v, label: v === 'Auto' ? v : `${v} m` }))} /></Under>}
             <Line label="Clouds" off={limited}><Select label="Clouds" disabled={limited} value={limited ? 'Off' : clouds} onChange={setClouds} width={182} options={[{ value: 'Off', label: 'Off' }, { value: 'Decorative', label: 'Decorative' }, { value: 'Realtime', label: 'Realtime' }]} /></Line>
             <Line label="Time of day" off={limited}>
               <Select label="Time of day" disabled={limited} value={limited ? OFF : time} onChange={setTime} width={182} options={[
@@ -149,7 +149,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <Toggle label="Click on vehicle to select" setting="ClickSwapMAV" off />
           </Group>
           <Group title="System">
-            <Line label="Quality" info="Limited is for slow computers: a flat 2D map, north up, with vehicles and ADS-B aircraft as flat icons. It has rain, but no terrain, wind, clouds or time of day, and at most 30 frames a second. Full has everything."><Select label="Quality" value={limited ? LIMITED : FULL} onChange={(v) => writeSetting(QUALITY, v)} width={150} options={[{ value: LIMITED, label: 'Limited' }, { value: FULL, label: 'Full' }]} /></Line>
+            <Line label="Quality" info="Limited is for slow computers: a flat 2D map, north up, with vehicles and ADS-B aircraft as flat icons. It has wind and rain, but no terrain, clouds or time of day, and at most 30 frames a second. Full has everything."><Select label="Quality" value={limited ? LIMITED : FULL} onChange={(v) => writeSetting(QUALITY, v)} width={150} options={[{ value: LIMITED, label: 'Limited' }, { value: FULL, label: 'Full' }]} /></Line>
             <Toggle label="Stats for nerds" setting={STATS} off />
           </Group>
         </div>

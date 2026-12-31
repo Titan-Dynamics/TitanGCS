@@ -43,10 +43,10 @@ function vehiclePlace(): MercatorCoordinate | undefined {
 
 const covers = (s: Satellite, x: number, y: number) => Math.abs(x - s.left - s.span / 2 - Math.round(x - s.left - s.span / 2)) < s.span / 2 && Math.abs(y - s.top - s.span / 2) < s.span / 2
 
-/** `cloudless`: never with clouds, whatever is chosen. With Limited there is the rain alone (quality.ts). */
+/** `cloudless`: never with clouds, whatever is chosen. With Limited there are none either (quality.ts). */
 export function Weather({ cloudless }: { cloudless: boolean }) {
-  const all = !useLimited(), [blows] = useSetting('Weather_Wind', false), [rain] = useSetting('Weather_Rain', false), [kind] = useCloudKind()
-  const wind = all && blows, clouds = all && kind === 'Realtime' && !cloudless
+  const limited = useLimited(), [wind] = useSetting('Weather_Wind', false), [rain] = useSetting('Weather_Rain', false), [kind] = useCloudKind()
+  const clouds = !limited && kind === 'Realtime' && !cloudless
   return wind || rain || clouds ? <Conditions wind={wind} rain={rain} clouds={clouds} /> : null
 }
 

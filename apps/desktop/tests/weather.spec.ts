@@ -171,14 +171,15 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
   await toggle('Wind')
   // what was fetched is kept, also with the overlay turned off and on
   await expect(map).toHaveAttribute('data-weather', 'wind')
-  // Limited has the rain alone, and Full all that was chosen again
+  // Limited has them too, the wind on a sheet over its map in place of a layer in it
   await toggle('Rain')
   await expect(map).toHaveAttribute('data-weather', 'wind forecast radar')
   await page.getByRole('button', { name: 'Map settings' }).click()
-  for (const [quality, has] of [['Limited', 'forecast radar'], ['Full', 'wind forecast radar']] as const) {
+  for (const [quality, sheets] of [['Limited', 1], ['Full', 0]] as const) {
     await settings.getByRole('combobox', { name: 'Quality' }).click()
     await page.getByRole('option', { name: quality, exact: true }).click()
-    await expect(map).toHaveAttribute('data-weather', has)
+    await expect(page.locator('.screen:not(.away) [data-part="wind"]')).toHaveCount(sheets)
+    await expect(map).toHaveAttribute('data-weather', 'wind forecast radar')
     await page.waitForTimeout(1000)
     await shot(page, `weather-${quality.toLowerCase()}`)
   }

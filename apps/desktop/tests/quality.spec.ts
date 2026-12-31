@@ -12,7 +12,7 @@ const choose = async (page: Page, quality: string) => {
   return box
 }
 
-test('Limited has no other view and of the weather the rain alone, and Full has again what was chosen', async ({ started: { page } }) => {
+test('Limited has no other view, no clouds and no time of day, and Full has again what was chosen', async ({ started: { page } }) => {
   await views(page).getByRole('radio', { name: '3D', exact: true }).click()
   await page.getByRole('button', { name: 'Map settings' }).click()
   const box = await choose(page, 'Limited')
@@ -21,10 +21,10 @@ test('Limited has no other view and of the weather the rain alone, and Full has 
   const picture = page.locator('.screen:not(.away) [data-part="vehicle"]')
   await expect(picture).toBeVisible()
   const wind = box.getByRole('checkbox', { name: 'Wind', exact: true }), rain = box.getByRole('checkbox', { name: 'Rain', exact: true })
-  await expect(wind).toBeDisabled()
-  await expect(wind).not.toBeChecked()
-  await expect(rain).toBeEnabled()
-  await expect(rain).toBeChecked()
+  for (const kind of [wind, rain]) {
+    await expect(kind).toBeEnabled()
+    await expect(kind).toBeChecked()
+  }
   for (const name of ['Clouds', 'Time of day']) {
     await expect(box.getByRole('combobox', { name })).toBeDisabled()
     await expect(box.getByRole('combobox', { name })).toHaveText('Off')
@@ -32,7 +32,6 @@ test('Limited has no other view and of the weather the rain alone, and Full has 
   await choose(page, 'Full')
   await expect(views(page).getByRole('radio', { name: '2D', exact: true })).toBeChecked()
   await expect(picture).toHaveCount(0)
-  await expect(wind).toBeChecked()
   await expect(box.getByRole('combobox', { name: 'Clouds' })).toHaveText('Decorative')
   await expect(box.getByRole('combobox', { name: 'Time of day' })).toHaveText('Day')
 })

@@ -8,8 +8,10 @@ import { mapMode, rigged } from './view-mode.ts'
 import { scaleBar } from './scale.ts'
 import { mapSight } from './sight.ts'
 import { OVER } from './clouds.ts'
+import { isLimited } from './quality.ts'
 import { heightFor, HEIGHTS, type WindMap } from './wind.ts'
-import { windLayer } from './wind-layer.ts'
+import { windLayer, type WindLines } from './wind-layer.ts'
+import { windSheet } from './wind-sheet.ts'
 import { windAt } from './wind-source.ts'
 
 /** its setting: Auto, or one of HEIGHTS in meters */
@@ -25,15 +27,20 @@ function shows(map: GlMap, shown?: ShownWind): void {
   useShownWind.setState({ of })
 }
 
+/** The lines as a layer of the map: over the clouds, or they would hide it (clouds.ts OVER), and under the vehicles. */
+function windOn(map: GlMap): WindLines {
+  const layer = windLayer(map, 'wind')
+  map.addLayer(layer, map.getLayersOrder().find((id) => OVER.includes(id)))
+  return { show: (wind, height) => { layer.show(wind, height) }, remove: () => { if (map.getLayer(layer.id)) map.removeLayer(layer.id) } }
+}
+
 /** The wind on a map while it is asked for; whether there is any. */
 export function useWind(map: GlMap, on: boolean): boolean {
   const [setting] = useSetting(WIND_HEIGHT, 'Auto'), shown = useShownWind((s) => s.of.has(map)), feet = useUnits().dist.name === 'ft'
   useEffect(() => {
     if (!on) return
-    const layer = windLayer(map, 'wind')
+    const lines = isLimited() ? windSheet(map) : windOn(map)
     let over = false, height: number | undefined, has: unknown
-    // over the clouds, or they would hide it (clouds.ts OVER), and under the vehicles
-    map.addLayer(layer, map.getLayersOrder().find((id) => OVER.includes(id)))
     const refresh = () => {
       if (!mapSight(map).shown() || !map.getContainer().clientWidth) return
       const vehicle = Number(readField('alt', useVehicles.getState().selected)) || 0
@@ -43,7 +50,7 @@ export function useWind(map: GlMap, on: boolean): boolean {
       void windAt(wanted).then((wind) => {
         if (over || height !== wanted || !wind || has === wind) return
         has = wind
-        layer.show(wind, wanted)
+        lines.show(wind, wanted)
         shows(map, { height: wanted, wind })
         // the next one up is there by the time the map is zoomed out
         if (setting === 'Auto' && wanted + 1 < HEIGHTS.length) void windAt(wanted + 1)
@@ -57,7 +64,7 @@ export function useWind(map: GlMap, on: boolean): boolean {
       clearInterval(poll)
       off()
       map.off('zoom', refresh)
-      if (map.getLayer(layer.id)) map.removeLayer(layer.id)
+      lines.remove()
       shows(map)
     }
   }, [map, on, setting, feet])

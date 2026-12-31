@@ -1,7 +1,7 @@
 import { MercatorCoordinate, type CustomLayerInterface, type Map as GlMap } from 'maplibre-gl'
 import {
   Camera, DataTexture, DoubleSide, GLSL3, HalfFloatType, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter,
-  Matrix4, Mesh, PlaneGeometry, RawShaderMaterial, RepeatWrapping, RGFormat, Scene, Vector2, Vector3, Vector4,
+  Matrix4, Mesh, PlaneGeometry, RawShaderMaterial, RepeatWrapping, RGFormat, Scene, Vector2, Vector3, Vector4, type WebGLRenderer,
 } from 'three'
 import { multiply } from '@tgcs/core/map3d/matrix.ts'
 import { smoothstep } from '@tgcs/core/util/math.ts'
@@ -10,7 +10,7 @@ import { viewHeight } from './camera.ts'
 import { mapMode, rigged } from './view-mode.ts'
 import { Relief } from './relief.ts'
 import { isReady, rendererOf } from './scene3d.ts'
-import { repaint } from './sight.ts'
+import { repaint, slowness } from './sight.ts'
 import { HEIGHTS, type WindMap } from './wind.ts'
 import { WIND_LEVELS, WIND_PARTS, windFragment, windVertex } from './weather-shaders.ts'
 
@@ -61,16 +61,23 @@ function textureOf({ width, height, pixels }: WindMap, smaller = false): DataTex
 const part = (v: number): number => v - Math.floor(v)
 /** from 0 to 1 as v goes from a to b, slow at both ends */
 
-export interface WindLayer extends CustomLayerInterface { show(map: WindMap, height: number): void }
+/** The wind's lines on a map, until they are taken off it: as a layer of its own (use-wind.ts), or on a sheet over it (wind-sheet.ts). */
+export interface WindLines { show(map: WindMap, height: number): void; remove(): void }
+export interface WindLayer extends CustomLayerInterface {
+  show(map: WindMap, height: number): void
+  /** `main`: from Mercator's plane to the screen, as the map is seen */
+  draw(renderer: WebGLRenderer, main: ArrayLike<number>): void
+  onRemove(): void
+}
 
 /**
  * The wind as long soft lines that glide along it, in the color of its speed, each at its place and height over the world, and
  * near ones larger than far ones: in a layer over the ground, and in Chase and FPV in all of the air around the vehicle. A
  * line's way is worked out anew in each frame, from where it began: so nothing smears as the camera moves. They are of several
  * sizes, for near and for far, or a tilted view would have them in its middle alone; as it is zoomed the one size goes over
- * into the next, a line at a time.
+ * into the next, a line at a time. `redraw`: has them drawn once more, as they have moved on.
  */
-export function windLayer(map: GlMap, id: string): WindLayer {
+export function windLayer(map: GlMap, id: string, redraw = () => { repaint(map) }): WindLayer {
   const ground = new Relief(map, POINTS), none = textureOf({ width: 1, height: 1, west: 0, pixels: new Uint16Array(2) })
   const many = () => Array.from({ length: WIND_LEVELS }, () => new Vector3())
   const u = {
@@ -90,14 +97,14 @@ export function windLayer(map: GlMap, id: string): WindLayer {
 
   // a graphics card makes them only of what it can also draw on
   const context = map.getCanvas().getContext('webgl2'), smaller = !!context && !!(context.getExtension('EXT_color_buffer_float') ?? context.getExtension('EXT_color_buffer_half_float'))
-  const still = matchMedia('(prefers-reduced-motion: reduce)')
+  const still = matchMedia('(prefers-reduced-motion: reduce)'), slow = slowness(map)
   let timer: ReturnType<typeof setTimeout> | undefined, changed = -Infinity, from = 0, to = 0, any = false
   let round = rigged(mapMode(map)), going: number | undefined, came = -Infinity, lived = 0, last = performance.now()
   const drop = (image: DataTexture) => { if (image !== none) image.dispose() }
   const again = () => {
     timer = undefined
     // not while the map is out of sight: it is drawn as it is back, and goes on from there
-    repaint(map)
+    redraw()
   }
   return {
     id, type: 'custom', renderingMode: '3d',
@@ -110,9 +117,10 @@ export function windLayer(map: GlMap, id: string): WindLayer {
       to = height
       any = true
       changed = performance.now()
-      repaint(map)
+      redraw()
     },
-    render(gl, args) {
+    render(gl, args) { if (any) this.draw(rendererOf(map, gl), args.defaultProjectionData.mainMatrix) },
+    draw(renderer, matrix) {
       if (!any) return
       const now = performance.now(), rad = Math.PI / 180
       // the one is gone before the other comes
@@ -165,7 +173,7 @@ export function windLayer(map: GlMap, id: string): WindLayer {
       u.thick.value = mix(1, THIN)
       u.swing.value = 1 - far
       u.coarse.value = smaller && !round ? Math.max(0, Math.log2(EVEN * u.cells.value.x / world)) : 0
-      const main = Array.from(args.defaultProjectionData.mainMatrix), deep = main[3]! * c.x + main[7]! * c.y + main[11]! * c.z + main[15]!
+      const main = Array.from(matrix), deep = main[3]! * c.x + main[7]! * c.y + main[11]! * c.z + main[15]!
       u.place.value.fromArray(multiply(main, [unit, 0, 0, 0, 0, unit, 0, 0, 0, 0, unit, 0, eye.x, eye.y, eye.z, 1]))
       u.eye.value.set(eye.x, eye.y)
       u.screen.value.set(w, h)
@@ -184,9 +192,8 @@ export function windLayer(map: GlMap, id: string): WindLayer {
       lived = (lived + Math.max(0, now - last) / 1000 * mix(1, FASTER)) % 3600
       last = now
       u.seconds.value = still.matches ? 0 : lived
-      const renderer = rendererOf(map, gl)
       if (isReady(map, renderer, scene, camera)) renderer.render(scene, camera)
-      if (!still.matches || t < 1 || going !== undefined || now - came < COMES || looking) timer ??= setTimeout(again, next())
+      if (!still.matches || t < 1 || going !== undefined || now - came < COMES || looking) timer ??= setTimeout(again, Math.max(next(), slow))
     },
     onRemove() {
       clearTimeout(timer)
