@@ -1,5 +1,5 @@
 /** Where a vehicle at one height can be seen from the antenna at home, over the terrain. TP ExtLibs/Utilities/SightGen.cs */
-import { distance, newpos } from '../mission/geodesy.ts'
+import { distance, EARTH_RADIUS, newpos } from '../mission/geodesy.ts'
 
 export interface Sight {
   home: { lat: number; lng: number; alt: number }
@@ -19,6 +19,12 @@ export type Ground = (lat: number, lng: number) => Promise<number | null>
 const SAMPLE = 10, MOST = 2000
 /** how many ways it looks from home, a degree apart */
 const WAYS = 360
+/** The ground falls away from a straight line, and radio bends after it: as over an Earth a third larger (ITU-R P.453, the standard atmosphere). */
+const BENT = 2 * (4 / 3) * EARTH_RADIUS
+/** m above sea level that no ground is much lower than, with room for a home whose height is not the terrain's */
+const LOWEST = -1000
+/** m: nothing at that height is seen from farther, whatever the ground is like. Both above sea level. */
+export const farthest = (eye: number, target: number): number => Math.sqrt(BENT * Math.max(0, eye - LOWEST)) + Math.sqrt(BENT * Math.max(0, target - LOWEST))
 
 export async function coverage(s: Sight, ground: Ground, signal?: AbortSignal): Promise<Coverage> {
   const { home } = s
@@ -47,8 +53,9 @@ export async function coverage(s: Sight, ground: Ground, signal?: AbortSignal): 
         missing = true
         break
       }
-      if (alt >= target || (target - eye) / d < horizon) break
-      horizon = Math.max(horizon, (alt - eye) / d)
+      const below = eye + (d * d) / BENT
+      if (alt >= target || (target - below) / d < horizon) break
+      horizon = Math.max(horizon, (alt - below) / d)
       seen = { lat, lng }
     }
     const last = outline.at(-1)

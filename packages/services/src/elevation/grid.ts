@@ -1,6 +1,6 @@
 /** Heights for the propagation layers: a grid for the terrain colors, and the line of sight's. */
 import type { MapArea, TerrainGrid } from '@tgcs/core/api/services.ts'
-import { coverage, type Coverage, type Sight } from '@tgcs/core/propagation/index.ts'
+import { coverage, farthest, type Coverage, type Sight } from '@tgcs/core/propagation/index.ts'
 import { wrap180 } from '@tgcs/core/util/math.ts'
 import { latOfY, mercatorY, metersPerWorld } from '@tgcs/core/util/mercator.ts'
 import { pause } from '../pause.ts'
@@ -52,7 +52,9 @@ export async function terrainGrid(elevation: Elevation, area: MapArea, columns: 
   return done(heights, (unknown && elevation.fetching) || !whole)
 }
 
-export async function sight(elevation: Elevation, s: Sight, signal: AbortSignal): Promise<Coverage> {
+export async function sight(elevation: Elevation, asked: Sight, signal: AbortSignal): Promise<Coverage> {
+  // a longer range than the Earth's curve leaves is looked at no coarser for that
+  const { home } = asked, s = { ...asked, range: Math.min(asked.range, farthest(home.alt + asked.antenna, Math.max(asked.altitude, home.alt + asked.antenna))) }
   // some eight of Mapzen's tiles across, however far it goes
   const zoom = zoomFor(Math.max(s.range, 1) / 4 / 256 / metersPerWorld(s.home.lat)), far = s.range / (metersPerWorld(0) / 360), wide = far / Math.cos((s.home.lat * Math.PI) / 180)
   const area = { west: s.home.lng - wide, east: s.home.lng + wide, south: s.home.lat - far, north: s.home.lat + far }

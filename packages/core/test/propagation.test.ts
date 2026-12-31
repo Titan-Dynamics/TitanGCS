@@ -17,15 +17,21 @@ describe('RF coverage, as TP SightGen', () => {
     const east = newpos(home, 90, 2000)
     expect(outline[90]).toEqual({ lat: expect.closeTo(east.lat, 6), lng: expect.closeTo(east.lng, 6) })
   })
-  it('goes as far as it is asked to, and takes no more time for it', async () => {
-    const heights = async (range: number) => {
+  it("ends where the Earth's curve hides the vehicle, and takes no more time for a longer range", async () => {
+    const reach = async (altitude: number, range: number) => {
       let n = 0
-      const { outline } = await coverage({ ...s, range }, () => { n++; return Promise.resolve(100) })
-      expect(distance(home, outline[90]!) / range).toBeCloseTo(1, 1)
-      return n
+      const { outline } = await coverage({ ...s, altitude, range }, () => { n++; return Promise.resolve(100) })
+      return { n, far: distance(home, outline[90]!) }
     }
-    const near = await heights(20_000)
-    for (const range of [105_000, 1_000_000]) expect(await heights(range)).toBeLessThan(near * 1.01)
+    // over an Earth of 4/3 of 6371 km: 5.8 km from 2 m up to where the ground hides, and 40.2 km from there to 95 m
+    const near = await reach(200, 20_000), flat = await reach(200, 105_000)
+    expect(near.far).toBeCloseTo(20_000 * (6371 / 6378.1), -1)
+    expect(flat.far / 1000).toBeCloseTo(46, 0)
+    // 995 m up, 130 km from there
+    const { far } = await reach(1100, 1_000_000)
+    expect(far).toBeGreaterThan(135_000)
+    expect(far).toBeLessThan(136_000)
+    for (const { n } of [flat, await reach(200, 1_000_000), await reach(100_000, 1_000_000)]) expect(n).toBeLessThan(near.n * 1.01)
   })
   it('ends where the ground comes within the clearance of the vehicle', async () => {
     // a wall to the east, 1000 m out, higher than the vehicle less its clearance

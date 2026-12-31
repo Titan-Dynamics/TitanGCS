@@ -63,7 +63,7 @@ missions, parameter files and logs.
 
 <img alt="The ground in red where it is as high as the vehicle, and a dashed line around where its radio reaches" src=".github/screenshots/propagation.webp">
 
-- How far your radio reaches at the height you fly at, by line of sight over the real terrain.
+- How far your radio reaches at the height you fly at, by line of sight over the real terrain and the Earth's curve.
 - The ground in color by how close it comes to the vehicle, or by its own height.
 - How far the battery still takes you, around home and around the vehicle.
 
