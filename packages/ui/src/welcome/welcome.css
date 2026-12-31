@@ -12,13 +12,16 @@
 .wsay{margin:0;text-wrap:pretty;color:var(--t2);font-size:15.5px;line-height:1.5}
 /* the units, one under the other */
 .wunits{flex:none;display:flex;flex-direction:column;gap:6px;padding-top:12px}
-.wunits>.kv{flex:none;gap:14px;font-size:15px}
+.wunits>.kv{flex:none;gap:14px}
 .wgrid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
 /* a tile is its picture, three by two as its file is; its name and what it has stand on its foot, which is darkened for them */
 .wtile{position:relative;isolation:isolate;min-width:0;aspect-ratio:3/2;border-radius:var(--r3);overflow:hidden;cursor:pointer;box-shadow:var(--line-card);transition:box-shadow var(--quick)}
 .wtile.on{box-shadow:0 0 0 2px var(--cy)}
 .wpic{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;user-select:none;transition:scale var(--long) var(--ease)}
 .wtile:hover>img.wpic{scale:1.03}
+/* its second picture, over the first while the pointer is on the tile: a press goes through it */
+.wover{opacity:0;pointer-events:none;transition:opacity var(--normal) var(--ease),scale var(--long) var(--ease)}
+.wtile:hover>.wover{opacity:1}
 .wcap{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:10px;padding:34px 14px 12px;pointer-events:none;font-size:17.5px;font-weight:var(--w7);color:var(--tk-map-label);text-shadow:0 0 4px var(--tk-map-halo);
   background:linear-gradient(to top,color-mix(in srgb,var(--tk-map-halo) 88%,transparent),color-mix(in srgb,var(--tk-map-halo) 55%,transparent) 50%,transparent);
   --track:color-mix(in srgb,var(--tk-map-label) 34%,transparent)}

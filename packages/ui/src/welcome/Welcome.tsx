@@ -16,11 +16,16 @@ const picture = (name: string): string | undefined => files[`./pictures/${name}.
 function Caption({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   return <div className="wcap"><span className="col grow"><span className="el">{title}</span><span className="wtext">{text}</span></span>{children}</div>
 }
-/** A picture, three by two as its file is, with its caption: a press anywhere on it is one on what that has. `on`: it is lit. */
+/**
+ * A picture, three by two as its file is, with its caption: a press anywhere on it is one on what that has. `on`: it is lit.
+ * Under the pointer it shows its second picture, the file with a 2 after its name, where it has one.
+ */
 function Tile({ picture: name, title, text, on, onPress, children }: { picture: string; title: string; text: string; on?: boolean; onPress(): void; children: ReactNode }) {
+  const second = picture(`${name}2`)
   return (
     <div className={cx('wtile', on && 'on')} onClick={onPress}>
       <img className="wpic" src={picture(name)} alt="" draggable={false} />
+      {second && <img className="wpic wover" src={second} alt="" draggable={false} />}
       <Caption title={title} text={text}>{children}</Caption>
     </div>
   )
