@@ -8,6 +8,7 @@
  * `strokeWeight`, `color argb` of a marker, t-x-d-d to take one away), and the mesh's packets are its protobuf ("TAK Protocol
  * Version 1", protocol.txt and the .proto files of the same source).
  */
+import { onEarth } from '../mission/geodesy.ts'
 import { cotTime, write, XML_HEAD, type Element } from './cot.ts'
 
 export interface Place { lat: number; lng: number }
@@ -104,7 +105,7 @@ function detailOf(detail: Node | undefined, type: string): Partial<CotObject> {
   o.speed = number(track?.attributes['speed'])
   const points = (detail?.children ?? []).flatMap((c): Place[] => {
     const [lat, lng] = (c.name === 'link' ? c.attributes['point'] ?? '' : '').split(',').map(Number)
-    return lat !== undefined && lng !== undefined && Number.isFinite(lat) && Number.isFinite(lng) ? [{ lat, lng }] : []
+    return lat !== undefined && lng !== undefined && onEarth({ lat, lng }) ? [{ lat, lng }] : []
   })
   const stroke = colorOf(number(child(detail, 'strokeColor')?.attributes['value'])), fill = colorOf(number(child(detail, 'fillColor')?.attributes['value']))
   const marker = child(detail, 'color'), own = colorOf(number(marker?.attributes['argb'] ?? marker?.attributes['value']))

@@ -9,7 +9,7 @@ import { Emitter } from '../util/event.ts'
 import { SI_UNITS, type DisplayUnits } from '../util/units.ts'
 import { CELLS, commandTable, fliesTo, hasAltitude, hasPosition, UNKNOWN, type Cell, type CommandInfo, type CommandTable, type ExtraCommands } from './commands.ts'
 import { FormatError, formatDouble, formatFixed, formatG, parseDouble, parseFloat32, parseInteger, roundAway, shortFloat, tryParseDouble } from './dotnet.ts'
-import { fromMgrs, fromUtm, toMgrs, toUtm, type LatLng, type Utm } from './geodesy.ts'
+import { fromMgrs, fromUtm, isUtm, onEarth, toMgrs, toUtm, type LatLng, type Utm } from './geodesy.ts'
 import type { MissionItem, MissionType } from './item.ts'
 import { altModeOf, identicalItems, newItem, sameItems, verifiedAltitude, type AltMode } from './items.ts'
 import { offsetCorners, openCorners, type Corners } from './polygons.ts'
@@ -475,11 +475,12 @@ export class PlanEditor {
     // a float shown as a double, as TP has it, would be 98.4252014160156
     return multiplier === 1 ? formatDouble(shortFloat(v)) : formatG(Math.fround(v) * multiplier, 7)
   }
-  /** What was typed in a cell. @throws FormatError where it isn't a number */
+  /** What was typed in a cell. @throws FormatError where it isn't a number, nor a place there is */
   setCell(key: number, cell: Cell, text: string): void {
     const value = text.trim() === '' ? 0 : parseDouble(text)
     this.#change(key, (r) => {
-      const si = value / (this.info(r)?.multipliers[CELLS.indexOf(cell)] ?? 1)
+      const info = this.info(r), si = value / (info?.multipliers[CELLS.indexOf(cell)] ?? 1)
+      if (hasPosition(info) && ((cell === 'lat' && Math.abs(si) > 90) || (cell === 'lng' && Math.abs(si) > 180))) throw new FormatError('There is no such place')
       const v = cell === 'lat' || cell === 'lng' ? si : Math.fround(si)
       return { ...itemOf(r), [cell]: cell === 'p1' && r.command === MAV_CMD.WAYPOINT ? Math.max(0, v) : v }
     })
@@ -487,7 +488,9 @@ export class PlanEditor {
   utm(row: MissionItem): Utm {
     return toUtm(row)
   }
+  /** @throws FormatError where there is no such place */
   setUtm(key: number, utm: Utm): void {
+    if (!isUtm(utm)) throw new FormatError('There is no such place')
     this.update(key, fromUtm(utm))
   }
   mgrs(row: MissionItem): string {
@@ -599,7 +602,7 @@ export class PlanEditor {
   // ---- polygons ----
 
   addPolygons(shapes: readonly Corners[]): number[] {
-    const added = shapes.map((s) => ({ key: ++this.#keys, corners: openCorners(s) }))
+    const added = shapes.filter((s) => s.every(onEarth)).map((s) => ({ key: ++this.#keys, corners: openCorners(s) }))
     this.#set({ polygons: [...this.#polygons, ...added] })
     return added.map((p) => p.key)
   }

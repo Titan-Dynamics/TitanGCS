@@ -1,6 +1,6 @@
 /** The aircraft around, from every feed. TP MainV2.cs adsbPlanes, MAVLinkInterface.cs ADSB_VEHICLE. */
 import { MAV_COLLISION_THREAT_LEVEL as Threat, ADSB_FLAGS, ADSB_ALTITUDE_TYPE } from '../../mavlink/generated/enums.ts'
-import { distanceOf, type LatLng } from '../../mission/geodesy.ts'
+import { distanceOf, onEarth, type LatLng } from '../../mission/geodesy.ts'
 import { categoryOf, emitterOf, icao, KEEP_OBSTACLE_SECONDS, KEEP_SECONDS, predict, type Plane, type PlaneSource, type PlaneUpdate } from './plane.ts'
 
 /** What ADSB_VEHICLE has; the message's own fields */
@@ -29,6 +29,7 @@ export class Traffic {
 
   apply(update: PlaneUpdate, source: PlaneSource, now: number): void {
     const { id } = update
+    if (!onEarth({ lat: update.lat ?? 0, lng: update.lng ?? 0 })) return
     const before = this.planes.get(id)
     // the user's own receiver is the quickest, then the vehicle's
     const rank = { receiver: 2, vehicle: 1, api: 0 }

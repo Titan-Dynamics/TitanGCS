@@ -1,6 +1,7 @@
 /** Ships from AIS_VESSEL on any link, by MMSI, kept 5 minutes after the last. TP ExtLibs/ArduPilot/AIS.cs. */
 import type { aisMethods, AisVessel } from '../api/ais.ts'
 import type { MavMessages } from '../mavlink/generated/messages.ts'
+import { onEarth } from '../mission/geodesy.ts'
 import type { FeatureFactory } from './feature.ts'
 
 /** TP AIS.Age */
@@ -17,7 +18,9 @@ export const ais: FeatureFactory<typeof aisMethods> = (ctx) => {
     return [...heard.values()].filter((h) => h.at + AGE > now).map((h) => h.vessel)
   }
   ctx.onLink((link) => link.onFrame(({ frame }) => {
-    if (frame.is('AIS_VESSEL')) heard.set(frame.data.MMSI, { at: Date.now(), vessel: vesselOf(frame.data) })
+    if (!frame.is('AIS_VESSEL')) return
+    const vessel = vesselOf(frame.data)
+    if (onEarth(vessel)) heard.set(vessel.mmsi, { at: Date.now(), vessel })
   }))
   let told = 0
   const timer = setInterval(() => {

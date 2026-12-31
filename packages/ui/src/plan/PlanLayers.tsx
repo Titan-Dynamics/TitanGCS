@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import type { MapMouseEvent } from 'maplibre-gl'
 import { MAV_CMD } from '@tgcs/core/mavlink/generated/enums.ts'
-import { distanceOf, fromUtm, listToUtm, utmZone, type LatLng, type Utm } from '@tgcs/core/mission/geodesy.ts'
+import { distanceOf, fromUtm, listToUtm, onEarth, utmZone, type LatLng, type Utm } from '@tgcs/core/mission/geodesy.ts'
 import { isCircleEnforced } from '@tgcs/core/mission/fence-check.ts'
 import { missionOverlay } from '@tgcs/core/mission/overlay.ts'
 import { areaText, distanceText, polygonArea } from '@tgcs/core/mission/polygons.ts'
@@ -317,7 +317,7 @@ export function Boxes() {
         const b = at(m)
         if (Math.hypot(b.x - a.x, b.y - a.y) < 4) return
         if (alt) return useDrawing.setState({ area: { a: at7(map.unproject([a.x, a.y])), b: at7(map.unproject([b.x, b.y])) } })
-        const points = editor.rows.filter((p) => p.lat !== 0 || p.lng !== 0).map((p) => ({ key: p.key, ...map.project([p.lng, p.lat]) }))
+        const points = editor.rows.filter((p) => (p.lat !== 0 || p.lng !== 0) && onEarth(p)).map((p) => ({ key: p.key, ...map.project([p.lng, p.lat]) }))
         setGroup(new Set([...usePlanScreen.getState().group, ...inBox(points.map(({ key, x, y }) => ({ key, x, y })), a, b)]))
       }
       stop = () => {
@@ -378,5 +378,5 @@ export function outlines(e: Pick<MapMouseEvent, 'target'>): { ref: PolygonRef; c
     return { x, y }
   }
   return [...editor.polygons.map((p) => ({ ref: { kind: 'polygon', key: p.key } as PolygonRef, corners: p.corners.map(px) })),
-    ...(editor.type === 1 ? editor.fencePolygons.map((f) => ({ ref: { kind: 'fence', start: f.start } as PolygonRef, corners: f.corners.map(px) })) : [])]
+    ...(editor.type === 1 ? editor.fencePolygons.filter((f) => f.corners.every(onEarth)).map((f) => ({ ref: { kind: 'fence', start: f.start } as PolygonRef, corners: f.corners.map(px) })) : [])]
 }

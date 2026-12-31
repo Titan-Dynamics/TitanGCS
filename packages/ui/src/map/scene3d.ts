@@ -7,6 +7,7 @@
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as GlMap } from 'maplibre-gl'
 import { BufferAttribute, BufferGeometry, Camera, DoubleSide, DynamicDrawUsage, GLSL3, Matrix4, Mesh, RawShaderMaterial, Scene, Sphere, Vector2, Vector3, WebGLRenderer, type Material } from 'three'
 import { multiply } from '@tgcs/core/map3d/matrix.ts'
+import { onEarth } from '@tgcs/core/mission/geodesy.ts'
 import {
   anchorOf, fillLines, fillWalls, LINE_SIZES, lineArrays, lineCount, roomFor, sameShapes, STILL_DEG, STILL_M, WALL_SIZES, wallArrays, wallCount,
   type At, type Line3, type LineArrays, type Point3, type Shapes3, type Wall3, type WallArrays,
@@ -284,7 +285,9 @@ export class Scene3D implements CustomLayerInterface {
   #write(g: Group, dpr: number): void {
     g.dirty = false
     g.dpr = dpr
-    const first = anchorOf(g.shapes)
+    // one through a place that there is not is left out: MapLibre throws at it
+    const lines = (g.shapes.lines ?? []).filter((l) => l.path.every(onEarth)), walls = (g.shapes.walls ?? []).filter((w) => w.path.every(onEarth))
+    const first = anchorOf({ lines, walls })
     g.anchor = first && MercatorCoordinate.fromLngLat([first.lng, first.lat], 0)
     const anchor = g.anchor
     if (!anchor) {
@@ -296,7 +299,6 @@ export class Scene3D implements CustomLayerInterface {
       const c = MercatorCoordinate.fromLngLat([p.lng, p.lat], drawnAlt(alt))
       return [c.x - anchor.x, c.y - anchor.y, c.z]
     }
-    const lines = g.shapes.lines ?? [], walls = g.shapes.walls ?? []
     if (lines.length || g.lines) (g.lines ??= this.#spare.lines.pop() ?? new LinePart()).fill(lines, at, dpr)
     if (walls.length || g.walls) (g.walls ??= this.#spare.walls.pop() ?? new WallPart()).fill(walls, at)
   }
@@ -349,7 +351,7 @@ export function sceneOf(map: GlMap): Scene3D {
 /** Where a place at a height is on the map's screen, in its own pixels; undefined behind the eye and before the first picture. */
 export function project3(map: GlMap, p: Point3): { x: number; y: number } | undefined {
   const m = scenes.get(map)?.main
-  if (!m) return undefined
+  if (!m || !onEarth(p)) return undefined
   const c = MercatorCoordinate.fromLngLat([p.lng, p.lat], drawnAlt(p.alt))
   const w = m[3]! * c.x + m[7]! * c.y + m[11]! * c.z + m[15]!
   if (w <= 0) return undefined

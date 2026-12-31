@@ -5,7 +5,7 @@
 import { qualityOf } from '../link/recent-loss.ts'
 import type { MavFrame } from '../mavlink/frame.ts'
 import { MAV_DATA_STREAM, MAV_POWER_STATUS, MAV_SEVERITY } from '../mavlink/generated/enums.ts'
-import { ARDUPILOT_METERS_PER_DEGREE, flatDistance, headingOf, type LatLngAlt } from '../mission/geodesy.ts'
+import { ARDUPILOT_METERS_PER_DEGREE, flatDistance, headingOf, onEarth, type LatLngAlt } from '../mission/geodesy.ts'
 import { Emitter } from '../util/event.ts'
 import { DEG } from '../util/math.ts'
 import { SI_UNITS, type DisplayUnits } from '../util/units.ts'
@@ -666,7 +666,7 @@ export class CurrentState extends StateFields {
     sample.groundSpeed = this.groundspeed
     sample.airSpeed = this.airspeed
     sample.climbRate = this.climbrate
-    sample.hasPosition = this.lat !== 0 || this.lng !== 0
+    sample.hasPosition = (this.lat !== 0 || this.lng !== 0) && onEarth(this)
     sample.lat = this.lat
     sample.lng = this.lng
     sample.roll = this.roll

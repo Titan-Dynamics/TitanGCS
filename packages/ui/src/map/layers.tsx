@@ -2,7 +2,7 @@ import type * as GeoJSON from 'geojson'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Marker, type GeoJSONSource, type LayerSpecification } from 'maplibre-gl'
-import { newpos, WGS84_A } from '@tgcs/core/mission/geodesy.ts'
+import { newpos, onEarth, WGS84_A } from '@tgcs/core/mission/geodesy.ts'
 import { useMap, type LngLat } from './MapView.tsx'
 import { isLimited } from './quality.ts'
 import { project3, sceneOf } from './scene3d.ts'
@@ -76,8 +76,9 @@ export interface MapMarkerProps {
   /** meters above sea level: it stands there, over its place on the ground */
   alt?: number | undefined
 }
-/** React content at a place on the map. */
-export function MapMarker({ at, children, draggable = false, onDragStart, onDrag, onDrop, anchor = 'center', z, alt }: MapMarkerProps) {
+/** React content at a place on the map: none where there is no such place, at which MapLibre throws. */
+export const MapMarker = (props: MapMarkerProps) => (onEarth(props.at) ? <Placed {...props} /> : null)
+function Placed({ at, children, draggable = false, onDragStart, onDrag, onDrop, anchor = 'center', z, alt }: MapMarkerProps) {
   const map = useMap()
   const marker = useRef<{ m: Marker; el: HTMLElement }>(undefined)
   if (!marker.current) {

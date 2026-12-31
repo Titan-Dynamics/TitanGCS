@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { create } from 'zustand'
 import { FENCE_STATE_TEXT, isCircleEnforced, isLimitEnforced, type FenceLimit } from '@tgcs/core/mission/fence-check.ts'
+import { onEarth } from '@tgcs/core/mission/geodesy.ts'
 import { axisText, conflictRuns, missionProfile, niceStep, plotRange, profileAt, routeUnit, type MissionProfile, type ProfilePoint } from '@tgcs/core/mission/profile.ts'
 import { distanceText, unitText } from '@tgcs/core/util/units.ts'
 import { cx, IconButton, LinkButton, Menu } from '../components/index.ts'
@@ -164,6 +165,7 @@ function Chart({ profile, shown, zoomed, height, onLook, onPan, onBack }: { prof
     const p = map.project([onMap.lng, onMap.lat])
     let best = 18, d: number | undefined
     for (const s of profile.samples) {
+      if (!onEarth(s)) continue
       const q = map.project([s.lng, s.lat]), away = Math.hypot(q.x - p.x, q.y - p.y)
       if (away < best) [best, d] = [away, s.distance]
     }

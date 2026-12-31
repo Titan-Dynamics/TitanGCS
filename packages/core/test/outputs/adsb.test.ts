@@ -146,6 +146,9 @@ describe('the traffic', () => {
     expect(t.list()).toHaveLength(1)
     t.expire(32_001)
     expect(t.list()).toEqual([])
+    // a place there is not, at which the map would stop
+    t.apply({ id: '4CA2D7', lat: 200, lng: 2 }, 'receiver', 0)
+    expect(t.list()).toEqual([])
   })
   it('knows one plane by one address whoever tells of it, and the own receiver goes first', () => {
     const t = new Traffic()

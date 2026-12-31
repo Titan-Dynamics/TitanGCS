@@ -8,7 +8,7 @@ import type { SceneVehicle } from '@tgcs/core/api/map3d.ts'
 import { WorldFrame } from '@tgcs/core/map3d/frame.ts'
 import { modelFor, type ModelName } from '@tgcs/core/map3d/model.ts'
 import { VehicleTracker } from '@tgcs/core/map3d/tracker.ts'
-import { flatDistance, isPlaced, type LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
+import { flatDistance, isPlaced, onEarth, type LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
 import { angleDiff, clamp, DEG } from '@tgcs/core/util/math.ts'
 import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { fastRef, readField, readParam, readSetting } from '../stores/index.ts'
@@ -160,6 +160,11 @@ export class Poses {
         targetBearing: f.target_bearing, turn: turnOf(f.groundspeed, f.roll), armed,
       }, ground + (this.stands.get(key) ?? 0), smooth, now, scene?.tailsitter)
       const at = this.#frame.toLatLng(t.x, t.y)
+      // a speed that is noise carries it off the Earth: it stays as it was, and starts again from the next fix
+      if (!onEarth(at) || !Number.isFinite(base + t.z)) {
+        t.reset()
+        continue
+      }
       if (!smooth) view.way.length = 0
       else if (armed) drawnOn(view.way, { lat: at.lat, lng: at.lng, alt: t.z, time: now })
       const pose: Pose = {

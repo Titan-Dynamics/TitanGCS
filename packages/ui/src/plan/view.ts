@@ -1,7 +1,7 @@
 /** Moving the map: to the plan, the vehicle, a place. TP FlightPlanner.MapOverlay.cs ZoomToFit. */
 import { LngLatBounds, type Map as GlMap } from 'maplibre-gl'
 import { MAV_CMD } from '@tgcs/core/mavlink/generated/enums.ts'
-import { newpos, type LatLng } from '@tgcs/core/mission/geodesy.ts'
+import { newpos, onEarth, type LatLng } from '@tgcs/core/mission/geodesy.ts'
 import type { MissionItem } from '@tgcs/core/mission/item.ts'
 import { showMessage } from '../components/index.ts'
 import { askPlace } from '../map/find.ts'
@@ -17,8 +17,8 @@ export const below = { height: 0 }
 
 /** MapLibre's zoom is one less than everyone else's. */
 const MAX = 19
-export function fit(map: GlMap, points: readonly LatLng[]): void {
-  const first = points[0]
+export function fit(map: GlMap, places: readonly LatLng[]): void {
+  const points = places.filter(onEarth), first = points[0]
   if (!first) return
   const bounds = new LngLatBounds()
   for (const p of points) bounds.extend([p.lng, p.lat])
@@ -42,17 +42,13 @@ export function zoomToPlan(): void {
   // home is part of a mission; without one it is all there is
   fit(m, [...(editor.home && (editor.type === 0 || !places.length) ? [editor.home] : []), ...places])
 }
-export function zoomToVehicle(): void {
-  const at = vehiclePosition()
-  if (at) goTo(at)
-  else void showMessage('Zoom to', 'Invalid location')
-}
-export function zoomToHome(): void {
-  if (editor.home) goTo(editor.home)
-  else void showMessage('Zoom to', 'Invalid location')
-}
+export const zoomToVehicle = (): void => goTo(vehiclePosition())
+export const zoomToHome = (): void => goTo(editor.home)
 /** There, and near enough to see it. */
-export const goTo = (at: LatLng): void => void map()?.easeTo({ center: [at.lng, at.lat], zoom: Math.max(16, map()!.getZoom()), duration: 400 })
+function goTo(at: LatLng | undefined): void {
+  if (at && onEarth(at)) map()?.easeTo({ center: [at.lng, at.lat], zoom: Math.max(16, map()!.getZoom()), duration: 400 })
+  else void showMessage('Zoom to', 'Invalid location')
+}
 /** One given by its coordinates is where the plan's home goes, too. */
 export async function findLocation(): Promise<void> {
   const place = await askPlace(), m = map()

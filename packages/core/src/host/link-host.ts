@@ -52,6 +52,18 @@ const LEAVE_MS = 2000
 const same = (a: unknown, b: unknown): boolean =>
   Object.is(a, b) || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b))
 
+/** 100 km, or as many meters a second: past it a number is noise on the link, or a sensor's that has failed. */
+const MOST = 100_000
+/** What moves on the screen with a vehicle: numbers a picture can be made of alone, as the map's camera stops for good at any other. */
+export function fastOf(v: Vehicle): FastState {
+  const s = v.state, of = (n: number): number => (Number.isFinite(n) ? Math.max(-MOST, Math.min(MOST, n)) : 0)
+  return {
+    key: v.key, time: v.lastValidPacket, roll: of(s.roll), pitch: of(s.pitch), yaw: of(s.yaw), lat: of(s.lat), lng: of(s.lng), alt: of(s.alt), altasl: of(s.altasl),
+    airspeed: of(s.airspeed), groundspeed: of(s.groundspeed), verticalspeed: of(s.verticalspeed), groundcourse: of(s.groundcourse), vx: of(s.vx), vy: of(s.vy), vz: of(s.vz),
+    nav_roll: of(s.nav_roll), nav_pitch: of(s.nav_pitch), nav_bearing: of(s.nav_bearing), target_bearing: of(s.target_bearing),
+  }
+}
+
 export class LinkHost {
   readonly #platform: LinkPlatform
   readonly config = defaultLinkConfig()
@@ -214,13 +226,8 @@ export class LinkHost {
       // SerialReader goes on updating the state with the port closed
       if (!link.isOpen && link.state !== 'closed') continue
       for (const v of link.visibleVehicles) {
-        const s = v.state
-        s.update(link.now())
-        const fast: FastState = {
-          key: v.key, time: v.lastValidPacket, roll: s.roll, pitch: s.pitch, yaw: s.yaw, lat: s.lat, lng: s.lng, alt: s.alt, altasl: s.altasl,
-          airspeed: s.airspeed, groundspeed: s.groundspeed, verticalspeed: s.verticalspeed, groundcourse: s.groundcourse, vx: s.vx, vy: s.vy, vz: s.vz,
-          nav_roll: s.nav_roll, nav_pitch: s.nav_pitch, nav_bearing: s.nav_bearing, target_bearing: s.target_bearing,
-        }
+        v.state.update(link.now())
+        const fast = fastOf(v)
         const sum = Object.values(fast).slice(2).join()
         if (this.#fastAt.get(v.key) === sum) continue
         this.#fastAt.set(v.key, sum)

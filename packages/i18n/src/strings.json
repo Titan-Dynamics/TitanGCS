@@ -5063,6 +5063,7 @@
   "There is no settings profile {0}": ["No hay ningún perfil de ajustes {0}", "Il n'y a pas de profil de réglages {0}", "Es gibt kein Einstellungsprofil {0}"],
   "There is no signing key for this vehicle. Set one up in the Signing window first.": ["No hay clave de firma para este vehículo. Configurarla antes en la ventana Firma.", "Pas de clé de signature pour ce véhicule. En créer d’abord une dans la fenêtre Signature.", "Kein Signaturschlüssel für dieses Fahrzeug. Zuerst im Fenster Signierung einrichten."],
   "There is no stable {0} simulator for Windows: choose Latest (Dev)": ["No hay simulador {0} estable para Windows: elegir Latest (Dev)", "Pas de simulateur {0} stable pour Windows : choisir Latest (Dev)", "Kein stabiler {0}-Simulator für Windows: Latest (Dev) wählen"],
+  "There is no such place": ["Ese lugar no existe", "Ce lieu n’existe pas", "Diesen Ort gibt es nicht"],
   "There is no token {0}": ["No existe el token {0}", "Le token {0} n’existe pas", "Es gibt kein Token {0}"],
   "There is no window {0}": ["No existe la ventana {0}", "La fenêtre {0} n’existe pas", "Es gibt kein Fenster {0}"],
   "There is no {0} in {1}": ["No hay {0} en {1}", "Aucun {0} dans {1}", "Kein {0} in {1}"],
