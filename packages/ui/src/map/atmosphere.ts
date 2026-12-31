@@ -133,7 +133,8 @@ export class Atmosphere implements CustomLayerInterface {
     this.#at = now
     this.#base = Number.isNaN(this.#base) ? base : this.#base + (base - this.#base) * (1 - Math.exp(-dt / 3))
     const under = this.#base - high
-    u.u_cloud.value.set(this.#base, madeCover(under))
+    // from straight above none is seen, nor its shadow: close to the ground that was all of the view
+    u.u_cloud.value.set(this.#base, madeCover(under) * tiltOf(map))
     if (u.u_cloud.value.y <= 0) return Infinity
     const at = madeOver(eye.lat, eye.lng, Date.now() / 1000)
     u.u_cloud_at.value.forEach((v, i) => v.set(at[i * 2]!, at[i * 2 + 1]!))
