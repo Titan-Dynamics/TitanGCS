@@ -43,8 +43,8 @@ export const OWN_GRID = '@own'
 /** decoded tiles kept, as a map's tile needs up to a few and its neighbors need them again */
 const DECODED = 64
 
-/** A map's tiles waiting beyond this many are ones it has moved away from: the oldest are dropped. MapLibre has 16 open at most. */
-const MAP_WAITING = 64
+/** A map's tiles waiting beyond this many are ones it has moved away from: the oldest are dropped. A tilted view asks for some 250 at once (ui map/MapView.tsx), and one that is dropped leaves a gap. */
+const MAP_WAITING = 600
 /** TP GMapProvider.TimeoutMs: how long a server has to answer for a map's tile */
 const ANSWER_MS = 5_000
 /** TP GMapProvider: ReadWriteTimeout = TimeoutMs * 6, for the picture itself */
@@ -58,11 +58,13 @@ interface Waiting { key: string; go(): void; drop(): void }
  */
 class Gate {
   #free: number
+  readonly #size: number
   readonly #most: number
   readonly #map: Waiting[] = []
   readonly #area: Waiting[] = []
   constructor(size: number, most = MAP_WAITING) {
     this.#free = size
+    this.#size = size
     this.#most = most
   }
   async run<T>(key: string, background: boolean, work: () => Promise<T>): Promise<T> {
@@ -81,6 +83,9 @@ class Gate {
       if (next) next.go()
       else this.#free++
     }
+  }
+  get status(): { queued: number; inFlight: number; atOnce: number } {
+    return { queued: this.#map.length + this.#area.length, inFlight: this.#size - this.#free, atOnce: this.#size }
   }
   /** One asked for again by the map goes to the top. */
   promote(key: string): void {
@@ -204,6 +209,11 @@ export class TileService {
     }
     load.then((r) => r ?? forget(), forget)
     return load
+  }
+  /** What is being fetched for the maps, pictures and heights together. */
+  get status(): { queued: number; inFlight: number; atOnce: number } {
+    const all = [this.#gate, this.#gently, this.#heights].map((g) => g.status), sum = (of: keyof (typeof all)[number]) => all.reduce((n, g) => n + g[of], 0)
+    return { queued: sum('queued'), inFlight: sum('inFlight'), atOnce: sum('atOnce') }
   }
   /** Forgets what was made from the cache, after the cache changed. */
   refresh(): void {

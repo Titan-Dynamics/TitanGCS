@@ -144,23 +144,28 @@ describe('tiles', () => {
       expect(Date.now() - t0).toBeLessThan(200)
       await Promise.all([...busy, ...rest])
     })
-    it('drops the oldest of far more than the map can be waiting for', async () => {
-      // the first answers wait until all 300 are asked for: otherwise a slow machine frees a place while they are
-      const net = slow(30, true)
+    it('drops the oldest of far more than the map can be waiting for, and none of a view’s', async () => {
+      // the first answers wait until all are asked for: otherwise a slow machine frees a place while they are
+      const net = slow(5, true), ALL = 800, LOADS = 16, WAIT = 600
       const { host, client } = hostWith(net.fetch)
       await client.call('services.configure', { customUrl: 'https://tiles.example/{z}/{x}/{y}' })
       let dropped = 0
-      const all = Array.from({ length: 300 }, (_, i) => host.tile('Custom', 9, i, 0).then(() => 'loaded', () => (dropped++, 'dropped')))
-      // 16 are loading and 64 wait
-      await expect.poll(() => dropped, { timeout: 5000 }).toBe(300 - 16 - 64)
-      expect(net.asked.length).toBe(16)
+      const ask = (n: number, y: number) => Array.from({ length: n }, (_, i) => host.tile('Custom', 10, i, y).then(() => 'loaded', () => (dropped++, 'dropped')))
+      // a tilted view's, all at once: until each was waited for, those past the 64th were dropped, and left gaps
+      const view = ask(300, 0)
+      await expect.poll(() => net.asked.length).toBe(LOADS)
+      await sleep(50)
+      expect(dropped).toBe(0)
+      const all = ask(ALL, 1)
+      // 16 are loading and 600 wait
+      await expect.poll(() => dropped, { timeout: 5000 }).toBe(300 + ALL - LOADS - WAIT)
+      expect(net.asked.length).toBe(LOADS)
       net.release()
       const got = await Promise.all(all)
-      expect(got.filter((g) => g === 'loaded').length).toBe(16 + 64)
-      expect(net.asked.length).toBe(16 + 64)
-      // each is looked for on disk first, and a few of those answers overtake others: the newest are kept, but for some at the border
-      expect(got.slice(24, 300 - 64 - 24).every((g) => g === 'dropped')).toBe(true)
-      expect(got.slice(300 - 64 + 24).every((g) => g === 'loaded')).toBe(true)
+      expect((await Promise.all(view)).filter((g) => g === 'loaded').length + got.filter((g) => g === 'loaded').length).toBe(LOADS + WAIT)
+      // each is looked for on disk first, and some of those answers overtake others: the newest are kept, but for some at the border
+      expect(got.slice(0, ALL - WAIT - 100).every((g) => g === 'dropped')).toBe(true)
+      expect(got.slice(ALL - WAIT + 100).every((g) => g === 'loaded')).toBe(true)
     })
     it('has the ground’s heights wait for no picture, and drops none of them', async () => {
       const net = slow(30, true), { host, client } = hostWith(net.fetch)
