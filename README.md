@@ -59,6 +59,14 @@ missions, parameter files and logs.
 - A radar with each aircraft's height above or below yours. Click one for its callsign, type, speed and climb.
 - From the internet, your own receiver or the vehicle's, with spoken warnings if you like.
 
+### Propagation
+
+<img alt="The ground in red where it is as high as the vehicle, and a dashed line around where its radio reaches" src=".github/screenshots/propagation.webp">
+
+- How far your radio reaches at the height you fly at, by line of sight over the real terrain.
+- The ground in color by how close it comes to the vehicle, or by its own height.
+- How far the battery still takes you, around home and around the vehicle.
+
 ### Plan
 
 <img alt="PLAN: a mission in 3D, with its fences, rally points and terrain profile" src=".github/screenshots/plan.webp">
