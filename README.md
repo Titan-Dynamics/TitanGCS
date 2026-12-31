@@ -29,16 +29,35 @@ missions, parameter files and logs.
 - **A HUD that keeps up.** Titan, Aviator, Recon and Legacy styles, drawn with every frame between the vehicle's reports,
   over live video if you like.
 - **Your dashboard.** Tiles with trends, bars, units and warning levels. Tabs dock, move and pop out into windows.
-- **Your layout.** Put the map, the HUD, the tabs and single values where you want them, docked or floating, by dragging
-  them; start from a ready layout, and keep your own by name.
 - **Many vehicles.** Several links at once, several vehicles on each, formations and swarms.
+
+### Your layout
+
+<img alt="The layout editor with Full map, Three columns and Cockpit" src=".github/screenshots/layouts.webp">
+
+- Seven to start from: Classic, Switched, Cockpit, Full map, Widgets, Full HUD and Three columns.
+- Drag the map, the HUD, the dashboard, any tab or a single value where you want it, docked or floating.
+- Keep your own by name, and right-click the layout button to change between them.
 
 ### Watch the weather
 
-<img alt="Clouds, rain, wind, and all three over Europe" src=".github/screenshots/weather.webp">
+<img alt="Clouds and wind over the coast and among the Himalayas, flying in the rain, and above the clouds" src=".github/screenshots/weather.webp">
 
 - Clouds from satellites, rain from radars and wind from 10 m to 12 km up, on the 2D and the 3D map.
+
+### Any time of day
+
+<img alt="Flying at sunset, by day and at night" src=".github/screenshots/daylight.webp">
+
 - A real time of day, with its sun, sky and light, as well as night.
+
+### ADS-B
+
+<img alt="Air traffic over a coast in 3D, the ADS-B radar over the FPV view, and an airliner's details on the 2D map" src=".github/screenshots/adsb.webp">
+
+- Live air traffic in every view, colored by how near it is: green, yellow, then red.
+- A radar with each aircraft's height above or below yours. Click one for its callsign, type, speed and climb.
+- From the internet, your own receiver or the vehicle's, with spoken warnings if you like.
 
 ### Plan
 
@@ -50,6 +69,8 @@ missions, parameter files and logs.
 
 ### Setup
 
+<img alt="SETUP: Sensor Calibration" src=".github/screenshots/calibration.webp">
+
 <img alt="SETUP: Motor Setup" src=".github/screenshots/setup.webp">
 
 - Firmware, calibration, radio, motors, servos, flight modes, failsafes, batteries, OSD, joystick and gimbals.
@@ -59,6 +80,8 @@ missions, parameter files and logs.
 ### Simulate
 
 <img alt="SITL: pick a vehicle and a place, and press Start" src=".github/screenshots/simulation.webp">
+
+<img alt="SITL: a swarm of five planes, and the camera of the first" src=".github/screenshots/swarm.webp">
 
 - ArduPilot's own simulator built in: pick a vehicle and a place, press **Start**.
 - Wind, turbulence, speed, swarms, and a simulated TitanLRS link with range and fading.
