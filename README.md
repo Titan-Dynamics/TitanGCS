@@ -4,7 +4,7 @@
 
 # TitanGCS
 
-**A modern ground control station for ArduPilot vehicles.**<br>
+**A modern ground control station for Ardupilot/mavlink vehicles.**<br>
 Windows, macOS, Linux, Android and the browser.
 
 [**Download**](https://github.com/Titan-Dynamics/TitanGCS/releases/latest) &nbsp;·&nbsp;
@@ -16,8 +16,7 @@ Windows, macOS, Linux, Android and the browser.
 
 </div>
 
-TitanGCS flies, plans, sets up and simulates multirotors, planes, VTOLs, helicopters, rovers and subs over MAVLink. It
-is [Titan Planner](https://github.com/Titan-Dynamics/TitanPlanner), the Titan Dynamics edition of Mission Planner,
+TitanGCS flies, plans, sets up and simulates multirotors, planes, VTOLs, helicopters, rovers and subs over MAVLink. It's based on [Titan Planner](https://github.com/Titan-Dynamics/TitanPlanner), the Titan Dynamics edition of Mission Planner,
 rebuilt from the ground up in TypeScript, React and Electron. It needs no .NET and no Mono, and it reads Titan Planner's
 missions, parameter files and logs.
 
@@ -37,7 +36,7 @@ missions, parameter files and logs.
 <img alt="Clouds, rain, wind, and all three over Europe" src=".github/screenshots/weather.webp">
 
 - Clouds from satellites, rain from radars and wind from 10 m to 12 km up, on the 2D and the 3D map.
-- A time of day, with its sun, sky and light.
+- A real time of day, with its sun, sky and light, as well as night.
 
 ### Plan
 
@@ -47,7 +46,7 @@ missions, parameter files and logs.
 - Survey grids with camera footprints, a terrain profile, and mission files that Mission Planner reads too.
 - Some 90 map providers, your own WMS, WMTS and custom maps, and offline maps to take to the field.
 
-### Set up and tune
+### Setup
 
 <img alt="SETUP: Motor Setup" src=".github/screenshots/setup.webp">
 
@@ -61,7 +60,7 @@ missions, parameter files and logs.
 
 - ArduPilot's own simulator built in: pick a vehicle and a place, press **Start**.
 - Wind, turbulence, speed, swarms, and a simulated TitanLRS link with range and fading.
-- A camera on each vehicle, streamed as RTSP and shown behind the HUD.
+- A synthetic video feed with incredible lifelike visuals including raindrops with realtime weather on.
 
 ### On a phone or a tablet
 
