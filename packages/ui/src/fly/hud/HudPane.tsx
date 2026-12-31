@@ -1,6 +1,7 @@
 import { useForm } from '../../stores/form.ts'
 import { useMemo, useRef, useState } from 'react'
 import type { VehicleKey } from '@tgcs/core/api/link.ts'
+import { speechDefaults } from '@tgcs/core/api/speech.ts'
 import { fieldInfo, itemList } from '@tgcs/core/state/field-info.ts'
 import { unitMultiplier } from '@tgcs/core/util/units.ts'
 import { Checkbox, Dialog, Field, Menu, prompt, type MenuEntry } from '../../components/index.ts'
@@ -68,8 +69,8 @@ export function useHud(clear = false, live = true) {
   // a phone has both right beside it
   const phone = useForm((s) => s.form === 'phone')
   const items = useSettingsFrom(ITEM)
-  const [warnVolts] = useSetting('speechbatteryvolt', 0)
-  const [warnPercent] = useSetting('speechbatterypercent', 0)
+  const [warnVolts] = useSetting('speechbatteryvolt', speechDefaults.speechbatteryvolt)
+  const [warnPercent] = useSetting('speechbatterypercent', speechDefaults.speechbatterypercent)
   const [cellCount] = useSetting('HUD_batterycellcount', 4)
   const [showCells] = useSetting('HUD_showbatterycell', false)
   // on until it is turned off, by the maintainer
