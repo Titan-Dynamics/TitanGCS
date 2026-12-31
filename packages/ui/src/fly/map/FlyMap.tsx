@@ -24,6 +24,8 @@ import { Hold } from '../touch/Hold.tsx'
 import { Director, HUD_FADE, RECENTER, recenter, useCentered } from './Director.tsx'
 import { HudPane } from '../hud/HudPane.tsx'
 import { defaults as in3D, keys as keys3D } from '../../map3d/settings.ts'
+import { PAD } from './clearance.ts'
+import { useMapEdges } from './edges.ts'
 import { keysText } from '../../shell/shortcut-list.ts'
 import { useShortcut } from '../../shell/shortcuts.ts'
 import { AreaSelect, MapView, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, useZoom, VehicleLayer, ZoomRail, type LngLat, type MapViewProps } from '../../map/index.ts'
@@ -241,8 +243,9 @@ function FpvHud() {
   const there = useLinger(on, HUD_FADE)
   // Its top and its foot are clear of the map's own controls at the top and at the bottom, by the maintainer: its marks there
   // were under them. By as much at both ends, the more of the two, so that its middle stays the middle of the view, where
-  // the camera looks; and by no more than a quarter of the map
-  const map = useMap()
+  // the camera looks; and by no more than a quarter of the map. With panels over the map it is of the controls at the top alone:
+  // those at the bottom go up over the panels, and it was a band across the middle
+  const map = useMap(), covers = useMapEdges((s) => s.covers)
   // how its picture goes along with a panel that moves is by its view (layout/layout.css)
   useLayoutEffect(() => { map.getContainer().parentElement!.dataset['view'] = mode }, [map, mode])
   const [inset, setInset] = useState(0)
@@ -250,13 +253,12 @@ function FpvHud() {
     if (!there) return
     const box = map.getContainer().parentElement
     if (!box) return
-    const top = box.querySelector('.fly-top'), foot = box.querySelector('.fly-where')
+    const top = box.querySelector<HTMLElement>('.fly-top'), foot = box.querySelector<HTMLElement>('.fly-where')
     const measure = () => {
       if (panelsMoving()) return
-      const all = box.getBoundingClientRect(), over = top?.getBoundingClientRect(), under = foot?.getBoundingClientRect()
-      // in the page's own pixels: the screen is drawn smaller while its layout is edited (layout/Canvas.tsx)
-      const drawn = all.width / box.offsetWidth || 1
-      const most = Math.max(over ? over.bottom - all.top : 0, under ? all.bottom - under.top : 0) / drawn
+      const covered = Object.values(covers).flat().some((c) => c.x < box.offsetWidth && c.y < box.offsetHeight && c.x + c.w > 0 && c.y + c.h > 0)
+      // where they are with nothing over the map: a panel by the top moves those too
+      const most = Math.max(top ? PAD + top.offsetHeight : 0, foot && !covered ? box.offsetHeight - foot.offsetTop : 0)
       setInset(Math.round(Math.min(most + CLEAR_OF, box.offsetHeight / 4)))
     }
     const sizes = new ResizeObserver(measure)
@@ -264,7 +266,7 @@ function FpvHud() {
     const arrived = onPanelsMoving(measure)
     measure()
     return () => { sizes.disconnect(); arrived() }
-  }, [map, there])
+  }, [map, there, covers])
   return there ? <div className={on ? 'fly-hudover on' : 'fly-hudover'} style={{ transitionDuration: `${HUD_FADE}ms`, top: inset, bottom: inset, '--inset': `${inset}px` } as CSSProperties}><HudPane overlay /></div> : null
 }
 /** the room between the map's controls and the HUD over it, in px */
