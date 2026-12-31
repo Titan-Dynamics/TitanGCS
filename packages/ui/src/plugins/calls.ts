@@ -159,6 +159,8 @@ export const calls: Record<CallName, (c: CallContext, ...a: any[]) => unknown> =
     if (!Array.isArray(points) || points.length > 500 || !points.every((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng))) throw new Error('elevation takes up to 500 places, each a lat and a lng')
     return services.call('elevation.at', { points: points.map((p) => ({ lat: p.lat, lng: p.lng })) }, { signal })
   },
+  mapView: async () => (await import('../map/capture.ts')).viewNow(),
+  mapCapture: async ({ signal }, o?: { maxSize?: number; quality?: number }) => (await import('../map/capture.ts')).captureMap(o, signal),
   logsList: listLogs,
   logsOpen: async ({ file, signal }, name: string) => {
     if (!logPaths.has(name)) await listLogs()
