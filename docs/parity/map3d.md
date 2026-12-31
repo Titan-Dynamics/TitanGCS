@@ -85,6 +85,25 @@ The folder keeps the tiles and heights. Not measured: Windows, Linux, weaker gra
 - The mock's small 2D map in the corner is not made: FLY has the 2D map beside it.
 - The registry entry that asks Windows for the faster graphics card is not made. The map asks the browser engine for it (`powerPreference`); whether Windows follows was not tried.
 
+## Quality
+
+Map Settings, System, by the maintainer (`packages/ui/src/map/quality.ts`): Full and Limited, which is for slow computers: a flat
+map, from above alone and north up, with pictures as fine as Full's.
+
+- It has no ground with heights, and all that is on it lies on it. The vehicle is a picture of its model from right above, made
+  once and turned to its heading (`map/VehicleSprites.tsx`), and the aircraft around are flat pictures in place of models
+  (`map/airspace/sheet.ts`, `map/models/flat.ts`).
+- Of the weather it has the rain alone, as Full has it from above, and there is no time of day. What was chosen of them is
+  there again with Full.
+- The middle button does nothing there, and two fingers on a trackpad zoom, with Trackpad controls off. Re-center first brings
+  the map back at the zoom it has, and then takes it to 15.
+- The map, the HUD and the radar are drawn together, 30 times a second at most (`map/pace.ts`), the map only once something on
+  it has moved by half a pixel or turned by a quarter of a degree (`map/poses.ts` `looksAs`), and the radar four times a second.
+  Measured with the made-up vehicle flying at zoom 15 and aircraft around it (hidden window, 1440 × 900 at 150 %, Intel Arc B390,
+  2026-12-31), the graphics card's 3D use of the app alone: 18.6% with Full, 7.4% with Limited and 7.5% with its rain.
+
+`apps/desktop/tests/quality.spec.ts`, `apps/desktop/tests/weather.spec.ts`, `packages/ui/test/pace.test.ts`.
+
 ## The ground round the camera
 
 TP `Terrain/TerrainQuadtree.cs`, `Map3D.cs` ViewRadius. `packages/ui/src/map/around.ts`, `terrain.ts`.

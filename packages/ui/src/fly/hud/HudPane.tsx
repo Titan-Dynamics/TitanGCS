@@ -15,6 +15,7 @@ import { onFields, readFields } from '../../stores/vehicles.ts'
 import { usePanelsMoving, useScreenShown } from '../../shell/shown.ts'
 import { HudBackground, useHudVideo } from '../../video/HudBackground.tsx'
 import { OVERLAY } from '../../video/store.ts'
+import { cancelFrame, nextFrame } from '../../map/pace.ts'
 import { pluginMenu, usePluginHud } from '../../plugins/parts.tsx'
 import { GpsDetails } from '../../shell/Gps.tsx'
 import { showWindow } from '../../windows/WindowHost.tsx'
@@ -34,15 +35,15 @@ const changesOf = (vehicle: VehicleKey | undefined): Listen => (changed) => {
   if (vehicle === undefined) return off
   const fast = fastRef(vehicle)
   let seen = fast.current
-  let frame = requestAnimationFrame(function look() {
-    frame = requestAnimationFrame(look)
+  let frame = nextFrame(function look() {
+    frame = nextFrame(look)
     if (fast.current === seen) return
     seen = fast.current
     changed()
   })
   return () => {
     off()
-    cancelAnimationFrame(frame)
+    cancelFrame(frame)
   }
 }
 const noFields: Readonly<Record<string, unknown>> = {}

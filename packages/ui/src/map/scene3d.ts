@@ -11,6 +11,7 @@ import {
   anchorOf, fillLines, fillWalls, LINE_SIZES, lineArrays, lineCount, roomFor, sameShapes, STILL_DEG, STILL_M, WALL_SIZES, wallArrays, wallCount,
   type At, type Line3, type LineArrays, type Point3, type Shapes3, type Wall3, type WallArrays,
 } from './lines3d.ts'
+import { drawnAlt } from './quality.ts'
 import { repaint } from './sight.ts'
 import { pixelRatio } from '../stores/form.ts'
 
@@ -292,7 +293,7 @@ export class Scene3D implements CustomLayerInterface {
       return
     }
     const at: At = (p, alt) => {
-      const c = MercatorCoordinate.fromLngLat([p.lng, p.lat], alt)
+      const c = MercatorCoordinate.fromLngLat([p.lng, p.lat], drawnAlt(alt))
       return [c.x - anchor.x, c.y - anchor.y, c.z]
     }
     const lines = g.shapes.lines ?? [], walls = g.shapes.walls ?? []
@@ -315,7 +316,7 @@ export class Scene3D implements CustomLayerInterface {
       if (g.lines) {
         const u = g.lines.mesh.material.uniforms as { about: { value: Vector3 }; clear: { value: Vector2 } }, c = this.#clear.get(id)?.()
         if (c) {
-          const about = MercatorCoordinate.fromLngLat([c.at.lng, c.at.lat], c.at.alt), meter = about.meterInMercatorCoordinateUnits()
+          const about = MercatorCoordinate.fromLngLat([c.at.lng, c.at.lat], drawnAlt(c.at.alt)), meter = about.meterInMercatorCoordinateUnits()
           u.about.value.set(about.x - g.anchor.x, about.y - g.anchor.y, about.z)
           u.clear.value.set(c.none * meter, c.whole * meter)
         } else u.clear.value.set(0, 0)
@@ -349,7 +350,7 @@ export function sceneOf(map: GlMap): Scene3D {
 export function project3(map: GlMap, p: Point3): { x: number; y: number } | undefined {
   const m = scenes.get(map)?.main
   if (!m) return undefined
-  const c = MercatorCoordinate.fromLngLat([p.lng, p.lat], p.alt)
+  const c = MercatorCoordinate.fromLngLat([p.lng, p.lat], drawnAlt(p.alt))
   const w = m[3]! * c.x + m[7]! * c.y + m[11]! * c.z + m[15]!
   if (w <= 0) return undefined
   const { clientWidth, clientHeight } = map.getContainer()

@@ -15,6 +15,7 @@ import { weatherLayer } from './weather-layer.ts'
 import { OLDEST } from './radar.ts'
 import { RainMap, weatherRain, type Rains } from './rain-map.ts'
 import { useCloudKind } from './cloud-setting.ts'
+import { useLimited } from './quality.ts'
 import { weatherSky } from './clouds.ts'
 import { useWind } from './use-wind.ts'
 import { useShownRain, useShownSky } from './shown-sky.ts'
@@ -42,10 +43,10 @@ function vehiclePlace(): MercatorCoordinate | undefined {
 
 const covers = (s: Satellite, x: number, y: number) => Math.abs(x - s.left - s.span / 2 - Math.round(x - s.left - s.span / 2)) < s.span / 2 && Math.abs(y - s.top - s.span / 2) < s.span / 2
 
-/** `cloudless`: never with clouds, whatever is chosen. */
+/** `cloudless`: never with clouds, whatever is chosen. With Limited there is the rain alone (quality.ts). */
 export function Weather({ cloudless }: { cloudless: boolean }) {
-  const [wind] = useSetting('Weather_Wind', false), [rain] = useSetting('Weather_Rain', false), [kind] = useCloudKind()
-  const clouds = kind === 'Realtime' && !cloudless
+  const all = !useLimited(), [blows] = useSetting('Weather_Wind', false), [rain] = useSetting('Weather_Rain', false), [kind] = useCloudKind()
+  const wind = all && blows, clouds = all && kind === 'Realtime' && !cloudless
   return wind || rain || clouds ? <Conditions wind={wind} rain={rain} clouds={clouds} /> : null
 }
 

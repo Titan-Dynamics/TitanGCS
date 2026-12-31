@@ -48,6 +48,10 @@ type Bad = 'failed' | 'noData' | 'offline'
 const smooth = (was: number, ms: number): number => (was ? was * 0.9 + ms * 0.1 : ms)
 const isPicture = (id: string): boolean => id.startsWith('base:')
 
+/** A flat map's tiles that are in view and there. */
+const shownTiles = (map: GlMap): DrawnTile[] =>
+  Object.entries(tileManagersOf(map) ?? {}).flatMap(([id, manager]) => (isPicture(id) && !id.startsWith('base:coarse:') ? manager._inViewTiles?.getAllTiles?.() ?? [] : [])).filter((t) => t.texture)
+
 export class NerdMeter {
   readonly frames = new FrameStats(BARS)
   readonly #map: GlMap
@@ -147,7 +151,8 @@ export class NerdMeter {
   }
   read(): Nerds {
     const map = this.#map, now = performance.now(), { frames } = this, drawing = drawingOf(map)
-    const ground = groundTilesOf(map)?.getRenderableTiles?.().filter(Boolean) ?? [], zooms = new Array<number>(ZOOMS).fill(0)
+    // a flat map has no ground of its own: what is drawn is the pictures themselves, the finest there are
+    const ground = groundTilesOf(map)?.getRenderableTiles?.().filter(Boolean) ?? shownTiles(map), zooms = new Array<number>(ZOOMS).fill(0)
     const side = drawing?.painter?.renderToTexture?.rttSize ?? 0
     let pictures = 0, known = 0, bytes = 0, budget = 0
     const bad = { failed: 0, noData: 0, offline: 0 }

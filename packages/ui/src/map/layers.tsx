@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { Marker, type GeoJSONSource, type LayerSpecification } from 'maplibre-gl'
 import { newpos, WGS84_A } from '@tgcs/core/mission/geodesy.ts'
 import { useMap, type LngLat } from './MapView.tsx'
+import { isLimited } from './quality.ts'
 import { project3, sceneOf } from './scene3d.ts'
 import { filled, useTokens } from '../theme/tokens.ts'
 
@@ -120,9 +121,9 @@ export function MapMarker({ at, children, draggable = false, onDragStart, onDrag
     return () => { m.setOpacity() }
   }, [m, lifted])
   // Lifted to its height by as many pixels as that is on the screen now, with each picture the map draws. The marker's own
-  // place stays the one on the ground, so a drag moves that.
+  // place stays the one on the ground, so a drag moves that. A flat map has it there.
   useEffect(() => {
-    if (alt === undefined) return
+    if (alt === undefined || isLimited()) return
     const scene = sceneOf(map)
     let was = ''
     const lift = () => {

@@ -9,6 +9,7 @@ import { DEG } from '@tgcs/core/util/math.ts'
 import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { fit, setViewZoom } from '../../map/camera.ts'
 import type { Pose } from '../../map/poses.ts'
+import { drawnAlt } from '../../map/quality.ts'
 import { mapMode } from '../../map/view-mode.ts'
 import { eyeOf, onMap, zoomOf, type View } from '../../map/views.ts'
 import { heightOf, viewOf } from './show.ts'
@@ -171,14 +172,14 @@ export function followOf(map: GlMap) {
     put = { lat: here.lat, lng: here.lng }
   }
   /** A free view at a look, `dt` seconds after the last. `on`: the vehicle may move the map now. */
-  const follow = (p: Pose, dt: number, on: boolean) => {
+  const follow = (pose: Pose, dt: number, on: boolean) => {
     // A free view. While the vehicle is not to move it, a finger's ring being open, it is the map's own
     if (!on) {
       release()
       put = undefined
       return
     }
-    const c = map.getCenter(), at = { lat: c.lat - p.lat, lng: c.lng - p.lng, alt: map.getCenterElevation() - p.alt }
+    const p = { ...pose, alt: drawnAlt(pose.alt) }, c = map.getCenter(), at = { lat: c.lat - p.lat, lng: c.lng - p.lng, alt: map.getCenterElevation() - p.alt }
     // The map goes with the vehicle, which is in its middle, at its height. Moved, by a drag, its glide on, the keys or a
     // pan, or by something that shows another place, it goes where it is taken. While the vehicle is still near the middle
     // (RING) the map comes back to it as soon as it is let go; once it is further, the person went to look at another place

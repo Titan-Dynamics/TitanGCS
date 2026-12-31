@@ -6,6 +6,7 @@ import type { LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
 import { useMapMode } from '../map/view-mode.ts'
 import { useGround } from '../map/heights.ts'
 import { MapMarker, useMap, useMissionStyle, type LngLat } from '../map/index.ts'
+import { isLimited } from '../map/quality.ts'
 import { sceneOf } from '../map/scene3d.ts'
 import { readField } from '../stores/index.ts'
 import { useFinger } from '../stores/form.ts'
@@ -91,7 +92,8 @@ export function Ghost() {
 
   const byKind = useAmount('map.waypoint.byKind') > 0
   const style = useMissionStyle()
-  if (!at || !item || top === undefined) return null
+  // on a flat map no height is known, nor needed
+  if (!at || !item || (top === undefined && !isLimited())) return null
   return (
     <MapMarker at={at} alt={top}>
       {rally ? <div className="wpm rally ghost" aria-hidden>R</div> : (

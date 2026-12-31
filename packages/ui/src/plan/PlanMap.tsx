@@ -7,6 +7,7 @@ import { mapMode, setMapMode } from '../map/view-mode.ts'
 import { ModelLayer } from '../map/ModelLayer.tsx'
 import { MapType } from '../map/MapType.tsx'
 import { NorthButton } from '../map/NorthButton.tsx'
+import { isLimited } from '../map/quality.ts'
 import { TiltButton } from '../map/TiltButton.tsx'
 import { AreaSelect, MapView, PropagationLayer, Scale, useMap, VehicleLayer, ZoomRail, type LngLat } from '../map/index.ts'
 import { pickProvider, useProviders } from '../map/MapView.tsx'
@@ -108,7 +109,7 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
   const mapMenu: MenuEntry[] = !touch ? [] : [
     { label: 'Map type', items: providers.map((p) => ({ label: p.name, checked: p.id === pickProvider(providers, type_)?.id, onSelect: () => setType(p.id) })) },
     { label: 'Zoom to', items: zoomEntries() }, { label: 'Find Location', onSelect: () => void findLocation() },
-    ...(plan().map ? [{ label: '3D', checked: mapMode(plan().map!) !== '2d', onSelect: () => setMapMode(plan().map!, mapMode(plan().map!) === '2d' ? '3d' : '2d') }] : []),
+    ...(plan().map && !isLimited() ? [{ label: '3D', checked: mapMode(plan().map!) !== '2d', onSelect: () => setMapMode(plan().map!, mapMode(plan().map!) === '2d' ? '3d' : '2d') }] : []),
     { label: 'Terrain Profile', checked: terrain, onSelect: () => setTerrain(!terrain) }, { label: 'Grid', checked: grid, onSelect: () => setGrid(!grid) }, 'divider',
     { label: 'Inject Custom Map', onSelect: () => void injectCustomMap() },
   ]

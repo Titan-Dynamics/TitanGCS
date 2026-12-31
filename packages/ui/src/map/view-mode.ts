@@ -10,6 +10,7 @@ import { useSyncExternalStore } from 'react'
 import type { Map as GlMap } from 'maplibre-gl'
 import { settle } from './camera.ts'
 import { useMap } from './MapView.tsx'
+import { isLimited } from './quality.ts'
 
 /** from above; from the side, free; behind the vehicle; from the vehicle */
 export type MapMode = '2d' | '3d' | 'chase' | 'fpv'
@@ -57,7 +58,8 @@ export function note(map: GlMap, mode: MapMode): void {
  */
 export function setMapMode(map: GlMap, mode: MapMode): void {
   const was = mapMode(map)
-  if (was === mode) return
+  // from above alone, with Limited (quality.ts)
+  if (was === mode || (mode !== '2d' && isLimited())) return
   const rig = (m: MapMode) => m === 'chase' || m === 'fpv'
   if (!rig(was) && rig(mode)) cameraOf(map).zoom = map.getZoom()
   note(map, mode)

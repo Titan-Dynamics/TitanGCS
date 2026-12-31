@@ -10,14 +10,15 @@ import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { sleep } from '@tgcs/core/util/time.ts'
 import { IconButton, Pill } from '../components/index.ts'
 import { tileUrl } from '../stores/browser.ts'
-import { pixelRatio, useForm } from '../stores/form.ts'
+import { isFinger, pixelRatio, useForm } from '../stores/form.ts'
+import { useLimited } from './quality.ts'
 import { readSetting, services, useUnits, useVehicles, writeSetting } from '../stores/index.ts'
-import { isFinger } from '../stores/form.ts'
 import { useShown } from '../shell/shortcuts.ts'
 import { useSight } from '../shell/shown.ts'
 import { placeOnReturn } from './place.ts'
 import { drawInSight, mapSight, setMapSight } from './sight.ts'
 import { blenderControls, deepest, dress, isDriven, placeOf, setDeepest, viewZoom, zoomBy } from './camera.ts'
+import { addClouds } from './clouds.ts'
 import { scaleBar } from './scale.ts'
 import { sky } from './sky.ts'
 import { forget } from './terrain.ts'
@@ -170,6 +171,8 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
   // WebGL, which the map is drawn with, refused: the screen around it goes on without it
   const [failed, setFailed] = useState(false)
   const calls = useRef({ onClick, onDoubleClick, onPointer })
+  // with Limited none can be tilted: it is a flat map, as those that never could (quality.ts)
+  const limited = useLimited(), tilts = tilt && !limited
   const list = useProviders()
   const chosen = pickProvider(list, provider)
   useEffect(() => { calls.current = { onClick, onDoubleClick, onPointer } })
@@ -185,10 +188,10 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
       m = new GlMap({
         container: box.current!, style: providerStyle(undefined), attributionControl: false, doubleClickZoom: false, dragRotate: false, pitchWithRotate: false,
         center: [at.lng, at.lat], zoom: Math.max(0, at.zoom - 1),
-        maxZoom: 23, fadeDuration: 0, trackResize: false, maxPitch: tilt ? 85 : 0,
+        maxZoom: 23, fadeDuration: 0, trackResize: false, maxPitch: tilts ? 85 : 0,
         // What was in view a moment ago is still there when the map comes back to it. MapLibre keeps no more than so many screens'
         // tiles, five by itself, whatever number it is given: 100 in a small window. Not on a phone or a tablet, which have no memory for it
-        ...(tilt && { maxTileCacheSize: KEPT, ...(!isFinger() && { maxTileCacheZoomLevels: 50 }) }),
+        ...(tilts && { maxTileCacheSize: KEPT, ...(!isFinger() && { maxTileCacheZoomLevels: 50 }) }),
       })
     } catch (e) {
       console.warn('No map:', e)
@@ -226,14 +229,16 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
         if (was.current) save()
       }, 1500)
     })
-    const controls = tilt ? blenderControls(m) : undefined
+    const controls = tilts ? blenderControls(m) : undefined
     m.once('style.load', () => {
-      if (tilt) dress(m, !cloudless)
+      if (tilts) dress(m, !cloudless)
+      // Limited's rain lies under the map's lines too
+      else if (tilt) addClouds(m, false)
       setMap(m)
     })
     // The programs of what is drawn only on a map tilted to its horizon, the sky's first: made ready once the map is there, by one
     // picture from low over it that nobody sees, and not as the camera first flies down into a vehicle, which waited for them
-    if (tilt) m.once('idle', () => {
+    if (tilts) m.once('idle', () => {
       try {
         const was = { center: m.getCenter(), zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing() }
         m.jumpTo({ pitch: m.getMaxPitch() })
@@ -262,7 +267,7 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
       forget(m)
       m.remove()
     }
-  }, [start, remember, tilt, cloudless, sight])
+  }, [start, remember, tilts, limited, cloudless, sight])
 
   // A map that stays while another screen is open (Shell.tsx): as its screen is left it says where it is, before the map of
   // the one that is opened asks, and as it is back it goes there, but for FLY's with a vehicle (place.ts)
@@ -315,7 +320,7 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
       {map && <Context value={map}>{tilt && shown && <Weather cloudless={cloudless} />}{children}{tilt && <PointerMark />}</Context>}
       {blocked && <span className="pill ghost s12 blocked" role="status">{chosen?.name} blocks this app. Choose another map in Map Type.</span>}
       {failed && <span className="pill ghost s12 blocked" role="status">No map: WebGL could not be started on this computer.</span>}
-      <span className="credit">{[chosen?.attribution, tilt && 'Mapzen'].filter(Boolean).join(', ')}</span>
+      <span className="credit">{[chosen?.attribution, tilts && 'Mapzen'].filter(Boolean).join(', ')}</span>
     </div>
   )
 }

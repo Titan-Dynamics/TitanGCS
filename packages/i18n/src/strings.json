@@ -2200,6 +2200,8 @@
   "Light": ["Claro", "Clair", "Hell"],
   "Light or dark": ["Claro u oscuro", "Clair ou sombre", "Hell oder dunkel"],
   "Limit": ["Límite", "Limite", "Grenzwert"],
+  "Limited": ["Limitada", "Limitée", "Reduziert"],
+  "Limited is for slow computers: a flat 2D map, north up, with vehicles and ADS-B aircraft as flat icons. It has rain, but no terrain, wind, clouds or time of day, and at most 30 frames a second. Full has everything.": ["Limitada es para ordenadores lentos: un mapa 2D plano, con el norte arriba, y vehículos y aeronaves ADS-B como iconos planos. Tiene lluvia, pero no terreno, viento, nubes ni hora del día, y 30 imágenes por segundo como máximo. Completa lo tiene todo.", "Limitée est pour les ordinateurs lents : une carte 2D plate, le nord en haut, avec véhicules et aéronefs ADS-B en icônes plates. Elle a la pluie, mais ni relief, ni vent, ni nuages, ni heure du jour, et 30 images par seconde au plus. Complète a tout.", "Reduziert ist für langsame Computer: eine flache 2D-Karte, Norden oben, mit Fahrzeugen und ADS-B-Flugzeugen als flachen Symbolen. Mit Regen, aber ohne Gelände, Wind, Wolken und Tageszeit, und mit höchstens 30 Bildern pro Sekunde. Vollständig hat alles."],
   "Line": ["Línea", "Ligne", "Zeile"],
   "Line direction": ["Dirección de las líneas", "Direction des lignes", "Linienrichtung"],
   "Line invalid {0}": ["Línea no válida {0}", "Ligne invalide {0}", "Ungültige Zeile {0}"],

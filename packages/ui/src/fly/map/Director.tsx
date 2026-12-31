@@ -5,6 +5,7 @@ import { isPlaced } from '@tgcs/core/mission/geodesy.ts'
 import { deepest, depthRange, fit, haltGlide, setDriven, settle } from '../../map/camera.ts'
 import { useMap } from '../../map/MapView.tsx'
 import { posesOf, type Pose } from '../../map/poses.ts'
+import { isLimited } from '../../map/quality.ts'
 import { mapMode, rigged, setInside, setMapMode, type MapMode } from '../../map/view-mode.ts'
 import { eyeOf, type View } from '../../map/views.ts'
 import { useMap3D } from '../../map3d/settings.ts'
@@ -122,14 +123,15 @@ function direct(map: GlMap, latest: { readonly current: Latest }) {
   /**
    * The map's view at rest: the vehicle in the middle, from above, north up, at RECENTER. Always flown to, by the maintainer,
    * and straight, with no way out and in again from afar. A 3D view stays one, as it is turned and tilted:
-   * one that was moved away comes back as near as it is, and the next press takes it to RECENTER.
+   * one that was moved away comes back as near as it is, and the next press takes it to RECENTER. So does the flat
+   * map of Limited (quality.ts).
    */
   const back = () => {
     if (!poses.get(latest.current.vehicle)) return
     const m = mapMode(map), to = m === '3d' ? '3d' : '2d', away = free.apart
     free.rejoin()
     const from = shown ?? viewOf(map)
-    lands = to === '3d' && away ? map.getZoom() : RECENTER - 1
+    lands = away && (to === '3d' || isLimited()) ? map.getZoom() : RECENTER - 1
     drive(true)
     // the flight is begun here: at the next look the view is not a new one
     if (m !== to) setMapMode(map, to)

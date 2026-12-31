@@ -36,6 +36,7 @@ import { flyToCoords, flyToHere, jumpToTag, pointCameraAtCoords, pointCameraHere
 import { WherePill } from '../../map/WherePill.tsx'
 import { MapSettings, TRACK, WIND_UNIT } from './MapSettings.tsx'
 import { NerdStats } from './Nerds.tsx'
+import { useLimited } from '../../map/quality.ts'
 import { sitlHere } from '../../sitl/home.ts'
 import { RemoteIdStatus } from '../../windows/outputs/RemoteIdStatus.tsx'
 import { MapPictures } from '../../windows/outputs/web-images.ts'
@@ -182,7 +183,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
 }
 
 /**
- * Back to the vehicle, from above and north up: the map's view at rest. In 3D it stays 3D: back to the vehicle first, then to that zoom (Director.tsx recenter). By the maintainer in place of
+ * Back to the vehicle, from above and north up: the map's view at rest. In 3D it stays 3D: back to the vehicle first, then to that zoom, as with Limited (Director.tsx recenter). By the maintainer in place of
  * TP's Follow: the map goes with the vehicle until it is moved away from it. While there is none that knows where it is, the
  * compass that turns the map north up is in its place (NorthButton.tsx); not in the mobile interface, where nothing turns the map.
  */
@@ -210,13 +211,15 @@ function ViewSwitch({ vehicle, children }: { vehicle: boolean; children?: ReactN
   const [traffic, setTraffic] = useSetting('enableadsb', false)
   // TP's key of its 3D map
   useShortcut('Alt+F', 'Look from the vehicle, and back', () => { if (vehicle) setMode(mode === 'fpv' ? 'chase' : 'fpv') })
+  // from above alone, with Limited
+  const limited = useLimited()
   return (
     <>
       {children}
-      <Segmented<'2d' | '3d' | 'chase' | 'fpv'> look="accent" label="View" value={mode} onChange={setMode} options={[
+      {!limited && <Segmented<'2d' | '3d' | 'chase' | 'fpv'> look="accent" label="View" value={mode} onChange={setMode} options={[
           { value: '2d', label: '2D', tip: 'From above' }, { value: '3d', label: '3D', tip: 'Or drag with the middle button' },
           { value: 'chase', label: 'Chase', away: !vehicle, tip: 'Behind the vehicle. Drag to go round it, scroll to come closer' }, { value: 'fpv', label: 'FPV', away: !vehicle, tip: `From the vehicle (${keysText('Alt+F')})` },
-        ]} />
+        ]} />}
       {/* the HUD's tick, before the aircraft's: it comes and goes with the view from the vehicle, making and giving up its room (fly.css) */}
       <span className={mode === 'fpv' ? 'fly-comes on' : 'fly-comes'} inert={mode !== 'fpv'} aria-hidden={mode !== 'fpv' || undefined}><Checkbox checked={hud} onChange={setHud}>HUD</Checkbox></span>
       <Checkbox checked={traffic} onChange={setTraffic}>ADS-B</Checkbox>
@@ -226,8 +229,9 @@ function ViewSwitch({ vehicle, children }: { vehicle: boolean; children?: ReactN
 const VIEWS: [MapMode, string][] = [['2d', '2D'], ['3d', '3D'], ['chase', 'Chase'], ['fpv', 'FPV']]
 /** The same views for a finger: one button, which says the view there is. */
 function TouchViews({ vehicle }: { vehicle: boolean }) {
-  const [mode, setMode] = useMapMode()
+  const [mode, setMode] = useMapMode(), limited = useLimited()
   const [anchor, setAnchor] = useState<Element>()
+  if (limited) return null
   return (
     <>
       <button type="button" className="tmap" aria-label="View" onClick={(e) => setAnchor(e.currentTarget)}><Icon name="cube" size={22} />{VIEWS.find(([m]) => m === mode)![1]}</button>

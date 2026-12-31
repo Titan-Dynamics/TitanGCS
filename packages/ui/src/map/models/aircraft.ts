@@ -14,6 +14,7 @@ import { readSetting, useVehicles } from '../../stores/index.ts'
 import { amount, rgbOf, token } from '../../theme/tokens.ts'
 import { ABOVE_GROUND, drawnHalf } from '../airspace/sprites.ts'
 import { swapped, type Swap } from '../airspace/swap.ts'
+import { SHEET } from '../airspace/sheet.ts'
 import { aircraftModel } from '../airspace/models.ts'
 import { ADSB_MODELS, awayColors, bankOf, leavingTraffic, nearestTraffic, nearnessColor, planeColor, shownHeading, sprite, trafficFrom, useTraffic } from '../airspace/traffic.ts'
 import { pixelsPerMeter } from '../eye.ts'
@@ -22,6 +23,8 @@ import { mapMode, rigged } from '../view-mode.ts'
 import { pixels, rot } from './math.ts'
 import { bodyDepthMaterial, bodyMaterial, discMaterial, edgeMaterial, markMaterial } from './shaders.ts'
 import { pixelRatio } from '../../stores/form.ts'
+import { isLimited } from '../quality.ts'
+import { FlatAircraft, type Flat } from './flat.ts'
 
 /** An aircraft's color, 0 to 1, and how much of it is seen. */
 function solidColor(text: string): { tint: readonly number[]; alpha: number } {
@@ -47,6 +50,12 @@ const MOST_MARK = 0.11
 const CORNERS = 0.5, /** and each of their lines so much of half a side */ CORNER_ARM = 0.45
 interface Around { lat: number; lng: number; alt: number; color: readonly number[]; radius: number; away: number; /** its own color, 0 to 1, and how much of it is seen */ tint: readonly number[]; alpha: number; /** the ground under it, m above sea level */ ground: number; name: string; heading: number; /** degrees, right down for more */ bank: number; scale: number; /** how much of it is to be seen, 0 to 1 */ seen: number; grounded: boolean }
 
+/** Its color and how much of it is seen: one on the ground is lighter, and more of it is seen, the nearer the map is. */
+function shaded(g: Around, perMeter: number): { tint: readonly number[]; seen: number } {
+  const close = g.grounded ? smoothstep(NEAR_FROM, NEAR_TO, perMeter) : 0
+  return { tint: g.tint.map((v) => v + (1 - v) * close), seen: g.seen * (g.alpha + (GROUNDED_NEAR - g.alpha) * close) }
+}
+
 /** The aircraft around, for the map's own picture. */
 export class Aircraft {
   readonly #map: GlMap
@@ -60,6 +69,8 @@ export class Aircraft {
   /** a model's solids: its body lit by its faces, its body for its edge, its discs */
   readonly #solids = new Map<string, { lit: BufferGeometry; edge: BufferGeometry; discs: BufferGeometry[]; low: number }>()
   #square: BufferGeometry | undefined
+  /** their pictures, with Limited (quality.ts) */
+  #flat: FlatAircraft | undefined
   /** how much of the models and of the marks is seen */
   #swap: Swap | undefined
 
@@ -70,6 +81,7 @@ export class Aircraft {
     for (const m of [...this.#markPool, ...this.#bodies, ...this.#edges, ...this.#discs, ...this.#airDepths]) m.material.dispose()
     for (const g of this.#solids.values()) for (const x of [g.lit, g.edge, ...g.discs]) x.dispose()
     this.#square?.dispose()
+    this.#flat?.dispose()
   }
   /** The aircraft around, the farthest first. `near`: a vehicle is connected, and each has the color of how near it is. */
   #traffic(options: ModelOptions, near: boolean): Around[] {
@@ -136,9 +148,21 @@ export class Aircraft {
     }
     return m
   }
-  /** A mesh of each kind it draws, the first of each pool: a mark, a body, an edge and a disc. */
+  /** A mesh of each kind it draws, the first of each pool: a mark, a body, an edge and a disc. With Limited it draws none of them. */
   kinds(): Mesh[] {
-    return [this.#mark(0), this.#body(0), this.#edge(0), this.#disc(0)]
+    return isLimited() ? [] : [this.#mark(0), this.#body(0), this.#edge(0), this.#disc(0)]
+  }
+  /** With Limited each is a flat picture on the map, as large and in the same color as its model is from above. */
+  #pictures(traffic: readonly Around[], main: Mat4): Mesh[] {
+    if (!traffic.length) return []
+    const all = traffic.map((g): Flat => {
+      const at = MercatorCoordinate.fromLngLat([g.lng, g.lat]), perMeter = pixelsPerMeter(this.#map, g)
+      const half = (drawnHalf(g.scale, perMeter) / perMeter) * SHEET.around * at.meterInMercatorCoordinateUnits()
+      return { ...shaded(g, perMeter), name: g.name, alt: g.alt, edged: !g.grounded, place: multiply(main, multiply([half, 0, 0, 0, 0, -half, 0, 0, 0, 0, half, 0, at.x, at.y, 0, 1], rot('z', -g.heading))) }
+    })
+    this.#flat ??= new FlatAircraft(() => this.#map.triggerRepaint())
+    const mesh = this.#flat.of(all, rgbOf('map.casing').map((v) => v / 255), AIRCRAFT_EDGE * pixelRatio())
+    return mesh ? [mesh] : []
   }
   /**
    * What the map's own picture has of the aircraft in this frame: their marks, then their models. `main`: the map's matrix;
@@ -149,6 +173,7 @@ export class Aircraft {
     // their colors and their marks say how near the vehicle each is: with none connected there are none, by the maintainer
     const near = Object.keys(useVehicles.getState().vehicles).length > 0
     const traffic = this.#traffic(options, near), sheets: Mesh[] = [], near3 = rigged(mapMode(this.#map))
+    if (isLimited()) return this.#pictures(traffic, main)
     // drawn again while it changes: the map is while there are aircraft (ModelLayer.tsx)
     this.#swap = swapped(this.#swap, near3 && near, readSetting(ADSB_MODELS, false), performance.now())
     const { marks } = this.#swap, models = 1 - marks
@@ -172,8 +197,8 @@ export class Aircraft {
         // all of it over the ground, which would hide the half of a large one below its middle where it is drawn wide from afar
         const lift = Math.max(0, g.ground + ABOVE_GROUND - model.low * half - g.alt), up = lift > 0 ? MercatorCoordinate.fromLngLat([g.lng, g.lat], g.alt + lift) : at
         const lifted = lift > 0 ? multiply(main, [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, up.x, up.y, up.z, 1]) : world
-        const place = multiply(lifted, multiply(heads, [half, 0, 0, 0, 0, half, 0, 0, 0, 0, half, 0, 0, 0, 0, 1])), close = g.grounded ? smoothstep(NEAR_FROM, NEAR_TO, perMeter) : 0
-        const seen = g.seen * (g.alpha + (GROUNDED_NEAR - g.alpha) * close) * models, tint = g.tint.map((v) => v + (1 - v) * close)
+        const place = multiply(lifted, multiply(heads, [half, 0, 0, 0, 0, half, 0, 0, 0, 0, half, 0, 0, 0, 0, 1]))
+        const { tint, seen: whole } = shaded(g, perMeter), seen = whole * models
         const body = this.#body(i), b = body.material.uniforms as { place: { value: Matrix4 }; turn: { value: Matrix3 }; base: { value: Vector4 } }
         b.place.value.fromArray(place)
         b.turn.value.set(heads[0]!, heads[4]!, heads[8]!, heads[1]!, heads[5]!, heads[9]!, heads[2]!, heads[6]!, heads[10]!)

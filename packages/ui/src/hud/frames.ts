@@ -1,3 +1,5 @@
+import { cancelFrame, nextFrame } from '../map/pace.ts'
+
 /**
  * What draws a picture once a frame at most, when it is asked to: the HUD's canvas. It rests while nobody can see it, asking
  * for no frame, and draws at once when it is in sight again, so that it is current before the next paint.
@@ -9,7 +11,7 @@ export class Frames {
   readonly #ask: (draw: () => void) => number
   readonly #cancel: (frame: number) => void
 
-  constructor(draw: () => void, ask = (f: () => void) => requestAnimationFrame(f), cancel = (frame: number) => { cancelAnimationFrame(frame) }) {
+  constructor(draw: () => void, ask: (draw: () => void) => number = nextFrame, cancel = cancelFrame) {
     this.#draw = draw
     this.#ask = ask
     this.#cancel = cancel

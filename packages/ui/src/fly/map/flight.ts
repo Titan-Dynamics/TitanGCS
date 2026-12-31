@@ -8,6 +8,7 @@ import { DEG, easeInOutCubic, easeInQuad, easeOutCubic } from '@tgcs/core/util/m
 import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { fovFor, TILT } from '../../map/camera.ts'
 import type { Pose } from '../../map/poses.ts'
+import { drawnAlt } from '../../map/quality.ts'
 import { freeZoom, rigged, type MapMode } from '../../map/view-mode.ts'
 import { arc, blend, eyeDistance, straight, type View } from '../../map/views.ts'
 import type { Place } from './chase.ts'
@@ -45,7 +46,7 @@ export function fpvView(p: Pose, fov: number): View {
  */
 export function freeView(map: GlMap, m: MapMode, p: Pose, follow: boolean, lands: number | undefined, from?: View): View {
   const pitch = m === '2d' ? 0 : lands !== undefined && from ? from.pitch : TILT, fov = fovFor(pitch)
-  const alt = follow ? p.alt : map.queryTerrainElevation([p.lng, p.lat]) ?? 0
+  const alt = drawnAlt(follow ? p.alt : map.queryTerrainElevation([p.lng, p.lat]) ?? 0)
   return { lat: p.lat, lng: p.lng, alt, d: eyeDistance(lands ?? freeZoom(map) ?? map.getZoom(), fov, p.lat, heightOf(map)), bearing: m === '2d' ? 0 : from?.bearing ?? map.getBearing(), pitch, roll: 0, fov }
 }
 

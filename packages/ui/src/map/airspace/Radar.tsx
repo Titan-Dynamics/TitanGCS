@@ -4,6 +4,7 @@ import { fastRef, readField, readUnits, useSelectedKey, useSetting } from '../..
 import { faded, token, useTokens } from '../../theme/tokens.ts'
 import { useMap } from '../MapView.tsx'
 import { posesOf } from '../poses.ts'
+import { isLimited } from '../quality.ts'
 import { useScreenShown } from '../../shell/shown.ts'
 import { useLinger } from '../../theme/motion.ts'
 import { IconButton } from '../../components/index.ts'
@@ -25,6 +26,8 @@ const TEXT = 8
 const LARGE = 1.35, LARGE_TAGS = 15
 /** how much of the way to another range is left after each frame */
 const EASE = 0.8
+/** how often it is drawn with Limited, whose map is always north up, in ms: the aircraft on it move by less than a pixel meanwhile */
+const FLAT_MS = 250
 /** What the radar's face and its aircraft are written and drawn with: `dot` is one of the screen's own pixels, in px. */
 interface Pen { ctx: CanvasRenderingContext2D; dot: number; snap(v: number, across: boolean): number; write(text: string, x: number, y: number, o: { size: number; weight?: number; color: string; align?: CanvasTextAlign }): void }
 /** `x`, `y`: where the middle of the radar is in the canvas, in its own pixels. Texts are in whole pixels: between two they are blurred. */
@@ -157,7 +160,7 @@ export function Radar() {
   useEffect(() => {
     if (!there) return
     const el = canvas.current!, ctx = el.getContext('2d', { colorSpace: 'display-p3' })!, poses = posesOf(map)
-    let seen = RADAR_RANGE, faced = '', facedIn: object | undefined
+    let seen = RADAR_RANGE, faced = '', facedIn: object | undefined, last = -Infinity
     /** its face: the rings, the lines and marks, its four points and how many km the rings are */
     const face = document.createElement('canvas')
     // As many pixels as the screen has for it, which a rounded width isn't: it would be stretched to them, and blurred
@@ -167,11 +170,13 @@ export function Radar() {
       if (e) Object.assign(room, exact ? { width: exact.inlineSize, height: exact.blockSize } : { width: Math.round(e.contentRect.width * window.devicePixelRatio), height: Math.round(e.contentRect.height * window.devicePixelRatio) })
     })
     try { sizes.observe(el, { box: 'device-pixel-content-box' }) } catch { sizes.observe(el) } // Safari has no such box
-    const off = poses.use(() => {
+    const off = poses.use((at) => {
       const dpr = window.devicePixelRatio, { width, height } = room, w = width / dpr, h = height / dpr
       if (!width || !height) return
-      if (el.width !== width || el.height !== height) Object.assign(el, { width, height })
       const { large } = wanted.current, k = large ? LARGE : 1, to = large ? wanted.current.range : RADAR_RANGE
+      if (isLimited() && seen === to && el.width === width && el.height === height && !leavingTraffic() && at - last < FLAT_MS) return
+      last = at
+      if (el.width !== width || el.height !== height) Object.assign(el, { width, height })
       seen = Math.abs(seen - to) < to * 0.002 ? to : to + (seen - to) * EASE
       const range = seen, r = Math.min(w, h) / 2 - RIM * k, up = map.getBearing(), own = poses.get(vehicle)
       const line = token('map.radar.line'), text = token('map.radar.text')

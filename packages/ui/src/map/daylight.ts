@@ -9,10 +9,11 @@ import { cameraLight, exposureOf, PLAIN, shown, type CameraLight } from '../sitl
 import { readSetting } from '../stores/settings.ts'
 import { cameraEye } from './eye.ts'
 import { groundDepthOf } from './internals.ts'
+import { isLimited } from './quality.ts'
 
 /** what it is set to (core map3d/daylight.ts), and the hour of Custom */
 export const TIME_OF_DAY = 'Weather_TimeOfDay', HOUR = 'Weather_Hour'
-export const timeOfDay = (): string => readSetting(TIME_OF_DAY, OFF as string)
+export const timeOfDay = (): string => (isLimited() ? OFF : readSetting(TIME_OF_DAY, OFF as string))
 
 /** `seen`: the light as the simulated vehicles' cameras have it, and `exposure` how much of it is let in; `clouds`: what that makes of the weather's clouds, times their colors by day */
 export interface Daylight { light: Light; seen: CameraLight; exposure: number; clouds: Rgb }

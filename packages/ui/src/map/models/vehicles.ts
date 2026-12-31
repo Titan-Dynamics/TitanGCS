@@ -4,7 +4,7 @@
  * others half transparent, and the see-through discs where a helicopter's rotors turn. TP Map3D.Vehicles.cs, VehicleOverlay.DrawModel.
  */
 import { MercatorCoordinate, type Map as GlMap } from 'maplibre-gl'
-import { Mesh, Scene, WebGLRenderer, type Box3, type BufferGeometry, type Camera, type Matrix3, type Matrix4, type RawShaderMaterial, type Vector3, type Vector4 } from 'three'
+import { Camera, Mesh, Scene, WebGLRenderer, type Box3, type BufferGeometry, type Matrix3, type Matrix4, type RawShaderMaterial, type Vector3, type Vector4 } from 'three'
 import { multiply, type Mat4 } from '@tgcs/core/map3d/matrix.ts'
 import type { ModelName } from '@tgcs/core/map3d/model.ts'
 import { readColor } from '@tgcs/core/theme/color.ts'
@@ -32,7 +32,11 @@ const turned = ({ roll, pitch, yaw, noseUp }: Pose['model']): Mat4 => [rot('z', 
 let sources: MapSources | undefined
 
 /** a model, and the box round all of it, its discs too */
-interface Shapes extends ModelShapes { box: Box3 }
+export interface Shapes extends ModelShapes { box: Box3 }
+/** how long it is at its longest, in its own units, of which a thousand are a meter */
+export const spanOf = ({ box: { min, max } }: Shapes): number => Math.max(max.x - min.x, max.y - min.y, max.z - min.z)
+/** half the side of its picture from above, in the same: as far as it reaches from its own middle, and a little room for its edge */
+export const reachOf = ({ box: { min, max } }: Shapes): number => 1.02 * Math.max(-min.x, max.x, -min.y, max.y)
 interface Drawn {
   lat: number; lng: number; alt: number; turn: Mat4; shapes: Shapes
   /** its two colors, 0 to 1 */
@@ -43,8 +47,12 @@ interface Drawn {
 }
 /** A vehicle drawn from a person's own GLB file: its mesh with a material for each of the file's, and its depth for when it is faded */
 interface Own { of: Shapes; at: OwnPlace; mesh: Mesh<BufferGeometry, RawShaderMaterial[]>; depth: Mesh<BufferGeometry, RawShaderMaterial> }
+/** What a picture is made of: the depths of the faded ones, which are opaque and so drawn before the faded colors, the vehicles, and their discs, seen through to all of them. */
+interface Meshes { depths: Mesh[]; vehicles: Mesh[]; discs: Mesh[] }
+const nothing = (): Meshes => ({ depths: [], vehicles: [], discs: [] })
 /** A color of the settings', 0 to 1; one that can't be read is the theme's. */
 const rgb = (text: string, or: TokenName): readonly number[] => (readColor(text) ?? rgbOf(or)).map((v) => v / 255)
+const both = ({ colors }: Pick<ModelOptions, 'colors'>) => [rgb(colors.primary, 'map.vehicle.primary'), rgb(colors.secondary, 'map.vehicle.secondary')]
 
 /** The vehicles' models, in a picture of their own over the map's markers. */
 export class Vehicles {
@@ -62,11 +70,11 @@ export class Vehicles {
   readonly #geometries = new Map<string, Shapes | 'loading'>()
   #gone = false
 
-  /** `over`: a canvas over the map and its markers, as large as the map */
   /** how far the camera was from the vehicle it is going into, or is in, as it set out */
   #from: number | undefined
 
-  constructor(map: GlMap, over: HTMLCanvasElement) {
+  /** `over`: a canvas over the map and its markers, as large as the map. None on a flat map, which has pictures of them (`picture`) */
+  constructor(map: GlMap, over = document.createElement('canvas')) {
     this.#map = map
     this.#over = over
   }
@@ -78,8 +86,8 @@ export class Vehicles {
     for (const m of [...this.#pool, ...this.#discs]) m.material.dispose()
     for (const o of this.#own) for (const m of [...o.mesh.material, o.depth.material]) m.dispose()
   }
-  #geometry(name: ModelName, options: ModelOptions): Shapes | undefined {
-    const { stlPath } = options
+  /** A type's model, or the person's own; none until its file is read. */
+  shapes(name: ModelName, { stlPath }: Pick<ModelOptions, 'stlPath'>): Shapes | undefined {
     const key = stlPath ? `file:${stlPath}` : name
     const have = this.#geometries.get(key)
     if (have) return have === 'loading' ? undefined : have
@@ -144,18 +152,17 @@ export class Vehicles {
     const poses = posesOf(this.#map)
     const { scale, selected, hide } = options
     if (hide === undefined) this.#from = undefined
-    const colors = [rgb(options.colors.primary, 'map.vehicle.primary'), rgb(options.colors.secondary, 'map.vehicle.secondary')]
+    const colors = both(options)
     const out: Drawn[] = []
     // Map Settings, Other Vehicles: as the selected one, or at half opacity
     const others = readSetting('GMapMarkerBase_InactiveStyle', 'Transparent')
     for (const p of poses.all().sort((a, b) => Number(a.key === selected) - Number(b.key === selected))) {
       const own = p.key === selected
-      const shapes = this.#geometry(p.name, options)
+      const shapes = this.shapes(p.name, options)
       if (!shapes) continue
-      const { box } = shapes
-      const span = (Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z) * scale) / 1000
+      const span = (spanOf(shapes) * scale) / 1000
       poses.spans.set(p.key, span)
-      poses.stands.set(p.key, (Math.max(0, -box.min.z) * scale) / 1000)
+      poses.stands.set(p.key, (Math.max(0, -shapes.box.min.z) * scale) / 1000)
       // The one that is looked from would be all around the eye: it goes as the camera comes to it, and comes back the same way
       let seen = 1
       if (p.key === hide) {
@@ -170,19 +177,56 @@ export class Vehicles {
     return out
   }
   /** The vehicles into their own picture, which is as many pixels as the map's and is drawn in the same frame, with its camera. */
-  #drawOver(vehicles: Mesh[], width: number, height: number, camera: Camera): void {
+  #drawOver({ depths, vehicles, discs }: Meshes, width: number, height: number, camera: Camera): void {
     // nothing was ever there: no picture is made for it
     if (!vehicles.length && !this.#above) return
     try {
       const r = (this.#above ??= Object.assign(new WebGLRenderer({ canvas: this.#over, ...overOptions }), { autoClear: true }))
       if (this.#over.width !== width || this.#over.height !== height) r.setSize(width, height, false)
-      this.#vehicles.children = vehicles
+      this.#vehicles.children = [...depths, ...vehicles, ...discs]
       r.render(this.#vehicles, camera)
     } catch { /* no second picture on this computer: the vehicles are not drawn rather than the map not at all */ }
   }
+  /** A vehicle's meshes. `at3`: from its own axes, with the size it is drawn in, to the picture's. */
+  #put(d: Pick<Drawn, 'shapes' | 'turn' | 'colors' | 'opacity'>, at3: Mat4, { depths, vehicles, discs }: Meshes): void {
+    const t = d.turn, turned3 = [t[0]!, t[4]!, t[8]!, t[1]!, t[5]!, t[9]!, t[2]!, t[6]!, t[10]!] as const
+    if (d.shapes.looks) {
+      const { at: to, mesh, depth } = this.#owned(vehicles.length, d.shapes)
+      to.place.value.fromArray(at3)
+      to.turn.value.set(...turned3)
+      to.seen.value = d.opacity
+      d.shapes.looks.forEach((l, i) => { mesh.material[i]!.transparent = l.clear || d.opacity < 1 })
+      if (d.opacity < 1) depths.push(depth)
+      vehicles.push(mesh)
+      return
+    }
+    const mesh = this.#mesh(vehicles.length)
+    const { place, turn, base, second } = mesh.material.uniforms as { place: { value: Matrix4 }; turn: { value: Matrix3 }; base: { value: Vector4 }; second: { value: Vector3 } }
+    const [one, two] = d.colors as [readonly number[], readonly number[]]
+    place.value.fromArray(at3)
+    turn.value.set(...turned3)
+    base.value.set(one[0]!, one[1]!, one[2]!, d.opacity)
+    second.value.set(two[0]!, two[1]!, two[2]!)
+    mesh.material.transparent = d.opacity < 1
+    mesh.geometry = d.shapes.body
+    if (d.opacity < 1) {
+      const depth = this.#depth(vehicles.length, mesh)
+      depth.geometry = d.shapes.body
+      depths.push(depth)
+    }
+    if (d.shapes.discs) {
+      const disc = this.#disc(discs.length), u = disc.material.uniforms as { place: { value: Matrix4 }; base: { value: Vector4 } }
+      u.place.value.copy(place.value)
+      const [r, g, b, solid] = d.shapes.disc ?? [1, 1, 1, 0.25]
+      u.base.value.set(r!, g!, b!, solid! * d.opacity)
+      disc.geometry = d.shapes.discs
+      discs.push(disc)
+    }
+    vehicles.push(mesh)
+  }
   /** Each vehicle's model at its place in this frame of the map's, then their picture. `main`: the map's matrix; `width`, `height`: its picture's, in pixels. */
   draw(options: ModelOptions, main: Mat4, width: number, height: number, camera: Camera): void {
-    const vehicles: Mesh[] = [], depths: Mesh[] = [], discs: Mesh[] = []
+    const meshes = nothing()
     for (const d of this.#list(options)) {
       const at = MercatorCoordinate.fromLngLat([d.lng, d.lat], d.alt)
       const meter = at.meterInMercatorCoordinateUnits()
@@ -190,46 +234,21 @@ export class Vehicles {
       const world = multiply(main, [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, at.x, at.y, at.z, 1])
       const each = pixels(world, 1, width, height) / pixelRatio()
       if (!(each > 0)) continue
-      const box = d.shapes.box, span = Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z)
-      const k = Math.max(d.k, d.least / (each * span))
-      const at3 = multiply(world, multiply(d.turn, [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1])), t = d.turn
-      const turned3 = [t[0]!, t[4]!, t[8]!, t[1]!, t[5]!, t[9]!, t[2]!, t[6]!, t[10]!] as const
-      if (d.shapes.looks) {
-        const { at: to, mesh, depth } = this.#owned(vehicles.length, d.shapes)
-        to.place.value.fromArray(at3)
-        to.turn.value.set(...turned3)
-        to.seen.value = d.opacity
-        d.shapes.looks.forEach((l, i) => { mesh.material[i]!.transparent = l.clear || d.opacity < 1 })
-        if (d.opacity < 1) depths.push(depth)
-        vehicles.push(mesh)
-        continue
-      }
-      const mesh = this.#mesh(vehicles.length)
-      const { place, turn, base, second } = mesh.material.uniforms as { place: { value: Matrix4 }; turn: { value: Matrix3 }; base: { value: Vector4 }; second: { value: Vector3 } }
-      const [one, two] = d.colors as [readonly number[], readonly number[]]
-      place.value.fromArray(at3)
-      turn.value.set(...turned3)
-      base.value.set(one[0]!, one[1]!, one[2]!, d.opacity)
-      second.value.set(two[0]!, two[1]!, two[2]!)
-      mesh.material.transparent = d.opacity < 1
-      mesh.geometry = d.shapes.body
-      if (d.opacity < 1) {
-        const depth = this.#depth(vehicles.length, mesh)
-        depth.geometry = d.shapes.body
-        depths.push(depth)
-      }
-      if (d.shapes.discs) {
-        const disc = this.#disc(discs.length), u = disc.material.uniforms as { place: { value: Matrix4 }; base: { value: Vector4 } }
-        u.place.value.copy(place.value)
-        const [r, g, b, solid] = d.shapes.disc ?? [1, 1, 1, 0.25]
-        u.base.value.set(r!, g!, b!, solid! * d.opacity)
-        disc.geometry = d.shapes.discs
-        discs.push(disc)
-      }
-      vehicles.push(mesh)
+      const k = Math.max(d.k, d.least / (each * spanOf(d.shapes)))
+      this.#put(d, multiply(world, multiply(d.turn, [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1])), meshes)
     }
-    // the depths are opaque, and so drawn before the faded colors; the discs are seen through to all of them
-    this.#drawOver([...depths, ...vehicles, ...discs], width, height, camera)
+    this.#drawOver(meshes, width, height, camera)
+  }
+  /** One seen from right above, level and nose up, its own middle in the picture's: what a flat map has of it (VehicleSprites.tsx). `side`: of the picture, in pixels. */
+  picture(shapes: Shapes, options: Pick<ModelOptions, 'colors'>, side: number): HTMLCanvasElement {
+    const { min, max } = shapes.box, wide = 1 / reachOf(shapes), deep = -1 / (1 + Math.max(-min.z, max.z)), meshes = nothing()
+    this.#put({ shapes, colors: both(options), turn: rot('z', 0), opacity: 1 }, [wide, 0, 0, 0, 0, wide, 0, 0, 0, 0, deep, 0, 0, 0, 0, 1], meshes)
+    // twice as fine, and made smaller from that: thin parts of it stay whole
+    this.#drawOver(meshes, 2 * side, 2 * side, new Camera())
+    const picture = Object.assign(document.createElement('canvas'), { width: side, height: side }), to = picture.getContext('2d')!
+    to.imageSmoothingQuality = 'high'
+    to.drawImage(this.#over, 0, 0, side, side)
+    return picture
   }
 }
 /** The picture over the map's markers has no ground in it: nothing is in front of a vehicle but another. */

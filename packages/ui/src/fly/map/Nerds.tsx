@@ -4,6 +4,7 @@ import { useMap } from '../../map/MapView.tsx'
 import { frameLoop, mapSight } from '../../map/sight.ts'
 import { pixelRatio } from '../../stores/form.ts'
 import { useSetting } from '../../stores/index.ts'
+import { FEW_FPS, isLimited, useLimited } from '../../map/quality.ts'
 import { token } from '../../theme/tokens.ts'
 
 /** The setting that has them over FLY's map, off until turned on: Map Settings, System. */
@@ -21,7 +22,8 @@ const P = ({ t, of = 'v' }: { t: ReactNode; of?: Tone }) => <span className={of}
 const Row = ({ is, children }: { is: string; children: ReactNode }) => <div className="nrow"><span className="nname" translate="no">{is}</span><span className="nval">{children}</span></div>
 const Section = ({ is }: { is: string }) => <div className="nsec"><span translate="no">{is}</span></div>
 
-const byRate = (fps: number): Tone => (fps >= 55 ? 'gn' : fps >= 30 ? 'yl' : 'rd')
+/** by the most there may be: 60, or those of Limited */
+const byRate = (fps: number, most: number): Tone => (fps >= most * 0.9 ? 'gn' : fps >= most / 2 ? 'yl' : 'rd')
 const byCpu = (ms: number): Tone => (ms < 8 ? 'gn' : ms < 16 ? 'yl' : 'rd')
 const mb = (bytes: number): string => (bytes / 2 ** 20).toFixed(0)
 const signed = (n: number): string => `${n >= 0 ? '+' : ''}${n.toFixed(0)}`
@@ -61,31 +63,32 @@ function Panel() {
       stop()
     }
   }, [map])
-  const loading = s ? s.queued + s.inFlight : 0
+  // a flat map has no ground, no heights and no haze
+  const loading = s ? s.queued + s.inFlight : 0, flat = useLimited(), most = flat ? FEW_FPS : 60
   return (
     <div className="nerds" ref={box} role="group" aria-label="Stats for nerds">
       <b className="ntitle"><P t="STATS FOR NERDS" /></b>
       {s && <>
         <Section is="FRAME" />
-        <Row is="FPS"><P t={s.fps.toFixed(1)} of={byRate(s.fps)} /><P t="  avg " of="dim" /><P t={s.average.toFixed(0)} /><P t="  low " of="dim" /><P t={s.low.toFixed(0)} of={byRate(s.low)} /></Row>
-        <Row is="Frame"><P t={`${(1000 / Math.max(0.1, s.fps)).toFixed(1)} ms`} /><P t="  cpu " of="dim" /><P t={s.cpu.toFixed(1)} of={byCpu(s.cpu)} /><P t="  terrain " of="dim" /><P t={s.ground.toFixed(1)} of={byCpu(s.ground * 2)} /><P t="  up " of="dim" /><P t={s.upload.toFixed(1)} of={byCpu(s.upload * 2)} /></Row>
+        <Row is="FPS"><P t={s.fps.toFixed(1)} of={byRate(s.fps, most)} />{most < 60 && <P t={` / ${most}`} of="dim" />}<P t="  avg " of="dim" /><P t={s.average.toFixed(0)} /><P t="  low " of="dim" /><P t={s.low.toFixed(0)} of={byRate(s.low, most)} /></Row>
+        <Row is="Frame"><P t={`${(1000 / Math.max(0.1, s.fps)).toFixed(1)} ms`} /><P t="  cpu " of="dim" /><P t={s.cpu.toFixed(1)} of={byCpu(s.cpu)} />{!flat && <><P t="  terrain " of="dim" /><P t={s.ground.toFixed(1)} of={byCpu(s.ground * 2)} /></>}<P t="  up " of="dim" /><P t={s.upload.toFixed(1)} of={byCpu(s.upload * 2)} /></Row>
       </>}
       <div className="ngraph"><canvas ref={graph} width={WIDE} height={HIGH} aria-hidden />{([[1000 / 60, '60'], [1000 / 30, '30']] as const).map(([ms, t]) => <i key={t} style={{ bottom: (ms / MOST) * HIGH }} translate="no">{t}</i>)}</div>
-      <div className="nlegend"><i className="gn" /><P t="<16.7 ms" of="dim" /><i className="yl" /><P t="<33 ms" of="dim" /><i className="rd" /><P t="slower" of="dim" /><i className="line" /><P t="cpu" of="dim" /><span className="grow" /><P t={`0-${MOST} ms`} of="dim" /></div>
+      <div className="nlegend"><i className="gn" /><P t={most < 60 ? '<33 ms' : '<16.7 ms'} of="dim" /><i className="yl" /><P t={most < 60 ? '<67 ms' : '<33 ms'} of="dim" /><i className="rd" /><P t="slower" of="dim" /><i className="line" /><P t="cpu" of="dim" /><span className="grow" /><P t={`0-${MOST} ms`} of="dim" /></div>
       {s && <>
-        <Section is="TERRAIN" />
+        <Section is={flat ? 'MAP' : 'TERRAIN'} />
         <Row is="Tiles"><P t={s.drawn} /><P t=" drawn  " of="dim" /><P t={s.onGpu} /><P t=" on GPU  " of="dim" /><P t={s.known} /><P t=" known" of="dim" /></Row>
         <Row is="Zooms"><Zooms of={s.zooms} /></Row>
         <Row is="GPU mem"><Memory used={s.bytes} of={s.budget} /></Row>
         <Row is="Queue">{loading === 0 ? <><P t="idle" of="gn" /><P t={`  ${s.atOnce} at once`} of="dim" /></> : <><P t={s.queued} of="info" /><P t=" queued  " of="dim" /><P t={s.inFlight} of="info" /><P t={` in flight / ${s.atOnce}`} of="dim" /></>}</Row>
-        <Row is="Loaded"><P t={s.loaded} /><P t={`  ${s.perSecond}/s`} of={s.perSecond > 0 ? 'info' : 'dim'} /><P t="  fetch " of="dim" /><P t={`${s.fetch.toFixed(0)} ms`} /><P t="  mesh " of="dim" /><P t={`${s.mesh.toFixed(0)} ms`} /></Row>
+        <Row is="Loaded"><P t={s.loaded} /><P t={`  ${s.perSecond}/s`} of={s.perSecond > 0 ? 'info' : 'dim'} /><P t="  fetch " of="dim" /><P t={`${s.fetch.toFixed(0)} ms`} />{!flat && <><P t="  mesh " of="dim" /><P t={`${s.mesh.toFixed(0)} ms`} /></>}</Row>
         <Row is="Health"><P t={s.failed} of={s.failed ? 'rd' : 'gn'} /><P t=" failed  " of="dim" /><P t={s.noData} of={s.noData ? 'yl' : 'gn'} /><P t=" no data  " of="dim" /><P t={s.offline} of={s.offline ? 'yl' : 'gn'} /><P t=" offline" of="dim" /></Row>
-        <Row is="Elevation">{s.waiting > 0 ? <><P t={s.waiting} of="yl" /><P t={` tiles waiting for ${s.source === 'Mapzen' ? 'Mapzen' : 'SRTM'}`} of="dim" /></> : <P t={`${s.source} ready`} of="gn" />}</Row>
+        {!flat && <Row is="Elevation">{s.waiting > 0 ? <><P t={s.waiting} of="yl" /><P t={` tiles waiting for ${s.source === 'Mapzen' ? 'Mapzen' : 'SRTM'}`} of="dim" /></> : <P t={`${s.source} ready`} of="gn" />}</Row>}
         {s.failed > 0 && s.error && <Row is="Last error"><P t={s.error} of="rd" /></Row>}
         <Section is="VIEW" />
         <Row is="Camera"><P t={modes[s.mode]} of="cy" /><P t={s.connected ? '  vehicle connected' : '  no vehicle'} of="dim" /></Row>
         <Row is="Look"><P t={`${String(Math.round(s.heading) % 360).padStart(3, '0')}°`} /><P t=" hdg  " of="dim" /><P t={`${signed(s.pitch)}°`} /><P t=" pitch  " of="dim" /><P t={`${s.fov.toFixed(0)}°`} /><P t=" fov" of="dim" /></Row>
-        <Row is="Range"><P t={`${(s.range / 1000).toFixed(1)} km`} /><P t="  haze " of="dim" /><P t={`${(s.hazeFrom / 1000).toFixed(0)}-${(s.hazeTo / 1000).toFixed(0)} km`} /><P t="  max z" of="dim" /><P t={s.maxZoom} /></Row>
+        <Row is="Range">{!flat && <><P t={`${(s.range / 1000).toFixed(1)} km`} /><P t="  haze " of="dim" /><P t={`${(s.hazeFrom / 1000).toFixed(0)}-${(s.hazeTo / 1000).toFixed(0)} km`} /><P t="  " /></>}<P t="max z" of="dim" /><P t={s.maxZoom} /></Row>
         <Row is="Grid"><P t={`UTM ${Math.abs(s.zone)}${s.zone < 0 ? 'S' : 'N'}`} /><P t="  origin moved " of="dim" /><P t={`${s.moves}x`} /></Row>
         <Section is="SYSTEM" />
         <Row is="GPU"><P t={s.gpu || '-'} /></Row>
@@ -105,7 +108,7 @@ function Memory({ used, of }: { used: number; of: number }) {
   return <><span className="nbar" aria-hidden><i className={tone} style={{ width: `${part * 100}%` }} /></span><P t={mb(used)} of={tone} /><P t={` / ${mb(of)} MB`} of="dim" /></>
 }
 
-/** A bar for each frame, green within 60 a second, yellow within 30 and red over that, the processor's time as a line, and lines at 60 and 30. */
+/** A bar for each frame, green within 60 a second, or as many as there may be, yellow within half of that and red over it, the processor's time as a line, and lines at 60 and 30. */
 function draw(el: HTMLCanvasElement, { frames }: NerdMeter): void {
   const dpr = pixelRatio(), ctx = el.getContext('2d')
   if (!ctx) return
@@ -113,10 +116,10 @@ function draw(el: HTMLCanvasElement, { frames }: NerdMeter): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, WIDE, HIGH)
   const each = WIDE / BARS, from = BARS - frames.count, y = (ms: number) => HIGH - Math.min(1, ms / MOST) * HIGH
-  const good = token('status.good'), slow = token('status.caution'), bad = token('status.warning')
+  const good = token('status.good'), slow = token('status.caution'), bad = token('status.warning'), [whole, half] = isLimited() ? [42, 70] : [17.5, 34]
   for (let i = 0; i < frames.count; i++) {
     const ms = frames.interval(i)
-    ctx.fillStyle = ms <= 17.5 ? good : ms <= 34 ? slow : bad
+    ctx.fillStyle = ms <= whole ? good : ms <= half ? slow : bad
     ctx.fillRect((from + i) * each, y(ms), Math.max(1, each - 0.5), HIGH - y(ms))
   }
   ctx.fillStyle = token('text.tertiary')
