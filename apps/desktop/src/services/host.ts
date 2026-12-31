@@ -4,11 +4,12 @@ import { createClient, type Port } from '@tgcs/core/rpc/index.ts'
 import { portPair } from '@tgcs/core/rpc/pair.ts'
 import { ServicesHost } from '@tgcs/services/index.ts'
 import type { Tile } from '../shared/ports.ts'
+import { HeightThreads } from './heights.ts'
 
 // main starts this process with the folders: TP's data and log directories
 const [dataDir, logDir, resourcesDir] = process.argv.slice(2)
 if (!dataDir || !logDir) throw new Error('The services need a data and a log folder')
-const host = new ServicesHost({ dataDir, logDir, resourcesDir })
+const host = new ServicesHost({ dataDir, logDir, resourcesDir, readHeights: new HeightThreads().read })
 
 const [toHost, hostEnd] = portPair()
 /** A client of the host in this process, for what main asks of it. */

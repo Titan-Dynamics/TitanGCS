@@ -40,7 +40,8 @@ export interface MapProvider {
   downloadZooms?: { minZoom: number; maxZoom: number }
 }
 /** Where the ground's heights come from that no file of the person's own has. The vehicles are sent SRTM's whichever it is. */
-export const ELEVATION_SOURCES = ['SRTM', 'Mapzen'] as const
+/** Fused: SRTM where the ground is near enough for its detail to be seen, and Mapzen's for the rest and where SRTM has none. */
+export const ELEVATION_SOURCES = ['Fused', 'SRTM', 'Mapzen'] as const
 export type ElevationSource = (typeof ELEVATION_SOURCES)[number]
 /** What the app keeps on disk that a person can delete */
 export const STORAGE_KINDS = ['terrain', 'tiles', 'logs', 'recordings', 'sitl'] as const

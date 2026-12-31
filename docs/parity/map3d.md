@@ -101,7 +101,7 @@ TP `Terrain/TerrainQuadtree.cs`, `Map3D.cs` ViewRadius. `packages/ui/src/map/aro
 - The far ground has its heights too. MapLibre draws it in tiles coarser than zoom 9, which had none: a tile that wide is
   over dozens of SRTM cells. It stood at sea level, the plateau behind Everest five kilometers under its place, and came up
   as the map was turned or tilted and its tiles were finer ones. Those tiles are of the world's own heights now (Mapzen's,
-  `services/src/elevation/grid.ts` far), whichever source is chosen. Measured in the app (hidden window, 2026-12-31): before,
+  `services/src/elevation/grid.ts` coarse), whichever source is chosen. Measured in the app (hidden window, 2026-12-31): before,
   the ground's tiles of zoom 3 to 8 in a view over Everest had no heights; after, each has those of the tile a zoom coarser.
   `packages/services/test/elevation.test.ts`.
 - The tiles the ground is drawn in are chosen by the camera's height over the ground in Chase and FPV too, as the sources'
@@ -109,6 +109,14 @@ TP `Terrain/TerrainQuadtree.cs`, `Map3D.cs` ViewRadius. `packages/ui/src/map/aro
   look. Measured the same day, FPV 330 m up, nose from 25 degrees down to 15 up: before, another set of tiles at every angle
   within 10 degrees of level, the coarsest at level; after, the same set from 3 down to 10 up, and nearer ones only where
   they leave the picture. `packages/ui/test/camera-depth.test.ts`.
+- What is on the disk is there at once. Measured in the app (hidden window, no network, 2026-12-31), from a jump until every
+  tile of the new view was there: over Everest 8.2 s before and 0.7 s after, low in the Alps 11.3 s and 1.0 s, the same turned
+  round 4.1 s and 0.4 s, and back at a place seen a while ago 2.5 s and none. The heights took it: each tile's 16 384 were asked
+  for one by one (30 ms a tile, 0.6 after), and the false peaks of Mapzen's looked for by sorting (up to 150 ms a tile, 5 to 20
+  after, with the same result to the last height), all on the thread that hands out the pictures, which waited for the last of
+  them. They are unpacked on threads of their own now (`apps/desktop/src/services/heights.ts`), a picture is shown before it is
+  on the disk, only tiles that lack heights are asked for again, and the map keeps the 700 tiles it was always told to: MapLibre
+  had it at five screens' worth, whatever the number (`map/MapView.tsx` maxTileCacheZoomLevels).
 - The sky has the far ground's color under the line it ends at too (`map/fog.ts` skyUnder). MapLibre's draws nothing there:
   from far out and looking north, where the world's map ends at 85 degrees before the sky begins, a dark bar stood between
   the two. `packages/ui/test/fog.test.ts`.

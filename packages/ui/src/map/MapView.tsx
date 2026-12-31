@@ -10,9 +10,9 @@ import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { sleep } from '@tgcs/core/util/time.ts'
 import { IconButton, Pill } from '../components/index.ts'
 import { tileUrl } from '../stores/browser.ts'
-import { ELEVATION_SOURCE } from '@tgcs/core/api/services-config.ts'
 import { pixelRatio, useForm } from '../stores/form.ts'
-import { readSetting, services, useSetting, useUnits, useVehicles, writeSetting } from '../stores/index.ts'
+import { readSetting, services, useUnits, useVehicles, writeSetting } from '../stores/index.ts'
+import { isFinger } from '../stores/form.ts'
 import { useShown } from '../shell/shortcuts.ts'
 import { useSight } from '../shell/shown.ts'
 import { placeOnReturn } from './place.ts'
@@ -65,10 +65,12 @@ const TILE = 256
 const OPENS = 16
 /** the deepest zoom of the coarse pictures that are drawn under the map's own, and how many tiles a map that can be tilted keeps */
 const COARSE = 10, KEPT = 700
-// MapLibre asks for 16 pictures at a time, and for 8 while the map moves, which one that follows a vehicle always does: a tilted
-// view has a hundred tiles and their heights to fetch. They come from this computer's cache, or through it.
-config.MAX_PARALLEL_IMAGE_REQUESTS = 64
-config.MAX_PARALLEL_IMAGE_REQUESTS_PER_FRAME = 48
+// MapLibre asks for 16 tiles at a time, and for 8 while the map moves, which one that follows a vehicle always does, one after the
+// other: a tilted view has two hundred of heights and as many pictures, and with 64 at a time no picture was asked for before the
+// last of the heights was there. They come from this computer's cache, or through it, and how many are fetched at once is the
+// services' to say (tiles/tiles.ts).
+config.MAX_PARALLEL_IMAGE_REQUESTS = 1000
+config.MAX_PARALLEL_IMAGE_REQUESTS_PER_FRAME = 1000
 /** The theme's tone for the imagery. On the tiles' own layers, so that what is drawn over them keeps its colors. */
 const tone = () => ({ 'raster-saturation': amount('map.imagery.saturation'), 'raster-contrast': amount('map.imagery.contrast'), 'raster-brightness-max': amount('map.imagery.brightness') })
 /** what the services say of a map that turned this app away */
@@ -165,7 +167,6 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
   const [start] = useState(opens), remember = start ? undefined : kept
   const [map, setMap] = useState<GlMap>()
   const [blocked, setBlocked] = useState(false)
-  const [heights] = useSetting(ELEVATION_SOURCE, 'SRTM')
   // WebGL, which the map is drawn with, refused: the screen around it goes on without it
   const [failed, setFailed] = useState(false)
   const calls = useRef({ onClick, onDoubleClick, onPointer })
@@ -185,8 +186,9 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
         container: box.current!, style: providerStyle(undefined), attributionControl: false, doubleClickZoom: false, dragRotate: false, pitchWithRotate: false,
         center: [at.lng, at.lat], zoom: Math.max(0, at.zoom - 1),
         maxZoom: 23, fadeDuration: 0, trackResize: false, maxPitch: tilt ? 85 : 0,
-        // what was in view a moment ago is still there when the map comes back to it
-        ...(tilt && { maxTileCacheSize: KEPT }),
+        // What was in view a moment ago is still there when the map comes back to it. MapLibre keeps no more than so many screens'
+        // tiles, five by itself, whatever number it is given: 100 in a small window. Not on a phone or a tablet, which have no memory for it
+        ...(tilt && { maxTileCacheSize: KEPT, ...(!isFinger() && { maxTileCacheZoomLevels: 50 }) }),
       })
     } catch (e) {
       console.warn('No map:', e)
@@ -313,7 +315,7 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
       {map && <Context value={map}>{tilt && shown && <Weather cloudless={cloudless} />}{children}{tilt && <PointerMark />}</Context>}
       {blocked && <span className="pill ghost s12 blocked" role="status">{chosen?.name} blocks this app. Choose another map in Map Type.</span>}
       {failed && <span className="pill ghost s12 blocked" role="status">No map: WebGL could not be started on this computer.</span>}
-      <span className="credit">{[chosen?.attribution, tilt && heights === 'Mapzen' && heights].filter(Boolean).join(', ')}</span>
+      <span className="credit">{[chosen?.attribution, tilt && 'Mapzen'].filter(Boolean).join(', ')}</span>
     </div>
   )
 }

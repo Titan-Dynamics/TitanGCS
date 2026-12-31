@@ -92,6 +92,8 @@ export const nodeBuilds: BuildOptions[] = [
   node('src/services/index.ts', 'services.mjs'),
   // a script's thread, beside the Python it loads
   node('../../packages/outputs/src/scripts-worker.ts', 'scripts/worker.mjs'),
+  // and those that unpack the ground's heights: whole files too, as a thread starts from no archive
+  node('src/services/heights-worker.ts', 'scripts/heights.mjs'),
   // a sandboxed preload can only be CommonJS
   { ...node('src/preload/index.ts', 'preload.cjs'), format: 'cjs', banner: {} },
 ]
@@ -123,7 +125,7 @@ export async function copyPython(): Promise<void> {
 }
 
 /** Python's own files are not in an update: they come with the whole package. */
-const pythonFile = /^scripts\/(?!worker\.mjs$)/
+const pythonFile = /^scripts\/(?!(worker|heights)\.mjs$)/
 const files = async (dir: string): Promise<string[]> => (await readdir(dir, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(dir.length + 1).replaceAll('\\', '/')).sort()
 /**
  * Says what the installed app is, for start.ts: its version, and a sum of all that an update of the code does not bring. Electron,

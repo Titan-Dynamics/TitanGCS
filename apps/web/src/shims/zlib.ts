@@ -1,5 +1,5 @@
 import { Buffer } from 'buffer'
-import { deflateSync, gunzipSync as gunzipAll, inflateSync } from 'fflate'
+import { deflateSync, gunzipSync as gunzipAll, inflateSync, unzlibSync } from 'fflate'
 
 interface Limit { maxOutputLength?: number }
 function limited(b: Uint8Array, { maxOutputLength = Infinity }: Limit): Buffer {
@@ -25,5 +25,6 @@ const later = (work: (b: Uint8Array, o: Limit) => Buffer) => (b: Uint8Array, o: 
 }
 export const gunzip = later(gunzipSync)
 export const inflateRaw = later(inflateRawSync)
+export const inflate = later((b: Uint8Array) => limited(unzlibSync(b), {}))
 
 export { crc32 } from '@tgcs/core/util/crc.ts'

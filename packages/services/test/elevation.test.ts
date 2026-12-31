@@ -6,7 +6,7 @@ import { Elevation } from '../src/elevation/elevation.ts'
 import { sight, terrainGrid } from '../src/elevation/grid.ts'
 import { parseHeader } from '../src/elevation/dted.ts'
 import { ascName, cellName, parseAsc, parseHgt, sampleAsc, sampleGrid, SRTM1_URL, SRTM3_URL } from '../src/elevation/srtm.ts'
-import { tileBounds } from '@tgcs/core/util/mercator.ts'
+import { mercatorX, mercatorY, tileBounds } from '@tgcs/core/util/mercator.ts'
 import { ZipWriter } from '../src/zip.ts'
 import { fakeFetch, hostWith, noFetch, put, tempDir } from './helpers.ts'
 import { readFileSync } from 'node:fs'
@@ -226,25 +226,81 @@ describe('propagation', () => {
   })
 })
 
-describe('Mapzen’s tiles', () => {
-  /** a tile as they are, `height(column, row)` in meters */
-  const tile = (height: (x: number, y: number) => number): Uint8Array => {
-    const data = new Uint8Array(256 * 256 * 3)
-    for (let i = 0; i < 256 * 256; i++) {
-      const v = height(i % 256, Math.floor(i / 256)) + 32_768
-      data.set([Math.floor(v / 256), Math.floor(v) % 256, Math.floor((v % 1) * 256)], i * 3)
+/** a tile of Mapzen's as they are, `height(column, row)` in meters */
+const tile = (height: (x: number, y: number) => number): Uint8Array => {
+  const data = new Uint8Array(256 * 256 * 3)
+  for (let i = 0; i < 256 * 256; i++) {
+    const v = height(i % 256, Math.floor(i / 256)) + 32_768
+    data.set([Math.floor(v / 256), Math.floor(v) % 256, Math.floor((v % 1) * 256)], i * 3)
+  }
+  return encode({ width: 256, height: 256, data, channels: 3, depth: 8 })
+}
+const mapzen = (dir: string, get: (z: number, x: number, y: number) => Uint8Array | null) => {
+  const asked: string[] = []
+  const e = service(dir, noFetch, { tile: (z: number, x: number, y: number) => {
+    asked.push(`${z}/${x}/${y}`)
+    return Promise.resolve().then(() => get(z, x, y))
+  } })
+  e.source = 'Mapzen'
+  return { e, asked }
+}
+
+describe('Fused', () => {
+  const stop = new AbortController().signal
+  /** the map's tile of a zoom a place is in */
+  const under = (z: number, lat: number, lng: number) => tileBounds(z, Math.floor(mercatorX(lng) * 2 ** z), Math.floor(mercatorY(lat) * 2 ** z))
+  const fused = (dir: string, height = 500) => {
+    const m = mapzen(dir, () => tile(() => height))
+    m.e.source = 'Fused'
+    return m
+  }
+  it('has SRTM’s heights near, and Mapzen’s for what is coarser, for which no cell is fetched', async () => {
+    const dir = tempDir(), { e, asked } = fused(dir)
+    put(join(dir, 'N10E020.hgt'), hgt(() => 50))
+    const near = await terrainGrid(e, under(12, 10.5, 20.5), 128, 128, stop)
+    expect([new Set(near.heights), near.loading, asked]).toEqual([new Set([50]), false, []])
+    const wide = await terrainGrid(e, under(11, 10.5, 20.5), 128, 128, stop)
+    expect([new Set(wide.heights), wide.loading, asked.length]).toEqual([new Set([500]), false, 1])
+    // where no cell is on disk nothing is on its way either
+    expect((await terrainGrid(e, under(9, 40.5, 60.5), 128, 128, stop)).loading).toBe(false)
+    expect(e.fetching).toBe(false)
+  })
+  it('has Mapzen’s near too until SRTM’s cell is there, and for good where that has holes', async () => {
+    const dir = tempDir(), { e } = fused(dir)
+    const g = await terrainGrid(e, under(12, 30.5, 40.5), 128, 128, stop)
+    expect([new Set(g.heights), g.loading]).toEqual([new Set([500]), true])
+    put(join(dir, 'N10E020.hgt'), hgt((x) => (x < 600 ? -32768 : 50)))
+    const holes = await terrainGrid(e, under(12, 10.5, 20.5), 128, 128, stop)
+    expect(new Set(holes.heights)).toEqual(new Set([500, 50]))
+    expect(await e.at([{ lat: 10.5, lng: 20.2 }, { lat: 10.5, lng: 20.9 }])).toEqual([500, 50])
+  })
+  it('keeps land that lies lower than the sea where a cell on disk says so, and the sea at its level', async () => {
+    const dir = tempDir(), { e } = fused(dir, -83)
+    put(join(dir, 'N10E020.hgt'), hgt(() => -80))
+    expect(new Set((await terrainGrid(e, under(10, 10.5, 20.5), 64, 64, stop)).heights)).toEqual(new Set([-80]))
+    expect(new Set((await terrainGrid(e, under(10, 40.5, 60.5), 64, 64, stop)).heights)).toEqual(new Set([NaN]))
+  })
+})
+
+it('a whole tile of heights is worked out at once, and is what each of its places has by itself: one by one took 30 ms, while the map’s pictures waited', async () => {
+  const dir = tempDir(), rough = (x: number, y: number) => Math.round(90 * Math.sin(x / 17) + 70 * Math.cos(y / 11))
+  // a hole, the sea, land under its level, and beside it a cell that is not there
+  put(join(dir, 'N10E020.hgt'), hgt((x, y) => (x > 300 && x < 330 ? -32768 : x > 700 ? 0 : rough(x, y))))
+  const place = (from: number, to: number, n: number) => Float64Array.from({ length: n }, (_, i) => from + ((to - from) * (i + 0.5)) / n)
+  const lats = place(10.9, 10.05, 41), lngs = place(20.02, 21.3, 57)
+  for (const [from, get] of [['SRTM', () => null], ['Mapzen', () => tile((x, y) => rough(x * 3, y * 2))], ['Mapzen', () => null]] as const) {
+    const { e } = mapzen(dir, get)
+    await e.prepare({ west: 20, east: 21.4, south: 10, north: 11 }, 9, from)
+    const { heights } = await e.grid(lats, lngs, 'never', { zoom: 9, from }), each: number[] = []
+    for (const lat of lats) for (const lng of lngs) {
+      const a = await e.altitude(lat, lng, 'never', { zoom: 9, from })
+      each.push(a && a.source !== 'Ocean' ? Math.fround(a.alt) : NaN)
     }
-    return encode({ width: 256, height: 256, data, channels: 3, depth: 8 })
+    expect([...heights], from).toEqual(each)
   }
-  const mapzen = (dir: string, get: (z: number, x: number, y: number) => Uint8Array | null) => {
-    const asked: string[] = []
-    const e = service(dir, noFetch, { tile: (z: number, x: number, y: number) => {
-      asked.push(`${z}/${x}/${y}`)
-      return Promise.resolve().then(() => get(z, x, y))
-    } })
-    e.source = 'Mapzen'
-    return { e, asked }
-  }
+})
+
+describe('Mapzen’s tiles', () => {
   it('are read where a place is in them, between the nearest four', async () => {
     const { e, asked } = mapzen(tempDir(), () => tile((x, y) => 100 + x * 2 + y / 4))
     // the middle of the tile north-west of 0, 0: 128 pixels from its edges, so between the 128th and the 129th

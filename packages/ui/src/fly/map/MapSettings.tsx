@@ -1,7 +1,7 @@
 import { CUSTOM, DAY, GOLDEN_HOUR, HOUR_DEFAULT, NIGHT, OFF, REALTIME } from '@tgcs/core/map3d/daylight.ts'
 import { ELEVATION_SOURCES } from '@tgcs/core/api/services.ts'
 import { SHOW_COT } from '../../map/tak.tsx'
-import { ELEVATION_SOURCE, elevationSource } from '@tgcs/core/api/services-config.ts'
+import { ELEVATION_DEFAULT, ELEVATION_SOURCE, elevationSource } from '@tgcs/core/api/services-config.ts'
 import { TfrStatus } from '../../map/airspace/Airspace.tsx'
 import { ADSB_MOST, ADSB_MOST_DEFAULT, ADSB_MODELS } from '../../map/airspace/traffic.ts'
 import { showWindow } from '../../windows/WindowHost.tsx'
@@ -53,7 +53,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   const [tip, setTip] = useSetting('mapicondesc', '')
   const [system, setSystem] = useSetting('Map2D_CoordinateSystem', 'GEO')
   const [track, setTrack] = useSetting('NUM_tracklength', 200)
-  const [elevation, setElevation] = useSetting(ELEVATION_SOURCE, 'SRTM')
+  const [elevation, setElevation] = useSetting<string>(ELEVATION_SOURCE, ELEVATION_DEFAULT)
   const [access, setAccess] = useSetting('mapCache', 'ServerAndCache')
   const [clouds, setClouds] = useCloudKind()
   const [time, setTime] = useSetting(TIME_OF_DAY, OFF as string), [hour, setHour] = useSetting(HOUR, HOUR_DEFAULT)
