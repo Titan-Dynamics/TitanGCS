@@ -6,10 +6,9 @@ export interface AutoEntry {
   Enabled: boolean
   Port: number
   Protocol: 'Tcp' | 'Udp' | 'Serial'
-  /** CoT: ours. TAK's multicast group (ConfigString) and port, listened to as the app starts, whatever else is connected */
-  Format: 'MAVLink' | 'CoT'
+  Format: 'MAVLink'
   Direction: 'Inbound' | 'Outbound'
-  /** a host, for an outbound link; the multicast group, for CoT */
+  /** a host, for an outbound link */
   ConfigString: string
 }
 
@@ -21,8 +20,6 @@ export const autoDefaults: readonly AutoEntry[] = [
   mavlink('Mavlink alt port', true, 14551, 'Udp', 'Inbound'),
   mavlink('Mavlink sitl port', false, 5760, 'Tcp', 'Outbound', '127.0.0.1'),
   mavlink('Serial', false, 57600, 'Serial', 'Outbound'),
-  // ATAK's SA Multicast, where TAK's devices tell each other where they are
-  { Label: 'TAK multicast', Enabled: true, Port: 6969, Protocol: 'Udp', Format: 'CoT', Direction: 'Inbound', ConfigString: '239.2.3.1' },
 ]
 
 /** .NET's StringEnumConverter writes the name and reads the number too. */
@@ -42,7 +39,7 @@ export function parseAutoList(json: string): AutoEntry[] {
   if (!Array.isArray(list)) return [...autoDefaults]
   return list.flatMap((e: Record<string, unknown> | null): AutoEntry[] => {
     const Protocol = oneOf(e?.['Protocol'], ['Tcp', 'Udp', 'Serial'])
-    const Format = oneOf(e?.['Format'], ['MAVLink', 'Video', 'CoT'])
+    const Format = oneOf(e?.['Format'], ['MAVLink', 'Video'])
     const Direction = oneOf(e?.['Direction'], ['Inbound', 'Outbound'])
     const Port = Number(e?.['Port'])
     if (!e || !Protocol || !Format || Format === 'Video' || !Direction || !Number.isInteger(Port) || Port < 1) return []

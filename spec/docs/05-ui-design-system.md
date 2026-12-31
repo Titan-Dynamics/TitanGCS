@@ -155,6 +155,7 @@ Motion says where something came from and where it went. Times and curves are in
 | SETUP and CONFIG pages, FLY tabs | the new one fades in from the side it stands at in the list or strip, 14 px | 170 ms |
 | What is chosen (rail, page list, tabs, segmented) | the mark slides to the next one | 220 ms |
 | What changes its place (toasts, cards, tabs, Dashboard tiles) | slides there | 220 ms |
+| What comes and goes in the Connection panel, a card or a part of one (`motion.ts` useSettle) | fades in where it will be; fades out where it was, while the rest slides to its place | 220 ms in, 120 ms out |
 | Sections | open and close their height | 220 ms, 180 ms |
 | Buttons | give under a press | 60 ms down, 120 ms up |
 | Theme | the new colors spread from the press | 450 ms |

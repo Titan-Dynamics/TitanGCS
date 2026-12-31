@@ -2,6 +2,7 @@ import './theme/guard.css'
 import { followTak } from './map/tak.tsx'
 import { followShared } from './plugins/share.ts'
 import { followCotShare } from './windows/outputs/cot-share.ts'
+import { followMirrors } from './windows/outputs/mirror-links.ts'
 import './theme/tokens.css'
 import './theme/base.css'
 import './theme/motion.css'
@@ -128,6 +129,7 @@ export async function mount(root: HTMLElement, host?: BrowserHost): Promise<void
     if (inBrowser) followJoinLink()
     else followShare()
     followCotShare()
+    followMirrors()
     if (!inBrowser) followTak()
     if (!inBrowser) followShared()
     startJoysticks(true)

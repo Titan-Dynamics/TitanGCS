@@ -37,7 +37,7 @@ test('a lost link shows as lost, and its vehicle’s link quality falls to 0', S
     clearInterval(timer)
     sockets.forEach((s) => s.destroy())
     server.close()
-    const link = page.locator('.lcard')
+    const link = page.locator('.lcard:not(.leaving)')
     await expect(link.getByRole('button', { name: 'Dismiss' })).toBeVisible({ timeout: 10_000 })
     await expect(link).toContainText('0%quality')
     await expect(card.getByText('Link lost')).toBeVisible()

@@ -8,3 +8,5 @@
 
 /* what an output sends, a line for each event: a terminal's look, the newest below */
 .ofeed { margin: 0; height: 190px; overflow: auto; padding: 8px 10px; border-radius: var(--r-sm, 6px); background: var(--tk-surface-window); font: 11px/1.6 var(--mono); white-space: pre; color: var(--t1); }
+.ofeed { transition: opacity var(--quick); }
+.ofeed[aria-disabled="true"] { opacity: .45; }

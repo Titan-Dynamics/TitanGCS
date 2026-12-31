@@ -1,5 +1,5 @@
 // The outputs of the link host, of the vehicles in fake.ts: nothing leaves this computer.
-import type { MirrorState, OutputsEvents, OutputState, outputsMethods, WebState } from '@tgcs/core/api/outputs.ts'
+import type { MirrorSetup, MirrorState, OutputsEvents, OutputState, outputsMethods, WebState } from '@tgcs/core/api/outputs.ts'
 import type { RemoteIdEvents, remoteIdMethods, RemoteIdState } from '@tgcs/core/api/remoteid.ts'
 import type { signingMethods } from '@tgcs/core/api/signing.ts'
 import type { TrackerEvents, trackerMethods, TrackerState } from '@tgcs/core/api/tracker.ts'
@@ -51,24 +51,26 @@ export function outputsHandlers(emit: Emit): Handlers<typeof outputsMethods & ty
   }
   let rid: RemoteIdState = { found: true, comms: { text: 'Connected to system 1', tone: 'good' }, arm: { text: 'Ready', tone: 'good' }, gps: { connected: false, text: 'Disconnected', tone: 'off' }, status: { text: 'GCS GPS Invalid', tone: 'caution' }, emergency: false }
   const tellRid = (r: Partial<RemoteIdState>) => emit('remoteid', rid = { ...rid, ...r })
+  const add = ({ to, write }: MirrorSetup) => {
+    const serial = to.kind === 'serial', waits = to.kind === 'tcplisten' || to.kind === 'udp'
+    mirror = {
+      links: [...mirror.links, {
+        id: String(++n), to, type: serial ? 'Serial' : to.kind.startsWith('tcp') ? 'TCP' : 'UDP', direction: serial ? '' : waits ? 'Inbound' : 'Outbound',
+        address: to.kind === 'serial' ? `${to.path}, ${to.baud}` : 'host' in to ? `${to.host}:${to.port}` : to.kind === 'native' ? to.label : `Port ${to.port}`, status: waits ? 'Waiting for the other end' : 'Connected', tone: waits ? 'caution' : 'good', write, bytesOut: waits ? 0 : 48_200, bytesIn: 0,
+      }],
+      log: [...mirror.log, `12:00:0${n}  Link ${n} added`],
+    }
+    emit('mirror', mirror)
+  }
   return {
-    'mirror.add': ({ to, write }) => {
-      const serial = to.kind === 'serial', waits = to.kind === 'tcplisten' || to.kind === 'udp'
-      mirror = {
-        links: [...mirror.links, {
-          id: String(++n), type: serial ? 'Serial' : to.kind.startsWith('tcp') ? 'TCP' : 'UDP', direction: serial ? '' : waits ? 'Inbound' : 'Outbound',
-          address: to.kind === 'serial' ? `${to.path}, ${to.baud}` : 'host' in to ? `${to.host}:${to.port}` : to.kind === 'native' ? to.label : `Port ${to.port}`, status: waits ? 'Waiting for the other end' : 'Connected', tone: waits ? 'caution' : 'good', write, bytesOut: waits ? 0 : 48_200, bytesIn: 0,
-        }],
-        log: [...mirror.log, `12:00:0${n}  Link ${n} added`],
-      }
-      emit('mirror', mirror)
-    },
+    'mirror.add': add,
+    'mirror.keep': ({ links }) => { for (const l of links) if (!mirror.links.some((m) => JSON.stringify(m.to) === JSON.stringify(l.to))) add(l) },
     'mirror.remove': ({ id }) => emit('mirror', mirror = { links: mirror.links.filter((l) => l.id !== id), log: [...mirror.log, `12:00:09  Link ${id} stopped`] }),
     'mirror.state': () => mirror,
     'mirror.clearLog': () => emit('mirror', mirror = { ...mirror, log: [] }),
     'cot.objects': () => received,
     'cot.share': () => undefined,
-    'cot.listen': () => undefined,
+    'cot.listen': ({ to }) => { if (to || received.length) hear(to ? tak() : []) },
     'output.start': (o) => { if (o.id === 'cot' && o.to.kind !== 'multicast') hear(tak()); set({ id: o.id, running: true, status: 'Sending', tone: 'good', ...(last[o.id] && { last: last[o.id] }), ...('from' in o && { gps }) }) },
     'output.set': () => undefined,
     'output.stop': ({ id }) => { if (id === 'cot') hear([]); set({ id, running: false, status: 'Not connected', tone: 'off' }) },

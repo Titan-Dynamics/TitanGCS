@@ -377,19 +377,20 @@ How objects are drawn:
 
 Receiving from TAK (`host.map.tak()`):
 
-- The app listens on a TAK multicast group, `239.2.3.1:6969` by default. This is the "TAK multicast" row under Connect
-  automatically in Connection Options, where the user can change the address or turn it off.
-- The link shows as "TAK" in the Connection panel. The user can disconnect it there; while it is disconnected
-  `host.map.tak()` returns an empty list and no TAK objects are drawn.
-- Only plain CoT XML and TAK Protocol version 1 on that group are read. Objects that go stale are dropped.
+- It is off until the user turns on "Receive CoT from TAK" in the Cursor on Target window (Tools). The app then listens on
+  a TAK multicast group, `239.2.3.1:6969` unless changed there, and does so again each time it starts.
+- While it is on it shows in the Connection panel, where the user can disconnect it.
+- What a TAK server or device sends back on the TCP, UDP or serial connection of "Share CoT to TAK" is read too, while that
+  is on. With neither on, `host.map.tak()` returns an empty list and no TAK objects are drawn.
+- Only plain CoT XML and TAK Protocol version 1 are read. Objects that go stale are dropped.
 
 Sending to TAK (`share: true`):
 
 - Shared objects go out on the app's Cursor on Target output, repeated with each update round, and are deleted in TAK when
   the plugin removes them or stops.
-- That output is "Share CoT to TAK" under Outbound in the Connection panel. It is on by default and sends to
-  `239.2.3.1:6969`; the destination is set in the Cursor on Target window. While it is off, shared objects are drawn locally
-  only, and the plugin is not told.
+- That output is "Share CoT to TAK" in the Cursor on Target window (Tools). It is off until the user turns it on, and is then
+  kept; it sends to `239.2.3.1:6969` unless another destination is set there. While it is off, shared objects are drawn
+  locally only, and the plugin is not told.
 - The user can stop one plugin's sharing in the Cursor on Target window ("What is shared"). The plugin's objects are still
   drawn locally, and the plugin is not told.
 - Sharing without the `tak` permission is refused with an error.

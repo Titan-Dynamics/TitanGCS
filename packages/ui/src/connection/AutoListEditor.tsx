@@ -9,10 +9,9 @@ import { Select } from '../components/Select.tsx'
 import { useSetting } from '../stores/settings.ts'
 import { useStreams, type Stream } from '../video/presets.ts'
 
-/** The last is TAK's: Cursor on Target from a multicast group, and no link to a vehicle. */
-const kinds = { 'Udp Inbound': 'UDP, listen', 'Udp Outbound': 'UDP, to a host', 'Tcp Outbound': 'TCP, to a host', 'Tcp Inbound': 'TCP, listen', 'Serial Outbound': 'Serial, any port', 'Udp Multicast': 'UDP multicast, listen' }
+const kinds = { 'Udp Inbound': 'UDP, listen', 'Udp Outbound': 'UDP, to a host', 'Tcp Outbound': 'TCP, to a host', 'Tcp Inbound': 'TCP, listen', 'Serial Outbound': 'Serial, any port' }
 type Kind = keyof typeof kinds
-const kindOf = (e: AutoEntry): Kind => (e.Format === 'CoT' ? 'Udp Multicast' : `${e.Protocol} ${e.Direction}` as Kind)
+const kindOf = (e: AutoEntry): Kind => `${e.Protocol} ${e.Direction}` as Kind
 
 /** What announces itself over zeroconf is found and asked about, never connected to by itself. MainV2.cs StartUDPMavlink */
 export function NetworkDiscovery() {
@@ -45,9 +44,8 @@ export function AutoListEditor() {
               <Checkbox checked={e.Enabled} label={`Use ${e.Label}`} onChange={(on) => change(i, { Enabled: on })} />
               <Field onCard small aria-label="Name" value={e.Label} onChange={(v) => change(i, { Label: v })} />
               <Select onCard small label={`Kind of ${e.Label}`} value={kindOf(e)} options={Object.entries(kinds).map(([value, label]) => ({ value: value as Kind, label }))}
-                onChange={(k) => change(i, k === 'Udp Multicast' ? { Protocol: 'Udp', Direction: 'Inbound', Format: 'CoT', ...(e.Format !== 'CoT' && { ConfigString: '239.2.3.1', Port: 6969 }) }
-                  : { Protocol: k.split(' ')[0] as AutoEntry['Protocol'], Direction: k.split(' ')[1] as AutoEntry['Direction'], Format: 'MAVLink' })} />
-              {e.Format === 'CoT' || (e.Direction === 'Outbound' && e.Protocol !== 'Serial') ? <Field onCard small className="num" aria-label={`Host of ${e.Label}`} value={e.ConfigString} onChange={(v) => change(i, { ConfigString: v })} /> : <span />}
+                onChange={(k) => change(i, { Protocol: k.split(' ')[0] as AutoEntry['Protocol'], Direction: k.split(' ')[1] as AutoEntry['Direction'] })} />
+              {e.Direction === 'Outbound' && e.Protocol !== 'Serial' ? <Field onCard small className="num" aria-label={`Host of ${e.Label}`} value={e.ConfigString} onChange={(v) => change(i, { ConfigString: v })} /> : <span />}
               <NumberField onCard small aria-label={e.Protocol === 'Serial' ? `Baud rate of ${e.Label}` : `Port of ${e.Label}`} min={1} max={e.Protocol === 'Serial' ? 4_000_000 : 65535} value={e.Port} onChange={(v) => change(i, { Port: v })} />
               <IconButton icon="x" iconSize={14} label={`Remove ${e.Label}`} onClick={() => save(list.filter((_, j) => j !== i))} />
             </div>

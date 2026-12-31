@@ -77,7 +77,7 @@ function EntryCard({ entry, children, onRemove }: { entry: Entry; children: Reac
     box.current?.scrollIntoView({ block: 'nearest' })
   }, [entry.id])
   return (
-    <Card ref={box} data-flip={`new ${entry.id}`} className="newlink" aria-label={`New ${name} link`}>
+    <Card ref={box} className="newlink" aria-label={`New ${name} link`}>
       <div className="fx g8"><Icon name={entry.kind === 'ble' ? 'bt' : 'net'} className="t2" /><span className="bb grow">{name}</span><IconButton icon="x" iconSize={14} label="Remove" onClick={onRemove} style={{ width: 24, height: 24, marginRight: -4 }} /></div>
       {children}
     </Card>

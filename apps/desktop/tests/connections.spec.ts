@@ -28,7 +28,7 @@ async function vehicle(armed = false): Promise<{ port: number; heard: () => Buff
   } }
 }
 const chip = (page: Page) => page.locator('.top .chip.conn')
-const link = (page: Page) => page.locator('.lcard')
+const link = (page: Page) => page.locator('.lcard:not(.leaving)')
 const connected = async (page: Page) => {
   await expect(link(page).getByRole('button', { name: 'Disconnect' })).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('progressbar', { name: /^Connecting to/ })).toHaveCount(0, { timeout: 20_000 })

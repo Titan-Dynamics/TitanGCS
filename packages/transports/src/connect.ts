@@ -175,7 +175,7 @@ class AutoList {
   start(list: readonly AutoEntry[]): void {
     void this.stop().then(() => {
       const { signal } = (this.#run = new AbortController())
-      for (const e of list) if (e.Enabled && e.Format === 'MAVLink') this.#entry(e, signal)
+      for (const e of list) if (e.Enabled) this.#entry(e, signal)
     })
   }
   async stop(): Promise<void> {

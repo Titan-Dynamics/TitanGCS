@@ -207,6 +207,91 @@ export function useFlip(box: RefObject<HTMLElement | null>): void {
     }
   })
 }
+/** Where an element is in the one around it, whatever moves meanwhile: offsets, which no movement changes. */
+function placeIn(el: HTMLElement, around: HTMLElement): { left: number; top: number } {
+  // the one around it is what its offsets go by, or both have the same one further out
+  return el.offsetParent === around ? { left: el.offsetLeft + around.clientLeft, top: el.offsetTop + around.clientTop }
+    : { left: el.offsetLeft - around.offsetLeft, top: el.offsetTop - around.offsetTop }
+}
+/**
+ * All that comes, goes or moves up and down in a list, its cards and what is in them, whichever component does it: what is new
+ * fades in, of what went a picture fades where it was, and the rest slides to its place. What is there as the list opens is there
+ * at once. A text that changes does not move: it may be a value of the vehicle's.
+ */
+export function useSettle(box: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    const root = box.current
+    if (!root) return
+    type Place = { left: number; top: number; width: number; height: number }
+    let was = new Map<Element, Place>()
+    const slides = new WeakMap<Element, Animation>()
+    const measure = () => {
+      was = new Map()
+      for (const el of root.querySelectorAll<HTMLElement>('*')) {
+        if (el instanceof HTMLElement && el.offsetWidth && !el.closest('.leaving')) was.set(el, { ...placeIn(el, el.parentElement!), width: el.offsetWidth, height: el.offsetHeight })
+      }
+    }
+    // a card that grows by a text of its own is no movement, and is where it is the next time
+    const sizes = new ResizeObserver(measure)
+    const watch = () => {
+      sizes.disconnect()
+      for (const el of root.children) if (!el.classList.contains('leaving')) sizes.observe(el)
+    }
+    const fade = (el: HTMLElement, around: HTMLElement, at: Place) => {
+      const copy = picture(el)
+      Object.assign(copy.style, { position: 'absolute', margin: '0', left: '0', top: '0', boxSizing: 'border-box', width: `${at.width}px`, height: `${at.height}px`, pointerEvents: 'none' })
+      copy.classList.add('leaving')
+      copy.inert = true
+      copy.ariaHidden = 'true'
+      around.append(copy)
+      const now = placeIn(copy, around)
+      Object.assign(copy.style, { left: `${at.left - now.left}px`, top: `${at.top - now.top}px` })
+      const gone = () => copy.remove()
+      copy.animate([{ offset: 0 }, { opacity: 0 }], { duration: normal() * ways.fade.share, easing: easeLeave(), fill: 'forwards' }).finished.then(gone, gone)
+    }
+    const changes = new MutationObserver((records) => {
+      const ours = (n: Node): n is HTMLElement => n instanceof HTMLElement && !n.classList.contains('leaving')
+      const came = new Set(records.flatMap((r) => [...r.addedNodes].filter(ours))), went = new Map(records.flatMap((r) => [...r.removedNodes].filter(ours).map((n) => [n, r.target as HTMLElement] as const)))
+      if (!came.size && !went.size) return
+      const before = was
+      measure()
+      watch()
+      if (still() || !root.offsetWidth) return
+      for (const [el, around] of went) {
+        const at = before.get(el)
+        // one that only changed its place among the others is still there
+        if (at && !el.isConnected && around.isConnected) fade(el, around, at)
+      }
+      for (const [el, b] of was) {
+        const a = before.get(el), top = el.parentElement === root
+        if (!a) {
+          // in one that is new itself it comes with that
+          if (came.has(el as HTMLElement) && (top || before.has(el.parentElement!))) el.animate([{ opacity: 0, ...(top && { scale: .97 }), offset: 0 }], { duration: normal(), easing: ease() })
+          continue
+        }
+        const timing = { duration: normal(), easing: easeMove() }
+        if (Math.abs(a.top - b.top) >= 1) {
+          // one that is on its way goes on from where it is
+          const on = slides.get(el), by = on?.playState === 'running' ? Number.parseFloat(getComputedStyle(el).translate.split(' ')[1] ?? '0') : 0
+          on?.cancel()
+          slides.set(el, el.animate([{ translate: `0 ${a.top - b.top + by}px` }, { translate: '0 0' }], timing))
+        }
+        // its new part is uncovered as what is below it makes room
+        if (top && b.height - a.height >= 1) {
+          const round = getComputedStyle(el).borderRadius
+          el.animate([{ clipPath: `inset(0 0 ${b.height - a.height}px 0 round ${round})` }, { clipPath: `inset(0 0 0 0 round ${round})` }], timing)
+        }
+      }
+    })
+    measure()
+    watch()
+    changes.observe(root, { childList: true, subtree: true })
+    return () => {
+      changes.disconnect()
+      sizes.disconnect()
+    }
+  }, [box])
+}
 /**
  * A row as wide as what is in it goes over into its new width: its children with a `data-flip` name slide along, and one that is new
  * fades in. `shape` is what its width goes by: its text may be another one many times a second, and as long as before.

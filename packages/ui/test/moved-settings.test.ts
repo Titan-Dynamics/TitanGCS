@@ -14,13 +14,13 @@ test('the switch for real clouds goes over into the choice of clouds, once', () 
   for (const kind of ['Off', 'Decorative', 'Realtime']) expect(movedSettings({ Weather_Clouds: kind })).toEqual({})
 })
 
-test('a list of connections saved before TAK was in it gets TAK\'s row once, and not again after it was removed', () => {
-  const old = JSON.stringify([{ Label: 'Mavlink default port', Enabled: true, Port: 14550, Protocol: 'Udp', Format: 'MAVLink', Direction: 'Inbound', ConfigString: '' }])
-  const moved = movedSettings({ AutoConnect: old })
-  expect(moved['AutoConnect_tak']).toBe(true)
-  expect((JSON.parse(moved['AutoConnect'] as string) as { Label: string; Format: string; Port: number; ConfigString: string }[]).map((e) => [e.Label, e.Format, e.ConfigString, e.Port]))
-    .toEqual([['Mavlink default port', 'MAVLink', '', 14550], ['TAK multicast', 'CoT', '239.2.3.1', 6969]])
-  expect(movedSettings({ AutoConnect: old, AutoConnect_tak: 'True' })).toEqual({})
-  // none saved: the first ones, which have it
+test("TAK's row leaves the list of connections, and TAK is off unless its row was somebody's own", () => {
+  const own = { Label: 'Mavlink default port', Enabled: true, Port: 14550, Protocol: 'Udp', Format: 'MAVLink', Direction: 'Inbound', ConfigString: '' }
+  const tak = { Label: 'TAK multicast', Enabled: true, Port: 6969, Protocol: 'Udp', Format: 'CoT', Direction: 'Inbound', ConfigString: '239.2.3.1' }
+  expect(movedSettings({ AutoConnect: JSON.stringify([own, tak]), AutoConnect_tak: 'True' })).toEqual({ AutoConnect_tak: null, AutoConnect: JSON.stringify([own]) })
+  expect(movedSettings({ AutoConnect: JSON.stringify([{ ...tak, ConfigString: '239.9.9.9' }]) })).toEqual({ AutoConnect: '[]', CoT_listen_group: '239.9.9.9', CoT_listen_port: '6969', CoT_listen: true })
+  expect(movedSettings({ AutoConnect: JSON.stringify([{ ...tak, Port: 7000, Enabled: false }]) })).toMatchObject({ CoT_listen_port: '7000', CoT_listen: false })
+  // nothing of TAK's, or nothing saved
+  expect(movedSettings({ AutoConnect: JSON.stringify([own]) })).toEqual({})
   expect(movedSettings({})).toEqual({})
 })

@@ -7,8 +7,9 @@ import { portName } from '../../connection/format.ts'
 import { useSerialPorts } from '../../connection/ports.ts'
 import { inBrowser } from '../../stores/browser.ts'
 import { link, readSetting, useSetting, useSettingsFrom, useVehicleList } from '../../stores/index.ts'
-import { cotModes, cotSettingsOf, cotTarget, NO_HOST, readRows } from './cot-settings.ts'
-import { useCotShare } from './cot-share.ts'
+import { followTak, useTakCount, useTakListening } from '../../map/tak.tsx'
+import { cotModes, cotSettingsOf, cotSource, cotTarget, NO_HOST, readRows, TAK_GROUP, TAK_PORT } from './cot-settings.ts'
+import { useCotProblem, useCotShare } from './cot-share.ts'
 import { serialBauds, useOutput } from './parts.tsx'
 import { NOT_SHARED, setSharesWithTak, sharesWithTak } from '../../plugins/share.ts'
 import { isOn, usePlugins } from '../../plugins/store.ts'
@@ -17,34 +18,32 @@ import { isOn, usePlugins } from '../../plugins/store.ts'
 export default function Cot() {
   const state = useOutput('cot'), ports = useSerialPorts().ports
   const settings = useSettingsFrom('CoT')
-  const [share, setShare] = useCotShare()
+  const [share, setShare] = useCotShare(), problem = useCotProblem()
   const [saved, setMode] = useSetting('CoT_mode', 'TakMulticast')
   const mode = inBrowser && cotModes.some((m) => m.value === saved) ? '' : saved
   const [adapters, setAdapters] = useState<{ name: string; address: string }[]>([])
   useEffect(() => { void link.call('output.adapters', {}).then(setAdapters, () => {}) }, [])
   useEffect(() => { if (state.running) void link.call('output.set', { id: 'cot', settings: cotSettingsOf(readSetting) }) }, [settings, state.running])
-  const to = mode ? cotTarget(readSetting) : 'Choose a serial port.', off = state.running
+  const to = mode ? cotTarget(readSetting) : 'Choose a serial port.', off = share
   const serial = !cotModes.some((m) => m.value === mode)
   const options = [...(inBrowser ? [] : cotModes), ...ports.map((p) => ({ value: p.path, label: portName(p) })), ...(serial && mode && !ports.some((p) => p.path === mode) ? [{ value: mode, label: `${mode} (not there)` }] : [])]
   return (
     <div className="col g8">
-      {/* the switch of Connection's Share CoT to TAK: cot-share.ts starts and stops the output by it */}
-      <div className="obar">
-        <Switch checked={share} onChange={setShare} label="Share CoT to TAK" disabled={!share && typeof to === 'string'} /><span className="bb">Share CoT to TAK</span>
-      </div>
-      <Card title="Connection">
+      {/* cot-share.ts starts and stops the output by the switch, which is kept; Connection has it while it is on */}
+      <Card title="Share CoT to TAK" aria-label="Share CoT to TAK" end={<Switch checked={share} onChange={setShare} label="Share CoT to TAK" disabled={!share && typeof to === 'string'} />}>
         <KeyValue name="Send over"><Select onCard label="Send over" width={230} value={mode || undefined} placeholder="Choose one" options={options as { value: string; label: string }[]} onChange={setMode} disabled={off} /></KeyValue>
-        {inBrowser && !off && <KeyValue name=""><AllowPort /></KeyValue>}
+        {inBrowser && <KeyValue name=""><AllowPort disabled={off} /></KeyValue>}
         {mode === 'TakMulticast' && <>
-          <SettingText name="Group" setting="CoT_mcast_group" first="239.2.3.1" onCard disabled={off} /><SettingNumber name="Port" setting="CoT_mcast_port" first={6969} onCard width={230} min={1} max={65535} decimals={0} disabled={off} />
+          <SettingText name="Group" setting="CoT_mcast_group" first={TAK_GROUP} onCard disabled={off} /><SettingNumber name="Port" setting="CoT_mcast_port" first={TAK_PORT} onCard width={230} min={1} max={65535} decimals={0} disabled={off} />
           <Pick name="Adapter" setting="CoT_mcast_adapter" off={off} first="*" options={[{ value: '*', label: 'All adapters' }, ...adapters.map((a) => ({ value: a.address, label: `${a.name}, ${a.address}` }))]} />
         </>}
         {mode === 'UdpClient' && <><SettingText name="Host" setting="CoT_udp_host" onCard disabled={off} /><SettingNumber name="Port" setting="CoT_udp_port" first={4242} onCard width={230} min={1} max={65535} decimals={0} disabled={off} /></>}
         {mode === 'TcpClient' && <><SettingText name="Host" setting="CoT_tcp_host" onCard disabled={off} /><SettingNumber name="Port" setting="CoT_tcp_port" first={8087} onCard width={230} min={1} max={65535} decimals={0} disabled={off} /></>}
         {mode === 'TcpHost' && <><SettingNumber name="Port" setting="CoT_tcphost_port" first={14551} onCard width={230} min={1} max={65535} decimals={0} disabled={off} /><KeyValue name="Listen on"><SettingCheck setting="CoT_tcphost_local" disabled={off}>This PC only</SettingCheck></KeyValue></>}
         {serial && mode && <Baud off={off} />}
-        {typeof to === 'string' && to !== NO_HOST && <p className="s12 yl" role="status">{to}</p>}
+        {typeof to === 'string' && to !== NO_HOST ? <Status tone="yl" text={to} /> : <Status tone={share && (state.running ? state.tone === 'bad' : problem) ? 'rd' : 't2'} text={!share ? 'Off' : state.running ? state.status : problem || 'Starting'} />}
       </Card>
+      {!inBrowser && <Receive answered={mode !== 'TakMulticast'} />}
       <Card title="Vehicle tracks">
         {/* empty: each vehicle by its kind (core cotTypeOf) */}
         <SettingText name="CoT type" setting="CoT_type" first="" placeholder="Automatic" onCard />
@@ -54,8 +53,25 @@ export default function Cot() {
         <Vehicles />
         <Plugins />
       </Card>
-      {state.running && <Card title="Sent"><Feed last={state.last} /></Card>}
+      <Card title="Sent"><Feed last={state.last} on={share} /></Card>
     </div>
+  )
+}
+/** How it is going, or why it can't: always one line, so that nothing below it moves as a switch is pressed. */
+const Status = ({ tone, text }: { tone: 'yl' | 'rd' | 't2'; text: string }) => <p className={`s12 el ${tone}`} role="status" data-tip={text}>{text}</p>
+/** What TAK's devices tell a group of the local network, on the maps: map/tak.tsx listens while the switch is on, which is kept. `answered`: what is shared goes to an end that sends too. */
+function Receive({ answered }: { answered: boolean }) {
+  const [on, setOn] = useTakListening(), count = useTakCount()
+  useSettingsFrom('CoT_listen')
+  useEffect(followTak, [])
+  const from = cotSource(readSetting), bad = typeof from === 'string'
+  return (
+    <Card title="Receive CoT from TAK" aria-label="Receive CoT from TAK" end={<Switch checked={on} onChange={setOn} label="Receive CoT from TAK" disabled={!on && bad} />}>
+      <SettingText name="Group" setting="CoT_listen_group" first={TAK_GROUP} onCard disabled={on} />
+      <SettingNumber name="Port" setting="CoT_listen_port" first={TAK_PORT} onCard width={230} min={1} max={65535} decimals={0} disabled={on} />
+      {answered && <p className="s12 t3">What comes back on the connection above is shown too.</p>}
+      {bad ? <Status tone="yl" text={from} /> : <Status tone="t2" text={!on ? 'Off' : count === 1 ? '1 object' : `${count} objects`} />}
+    </Card>
   )
 }
 /** These two show a saved value the options lack as it is, not as the first, since the output uses it. */
@@ -120,8 +136,8 @@ export function feedLine(xml: string, at: Date): string | undefined {
     o.course !== undefined && `${String(Math.round(o.course)).padStart(3, '0')}°`, o.speed !== undefined && `${o.speed.toFixed(1)} m/s`, shape].filter(Boolean).join('  ')
 }
 const FEED = 300
-/** What goes out, a line for each event as it is sent, the newest below: it stays at the end unless it was scrolled up. */
-function Feed({ last }: { last: string | undefined }) {
+/** What goes out, a line for each event as it is sent, the newest below: it stays at the end unless it was scrolled up. It has its room while nothing is shared too, and is dimmed. */
+function Feed({ last, on }: { last: string | undefined; on: boolean }) {
   const [lines, setLines] = useState<string[]>([])
   const box = useRef<HTMLPreElement>(null), atEnd = useRef(true)
   useEffect(() => {
@@ -130,9 +146,8 @@ function Feed({ last }: { last: string | undefined }) {
     if (fresh.length) setLines((l) => [...l, ...fresh].slice(-FEED))
   }, [last])
   useEffect(() => { if (atEnd.current && box.current) box.current.scrollTop = box.current.scrollHeight }, [lines])
-  if (!lines.length) return <p className="s12 t3">Nothing has been sent yet</p>
   return (
-    <pre ref={box} className="ofeed sel-text" aria-label="Sent" role="log" tabIndex={0}
-      onScroll={(e) => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8 }}>{lines.join('\n')}</pre>
+    <pre ref={box} className="ofeed sel-text" aria-label="Sent" aria-disabled={!on} role="log" tabIndex={0}
+      onScroll={(e) => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8 }}>{lines.length ? lines.join('\n') : 'Nothing has been sent yet'}</pre>
   )
 }

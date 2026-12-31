@@ -61,15 +61,56 @@ describe('MAVLink Mirror', () => {
     await until(() => c.got.join('') === 'two')
     await f.handlers['mirror.remove']({ id: state().links[1]!.id }, rest)
     expect(state().log.at(-1)).toContain(`Stopped UDP connection to localhost:${udp}`)
-    // the vehicle's connection goes, and its mirrors with it
+    // the vehicle's connection goes: the port is free, and the link is there for the next one
     h.close()
-    await until(() => state().links.length === 0)
+    await until(() => state().links[0]!.status === 'Waiting for the vehicle')
+    await new Promise<void>((done, failed) => { const s = createServer().on('error', failed).listen(tcp, () => s.close(() => done())) })
+    h.link.isOpen = true
+    await until(() => state().links[0]!.status === 'Waiting')
+    const d = await client(tcp)
+    await until(() => state().links[0]!.status === 'Connected')
+    h.fromVehicle('three')
+    await until(() => d.got.join('') === 'three')
   })
+  it('has those that were kept: they wait for a vehicle, start by themselves, and are stopped when they are left out', async () => {
+    const h = host(), f = mirror(h.ctx), port = await freeUdpPort(), other = listen(port)
+    closers.push(() => f.stop!())
+    const state = () => f.handlers['mirror.state']({}, rest) as MirrorState
+    const a = { to: { kind: 'udpcl', host: '127.0.0.1', port }, write: false } as const, b = { to: { kind: 'udpcl', host: '127.0.0.1', port: await freeUdpPort() }, write: true } as const
+    h.link.isOpen = false
+    await f.handlers['mirror.keep']({ links: [a, b] }, rest)
+    expect(state().links.map((l) => [l.status, l.write])).toEqual([['Waiting for the vehicle', false], ['Waiting for the vehicle', true]])
+    // a log that is played is not a vehicle, and a device that has control keeps the one that controls out
+    Object.assign(h.link, { isOpen: true, playback: true })
+    await new Promise((r) => setTimeout(r, 1200))
+    expect(state().links[0]!.status).toBe('Waiting for the vehicle')
+    h.link.playback = false
+    h.ctx.control.device = 'Phone'
+    await until(() => state().links[0]!.status === 'Sending')
+    h.fromVehicle('one')
+    await until(() => other.got.includes('one'))
+    expect(state().links[1]!.status).toBe('Waiting for the vehicle')
+    h.ctx.control.device = undefined
+    await until(() => state().links[1]!.status === 'Sending')
+    await f.handlers['mirror.keep']({ links: [b] }, rest)
+    expect(state().links.map((l) => l.to)).toEqual([b.to])
+  })
+  it('tries one that was kept again, once its port is free', async () => {
+    const h = host(), f = mirror(h.ctx), port = await freeTcpPort(), s = createServer().listen(port)
+    closers.push(() => f.stop!(), () => s.close())
+    const state = () => f.handlers['mirror.state']({}, rest) as MirrorState
+    await f.handlers['mirror.keep']({ links: [{ to: { kind: 'tcplisten', port }, write: false }] }, rest)
+    await until(() => state().links[0]!.tone === 'bad')
+    expect(state().links[0]!.status).toContain('in use by another program')
+    s.close()
+    await until(() => state().links[0]!.status === 'Waiting')
+  }, 15_000)
   it('says why one can’t be made', async () => {
     const h = host(), f = mirror(h.ctx), port = await freeTcpPort()
     const s = createServer().listen(port)
     closers.push(() => f.stop!(), () => s.close())
     await expect(Promise.resolve(f.handlers['mirror.add']({ to: { kind: 'tcplisten', port }, write: false }, rest))).rejects.toThrow(`port ${port} is in use by another program`)
+    expect((f.handlers['mirror.state']({}, rest) as MirrorState).links).toEqual([])
   })
   it('a UDP listener never sends what others send to a vehicle without write access', async () => {
     const h = host(), f = mirror(h.ctx), [port, own] = [await freeUdpPort(), await freeUdpPort()]
@@ -166,6 +207,28 @@ describe('outputs', () => {
     await o.call['output.stop']({ id: 'cot' }, rest)
     await until(() => h.last<unknown[]>('cot')!.length === 0)
     expect(await o.call['cot.objects']({}, rest)).toEqual([])
+  })
+  // GitHub's macOS runners deliver no multicast
+  it.skipIf(!!process.env['GITHUB_ACTIONS'] && process.platform === 'darwin')('hears a group only while it is listened to, and not because it sends there', async () => {
+    const h = host(), o = on(h), port = await freeUdpPort(), s = createSocket('udp4')
+    closers.push(() => s.close())
+    await new Promise<void>((r) => { s.bind(0, '127.0.0.1', () => r()) })
+    s.setMulticastInterface('127.0.0.1')
+    const soon = new Date(Date.now() + 60_000).toISOString(), now = new Date().toISOString()
+    const say = () => { s.send(`<event version="2.0" uid="ANDROID-9" type="a-f-G" time="${now}" start="${now}" stale="${soon}" how="m-g"><point lat="1" lon="2" hae="3" ce="9" le="9"/><detail/></event>`, port, '239.2.3.1') }
+    const heard = async () => ((await o.call['cot.objects']({}, rest)) as { uid: string }[]).map((x) => x.uid)
+    const says = async (ms: number) => {
+      for (const end = Date.now() + ms; Date.now() < end && !(await heard()).length; await new Promise((r) => setTimeout(r, 50))) say()
+      return heard()
+    }
+    if ((await o.call['output.adapters']({}, rest)).length) {
+      await o.call['output.start']({ id: 'cot', to: { kind: 'multicast', group: '239.2.3.1', port, adapter: '*' }, settings: { ...defaultCotSettings, rows: [] } }, rest)
+      expect(await says(500)).toEqual([])
+    }
+    await o.call['cot.listen']({ to: { group: '239.2.3.1', port } }, rest)
+    expect(await says(5000)).toEqual(['ANDROID-9'])
+    await o.call['cot.listen']({ to: null }, rest)
+    expect(await says(300)).toEqual([])
   })
   // GitHub's macOS runners deliver no multicast, not even back to themselves; it runs everywhere else
   it.skipIf(!!process.env['GITHUB_ACTIONS'] && process.platform === 'darwin')('sends CoT to a multicast group out of every adapter', async () => {

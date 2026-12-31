@@ -64,14 +64,12 @@ async function tcpVehicle(): Promise<{ port: number; sockets: Set<Socket> }> {
 }
 
 describe('the AutoConnect list', () => {
-  it('starts with the usual ports, and TAK\'s multicast group', () => {
+  it('starts with the usual ports', () => {
     expect(autoDefaults.map((e) => [e.Label, e.Enabled, e.Port, e.Protocol, e.Format, e.Direction])).toEqual([
       ['Mavlink default port', true, 14550, 'Udp', 'MAVLink', 'Inbound'],
       ['Mavlink alt port', true, 14551, 'Udp', 'MAVLink', 'Inbound'],
       ['Mavlink sitl port', false, 5760, 'Tcp', 'MAVLink', 'Outbound'],
       ['Serial', false, 57600, 'Serial', 'MAVLink', 'Outbound'],
-      // ours: TAK's group of the network
-      ['TAK multicast', true, 6969, 'Udp', 'CoT', 'Inbound'],
     ])
   })
   it('is read as TP writes it, and goes back to the defaults when it is spoiled', () => {
@@ -81,7 +79,8 @@ describe('the AutoConnect list', () => {
     expect(parseAutoList('[]')).toEqual([])
     for (const bad of ['', '{', '"text"']) expect(parseAutoList(bad)).toEqual(autoDefaults)
     expect(parseAutoList('[null,{"Label":"half"}]')).toEqual([])
-    // video isn't of this list
+    // video isn't of this list, nor is TAK any more
+    expect(parseAutoList('[{"Label":"n","Enabled":true,"Port":1,"Protocol":"Udp","Format":"CoT","Direction":"Inbound","ConfigString":"239.2.3.1"}]')).toEqual([])
     expect(parseAutoList('[{"Label":"n","Enabled":true,"Port":1,"Protocol":0,"Format":1,"Direction":1,"ConfigString":"x"}]')).toEqual([])
   })
   it('connects to a vehicle that sends to a listened port, once, and gives the port up to the link', async () => {

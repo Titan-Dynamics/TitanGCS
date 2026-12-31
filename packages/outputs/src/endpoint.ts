@@ -131,16 +131,23 @@ export class MulticastTransport extends BaseTransport {
 
 /**
  * Hears a multicast group on every adapter and sends nothing: TAK's devices tell where they are to 239.2.3.1:6969 (ATAK's
- * "SA Multicast" default), and one that listens there sees them with nothing set up. Returns what closes it.
+ * "SA Multicast" default). An adapter that comes up later is heard too. Returns what closes it.
  */
 export function hearMulticast(group: string, port: number, heard: (data: Uint8Array) => void): () => void {
   const ear = createSocket({ type: 'udp4', reuseAddr: true })
   ear.on('error', () => {}).on('message', (d) => { heard(d) })
+  let timer: NodeJS.Timeout | undefined, closed = false
+  const join = () => { for (const address of [...adapters().map((a) => a.address), '127.0.0.1']) try { ear.addMembership(group, address) } catch { /* joined already, or not an adapter of that group */ } }
   ear.bind(port, () => {
-    for (const a of adapters()) try { ear.addMembership(group, a.address) } catch { /* not an adapter of that group */ }
-    try { ear.addMembership(group, '127.0.0.1') } catch { /* no loopback */ }
+    if (closed) return
+    join()
+    timer = setInterval(join, 10_000)
   })
-  return () => { try { ear.close() } catch { /* never bound */ } }
+  return () => {
+    closed = true
+    clearInterval(timer)
+    try { ear.close() } catch { /* never bound */ }
+  }
 }
 
 export function openEndpoint(to: Endpoint): Transport {

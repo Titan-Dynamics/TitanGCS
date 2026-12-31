@@ -15,6 +15,11 @@ const open = async (page: Page, name: string) => {
   await expect(w).toBeVisible()
   return w
 }
+const openConnection = async (page: Page) => {
+  await page.getByRole('main', { name: 'FLY' }).waitFor()
+  await page.locator('.top .chip.conn').click()
+  await page.getByRole('complementary', { name: 'Connection' }).waitFor()
+}
 const pick = async (page: Page, w: ReturnType<Page['getByRole']>, name: string, option: string | RegExp) => {
   await w.getByRole('combobox', { name }).click()
   await page.getByRole('option', { name: option }).first().click()
@@ -32,6 +37,17 @@ test('Mirror: links are added and stopped; opening it adds none', async ({ start
   await shot(page, 'outputs-mirror')
   await w.getByRole('button', { name: /^Stop TCP 10\.0\.0\.5/ }).click()
   await expect(w.getByRole('button', { name: /^Stop / })).toHaveCount(1)
+  // it is kept: the app has it again as it starts, until it is stopped
+  const card = page.getByRole('region', { name: /^MAVLink Mirror/ })
+  await page.reload()
+  await openConnection(page)
+  await expect(card).toContainText('TCP, Inbound, Port 14550, can control')
+  await card.getByRole('button', { name: /^Stop / }).click()
+  await expect(card).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Outbound' })).toHaveCount(0)
+  await page.reload()
+  await openConnection(page)
+  await expect(card).toHaveCount(0)
 })
 test('NMEA by its key: starts only by the button, goes on when the window is closed, and remembers where to', async ({ started: { page } }) => {
   await page.getByRole('main', { name: 'FLY' }).waitFor()
@@ -53,13 +69,24 @@ test('NMEA by its key: starts only by the button, goes on when the window is clo
 })
 test('Cursor on Target: what is missing is said, and each vehicle has its row', async ({ started: { page } }) => {
   const w = await open(page, 'Cursor on Target')
-  // it shares with TAK's group as the app starts; where to is changed while it is off
+  // nothing goes to TAK until it is turned on; where to is changed while it is off
+  const out = w.getByRole('region', { name: 'Share CoT to TAK' }), group = out.getByRole('textbox', { name: 'Group' })
   const share = w.getByRole('switch', { name: 'Share CoT to TAK' })
-  await expect(share).toBeChecked()
-  await expect(w.getByRole('textbox', { name: 'Group' })).toBeDisabled()
+  await expect(share).not.toBeChecked()
+  // its log has its room while it is off, so that nothing moves as it is turned on
+  const sent = w.getByRole('log', { name: 'Sent' }), below = w.getByRole('textbox', { name: 'CoT type' }), all = [w, below, sent]
+  // its layout: the window may still be growing into its place
+  const places = () => Promise.all(all.map((l) => l.evaluate((el: HTMLElement) => [el.offsetTop, el.offsetHeight])))
+  const at = await places()
+  await expect(sent).toHaveAttribute('aria-disabled', 'true')
   await share.click()
-  await expect(w.getByRole('textbox', { name: 'Group' })).toBeEnabled()
-  await w.getByRole('textbox', { name: 'Group' }).fill('10.1.1.1')
+  await expect(group).toBeDisabled()
+  await expect(sent).toContainText('UAS 1')
+  await expect(sent).toHaveAttribute('aria-disabled', 'false')
+  expect(await places()).toEqual(at)
+  await share.click()
+  await expect(group).toBeEnabled()
+  await group.fill('10.1.1.1')
   await expect(w.getByText('Enter a multicast group, 224.0.0.0 to 239.255.255.255.')).toBeVisible()
   await expect(share).toBeDisabled()
   await pick(page, w, 'Send over', 'UDP Client')
@@ -82,6 +109,27 @@ test('Cursor on Target: what is missing is said, and each vehicle has its row', 
   await expect(objects).toHaveCount(0)
   await set.getByRole('checkbox', { name: 'Cursor on Target' }).click({ force: true })
   await expect(objects.filter({ hasText: 'ALPHA 1' })).toBeVisible()
+})
+test('TAK is in Connection only while it is on, both ways, and is on again as the app next starts', async ({ started: { page } }) => {
+  const out = page.getByRole('region', { name: 'Share CoT to TAK' }), into = page.getByRole('region', { name: 'Receive CoT from TAK' })
+  await openConnection(page)
+  await expect(page.getByRole('heading', { name: 'Links' })).toBeVisible()
+  for (const card of [out, into]) await expect(card).toHaveCount(0)
+  const w = await open(page, 'Cursor on Target')
+  await w.getByRole('region', { name: 'Receive CoT from TAK' }).getByRole('textbox', { name: 'Group' }).fill('239.9.9.9')
+  for (const name of ['Share CoT to TAK', 'Receive CoT from TAK']) await w.getByRole('switch', { name }).click()
+  await page.reload()
+  await openConnection(page)
+  await expect(out).toContainText('Sending')
+  await expect(into).toContainText('239.9.9.9:6969, 3 objects')
+  await shot(page, 'connection-tak')
+  await out.getByRole('button', { name: 'Stop sharing with TAK' }).click()
+  await into.getByRole('button', { name: 'Disconnect TAK' }).click()
+  for (const card of [out, into]) await expect(card).toHaveCount(0)
+  await page.reload()
+  await openConnection(page)
+  await expect(page.getByRole('heading', { name: 'Links' })).toBeVisible()
+  for (const card of [out, into]) await expect(card).toHaveCount(0)
 })
 test('Follow Me, Moving Base, microdrones and Support Proxy open, and say what they do before they do it', async ({ started: { page } }) => {
   let w = await open(page, 'Follow Me')

@@ -313,7 +313,7 @@ export interface PluginHost {
   readonly map: {
     /** The objects of one group of the plugin's, in place of those it had; none takes the group away. */
     set(group: string, objects: readonly MapObject[], o?: MapOptions): void
-    /** What TAK has sent to the Cursor on Target output, as it is now: nothing while that does not run. Permission: tak */
+    /** What TAK has sent, as it is now: nothing while it is neither received nor shared with (the Cursor on Target window). Permission: tak */
     tak(): Promise<MapObject[]>
     /** The person's points of interest (TP POI), as the maps show them, in the order of their list. */
     pois(): Promise<{ name: string; lat: number; lng: number }[]>

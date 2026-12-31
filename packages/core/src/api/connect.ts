@@ -5,7 +5,7 @@ import type { Progress, TransportSpec } from './link.ts'
 
 const autoEntry = z.object({
   Label: z.string(), Enabled: z.boolean(), Port: z.number().int(), Protocol: z.enum(['Tcp', 'Udp', 'Serial']),
-  Format: z.enum(['MAVLink', 'CoT']), Direction: z.enum(['Inbound', 'Outbound']), ConfigString: z.string(),
+  Format: z.literal('MAVLink'), Direction: z.enum(['Inbound', 'Outbound']), ConfigString: z.string(),
 })
 /** Something on this network that announced itself (mDNS): `_mavlink._udp` or `_rtsp._udp`. */
 export interface NetworkService { kind: 'mavlink' | 'rtsp'; id: string; name: string; host: string; port: number; path?: string | undefined }

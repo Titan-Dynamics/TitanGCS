@@ -19,8 +19,13 @@ export const endpoint = z.discriminatedUnion('kind', [
 ])
 export type Endpoint = z.infer<typeof endpoint>
 
+/** A link of the MAVLink Mirror as it is set up and kept; `write` lets the other end control the vehicle. */
+export const mirrorSetup = z.object({ to: endpoint, write: z.boolean() })
+export type MirrorSetup = z.infer<typeof mirrorSetup>
+
 export interface MirrorLink {
   id: string
+  to: Endpoint
   type: 'TCP' | 'UDP' | 'Serial'
   direction: 'Inbound' | 'Outbound' | ''
   address: string
@@ -74,8 +79,10 @@ export type WebImage = 'hud' | 'map' | 'both'
 
 const point = z.object({ lat: z.number(), lng: z.number(), alt: z.number(), tag: z.string() })
 export const outputsMethods = {
-  /** Copies the selected vehicle's connection; `write` lets the other end control the vehicle. */
-  'mirror.add': method(z.object({ to: endpoint, write: z.boolean() })).returns<void>(),
+  /** Copies the selected vehicle's connection, now, or once there is one; after it is closed, the next one's. */
+  'mirror.add': method(mirrorSetup).returns<void>(),
+  /** The links that were kept from before, all of them: those of an earlier call that are no longer among them are stopped. One that can't be made is tried again. */
+  'mirror.keep': method(z.object({ links: z.array(mirrorSetup).max(100) })).returns<void>(),
   'mirror.remove': method(z.object({ id: z.string() })).returns<void>(),
   'mirror.state': method(z.object({})).returns<MirrorState>(),
   'mirror.clearLog': method(z.object({})).returns<void>(),
@@ -86,12 +93,11 @@ export const outputsMethods = {
   'output.stop': method(z.object({ id: z.enum(['nmea', 'cot', 'microdrones', 'proxy', 'followme', 'movingbase']) })).returns<void>(),
   'output.states': method(z.object({})).returns<OutputState[]>(),
   'output.adapters': method(z.object({})).returns<{ name: string; address: string }[]>(),
-  /** What TAK has sent to the Cursor on Target output while it runs: none while it does not. */
+  /** What TAK has sent: to the group that is listened to, and back on the Cursor on Target output's own connection while that runs. */
   'cot.objects': method(z.object({})).returns<CotObject[]>(),
+  /** Listens to what TAK's devices tell a multicast group of the local network, or with null no longer, without sending anything: their objects are among those of `cot.objects`. */
+  'cot.listen': method(z.object({ to: z.object({ group: z.ipv4(), port }).nullable() })).returns<void>(),
   /** These, and no others, are sent to TAK with the vehicles while the Cursor on Target output runs; one that is left out is taken away there. `stale` is not read. */
-  /** Listens, or no longer, to what TAK's devices tell the local network (`group` and `port`: 239.2.3.1:6969 with none), without sending anything: their objects are those of `cot.objects`. */
-  /** `probe`, when not `on`: the group is heard only to tell that TAK is there (the `cotHeard` event); none of it becomes an object. */
-  'cot.listen': method(z.object({ on: z.boolean(), probe: z.boolean().optional(), group: z.string().optional(), port: z.number().int().min(1).max(65535).optional() })).returns<void>(),
   'cot.share': method(z.object({ objects: z.array(cotObject).max(2000) })).returns<void>(),
 
   /** `lan`: other computers may look, but never send. */
@@ -108,8 +114,6 @@ export interface OutputsEvents {
   output: OutputState
   /** every object TAK has sent that is not stale, as they change, twice a second at most */
   cot: CotObject[]
-  /** how many of TAK's devices the local network was heard to have in the last minute, while it is only looked for (`cot.listen` with `probe`) */
-  cotHeard: number
   web: WebState
   /** which pictures are wanted, about five a second */
   webImages: { wanted: WebImage[] }

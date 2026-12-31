@@ -141,6 +141,35 @@ test('the theme changes whether or not it can be shown', async ({ started: { pag
   await expect.poll(() => moving(page)).toEqual([])
 })
 
+test('what comes and goes in the Connection panel fades, the rest slides, and nothing is left behind', async ({ started: { page } }) => {
+  await page.locator('.conn').click()
+  const panel = page.getByRole('complementary', { name: 'Connection' }), card = panel.getByRole('region', { name: 'New TCP link' })
+  await panel.getByRole('button', { name: 'Add link' }).waitFor()
+  await expect.poll(() => moving(page)).toEqual([])
+  await panel.getByRole('button', { name: 'Add link' }).click()
+  await page.getByRole('menuitem', { name: /^TCP/ }).waitFor()
+  const seen = (press: string) => page.evaluate((s) => {
+    const list = document.querySelector('.conn-panel>.list')!
+    ;[...document.querySelectorAll<HTMLElement>(s)].at(-1)!.click()
+    return new Promise<{ moves: string[]; left: number }>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done({
+      moves: list.getAnimations({ subtree: true }).flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k)).filter((k) => k === 'opacity' || k === 'translate').map((k) => `${((a.effect as KeyframeEffect).target as Element).classList.contains('leaving') ? 'left' : (a.effect as KeyframeEffect).target!.className.split(' ').at(-1)} ${k}`)),
+      left: list.querySelectorAll('.leaving').length,
+    }))))
+  }, press)
+  await page.getByRole('menuitem', { name: /^TCP/ }).evaluate((el) => { el.dataset['press'] = '' })
+  const came = await seen('[data-press]')
+  expect(came.moves).toEqual(expect.arrayContaining(['newlink opacity', 'addlink translate']))
+  await expect(card).toBeVisible()
+  await expect.poll(() => moving(page)).toEqual([])
+  const went = await seen('.newlink [aria-label="Remove"]')
+  expect(went.left).toBe(1)
+  expect(went.moves).toEqual(expect.arrayContaining(['left opacity', 'addlink translate']))
+  // a press goes to what is there now
+  await expect(card).toHaveCount(0)
+  await expect(panel.locator('.leaving')).toHaveCount(0)
+  await expect.poll(() => moving(page)).toEqual([])
+})
+
 test('with reduced motion everything is there at once', async ({ started: { page } }) => {
   await resize(page, 1440, 900)
   await page.emulateMedia({ reducedMotion: 'reduce' })

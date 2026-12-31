@@ -54,7 +54,7 @@ test('a TitanLRS TX and RX are shown with their link, and chosen from it for the
     await page.getByRole('button', { name: 'OK', exact: true }).click()
     await addLink(page, 'UDP', port)
     const panel = page.getByRole('complementary', { name: 'Connection' })
-    const card = panel.locator('.lcard').filter({ hasText: `UDP ${port}` })
+    const card = panel.locator('.lcard:not(.leaving)').filter({ hasText: `UDP ${port}` })
     await expect(card.getByLabel('TitanLRS TX')).toBeVisible({ timeout: 20_000 })
     await expect(card.getByLabel('TitanLRS RX')).toBeVisible()
     // one vehicle: the plane, chosen; the radios are the link's, not among the vehicles

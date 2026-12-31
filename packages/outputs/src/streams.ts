@@ -118,19 +118,18 @@ interface Tak {
   shared: CotObject[]
   /** what the app sent itself, which a multicast group gives back */
   own: Set<string>
-  /** the local network is listened to, whether the output runs or not */
+  /** a group of the local network is listened to, whether the output runs or not */
   listening: boolean
-  /** TAK was disconnected: nothing that comes is taken, not over the output's own connection either */
-  muted: boolean
+  /** the output runs on a connection of its own, on which TAK sends too */
+  answered: boolean
   changed(): void
 }
 /** As much of a round as is kept to be shown: some hundred events. */
 const LAST_MOST = 64_000
-/** ATAK's SA Multicast, where its devices are heard without anything set up. */
-const TAK_GROUP = '239.2.3.1', TAK_PORT = 6969
 /**
  * TP CotSender.cs: stopped, the tracks are sent as ended, and half a second later once more. Ours: what comes back on the same
- * connection is read (the objects of TAK, for the maps), and the objects the plugins share go out with the vehicles.
+ * connection is read (the objects of TAK, for the maps), and the objects the plugins share go out with the vehicles. A multicast
+ * group is only sent to: what others say there is for `cot.listen`, which has a switch of its own.
  */
 async function cot(ctx: HostContext, o: Args<'cot'>, tell: () => void, tak: Tak): Promise<Running> {
   const above = await geoid()
@@ -168,8 +167,9 @@ async function cot(ctx: HostContext, o: Args<'cot'>, tell: () => void, tak: Tak)
   const clock = pace(settings.interval * 1000, round)
   round()
   const off = end.transport.onState((s) => { if (s === 'open') queueMicrotask(round) })
+  tak.answered = o.to.kind !== 'multicast'
   const offData = end.transport.onData((d) => {
-    if (tak.muted) return
+    if (!tak.answered) return
     const changes = reader.push(d, Date.now()).filter((c) => !own.has('remove' in c ? c.remove : c.object.uid))
     if (tak.book.apply(changes)) tak.changed()
   })
@@ -192,6 +192,7 @@ async function cot(ctx: HostContext, o: Args<'cot'>, tell: () => void, tak: Tak)
       clock.stop()
       off()
       offData()
+      tak.answered = false
       // what the network tells stays while it is listened to
       if (!tak.listening && tak.book.clear()) tak.changed()
       const endings = end.up ? rounds.expireAll(Date.now()) : []
@@ -382,29 +383,22 @@ const idle: Record<OutputId, string> = { nmea: 'Not sending', cot: 'Not sending'
 
 export const streams: FeatureFactory<Pick<typeof outputsMethods, 'output.start' | 'output.set' | 'output.stop' | 'output.states' | 'output.adapters' | 'cot.objects' | 'cot.share' | 'cot.listen'>> = (ctx) => {
   let dirty = false
-  const tak: Tak = { book: new CotBook(), shared: [], own: new Set(), listening: false, muted: false, changed: () => { dirty = true } }
+  const tak: Tak = { book: new CotBook(), shared: [], own: new Set(), listening: false, answered: false, changed: () => { dirty = true } }
   const running = new Map<OutputId, Running>()
-  let deaf: (() => void) | undefined
-  /** who was heard while TAK is only looked for, and when last */
-  const heard = new Map<string, number>()
-  let told = 0
-  let heardAt = ''
-  const listen = (on: boolean, probe = false, group = TAK_GROUP, port = TAK_PORT) => {
-    tak.muted = !on
-    const ear = on || probe
-    if (!on && tak.book.clear()) tak.changed()
-    if (on) heard.clear()
-    const at = `${group}:${port}`
-    if (ear === (deaf !== undefined) && (!ear || at === heardAt)) return void (tak.listening = on)
-    heardAt = at
-    tak.listening = on
+  let deaf: (() => void) | undefined, at = ''
+  const listen = (to: { group: string; port: number } | null) => {
+    const now = to ? `${to.group}:${to.port}` : ''
+    if (now === at) return
+    at = now
+    tak.listening = to !== null
     deaf?.()
     deaf = undefined
-    if (!ear) return void heard.clear()
+    // what the output's own connection brought stays while that runs
+    if (!tak.answered && tak.book.clear()) tak.changed()
+    if (!to) return
     const reader = new CotReader()
-    deaf = hearMulticast(group, port, (d) => {
-      const now = Date.now(), changes = reader.push(d, now).filter((c) => !tak.own.has('remove' in c ? c.remove : c.object.uid))
-      if (!tak.listening) { for (const c of changes) if ('object' in c && c.object.type.startsWith('a-')) heard.set(c.object.uid, now) } else if (tak.book.apply(changes)) tak.changed()
+    deaf = hearMulticast(to.group, to.port, (d) => {
+      if (tak.book.apply(reader.push(d, Date.now()).filter((c) => !tak.own.has('remove' in c ? c.remove : c.object.uid)))) tak.changed()
     })
   }
   const starting = new Set<OutputId>()
@@ -423,8 +417,6 @@ export const streams: FeatureFactory<Pick<typeof outputsMethods, 'output.start' 
   const timer = setInterval(() => {
     for (const id of running.keys()) tell(id)
     if (tak.book.prune(Date.now()) || dirty) ctx.emit('cot', tak.book.list())
-    for (const [uid, at] of heard) if (Date.now() - at > 60_000) heard.delete(uid)
-    if (heard.size !== told) ctx.emit('cotHeard', told = heard.size)
     dirty = false
   }, 500)
   return {
@@ -449,7 +441,7 @@ export const streams: FeatureFactory<Pick<typeof outputsMethods, 'output.start' 
       'output.states': () => (Object.keys(idle) as OutputId[]).map(state),
       'output.adapters': () => adapters(),
       'cot.objects': () => tak.book.list(),
-      'cot.listen': ({ on, probe, group, port }) => { listen(on, probe === true, group, port) },
+      'cot.listen': ({ to }) => { listen(to) },
       'cot.share': ({ objects }) => {
         const gone = tak.shared.map((s) => s.uid).filter((uid) => !objects.some((x) => x.uid === uid))
         tak.shared = objects
@@ -458,7 +450,7 @@ export const streams: FeatureFactory<Pick<typeof outputsMethods, 'output.start' 
     },
     stop: async () => {
       clearInterval(timer)
-      listen(false)
+      listen(null)
       await Promise.all([...running.keys()].map(stop))
     },
   }
