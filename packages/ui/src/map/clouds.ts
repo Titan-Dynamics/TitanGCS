@@ -31,7 +31,7 @@ import { baseOf } from './poses.ts'
 import { CloudMap } from './cloud-map.ts'
 import { cloudKind } from './cloud-setting.ts'
 import { Lightning } from './lightning.ts'
-import { rainColors, RainMap, weatherRain } from './rain-map.ts'
+import { RainMap, weatherRain } from './rain-map.ts'
 import { groundDepthOf } from './internals.ts'
 import type { Reading } from './weather.ts'
 import { isReady, rendererOf } from './scene3d.ts'
@@ -65,10 +65,8 @@ const DRIFT_MS = 120
 /** the weather's clouds: how much of them is over the middle of the map, where they lie, and how high, over the ground and the sea */
 export interface WeatherSky {
   reading: Reading; clouds: CloudMap; low: number; base: number
-  /** whether rain is shown: its colors are on the clouds */
+  /** whether rain is shown: there is cloud where it falls */
   rain: boolean
-  /** how much of the clouds, and so of the rain on them, was seen from over them in the last picture, 0..1 */
-  over: number
 }
 export const weatherSky = new WeakMap<GlMap, WeatherSky>()
 
@@ -204,7 +202,6 @@ class Clouds implements CustomLayerInterface {
     const seen = floor + (middle - floor) * tilted + viewHeight(map) - this.#height, under = this.#height - eye.alt
     const strength = under > 0 ? under / Math.min(RISE, low * 0.6) : seen / Math.max(250, low * 0.7)
     const s = Math.min(1, Math.max(0, strength)), shown = s * s * (3 - 2 * s)
-    sky.over = under > 0 ? 0 : shown
     // the ice far over them is only seen in the sky
     const veiled = Math.min(1, Math.max(0, under / RISE))
     if (strength > 0 || veiled > 0) {
@@ -246,7 +243,6 @@ class Clouds implements CustomLayerInterface {
       if (rain) rain.lay(u, c.x, c.y, reach)
       else u.heard.value.set(0, 0, 0)
       u.raining.value = sky.rain ? 1 : 0
-      u.colored.value = rainColors(map.getPitch())
       const { flash, again } = this.#still.matches ? {} : this.#lightning.at(clouds.pictures(), c.x, c.y, reach * 0.8, now, rain?.storms())
       // some 25 km of cloud light up, and never too little to be seen
       if (flash) u.flash.value.set((flash.x - c.x - Math.round(flash.x - c.x)) / reach, (flash.y - c.y) / reach, Math.max(25_000 * meter / reach, 0.05), flash.light)
@@ -257,10 +253,7 @@ class Clouds implements CustomLayerInterface {
       deck.picture.setSize(Math.ceil(gl.drawingBufferWidth / COARSE), Math.ceil(gl.drawingBufferHeight / COARSE))
       u.pixels.value.set(deck.picture.width, deck.picture.height)
       renderer.setRenderTarget(deck.picture)
-      if (!isReady(map, renderer, deck.scene, this.#camera)) {
-        sky.over = 0
-        return renderer.setRenderTarget(null)
-      }
+      if (!isReady(map, renderer, deck.scene, this.#camera)) return renderer.setRenderTarget(null)
       renderer.setClearColor(0, 0)
       renderer.clear()
       renderer.render(deck.scene, this.#camera)
@@ -294,7 +287,7 @@ function deckOf(lit: boolean) {
   const uniforms = {
     tint: { value: new Vector3(1, 1, 1) }, lit: { value: 0 },
     place: { value: new Matrix4() }, reach: { value: 1 }, height: { value: 0 }, bend: { value: 0 }, sun: { value: new Vector4() }, groundDepth: { value: null as ExternalTexture | null }, pixels: { value: new Vector2() }, depths: { value: new Vector4() }, eye: { value: new Vector3() }, strength: { value: 0 }, high: { value: 0 }, veiled: { value: 0 }, flash: { value: new Vector4() },
-    fog: { value: new Vector3() }, fogColor: { value: new Vector3() }, ...CloudMap.uniforms(), ...RainMap.uniforms(), raining: { value: 0 }, colored: { value: 1 }, grain: { value: 1 / COARSE },
+    fog: { value: new Vector3() }, fogColor: { value: new Vector3() }, ...CloudMap.uniforms(), ...RainMap.uniforms(), raining: { value: 0 }, grain: { value: 1 / COARSE },
   }
   const material = Object.assign(new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: deckVertex, fragmentShader: deckFragment, ...(lit && { defines: { DAYLIGHT: 1 } }), forceSinglePass: true, blending: NoBlending, depthTest: false, depthWrite: false, side: DoubleSide }), { uniforms })
   const geometry = new PlaneGeometry(2, 2, 96, 96)
@@ -313,12 +306,13 @@ const maps = new WeakSet<GlMap>()
 export const OVER = ['vehicle-models', 'scene-3d']
 /**
  * What is to be moved so that the weather lies in its order right under the first of OVER, or last of all: the sky and the air
- * before the ground, the shadows and the rain on it, the clouds, the wind over them, and the sun's glare over all of it.
+ * before the ground, the clouds' shadows on it, the clouds, the rain, the wind over them, and the sun's glare over all of it.
  * Imagery that is loaded or exchanged goes on top of them otherwise.
  */
 export function outOfPlace(order: readonly string[]): { ids: string[]; before: string | undefined } | undefined {
   const before = order.find((id) => OVER.includes(id)), has = (id: string) => order.filter((o) => o === id)
-  const ids = [...has(ATMOSPHERE), ...order.filter((id) => id.startsWith('weather-')), ...has('clouds'), ...has('wind'), ...has(GLARE)]
+  const some = (name: string) => order.filter((id) => id.startsWith(name))
+  const ids = [...has(ATMOSPHERE), ...some('shadows-'), ...has('clouds'), ...some('rain-'), ...has('wind'), ...has(GLARE)]
   const end = before === undefined ? order.length : order.indexOf(before)
   return ids.every((id, i) => order[end - ids.length + i] === id) ? undefined : { ids, before }
 }

@@ -5,7 +5,7 @@
  * has these in Controls/Map3D/Overlays.
  */
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as GlMap } from 'maplibre-gl'
-import { BufferAttribute, BufferGeometry, Camera, DoubleSide, DynamicDrawUsage, GLSL3, Matrix4, Mesh, RawShaderMaterial, Scene, Sphere, Vector2, Vector3, WebGLRenderer } from 'three'
+import { BufferAttribute, BufferGeometry, Camera, DoubleSide, DynamicDrawUsage, GLSL3, Matrix4, Mesh, RawShaderMaterial, Scene, Sphere, Vector2, Vector3, WebGLRenderer, type Material } from 'three'
 import { multiply } from '@tgcs/core/map3d/matrix.ts'
 import {
   anchorOf, fillLines, fillWalls, LINE_SIZES, lineArrays, lineCount, roomFor, sameShapes, STILL_DEG, STILL_M, WALL_SIZES, wallArrays, wallCount,
@@ -111,20 +111,20 @@ export function rendererOf(map: GlMap, gl: WebGL2RenderingContext | WebGLRenderi
   return r
 }
 
-const compiled = new WeakMap<Scene, boolean>()
+/** what of each scene still waits for its program */
+const compiling = new WeakMap<Scene, Set<Material>>()
 /**
  * Whether a scene's programs are there. They are made aside, and the map is drawn again until they are: drawn at once, the weather's
  * held up the whole app for two to four seconds as it was turned on. Asked with the target set that it is drawn to, as a program is made for it.
+ * Only its own count: the rain was gone while the clouds' were made.
  */
 export function isReady(map: GlMap, renderer: WebGLRenderer, scene: Scene, camera: Camera): boolean {
-  const has = compiled.get(scene)
-  if (has) return true
-  if (has === undefined) renderer.compile(scene, camera)
-  // three.js has this for its own compileAsync, and its types don't: that one says so a frame later, which would leave out a frame where the programs are there already
-  const now = ((renderer.info.programs ?? []) as unknown as { isReady(): boolean }[]).every((p) => p.isReady())
-  compiled.set(scene, now)
-  if (!now) repaint(map)
-  return now
+  let left = compiling.get(scene)
+  if (!left) compiling.set(scene, left = renderer.compile(scene, camera))
+  // as three.js's own compileAsync asks, which says so a frame later: that would leave out a frame where the programs are there already
+  for (const m of left) if ((renderer.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram?.isReady() !== false) left.delete(m)
+  if (left.size) repaint(map)
+  return !left.size
 }
 
 const still = <M extends Mesh>(m: M): M => Object.assign(m, { matrixAutoUpdate: false, frustumCulled: false })

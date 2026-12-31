@@ -11,7 +11,7 @@ import { rainColors, RainMap } from './rain-map.ts'
 import { Relief } from './relief.ts'
 import { repaint } from './sight.ts'
 import type { WeatherSky } from './clouds.ts'
-import { vector, type Field, type Layers } from './weather.ts'
+import { vector, type Field } from './weather.ts'
 import { overFragment, overVertex, sheetFragment, sheetVertex, trailFragment, trailVertex } from './weather-shaders.ts'
 
 const half = DataUtils.toHalfFloat
@@ -42,7 +42,12 @@ function ribbons(count: number, segments: number) {
 
 // TP Scene/CloudField.cs and Rendering/Shaders.cs supply the tileable density
 // pattern. The field and the particles use the same local Mercator frame.
-export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky | undefined, layers: Layers, id = 'weather', radar?: RainMap): CustomLayerInterface {
+/**
+ * What of the weather lies on the ground: the clouds' shadows, or the rain, in a radar's colors and falling. They are two layers, as
+ * the shadows are under the clouds, and the rain is over them, the same with clouds and without.
+ */
+export function weatherLayer(map: GlMap, id: string, { grid, rows }: Field, of: { sky: WeatherSky } | { radar: RainMap | undefined }): CustomLayerInterface {
+  const sky = 'sky' in of ? of.sky : undefined, radar = 'sky' in of ? undefined : of.radar
   const flow = texture(grid.size, 4), rain = texture(grid.size, 1), ground = new Relief(map, POINTS)
   rows.forEach((r, i) => {
     const v = vector(r)
@@ -50,14 +55,13 @@ export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky 
     rain.pixels[i] = half(r.rain * 60 / r.minutes)
   })
   const lying = new Scene(), scene = new Scene(), camera = new Camera()
-  const wet = layers.rain && (radar !== undefined || rows.some(r => r.rain > 0))
-  const clouds = layers.clouds && sky !== undefined
+  const wet = !sky && (radar !== undefined || rows.some(r => r.rain > 0))
   const uniforms = {
     place: { value: new Matrix4() }, screen: { value: new Vector2() }, seconds: { value: 0 }, grid: { value: new Vector3() },
     ground: { value: ground.texture }, groundAt: { value: new Vector3() }, rise: { value: new Vector2() }, flow: { value: flow.image }, rainMap: { value: rain.image },
     around: { value: new Vector2(worldIn(grid.step * grid.size), 0) }, sun: { value: new Vector2() }, ...CloudMap.uniforms(), ...RainMap.uniforms(),
     anchor: { value: new Vector2() }, colored: { value: 1 }, lift: { value: 0 }, tilt: { value: 0 },
-    enabled: { value: new Vector3(1, +clouds, +wet) },
+    enabled: { value: new Vector3(1, +!!sky, +wet) },
   }
   const gone: { dispose(): void }[] = [ground, rain.image, flow.image]
   function add(to: Scene, geometry: PlaneGeometry | InstancedBufferGeometry, material: RawShaderMaterial) {
@@ -67,7 +71,7 @@ export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky 
   }
   // What lies on the ground, the clouds' shadows and the rain's colors, is drawn in a picture of its own, with its own depth, and
   // laid over all of the ground: its few points are not the ground's, and drawn into it they went through every hill.
-  const lies = clouds || wet, picture = new WebGLRenderTarget(1, 1), over = new Scene()
+  const lies = sky !== undefined || wet, picture = new WebGLRenderTarget(1, 1), over = new Scene()
   gone.push(picture)
   const laid = new RawShaderMaterial({
     glslVersion: GLSL3, vertexShader: overVertex, fragmentShader: overFragment, uniforms: { picture: { value: picture.texture }, depth: { value: 0.999999 } },
@@ -104,12 +108,9 @@ export function weatherLayer(map: GlMap, { grid, rows }: Field, sky: WeatherSky 
       // and FPV the ground should only receive the cloud shadows.
       const horizon = map.getPitch() + map.getVerticalFieldOfView() / 2 - 90
       u.enabled.value.x = Math.max(0, Math.min(1, (.25 * map.getVerticalFieldOfView() - horizon) / 20))
-      u.enabled.value.y = +clouds
       radar?.lay(u, c.x, c.y, scale)
-      // The rain's colors are at one height: on the clouds. Only a map seen straight from above has them on the ground, as it goes
-      // down through the clouds: there no height shows, and the map is to be read as a radar's.
-      u.colored.value = clouds ? Math.max(0, 1 - map.getPitch() / 15) * (1 - sky.over) : rainColors(map.getPitch())
-      if (clouds) {
+      u.colored.value = rainColors(map.getPitch())
+      if (sky) {
         sky.clouds.lay(u, c.x, c.y, scale, now)
         // the sun is in the northwest, as on the clouds, and half way up
         u.sun.value.set(.6, .8).multiplyScalar(sky.low * c.meterInMercatorCoordinateUnits() / scale)

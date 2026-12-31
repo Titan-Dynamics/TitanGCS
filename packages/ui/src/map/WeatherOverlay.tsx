@@ -1,4 +1,4 @@
-import { MercatorCoordinate, type Map as GlMap } from 'maplibre-gl'
+import { MercatorCoordinate, type CustomLayerInterface, type Map as GlMap } from 'maplibre-gl'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { within } from '@tgcs/core/util/time.ts'
 import { useSetting } from '../stores/index.ts'
@@ -208,7 +208,7 @@ function Conditions({ wind, rain, clouds }: { wind: boolean; rain: boolean; clou
     // the one object stays, as the layers have it
     const has = weatherSky.get(map)
     if (has) Object.assign(has, shown, { rain })
-    else weatherSky.set(map, { ...shown, clouds: made, rain, over: 0 })
+    else weatherSky.set(map, { ...shown, clouds: made, rain })
     useShownSky.setState({ sky: {
       tiers: tiers ?? {}, alone: tiers === null, low: shown.low, base: shown.base,
       forecast: field ? { left: field.grid.left, top: field.grid.top, step: field.grid.step, size: field.grid.size, cloud: Float32Array.from(field.rows, (r) => r.cloud / 100) } : undefined,
@@ -224,20 +224,13 @@ function Conditions({ wind, rain, clouds }: { wind: boolean; rain: boolean; clou
     // another map may show its own by now
     return () => useShownRain.setState((s) => (s.rain === mine ? { rain: undefined } : s))
   }, [rain, radar, field])
-  const seen = shown !== undefined
-  const layer = useRef<{ map: GlMap; id: string }>(undefined)
-  const drop = (old: typeof layer.current) => { if (old?.map.getLayer(old.id)) old.map.removeLayer(old.id) }
-  useEffect(() => {
-    const drawn = field ?? (tiers || radar ? nothing : undefined), old = layer.current
-    if (!active || !drawn) return
-    // the new one is there before the old one goes: its programs are kept then
-    const id = `weather-${++layers}`
-    map.addLayer(weatherLayer(map, drawn, clouds && seen ? weatherSky.get(map) : undefined, { rain, clouds }, id, radar), map.getLayer('clouds') ? 'clouds' : undefined)
-    layer.current = { map, id }
-    drop(old)
-    repaint(map)
-  }, [map, active, field, tiers === undefined || tiers === null, clouds, seen, rain, radar])
-  useEffect(() => () => { drop(layer.current); layer.current = undefined }, [map, active])
+  const seen = clouds && shown !== undefined
+  const under = field ?? (tiers ? nothing : undefined), wet = field ?? (radar ? nothing : undefined)
+  useLayer(map, 'shadows', useMemo(() => (seen && under ? (id) => {
+    const sky = weatherSky.get(map)
+    return sky && weatherLayer(map, id, under, { sky })
+  } : undefined), [map, seen, under]))
+  useLayer(map, 'rain', useMemo(() => (rain && wet ? (id) => weatherLayer(map, id, wet, { radar }) : undefined), [map, rain, wet, radar]))
 
   // Nothing is written on the map, by the maintainer: that corner is ADS-B's. The sources are named in Map Settings.
   const has = [blows && 'wind', active && field && 'forecast', active && clouds && tiers && 'satellites', active && radar && 'radar'].filter(Boolean).join(' ')
@@ -247,6 +240,24 @@ function Conditions({ wind, rain, clouds }: { wind: boolean; rain: boolean; clou
     return () => { delete dataset['weather'] }
   }, [map, has])
   return null
+}
+
+/** A layer of the weather, while there is one to make. clouds.ts has each in its place. */
+function useLayer(map: GlMap, name: string, make: ((id: string) => CustomLayerInterface | undefined) | undefined): void {
+  const has = useRef<string>(undefined), on = make !== undefined
+  useEffect(() => {
+    const id = `${name}-${++layers}`, made = make?.(id), old = has.current
+    if (!made) return
+    // the new one is there before the old one goes: its programs are kept then
+    map.addLayer(made, old && map.getLayer(old) ? old : undefined)
+    has.current = id
+    if (old && map.getLayer(old)) map.removeLayer(old)
+    repaint(map)
+  }, [map, name, make])
+  useEffect(() => () => {
+    if (has.current && map.getLayer(has.current)) map.removeLayer(has.current)
+    has.current = undefined
+  }, [map, on])
 }
 
 /** The rain radar of the map while it is asked for. */

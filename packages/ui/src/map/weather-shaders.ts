@@ -283,7 +283,7 @@ float veil(vec2 p) {
 export const sheetFragment = common + `
 in vec2 local;
 uniform vec2 sun; // from a place to its shadow
-uniform float colored; // how much of the rain's colors are here, and not on the clouds
+uniform float colored; // how much of the rain's colors there is
 out vec4 color;
 ${radarMap}
 ${cloudMap}
@@ -367,7 +367,7 @@ uniform vec2 pixels; // this picture's
 uniform vec4 depths; // the depth of a point w into the view is x+y/w; how far before the ground they are all there; how much hills count
 uniform float reach, strength, high, veiled; // the veil's height, and how much of it there is to see
 uniform float grain; // a pixel of the screen in those of this picture
-uniform float raining, colored; // whether rain is shown, and how much of its colors
+uniform float raining; // whether rain is shown
 uniform vec4 flash; // lightning: where, how far it lights the cloud, and how bright it is
 uniform vec3 fog; // from where to where the haze is, and how much
 uniform vec3 fogColor;
@@ -427,11 +427,8 @@ void main() {
     #ifdef DAYLIGHT
     rgb *= tint;
     #endif
-    // rain cells show on the clouds over them, and from under them these are dark
-    if (rain > 0.) {
-      if (under) rgb *= mix(1.,.45,smoothstep(.2,12.,rain));
-      else { float wet = wetness(rain)*colored; rgb = mix(rgb,precipitation(rain)*mix(.72,1.05,lit),wet); a = max(a,wet*strength*edge); }
-    }
+    // from under them they are dark where it rains
+    if (under) rgb *= mix(1.,.45,smoothstep(.2,12.,rain));
     float before = under ? air : fog.z*smoothstep(fog.x,fog.y,length(look));
     #ifdef DAYLIGHT
     a *= 1.-before*lit; before *= 1.-lit;
