@@ -71,7 +71,7 @@ async function begin(version: string): Promise<void> {
       api_host: HOST, person_profiles: 'identified_only', persistence: 'localStorage', disable_external_dependency_loading: true, advanced_disable_flags: true,
       // the screens are not pages: they have events of their own
       autocapture: true, capture_pageview: false, capture_pageleave: true, disable_session_recording: true, disable_surveys: true, disable_capture_url_hashes: true,
-      before_send: (e) => (e === null || refused() ? null : { ...e, properties: withoutKeys({ ...e.properties, ...now() }) }),
+      before_send: (e) => (e === null || refused() ? null : { ...e, properties: withoutKeys({ ...now(), ...e.properties }) }),
     })
     posthog.register({ app_version: version, app: nativeLinks() ? 'android' : inBrowser ? 'browser' : 'desktop', channel: typeof TGCS_CHANNEL === 'string' && TGCS_CHANNEL === 'release' ? 'release' : 'development' })
     client = posthog
@@ -87,14 +87,19 @@ const themeNow = (): string => {
   const id = readSetting(themeKey, '')
   return id === '' ? 'default' : builtin.has(id) ? id : 'own'
 }
-/** What each event has with it: where the person was. */
+/** What each event has with it: where the person was. What an event says itself goes first: it may have waited for the library. */
 const now = (): Props => ({ $screen_name: useNavigation.getState().screen, form: useForm.getState().form, theme: themeNow(), joined_to_laptop: useLaptop.getState().status === 'joined' })
+
+function opened(screen: string, from?: string): void {
+  track(named(screen, 'opened'), from === undefined ? {} : { from })
+  track('$screen', { $screen_name: screen })
+}
 
 /** What is counted without a call of its own. */
 function follow(): void {
-  track(named(useNavigation.getState().screen, 'opened'))
+  opened(useNavigation.getState().screen)
   useNavigation.subscribe((s, was) => {
-    if (s.screen !== was.screen) track(named(s.screen, 'opened'), { from: was.screen })
+    if (s.screen !== was.screen) opened(s.screen, was.screen)
     const page = s.pages[s.screen]
     if (page !== undefined && page !== was.pages[s.screen]) track(named(s.screen, idOf(page), 'opened'))
   })
