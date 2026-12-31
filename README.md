@@ -50,7 +50,7 @@ missions, parameter files and logs.
 
 ### Simulate
 
-<img alt="SIMULATION: pick a vehicle and a place, and press Start" src=".github/screenshots/simulation.webp">
+<img alt="SITL: pick a vehicle and a place, and press Start" src=".github/screenshots/simulation.webp">
 
 - ArduPilot's own simulator built in: pick a vehicle and a place, press **Start**.
 - Wind, turbulence, speed, swarms, and a simulated TitanLRS link with range and fading.
@@ -68,8 +68,8 @@ missions, parameter files and logs.
 
 <img alt="Recon, Aviator, Neon Dusk and Glacier" src=".github/screenshots/themes.webp">
 
-Six themes, each dark and light: Titan Dynamics, Aviator, Recon, Glacier, Neon Dusk and Burnt Kermit. A theme is a folder
-with a JSON file: [write your own](docs/themes.md).
+Seven themes, each dark and light: Titan Dynamics, Aviator, Recon, Glacier, Neon Dusk, Burnt Kermit and Dark Rouge. A theme
+is a folder with a JSON file: [write your own](docs/themes.md).
 
 ### And
 
