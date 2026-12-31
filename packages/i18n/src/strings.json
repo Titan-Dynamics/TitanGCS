@@ -1152,6 +1152,7 @@
   "Docked modes": ["Modos acoplados", "Modes épinglés", "Angeheftete Modi"],
   "does not allow bulk downloads.": ["no permite descargas en bloque.", "n’autorise pas les téléchargements en masse.", "erlaubt keine Massendownloads."],
   "Does the {0} {1}?": ["Does the {0} {1}?", "Est-ce que le {0} {1} ?", "Does the {0} {1}?"],
+  "Doesn't warn that there is none": ["No avisa de que no hay", "N’avertit pas qu’il n’y en a pas", "Warnt nicht, dass keiner da ist"],
   "Doesn’t fly": ["No vuela", "Ne vole pas", "Fliegt nicht"],
   "Don't Save": ["No guardar", "Ne pas enregistrer", "Nicht speichern"],
   "Don't upload": ["No subir", "Ne pas envoyer", "Nicht hochladen"],

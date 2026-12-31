@@ -14,7 +14,8 @@ Tests: **P** `apps/desktop/tests/planner.spec.ts`, **S** `apps/desktop/tests/sit
 | GCS ID, auto param commit (only with the layout's flag), reset on USB connect | `Planner.tsx`, `host-config.ts`, `connect.ts` | not proven from the page |
 | `Params_BG`, `param_background_others`, `loadwpsonconnect` (on until turned off), rally points and fence after a connect (MainV2.cs doConnect, VehicleParamLoader.cs) | `stores/after-connect.ts` | `after-connect.test.ts` |
 | 2D map settings, track length; joystick once its window exists | `Planner.tsx`, `fly/map/MapSettings.tsx` | not proven from here |
-| Severity, No RC receiver, flight summary on disarm, vario | `planner/SpeechCard.tsx`, `speech/vario.ts` | `planner-page.test.ts`: the vario's tones |
+| No RC receiver, flight summary on disarm | `Planner.tsx` | `planner-restart.spec.ts` |
+| Severity, vario | `planner/SpeechCard.tsx`, `speech/vario.ts` | `planner-page.test.ts`: the vario's tones |
 | Double-click and waypoint click | `Planner.tsx` | not proven |
 | Password for SETUP and CONFIG, TP's hash (`password_protect`, `password`) | `shell/password.tsx`, `shell/navigation.ts` | P: canceled, wrong, right |
 | Profiles: save, replace, load, names, reset. The first of General, which is the first card, by the maintainer | `planner/profiles.ts`, `main/settings.ts` | P: save; `planner-page.test.ts`: names; `apps/desktop/test/settings.test.ts`: files, loading, reset |

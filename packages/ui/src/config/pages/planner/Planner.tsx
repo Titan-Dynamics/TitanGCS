@@ -95,6 +95,7 @@ function General() {
         options={[...(current && !names.includes(current) ? [current] : []), ...names].map((n) => ({ value: n, label: n || 'Default' }))} />
         <Button onClick={() => void saveProfile(names, current).then((saved) => saved && read())}>Save</Button></KeyValue>
       <SettingCheck setting="ask_mode_change">Ask before changing mode</SettingCheck>
+      <SettingCheck setting="SHOWAGAIN_FlightSummary" first>Show a flight summary on disarm</SettingCheck>
       <SettingCheck setting={ALT_AMSL} tip="In place of above home">Show altitude above sea level (AMSL)</SettingCheck>
       <Checkbox checked={protectedNow} onChange={(on) => void protect(on)}>Password protect setup and settings</Checkbox>
       <Checkbox checked={!refused} onChange={(on) => setRefused(!on)} tip="Which screens and tools are used, under a random id">Share anonymous usage data</Checkbox>
@@ -124,6 +125,7 @@ export default function Planner() {
             <SettingCheck setting="Params_BG">Load active vehicle's params in background</SettingCheck>
             <SettingCheck setting="param_background_others" first>Load other vehicle's params in background</SettingCheck>
             <SettingCheck setting="CHK_resetapmonconnect" tip="Pulses DTR as a serial port opens. Leave off for an ESP32 or ELRS TX, which it would reset">Reboot board on serial connect (DTR)</SettingCheck>
+            <SettingCheck setting="norcreceiver" tip="Doesn't warn that there is none">No RC receiver</SettingCheck>
             <GcsId onCard />
           </Card>
           <Card title="Default display units">

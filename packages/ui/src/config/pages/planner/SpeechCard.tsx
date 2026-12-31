@@ -61,8 +61,6 @@ export function SpeechCard() {
   const [on, setOn] = useSetting('speechenable', false)
   const [armedOnly, setArmedOnly] = useSetting('speech_armed_only', false)
   const [severity, setSeverity] = useSetting('severity', 4)
-  const [noRc, setNoRc] = useSetting('norcreceiver', false)
-  const [summary, setSummary] = useSetting('SHOWAGAIN_FlightSummary', true)
   const [voice, setVoice] = useSetting(voiceKey, '')
   const vario = useVario((s) => s.running)
   const [list, setList] = useState(voices)
@@ -96,8 +94,6 @@ export function SpeechCard() {
         <Button disabled={!list.length} onClick={() => void test()}>Test</Button></KeyValue>
       <KeyValue name="Severity shown and spoken"><Select label="Severity" onCard width={190} value={severity} onChange={setSeverity}
         options={severities.map((s, value) => ({ value, label: value === 0 ? s : value === 7 ? 'Everything' : `${s} and above` }))} /></KeyValue>
-      <Checkbox checked={noRc} onChange={setNoRc}>No RC receiver</Checkbox>
-      <Checkbox checked={summary} onChange={setSummary}>Show a flight summary on disarm</Checkbox>
       <KeyValue name="Vario: the climb rate as a tone"><Button onClick={toggleVario}>{vario ? 'Stop vario' : 'Start vario'}</Button></KeyValue>
     </Card>
   )
