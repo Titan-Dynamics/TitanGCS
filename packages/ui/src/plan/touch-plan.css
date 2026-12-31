@@ -10,9 +10,10 @@
 .tplan:not([data-upright]) .plan-kind{padding-top:8px}
 .tplan .plan-kind>.seg{flex:1 1 0;width:auto;min-width:0}
 .tplan .plan-kind>.ib{width:52px;height:52px;border-radius:var(--r3)}
-.tplan-list:not(.settings) .plan-bar>:not(span:has(.tag),.tag){display:none}
+.tplan-list:not(.settings) .plan-bar>:not(.tag){display:none}
 .tplan-list:not(.settings) .plan-bar{min-height:0;padding:0 8px 4px}
 .tplan-list.settings .plan-bar{max-height:50%;overflow:auto}
+.tplan .plan-bar button.tag{height:36px;padding:0 12px;font-size:13px}
 .tplan .plan-list>.head{height:44px}
 .tplan .plan-map .credit{bottom:calc(var(--plan-foot) + 36px);left:12px;right:auto;font-size:9px}
 .tplan .tmap-right{top:8px;bottom:auto}

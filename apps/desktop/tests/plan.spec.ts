@@ -440,8 +440,10 @@ test.describe('a mission that leaves the fence', () => {
   test('is not said to be without problems', SMOKE, async ({ started: { page } }) => {
     await open(page)
     await expect(page.getByRole('region', { name: 'Terrain profile' })).toContainText('Outside fence: 3, 4')
-    await expect(page.locator('.plan-bar')).toContainText('Outside fence: 3, 4')
-    await expect(page.locator('.plan-bar')).not.toContainText('no problems')
+    // what is wrong is listed, and a press on it goes to the waypoint
+    await page.locator('.plan-bar').getByRole('button', { name: 'Outside fence: 3, 4' }).click()
+    await page.getByRole('menuitem', { name: 'Outside fence: 3, 4' }).click()
+    await expect(page.locator('.wp-card.on').getByRole('button', { name: 'Delete 3' })).toBeVisible()
   })
 })
 
