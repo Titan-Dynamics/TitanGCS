@@ -85,7 +85,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
                 <Toggle label={label} setting={key} />
               </div>
             ))}
-            <Line label="Line length"><NumberField value={length} onChange={setLength} min={0} max={2000} step={10} width={110} unit="px" aria-label="Line length" /></Line>
+            <Line label="Line length (px)"><NumberField value={length} onChange={setLength} min={0} max={2000} step={10} width={110} aria-label="Line length (px)" /></Line>
           </Group>
           <Group title="Vehicle">
             <Amount label="Camera FoV" setting={keys3D.fov} first={in3D.fov} min={30} max={120} step={5} decimals={0} unit="°" />
@@ -109,7 +109,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
           <Group title="Map">
             <Line label="Type"><ProviderPicker /></Line>
             <Line label="Elevation" info="Ground heights for the map. Fused: SRTM up close, Mapzen farther out and where SRTM has none. SRTM: 30 m detail, large downloads. Mapzen: worldwide, small downloads. Vehicles are always sent SRTM."><Select label="Elevation" value={elevationSource(elevation)} onChange={setElevation} width={150} options={ELEVATION_SOURCES.map((v) => ({ value: v, label: v }))} /></Line>
-            <Line label="Track length"><NumberField value={track} onChange={setTrack} min={100} max={200000} step={100} width={110} aria-label="Track length" /></Line>
+            <Line label="Track length (points)"><NumberField value={track} onChange={setTrack} min={100} max={200000} step={100} width={110} aria-label="Track length (points)" /></Line>
             <Line label="Map access"><Select label="Map access" value={access} onChange={setAccess} width={150} options={[{ value: 'ServerAndCache', label: 'Server and cache' }, { value: 'ServerOnly', label: 'Server only' }, { value: 'CacheOnly', label: 'Cache only' }]} /></Line>
             <div className="fx g8">
               <Button className="grow" onClick={() => void openCache()}>Cache folder</Button>
