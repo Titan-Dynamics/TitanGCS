@@ -92,7 +92,7 @@ map, from above alone and north up, with pictures as fine as Full's.
 
 - It has no ground with heights, and all that is on it lies on it. The vehicle is a picture of its model from right above, made
   once and turned to its heading (`map/VehicleSprites.tsx`), and the aircraft around are flat pictures in place of models
-  (`map/airspace/sheet.ts`, `map/models/flat.ts`).
+  (`map/airspace/sheet.ts`, `map/models/flat.ts`). Propagation colors the ground all the same.
 - Of the weather it has the rain alone, as Full has it from above, and there is no time of day. What was chosen of them is
   there again with Full.
 - The middle button does nothing there, and two fingers on a trackpad zoom, with Trackpad controls off. Re-center first brings
@@ -102,7 +102,8 @@ map, from above alone and north up, with pictures as fine as Full's.
   Measured with the made-up vehicle flying at zoom 15 and aircraft around it (hidden window, 1440 × 900 at 150 %, Intel Arc B390,
   2026-12-31), the graphics card's 3D use of the app alone: 18.6% with Full, 7.4% with Limited and 7.5% with its rain.
 
-`apps/desktop/tests/quality.spec.ts`, `apps/desktop/tests/weather.spec.ts`, `packages/ui/test/pace.test.ts`.
+`apps/desktop/tests/quality.spec.ts`, `apps/desktop/tests/weather.spec.ts`, `packages/ui/test/pace.test.ts`,
+`packages/ui/test/terrain-colors.test.ts`.
 
 ## The ground round the camera
 

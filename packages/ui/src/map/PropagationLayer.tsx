@@ -6,7 +6,7 @@ import { readField, services, useField, useSelectedKey, useSetting, useUnits } f
 import { nearArea } from './area.ts'
 import { circlePoints, collection, GeoLayer, lineFeature } from './layers.tsx'
 import { useMap, type LngLat } from './MapView.tsx'
-import { COLORS, colorSource, LOWEST } from './terrain.ts'
+import { COLORS, LOWEST, setColors } from './terrain.ts'
 import { slot } from '../theme/tokens.ts'
 
 interface Home { lat: number; lng: number; alt: number }
@@ -103,11 +103,11 @@ function TerrainColors({ mode }: { mode: 'clearance' | 'height' }) {
   useEffect(() => {
     const remove = () => {
       if (map.getLayer(ID)) map.removeLayer(ID)
-      if (map.getSource(COLORS)) map.removeSource(COLORS)
+      setColors(map, false)
     }
     const place = () => {
       remove()
-      map.addSource(COLORS, colorSource())
+      setColors(map, true)
       // over the base map and under everything else
       const above = map.getStyle().layers.find((l) => l.id !== 'ground' && !l.id.startsWith('base:'))?.id
       map.addLayer({ id: ID, type: 'color-relief', source: COLORS, paint: { 'color-relief-color': ramp(latest.current) } }, above)

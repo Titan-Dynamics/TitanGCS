@@ -18,7 +18,8 @@ const FINEST: Record<ElevationSource, number> = { SRTM: 13, Mapzen: 15, Fused: 1
 const AGAIN_MS = 4000
 /** a finer tile comes this long after the coarsest one of its ground, and no longer waits for one than the second number */
 const AFTER_MS = 60, WAIT_MS = 2000
-const maps = new Set<GlMap>()
+/** the maps whose ground is made of the heights, and those that have the terrain's colors, which a flat one has too */
+const maps = new Set<GlMap>(), colored = new Set<GlMap>()
 let version = 0, again: ReturnType<typeof setTimeout> | undefined
 
 /**
@@ -42,7 +43,7 @@ export const demSource = (from = elevationSource(readSetting(ELEVATION_SOURCE, '
  */
 export const COLORS = 'terrain-colors'
 const colorTiles = (): string[] => [`dem://${version}/known/{z}/{x}/{y}`]
-export const colorSource = (): RasterDEMSourceSpecification => ({ ...demSource(), minzoom: LOWEST, tiles: colorTiles() })
+const colorSource = (): RasterDEMSourceSpecification => ({ ...demSource(), minzoom: LOWEST, tiles: colorTiles() })
 
 /** Heights as Terrarium has them: red and green the whole meters above -32768, blue the 256ths. Sea and what isn't known are at `none`. */
 export function terrarium(heights: Float32Array, none = 0): Uint8ClampedArray<ArrayBuffer> {
@@ -75,8 +76,8 @@ function lacks(source: keyof typeof lacking, key: string, at: At | undefined): v
 export const waitingHeights = (): number => lacking[DEM].size
 function refresh(): void {
   again = lacking[DEM].size + lacking[COLORS].size > 0 ? setTimeout(refresh, AGAIN_MS) : undefined
-  for (const m of maps) {
-    for (const source of [DEM, COLORS] as const) try { if (lacking[source].size > 0 && m.getSource(source)) m.refreshTiles(source, [...lacking[source].values()]) } catch { /* gone */ }
+  for (const [source, on] of [[DEM, maps], [COLORS, colored]] as const) {
+    for (const m of on) try { if (lacking[source].size > 0 && m.getSource(source)) m.refreshTiles(source, [...lacking[source].values()]) } catch { /* gone */ }
   }
 }
 
@@ -192,4 +193,15 @@ export function setTerrain(map: GlMap, on: boolean): void {
     if (map.getTerrain()) map.setTerrain(null)
   }
 }
-export const forget = (map: GlMap): void => { maps.delete(map) }
+/** Puts the heights for the terrain's colors on a map, anew if it has them, or takes them off it. */
+export function setColors(map: GlMap, on: boolean): void {
+  if (map.getSource(COLORS)) map.removeSource(COLORS)
+  if (!on) return void colored.delete(map)
+  register()
+  colored.add(map)
+  map.addSource(COLORS, colorSource())
+}
+export const forget = (map: GlMap): void => {
+  maps.delete(map)
+  colored.delete(map)
+}
