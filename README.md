@@ -32,9 +32,16 @@ missions, parameter files and logs.
 - **Your dashboard.** Tiles with trends, bars, units and warning levels. Tabs dock, move and pop out into windows.
 - **Many vehicles.** Several links at once, several vehicles on each, formations and swarms.
 
+### Watch the weather
+
+<img alt="Clouds, rain, wind, and all three over Europe" src=".github/screenshots/weather.webp">
+
+- Clouds from satellites, rain from radars and wind from 10 m to 12 km up, on the 2D and the 3D map.
+- A time of day, with its sun, sky and light.
+
 ### Plan
 
-<img alt="PLAN: a mission on satellite imagery, with its terrain profile" src=".github/screenshots/plan.webp">
+<img alt="PLAN: a mission in 3D, with its fences, rally points and terrain profile" src=".github/screenshots/plan.webp">
 
 - Missions, fences and rally points, checked against the terrain and the fence as you draw.
 - Survey grids with camera footprints, a terrain profile, and mission files that Mission Planner reads too.
@@ -148,6 +155,9 @@ with your version filled in.
 - Motor diagrams: [ArduPilot documentation](https://ardupilot.org/copter/docs/connect-escs-and-motors.html) (CC BY-SA 3.0)
 - Live traffic: [adsb.fi](https://adsb.fi) open data, for personal, non-commercial use
 - Airports: [OurAirports](https://ourairports.com/data/) (public domain). US flight restrictions: [FAA](https://tfr.faa.gov/)
+- Weather: clouds from [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/) and [EUMETSAT](https://view.eumetsat.int), rain from
+  [RainViewer](https://www.rainviewer.com), wind from NOAA's GFS and forecasts from [Open-Meteo](https://open-meteo.com).
+  RainViewer and Open-Meteo are for non-commercial use
 - Map imagery belongs to its providers, who are named on the map
 
 ## License
