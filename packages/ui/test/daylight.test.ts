@@ -1,7 +1,8 @@
-/** The Time of day of the tilted map: where the sun is, and what its light makes of the ground and the clouds. map/daylight.ts */
+/** The Time of day of the map: where the sun is, and what its light makes of the ground and the clouds. map/daylight.ts */
+import type { Map as GlMap } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
 import { AFTERNOON, GOLDEN_HOUR, lightOf, OFF, REALTIME, SET_TIME, skyLight, sunFor } from '@tgcs/core/map3d/daylight.ts'
-import { clockOf, partOf } from '../src/map/daylight.ts'
+import { clockOf, litOf, partOf, skyReady, tiltOf } from '../src/map/daylight.ts'
 import { cameraLight, exposureOf, PLAIN, shown, type CameraLight } from '../src/sitl/camera/light.ts'
 
 const now = new Date('2026-12-30T03:00:00Z'), [lat, lng] = [-27.5, 153]
@@ -56,6 +57,16 @@ describe('the time of day', () => {
     // no sun is seen, and the picture is let be dark
     expect([night.disc, night.meter < PLAIN.meter]).toEqual([0, true])
   })
-  it('comes in with the tilt', () => { expect(partOf([0.5, 1, 1.2], 0.5)).toEqual([0.75, 1, 1.1]) })
+  it('lights the ground from straight above as at a tilt, where alone there is a sky', () => {
+    const at = (pitch: number) => ({ getPitch: () => pitch, terrain: { _fboDepthTexture: { texture: {} } } }) as unknown as GlMap
+    const [above, tilted] = [at(0), at(50)]
+    expect([litOf(above), litOf(tilted)]).toEqual([0, 0])
+    for (const map of [above, tilted]) skyReady(map, true)
+    expect([litOf(above), litOf(tilted)]).toEqual([1, 1])
+    expect([tiltOf(above), tiltOf(tilted)]).toEqual([0, 1])
+    skyReady(above, false)
+    expect(litOf(above)).toBe(0)
+  })
+  it('tints as far as the map has the light', () => { expect(partOf([0.5, 1, 1.2], 0.5)).toEqual([0.75, 1, 1.1]) })
   it('writes the hour as a clock', () => { expect([0, 6.25, 17, 23.999, 24].map(clockOf)).toEqual(['00:00', '06:15', '17:00', '24:00', '24:00']) })
 })

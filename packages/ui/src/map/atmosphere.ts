@@ -1,10 +1,10 @@
 /**
- * The sky of the tilted map as the air scatters the light of a sun that is somewhere (daylight.ts), and the ground in that light and
+ * The sky of the map as the air scatters the light of a sun that is somewhere (daylight.ts), and the ground in that light and
  * through that air: under a low sun and by night as a simulated vehicle's camera has them (sitl/camera), and under a high one with a sky
  * of its own. By the maintainer it is to cost little: that sky is one picture of 128 points each way, made again only as the
  * sun, the eye's height or the haze changes, and the screen is gone over once, where the ground is and where it is not. The
- * Decorative clouds are of the same pass (made-clouds.ts). From straight above nothing of it is drawn, and with Time of day Off
- * the layer is not on the map (clouds.ts).
+ * Decorative clouds are of the same pass (made-clouds.ts). From straight above there is no sky, and the ground is in the same light. With
+ * Time of day Off the layer is not on the map (clouds.ts).
  */
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as GlMap } from 'maplibre-gl'
 import {
@@ -21,6 +21,7 @@ import { standard } from '../theme/builtin.ts'
 import { rgbOf, type TokenName } from '../theme/tokens.ts'
 import { bakeFragment, fullVertex, groundFragment, skyFragment } from './atmosphere-shaders.ts'
 import { daylightOf, SKY_FROM, skyReady, tiltOf, timeOfDay } from './daylight.ts'
+import { viewAltitude } from './camera.ts'
 import { cloudKind } from './cloud-setting.ts'
 import { driftDelay } from './drift.ts'
 import { cameraEye } from './eye.ts'
@@ -60,7 +61,7 @@ function parts() {
   const baked = { depth: { value: 0 }, sun: { value: new Vector3() }, eyeAlt: { value: 0 }, mie: { value: 0 } }
   const u = {
     depth: { value: 0.999999 }, ray0: { value: new Vector3() }, rayX: { value: new Vector3() }, rayY: { value: new Vector3() }, skyMap: { value: picture.texture }, sunAt: { value: new Vector2() },
-    night: { value: 0 }, stopped: { value: 1 }, exposure: { value: 1 }, amount: { value: 0 }, white: { value: new Vector3() }, themeTop: { value: new Vector3() }, themeHorizon: { value: new Vector3() },
+    night: { value: 0 }, stopped: { value: 1 }, exposure: { value: 1 }, amount: { value: 0 }, above: { value: 0 }, column: { value: 0 }, white: { value: new Vector3() }, themeTop: { value: new Vector3() }, themeHorizon: { value: new Vector3() },
     eye: { value: new Vector3() }, groundDepth: { value: new ExternalTexture() }, wRow: { value: new Vector4() }, depths: { value: new Vector2() }, edge: { value: new Vector2() }, haze: { value: new Vector2() }, high: { value: 0 }, opened: { value: 1 }, flatLit: { value: 1 }, u_disc: { value: 1 }, u_sun: { value: new Vector3() }, u_sunlight: { value: new Vector3() }, u_sky_top: { value: new Vector3() }, u_sky_toward: { value: new Vector3() }, u_sky_away: { value: new Vector3() }, u_cloudlight: { value: new Vector3() }, sunColor: { value: new Vector3() }, frame: { value: null as FramebufferTexture | null },
     u_noise: { value: null as DataTexture | null }, u_cloud: { value: new Vector2() }, u_cloud_at: { value: [0, 1, 2, 3].map(() => new Vector2()) }, eyeHigh: { value: 0 },
   }
@@ -143,7 +144,7 @@ export class Atmosphere implements CustomLayerInterface {
     clearTimeout(this.#timer)
     this.drawn = undefined
     const map = this.#map, amount = tiltOf(map), depth = groundDepthOf(map)
-    if (amount <= 0 || !depth) return
+    if (!depth) return
     const rays = raysOf(map, args.defaultProjectionData.mainMatrix)
     if (!rays) return
     const renderer = rendererOf(map, gl)
@@ -155,8 +156,8 @@ export class Atmosphere implements CustomLayerInterface {
     const made = isReady(map, renderer, bake, this.#camera)
     renderer.setRenderTarget(null)
     if (!isReady(map, renderer, scene, this.#camera) || !made) return
-    const thick = haze(), { light, seen, exposure } = daylightOf(map, thick), air = airOf(map)
-    if (light.high > 0) this.#bake(renderer, light, rays.eye[2], mieOf(thick))
+    const thick = haze(), high = viewAltitude(map), { light, seen, exposure } = daylightOf(map, thick, high), air = airOf(map)
+    if (light.high > 0) this.#bake(renderer, light, high, mieOf(thick))
     u.ray0.value.set(...rays.ray0)
     u.rayX.value.set(...rays.rayX)
     u.rayY.value.set(...rays.rayY)
@@ -173,6 +174,9 @@ export class Atmosphere implements CustomLayerInterface {
     // from far out it is thinner, or all of the ground would be in it
     const grown = Math.max(1, 2 ** (0.65 * (THINS - map.getZoom())))
     u.haze.value.set(dimOf(thick) / grown, 1 / (AIR_HEIGHT * grown))
+    // straight down it is all the air over the ground at the middle of the view, whose camera is too far off to measure it by
+    u.above.value = 1 - amount
+    u.column.value = dimOf(thick) * AIR_HEIGHT * Math.exp(-Math.max(0, map.queryTerrainElevation(map.getCenter()) ?? 0) / (AIR_HEIGHT * grown))
     u.high.value = light.high
     // a camera that has the sun in its picture lets less of the light in
     const [round, up] = light.sunAt, sunIn = glareAt(onScreen(rays, [Math.cos(up) * Math.cos(round), Math.cos(up) * Math.sin(round), Math.sin(up)]), light).all

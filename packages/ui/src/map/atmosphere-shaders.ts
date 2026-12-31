@@ -1,4 +1,4 @@
-/** The shaders of the tilted map's sky (atmosphere.ts), in meters east, north and up of the place under the eye, the heights over the sea. */
+/** The shaders of the map's sky and of its ground's light (atmosphere.ts), in meters east, north and up of the place under the eye, the heights over the sea. */
 import { AIR } from '@tgcs/core/map3d/sun.ts'
 import { lensFlare, madeClouds, madeSky } from './made-clouds.ts'
 
@@ -79,6 +79,7 @@ in vec2 ndc;
 uniform vec3 ray0, rayX, rayY;
 uniform sampler2D skyMap;
 uniform vec2 sunAt; // towards the sun, round and up, in radians
+uniform float above; // 1 looking straight down on the map, 0 at a tilt
 uniform float night, stopped, exposure, amount, high, opened; // exposure and opened: how much light each of the two skies lets in
 uniform vec3 white, themeTop, themeHorizon; // the white balance, and what the theme makes of the sky
 out vec4 color;
@@ -120,9 +121,9 @@ vec3 shown(vec3 c, vec3 theme, float air) {
 vec3 themeAt(float up) { return mix(themeHorizon,themeTop,smoothstep(0.,.6,up)); }
 vec3 taken(vec3 c, float up) { return shown(c,themeAt(up),1.); }
 // The other sky's light on the screen: the cameras' sensor (sitl/camera/shaders.ts cameraFragment). No theme colors it: it is to be
-// what the camera shows beside it.
+// what the camera shows beside it. A map seen from above is no picture through a lens: its corners are as bright as its middle.
 vec3 sensed(vec3 c) {
-  c = pow(1.-exp(-max(c,0.)*cornered(ndc,length(rayX)/length(rayY))*opened*1.35),vec3(1./2.2));
+  c = pow(1.-exp(-max(c,0.)*mix(cornered(ndc,length(rayX)/length(rayY)),1.,above)*opened*1.35),vec3(1./2.2));
   c = mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.1);
   return clamp(c+(hash(gl_FragCoord.xy)-.5)/255.,0.,1.);
 }
@@ -283,6 +284,7 @@ uniform float flatLit; // how much of it level ground takes, of what it does in 
 uniform sampler2D groundDepth, frame;
 uniform vec4 wRow; // how far into the view a point is: w
 uniform vec2 depths, edge; // the depth of a point w into the view is x+y/w; from where to where the ground goes into the sky, in w
+uniform float column; // how much air there is straight down
 uniform vec2 haze; // 1 / meters through which sea level's air dims by e, 1 / meters over which it thins by e
 // How far into the view the ground is at a point of the screen; none: NONE. Also where it is further than anything is drawn: from
 // the vehicle the depth is of centimeters to 300 km, and by the horizon its steps are so long that the last is endlessly far.
@@ -317,9 +319,14 @@ void main() {
   }
   // the air between: what is far keeps less of its own light, blue first, and has the sky's of that side in its place
   float a = tall*haze.y, b = eye.z*haze.y, up = b-a, air = far*haze.x*(abs(up) > .001 ? (exp(-a)-exp(-b))/up : exp(-a));
+  air = mix(air,column,above);
   vec3 keep = exp(-air*vec3(.8,1.,1.45)), own = pow(was,vec3(2.2)), sum = vec3(0.);
   // where the map stops drawing the ground it is all sky
   float gone = smoothstep(edge.x,edge.y,w)*(1.-smoothstep(.17,.34,-d.z)), airy = mix(1.-keep.g,1.,gone);
+  // The sky of that side, and looking down, where all sides meet, that across from the sun's: each side's own went round the
+  // place under the eye as a wheel.
+  vec3 side = normalize(vec3(d.xy+vec2(1e-5,0.),max(d.z,0.))), across = normalize(vec3(-u_sun.y+1e-4,u_sun.x,0.));
+  float down = smoothstep(.9,.99,-d.z);
   // the theme's colors are the air's, as the sky has them, and not the ground's
   vec3 theme = mix(vec3(1.),themeAt(d.z),airy);
   if (high > 0.) {
@@ -328,16 +335,17 @@ void main() {
     vec3 around = (.55*skyAt(vec3(0.,0.,1.))+.45*skyAt(vec3(-u_sun.xy,.35)))/stopped;
     around = mix(around,vec3(dot(around,vec3(.2126,.7152,.0722))),mix(.9,.72,smoothstep(.05,.35,u_sun.z)));
     vec3 lit = mix(sunColor,vec3(dot(sunColor,vec3(.3,.5,.2))),.2)*max(0.,(dot(n,u_sun)+.45)/1.45)*1.05+around;
-    sum += high*shown(mix(own*lit*keep+airAt(d)*(1.-keep),airAt(d),gone),theme,airy);
+    vec3 fog = mix(airAt(side),airAt(across),down);
+    sum += high*shown(mix(own*lit*keep+fog*(1.-keep),fog,gone),theme,airy);
   }
   if (high < 1.) {
     // as the cameras light it, and by night never darker than what can be read
     float raised = max(u_sun.z,.3), relief = mix(1.,clamp((dot(n,u_sun)+raised-u_sun.z)/raised,.3,1.6),.6);
     // the clouds are between it and the sun
     float shadow = u_cloud.y > 0. ? 1.-.62*cloudCover(d.xy*far+u_sun.xy*(max(u_cloud.x-tall,0.)/raised)) : 1.;
-    vec3 lit = 3.4*(u_sunlight*vec3(1.,.95,.87)*relief*shadow*.8*flatLit+u_sky_top*vec3(.5,.62,.8)*.24), fog = skyColor(normalize(vec3(d.xy,max(d.z,0.))));
+    vec3 lit = 3.4*(u_sunlight*vec3(1.,.95,.87)*relief*shadow*.8*flatLit+u_sky_top*vec3(.5,.62,.8)*.24), fog = mix(skyColor(side),skyColor(across),down);
     lit *= max(1.,night*.2/opened/max(dot(lit,vec3(.2126,.7152,.0722)),1e-4));
     sum += (1.-high)*sensed(mix(own*lit*keep+fog*(1.-keep),fog,gone));
   }
-  color = vec4(mix(was,sum,amount),1.);
+  color = vec4(sum,1.);
 }`

@@ -23,8 +23,8 @@ import { onSettings, readSetting } from '../stores/settings.ts'
 import { useVehicles } from '../stores/vehicles.ts'
 import { rgbOf } from '../theme/tokens.ts'
 import { Atmosphere, ATMOSPHERE } from './atmosphere.ts'
-import { viewHeight } from './camera.ts'
-import { daylightOf, HOUR, partOf, skyOf, timeOfDay } from './daylight.ts'
+import { viewAltitude, viewHeight } from './camera.ts'
+import { daylightOf, HOUR, litOf, partOf, timeOfDay } from './daylight.ts'
 import { driftDelay } from './drift.ts'
 import { cameraEye } from './eye.ts'
 import { baseOf } from './poses.ts'
@@ -221,7 +221,7 @@ class Clouds implements CustomLayerInterface {
       const noon = (c.y < 0.5 ? 150 : 30) * DEG, up = SUN * DEG
       u.sun.value.set(Math.sin(noon) * Math.cos(up), -Math.cos(noon) * Math.cos(up), Math.sin(up), reach / meter)
       if (this.#lit) {
-        const { light, clouds: tint } = daylightOf(map, haze()), part = skyOf(map)
+        const { light, clouds: tint } = daylightOf(map, haze(), viewAltitude(map)), part = litOf(map)
         u.tint.value.set(...partOf(tint, part))
         u.lit.value = part
         if (part > 0) u.sun.value.set(light.dir[0], -light.dir[1], light.dir[2], reach / meter)

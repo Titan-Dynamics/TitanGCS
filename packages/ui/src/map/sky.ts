@@ -3,7 +3,7 @@ import type { Map as GlMap, SkySpecification } from 'maplibre-gl'
 import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { readSetting } from '../stores/index.ts'
 import { rgbOf, type TokenName } from '../theme/tokens.ts'
-import { hazeOf, skyOf, timeOfDay } from './daylight.ts'
+import { hazeOf, litOf, timeOfDay } from './daylight.ts'
 import { cameraEye } from './eye.ts'
 import type { Air } from './fog.ts'
 import { glCameraOf } from './internals.ts'
@@ -35,5 +35,5 @@ export function airOf(map: GlMap): Air {
   const color = rgbOf('map.sky3d.horizon').map((v) => (v * 0.5 + 127.5) / 255) as unknown as Air['color']
   // where MapLibre stops drawing the ground, in its own units (6.22 Camera.projectedCamera.farZ, as camera.ts depthRange reaches its camera)
   const far = glCameraOf(map)?.projectedCamera?.farZ ?? Infinity
-  return { color, metersPerUnit: metersPerPixel(map.getCenter().lat, map.getZoom()), invReach: 1 / (50_000 * (1 - 0.75 * haze())), invHeight: 1 / AIR_HEIGHT, eye: cameraEye(map).alt, far, amount: 1 - skyOf(map) }
+  return { color, metersPerUnit: metersPerPixel(map.getCenter().lat, map.getZoom()), invReach: 1 / (50_000 * (1 - 0.75 * haze())), invHeight: 1 / AIR_HEIGHT, eye: cameraEye(map).alt, far, amount: 1 - litOf(map) }
 }

@@ -1,7 +1,7 @@
 /**
- * The Time of day of Map Settings: where the sun is over the tilted map, and what its light makes of the sky (atmosphere.ts),
- * the ground and the clouds (clouds.ts). From straight above the map is a map, and its light that of its pictures. Off, by
- * the maintainer, is the map as it was before this, and costs nothing: no layer, no pass, and the same shaders.
+ * The Time of day of Map Settings: where the sun is over the map, and what its light makes of the sky (atmosphere.ts),
+ * the ground and the clouds (clouds.ts). The ground has it in every view, by the maintainer: from straight above too, where
+ * there is no sky. Off, by the maintainer, is the map as it was before this, and costs nothing: no layer, no pass, and the same shaders.
  */
 import type { Map as GlMap } from 'maplibre-gl'
 import { AFTERNOON, HOUR_DEFAULT, lightOf, OFF, REALTIME, SET_TIME, sunFor, type Light, type Rgb } from '@tgcs/core/map3d/daylight.ts'
@@ -23,10 +23,10 @@ export interface Daylight { light: Light; seen: CameraLight; exposure: number; c
 /** the sky is that of an eye no higher than this, in meters: from further up it would be black */
 export const SKY_FROM = 9000
 const last = new WeakMap<GlMap, { of: string; is: Daylight }>()
-/** The light over a map's camera now; worked out again only as something of it changes. */
-export function daylightOf(map: GlMap, haze: number): Daylight {
+/** The light over a map's camera now, `high` meters above the sea (camera.ts viewAltitude); worked out again only as something of it changes. */
+export function daylightOf(map: GlMap, haze: number, high: number): Daylight {
   const eye = cameraEye(map), kind = timeOfDay(), hour = kind === SET_TIME ? readSetting(HOUR, HOUR_DEFAULT) : 0, now = new Date()
-  const alt = Math.round(Math.min(Math.max(eye.alt, 0), SKY_FROM) / 50) * 50, lat = Math.round(eye.lat * 20) / 20, lng = Math.round(eye.lng * 20) / 20
+  const alt = Math.round(Math.min(Math.max(high, 0), SKY_FROM) / 50) * 50, lat = Math.round(eye.lat * 20) / 20, lng = Math.round(eye.lng * 20) / 20
   const of = [kind, hour, alt, lat, lng, haze, kind === REALTIME ? Math.floor(now.getTime() / 10_000) : 0].join(), was = last.get(map)
   if (was?.of === of) return was.is
   const seen = cameraLight(kind, hour, lat, lng, now), exposure = exposureOf(seen), day = exposureOf(cameraLight(AFTERNOON, hour, lat, lng, now))
@@ -37,15 +37,15 @@ export function daylightOf(map: GlMap, haze: number): Daylight {
   return is
 }
 
-/** from which tilt the sky and its light come in, and at which they are all there, in degrees */
+/** from which tilt the sky comes in, and at which it is all there, in degrees */
 const TILT = [1, 10] as const
 const ready = new WeakSet<GlMap>()
-/** Whether a map's sky is drawn (atmosphere.ts): until it is, and with Off, it has MapLibre's. */
+/** Whether a map's sky and the light on its ground are drawn (atmosphere.ts): until they are, and with Off, it has MapLibre's sky and the plain haze. */
 export const skyReady = (map: GlMap, is: boolean): void => void (is ? ready.add(map) : ready.delete(map))
 const tilted = (pitch: number): number => { const t = Math.min(1, Math.max(0, (pitch - TILT[0]) / (TILT[1] - TILT[0]))); return t * t * (3 - 2 * t) }
-/** How much of a map's view is a scene, 0..1: none of it from straight above. */
-export const tiltOf = (map: GlMap): number => (groundDepthOf(map) ? tilted(map.getPitch()) : 0)
-/** How much of the sky and its light a map's view has now, 0..1: the plain sky and haze have the rest. */
-export const skyOf = (map: GlMap): number => (ready.has(map) ? tiltOf(map) : 0)
-/** A tint, as far as the view has it. */
+/** How much of the sky a map's view has, 0..1: none of it from straight above. */
+export const tiltOf = (map: GlMap): number => tilted(map.getPitch())
+/** How much of the light is on a map's ground and clouds now, 0 or 1, however it is tilted: without it they have the plain haze. */
+export const litOf = (map: GlMap): number => (ready.has(map) && groundDepthOf(map) ? 1 : 0)
+/** A tint, as far as the map has it. */
 export const partOf = (tint: Rgb, amount: number): Rgb => tint.map((v) => 1 + (v - 1) * amount) as Rgb

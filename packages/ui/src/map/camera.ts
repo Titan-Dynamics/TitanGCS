@@ -66,6 +66,8 @@ export function viewHeight(map: GlMap): number {
   if (!free(map)) return cameraEye(map).alt - map.getCenterElevation()
   return eyeDistance(map.getZoom(), FOV, map.getCenter().lat, map.getContainer().clientHeight || 1) * Math.cos(map.getPitch() * DEG)
 }
+/** The same above the sea: how high the light and the sky are to be for (daylight.ts), and not the camera's own height, a hundred kilometers from above. */
+export const viewAltitude = (map: GlMap): number => viewHeight(map) + map.getCenterElevation()
 /** While a camera is driven its angle of view and depth are the driver's, and it may come nearer than the map's own views do. */
 export const setDriven = (map: GlMap, on: boolean): void => {
   const c = cameraOf(map)
