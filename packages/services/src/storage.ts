@@ -2,7 +2,7 @@
 import type { Progress } from '@tgcs/core/api/link.ts'
 import type { StorageKind } from '@tgcs/core/api/services.ts'
 import { stampTime } from '@tgcs/core/util/time.ts'
-import { open, readdir, rm, rmdir, stat } from 'node:fs/promises'
+import { mkdir, open, readdir, rename, rm, rmdir, stat } from 'node:fs/promises'
 import { basename, extname, join, relative, resolve } from 'node:path'
 import { forEachLimit, walk } from './files.ts'
 
@@ -11,6 +11,10 @@ const CELL = /^[NS]\d\d[EW]\d{3}\.hgt$/i
 const TILE = /^[^/]+\/\d+\/\d+\/\d+\.(jpe?g|png)$/i
 const SITL_LOG = /^[^/]+\/logs\/\d+\.bin$/i
 const RECORDING = /\.(mp4|webm|png)$/i
+/** a folder of one zoom's tiles */
+const ZOOM = /^\d+$/
+/** where what is being deleted waits, in the data folder: on the same disk, so that a folder is put there in no time */
+export const GOING = '.deleting'
 /** Other files have these endings too: how each begins as a log */
 const BEGINS: Readonly<Record<string, string>> = { '.bin': '\xa3\x95', '.log': 'FMT', '.ulg': 'ULog' }
 
@@ -45,11 +49,41 @@ export interface StorageOptions {
   logDir: string
   /** files that are being written */
   busy: () => string[]
+  /** moves a folder; the system's own but in a test */
+  move?: (from: string, to: string) => Promise<void>
 }
 export class Storage {
   readonly #o: StorageOptions
+  /** what each kind took when it was last measured */
+  readonly #sizes = new Map<StorageKind, number>()
+  /** done once what was put aside is deleted */
+  emptied: Promise<void> = Promise.resolve()
   constructor(o: StorageOptions) {
     this.#o = o
+    // what an app that was closed meanwhile left
+    this.#empty()
+  }
+  #empty(): void {
+    this.emptied = this.emptied.then(() => rm(join(this.#o.dataDir, GOING), { recursive: true, force: true, maxRetries: 3 })).catch(() => undefined)
+  }
+  /**
+   * The folders of the map's tiles, each of one zoom of one map, put aside: that takes no time, whatever is in them, and they
+   * are deleted afterwards, while nobody waits. One file after the other, a few gigabytes took minutes. By the maintainer, as
+   * fast as the terrain goes. Returns those that could not be moved, with a file of theirs in use: they go the slow way.
+   */
+  async #aside(): Promise<string[]> {
+    const dir = join(this.#o.dataDir, 'tiles'), to = join(this.#o.dataDir, GOING, `${Date.now()}`), stuck: string[] = [], move = this.#o.move ?? rename
+    let n = 0
+    for (const map of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      if (!map.isDirectory()) continue
+      for (const zoom of await readdir(join(dir, map.name), { withFileTypes: true }).catch(() => [])) {
+        if (!zoom.isDirectory() || !ZOOM.test(zoom.name)) continue
+        const from = join(dir, map.name, zoom.name)
+        await mkdir(to, { recursive: true }).then(() => move(from, join(to, `${n++}`))).catch(() => stuck.push(from))
+      }
+    }
+    this.#empty()
+    return stuck
   }
 
   async *#files(kind: StorageKind): AsyncGenerator<string> {
@@ -87,6 +121,7 @@ export class Storage {
       bytes += s?.size ?? 0
     }, signal)
     signal.throwIfAborted()
+    this.#sizes.set(kind, bytes)
     return { bytes }
   }
 
@@ -98,6 +133,15 @@ export class Storage {
       return extname(whole).toLowerCase() === '.tlog' ? [whole, join(whole, '..', `${basename(whole).slice(0, -5)}.rlog`)] : [whole]
     }))
     let freed = 0, left = 0, deleted = 0
+    if (kind === 'tiles') {
+      // what they took, as it was last measured: nothing of what is put aside is looked at
+      const all = this.#sizes.get(kind) ?? (await this.size(kind, signal)).bytes, stuck = await this.#aside()
+      this.#sizes.delete(kind)
+      // what is left is of the folders that stayed, and is deleted and counted as before; the rest was all of it
+      let rest = 0
+      for (const from of stuck) for await (const path of walk(from)) rest += (await stat(path).catch(() => undefined))?.size ?? 0
+      freed = Math.max(0, all - rest)
+    }
     await forEachLimit(this.#files(kind), AT_ONCE, async (path) => {
       if (held.has(resolve(path))) return void left++
       try {

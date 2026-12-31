@@ -2,7 +2,8 @@ import type { StorageKind } from '@tgcs/core/api/services.ts'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { hostWith, noFetch, put } from './helpers.ts'
+import { GOING, Storage } from '../src/storage.ts'
+import { hostWith, noFetch, put, tempDir } from './helpers.ts'
 
 const dataflash = '\xa3\x95'.padEnd(100, 'x')
 /** What each kind is, and what is beside it and stays. */
@@ -29,6 +30,29 @@ it.each(Object.keys(cases) as StorageKind[])('%s: deletes the app\'s own files, 
   expect(gone.filter((f) => existsSync(f))).toEqual([])
   expect(stays.filter((f) => !existsSync(f))).toEqual([])
   if (kind === 'tiles') expect(existsSync(join(dataDir, 'tiles/Custom'))).toBe(false)
+})
+it('has the map’s tiles gone at once, a zoom’s folder at a time, and deletes them afterwards: one by one a few gigabytes took minutes', async () => {
+  const dataDir = tempDir(), none = new AbortController().signal, tiles: [string, string][] = [['tiles/Sat/3/2/1.jpg', 'abc'], ['tiles/Sat/3/2/2.jpg', 'de'], ['tiles/Sat/14/9/9.png', 'f'], ['tiles/Other/7/1/1.jpg', 'gh']]
+  // what an app that was closed while it deleted left
+  const old = put(join(dataDir, GOING, '1', '5', '5.jpg'), Buffer.from('x'))
+  const moves: string[] = [], storage = new Storage({ dataDir, logDir: join(dataDir, 'logs'), busy: () => [] })
+  await storage.emptied
+  expect(existsSync(old)).toBe(false)
+  const made = make(dataDir, tiles), stays = make(dataDir, [['tiles/Sat/about.jpg', 'x'], ['tiles/notes.txt', 'x']])
+  // not measured before: it is, once
+  expect(await storage.clear('tiles', [], none, () => undefined)).toEqual({ freed: 8, left: 0 })
+  expect([...made, join(dataDir, 'tiles/Sat/3'), join(dataDir, 'tiles/Other')].filter((f) => existsSync(f))).toEqual([])
+  expect(stays.filter((f) => !existsSync(f))).toEqual([])
+  await storage.emptied
+  expect(existsSync(join(dataDir, GOING))).toBe(false)
+  // a folder with a file in use can't be moved: its tiles go one by one, as they did, and the others at once
+  const stuck = new Storage({ dataDir, logDir: join(dataDir, 'logs'), busy: () => [], move: (from) => { moves.push(from); return Promise.reject(new Error('EPERM')) } })
+  const again = make(dataDir, tiles)
+  expect(await stuck.size('tiles', none)).toEqual({ bytes: 8 })
+  expect(await stuck.clear('tiles', [], none, () => undefined)).toEqual({ freed: 8, left: 0 })
+  expect(moves.map((f) => f.slice(dataDir.length + 1).replaceAll('\\', '/')).sort()).toEqual(['tiles/Other/7', 'tiles/Sat/14', 'tiles/Sat/3'])
+  expect(again.filter((f) => existsSync(f))).toEqual([])
+  expect(stays.filter((f) => !existsSync(f))).toEqual([])
 })
 it('leaves what is being written: the log of a link, with its .rlog, and a recording', async () => {
   const { client, dataDir } = hostWith(noFetch), [tlog, rlog, old] = make(dataDir, [['logs/now.tlog', 'x'], ['logs/now.rlog', 'x'], ['logs/old.tlog', 'x']])
