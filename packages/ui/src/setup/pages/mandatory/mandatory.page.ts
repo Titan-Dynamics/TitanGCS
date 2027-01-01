@@ -35,7 +35,7 @@ export const pages: Page[] = [
   page('failsafe', 'FailSafe', 210, lazy(() => import('./Failsafe.tsx'))),
   page('initial-tune', 'Initial Tune Params', 220, lazy(() => import('./InitialTune.tsx')), (c) => isCopter(c) || isQuadplane(c), 'props battery'),
   // the third of Optional's, and the two others after the last of its own, 348 (optional/optional.page.ts)
-  { ...page('esc', 'ESC Calibration', 297, lazy(() => import('./Esc.tsx'))), section: 'Optional' },
+  { ...page('esc', 'ESC Calibration', 296, lazy(() => import('./Esc.tsx'))), section: 'Optional' },
   { ...page('hwid', 'HW ID', 352, lazy(() => import('./HwId.tsx')), undefined, 'sensors device'), section: 'Optional' },
   { ...page('adsb', 'ADS-B', 354, lazy(() => import('./Adsb.tsx')), undefined, 'adsb transponder avoidance'), section: 'Optional' },
 ]

@@ -136,7 +136,7 @@ test.describe('a plane', () => {
         }
       }
 
-      view = await open(page, 'OSD')
+      view = await open(page, 'Legacy OSD')
       await expect(view).toContainText(/streams are slower than an OSD needs/)
       await view.getByRole('button', { name: 'Enable Telemetry' }).click()
       await expect(view.getByRole('status')).toContainText(/^Set on (one port|\d+ ports)\.$/, { timeout: 60_000 })

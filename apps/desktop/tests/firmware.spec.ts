@@ -115,8 +115,8 @@ test('creates a key and signs a firmware with it', async ({ started: { app, page
 
 test("has SETUP's hardware pages in their order, and Download All Firmware in Tools", async ({ started: { page } }) => {
   await setup(page)
-  // Sik Radio is among the four before TP's own, which follow in its order
-  const of = ['Sik Radio', 'RTK/GPS Inject', 'CubeID Update', 'CAN GPS Order', 'DroneCAN/UAVCAN', 'Camera Gimbal', 'Bluetooth Setup', 'Parachute', 'ESP8266 Setup', 'FFT Setup']
+  // those used most are before the rest
+  const of = ['DroneCAN/UAVCAN', 'RTK/GPS Inject', 'Camera Gimbal', 'FFT Setup', 'Sik Radio', 'CubeID Update', 'CAN GPS Order', 'Bluetooth Setup', 'Parachute', 'ESP8266 Setup', 'Legacy OSD']
   const pages = page.getByRole('navigation', { name: 'Setup pages' }).getByRole('button')
   await expect.poll(async () => (await pages.allTextContents()).filter((t) => of.includes(t))).toEqual(of)
   await go(page, 'TOOLS')

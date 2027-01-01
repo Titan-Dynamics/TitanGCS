@@ -29,9 +29,9 @@ export default function Osd() {
     }
     setBusy(false)
   }
-  if (ports.length === 0) return <SetupPage title="OSD"><Missing>This vehicle has no telemetry rates to set.</Missing></SetupPage>
+  if (ports.length === 0) return <SetupPage title="Legacy OSD"><Missing>This vehicle has no telemetry rates to set.</Missing></SetupPage>
   return (
-    <SetupPage title="OSD">
+    <SetupPage title="Legacy OSD">
       <div className="opt-page col g12">
         <div className="cards">
           <Card title="Telemetry for an OSD">

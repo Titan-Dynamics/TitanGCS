@@ -19,7 +19,7 @@ const joystick = async (page: Page) => {
   await expect(view.getByRole('combobox', { name: 'Joystick', exact: true })).toBeVisible()
   return view
 }
-const PAGES = ['CAN GPS Order', 'Compass/Motor Calib', 'Range Finder', 'Airspeed', 'PX4Flow', 'Optical Flow', 'OSD', 'Camera Gimbal', 'Parachute', 'FFT Setup']
+const PAGES = ['CAN GPS Order', 'Compass/Motor Calib', 'Range Finder', 'Airspeed', 'PX4Flow', 'Optical Flow', 'Camera Gimbal', 'Parachute', 'FFT Setup', 'Legacy OSD']
 const reads = new Set(['params.list', 'params.read', 'params.readNames', 'inspector.watch', 'inspector.last', 'host.configure', 'vehicle.modes', 'vehicle.messages', 'vehicle.state', 'vehicle.list'])
 const calls = (page: Page) => page.evaluate(() => (globalThis as unknown as { fakeCalls: string[] }).fakeCalls)
 const clear = (page: Page) => page.evaluate(() => void ((globalThis as unknown as { fakeCalls: string[] }).fakeCalls.length = 0))
@@ -286,7 +286,7 @@ test.describe('what the pages do', () => {
     await expect(view.getByLabel('Down to (SERVO9_MIN)')).toHaveValue('1100')
     await expect(view.getByLabel('Down to (MNT1_PITCH_MIN)')).toHaveValue('-90')
 
-    view = await open(page, 'OSD')
+    view = await open(page, 'Legacy OSD')
     await expect(view).toContainText('3 of its streams are slower than an OSD needs')
     await view.getByRole('button', { name: 'Enable Telemetry' }).click()
     await expect(view.getByRole('status')).toHaveText('Set on one port.')
