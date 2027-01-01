@@ -78,7 +78,7 @@ export function startRuntime({ post, load, canvas, online }: Surroundings): (m: 
     return () => { set(kind, key, undefined) }
   }
   /** A tab or a screen: controls, or a page of the plugin's own, under the key `kind:id`. */
-  const surface = (kind: 'tab' | 'screen', id: string, value: object): Screen => {
+  const surface = (kind: 'tab' | 'screen' | 'mapBar', id: string, value: object): Screen => {
     const listeners = new Set<(e: PageEvent) => void>(), heard = new Set<(data: unknown) => void>()
     const key = `${kind}:${id}`
     // what the page's script says comes the way a press does
@@ -189,6 +189,17 @@ export function startRuntime({ post, load, canvas, online }: Surroundings): (m: 
       addMapMenu: menu('mapMenu'), addHudMenu: menu('hudMenu'), addPlanMenu: menu('planMenu'),
       addTab: (id, title) => surface('tab', id, { title }),
       addScreen: ({ id, title, icon }) => surface('screen', id, { title, icon }),
+      addMapBar: ({ id, title, width = 240, openWidth = 380, openHeight = 440 }) => {
+        const s = surface('mapBar', id, { title, width, openWidth, openHeight }), key = `mapBar:${id}`
+        return {
+          ...s,
+          hold: (open) => { set('hold', key, open ? true : undefined) },
+          remove: () => {
+            s.remove()
+            set('hold', key, undefined)
+          },
+        }
+      },
       message: (title, text) => call('message', title, text),
       confirm: (title, text, action) => call('confirm', title, text, action),
       prompt: (title, label, value) => call('prompt', title, label, value),

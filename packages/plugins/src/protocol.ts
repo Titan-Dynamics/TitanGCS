@@ -4,7 +4,7 @@ import type { Manifest, VehicleRef } from './api.ts'
 /** Stands for a function of the plugin. */
 export interface Callback { $cb: number }
 /** What a plugin added to the interface. Of one kind and key there is one; undefined takes it away. */
-export type Kind = 'mapMenu' | 'hudMenu' | 'planMenu' | 'tab' | 'panel' | 'objects' | 'hide' | 'icon' | 'paint' | 'screen' | 'html' | 'hudItem' | 'value' | 'reading'
+export type Kind = 'mapMenu' | 'hudMenu' | 'planMenu' | 'tab' | 'panel' | 'objects' | 'hide' | 'icon' | 'paint' | 'screen' | 'html' | 'hudItem' | 'value' | 'reading' | 'mapBar' | 'hold'
 
 export type ToPlugin =
   | { t: 'start'; main: string; manifest: Manifest }
