@@ -4,7 +4,9 @@
  * and Linux do. A trackpad's right button only opens the menu.
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { rightAsMiddle } from '../src/map/right-button.ts'
+import { TRACKPAD } from '../src/map/camera.ts'
+import { RIGHT_DRAG, rightAsMiddle } from '../src/map/right-button.ts'
+import { writeSetting } from '../src/stores/settings.ts'
 
 vi.mock('../src/stores/clients.ts', async (real) => ({ ...(await real<object>()), desktop: { call: () => Promise.resolve() } }))
 class Press extends Event {
@@ -21,6 +23,8 @@ beforeEach(() => {
   page = Object.assign(new EventTarget(), { closest: () => null })
   for (const [name, is] of [['window', page], ['PointerEvent', Press], ['MouseEvent', Press]] as const) vi.stubGlobal(name, is)
   vi.useFakeTimers()
+  writeSetting(RIGHT_DRAG, true)
+  writeSetting(TRACKPAD, null)
   rightAsMiddle({ contains: () => true } as unknown as HTMLElement)
   middle.length = menus.length = 0
   turns = true
@@ -73,6 +77,12 @@ for (const [system, first] of [['Windows', false], ['macOS and Linux', true]] as
     press(140, first)
     expect(menus).toEqual([140])
   })
+  test(`${system}: until it is turned on, the menu opens as soon as the system asks for it`, () => {
+    writeSetting(RIGHT_DRAG, null)
+    press(140, first)
+    expect(middle).toEqual([])
+    expect(menus).toEqual([first ? 100 : 140])
+  })
 }
 test('a trackpad has none of it, from its first scroll until a wheel turns', () => {
   scroll(7, 1000)
@@ -84,6 +94,12 @@ test('a trackpad has none of it, from its first scroll until a wheel turns', () 
   press(140)
   expect(middle).toEqual([])
   scroll(120, 5000)
+  press(140)
+  expect(middle).toHaveLength(1)
+})
+test('a wheel without notches looks like a trackpad: its mouse has it once two fingers turn nothing', () => {
+  writeSetting(TRACKPAD, false)
+  scroll(7, 1000)
   press(140)
   expect(middle).toHaveLength(1)
 })

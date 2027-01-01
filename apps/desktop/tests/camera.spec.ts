@@ -4,7 +4,7 @@ import { encodeV2 } from '@tgcs/core/mavlink/frame.ts'
 import type { Page } from '@playwright/test'
 import { addLink, expect, test } from './app.ts'
 
-test.use({ query: '' })
+test.use({ query: '', settings: { Map_RightDrag: 'True' } })
 const who = { sysid: 1, compid: 1 }
 let craft: Server, timer: NodeJS.Timeout, placed = false
 const sockets = new Set<Socket>()

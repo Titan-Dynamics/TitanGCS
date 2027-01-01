@@ -13,6 +13,7 @@ import { desktop, readSetting, useSetting, useSettingsFrom, writeSetting } from 
 import { HEIGHTS } from '../../map/wind.ts'
 import { WIND_HEIGHT } from '../../map/use-wind.ts'
 import { TRACKPAD } from '../../map/camera.ts'
+import { RIGHT_DRAG } from '../../map/right-button.ts'
 import { HAZE, HAZE_DEFAULT } from '../../map/sky.ts'
 import { CLOUDS, useCloudKind } from '../../map/cloud-setting.ts'
 import { HOUR, TIME_OF_DAY } from '../../map/daylight.ts'
@@ -43,7 +44,7 @@ const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
   'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'MapType', ELEVATION_SOURCE, 'mapCache',
   'Weather_Wind', WIND_HEIGHT, CLOUDS, TIME_OF_DAY, HOUR, 'Weather_Rain', 'showairports', 'ShowNoFly', SHOW_COT, 'showtfr', 'enableadsb', ADSB_MOST, ADSB_MODELS, 'ClickSwapMAV',
-  ...all3D.filter((k) => k !== keys3D.hud), HAZE, TRACKPAD, STATS, QUALITY,
+  ...all3D.filter((k) => k !== keys3D.hud), HAZE, TRACKPAD, RIGHT_DRAG, STATS, QUALITY,
 ]
 /**
  * The one map's settings: TP's Map2DSettingsDialog.cs and what the tilted map takes of its Map3DSettingsDialog.cs.
@@ -78,7 +79,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   }
   return (
     <Dialog title="Map settings" width={640} onClose={onClose}
-      footer={<><Button variant="primary" onClick={onClose}>Close</Button><Button onClick={() => { for (const k of keys) writeSetting(k, null) }}>Reset</Button></>}>
+      footer={<><Button variant="primary" onClick={onClose}>Close</Button><Button variant="danger-text" onClick={() => { for (const k of keys) writeSetting(k, null) }}>Reset</Button><Toggle label="Smooth movement" setting={keys3D.smooth} /></>}>
       {/* one under the other where two have no room, as on a phone */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 270px), 1fr))', gap: 20, alignItems: 'start' }}>
         <div className="col g16">
@@ -98,8 +99,10 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <ModelColors />
             <Line label="Other vehicles"><Select label="Other vehicles" value={others === 'Normal' ? others : 'Transparent'} onChange={setOthers} width={150} options={['Normal', 'Transparent'].map((v) => ({ value: v, label: v }))} /></Line>
             <Checkbox checked={tip !== ''} onChange={(on) => void tooltip(on)}>Show a tooltip on the vehicle</Checkbox>
-            <Toggle label="Smooth movement" setting={keys3D.smooth} />
-            {!touch && <Toggle label="Trackpad 3D controls" setting={TRACKPAD} none={limited} />}
+            {!touch && <>
+              <div className="fx g6"><Toggle label="Right-click to tilt/rotate" setting={RIGHT_DRAG} off none={limited} /><Info text="Usually done by dragging with the middle button. Useful without one, or without a trackpad." /></div>
+              <Toggle label="Trackpad 3D controls" setting={TRACKPAD} none={limited} />
+            </>}
           </Group>
           <Group title="On the map">
             <div className="fx g6"><Toggle label="Click on waypoint to go there" setting="Map2D_ClickWaypointGoThere" /><Info text="Makes it the current waypoint and switches to Auto, after asking." /></div>

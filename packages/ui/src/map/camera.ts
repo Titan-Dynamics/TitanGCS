@@ -323,9 +323,9 @@ export const fromWheel = (e: WheelEvent): boolean => {
 
 /**
  * Blender's ways of moving a view. The middle button turns it, with Shift it moves it and with Ctrl it zooms, and so does the
- * right one (right-button.ts); two fingers on a trackpad turn it, with Shift they move it, and a pinch or Ctrl zooms. The left
- * button moves the map and the wheel zooms, as they did. Not while the camera goes with a vehicle. A map that can't be tilted has
- * none of it (MapView.tsx): the middle button does nothing there, and two fingers zoom.
+ * right one where that is turned on (right-button.ts); two fingers on a trackpad turn it, with Shift they move it, and a pinch or
+ * Ctrl zooms. The left button moves the map and the wheel zooms, as they did. Not while the camera goes with a vehicle. A map that
+ * can't be tilted has none of it (MapView.tsx): the middle button does nothing there, and two fingers zoom.
  */
 export function blenderControls(map: GlMap): () => void {
   const el = map.getCanvasContainer()

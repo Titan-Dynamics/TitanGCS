@@ -2,7 +2,7 @@ import { Disc } from '../components/index.ts'
 import { useLimited } from './quality.ts'
 import { useMapMode } from './view-mode.ts'
 
-/** Swaps the map between 2D, seen from above, and 3D. The middle and the right button of the mouse tilt it too. Not there with Limited. */
+/** Swaps the map between 2D, seen from above, and 3D. The middle button of the mouse tilts it too. Not there with Limited. */
 export function TiltButton() {
   const [mode, setMode] = useMapMode(), limited = useLimited()
   const tilted = mode !== '2d'

@@ -1,7 +1,7 @@
 /** What the FLY screen does under the mouse, with a made-up quad that flies a circle of 160 m: the dashboard, the HUD, the messages, Status and the map. */
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ElectronApplication, Page } from '@playwright/test'
+import type { ElectronApplication, Locator, Page } from '@playwright/test'
 import { expect, go, shot, SMOKE, test } from './app.ts'
 import { path, theme } from './seen.ts'
 
@@ -378,10 +378,13 @@ test.describe('Map settings', () => {
       await n.fill(String(Number(await n.inputValue()) + 10 > 120 && (await n.getAttribute('aria-label')) === 'Camera FoV' ? 90 : Number(await n.inputValue()) + 5))
       await n.press('Tab')
     }
-    for (const c of await set.getByRole('combobox').all()) {
+    const other = async (c: Locator) => {
       await c.click()
       await page.locator('[role=option][aria-selected=false]').filter({ hasNotText: 'set up' }).first().click()
     }
+    // Limited has some of the others off, and can't be told from them: it is chosen last
+    const quality = set.getByRole('combobox', { name: 'Quality' })
+    for (const c of await set.getByRole('combobox').all()) if ((await c.getAttribute('aria-label')) !== 'Quality') await other(c)
     for (const c of await set.getByRole('textbox', { name: /, hex$/ }).all()) {
       await c.fill('#123456')
       await c.press('Tab')
@@ -396,7 +399,9 @@ test.describe('Map settings', () => {
       if (name.startsWith('Show a tooltip')) await page.getByRole('dialog', { name: 'Tooltip' }).getByRole('button', { name: 'Show' }).click()
     }
     const changed = await read()
-    expect(Object.keys(opened).filter((k) => changed[k] === opened[k] && k !== 'Wind' && k !== 'ADS-B traffic')).toEqual([])
+    expect(Object.keys(opened).filter((k) => changed[k] === opened[k] && !['Wind', 'ADS-B traffic', 'Quality'].includes(k))).toEqual([])
+    await other(quality)
+    await expect(quality).toContainText('Limited')
 
     await reset.click()
     await expect.poll(read).toEqual(first)
@@ -720,7 +725,7 @@ test.describe('With no vehicle', () => {
     await compass.click()
     await expect.poll(turned).toBe('-45deg')
   })
-  test('a drag with a mouse’s right button turns the map and opens no menu, and a click opens it; a trackpad’s turns nothing', async ({ started: { page } }) => {
+  test('once it is turned on, a drag with a mouse’s right button turns the map and opens no menu, and a click opens it; a trackpad’s turns nothing', async ({ started: { page } }) => {
     const map = page.getByRole('application', { name: 'Map', exact: true }), box = (await map.boundingBox())!, at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     const compass = page.getByRole('button', { name: 'North up' }), menu = page.getByRole('menu')
     const turned = () => compass.evaluate((b) => b.style.getPropertyValue('--turn'))
@@ -731,7 +736,15 @@ test.describe('With no vehicle', () => {
       await page.mouse.up({ button: 'right' })
       await page.waitForTimeout(300)
     }
+    await drag()
     expect(await turned()).toBe('-45deg')
+    await expect(menu).toBeVisible()
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Map settings' }).click()
+    const settings = page.getByRole('dialog', { name: 'Map settings' })
+    await settings.getByText('Right-click to tilt/rotate').click()
+    await settings.getByRole('button', { name: 'Close' }).last().click()
+    await expect(settings).toHaveCount(0)
     await drag()
     expect(await turned()).not.toBe('-45deg')
     await expect(menu).toHaveCount(0)

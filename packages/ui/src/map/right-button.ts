@@ -1,15 +1,18 @@
 /**
- * A drag with the right button of a mouse is one with its middle button, whatever that does where it begins (camera.ts
- * blenderControls, fly/map/chase.ts). Let go without one, the button opens the menu. A trackpad's stays as it was: its corner is
- * that button, and a drag from there is not meant to turn the map.
+ * Where it is turned on, a drag with the right button of a mouse is one with its middle button, whatever that does where it begins
+ * (camera.ts blenderControls, fly/map/chase.ts). Let go without one, the button opens the menu. Not a trackpad's, whose corner is
+ * that button, while two fingers turn the map: a drag from there is not meant to.
  */
 import { readSetting, writeSetting } from '../stores/settings.ts'
-import { fromWheel } from './camera.ts'
+import { fromWheel, TRACKPAD } from './camera.ts'
 
+/** the setting: off until turned on */
+export const RIGHT_DRAG = 'Map_RightDrag'
 /** how far a press goes that is still a click, in pixels, as MapLibre has it (clickTolerance) */
 const CLICK = 3
 /** The setting that keeps whether a trackpad was the last to scroll, and for how long after it, in ms, a scroll by a whole notch is still its own. */
-const TRACKPAD = 'Map_OnTrackpad', SAME = 500
+const LAST = 'Map_OnTrackpad', SAME = 500
+const byTrackpad = (): boolean => readSetting(TRACKPAD, true) && readSetting(LAST, false)
 
 /** `el`: what the map is drawn in, with its markers. */
 export function rightAsMiddle(el: HTMLElement): () => void {
@@ -20,7 +23,7 @@ export function rightAsMiddle(el: HTMLElement): () => void {
     // the middle button's, from below
     if (begins) return
     dragged = asked = false
-    held = e.button === 2 && e.pointerType === 'mouse' && el.contains(e.target as Node) && !readSetting(TRACKPAD, false)
+    held = e.button === 2 && e.pointerType === 'mouse' && el.contains(e.target as Node) && readSetting(RIGHT_DRAG, false) && !byTrackpad()
     press = held ? e : undefined
     // MapLibre drags a marker by any button: it hears nothing of this one
     if (held && (e.target as Element).closest('.maplibregl-marker')) e.preventDefault()
@@ -55,7 +58,7 @@ export function rightAsMiddle(el: HTMLElement): () => void {
     if (!e.deltaX && !e.deltaY) return
     if (!fromWheel(e)) fingers = e.timeStamp
     const now = e.timeStamp - fingers < SAME
-    if (now !== readSetting(TRACKPAD, false)) writeSetting(TRACKPAD, now)
+    if (now !== readSetting(LAST, false)) writeSetting(LAST, now)
   }
   // on the window, and before all others: a press may go off the map, and the menu be asked for where it ends
   const capture = { capture: true, passive: false }
