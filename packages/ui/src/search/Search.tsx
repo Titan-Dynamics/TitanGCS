@@ -23,6 +23,7 @@ import { isShown, isUsable, usePageContext, type Page } from '../shell/PagedScre
 import { keysText, shortcutList } from '../shell/shortcut-list.ts'
 import { useSetting, writeSetting } from '../stores/index.ts'
 import { inBrowser } from '../stores/browser.ts'
+import { isMobile } from '../stores/form.ts'
 import { readParam, useField, useParams, useSelectedVehicle } from '../stores/vehicles.ts'
 import { useLeave } from '../theme/motion.ts'
 import { modeKey } from '../stores/themes.ts'
@@ -84,11 +85,11 @@ function useEntries(vehicle: VehicleInfo | undefined, modes: readonly { name: st
     for (const s of screens) if (s !== 'plugin' && (s !== 'sitl' || !inBrowser)) list.push({ id: `screen/${s}`, group: 'Go to', kind: 'Screen', icon: button(s).icon, title: button(s).label, detail: screenNames[s], words: screenWords[s] ?? '', run: () => navigate(s) })
     for (const t of flyTabs) if (isDisplayed(t.id)) list.push({ id: `tab/${t.id}`, group: 'Go to', kind: 'Tab', icon: fly.icon, title: t.label, detail: fly.label === 'FLY' ? 'FLY tab' : 'DRIVE tab', run: () => openFlyTab(t.id) })
     for (const p of setupPages) if (isShown(p, context)) list.push(pageEntry(p, isUsable(p, context)))
-    for (const s of plannerSettings) list.push({ id: `setting/${s.name}`, group: 'Go to', kind: 'Setting', icon: 'gear', title: s.name, detail: 'SETTINGS', words: s.words, run: () => navigate('settings') })
+    for (const s of plannerSettings) if (s.shown?.() ?? true) list.push({ id: `setting/${s.name}`, group: 'Go to', kind: 'Setting', icon: 'gear', title: s.name, detail: 'SETTINGS', words: s.words, run: () => navigate('settings') })
     for (const w of appWindows) list.push({ id: `window/${w.id}`, group: 'Tools', kind: w.tool?.group ?? 'Window', icon: 'tools', title: w.title, detail: w.tool?.text ?? '', words: w.keywords, off: w.needsVehicle && !context.connected ? 'Needs a connected vehicle' : undefined, run: () => showWindow(w.id) })
     if (tools) list.push({ id: 'tools', group: 'Tools', kind: 'Window', icon: 'tools', title: 'Tools', detail: 'Every TitanGCS tool', run: tools })
     for (const l of helpLinks) list.push({ id: `help/${l.name}`, group: 'Help', kind: 'Opens in the browser', icon: 'ext', title: l.name, detail: l.about, words: l.words, run: () => openPage(l.url) })
-    for (const s of shortcutList) list.push({ id: `key/${s.where}/${s.keys}`, group: 'Help', kind: 'Keyboard shortcut', icon: 'help', title: s.text, detail: `${keysText(s.keys)}, ${s.where}`, words: 'keyboard shortcut key', run: () => navigate('settings') })
+    if (!isMobile()) for (const s of shortcutList) list.push({ id: `key/${s.where}/${s.keys}`, group: 'Help', kind: 'Keyboard shortcut', icon: 'help', title: s.text, detail: `${keysText(s.keys)}, ${s.where}`, words: 'keyboard shortcut key', run: () => navigate('settings') })
     return list
   }, [vehicle, modes, armed, context.connected, context.params.size, context.firmware, tools])
 }

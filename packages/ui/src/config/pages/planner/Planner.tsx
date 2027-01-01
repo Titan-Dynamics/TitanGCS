@@ -13,7 +13,7 @@ import { inBrowser } from '../../../stores/browser.ts'
 import { desktop, useSetting, writeSetting } from '../../../stores/index.ts'
 import { loadProfile } from '../../../stores/settings.ts'
 import { optOutKey } from '../../../analytics/index.ts'
-import { FORM, forms } from '../../../stores/form.ts'
+import { FORM, forms, useMobile } from '../../../stores/form.ts'
 import { chooseTheme, chosenTheme, modeKey, openThemesFolder, themeKey, useThemes } from '../../../stores/themes.ts'
 import { useAutoHide, usePageTransitionChoice } from '../../../theme/panels.ts'
 import { showWindow } from '../../../windows/WindowHost.tsx'
@@ -68,18 +68,19 @@ function Appearance() {
   const [mode, setMode] = useSetting(modeKey, 'system')
   const { list: themes, refused } = useThemes()
   const [moves, setMoves] = usePageTransitionChoice(), [autoHide, setAutoHide] = useAutoHide()
-  const aspect = useAspectChoice()
+  // the mobile interface goes from screen to screen in one way, has no list of them at its left, and gives the HUD its shape
+  const aspect = useAspectChoice(), touch = useMobile()
   return (
     <Card title="Appearance">
       <KeyValue name="Theme"><Button title="Open the themes folder" onClick={openThemesFolder}>Open folder</Button><Select label="Theme" onCard accent width={170} value={chosenTheme(theme)} onChange={chooseTheme} options={themes.map((t) => ({ value: t.id, label: t.problem ? `${t.name} (error)` : t.name }))} /></KeyValue>
       {refused && <span className="s12 yl" role="alert">{refused}</span>}
       <Language />
       <KeyValue name="Interface"><Select label="Interface" onCard width={170} value={form} onChange={setForm} options={forms} /></KeyValue>
-      <KeyValue name="Page transitions"><Select label="Page transitions" onCard width={170} value={moves} onChange={setMoves}
-        options={[{ value: 'theme', label: 'Theme setting' }, { value: 'off', label: 'Off' }, { value: 'blink', label: 'Blink' }, { value: 'swipe', label: 'Swipe' }, { value: 'zoom', label: 'Zoom' }, { value: 'crossfade', label: 'Crossfade' }, { value: 'slide', label: 'Slide' }, { value: 'blur', label: 'Blur' }]} /></KeyValue>
+      {!touch && <KeyValue name="Page transitions"><Select label="Page transitions" onCard width={170} value={moves} onChange={setMoves}
+        options={[{ value: 'theme', label: 'Theme setting' }, { value: 'off', label: 'Off' }, { value: 'blink', label: 'Blink' }, { value: 'swipe', label: 'Swipe' }, { value: 'zoom', label: 'Zoom' }, { value: 'crossfade', label: 'Crossfade' }, { value: 'slide', label: 'Slide' }, { value: 'blur', label: 'Blur' }]} /></KeyValue>}
       <KeyValue name="Light or dark"><Select label="Light or dark" onCard width={170} value={mode} onChange={setMode} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System' }]} /></KeyValue>
-      <KeyValue name="HUD"><Select label="HUD shape" onCard width={170} value={aspect} onChange={setAspect} options={[{ value: 'auto', label: 'Auto' }, { value: '16:9', label: '16:9' }, { value: '4:3', label: '4:3' }, { value: 'free', label: 'Fill the space' }]} /></KeyValue>
-      <Checkbox checked={autoHide} onChange={setAutoHide} tip="A press on the logo shows it. Choosing a theme sets it to the theme's.">Auto hide left panel when connected</Checkbox>
+      {!touch && <KeyValue name="HUD"><Select label="HUD shape" onCard width={170} value={aspect} onChange={setAspect} options={[{ value: 'auto', label: 'Auto' }, { value: '16:9', label: '16:9' }, { value: '4:3', label: '4:3' }, { value: 'free', label: 'Fill the space' }]} /></KeyValue>}
+      {!touch && <Checkbox checked={autoHide} onChange={setAutoHide} tip="A press on the logo shows it. Choosing a theme sets it to the theme's.">Auto hide left panel when connected</Checkbox>}
       {!inBrowser && <SettingCheck setting="show_splash" first>Show splash screen</SettingCheck>}
     </Card>
   )
@@ -109,6 +110,7 @@ function General() {
 
 /** TP GCSViews/ConfigurationView/ConfigPlanner.cs. A change is kept, and takes effect, at once. */
 export default function Planner() {
+  const touch = useMobile()
   return (
     <>
       <h1 className="h1">TitanGCS settings</h1>
@@ -134,8 +136,7 @@ export default function Planner() {
         </div>
         <div className="col"><SpeechCard /><StorageCard />{!inBrowser && <UpdatesCard />}</div>
       </div>
-      <h2 className="h2">Keyboard shortcuts</h2>
-      <ShortcutGrid columns={4} />
+      {!touch && <><h2 className="h2">Keyboard shortcuts</h2><ShortcutGrid columns={4} /></>}
     </>
   )
 }

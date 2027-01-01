@@ -1,4 +1,4 @@
-import { useForm } from '../../stores/form.ts'
+import { useForm, useMobile } from '../../stores/form.ts'
 import { useMemo, useRef, useState } from 'react'
 import type { VehicleKey } from '@tgcs/core/api/link.ts'
 import { speechDefaults } from '@tgcs/core/api/speech.ts'
@@ -134,7 +134,8 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
   const [menu, setMenu] = useState<{ x: number; y: number }>()
   const [picking, setPicking] = useState(false)
   const [gps, setGps] = useState<Element>()
-  const vehicle = useSelectedKey()
+  // the mobile interface gives the HUD its shape, and has no windows of their own
+  const vehicle = useSelectedKey(), touch = useMobile()
 
   const plugins = usePluginHud(options)
 
@@ -151,7 +152,7 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
   const entries: MenuEntry[] = [
     { label: 'HUD Style', items: hudViews.map((v) => ({ label: v.label, checked: view === v, onSelect: () => writeSetting(STYLE, v.label) })) },
     ...(view.menu?.(choices) ?? []),
-    { label: 'Aspect Ratio', items: aspects.map((a) => ({ label: a.label, checked: chosen === a.id, onSelect: () => setAspect(a.id) })) },
+    ...(touch ? [] : [{ label: 'Aspect Ratio', items: aspects.map((a) => ({ label: a.label, checked: chosen === a.id, onSelect: () => setAspect(a.id) })) }]),
     ...itemsMenu,
     ...plugins.itemsMenu,
     { label: 'User Items', onSelect: () => setPicking(true) },
@@ -163,7 +164,7 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
   ]
   return (
     <>
-      <HudBackground free={aspect === 'free'} />
+      <HudBackground free={touch || aspect === 'free'} />
       <View data={data} options={plugins.options} onPaint={plugins.onPaint} hidden={video && !marks} smooth={smooth} of={vehicle} paused={!live}
         onZone={(zone, at) => {
           if (plugins.onZone(zone)) return
@@ -175,7 +176,7 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
           e.preventDefault()
           setMenu({ x: e.clientX, y: e.clientY })
         }}
-        {...(!popOut && { onDoubleClick: popOutHud })} />
+        {...(!popOut && !touch && { onDoubleClick: popOutHud })} />
       {menu && <Menu entries={entries} anchor={menu} label="HUD" onClose={() => setMenu(undefined)} />}
       {gps && vehicle !== undefined && <GpsDetails vehicle={vehicle} anchor={gps} inject={!popOut} onClose={() => setGps(undefined)} />}
       {picking && <UserItems onClose={() => setPicking(false)} />}

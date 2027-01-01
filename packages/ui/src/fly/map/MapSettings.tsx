@@ -20,6 +20,7 @@ import { allKeys as all3D, COLOR, COLOR2, defaults as in3D, hasOwnColors, keys a
 import { COORD_SYSTEMS, coordSystem } from '../../map/coords.ts'
 import { css } from '../../theme/tokens.ts'
 import { FULL, LIMITED, QUALITY, useLimited } from '../../map/quality.ts'
+import { useMobile } from '../../stores/form.ts'
 import { STATS } from './Nerds.tsx'
 
 /**
@@ -64,6 +65,8 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   const [most, setMost] = useSetting(ADSB_MOST, ADSB_MOST_DEFAULT)
   // Limited has no clouds, no time of day and no models of the aircraft: what was chosen is there again with Full
   const limited = useLimited()
+  // the mobile interface's map has no room for the wind's dial, the position and the stats, and is turned by fingers
+  const touch = useMobile()
   const saved = useSettingsFrom('mapicondesc_default')['mapicondesc_default'] ?? tooltipDefault
   const tooltip = async (on: boolean) => {
     if (!on) return setTip('')
@@ -95,13 +98,13 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <Line label="Other vehicles"><Select label="Other vehicles" value={others === 'Normal' ? others : 'Transparent'} onChange={setOthers} width={150} options={['Normal', 'Transparent'].map((v) => ({ value: v, label: v }))} /></Line>
             <Checkbox checked={tip !== ''} onChange={(on) => void tooltip(on)}>Show a tooltip on the vehicle</Checkbox>
             <Toggle label="Smooth movement" setting={keys3D.smooth} />
-            <Toggle label="Trackpad controls" setting={TRACKPAD} none={limited} />
+            {!touch && <Toggle label="Trackpad controls" setting={TRACKPAD} none={limited} />}
           </Group>
           <Group title="On the map">
             <div className="fx g6"><Toggle label="Click on waypoint to go there" setting="Map2D_ClickWaypointGoThere" /><Info text="Makes it the current waypoint and switches to Auto, after asking." /></div>
-            <Toggle label="Wind compass" setting="Map2D_ShowWind" />
+            {!touch && <Toggle label="Wind compass" setting="Map2D_ShowWind" />}
             <Toggle label="Mission progress" setting="Map2D_ShowMissionProgress" />
-            <Toggle label="Position" setting="Map2D_ShowPosition" />
+            {!touch && <Toggle label="Position" setting="Map2D_ShowPosition" />}
             <Line label="Coordinates"><Select label="Coordinates" value={coordSystem(system)} onChange={setSystem} width={110} options={COORD_SYSTEMS.map((v) => ({ value: v, label: v }))} /></Line>
           </Group>
         </div>
@@ -150,7 +153,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
           </Group>
           <Group title="System">
             <Line label="Quality" info="Limited is for slow computers: a flat 2D map, north up, with vehicles and ADS-B aircraft as flat icons. It has wind and rain, but no terrain, clouds or time of day, and at most 30 frames a second. Full has everything."><Select label="Quality" value={limited ? LIMITED : FULL} onChange={(v) => writeSetting(QUALITY, v)} width={150} options={[{ value: LIMITED, label: 'Limited' }, { value: FULL, label: 'Full' }]} /></Line>
-            <Toggle label="Stats for nerds" setting={STATS} off />
+            {!touch && <Toggle label="Stats for nerds" setting={STATS} off />}
           </Group>
         </div>
       </div>

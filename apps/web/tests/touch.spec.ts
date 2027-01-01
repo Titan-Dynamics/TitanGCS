@@ -56,12 +56,32 @@ for (const [name, width, height, columns] of [['phone', 440, 760, 1], ['small ph
       expect(off).toEqual([])
       expect(lefts).toBe(columns)
       await shot(page, `map-settings-${name}`)
-      for (const [i, title] of ['Smooth movement', 'Airports', 'Position'].entries()) {
+      for (const [i, title] of ['Smooth movement', 'Airports', 'Mission progress'].entries()) {
         await box.getByText(title, { exact: true }).scrollIntoViewIfNeeded()
         await shot(page, `map-settings-${name}-${i + 2}`)
       }
     })
   })
+test.describe('SETTINGS on a phone', () => {
+  test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true })
+  test('have nothing that does nothing there, and Search finds none of it', async ({ app: { page, url } }) => {
+    await open(page, url)
+    await page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'MORE' }).tap()
+    await page.getByRole('button', { name: 'SETTINGS' }).tap()
+    await expect(page.getByRole('combobox', { name: 'Light or dark' })).toBeVisible()
+    for (const name of ['Page transitions', 'HUD shape']) await expect(page.getByRole('combobox', { name })).toHaveCount(0)
+    await expect(page.getByText('Auto hide left panel when connected')).toHaveCount(0)
+    await expect(page.getByRole('list', { name: 'Keyboard shortcuts' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Search everything' }).tap()
+    const find = page.getByRole('combobox', { name: 'Search everything' }), found = page.getByRole('option')
+    await find.fill('telemetry rates')
+    await expect(found.first()).toBeVisible()
+    for (const name of ['page transitions', 'hud shape', 'open the connection without']) {
+      await find.fill(name)
+      await expect(found, name).toHaveCount(0)
+    }
+  })
+})
 test.describe('commands', () => {
   test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true })
   test('a mode goes at the end of the slide, and not when it is let go sooner, taken away or canceled', async ({ app: { page, url } }) => {

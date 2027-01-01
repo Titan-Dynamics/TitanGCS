@@ -1896,6 +1896,7 @@
   "HUD and video everywhere, with the map floating over it": ["HUD y vídeo en toda la pantalla, con el mapa flotando encima", "HUD et vidéo partout, avec la carte flottant dessus", "HUD und Video überall, die Karte schwebt darüber"],
   "Hud Header": ["Encabezado HUD", "En-tête HUD", "HUD-Überschrift"],
   "HUD Items": ["Elementos HUD", "Éléments du HUD", "HUD-Elemente"],
+  "HUD Overlay": ["HUD superpuesto", "HUD en surimpression", "HUD-Overlay"],
   "HUD Overlay ({0})": ["HUD superpuesto ({0})", "HUD en surimpression ({0})", "HUD-Overlay ({0})"],
   "HUD shape": ["Forma del HUD", "Forme du HUD", "HUD-Format"],
   "HUD Style": ["Estilo del HUD", "Style du HUD", "HUD-Stil"],
