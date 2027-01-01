@@ -170,7 +170,7 @@ function Pipeline({ value, onChange, onKey }: { value: string; onChange: (v: str
 function Devices({ devices: d }: { devices: ReturnType<typeof useCaptureDevices> }) {
   return (
     <>
-      <Line name="Device" more={<Button variant="accent" onClick={d.refresh}>Refresh</Button>}>
+      <Line name="Device" more={<Button variant="accent" icon="refresh" onClick={d.refresh}>Refresh</Button>}>
         <Select onCard label="Capture device" options={d.list.map((x) => ({ value: x.id, label: x.label }))} value={d.chosen?.id ?? ''} onChange={d.choose} placeholder={d.text} disabled={!d.list.length} width="100%" />
       </Line>
       <Line name="Format">

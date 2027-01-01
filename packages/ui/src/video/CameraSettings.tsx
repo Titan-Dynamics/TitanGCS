@@ -29,7 +29,7 @@ export function CameraSettings({ camera, onClose }: { camera: CameraInfo; onClos
   const id = key.split('/').slice(-2).join(':')
   return (
     <Dialog title={`Custom Settings — ${view?.model || camera.model || 'Camera'} (${id})`} width={780} onClose={onClose}
-      footer={<><Button onClick={() => { setTurn((t) => t + 1) }}>Refresh</Button><Button onClick={onClose}>Close</Button></>}>
+      footer={<><Button icon="refresh" onClick={() => { setTurn((t) => t + 1) }}>Refresh</Button><Button onClick={onClose}>Close</Button></>}>
       <div className="col g6" style={{ minHeight: 160 }}>
         <p className="t2 m0" role="status">{text || view?.status}</p>
         {view?.rows.map((r) => <Setting key={r.name} row={r} set={set} />)}

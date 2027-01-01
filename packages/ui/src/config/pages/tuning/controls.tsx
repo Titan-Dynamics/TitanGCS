@@ -59,7 +59,7 @@ export function Foot({ waiting: w, onWrite, onRefresh, note, children }: { waiti
   return (
     <div className="tn-foot">
       <Button variant="danger" onClick={onWrite} disabled={w.changes.size === 0 || w.busy} tip="Send the changes to the vehicle">Write Params</Button>
-      <Button onClick={onRefresh} disabled={w.busy}>Refresh</Button>
+      <Button icon="refresh" onClick={onRefresh} disabled={w.busy}>Refresh</Button>
       {children}
       <span className={cx('b el', tone === 'changed' ? 'gn' : tone === 'wrong' ? 'rd' : 't2')} role="status">{text}</span>
       {note !== undefined && <span className="yl el">{note}</span>}

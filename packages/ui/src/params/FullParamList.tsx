@@ -264,7 +264,7 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
             ...(hasDefaults ? [{ label: 'Not Default', checked: only === 'nonDefault', onSelect: () => toggle('nonDefault') }] : []),
           ]}><Icon name="filter" size={20} /></MenuButton>
           <span className="grow" />
-          {!tight && <Button size="small" variant="accent" icon="dl" className="reads" disabled={!online} onClick={refresh}>Refresh</Button>}
+          {!tight && <Button size="small" variant="accent" icon="refresh" className="reads" disabled={!online} onClick={refresh}>Refresh</Button>}
           {roomy && changes > 0 && <IconButton icon="undo" label="Discard Changes" onClick={discard} />}
           <Button size="small" variant="danger" icon="ul" className="writes" disabled={!online || changes === 0} busy={t.writing} count={changes > 0 && !t.writing ? changes : undefined} onClick={write}>{t.writing ? 'Writing' : 'Write'}</Button>
           <MenuButton className="ib dots" label="More" placement="below-end" entries={more}><Icon name="morev" /></MenuButton>

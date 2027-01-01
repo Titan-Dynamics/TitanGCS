@@ -89,7 +89,7 @@ function Params({ node }: { node: number }) {
         {about?.values && <Select label={`${one.name} choices`} width="100%" value={Number(changes.get(one.name) ?? one.value)} options={about.values.all.map((x) => ({ value: x.value, label: `${x.value}: ${x.name}` }))} onChange={(v) => change(one, v)} />}</div>}
       <div className="fx g6 wrap">
         <Button variant="primary" disabled={changes.size === 0} onClick={() => void write()}>Write Parameters</Button>
-        <Button onClick={() => void read()}>Refresh</Button>
+        <Button icon="refresh" onClick={() => void read()}>Refresh</Button>
         <Button onClick={() => tell('Load from file', load())}>Load from file</Button>
         <Button onClick={() => tell('Save to file', save())}>Save to file</Button>
       </div>
@@ -148,7 +148,7 @@ function Files({ node }: { node: number }) {
         columns={[{ id: 'name', header: 'Name', width: 200, grow: true, render: (f) => (f.directory ? `${f.name}/` : f.name), sort: (f) => f.name }]} /></div>
       <div className="fx g6 wrap">
         <Button disabled={at === '/'} onClick={() => void list(at.replace(/\/[^/]+\/?$/, '') || '/')}>Up</Button>
-        <Button disabled={!one || one.directory} onClick={() => void download()}>Download</Button><Button onClick={() => void upload()}>Upload</Button><Button onClick={() => void list(at)}>Refresh</Button>
+        <Button disabled={!one || one.directory} onClick={() => void download()}>Download</Button><Button onClick={() => void upload()}>Upload</Button><Button icon="refresh" onClick={() => void list(at)}>Refresh</Button>
       </div>
     </div>
   )

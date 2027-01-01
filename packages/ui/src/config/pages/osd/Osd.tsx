@@ -269,7 +269,7 @@ function Osd({ vehicle }: { vehicle: string }) {
       <h1 className="h1">Onboard OSD</h1>
       {/* TP ConfigOSD.cs: from the left Refresh, Write, Discard Changes and Write changes live, and screens 5 and 6's at the right */}
       <div className="fx g6 wrap">
-        <Button disabled={w.busy} onClick={() => void refresh()}>Refresh</Button>
+        <Button icon="refresh" disabled={w.busy} onClick={() => void refresh()}>Refresh</Button>
         <Button variant="danger" disabled={w.busy || w.changes.size === 0} count={w.changes.size || undefined} onClick={() => void write()}>Write</Button>
         <Button disabled={w.changes.size === 0 || w.busy} onClick={() => void confirm({ title: 'Discard Changes', text: 'Put back what the vehicle has?', action: 'Discard' }).then((yes) => { if (yes) w.clear() })}>Discard Changes</Button>
         <Checkbox checked={live} onChange={setLive} tip="Each change is written as it is made">Write changes live</Checkbox>

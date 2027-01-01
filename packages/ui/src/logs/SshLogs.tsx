@@ -85,7 +85,7 @@ export default function SshLogs() {
       <div className="fx g8"><Labeled label="User" className="grow"><Field value={user} onChange={setUser} /></Labeled><Labeled label="Password" className="grow"><Field type="password" value={password} onChange={setPassword} /></Labeled></div>
       <Labeled label="Folder"><Field value={folder} onChange={setFolder} /></Labeled>
       <div className="fx g8">
-        <Button variant={logs ? 'default' : 'primary'} disabled={!enough} onClick={() => void list()}>Refresh</Button>
+        <Button variant={logs ? 'default' : 'primary'} icon="refresh" disabled={!enough} onClick={() => void list()}>Refresh</Button>
         <Button variant={logs ? 'primary' : 'default'} disabled={ticked.size === 0} count={ticked.size || undefined} onClick={() => void download(logs!.filter((l) => ticked.has(l.name)))}>Download</Button>
         <Button disabled={!logs?.length} onClick={() => void download(logs!)}>Download All</Button>
         <span className="grow" />

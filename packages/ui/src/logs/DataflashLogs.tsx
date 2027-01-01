@@ -65,7 +65,7 @@ export default function DataflashLogs() {
         <Button size="small" tip="Open the folder the logs download to" onClick={folder}>Log folder</Button>
         <MenuButton className="btn sm" label="The log index, and converting, analyzing and geotagging with logs" entries={tools}>Tools<Icon name="down" size={12} /></MenuButton>
         <span className="grow" />
-        <Button size="small" variant="primary" disabled={!idle || vehicle === undefined} tip="Get the list of logs on the vehicle" onClick={() => void listLogs()}>Refresh</Button>
+        <Button size="small" variant="primary" icon="refresh" disabled={!idle || vehicle === undefined} tip="Get the list of logs on the vehicle" onClick={() => void listLogs()}>Refresh</Button>
       </div>
       {vehicle === undefined ? <div className="col grow"><NoVehicle /></div> : <>
         <div className="fx g6 wrap">

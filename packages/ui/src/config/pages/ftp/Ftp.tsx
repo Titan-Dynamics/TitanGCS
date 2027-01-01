@@ -184,7 +184,7 @@ function Files({ vehicle }: { vehicle: string }) {
             <span key={c.path} className="fx g8">{i > 0 && <span className="t3">/</span>}<button type="button" className="b" aria-current={i === all.length - 1 ? 'location' : undefined} disabled={busy} onClick={() => void open(c.path)}>{c.name}</button></span>
           ))}
         </nav>
-        <Button onClick={() => void open(folder)} disabled={busy} tip="F5">Refresh</Button>
+        <Button icon="refresh" onClick={() => void open(folder)} disabled={busy} tip="F5">Refresh</Button>
       </div>
       <div className={cx('tb ftp', over && 'over')} onContextMenu={(e: MouseEvent) => menu.onContextMenu(e)}
         onDragOver={(e) => {

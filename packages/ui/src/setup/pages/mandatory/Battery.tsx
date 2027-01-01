@@ -119,7 +119,7 @@ function Measured({ n, what, unit, reading, factor, unknown }: { n: number; what
   return (
     <KeyValue name={`Measured ${what}`} hint={hint ?? how}>
       <NumberField aria-label={`Battery ${n} measured ${what}`} value={measured} min={0} max={10_000} decimals={2} width={100} unit={unit} onChange={setMeasured} />
-      <Button disabled={!reads || now === used} tip={reads ? undefined : what === 'voltage' ? 'Plug the battery in first' : 'No current is flowing'} onClick={() => void calibrate()}>Calibrate</Button>
+      <Button variant="accent" disabled={!reads || now === used} tip={reads ? undefined : what === 'voltage' ? 'Plug the battery in first' : 'No current is flowing'} onClick={() => void calibrate()}>Calibrate</Button>
     </KeyValue>
   )
 }

@@ -192,7 +192,7 @@ export default function OfflineMaps() {
       </>}
       <div className="fx g6">
         <span className="s12 t2 grow" aria-live="polite">{cache ? `Cache: ${plural(cache.tiles, 'tile')}, ${formatSize(cache.bytes)}` : 'Cache: counting'}</span>
-        <IconButton icon="redo" label="Refresh" onClick={() => {
+        <IconButton icon="refresh" label="Refresh" onClick={() => {
           setStats({})
           setCache(undefined)
           recount()
