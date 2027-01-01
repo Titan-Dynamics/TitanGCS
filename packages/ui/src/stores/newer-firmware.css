@@ -1,0 +1,2 @@
+.new-fw.new-fw{gap:14px;padding:12px 14px 12px 12px}
+.new-fw>.pic{width:48px;height:48px;flex:none;display:grid;place-items:center;border-radius:var(--r3);background:color-mix(in srgb,var(--cy) 16%,transparent);color:var(--cy)}

@@ -3,16 +3,16 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import { vesselText } from '../src/map/airspace/ais.ts'
 import { services } from '../src/stores/clients.ts'
-import { checkNewerFirmware, noticeText, noticeTitle, showAgainKey } from '../src/stores/newer-firmware.tsx'
+import { checkNewerFirmware, noticeTitle, runningVersion, showAgainKey } from '../src/stores/newer-firmware.tsx'
 import { writeSetting } from '../src/stores/settings.ts'
 
 afterEach(() => { vi.restoreAllMocks() })
 
-it("words the notice as TP, and keeps 'Show me again' by version", () => {
+it("keeps 'Show me again' by version, and says which one the vehicle runs", () => {
   const n = { vehicleType: 'Copter', version: '4.6.2' }
   expect(noticeTitle(n)).toBe('New Firmware-Copter 4.6.2')
   expect(showAgainKey(noticeTitle(n))).toBe('SHOWAGAIN_New_Firmware_Copter_4_6_2')
-  expect(noticeText(n)).toBe('New firmware available\nCopter 4.6.2\nPlease upgrade')
+  expect(['ArduCopter V4.5.7 (2a3dc4b7)', 'ArduPlane V4.6.0-dev (3fc7011a)', ''].map(runningVersion)).toEqual(['4.5.7', '4.6.0-dev', ''])
 })
 
 it('asks the services by the version string, and shows nothing once turned off for that version', async () => {
