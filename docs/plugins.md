@@ -48,6 +48,7 @@ Calls that act on a vehicle, the plan, logs or the simulator need a permission d
 |---|---|
 | Add a full-page screen to the left navigation rail, with its own icon | `host.ui.addScreen` |
 | Add a tab to the FLY screen | `host.ui.addTab` |
+| Add a small bar to the FLY map, after its settings | `host.ui.addMapBar` |
 | Add entries to the map and HUD context menus | `host.ui.addMapMenu`, `addPlanMenu`, `addHudMenu` |
 | Show dialogs and toasts, speak, and post severity-tagged messages to the Messages list and the HUD | `host.ui.message`, `confirm`, `prompt`, `toast`, `speak`, `notify` |
 | Read the selected vehicle's state and subscribe to MAVLink messages from all vehicles | `host.cs`, `host.mavlink.subscribe` |
@@ -326,6 +327,21 @@ Theme tokens are available in the page as CSS variables and update when the them
 
 Base styles cover `body`, headings, `button` (`.primary`, `.danger`), `input`, `select` and `table`. Utility classes: `.card`,
 `.row`, `.col`, `.grid`, `.grow`, `.n` (tabular figures), `.big`, `.t2`, `.t3`, `.gn`, `.yl`, `.rd`, `.cy`.
+
+### A bar on the map
+
+```js
+const bar = host.ui.addMapBar({ id: 'ask', title: 'Ask', width: 240, openWidth: 380, openHeight: 440 })
+bar.page(html, 'body{background:none;padding:0}', 'bar.js')
+bar.hold(true) // open until bar.hold(false), for something the person must see
+```
+
+A page in the FLY map's line of buttons, after the map's settings, in every arrangement of FLY; in the touch layout it is at
+the top of the map, in the middle. Closed, it is `width` pixels wide and as high as the map's buttons. It opens down over the
+map, to `openWidth` by `openHeight`, while the pointer is over it, something in it has the focus, or the plugin holds it open.
+The frame has no background and no outline: give the page's body none, and its parts the map buttons' glass
+(`var(--tk-mapButton-background)`) and outline (`var(--tk-outline-glass)`), so the map shows through where there is nothing. The page is drawn and talks as a screen's (`page`, `update`,
+`send`, `onEvent`, `onMessage`).
 
 ### Vehicles
 

@@ -172,6 +172,11 @@ export interface Screen extends Panel {
   update(patch: PagePatch): void
   onEvent(cb: (e: PageEvent) => void): Off
 }
+/** A bar on the FLY map: a page as a screen's, and what keeps it open. */
+export interface MapBar extends Screen {
+  /** Open while true, as if the pointer were over it, until it is let go: for what must be seen (a question waiting) */
+  hold(open: boolean): void
+}
 export interface HudItem {
   /** `text`: nothing is drawn while it is empty */
   set(text: string, tone?: Tone): void
@@ -317,6 +322,14 @@ export interface PluginHost {
     addTab(id: string, title: string): Screen
     /** A screen of its own in the list at the app's left, under the app's. A plugin's settings and setup belong in it (or in its tab): it adds nothing to SETUP. */
     addScreen(o: { id: string; title: string; icon?: IconShape }): Screen
+    /**
+     * A small page of the plugin's own on the FLY map's bar, after its settings button, in every arrangement of FLY (at the
+     * top of the map in the touch layout). Closed it is `width` CSS pixels wide (240 by default) and as high as the bar's
+     * buttons, with nothing behind it but the map: the page's background is the page's. While the pointer is over it,
+     * something in it has the focus, or the plugin holds it open, it opens down over the map to `openWidth` by `openHeight`
+     * (380 by 440). The page is drawn and talks as a screen's (`page`, `update`, `send`, `onEvent`, `onMessage`).
+     */
+    addMapBar(o: { id: string; title: string; width?: number; openWidth?: number; openHeight?: number }): MapBar
     message(title: string, text: string): Promise<void>
     confirm(title: string, text: string, action: string): Promise<boolean>
     prompt(title: string, label: string, value?: string): Promise<string | null>

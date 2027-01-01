@@ -1,6 +1,6 @@
 /** The host, the runtime and the example the app comes with, with a channel in place of the worker. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { API, manifest, type PageEvent, type Plugin } from '../src/api.ts'
+import { API, manifest, type MapBar, type PageEvent, type Plugin } from '../src/api.ts'
 import { CALLS, PluginManager, type PluginFile } from '../src/host.ts'
 import { startRuntime } from '../src/runtime.ts'
 import type { FromPlugin, Kind } from '../src/protocol.ts'
@@ -383,6 +383,26 @@ describe('the interface of api 2', () => {
     manager.press('tabpage', (added('tab')[0]!.value as { onEvent: { $cb: number } }).onEvent, { name: '', type: 'show', data: {} })
     await tick()
     expect(events).toEqual([{ name: '', type: 'show', data: {} }])
+  })
+  it('a bar on the map takes a page as a tab does, and is held open while its plugin holds it', async () => {
+    let bar!: MapBar
+    manager.set([file('barred', { loaded: (h) => {
+      bar = h.ui.addMapBar({ id: 'ask', title: 'Ask', width: 200 })
+      bar.page('<input>', 'body{background:none}')
+    } })], () => true)
+    await tick()
+    expect(added('mapBar').map((c) => [c.key, (c.value as { width: number; openWidth: number; openHeight: number }).width, (c.value as { openWidth: number }).openWidth])).toEqual([['ask', 200, 380]])
+    expect(added('html').map((h) => h.key)).toEqual(['mapBar:ask'])
+    bar.hold(true)
+    await tick()
+    expect(added('hold').map((h) => h.key)).toEqual(['mapBar:ask'])
+    bar.hold(false)
+    await tick()
+    expect(added('hold')).toHaveLength(0)
+    bar.hold(true)
+    bar.remove()
+    await tick()
+    expect([added('mapBar'), added('html'), added('hold')].map((l) => l.length)).toEqual([0, 0, 0])
   })
   it('a page has a script of the plugin’s own, by its file beside the main one, and the two talk', async () => {
     const got: unknown[] = []

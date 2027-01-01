@@ -1,6 +1,6 @@
 /** Where the plugins' additions show: tabs, pages, menus, the map and the HUD. */
 import './plugins.css'
-import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react'
 import type { Control, HudPart, HudPlace, MapMenuItem, MapName, MapObject, MenuItem, Tone } from '@tgcs/plugins'
 import type { Callback } from '@tgcs/plugins/protocol.ts'
 import { Button, Card, Checkbox, EmptyState, Field, Labeled, ProgressBar, Select, type MenuEntry } from '../components/index.ts'
@@ -73,7 +73,7 @@ function One1({ c, x }: { c: Contribution; x: Held<Control> }): ReactNode {
 export function PanelView({ plugin, id }: { plugin: string; id: string }) {
   const c = useAdded('panel').find((p) => p.plugin === plugin && p.key === id)
   // its own page, where it gave one: `id` is the kind of what it is in, and that one's key
-  const kind = id.slice(0, id.indexOf(':')) as 'tab' | 'screen', owner = useAdded(kind).find((o) => o.plugin === plugin && `${kind}:${o.key}` === id)
+  const kind = id.slice(0, id.indexOf(':')) as 'tab' | 'screen' | 'mapBar', owner = useAdded(kind).find((o) => o.plugin === plugin && `${kind}:${o.key}` === id)
   const html = useAdded('html').find((h) => h.plugin === plugin && h.key === id)
   if (html && owner) return <PageView key={`${plugin}:${id}`} c={owner} page={html.value as { html: string; css: string }} />
   return <div className="pl-panel col g8">{c ? <Controls c={c} list={c.value as Held<Control>[]} /> : <EmptyState icon="clock" title="Nothing to show yet" />}</div>
@@ -92,6 +92,48 @@ export function pluginTab(id: string): { id: string; label: string; View: Compon
   const c = added('tab').find((t) => tabId(t) === id)
   return c && { id, label: (c.value as { title: string }).title, View: viewOf(c) }
 }
+// ---- the FLY map's bar
+
+interface HeldBar { title: string; width?: unknown; openWidth?: unknown; openHeight?: unknown }
+const within = (v: unknown, low: number, high: number, otherwise: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(high, Math.max(low, v)) : otherwise)
+/**
+ * The plugins' bars (ui.addMapBar), after the map's settings: each a page in a strip as high as the map's buttons, which opens
+ * down over the map while the pointer is over it, something in it has the focus, or its plugin holds it open (plugins.css).
+ */
+export function PluginMapBars(): ReactNode {
+  const bars = useAdded('mapBar'), holds = useAdded('hold'), pages = useAdded('html')
+  return bars.map((c) => {
+    const id = `mapBar:${c.key}`, page = pages.find((h) => h.plugin === c.plugin && h.key === id)
+    if (!page) return null
+    const v = c.value as HeldBar
+    const size = { '--bar-w': `${within(v.width, 80, 480, 240)}px`, '--bar-ow': `${within(v.openWidth, 160, 720, 380)}px`, '--bar-oh': `${within(v.openHeight, 60, 900, 440)}px` } as CSSProperties
+    const held = holds.some((h) => h.plugin === c.plugin && h.key === id)
+    return <MapBar key={`${c.plugin}:${c.key}`} c={c} held={held} size={size} page={page.value as { html: string; css: string }} />
+  })
+}
+/** The room the map leaves the right of a bar, less its zoom's rail, which the open bar stays clear of */
+const RAIL = 60
+function MapBar({ c, held, size, page }: { c: Contribution; held: boolean; size: CSSProperties; page: { html: string; css: string } }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [room, setRoom] = useState<number>()
+  // measured as it opens (pointed at, the focus in it, held) and as the window changes
+  const measure = () => {
+    const el = box.current, map = el?.closest('.map')
+    if (el && map) setRoom(Math.max(160, Math.floor(map.getBoundingClientRect().right - RAIL - el.getBoundingClientRect().left)))
+  }
+  useEffect(() => {
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [held])
+  return (
+    <div ref={box} className={held ? 'pl-mapbar held' : 'pl-mapbar'} style={{ ...size, ...(room !== undefined && { '--bar-room': `${room}px` }) } as CSSProperties}
+      onPointerEnter={measure} onFocus={measure}>
+      <div className="pl-mapbar-in"><PageView c={c} page={page} /></div>
+    </div>
+  )
+}
+
 // ---- the map
 
 const isOn = (on: readonly MapName[] | undefined, map: MapName): boolean => !on || on.includes(map)
@@ -164,8 +206,19 @@ export function usePluginHud(options: HudOptions) {
 const HIDDEN_ITEMS = 'HUD_PluginItemsHidden'
 const itemName = (c: Contribution): string => `${c.plugin}:${c.key}`
 interface HeldItem { label: string; place: HudPlace; text: string; tone?: Tone }
+/** `text` as it fits in `room` pixels in the context's font, cut at the end with an ellipsis where it does not */
+export function fitted(ctx: Pick<CanvasRenderingContext2D, 'measureText'>, text: string, room: number): string {
+  if (ctx.measureText(text).width <= room) return text
+  let n = text.length
+  while (n > 1 && ctx.measureText(`${text.slice(0, n).trimEnd()}…`).width > room) n--
+  return `${text.slice(0, n).trimEnd()}…`
+}
 const tones = { good: 'status.good', caution: 'status.caution', bad: 'status.warning' } as const
-/** Each as a line "label text" at its edge, clear of the tapes at the sides; those of one place under each other. */
+/**
+ * Each as a line "label text" at its edge, clear of the tapes at the sides and, at the top, under the heading tape and its
+ * bugs; those of one place under each other. A line is at most 30% of the HUD's width, cut short with an ellipsis, so
+ * that a long one does not run over what is in the middle.
+ */
 export function drawItems(ctx: CanvasRenderingContext2D, width: number, height: number, items: readonly HeldItem[]): void {
   if (!items.length) return
   const px = Math.max(11, Math.min(16, height * 0.04)), line = px * 1.35
@@ -179,10 +232,10 @@ export function drawItems(ctx: CanvasRenderingContext2D, width: number, height: 
   for (const i of items) places.set(i.place, [...(places.get(i.place) ?? []), i])
   for (const [place, list] of places) {
     const right = place.endsWith('right'), x = width * (right ? 0.82 : 0.18)
-    const top = place.startsWith('top') ? height * 0.1 : place.startsWith('bottom') ? height * 0.86 - line * (list.length - 1) : height / 2 - (line * (list.length - 1)) / 2
+    const top = place.startsWith('top') ? height * 0.24 : place.startsWith('bottom') ? height * 0.86 - line * (list.length - 1) : height / 2 - (line * (list.length - 1)) / 2
     ctx.textAlign = right ? 'right' : 'left'
     list.forEach((i, n) => {
-      const text = `${i.label} ${i.text}`
+      const text = fitted(ctx, `${i.label} ${i.text}`, width * 0.3)
       ctx.fillStyle = token(i.tone ? tones[i.tone] : 'hud.text')
       ctx.strokeText(text, x, top + n * line)
       ctx.fillText(text, x, top + n * line)
