@@ -6,7 +6,7 @@ import { inBrowser } from '../stores/browser.ts'
 import { services } from '../stores/clients.ts'
 import { fromLaptop, laptopVideo, useFromLaptop } from './feed.ts'
 import { onSettings, readSetting, writeSetting } from '../stores/settings.ts'
-import { presets } from './presets.ts'
+import { onOffered, presets } from './presets.ts'
 
 const off = (channel: VideoChannel): VideoStatus => ({ channel, run: 0, state: 'off', name: '', source: null, width: 0, height: 0, quiet: 0, error: '' })
 /** Each connection's runs are other ones, to a player too. */
@@ -72,4 +72,5 @@ export function followVideo(): void {
   services.onAttach(() => { sent = ''; send() })
   let timer: number | undefined
   onSettings(() => { clearTimeout(timer); timer = window.setTimeout(send, 800) })
+  onOffered(send)
 }

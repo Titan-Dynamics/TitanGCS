@@ -294,10 +294,11 @@ export const calls: Record<CallName, (c: CallContext, ...a: any[]) => unknown> =
   videoOffer: async ({ file, signal }, o: { name?: unknown; url?: unknown }) => {
     const source = addressSource(String(o?.url ?? '')), name = String(o?.name ?? '').trim().slice(0, 60) || file.manifest.name
     if (!source || source.kind === 'device' || source.kind === 'pipeline') throw new Error('A video is offered by its address, as rtsp://host:port/path')
-    const { startVideo, stopVideo, useVideo } = await import('../video/store.ts')
-    const started = await startVideo('hud', source, name)
-    // only what this offer began is stopped: the person may have chosen another since
-    return { id: offered(file, signal, async () => { if (useVideo.getState().hud.run === started.run) await stopVideo('hud') }) }
+    // a stream known by name, which begins by itself once it is there and nothing else plays: as the simulator's does
+    const [{ offerStream }, { stopVideo, useVideo }] = await Promise.all([import('../video/presets.ts'), import('../video/store.ts')])
+    const same = JSON.stringify(source), back = offerStream({ label: name, url: String(o.url) })
+    // only this stream is stopped: the person may have chosen another since
+    return { id: offered(file, signal, async () => { back(); if (JSON.stringify(useVideo.getState().hud.source) === same) await stopVideo('hud') }) }
   },
   offerWithdraw: async ({ file }, id: string) => {
     const o = offers.get(String(id))

@@ -27,7 +27,17 @@ const playable = (all: readonly Stream[]): (Stream & { source: VideoSource })[] 
   const url = withScheme(s.url, 'rtsp'), source = url ? addressSource(url) : undefined
   return source ? [{ on: s.on, label: s.label.trim() || url, url, source }] : []
 })
-export const presets = () => playable([...ticked(readSetting(AUTO, AT_FIRST)), ...ownStreams(readSetting(OWN, ''))])
+/** What plugins offer (host.video.offer): known by name while it is offered, and it begins by itself, as the simulator's does. */
+let offered: readonly VideoPreset[] = []
+const watching = new Set<() => void>()
+/** Returns what takes the offer back. */
+export function offerStream(stream: VideoPreset): () => void {
+  const change = (next: readonly VideoPreset[]): void => { offered = next; for (const tell of watching) tell() }
+  change([...offered, stream])
+  return () => { change(offered.filter((o) => o !== stream)) }
+}
+export const onOffered = (tell: () => void): (() => void) => { watching.add(tell); return () => { watching.delete(tell) } }
+export const presets = () => playable([...ticked(readSetting(AUTO, AT_FIRST)), ...ownStreams(readSetting(OWN, '')), ...offered.map((o) => ({ ...o, on: true }))])
 
 /** For Connection Options. `first`: they are as they were at first. */
 export function useStreams() {

@@ -34,6 +34,22 @@ describe('Sysid32Tests on a link', () => {
     expect(t.sent.at(-1)).toMatchObject({ sysid: 255, targetSystem: 0xffffffff })
   })
 
+  it('takes its own packets that come back for no vehicle, before the aircraft is heard and after, and logs them', () => {
+    const { t, link, heartbeat } = openLink()
+    const log: Uint8Array[] = []
+    recordTlog(link, (r) => log.push(r))
+    const own = encodeV2('HEARTBEAT', { type: 6, autopilot: 8, mavlink_version: 3 }, { sysid: 255, compid: 190 })
+    t.feed(own)
+    expect([link.visibleVehicles, link.packetsIn, log.length]).toEqual([[], 0, 1])
+    heartbeat()
+    t.feed(own)
+    expect(link.visibleVehicles.map((v) => v.key)).toEqual(['L/1/1'])
+    expect(link.selected?.sysid).toBe(1)
+    // another station, with an id of its own, is still listed
+    heartbeat(6, { sysid: 254, compid: 190 })
+    expect(link.visibleVehicles.map((v) => v.sysid)).toEqual([1, 254])
+  })
+
   it('NonlocalTargetsAreLoggedWithoutProcessing', () => {
     const { link, say, heartbeat } = openLink()
     heartbeat()

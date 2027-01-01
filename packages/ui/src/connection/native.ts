@@ -119,7 +119,7 @@ export function followNative(): void {
   let choosing = false
   useVehicles.subscribe(({ selected, vehicles }) => {
     const now = selected === undefined ? undefined : vehicles[selected]
-    const craft = now?.radio && Object.values(vehicles).find((v) => !v.radio && v.linkId === now.linkId)
+    const craft = now?.radio && Object.values(vehicles).find((v) => !v.radio && v.type !== MAV_TYPE.GCS && v.linkId === now.linkId)
     // a joined laptop chooses and asks for itself
     if (!craft || choosing || joinedToLaptop()) return
     choosing = true

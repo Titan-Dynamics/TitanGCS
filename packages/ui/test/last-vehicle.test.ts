@@ -53,3 +53,11 @@ it('none of a link that is on its way out is chosen, and one that wasn’t selec
   await removed('A/1/1')
   expect([chosen, useVehicles.getState().selected]).toEqual([[], 'B/1/1'])
 })
+it('a ground station heard first is not chosen, and the aircraft that comes after it is', async () => {
+  there(undefined)
+  const hear = async (v: VehicleInfo) => { heard.get('vehicle')!(v); await vi.advanceTimersByTimeAsync(200) }
+  await hear(vehicle('A', 254, { key: 'A/254/190', compid: 190, type: 6 }))
+  expect([chosen, useVehicles.getState().selected]).toEqual([[], undefined])
+  await hear(vehicle('A', 1))
+  expect([chosen, useVehicles.getState().selected]).toEqual([['A/1/1'], 'A/1/1'])
+})

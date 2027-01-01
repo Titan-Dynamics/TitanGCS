@@ -1,5 +1,5 @@
 import './video.css'
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { addressSource, pipelineSource, withScheme, type VideoSource } from '@tgcs/core/camera/stream.ts'
 import { Button, Card, Checkbox, cx, Field, MenuButton, Select, showError, type MenuEntry } from '../../components/index.ts'
 import { useNetwork } from '../../connection/auto-connect.ts'
@@ -66,6 +66,9 @@ function OwnVideo() {
   const devices = useCaptureDevices(kind === 'Camera')
   const [busy, setBusy] = useState(false)
   const running = status.source !== null && status.state !== 'error'
+  // Start after Stop plays what was stopped, one that began by itself too, until the source or its address is changed
+  const chosen = `${kind}\n${rtsp}\n${mjpeg}\n${pipeline}\n${devices.chosen?.id ?? ''}`, last = useRef<{ source: VideoSource; name: string; chosen: string } | null>(null)
+  useEffect(() => { if (running && status.source) last.current = { source: status.source, name: status.name, chosen } }, [running, status.source, status.name, chosen])
 
   const source = (): VideoSource => {
     if (kind === 'Camera') {
@@ -92,9 +95,10 @@ function OwnVideo() {
   const start = async (s?: VideoSource, name?: string): Promise<void> => {
     setBusy(true)
     try {
-      const what = s ?? source()
+      const again = !s && last.current?.chosen === chosen ? last.current : null
+      const what = s ?? again?.source ?? source()
       writeSetting('video_source', kind)
-      await startVideo('hud', what, name ?? (kind === 'Camera' ? devices.chosen?.label : undefined))
+      await startVideo('hud', what, name ?? again?.name ?? (kind === 'Camera' ? devices.chosen?.label : undefined))
     } catch (e) { void showError('The video didn’t start', e) } finally { setBusy(false) }
   }
   const onKey = (e: KeyboardEvent): void => { if (e.key === 'Enter' && !running) void start() }

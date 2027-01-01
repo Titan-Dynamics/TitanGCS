@@ -149,11 +149,12 @@ export async function selectVehicle(key: VehicleKey): Promise<void> {
  * link away. Later ones are not: otherwise only a person moves the commands to another aircraft, or a connect away from one
  * that is left behind (connect.ts).
  * A TitanLRS radio is not chosen here, as it starts before the aircraft; the connect chooses it when it is all there is.
+ * Nor is another ground station, which flies nothing.
  * @returns the one it chose
  */
 export function selectIfNone(): VehicleInfo | undefined {
   const { selected, vehicles } = useVehicles.getState()
-  const list = Object.values(vehicles).filter((v) => !v.canNode && !v.radio)
+  const list = Object.values(vehicles).filter((v) => !v.canNode && !v.radio && v.type !== MAV_TYPE.GCS)
   const first = list.find((v) => v.compid === 1) ?? list[0]
   if (selected !== undefined || !first || new Set(list.map((v) => v.sysid + v.linkId)).size !== 1) return undefined
   selectVehicle(first.key).catch(console.error)

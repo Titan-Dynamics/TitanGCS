@@ -415,6 +415,12 @@ export class Link {
   }
 
   handle(frame: MavFrame): void {
+    // Our own packet, come back: a radio, or a port whose autopilot is still starting, can return what it is sent. It is
+    // logged, and is neither a vehicle nor a sign of one. In TP it is listed as another vehicle.
+    if (!this.playback && frame.sysid === this.config.gcsSysid && frame.compid === GCS_COMPONENT) {
+      this.#raw.emit(frame.bytes)
+      return
+    }
     const v = this.vehicle(frame.sysid, frame.compid, frame.seq)
     if (frame.bytes[0] === STX2) v.mavlinkv2 = true
     if (frame.signature && !this.playback && !this.#checkSignature(frame, v)) return
