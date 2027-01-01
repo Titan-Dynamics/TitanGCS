@@ -924,16 +924,16 @@
 "swarm.sitl.test: formation with three planes; the ground master, the path and the sequence with three copters"
 ],
 "P-LRH-01": [
-"done",
-"setup-pages.sitl.spec: on a flying plane, with range enough, close and short"
+"open: S",
+"lrh-sums.test, lrh-dashboard.test, plugins.spec; setup-pages.sitl.spec (on a flying plane, with range enough, close and short) not run since it is a plugin"
 ],
 "P-LRH-02": [
 "done",
-"ported PpsTests"
+"ported PpsTests (lrh-sums.test)"
 ],
 "P-LRH-03": [
 "done",
-"core/test/lrh, tools.spec"
+"lrh-sums.test, plugins.spec"
 ],
 "P-JOY-01": [
 "open: H",

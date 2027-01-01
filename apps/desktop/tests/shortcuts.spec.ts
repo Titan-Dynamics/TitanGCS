@@ -48,7 +48,7 @@ test('those that work everywhere', async ({ started: { page } }) => {
   await press(page, 'Map', 'Alt+F', 'Alt+f')
   await expect(views.getByRole('radio', { name: 'Chase', exact: true })).toBeChecked()
   // each opens its window, in the page
-  for (const [keys, title] of [['Ctrl+J', 'Joystick'], ['Ctrl+F', 'Tools'], ['Ctrl+G', 'NMEA'], ['Ctrl+L', 'LRH Dashboard'], ['Ctrl+Shift+L', 'Spectrogram'], ['Ctrl+X', 'Map Cache'], ['Ctrl+W', 'Propagation']] as const) {
+  for (const [keys, title] of [['Ctrl+J', 'Joystick'], ['Ctrl+F', 'Tools'], ['Ctrl+G', 'NMEA'], ['Ctrl+Shift+L', 'Spectrogram'], ['Ctrl+X', 'Map Cache'], ['Ctrl+W', 'Propagation']] as const) {
     await all(keys)
     const w = page.getByRole('dialog', { name: title, exact: true })
     await expect(w, keys).toBeVisible()

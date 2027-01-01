@@ -42,7 +42,7 @@ Each of these is found or joined with one line, so that parts can be built side 
 | A window or a tool | `<anywhere in ui/src>/<name>.windows.ts` exporting `windows: AppWindow[]` (`windows/registry.ts`); open it with `showWindow('<id>')` from `windows/WindowHost.tsx` |
 | A FLY tab's content | `packages/ui/src/fly/<folder>/index.tsx`, default export; the folders are in `fly/tabs.tsx` |
 | Parameter controls | `packages/ui/src/params`: `ParamNumber`, `ParamSelect`, `ParamCheck`, `ParamBits`, `ParamControl`, `useParamValue`, `writeParam`. They write on change and never on showing |
-| A keyboard shortcut | `useShortcut('Ctrl+L', 'Open the LRH Dashboard', …)` (`shell/shortcuts.ts`); Search and SETTINGS list it by itself |
+| A keyboard shortcut | `useShortcut('Ctrl+Shift+L', 'Open the spectrogram', …)` (`shell/shortcuts.ts`); Search and SETTINGS list it by itself |
 | Methods of the link host | their map in `core/src/api/<area>.ts`, spread into `linkMethods`; a `FeatureFactory` (`core/src/host/feature.ts`) in `core/src/host/<area>.ts`, named in `host/features.ts` |
 | The same, needing Node (sockets, files) | the factory in `packages/outputs/src/<area>.ts`, named in `packages/outputs/src/index.ts` |
 | Methods of the services process | their map in `core/src/api/services-<area>.ts`, spread into `servicesMethods`; the handlers from a factory in `packages/services/src/<area>/`, spread in `services/src/index.ts` |

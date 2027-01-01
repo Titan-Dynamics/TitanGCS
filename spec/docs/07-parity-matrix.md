@@ -365,7 +365,7 @@ Every tool in TP's Ctrl+F window. The mock lists 41; the source is authoritative
 | ID | Feature | TP source | Mock | Module | Proof | Phase | Status | Proven by |
 |---|---|---|---|---|---|---|---|---|
 | P-TOOL-01 | Tools window: cards by purpose, search, sensors table; Ctrl+F brings it forward | `temp.cs` | `Tools` | `ui/tools` | E | 9 |<!--s--> done | tools.spec |
-| P-TOOL-02 | Vehicle: LRH Dashboard, Reboot, Safety Switch, QNH, Baro Height, Message Intervals, Signing, Restore Parameters, Force Accel and Compass Calibration, Proximity | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | tools-use.spec, tools.spec, outputs.spec (Signing) |
+| P-TOOL-02 | Vehicle: LRH Dashboard (a plugin: P-LRH), Reboot, Safety Switch, QNH, Baro Height, Message Intervals, Signing, Restore Parameters, Force Accel and Compass Calibration, Proximity | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | tools-use.spec, tools.spec, outputs.spec (Signing) |
 | P-TOOL-03 | Firmware & Hardware: Bootloader Upgrade, DFU Mode, APJ Tool, Decode Device IDs | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | tools-use.spec, firmware tests |
 | P-TOOL-04 | Logs: Log Index, Sort TLogs, Map Logs, Anonymize Log, Mag Offsets from Log, Geotag Images | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | logs.spec, geotag.spec, tools.spec |
 | P-TOOL-05 | Maps & Terrain: Custom GDAL Imagery, Import Map Tiles, Loaded DEMs, 3D Map Window | `temp.cs` | `Tools` | `ui/tools` | E: each opens and works | 9 |<!--s--> done | maps.spec, tools.spec |
@@ -387,9 +387,9 @@ Every tool in TP's Ctrl+F window. The mock lists 41; the source is authoritative
 
 | ID | Feature | TP source | Mock | Module | Proof | Phase | Status | Proven by |
 |---|---|---|---|---|---|---|---|---|
-| P-LRH-01 | Live tab: 60 s charts, range left, distance home, margin, amber and red banner; logo | `Controls/LRHDashboard.cs` | `WinLrh` | `ui/lrh` | U; V; S | 9 |<!--s--> done | setup-pages.sitl.spec: on a flying plane, with range enough, close and short |
-| P-LRH-02 | Bingo tab: per-waypoint prediction, pack voltage by chemistry, margin | `Controls/PPS/BingoPlan.cs`, `Controls/PPS/BatteryModel.cs` | `WinLrh` | `core/lrh` | U: ported `PpsTests` | 9 |<!--s--> done | ported PpsTests |
-| P-LRH-03 | PPS tab: load export, compare with prediction in steady flight | `Controls/PPS/PpsPerformance.cs`, `Controls/PPS/PpsDelta.cs` | `WinLrh` | `core/lrh` | U | 9 |<!--s--> done | core/test/lrh, tools.spec |
+| P-LRH-01 | Live tab: 60 s charts, range left, distance home, margin, amber and red banner; logo | `Controls/LRHDashboard.cs` | `WinLrh` | `plugins/examples/lrh-dashboard` | U; V; S | 9 |<!--s--> in progress: S missing | lrh-sums.test, lrh-dashboard.test, plugins.spec; setup-pages.sitl.spec (on a flying plane, with range enough, close and short) not run since it is a plugin |
+| P-LRH-02 | Bingo tab: per-waypoint prediction, pack voltage by chemistry, margin | `Controls/PPS/BingoPlan.cs`, `Controls/PPS/BatteryModel.cs` | `WinLrh` | `plugins/examples/lrh-dashboard` | U: ported `PpsTests` | 9 |<!--s--> done | ported PpsTests (lrh-sums.test) |
+| P-LRH-03 | PPS tab: load export, compare with prediction in steady flight | `Controls/PPS/PpsPerformance.cs`, `Controls/PPS/PpsDelta.cs` | `WinLrh` | `plugins/examples/lrh-dashboard` | U | 9 |<!--s--> done | lrh-sums.test, plugins.spec |
 
 ## P-JOY. Joystick
 

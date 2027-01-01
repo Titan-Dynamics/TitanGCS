@@ -1,14 +1,6 @@
-/** The Tools window opens every tool in it; the Swarm tab, a formation and the LRH Dashboard on made-up vehicles. */
-import { writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+/** The Tools window opens every tool in it; the Swarm tab and a formation on made-up vehicles. */
 import { expect, shot, test } from './app.ts'
 import type { Page } from '@playwright/test'
-
-const POWERS = [95, 85, 81, 80, 84, 93, 108, 130, 160]
-/** a made-up aircraft with 200 Wh */
-const PPS = ['Airspeed (m/s),Range (km),Endurance (h),Total Drag (N),Efficiency (Wh/km),Power (W),,AUW,Stall Speed,Cruise Speed,Prop,Motor',
-  ...POWERS.map((w, i) => [10 + i * 2, (200 / w) * (10 + i * 2) * 3.6, 200 / w, 3, w / (10 + i * 2) / 3.6, w].join(',') + (i === 0 ? ',,3.9,9,16,13x8,2820' : ''))].join('\n')
 
 const openTools = async (page: Page) => {
   await page.getByRole('main', { name: 'FLY' }).waitFor()
@@ -83,27 +75,6 @@ test.describe('one quad', () => {
     await proximity.getByRole('button', { name: /^Larger radius/ }).click()
     await expect(proximity.getByText('5.5 m', { exact: true }).first()).toBeVisible()
     await shot(page, 'proximity')
-  })
-
-  test('the LRH Dashboard is live, and shows a PPS export', async ({ started: { app, page } }) => {
-    await page.getByRole('main', { name: 'FLY' }).waitFor()
-    await page.keyboard.press('ControlOrMeta+l')
-    const lrh = page.getByRole('dialog', { name: 'LRH Dashboard' })
-    await expect(lrh.locator('[data-stat="Battery"]')).toHaveText(/\d+%/)
-    await expect(lrh.getByRole('figure')).toHaveCount(8)
-    await page.waitForTimeout(3000)
-    await shot(page, 'lrh-live')
-    const file = join(tmpdir(), `tgcs-pps-${process.pid}.csv`)
-    writeFileSync(file, PPS)
-    await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] }) }, file)
-    await lrh.getByRole('button', { name: 'Load PPS' }).click()
-    await expect(lrh.getByText(/^PPS: tgcs-pps-/)).toBeVisible()
-    await lrh.getByRole('tab', { name: 'Bingo' }).click()
-    await expect(lrh.getByRole('table')).toBeVisible()
-    await shot(page, 'lrh-bingo')
-    await lrh.getByRole('tab', { name: 'PPS' }).click()
-    await expect(lrh.getByText('Power vs Airspeed')).toBeVisible()
-    await shot(page, 'lrh-pps')
   })
 })
 

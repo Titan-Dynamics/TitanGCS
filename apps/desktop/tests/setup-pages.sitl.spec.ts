@@ -180,8 +180,15 @@ test.describe('a plane', () => {
       // and it does not arm with batches that were turned on since it started
       await b.write([{ name: 'AVD_ENABLE', value: 0 }, { name: 'INS_LOG_BAT_MASK', value: 0 }])
 
-      await page.keyboard.press('ControlOrMeta+l')
-      const lrh = page.getByRole('dialog', { name: 'LRH Dashboard' }), banner = lrh.locator('.lrh-banner'), stat = async (name: string) => Number(/[\d.]+/.exec((await lrh.locator(`[data-stat="${name}"]`).innerText()).replaceAll(',', ''))?.[0] ?? NaN)
+      // a plugin the app comes with: turned on, and on its own screen
+      await page.keyboard.press('ControlOrMeta+p')
+      const manager = page.getByRole('dialog', { name: 'Plugin Manager' }), row = manager.getByRole('listitem', { name: 'LRH Dashboard' })
+      await row.getByRole('checkbox').click({ force: true })
+      await page.getByRole('button', { name: 'Run', exact: true }).click()
+      await expect(row).toContainText('Running')
+      await manager.getByRole('button', { name: 'Close' }).click()
+      await go(page, 'LRH')
+      const lrh = page.frameLocator('iframe[title="LRH"]'), banner = lrh.locator('.banner'), stat = async (name: string) => Number(/[\d.]+/.exec((await lrh.locator(`[data-stat="${name}"]`).innerText()).replaceAll(',', ''))?.[0] ?? NaN)
       await expect(banner).toContainText('after a few seconds of flying')
       await b.until('it arms in Takeoff', async () => (await b.client.call('vehicle.setMode', { vehicle: b.key, mode: 'Takeoff' })).outcome === 'accepted'
         && (b.state.armed === true || (await b.client.call('vehicle.arm', { vehicle: b.key, arm: true, force: false })).outcome === 'accepted'))
@@ -194,7 +201,8 @@ test.describe('a plane', () => {
         await expect(async () => {
           const left = times * (Number(b.state.DistToHome) / 1000) * (await stat('Efficiency (60 s)'))
           await b.write([{ name: 'BATT_CAPACITY', value: Math.round(Number(b.state.battery_usedmah) + left) }])
-          await expect(banner).toHaveClass(new RegExp(` ${level}$`), { timeout: 1000 })
+          // it asks the app for the parameter each second
+          await expect(banner).toHaveClass(new RegExp(` ${level}$`), { timeout: 2500 })
           await expect(banner).toContainText(text, { timeout: 500 })
         }).toPass({ timeout: 40_000 })
       }

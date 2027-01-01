@@ -9,7 +9,6 @@ export const shortcutList: readonly { where: string; keys: string; text: string 
   { where: 'Everywhere', keys: 'F4', text: 'Open the setup screen' },
   { where: 'Everywhere', keys: 'Ctrl+F', text: 'Open the tools window' },
   { where: 'Everywhere', keys: 'Ctrl+G', text: 'Open the NMEA output' },
-  { where: 'Everywhere', keys: 'Ctrl+L', text: 'Open the LRH dashboard' },
   { where: 'Everywhere', keys: 'Ctrl+Shift+L', text: 'Open the spectrogram' },
   { where: 'Everywhere', keys: 'F12', text: 'Connect or disconnect' },
   { where: 'Everywhere', keys: 'Ctrl+T', text: 'Open the connection without downloading the parameters' },

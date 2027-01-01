@@ -23,6 +23,5 @@ registerShellAction('tools', showTools)
 /** TP MainV2.ProcessCmdKey's keys. */
 export function useToolKeys(): void {
   useShortcut('Ctrl+F', 'Open the tools window', showTools)
-  useShortcut('Ctrl+L', 'Open the LRH dashboard', () => showWindow('lrh'))
   useShortcut('Ctrl+Shift+L', 'Open the spectrogram', () => showWindow('spectrogram'))
 }

@@ -251,7 +251,7 @@ The screen is its map (a click sets home) beside tiles for the vehicles to start
 | Tools | `Tools` | TP's Ctrl+F window (formerly "temp"), `temp.cs` | Ctrl+F, rail TOOLS |
 | Search everything (new) | `Search` | none | Ctrl+K, magnifier |
 | Connecting / progress | `Connect` | `ExtLibs/Controls/ProgressReporterDialogue.cs` and the fork's download window | automatic |
-| LRH Dashboard | `WinLrh` | `Controls/LRHDashboard.cs`, `Controls/PPS/` | Ctrl+L, Tools |
+| LRH Dashboard | `WinLrh` | `Controls/LRHDashboard.cs`, `Controls/PPS/` | a plugin's screen, once it is turned on |
 | EKF Status, Vibration, Link Stats | `WinStatus` | `Controls/EKFStatus.cs`, `Controls/Vibration.cs`, `Controls/ConnectionStats.cs` | HUD labels, connection panel |
 | Multi Plot | `WinMultiPlot` | `Controls/MultiPlot.cs`, `Controls/MultiPlotPicker.cs`, `Utilities/MultiPlotGraph.cs` | Live Data tools |
 | Compare Parameters | `WinCompare` | `Controls/paramcompare.cs` | Parameters |
@@ -284,7 +284,6 @@ TP registers shortcuts with a `[KeyboardShortcut]` attribute (`Utilities/Keyboar
 | Ctrl+P | Plugin manager | Global |
 | Ctrl+G | NMEA output | Global |
 | Ctrl+X | Map cache | Global |
-| Ctrl+L | LRH Dashboard | Global |
 | Ctrl+Shift+L | Spectrogram | Global |
 | Ctrl+R | Reboot the autopilot | Global |
 | Ctrl+W | Propagation settings | Global |
