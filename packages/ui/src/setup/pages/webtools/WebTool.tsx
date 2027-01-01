@@ -100,3 +100,4 @@ export const Backpack = () => (
   <WebToolPage tool="backpack" title="Backpack" unreachable="This page is only useful when connected to MAVLink telemetry through an ExpressLRS or TitanLRS radio's backpack WiFi." />
 )
 export const EdgeTx = () => <WebToolPage tool="edgetx" title="EdgeTX Buddy" />
+export const ArduPilot = () => <WebToolPage tool="ardupilot" title="ArduPilot Tools" />

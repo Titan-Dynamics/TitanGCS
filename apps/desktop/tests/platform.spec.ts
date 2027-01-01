@@ -60,7 +60,7 @@ test('a website is shown in a view of its own that can reach nothing of the app'
 test('each Web Tool opens its own site, and one that asks for a device is given only what is chosen', async ({ started }) => {
   await started.stop()
   const { launch } = await import('./app.ts')
-  const tools = { am32: 'AM32', titanlrs: 'TitanLRS', backpack: 'Backpack', edgetx: 'EdgeTX Buddy' }
+  const tools = { am32: 'AM32', titanlrs: 'TitanLRS', backpack: 'Backpack', edgetx: 'EdgeTX Buddy', ardupilot: 'ArduPilot Tools' }
   const { app, page, stop } = await launch(started.userData, '', { env: { TGCS_WEB_TOOLS: JSON.stringify(Object.fromEntries(Object.keys(tools).map((k) => [k, url + k]))) } })
   const front = <T>(code?: string) => app.evaluate(({ BrowserWindow }, c) => {
     const v = (BrowserWindow.getAllWindows()[0]!.contentView.children as Electron.WebContentsView[]).find((x) => x !== undefined && 'webContents' in x && x.getVisible() && x.webContents.getURL().startsWith('http'))
@@ -80,6 +80,11 @@ test('each Web Tool opens its own site, and one that asks for a device is given 
       await expect(page.getByRole('button', { name: 'Open in the browser' })).toHaveCount(0)
       await expect.poll(() => front<string>(), name).toBe(url + id)
     }
+    // pressed again, it is back at the list of its tools
+    await front("void (location.href = 'ardupilot/PIDReview')")
+    await expect.poll(() => front<string>()).toBe(url + 'ardupilot/PIDReview')
+    await page.getByRole('button', { name: 'ArduPilot Tools', exact: true }).click()
+    await expect.poll(() => front<string>()).toBe(url + 'ardupilot')
     // told no, the site gets nothing
     for (const [name, kind] of [['TitanLRS', 'serial'], ['EdgeTX Buddy', 'usb']] as const) {
       await page.getByRole('button', { name, exact: true }).click()

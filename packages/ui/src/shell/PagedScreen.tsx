@@ -36,6 +36,8 @@ export interface Page {
   shown?: (c: PageContext) => boolean
   /** other words, and the parameters on it, that Search everything finds it by */
   keywords?: string
+  /** it is pressed in the list while it is the one open */
+  again?: () => void
 }
 
 /** What a page is found by, in the list's search: its name and its section, also in the language chosen, and the other words it has for Search everything. */
@@ -96,7 +98,7 @@ export function PagedScreen({ screen, pages, first, label }: { screen: Screen; p
   return (
     <div className="body paged">
       {phone ? <div className="tpages-head"><IconButton icon="left" label="Back" onClick={() => useTouchState.setState({ listing: true })} /><span className="t2 b">{screen.toUpperCase()}</span></div> : (
-        <Tree nav search={`Search ${screen.toUpperCase()}`} label={label} className="pn" flat={sections.every((s) => s === undefined)} nodes={nodes} selected={page?.id} onSelect={go}
+        <Tree nav search={`Search ${screen.toUpperCase()}`} label={label} className="pn" flat={sections.every((s) => s === undefined)} nodes={nodes} selected={page?.id} onSelect={(to) => (to === page?.id ? page.again?.() : go(to))}
           open={isOpen} onOpen={(s, to) => writeSetting(keyOf(s), to)} />
       )}
       <section className="grow pageview" aria-label={page?.title}>
