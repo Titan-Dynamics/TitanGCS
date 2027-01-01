@@ -16,6 +16,8 @@ export interface DialogProps {
   title: string
   /** quieter, beside the title */
   subtitle?: ReactNode
+  /** at the right of the title's line, before the close button */
+  end?: ReactNode
   /** Escape and the close button. Without it the window can only be left through its own buttons. */
   onClose?: (() => void) | undefined
   /** a button beside the close one that moves the window into one of its own */
@@ -45,7 +47,7 @@ const STEP = 24
  * A window. It is open while it is rendered. The browser's own <dialog> keeps the focus in a modal one, puts it back
  * afterwards and makes the rest inert. A press on the scrim does nothing, unless it is to (`dismiss`).
  */
-export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, width = 520, height, modal = true, step = 0, alert, bare, dismiss, onKeyDown }: DialogProps) {
+export function Dialog({ title, subtitle, end, onClose, onPopOut, children, footer, width = 520, height, modal = true, step = 0, alert, bare, dismiss, onKeyDown }: DialogProps) {
   const el = useRef<HTMLDialogElement>(null)
   const name = useId()
   const form = useForm((s) => s.form)
@@ -175,6 +177,7 @@ export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, w
         <h2 className="h2 el" id={name}>{title}</h2>
         {subtitle !== undefined && <span className="s12 t2 el">{subtitle}</span>}
         <span className="grow" />
+        {end}
         {bar && <IconButton icon="minus" label="Minimize" onClick={bar.minimize} />}
         {onPopOut && form === 'full' && can.windows && <IconButton icon="pop" label="Pop Out" onClick={onPopOut} />}
         {onClose && !page && <IconButton icon="x" label="Close" onClick={onClose} />}

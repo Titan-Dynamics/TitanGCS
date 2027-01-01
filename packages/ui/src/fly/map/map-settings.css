@@ -1,0 +1,14 @@
+/* Map settings (MapSettings.tsx): its boxes as SETTINGS has them (planner.css), in as many columns as there is room for */
+.mapset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:6px}
+.mapset>.col{gap:6px;min-width:0}
+/* the last box of each column reaches as far down as the longest column */
+.mapset>.col>:last-child{flex:1 0 auto}
+/* on the ground they have there, for a window's own is nearly their color in the dark */
+.win:has(>.wb>.mapset){--under:var(--k);background:var(--k)}
+/* on a tablet as wide as it is here, and not as narrow as the other windows (touch.css); on a phone one box under the other, the map's after the legend's */
+[data-form="tablet"] .win:has(>.wb>.mapset){max-width:calc(100vw - 32px)}
+[data-form="phone"] .mapset{
+  >.col{display:contents}
+  >.col:first-child>:nth-child(2){order:1}
+  >.col:last-child>*{order:2}
+}

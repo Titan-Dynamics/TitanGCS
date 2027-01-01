@@ -6,7 +6,7 @@ import { nearHongKong, type NoFlyZone } from '@tgcs/core/outputs/nofly.ts'
 import { inEffect, isOver, type TfrNotice } from '@tgcs/core/outputs/tfr.ts'
 import type { Airport } from '@tgcs/core/outputs/airports.ts'
 import { shortDateText } from '@tgcs/core/util/time.ts'
-import { confirm } from '../../components/index.ts'
+import { confirm, Fold } from '../../components/index.ts'
 import { desktop, link, useSetting, writeSetting } from '../../stores/index.ts'
 import { usePoll } from '../../stores/follow.ts'
 import { useSteady } from '../../stores/steady.ts'
@@ -190,5 +190,5 @@ export function TfrLayer({ on }: { on: boolean }) {
 export function TfrStatus() {
   // a place in the sea: it only says how those held are
   const text = usePoll(async () => (await link.call('tfr.notices', { lat: 0, lng: 0, dataDir: await dataDir() })).status, 5000, '')
-  return text ? <p className="s12 t3">{text}</p> : null
+  return <Fold open={text !== ''}><p className="s12 t3" style={{ paddingTop: 8 }}>{text}</p></Fold>
 }

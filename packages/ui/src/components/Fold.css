@@ -1,1 +1,6 @@
 .fold-box{display:flex;flex-direction:column;gap:inherit;flex:none;min-width:0}
+/* Beside: the gap before it opens and closes with its room */
+.beside{display:grid;grid-template-columns:1fr;flex:none;transition:grid-template-columns var(--normal) var(--ease-move),margin var(--normal) var(--ease-move),opacity var(--normal) var(--ease)}
+.beside>span{min-width:0;overflow:clip;overflow-clip-margin:3px}
+.beside.gone{grid-template-columns:0fr;margin-left:-8px;opacity:0}
+@starting-style{.beside.came{grid-template-columns:0fr;margin-left:-8px;opacity:0}}

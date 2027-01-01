@@ -363,7 +363,7 @@ test.describe('Map settings', () => {
     await page.getByRole('button', { name: 'Map settings' }).click()
     const set = page.getByRole('dialog', { name: 'Map settings' })
     /** each control by its name, with what it says */
-    const read = () => set.evaluate((d) => Object.fromEntries([...d.querySelectorAll<HTMLInputElement>('input:not([type=color]), button[role=combobox], .btn:disabled')].map((c) =>
+    const read = () => set.evaluate((d) => Object.fromEntries([...d.querySelectorAll<HTMLInputElement>('input:not([type=color]), button[role=combobox]')].map((c) =>
       [c.getAttribute('aria-label') ?? c.labels?.[0]?.textContent ?? c.textContent, c.type === 'checkbox' ? String(c.checked) : c.value || c.textContent])))
     /** the two that have more under them while they are on */
     const more = async () => {
@@ -372,8 +372,19 @@ test.describe('Map settings', () => {
       await page.getByRole('dialog', { name: 'ADS-B server' }).getByRole('button', { name: 'OK' }).click()
       await expect(set.getByRole('spinbutton', { name: 'Most aircraft' })).toBeVisible()
     }
-    const reset = set.getByRole('button', { name: 'Reset' })
-    await reset.click()
+    const noModel = set.getByRole('button', { name: 'Reset the model file' })
+    /** it asks first */
+    const reset = async (answer: 'Reset' | 'Cancel') => {
+      await set.getByRole('button', { name: 'Reset', exact: true }).click()
+      await page.getByRole('alertdialog').getByRole('button', { name: answer, exact: true }).click()
+      await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    }
+    const position = set.getByRole('checkbox', { name: 'Position' })
+    await set.getByText('Position', { exact: true }).click()
+    await reset('Cancel')
+    await expect(position).not.toBeChecked()
+    await reset('Reset')
+    await expect(position).toBeChecked()
     const first = await read()
     expect(Number(first['Real scale'])).toBe(1)
     await more()
@@ -397,8 +408,8 @@ test.describe('Map settings', () => {
     const model = join(userData, 'model.stl')
     await writeFile(model, 'solid a\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid a\n')
     await files(app, model)
-    await set.getByRole('button', { name: 'Choose file…' }).click()
-    await expect(set.getByRole('button', { name: 'model.stl' })).toBeVisible()
+    await set.getByRole('button', { name: 'Choose file' }).click()
+    await expect(noModel).toBeVisible()
     for (const name of Object.keys(opened).filter((k) => /^(true|false)$/.test(opened[k]!) && k !== 'Wind' && k !== 'ADS-B traffic')) {
       await set.getByText(name, { exact: true }).click()
       if (name.startsWith('Show a tooltip')) await page.getByRole('dialog', { name: 'Tooltip' }).getByRole('button', { name: 'Show' }).click()
@@ -408,8 +419,9 @@ test.describe('Map settings', () => {
     await other(quality)
     await expect(quality).toContainText('Limited')
 
-    await reset.click()
+    await reset('Reset')
     await expect.poll(read).toEqual(first)
+    await expect(noModel).toHaveCount(0)
     await more()
     await expect.poll(read).toEqual(opened)
   })
@@ -750,7 +762,7 @@ test.describe('With no vehicle', () => {
     await page.getByRole('button', { name: 'Map settings' }).click()
     const settings = page.getByRole('dialog', { name: 'Map settings' })
     await settings.getByText('Right-click to tilt/rotate').click()
-    await settings.getByRole('button', { name: 'Close' }).last().click()
+    await settings.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(settings).toHaveCount(0)
     await drag()
     expect(await turned()).not.toBe('-45deg')

@@ -37,7 +37,7 @@ for (const [name, [width, height]] of Object.entries(sizes)) {
     })
   })
 }
-for (const [name, width, height, columns] of [['phone', 440, 760, 1], ['small phone', 360, 780, 1], ['tablet', 1280, 800, 2]] as const)
+for (const [name, width, height, columns] of [['phone', 440, 760, 1], ['small phone', 360, 780, 1], ['tablet', 1280, 800, 3]] as const)
   test.describe(`Map Settings on a ${name}`, () => {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true })
     test('is as wide as its window', async ({ app: { page, url } }) => {
@@ -49,14 +49,14 @@ for (const [name, width, height, columns] of [['phone', 440, 760, 1], ['small ph
       const { off, lefts } = await box.evaluate((el) => {
         const r = el.getBoundingClientRect()
         return {
-          off: [...el.querySelectorAll<HTMLElement>('button, input, label, h3, span')].filter((x) => { const b = x.getBoundingClientRect(); return b.width > 0 && (b.right > r.right + 0.5 || b.left < r.left - 0.5) }).map((x) => x.getAttribute('aria-label') ?? x.textContent),
-          lefts: new Set([...el.querySelectorAll('.col.g16')].map((x) => Math.round(x.getBoundingClientRect().left))).size,
+          off: [...el.querySelectorAll<HTMLElement>('button, input, label, span')].filter((x) => { const b = x.getBoundingClientRect(); return b.width > 0 && (b.right > r.right + 0.5 || b.left < r.left - 0.5) }).map((x) => x.getAttribute('aria-label') ?? x.textContent),
+          lefts: new Set([...el.querySelectorAll('.mapset .card')].map((x) => Math.round(x.getBoundingClientRect().left))).size,
         }
       })
       expect(off).toEqual([])
       expect(lefts).toBe(columns)
       await shot(page, `map-settings-${name}`)
-      for (const [i, title] of ['Other vehicles', 'Airports', 'Mission progress'].entries()) {
+      for (const [i, title] of ['Other vehicles', 'Airports', 'Mission progress', 'Smooth movement'].entries()) {
         await box.getByText(title, { exact: true }).scrollIntoViewIfNeeded()
         await shot(page, `map-settings-${name}-${i + 2}`)
       }
