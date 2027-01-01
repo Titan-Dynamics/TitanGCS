@@ -97,7 +97,7 @@ missions, parameter files and logs.
 
 ### On a phone or a tablet
 
-<img alt="The same flight on a tablet and a phone" src=".github/screenshots/devices.webp">
+<img alt="FLY on an Android tablet and an Android phone" src=".github/screenshots/devices.webp">
 
 - A phone has a layout made for touch, where commands that matter are sent by sliding. A tablet has the full interface, or that one if you
   choose it.
