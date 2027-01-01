@@ -1,4 +1,7 @@
 .opt-page .cards{max-width:1000px}
+/* the airspeed's one card, and how it is used under it, in line with what is in the card */
+.opt-page .cards.air{max-width:494px}
+.opt-page .air-use{padding:0 12px}
 .readings{display:flex;flex-wrap:wrap;gap:8px 28px}
 .reading{display:grid;grid-template-columns:auto 1fr;gap:0 5px;align-items:baseline}
 .reading>b{font-size:28px;font-weight:500;line-height:1.15;font-variant-numeric:tabular-nums}

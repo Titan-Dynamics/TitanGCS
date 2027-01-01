@@ -45,26 +45,28 @@ export default function Airspeed() {
   return (
     <SetupPage title="Airspeed" actions={two && <><span className="grow" /><Select label="Airspeed sensor" width={170} value={prefix} onChange={setChosen} options={[{ value: 'ARSPD_', label: 'Airspeed sensor 1' }, { value: 'ARSPD2_', label: 'Airspeed sensor 2' }]} /></>}>
       <div className="opt-page col g12" key={prefix}>
-        <div className="cards">
-          <Card title="Sensor">
-            {on && prefix === 'ARSPD_' && <Live />}
-            <ParamRow title="Enable" of="ARSPD_ENABLE" tick />
-            {enabled && <Choose title="Type" of={of('TYPE')} />}
-            {(hidden ?? hiddenTypes) && <p className="about">{hiddenText(hidden ?? hiddenTypes)}</p>}
-            {on && types && !NOT_I2C.has(type) && <Choose title="I2C bus" of={of('BUS')} />}
-            {on && (!types || type === ANALOG) && <Choose title="Pin" of={of('PIN')} {...(!types && { words: OLD_PINS })} width={280} />}
-            {on && type === MS4525 && <ParamRow title="Pressure range" of={of('PSI_RANGE')} unit="psi" step={0.1} decimals={2} />}
-            {on && <Choose title="Tubes" of={of('TUBE_ORDR', 'TUBE_ORDER')} words={worded('As usual', 'The other way round', 'Learn automatically')} />}
-            {on && prefix === 'ARSPD_' && <Zero />}
-          </Card>
-          {on && (
-            <Card title="How it is used">
-              <Choose title="Use airspeed" of={of('USE')} words={worded('No, only show and log it', 'Yes', 'Only with no throttle')} />
-              <Choose title="Set it to zero" of={of('SKIP_CAL')} words={worded('At every start', 'Not at a start', 'By hand after every start')} />
-              <ParamRow title="Ratio" of={of('RATIO')} step={0.05} decimals={3} />
-              <ParamRow title="Learn ratio in-flight" of={of('AUTOCAL')} tick />
+        <div className="cards air">
+          <div className="col g12">
+            <Card title="Sensor">
+              {on && prefix === 'ARSPD_' && <Live />}
+              <ParamRow title="Enable" of="ARSPD_ENABLE" tick />
+              {enabled && <Choose title="Type" of={of('TYPE')} />}
+              {(hidden ?? hiddenTypes) && <p className="about">{hiddenText(hidden ?? hiddenTypes)}</p>}
+              {on && types && !NOT_I2C.has(type) && <Choose title="I2C bus" of={of('BUS')} />}
+              {on && (!types || type === ANALOG) && <Choose title="Pin" of={of('PIN')} {...(!types && { words: OLD_PINS })} width={280} />}
+              {on && type === MS4525 && <ParamRow title="Pressure range" of={of('PSI_RANGE')} unit="psi" step={0.1} decimals={2} />}
+              {on && <Choose title="Tubes" of={of('TUBE_ORDR', 'TUBE_ORDER')} words={worded('As usual', 'The other way round', 'Learn automatically')} />}
+              {on && prefix === 'ARSPD_' && <Zero />}
             </Card>
-          )}
+            {on && (
+              <div className="air-use col g8">
+                <Choose title="Use airspeed" of={of('USE')} words={worded('No, only show and log it', 'Yes', 'Only with no throttle')} />
+                <Choose title="Set it to zero" of={of('SKIP_CAL')} words={worded('At every start', 'Not at a start', 'By hand after every start')} />
+                <ParamRow title="Ratio" of={of('RATIO')} step={0.05} decimals={3} />
+                <ParamRow title="Learn ratio in-flight" of={of('AUTOCAL')} tick />
+              </div>
+            )}
+          </div>
         </div>
         <NeedsReboot names={(n) => n.startsWith('ARSPD')} always={['ARSPD_TYPE', 'ARSPD2_TYPE', 'ARSPD_ENABLE']}>The flight controller only looks for the sensor as it starts.</NeedsReboot>
       </div>
