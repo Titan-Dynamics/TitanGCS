@@ -250,6 +250,10 @@ test('a window and the Connection panel lie over the panels that float', async (
   await settled(page)
   await shot(page, 'layout-connection-over')
   expect(await over('.fly-panel.floating', 'aside[aria-label="Connection"], [role="complementary"][aria-label="Connection"]')).toEqual([true])
+  // and it goes for the editor
+  await start(page)
+  await expect(page.getByRole('complementary', { name: 'Connection' })).toHaveCount(0)
+  await done(page)
 })
 
 test.describe('a layout without tabs', () => {

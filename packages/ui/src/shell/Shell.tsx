@@ -94,7 +94,7 @@ export function Shell() {
     <div className={cx('app', windows && 'own-bar')} data-part="app" data-nav={nav.mode} data-reveal={nav.reveal} data-connected={connected || undefined} data-armed={armed || undefined}>
       <PartBoundary name="Left bar"><Rail {...nav} /></PartBoundary>
       <div className="main">
-        <PartBoundary name="Top bar"><TopBar panelOpen={panel} onTogglePanel={() => setPanel(!panel)} /></PartBoundary>
+        <PartBoundary name="Top bar"><TopBar panelOpen={panel} onPanel={setPanel} /></PartBoundary>
         <div className="stage-area">
           {stage}
           <HostBoundary id="connection"><Side open={panel} onClose={() => setPanel(false)} /></HostBoundary>
@@ -110,7 +110,7 @@ function Side({ open, onClose }: { open: boolean; onClose(): void }) {
   const box = useRef<HTMLElement & HTMLDivElement>(null), { mode } = useConnectionRules(), lies = mode === 'overlay'
   const [there, gone] = useStay(open)
   usePanel(box, open, gone, mode)
-  // it stays over the page while that is used: its own button in the top bar and its Close take it away, by the maintainer
+  // it stays over the page while that is used: its own button in the top bar, the layout's there and its Close take it away, by the maintainer
   // what lies over the page is glass, and only the glass itself can fade; what makes room moves with the gap beside it
   return there && <div className="side" ref={lies ? undefined : box} data-lies={lies || undefined}><ConnectionPanel {...(lies && { ref: box })} going={!open} onClose={onClose} /></div>
 }

@@ -22,7 +22,7 @@ import { useReorder } from './reorder.ts'
 import { mac, useShortcut } from './shortcuts.ts'
 
 /** The same on every screen. The vehicle's part shows while there is one, as in TP. */
-export function TopBar({ panelOpen, onTogglePanel }: { panelOpen: boolean; onTogglePanel(): void }) {
+export function TopBar({ panelOpen, onPanel }: { panelOpen: boolean; onPanel(open: boolean): void }) {
   const vehicle = useSelectedVehicle()
   const search = useShellActions((s) => s.search)
   const key = mac ? '⌘K' : 'Ctrl K'
@@ -38,9 +38,10 @@ export function TopBar({ panelOpen, onTogglePanel }: { panelOpen: boolean; onTog
       {vehicle && <VehicleState key={vehicle.key} vehicle={vehicle} />}
       <JoystickChip />
       <div className="grow mission-room"><MissionProgressBar /></div>
-      <LayoutButton />
+      {/* the Connection panel would lie over what is arranged */}
+      <LayoutButton onPress={() => onPanel(false)} />
       <IconButton icon="search" label={`Search everything, ${key}`} iconSize={20} className="bare" disabled={!search} onClick={search} />
-      <ConnectionChip vehicle={vehicle} open={panelOpen} onClick={onTogglePanel} />
+      <ConnectionChip vehicle={vehicle} open={panelOpen} onClick={() => onPanel(!panelOpen)} />
       {menu && <BarMenu at={menu} onClose={() => setMenu(undefined)} />}
     </header>
   )
