@@ -6,6 +6,7 @@
 .joy .which .lab{color:var(--t2)}
 .joy .which label{display:flex;align-items:center;gap:8px}
 .joy .maps{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+.joy .maps>.card:has(>.empty){align-self:stretch}
 /* what it reads is a narrow card wherever it is not beside the tables */
 .joy .maps>.reads{max-width:420px}
 /* the tables side by side from where both have their least widths (542 and 408), what it reads over them */

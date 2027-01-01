@@ -49,7 +49,7 @@ export default function Analysis() {
           ))}</div>
         </div>
       ) : path && !problem ? <ProgressBar value={opening.state === 'opening' ? opening.percent : percent} label="Checking the log" /> : (
-        <div className="grow lb none"><EmptyState icon={problem ? 'warn' : 'folder'} title={problem ? 'It could not be checked' : 'No log is open'}>{problem || 'Open a dataflash log to have it checked for common problems: vibration, compass, power, motors, GPS.'}</EmptyState></div>
+        <EmptyState icon={problem ? 'warn' : 'folder'} title={problem ? 'It could not be checked' : 'No log is open'}>{problem || 'Open a dataflash log to have it checked for common problems: vibration, compass, power, motors, GPS.'}</EmptyState>
       )}
     </div>
   )

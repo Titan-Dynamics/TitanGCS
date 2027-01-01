@@ -42,6 +42,8 @@ export interface TimePlotProps {
   /** x is seconds since 1970 and shown as the clock's unless this says otherwise; `exact` for the pointer's */
   xText?: (x: number, exact: boolean) => string
   xTicks?: (from: number, to: number) => number[] | undefined
+  /** what x is, under its values, where that isn't the time */
+  xLabel?: string
   yText?: (y: number, axis: 'left' | 'right') => string
   /** what the value axes may step by; whatever fits unless said */
   ySteps?: number[]
@@ -87,11 +89,12 @@ export function TimePlot(props: TimePlotProps) {
   const [own, setOwn] = useState<Range>()
   const [at, setAt] = useState<{ index: number; left: number; width: number; x: number; y: number }>()
   const [panning, setPanning] = useState(false)
+  const [axes, setAxes] = useState(false)
   const view = props.onView ? props.view : own
   const shown = useRef(view)
   const all = props.all ?? extent(data[0] ?? [])
   const bounds = useRef(all)
-  const look = JSON.stringify([props.sync, props.still, ...series.map((s) => [s.label, s.color, s.axis, s.width, s.dash, s.alpha, s.dots, s.hidden])])
+  const look = JSON.stringify([props.sync, props.still, !props.xLabel, ...series.map((s) => [s.label, s.color, s.axis, s.width, s.dash, s.alpha, s.dots, s.hidden])])
   const place = JSON.stringify([view, all, left, right, marks, bands])
 
   useEffect(() => {
@@ -115,6 +118,7 @@ export function TimePlot(props: TimePlotProps) {
     const el = box.current!
     let tall = el.clientHeight >= ROOM_FOR_AXES
     const make = () => {
+      setAxes(tall)
       const { series, data, sync, still } = now.current
       const font = `500 11px ${getComputedStyle(el).fontFamily}`
       const base: uPlot.Axis = { stroke: () => colorOf(el, '--t3'), font, gap: 6, ticks: { show: false } }
@@ -139,7 +143,7 @@ export function TimePlot(props: TimePlotProps) {
         },
         axes: tall ? [
           {
-            ...base, size: 24, grid, values: (_u, ticks) => ticks.map((t) => (now.current.xText ?? clockText)(t, false)),
+            ...base, size: now.current.xLabel ? 40 : 24, grid, values: (_u, ticks) => ticks.map((t) => (now.current.xText ?? clockText)(t, false)),
             splits: (u, i, from, to, step, space) => (now.current.xTicks ?? (now.current.xText ? () => undefined : clockTicks))(from, to) ?? evenly(u, i, from, to, step, space),
           },
           ...(one ? [valueAxis('left')] : []), ...(two ? [valueAxis('right')] : []),
@@ -249,6 +253,7 @@ export function TimePlot(props: TimePlotProps) {
           })}
         </div>
       )}
+      {axes && props.xLabel && <span className="tplot-x s11 t3" style={{ left: props.yRoom }}>{props.xLabel}</span>}
       {children}
     </div>
   )

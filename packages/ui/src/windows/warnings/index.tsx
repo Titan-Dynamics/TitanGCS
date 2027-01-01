@@ -1,5 +1,5 @@
 import { defaultText, formatWarnings, newWarning, parseWarnings, warningColors, type Warning } from '@tgcs/core/warnings/warnings.ts'
-import { Button, Checkbox, Field, IconButton, NumberField, Select, type Option } from '../../components/index.ts'
+import { Button, Checkbox, EmptyState, Field, IconButton, NumberField, Select, type Option } from '../../components/index.ts'
 import { can } from '../../stores/browser.ts'
 import { useSetting } from '../../stores/index.ts'
 import { ListFooter, ReadingCells, useReadings } from '../checklist/cells.tsx'
@@ -15,7 +15,7 @@ export default function WarningManager() {
   const readings = useReadings(false)
   return (
     <>
-      {list.length === 0 ? <p className="t2">No warnings</p> : (
+      {list.length === 0 ? <EmptyState icon="warn" title="No warnings" /> : (
         <div className="rows-box">
           <table className="rows" style={{ minWidth: 900 }}>
             <colgroup><col style={{ width: 210 }} /><col style={{ width: 108 }} /><col style={{ width: 76 }} /><col style={{ width: 136 }} /><col /><col style={{ width: 92 }} /><col style={{ width: 84 }} /></colgroup>

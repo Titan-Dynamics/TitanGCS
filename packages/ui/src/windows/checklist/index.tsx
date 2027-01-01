@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { defaultChecklist, formatChecklist, isBlank, newCheck, PARAM, parseChecklist, type Check } from '@tgcs/core/preflight/checklist.ts'
-import { Combobox, confirm, Field, IconButton, Button, type Option } from '../../components/index.ts'
+import { Combobox, confirm, EmptyState, Field, IconButton, Button, type Option } from '../../components/index.ts'
 import { writeSetting } from '../../stores/index.ts'
 import { ListFooter, ReadingCells, useReadings } from './cells.tsx'
 import { colorNamed, netColors } from './colors.ts'
@@ -28,7 +28,7 @@ export default function ChecklistEditor() {
   return (
     <>
       <p className="t2 s12">{"{value} is the reading and {trigger} the limit. A parameter is the one whose name is in the check's name, in braces: Battery {BATT_CAPACITY}."}</p>
-      {list.length === 0 ? <p className="t2">No checks yet.</p> : (
+      {list.length === 0 ? <EmptyState icon="list" title="No checks yet" /> : (
         <div className="rows-box">
           <table className="rows" style={{ minWidth: 1036 }}>
             <colgroup><col style={{ width: 26 }} /><col /><col style={{ width: 130 }} /><col style={{ width: 180 }} /><col style={{ width: 108 }} /><col style={{ width: 76 }} /><col style={{ width: 104 }} /><col style={{ width: 104 }} /><col style={{ width: 128 }} /></colgroup>

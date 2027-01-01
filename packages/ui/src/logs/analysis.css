@@ -1,6 +1,6 @@
 .la{height:min(760px,calc(100vh - 220px));min-height:300px}
 .popped .la{height:100%}
-.la .lb.none{height:auto}
+.la-none{display:grid;place-items:center}
 .la .bar{flex:none}
 .la-grid{display:grid;gap:10px;overflow:auto;grid-auto-rows:minmax(220px,1fr)}
 .la-graph{min-height:0;background:var(--p1);border-radius:var(--r3);padding:8px 10px}

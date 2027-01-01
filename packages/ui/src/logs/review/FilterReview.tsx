@@ -159,8 +159,8 @@ function Spectrum({ result, shown: { scale, fold, look }, loopRate, notches, bus
         {there.length > 0 && <PlotLegend items={AXES.map((a, i) => ({ label: a, color: plotColor(i), hidden: out.includes(a) }))} onToggle={(i) => toggle(AXES[i]!)} />}
         {notches.length > 0 && <PlotLegend items={notches} onToggle={(i) => onNotch(notches[i]!.i)} />}
       </div>
-      {series.length > 0 && !result?.empty ? <TimePlot label="Frequencies" data={data} series={series} marks={marks} bands={bands} xText={x.text} {...(x.ticks && { xTicks: x.ticks })} yRoom={YROOM} yText={(y) => String(significant(y, 3))} />
-        : <div className="grow lb none t3 s12">{error ?? (busy ? '' : result?.empty ? 'No gyro samples in this part of the flight' : 'Nothing to show')}</div>}
+      {series.length > 0 && !result?.empty ? <TimePlot label="Frequencies" data={data} series={series} marks={marks} bands={bands} xText={x.text} xLabel={x.label} {...(x.ticks && { xTicks: x.ticks })} yRoom={YROOM} yText={(y) => String(significant(y, 3))} />
+        : <div className="grow la-none t3 s12">{error ?? (busy ? '' : result?.empty ? 'No gyro samples in this part of the flight' : 'Nothing to show')}</div>}
     </section>
   )
 }
@@ -173,7 +173,7 @@ function Bode({ result, shown: { look } }: { result: Result | undefined; shown: 
     const of = (l: Result['bode']['gain'] | undefined, f: (v: number) => number) => [freq, ...(l ? [Array.from(l.least, f), Array.from(l.most, f), Array.from(l.mean, f)] : [[], [], []])]
     return { gain: of(b?.gain, db), phase: of(b?.phase, same) }
   }, [result, x])
-  const edge = { label: '', color: '--cy', width: 1, alpha: 0.35, helper: true }, same = { view, onView: setView, sync: 'bode', xText: x.text, yRoom: YROOM, ...(x.ticks && { xTicks: x.ticks }) }
+  const edge = { label: '', color: '--cy', width: 1, alpha: 0.35, helper: true }, same = { view, onView: setView, sync: 'bode', xText: x.text, xLabel: x.label, yRoom: YROOM, ...(x.ticks && { xTicks: x.ticks }) }
   const series = (label: string) => [edge, edge, { label, color: '--cy', width: 2 }]
   return (
     <>

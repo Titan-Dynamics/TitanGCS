@@ -1,6 +1,7 @@
 .tplot{position:relative;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;font-family:inherit}
 .tplot:focus-visible{outline-offset:-2px}
 .tplot .uplot{position:absolute;inset:0;font-family:inherit}
+.tplot-x{position:absolute;left:0;right:0;bottom:0;line-height:16px;text-align:center;pointer-events:none}
 .tplot .u-cursor-x,.tplot .u-cursor-y{border-color:var(--t3)}
 .tplot .u-select{background:color-mix(in srgb,var(--cy) 18%,transparent)}
 .tplot.panning .u-over{cursor:grabbing}

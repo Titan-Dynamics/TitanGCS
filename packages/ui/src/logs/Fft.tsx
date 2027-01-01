@@ -73,9 +73,9 @@ export default function Fft() {
       </div>
       {(opening.state === 'opening' || busy !== undefined) && <ProgressBar value={opening.state === 'opening' ? opening.percent : busy ?? -1} label="Working out the frequencies" />}
       {graphs.length === 0 ? (
-        <div className="grow lb none"><EmptyState icon={nothing ? 'warn' : 'folder'} title={nothing ? 'Nothing to work with' : file ? 'Reading the log' : 'No log is open'}>
+        <EmptyState icon={nothing ? 'warn' : 'folder'} title={nothing ? 'Nothing to work with' : file ? 'Reading the log' : 'No log is open'}>
           {opening.state === 'failed' ? `It couldn't be read: ${opening.error}` : nothing ? 'There is too little in it to work with. Try other data.' : 'Open the log of a flight to see the frequencies of its vibration. FFT Setup, under Optional Hardware, has what the vehicle records for it.'}
-        </EmptyState></div>
+        </EmptyState>
       ) : (
         <div className="grow la-grid" style={{ gridTemplateColumns: `repeat(${split ? 3 : Math.min(2, graphs.length)},minmax(0,1fr))` }}>
           {graphs.map(({ d, axes }, k) => <Spectrum key={k} d={d} axes={axes} from={from} magnitude={magnitude} />)}
@@ -96,7 +96,7 @@ function Spectrum({ d, axes, from, magnitude }: { d: Drawn; axes: number[]; from
   return (
     <section className="col g4 la-graph" aria-label={name}>
       <div className="fx g8"><span className="b s12">{name}</span>{r && <span className="t3 s11">{Math.round(r.rate)} Hz, {r.windows} × {r.size} samples</span>}</div>
-      {!r || !data ? <div className="grow lb none rd s12">{d.error}</div> : <>
+      {!r || !data ? <div className="grow la-none rd s12">{d.error}</div> : <>
         <TimePlot label={`Frequencies of ${name}`} data={data} series={axes.map((i) => ({ label: r.axes[i]!.name, color: plotColor(i), width: 1.5 }))} xText={hz} yText={(y) => `${significant(y, 4)}${magnitude ? '' : ' dB'}`} />
         <PlotLegend items={axes.map((i) => {
           const p = peakOf(r, r.axes[i]!.db, from)

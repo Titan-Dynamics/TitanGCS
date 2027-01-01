@@ -10,10 +10,11 @@ export interface Look { db: boolean; wrapped: boolean; log: boolean; rpm: boolea
 export const usualLook: Look = { db: true, wrapped: false, log: true, rpm: false }
 
 /** The axis of frequencies, for any plot: its values, what they read and where its lines are. */
-export function frequencyAxis({ log, rpm }: Pick<Look, 'log' | 'rpm'>): { x: (hz: number) => number; text: (x: number, exact: boolean) => string; ticks?: (from: number, to: number) => number[] } {
+export function frequencyAxis({ log, rpm }: Pick<Look, 'log' | 'rpm'>): { x: (hz: number) => number; text: (x: number, exact: boolean) => string; label: string; ticks?: (from: number, to: number) => number[] } {
   const by = rpm ? 60 : 1, unit = rpm ? 'RPM' : 'Hz'
   const text = (value: number, exact: boolean) => (exact ? `${significant(value, 5)} ${unit}` : value >= 1000 ? `${significant(value / 1000, 3)}k` : `${significant(value, 3)}`)
-  return log ? { x: (hz) => Math.log10(hz * by), text: (x, exact) => text(10 ** x, exact), ticks: logTicks } : { x: (hz) => hz * by, text }
+  const own = { label: rpm ? 'Frequency (RPM)' : 'Frequency (Hz)' }
+  return log ? { ...own, x: (hz) => Math.log10(hz * by), text: (x, exact) => text(10 ** x, exact), ticks: logTicks } : { ...own, x: (hz) => hz * by, text }
 }
 export function LookFields({ look, phase, onChange, children }: { look: Look; phase?: boolean; onChange: (look: Look) => void; children?: React.ReactNode }) {
   return (
@@ -48,7 +49,7 @@ export function ResponseGraphs({ name, freq, lines, look }: { name: string; freq
     }
   }, [freq, lines, look, axis])
   const series = lines.map((l) => ({ label: l.label, color: l.color, width: l.width ?? 2, dash: l.dash }))
-  const both = { series, view, onView: setView, sync: name, yRoom: 62, xText: axis.text, ...(axis.ticks && { xTicks: axis.ticks }) }
+  const both = { series, view, onView: setView, sync: name, yRoom: 62, xText: axis.text, xLabel: axis.label, ...(axis.ticks && { xTicks: axis.ticks }) }
   return (
     <div className="col g8 grow lt-pair">
       <section className="col g4 la-graph"><span className="b s12">Magnitude</span><TimePlot {...both} label={`${name}: magnitude`} data={gain} yText={(y) => `${significant(y, 3)}${look.db ? ' dB' : ''}`} /></section>

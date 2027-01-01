@@ -23,3 +23,6 @@
 @keyframes lrh-pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .lrh-banner.short, .lrh-logo.mo { animation: none; } }
 @media (max-width: 1100px) { .lrh-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lrh-logo { width: 180px; } .lrh-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* in a window of its own, what says that there is nothing yet is in the middle of it */
+.popped > .lrh:has(.empty), .popped > .lrh:has(.empty) > [role="tabpanel"] { flex: 1 0 auto; }
+.popped > .lrh > [role="tabpanel"]:has(.empty) { display: grid; }

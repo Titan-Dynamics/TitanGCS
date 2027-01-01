@@ -61,9 +61,9 @@ export function ReviewShell({ review, hint, missing, busy, tools, children }: { 
         <span className="t2 s12 el">{path && fileName(path)}</span>
       </div>
       {info && !missing ? children : (
-        <div className="grow lb none"><EmptyState icon={missing || failed ? 'warn' : 'folder'} title={missing ? 'Nothing to work with' : failed ? 'The log could not be read' : path ? 'Reading the log' : 'No log is open'}>
+        <EmptyState icon={missing || failed ? 'warn' : 'folder'} title={missing ? 'Nothing to work with' : failed ? 'The log could not be read' : path ? 'Reading the log' : 'No log is open'}>
           {failed ? opening.error : missing ?? hint}
-        </EmptyState></div>
+        </EmptyState>
       )}
     </div>
   )

@@ -114,8 +114,8 @@ function Spectrum({ axis, result, on, scale, look, text }: { axis: PidAxis; resu
         {many && <Select small label="Signal" width={110} value={signal} onChange={setSignal} options={axis.keys.map((k) => ({ value: k, label: NAMES[k] }))} />}
         <PlotLegend items={lines} {...(!many && { onToggle: (i) => setHidden((h) => (h.includes(axis.keys[i]!) ? h.filter((k) => k !== axis.keys[i]) : [...h, axis.keys[i]!])) })} />
       </div>
-      {data ? <TimePlot label="Frequencies" data={data} series={lines.map((l) => ({ ...l, width: 1.5 }))} xText={x.text} {...(x.ticks && { xTicks: x.ticks })} yRoom={YROOM} yText={(y) => String(significant(y, 3))} />
-        : <div className="grow lb none rd s12">{text}</div>}
+      {data ? <TimePlot label="Frequencies" data={data} series={lines.map((l) => ({ ...l, width: 1.5 }))} xText={x.text} xLabel={x.label} {...(x.ticks && { xTicks: x.ticks })} yRoom={YROOM} yText={(y) => String(significant(y, 3))} />
+        : <div className="grow la-none rd s12">{text}</div>}
     </section>
   )
 }
@@ -138,9 +138,9 @@ function Step({ axis, result, on }: { axis: PidAxis; result: PidResult | undefin
   }, [result, on])
   return (
     <section className="col g4 la-graph" aria-label="Step response">
-      <div className="fx g10"><span className="b s12 lt-name" data-tip="Worked out where the target goes over 20. The faint lines are parts of the flight, and the thick one is their mean.">Step response</span>{items.length > 0 && <PlotLegend items={items} />}</div>
+      <div className="fx g10"><span className="b s12 lt-name" data-tip="Worked out where the target goes over 20. The faint lines are parts of the flight, and the thick one is their mean.">Step response</span>{items.some((i) => i.label || i.text) && <PlotLegend items={items} />}</div>
       {items.length > 0 ? <TimePlot still label="Step response" data={data} series={series} left={[0, 2]} xText={(x, exact) => `${exact ? x.toFixed(1) : Math.round(x)} ms`} yRoom={YROOM} yText={(y) => String(significant(y, 3))} />
-        : <div className="grow lb none t3 s12">{result && `The target never goes over 20 ${axis.unit}`}</div>}
+        : <div className="grow la-none t3 s12">{result && `The target never goes over 20 ${axis.unit}`}</div>}
     </section>
   )
 }

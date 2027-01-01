@@ -59,7 +59,7 @@ function Fitted({ info, setup, review }: { info: OpenLogInfo; setup: MagSetup; r
       <Overview info={info} all={all} view={view} onView={setView} />
       <div className="fx g8 grow lt-main">
         {found && fit ? <Graphs found={found} fit={fit} result={result!} all={all} view={view} onView={setView} />
-          : <div className="grow lb none t3 s12">{error ?? (lat === undefined || lng === undefined ? 'Enter where it flew' : busy !== undefined ? '' : 'There are too few readings')}</div>}
+          : <div className="grow la-none t3 s12">{error ?? (lat === undefined || lng === undefined ? 'Enter where it flew' : busy !== undefined ? '' : 'There are too few readings')}</div>}
         <div className="col g8 lt-side">
           <div className="fx g6 wrap"><Button size="small" disabled={nothing} tip="Save the calibrations picked, of every compass, as a parameter file" onClick={save}>Save</Button></div>
           <Card title={`Compass ${compass}`} end={<span className="t3 s12">{[typeOf('COMPASS_DEV_ID', own.id), busOf(own.id)].filter(Boolean).join(', ')}</span>}>

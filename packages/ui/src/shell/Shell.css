@@ -134,3 +134,5 @@ header.top{height:40px;flex:none;display:flex;align-items:center;gap:5px;margin-
 }
 .popped{overflow:auto;background:var(--p1)}
 .popped.pad{padding:12px}
+/* a window as tall as what is in it: with nothing in it yet it has all of its own one, and says so in the middle */
+.popped>:where(.col:has(>.empty)){flex:1 0 auto}

@@ -3,3 +3,5 @@
 .dfl .tile{flex:none}
 .dfl [role=status]{overflow-wrap:anywhere;user-select:text}
 .lw>:is(.dfl,.remote){flex:none!important;height:min(560px,calc(100vh - 220px))}
+.popped>.lw{height:100%}
+.popped>.lw>:is(.dfl,.remote){height:100%}
