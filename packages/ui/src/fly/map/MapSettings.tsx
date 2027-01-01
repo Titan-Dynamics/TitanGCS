@@ -98,7 +98,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <Line label="Other vehicles"><Select label="Other vehicles" value={others === 'Normal' ? others : 'Transparent'} onChange={setOthers} width={150} options={['Normal', 'Transparent'].map((v) => ({ value: v, label: v }))} /></Line>
             <Checkbox checked={tip !== ''} onChange={(on) => void tooltip(on)}>Show a tooltip on the vehicle</Checkbox>
             <Toggle label="Smooth movement" setting={keys3D.smooth} />
-            {!touch && <Toggle label="Trackpad controls" setting={TRACKPAD} none={limited} />}
+            {!touch && <Toggle label="Trackpad 3D controls" setting={TRACKPAD} none={limited} />}
           </Group>
           <Group title="On the map">
             <div className="fx g6"><Toggle label="Click on waypoint to go there" setting="Map2D_ClickWaypointGoThere" /><Info text="Makes it the current waypoint and switches to Auto, after asking." /></div>

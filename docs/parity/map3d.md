@@ -96,7 +96,7 @@ map, from above alone and north up, with pictures as fine as Full's.
 - Of the weather it has the rain and the wind, as Full has them from above, and no clouds, and there is no time of day. What was
   chosen of them is there again with Full. The wind's lines are the same, on a sheet of their own over the map
   (`map/wind-sheet.ts`): as a layer in it they had the whole map drawn again thirty times a second.
-- The middle button does nothing there, and two fingers on a trackpad zoom, with Trackpad controls off. Re-center first brings
+- The middle button does nothing there, and two fingers on a trackpad zoom, with Trackpad 3D controls off. Re-center first brings
   the map back at the zoom it has, and then takes it to 15.
 - The map, the HUD and the radar are drawn together, 30 times a second at most (`map/pace.ts`), the map only once something on
   it has moved by half a pixel or turned by a quarter of a degree (`map/poses.ts` `looksAs`), and the radar four times a second.

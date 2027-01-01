@@ -5324,7 +5324,7 @@
   "Tracker Long": ["Long. del seguidor", "Long du tracker", "Tracker Long"],
   "Tracker port": ["Puerto del tracker", "Port du tracker", "Tracker-Port"],
   "Tracker {0} connected": ["Tracker {0} conectado", "Tracker {0} connecté", "Tracker {0} verbunden"],
-  "Trackpad controls": ["Controles del trackpad", "Commandes au pavé tactile", "Trackpad-Steuerung"],
+  "Trackpad 3D controls": ["Controles 3D del trackpad", "Commandes 3D au pavé tactile", "3D-Trackpad-Steuerung"],
   "Traditional": ["Tradicional", "Traditionnel", "Traditionell"],
   "Transmit power": ["Potencia de emisión", "Puissance d’émission", "Sendeleistung"],
   "Transmit system failed": ["Fallo del sistema de transmisión", "Panne de l’émetteur", "Sendesystem ausgefallen"],

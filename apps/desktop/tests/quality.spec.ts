@@ -100,7 +100,7 @@ test.describe('Limited', () => {
     await page.keyboard.press('Escape')
     await go(page, 'FLY')
     await page.getByRole('button', { name: 'Map settings' }).click()
-    const trackpad = page.getByRole('dialog', { name: 'Map settings' }).getByRole('checkbox', { name: 'Trackpad controls' })
+    const trackpad = page.getByRole('dialog', { name: 'Map settings' }).getByRole('checkbox', { name: 'Trackpad 3D controls' })
     await expect(trackpad).toBeDisabled()
     await expect(trackpad).not.toBeChecked()
   })
