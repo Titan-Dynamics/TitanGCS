@@ -32,7 +32,9 @@ import { CloudMap } from './cloud-map.ts'
 import { cloudKind } from './cloud-setting.ts'
 import { Lightning } from './lightning.ts'
 import { RainMap, weatherRain } from './rain-map.ts'
+import { earthOf, earthUniforms, horizonOf, layOver } from './globe.ts'
 import { groundDepthOf } from './internals.ts'
+import { STARS } from './stars.ts'
 import type { Reading } from './weather.ts'
 import { isReady, rendererOf } from './scene3d.ts'
 import { mapSight, repaint } from './sight.ts'
@@ -148,7 +150,7 @@ class Clouds implements CustomLayerInterface {
     // the haze the clouds go into starts and ends further off as there is less of it
     const radius = viewRadius(Math.max(1, eye.alt - ground)), far = 1 / Math.max(0.1, haze()), fog = { start: fogRange(radius).start * far, end: fogRange(radius).end * far }
     const at = MercatorCoordinate.fromLngLat([eye.lng, eye.lat], 0), meter = at.meterInMercatorCoordinateUnits()
-    const place = multiply(Array.from(args.defaultProjectionData.mainMatrix), [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, at.x, at.y, 0, 1])
+    const place = multiply(earthOf(args).near(at.x, at.y), [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, at.x, at.y, 0, 1])
     // the eye's place in meters, which the texture is laid out by: the clouds stay over the ground as the camera goes
     const { e, n } = toUtm(eye.lat, eye.lng, zoneFor(eye.lat, eye.lng))
     const time = Date.now() / 1000
@@ -210,9 +212,10 @@ class Clouds implements CustomLayerInterface {
       const radius = viewRadius(Math.max(1, eye.alt - map.getCenterElevation()))
       // The view is as wide as that at its middle, which is at the height of a vehicle it goes with: clouds far under one have more of it
       const down = Math.max(0, map.getCenterElevation() - this.#height), times = 1 + down / Math.max(1, eye.alt - map.getCenterElevation())
-      const reach = Math.max(1.6 * wide * times + down * Math.tan(Math.min(60, map.getPitch()) * DEG) * meter, tilted < 1 ? 0 : (under > 0 ? Math.max(radius, HORIZON) : radius * CLOUD_FADE.end) * meter)
+      const earth = earthOf(args)
+      const reach = Math.max(horizonOf(earth, { x: e.x, y: e.y, alt: eye.alt }, c), 1.6 * wide * times + down * Math.tan(Math.min(60, map.getPitch()) * DEG) * meter, tilted < 1 ? 0 : (under > 0 ? Math.max(radius, HORIZON) : radius * CLOUD_FADE.end) * meter)
       // in units of its reach, as the graphics card's numbers are short
-      u.place.value.fromArray(multiply(Array.from(args.defaultProjectionData.mainMatrix), [reach, 0, 0, 0, 0, reach, 0, 0, 0, 0, reach, 0, c.x, c.y, 0, 1]))
+      layOver(u, earth, c.x, c.y, 0, reach)
       u.reach.value = 1
       u.bend.value = under > 0 ? reach / meter / (2 * EARTH) : 0
       const noon = (c.y < 0.5 ? 150 : 30) * DEG, up = SUN * DEG
@@ -225,7 +228,7 @@ class Clouds implements CustomLayerInterface {
       }
       u.height.value = this.#height * meter / reach
       // the last two rows of the matrix are the depth and w: the one is a line of the other
-      const m = args.defaultProjectionData.mainMatrix, row = (i: number) => [m[i]!, m[i + 4]!, m[i + 8]!] as const, z = row(2), into = row(3)
+      const m = earth.near(c.x, c.y), row = (i: number) => [m[i]!, m[i + 4]!, m[i + 8]!] as const, z = row(2), into = row(3)
       const slope = z.reduce((sum, v, i) => sum + v * into[i]!, 0) / into.reduce((sum, v) => sum + v * v, 0), ground = groundDepthOf(map)
       if (ground && deck.ground.sourceTexture !== ground) u.groundDepth.value = deck.ground = new ExternalTexture(ground)
       u.depths.value.set(slope, m[14]! - slope * m[15]!, Math.min(SOFT_EDGE, low * 0.4) * meter / reach, ground ? hillsAt(1 / (512 * 2 ** map.getZoom() * meter)) : 0)
@@ -286,11 +289,11 @@ const VEIL = 8000
 function deckOf(lit: boolean) {
   const uniforms = {
     tint: { value: new Vector3(1, 1, 1) }, lit: { value: 0 },
-    place: { value: new Matrix4() }, reach: { value: 1 }, height: { value: 0 }, bend: { value: 0 }, sun: { value: new Vector4() }, groundDepth: { value: null as ExternalTexture | null }, pixels: { value: new Vector2() }, depths: { value: new Vector4() }, eye: { value: new Vector3() }, strength: { value: 0 }, high: { value: 0 }, veiled: { value: 0 }, flash: { value: new Vector4() },
+    ...earthUniforms(), reach: { value: 1 }, height: { value: 0 }, bend: { value: 0 }, sun: { value: new Vector4() }, groundDepth: { value: null as ExternalTexture | null }, pixels: { value: new Vector2() }, depths: { value: new Vector4() }, eye: { value: new Vector3() }, strength: { value: 0 }, high: { value: 0 }, veiled: { value: 0 }, flash: { value: new Vector4() },
     fog: { value: new Vector3() }, fogColor: { value: new Vector3() }, ...CloudMap.uniforms(), ...RainMap.uniforms(), raining: { value: 0 }, grain: { value: 1 / COARSE },
   }
   const material = Object.assign(new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: deckVertex, fragmentShader: deckFragment, ...(lit && { defines: { DAYLIGHT: 1 } }), forceSinglePass: true, blending: NoBlending, depthTest: false, depthWrite: false, side: DoubleSide }), { uniforms })
-  const geometry = new PlaneGeometry(2, 2, 96, 96)
+  const geometry = new PlaneGeometry(2, 2, 128, 128)
   const mesh = Object.assign(new Mesh(geometry, material), { frustumCulled: false })
   const scene = new Scene()
   scene.add(mesh)
@@ -312,7 +315,7 @@ export const OVER = ['vehicle-models', 'scene-3d']
 export function outOfPlace(order: readonly string[]): { ids: string[]; before: string | undefined } | undefined {
   const before = order.find((id) => OVER.includes(id)), has = (id: string) => order.filter((o) => o === id)
   const some = (name: string) => order.filter((id) => id.startsWith(name))
-  const ids = [...has(ATMOSPHERE), ...some('shadows-'), ...has('clouds'), ...some('rain-'), ...has('wind'), ...has(GLARE)]
+  const ids = [...has(ATMOSPHERE), ...has(STARS), ...some('shadows-'), ...has('clouds'), ...some('rain-'), ...has('wind'), ...has(GLARE)]
   const end = before === undefined ? order.length : order.indexOf(before)
   return ids.every((id, i) => order[end - ids.length + i] === id) ? undefined : { ids, before }
 }

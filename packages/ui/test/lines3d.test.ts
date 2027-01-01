@@ -1,7 +1,7 @@
 /** The lines and walls at a height are written into arrays that are kept, and grow only when they must (map/lines3d.ts, map/scene3d.ts). */
 import type { BufferAttribute } from 'three'
 import { describe, expect, it } from 'vitest'
-import { fillLines, fillWalls, lineArrays, lineCount, roomFor, sameShapes, STILL_DEG, STILL_M, wallArrays, wallCount, type At, type Line3, type Wall3 } from '../src/map/lines3d.ts'
+import { fillLines, fillWalls, lineArrays, lineCount, roomFor, sameShapes, STILL_DEG, STILL_M, wallArrays, wallCount, type At, type Line3, type Wall3, inSteps } from '../src/map/lines3d.ts'
 import { LinePart, WallPart } from '../src/map/scene3d.ts'
 
 /** a place's own numbers, a meter up for each of its meters */
@@ -111,4 +111,16 @@ describe('the same shapes', () => {
     expect(sameShapes({ walls: [] }, {})).toBe(true)
     expect(sameShapes({ ...one, over: true }, one)).toBe(false)
   })
+})
+
+it('a long way is cut into pieces short enough to go round a globe, its heights with it', () => {
+  const way = inSteps([{ lat: 0, lng: 0, alt: 0 }, { lat: 0, lng: 0.89, alt: 100 }])
+  expect(way).toHaveLength(6)
+  expect(way.at(-1)).toEqual({ lat: 0, lng: 0.89, alt: 100 })
+  expect(way[2]!.lng).toBeCloseTo(0.356)
+  expect(way[2]!.alt).toBeCloseTo(40)
+  // a short one is as it was, and the longest has no more than 200 from one place to the next
+  const short = [{ lat: 47, lng: 8 }, { lat: 47.01, lng: 8.01 }]
+  expect(inSteps(short)).toEqual(short)
+  expect(inSteps([{ lat: 0, lng: -170 }, { lat: 0, lng: 170 }])).toHaveLength(201)
 })

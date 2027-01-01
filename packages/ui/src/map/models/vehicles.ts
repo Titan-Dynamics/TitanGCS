@@ -4,6 +4,7 @@
  * others half transparent, and the see-through discs where a helicopter's rotors turn. TP Map3D.Vehicles.cs, VehicleOverlay.DrawModel.
  */
 import { MercatorCoordinate, type Map as GlMap } from 'maplibre-gl'
+import type { Earth } from '@tgcs/core/map3d/earth.ts'
 import { Camera, Mesh, Scene, WebGLRenderer, type Box3, type BufferGeometry, type Matrix3, type Matrix4, type RawShaderMaterial, type Vector3, type Vector4 } from 'three'
 import { multiply, type Mat4 } from '@tgcs/core/map3d/matrix.ts'
 import type { ModelName } from '@tgcs/core/map3d/model.ts'
@@ -224,14 +225,15 @@ export class Vehicles {
     }
     vehicles.push(mesh)
   }
-  /** Each vehicle's model at its place in this frame of the map's, then their picture. `main`: the map's matrix; `width`, `height`: its picture's, in pixels. */
-  draw(options: ModelOptions, main: Mat4, width: number, height: number, camera: Camera): void {
+  /** Each vehicle's model at its place in this frame of the map's, then their picture. `earth`: where the map has each place; `width`, `height`: its picture's, in pixels. */
+  draw(options: ModelOptions, earth: Earth, width: number, height: number, camera: Camera): void {
     const meshes = nothing()
     for (const d of this.#list(options)) {
       const at = MercatorCoordinate.fromLngLat([d.lng, d.lat], d.alt)
+      if (earth.behind(at.x, at.y)) continue
       const meter = at.meterInMercatorCoordinateUnits()
       // east, north and up in meters to the map's own, which has south for more
-      const world = multiply(main, [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, at.x, at.y, at.z, 1])
+      const world = multiply(earth.near(at.x, at.y), [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, at.x, at.y, at.z, 1])
       const each = pixels(world, 1, width, height) / pixelRatio()
       if (!(each > 0)) continue
       const k = Math.max(d.k, d.least / (each * spanOf(d.shapes)))

@@ -21,9 +21,10 @@ export const glCameraOf = (map: GlMap): GlCamera | undefined => (map as unknown 
 
 /**
  * The camera as it is drawn, maplibre-gl 6.22 ProjectedCamera, as far as camera.ts reads it: which projection it is of, its
- * zoom, how far it is from the middle of its view, in pixels, and the world's width in those.
+ * zoom, how far it is from the middle of its view, in pixels, and the world's width in those. A globe's has the flat map's in it,
+ * which it is drawn with once it is no more round (`globeness` 0).
  */
-export interface Projected { readonly projection?: string; readonly zoom: number; readonly cameraToCenterDistance: number; readonly worldSize: number }
+export interface Projected { readonly projection?: string; readonly globeness?: number; readonly mercator?: Projected; readonly zoom: number; readonly cameraToCenterDistance: number; readonly worldSize: number }
 /**
  * The tiles the ground is drawn in: maplibre-gl 6.22 TerrainTileManager. `update` chooses them for a camera, by MapLibre's own
  * rule, after it has had the manager of the heights' tiles, `tileManager`, choose its own for the same camera.

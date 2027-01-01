@@ -11,6 +11,7 @@ import { sleep } from '@tgcs/core/util/time.ts'
 import { IconButton, Pill } from '../components/index.ts'
 import { tileUrl } from '../stores/browser.ts'
 import { isFinger, pixelRatio, useForm } from '../stores/form.ts'
+import { GLOBE_LEAST, useGlobe } from './globe.ts'
 import { useLimited } from './quality.ts'
 import { readSetting, services, useUnits, useVehicles, writeSetting } from '../stores/index.ts'
 import { useSteady } from '../stores/steady.ts'
@@ -18,9 +19,10 @@ import { useShown } from '../shell/shortcuts.ts'
 import { useSight } from '../shell/shown.ts'
 import { placeOnReturn } from './place.ts'
 import { drawInSight, mapSight, setMapSight } from './sight.ts'
-import { blenderControls, deepest, dress, isDriven, placeOf, setDeepest, viewZoom, zoomBy } from './camera.ts'
+import { blenderControls, deepest, dress, isDriven, level, placeOf, setDeepest, viewZoom, zoomBy } from './camera.ts'
 import { addClouds } from './clouds.ts'
 import { scaleBar } from './scale.ts'
+import { addStars } from './stars.ts'
 import { sky } from './sky.ts'
 import { forget } from './terrain.ts'
 import { PointerMark } from './PointerMark.tsx'
@@ -115,6 +117,8 @@ export interface MapViewProps {
   tilt?: boolean
   /** no clouds are over it, not the weather's either, whatever Map Settings has */
   cloudless?: boolean
+  /** false: no wind, rain nor clouds on it, whatever is chosen in Map Settings */
+  weather?: boolean
   /** layers and controls: they find the map with useMap */
   children?: ReactNode
   label?: string
@@ -165,7 +169,7 @@ function stillClicks(el: HTMLElement): () => void {
   }
 }
 /** A map of the chosen provider, seen from above until it is tilted. Layers go inside it. */
-export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt = false, cloudless = false, onClick, onDoubleClick, onContextMenu, onPointer, children, label = 'Map' }: MapViewProps) {
+export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt = false, cloudless = false, weather = true, onClick, onDoubleClick, onContextMenu, onPointer, children, label = 'Map' }: MapViewProps) {
   const box = useRef<HTMLDivElement>(null)
   const [start] = useState(opens), remember = start ? undefined : kept
   const [map, setMap] = useState<GlMap>()
@@ -233,7 +237,7 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
     })
     const controls = tilts ? [blenderControls(m), rightAsMiddle(m.getCanvasContainer())] : []
     m.once('style.load', () => {
-      if (tilts) dress(m, !cloudless)
+      if (tilts) { dress(m, !cloudless); addStars(m) }
       // Limited's rain lies under the map's lines too
       else if (tilt) addClouds(m, false)
       setMap(m)
@@ -296,14 +300,21 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
     map.setStyle(providerStyle(chosen), {
       transformStyle: (before, next) => ({
         ...next,
-        // the ground's heights and the sky of a tilted map stay
-        ...(before?.terrain && { terrain: before.terrain }), ...(before?.sky && { sky: before.sky }),
+        // the ground's heights, the sky and the shape of a tilted map stay
+        ...(before?.projection && { projection: before.projection }), ...(before?.terrain && { terrain: before.terrain }), ...(before?.sky && { sky: before.sky }),
         sources: { ...Object.fromEntries(Object.entries(before?.sources ?? {}).filter(([k]) => !k.startsWith('base:'))), ...next.sources },
         layers: [...next.layers, ...(before?.layers ?? []).filter((l) => l.id !== 'ground' && !l.id.startsWith('base:'))],
       }),
     })
     setDeepest(map, Math.min(23, chosen.maxZoom + 3))
   }, [map, chosen])
+  const globe = useGlobe() && tilts
+  useEffect(() => {
+    if (!map) return
+    map.setProjection({ type: globe ? 'globe' : 'mercator' })
+    map.setMinZoom(globe ? GLOBE_LEAST - 1 : 0)
+    level(map)
+  }, [map, globe])
 
   useEffect(() => (map ? useTokens.subscribe(() => {
     if (map.getLayer('ground')) map.setPaintProperty('ground', 'background-color', token('map.ground'))
@@ -319,7 +330,7 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
       onContextMenu(map.unproject([e.clientX - r.left, e.clientY - r.top]), e)
     }}>
       <div className="gl" ref={box} />
-      {map && <Context value={map}>{tilt && shown && <Weather cloudless={cloudless} />}{children}{tilt && <PointerMark />}</Context>}
+      {map && <Context value={map}>{tilt && shown && weather && <Weather cloudless={cloudless} />}{children}{tilt && <PointerMark />}</Context>}
       {blocked && <span className="pill ghost s12 blocked" role="status">{chosen?.name} blocks this app. Choose another map in Map Type.</span>}
       {failed && <span className="pill ghost s12 blocked" role="status">No map: WebGL could not be started on this computer.</span>}
       <span className="credit">{[chosen?.attribution, tilts && 'Mapzen'].filter(Boolean).join(', ')}</span>
@@ -350,7 +361,8 @@ export function useZoom(): number {
  */
 export function ZoomRail() {
   const map = useMap()
-  const min = map.getMinZoom() + 1, max = deepest(map) + 1
+  // a map that can't be tilted is flat
+  const min = useGlobe() && map.getMaxPitch() > 0 ? GLOBE_LEAST : 1, max = deepest(map) + 1
   // a camera that goes with a vehicle is nearer than the deepest
   const zoom = Math.min(max, Math.max(min, useZoom()))
   const to = (e: React.PointerEvent<HTMLDivElement>) => {

@@ -440,6 +440,11 @@
         "top": "#1747B8",
         "horizon": "#4A93F2"
       },
+      "space": {
+        "back": "#03050C",
+        "star": "#FFFFFF",
+        "air": "#A6CCFF"
+      },
       "dot3d": "#FFFF00"
     },
     "connection": {

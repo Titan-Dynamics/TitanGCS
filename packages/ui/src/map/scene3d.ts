@@ -6,12 +6,14 @@
  */
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as GlMap } from 'maplibre-gl'
 import { BufferAttribute, BufferGeometry, Camera, DoubleSide, DynamicDrawUsage, GLSL3, Matrix4, Mesh, RawShaderMaterial, Scene, Sphere, Vector2, Vector3, WebGLRenderer, type Material } from 'three'
+import type { Earth } from '@tgcs/core/map3d/earth.ts'
 import { multiply } from '@tgcs/core/map3d/matrix.ts'
 import { onEarth } from '@tgcs/core/mission/geodesy.ts'
 import {
-  anchorOf, fillLines, fillWalls, LINE_SIZES, lineArrays, lineCount, roomFor, sameShapes, STILL_DEG, STILL_M, WALL_SIZES, wallArrays, wallCount,
+  anchorOf, fillLines, fillWalls, inSteps, LINE_SIZES, lineArrays, lineCount, roomFor, sameShapes, STILL_DEG, STILL_M, WALL_SIZES, wallArrays, wallCount,
   type At, type Line3, type LineArrays, type Point3, type Shapes3, type Wall3, type WallArrays,
 } from './lines3d.ts'
+import { earthOf } from './globe.ts'
 import { drawnAlt } from './quality.ts'
 import { repaint } from './sight.ts'
 import { pixelRatio } from '../stores/form.ts'
@@ -208,10 +210,10 @@ export class WallPart {
 
 /**
  * The shapes of one name: as they were last given, and as they were when the map was last asked to draw them; whether its
- * parts are to be written again before the next picture, and the device's pixel ratio they were written for. `order`: when
+ * parts are to be written again before the next picture, and the device's pixel ratio and how round an Earth they were written for. `order`: when
  * they were last given, which they are drawn by.
  */
-interface Group { shapes: Shapes3; asked: Shapes3; dirty: boolean; dpr: number; order: number; anchor: MercatorCoordinate | undefined; lines: LinePart | undefined; walls: WallPart | undefined }
+interface Group { shapes: Shapes3; asked: Shapes3; dirty: boolean; dpr: number; turned: number; order: number; anchor: MercatorCoordinate | undefined; lines: LinePart | undefined; walls: WallPart | undefined }
 /** Lines that fade out as they come up to a place: nothing is seen of them within `none` meters of it, and all from `whole` on. */
 export interface Clear { at: Point3; none: number; whole: number }
 /** how many parts of each kind are kept for the next name, once theirs is taken away */
@@ -232,8 +234,8 @@ export class Scene3D implements CustomLayerInterface {
   readonly #camera = new Camera()
   /** called after each picture: what is put by `project` is put again */
   readonly onDraw = new Set<() => void>()
-  /** MapLibre's, from its own coordinates to the screen's, as of the last picture */
-  main: number[] | undefined
+  /** where the map has each place, as of the last picture */
+  main: Earth | undefined
 
   constructor(map: GlMap) {
     this.#map = map
@@ -254,7 +256,7 @@ export class Scene3D implements CustomLayerInterface {
     // over what was given before them, as they were when they were made again with each
     const order = ++this.#order
     if (!old) {
-      this.#groups.set(id, { shapes, asked: shapes, dirty: true, dpr: 0, order, anchor: undefined, lines: undefined, walls: undefined })
+      this.#groups.set(id, { shapes, asked: shapes, dirty: true, dpr: 0, turned: 0, order, anchor: undefined, lines: undefined, walls: undefined })
       return void repaint(this.#map)
     }
     old.order = order
@@ -282,11 +284,17 @@ export class Scene3D implements CustomLayerInterface {
     }
   }
   /** Writes a group's shapes into its parts, from their first place. */
-  #write(g: Group, dpr: number): void {
+  #write(g: Group, dpr: number, earth: Earth): void {
     g.dirty = false
     g.dpr = dpr
+    g.turned = earth.turned
     // one through a place that there is not is left out: MapLibre throws at it
-    const lines = (g.shapes.lines ?? []).filter((l) => l.path.every(onEarth)), walls = (g.shapes.walls ?? []).filter((w) => w.path.every(onEarth))
+    let lines = (g.shapes.lines ?? []).filter((l) => l.path.every(onEarth)), walls = (g.shapes.walls ?? []).filter((w) => w.path.every(onEarth))
+    // a long way goes round a globe, and not through it
+    if (earth.round) {
+      lines = lines.map((l) => (l.taper ? l : { ...l, path: inSteps(l.path) }))
+      walls = walls.map((w) => ({ ...w, path: inSteps(w.path) }))
+    }
     const first = anchorOf({ lines, walls })
     g.anchor = first && MercatorCoordinate.fromLngLat([first.lng, first.lat], 0)
     const anchor = g.anchor
@@ -295,21 +303,22 @@ export class Scene3D implements CustomLayerInterface {
       if (g.walls) g.walls.count = 0
       return
     }
+    const from = earth.from(anchor.x, anchor.y)
     const at: At = (p, alt) => {
       const c = MercatorCoordinate.fromLngLat([p.lng, p.lat], drawnAlt(alt))
-      return [c.x - anchor.x, c.y - anchor.y, c.z]
+      return from(c.x, c.y, c.z)
     }
     if (lines.length || g.lines) (g.lines ??= this.#spare.lines.pop() ?? new LinePart()).fill(lines, at, dpr)
     if (walls.length || g.walls) (g.walls ??= this.#spare.walls.pop() ?? new WallPart()).fill(walls, at)
   }
   render(gl: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput): void {
-    this.main = Array.from(args.defaultProjectionData.mainMatrix)
+    const earth = this.main = earthOf(args)
     const dpr = pixelRatio()
     const shown: Mesh[] = []
     for (const [id, g] of this.#groups) {
-      if (g.dirty || g.dpr !== dpr) this.#write(g, dpr)
+      if (g.dirty || g.dpr !== dpr || g.turned !== earth.turned) this.#write(g, dpr, earth)
       if (!g.anchor) continue
-      const place = multiply(this.main, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, g.anchor.x, g.anchor.y, 0, 1])
+      const place = multiply(earth.near(g.anchor.x, g.anchor.y), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, g.anchor.x, g.anchor.y, 0, 1])
       if (g.lines) {
         g.lines.mesh.renderOrder = g.order
         g.lines.mesh.material.depthTest = !g.shapes.over
@@ -319,7 +328,7 @@ export class Scene3D implements CustomLayerInterface {
         const u = g.lines.mesh.material.uniforms as { about: { value: Vector3 }; clear: { value: Vector2 } }, c = this.#clear.get(id)?.()
         if (c) {
           const about = MercatorCoordinate.fromLngLat([c.at.lng, c.at.lat], drawnAlt(c.at.alt)), meter = about.meterInMercatorCoordinateUnits()
-          u.about.value.set(about.x - g.anchor.x, about.y - g.anchor.y, about.z)
+          u.about.value.set(...earth.from(g.anchor.x, g.anchor.y)(about.x, about.y, about.z))
           u.clear.value.set(c.none * meter, c.whole * meter)
         } else u.clear.value.set(0, 0)
       }
@@ -350,11 +359,10 @@ export function sceneOf(map: GlMap): Scene3D {
 }
 /** Where a place at a height is on the map's screen, in its own pixels; undefined behind the eye and before the first picture. */
 export function project3(map: GlMap, p: Point3): { x: number; y: number } | undefined {
-  const m = scenes.get(map)?.main
-  if (!m || !onEarth(p)) return undefined
-  const c = MercatorCoordinate.fromLngLat([p.lng, p.lat], drawnAlt(p.alt))
-  const w = m[3]! * c.x + m[7]! * c.y + m[11]! * c.z + m[15]!
-  if (w <= 0) return undefined
+  const earth = scenes.get(map)?.main
+  if (!earth || !onEarth(p)) return undefined
+  const c = MercatorCoordinate.fromLngLat([p.lng, p.lat], drawnAlt(p.alt)), [x, y, , w] = earth.through(c.x, c.y, c.z)
+  if (w <= 0 || earth.behind(c.x, c.y)) return undefined
   const { clientWidth, clientHeight } = map.getContainer()
-  return { x: (((m[0]! * c.x + m[4]! * c.y + m[8]! * c.z + m[12]!) / w + 1) / 2) * clientWidth, y: ((1 - (m[1]! * c.x + m[5]! * c.y + m[9]! * c.z + m[13]!) / w) / 2) * clientHeight }
+  return { x: ((x / w + 1) / 2) * clientWidth, y: ((1 - y / w) / 2) * clientHeight }
 }

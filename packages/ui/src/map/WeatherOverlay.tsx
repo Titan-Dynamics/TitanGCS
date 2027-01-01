@@ -18,6 +18,7 @@ import { RainMap, weatherRain, type Rains } from './rain-map.ts'
 import { useCloudKind } from './cloud-setting.ts'
 import { useLimited } from './quality.ts'
 import { weatherSky } from './clouds.ts'
+import { isGlobe } from './globe.ts'
 import { useWind } from './use-wind.ts'
 import { useShownRain, useShownSky } from './shown-sky.ts'
 import { mapSight, repaint } from './sight.ts'
@@ -133,7 +134,8 @@ function Conditions({ wind, rain, clouds }: { wind: boolean; rain: boolean; clou
           const grid = localArea(x, y)
           if (!does(pictures.local, grid.step)) await fetchTier('local', grid)
         }
-        const first = local(), far = span > 1 / 8 ? world() : undefined
+        // a globe shows far more of it than a flat map, up to its horizon
+        const first = local(), far = span > (isGlobe() ? 1 / 64 : 1 / 8) ? world() : undefined
         const low = weatherGrid(x, y, 0)
         if (!(around.grid && Date.now() - around.at < FORECAST_FRESH && serves(around.grid, x, y, 0))) {
           const value = await forecastOf(low).catch(() => undefined)

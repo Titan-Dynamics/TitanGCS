@@ -7,6 +7,7 @@
  * are over MapLibre's: a vehicle is never under a waypoint, nor behind a hill. From afar a model is as large as the 2D map's
  * picture of it was, so that it can be found. On a flat map the vehicles are pictures of their models (VehicleSprites.tsx).
  */
+import { earthOf } from './globe.ts'
 import { useEffect, useMemo, useRef } from 'react'
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as GlMap } from 'maplibre-gl'
 import { Camera, Scene } from 'three'
@@ -71,10 +72,10 @@ class Models implements CustomLayerInterface {
       this.#warm = true
       rendererOf(this.#map, gl).compile(Object.assign(new Scene(), { children: this.#aircraft.kinds() }), this.#camera)
     }
-    const main = Array.from(args.defaultProjectionData.mainMatrix)
+    const earth = earthOf(args)
     const { drawingBufferWidth: width, drawingBufferHeight: height } = gl
-    this.#vehicles?.draw(this.options, main, width, height, this.#camera)
-    const shown = this.#aircraft.draw(this.options, main, width, height, args.nearZ)
+    this.#vehicles?.draw(this.options, earth, width, height, this.#camera)
+    const shown = this.#aircraft.draw(this.options, earth, width, height, args.nearZ)
     this.#scene.children = shown
     if (shown.length) rendererOf(this.#map, gl).render(this.#scene, this.#camera)
   }

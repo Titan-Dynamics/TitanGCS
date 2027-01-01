@@ -4,6 +4,7 @@
  * when a line or a wall has more pieces than they hold. And whether shapes have changed enough to be drawn again.
  */
 import { parseColor } from '@tgcs/core/theme/color.ts'
+import { latOfY, lngOfX, mercatorX, mercatorY } from '@tgcs/core/util/mercator.ts'
 
 export interface Point3 { lat: number; lng: number; alt: number }
 /** `fade`: it goes out towards its end, as a line that points on. `taper`: it comes to a point there, as an arrowhead. `dotted`: by its width, on the screen. Width in pixels. */
@@ -50,6 +51,21 @@ export function sameShapes(a: Shapes3 | undefined, b: Shapes3 | undefined, deg =
 /** The first place of the shapes, which their arrays are measured from: none where there is no line nor wall to draw. */
 export const anchorOf = (s: Shapes3): { lat: number; lng: number } | undefined =>
   s.lines?.find((l) => l.path.length > 1)?.path[0] ?? s.walls?.find((w) => w.path.length > 1)?.path[0]
+
+/** the longest a piece goes straight on a globe, in the world's width: some 20 km, of which the middle is 8 m under the ends */
+const STEP = 1 / 2000
+/** A way in pieces no longer than STEP, straight on the flat map as it was; no more than 200 of them from one of its places to the next. */
+export function inSteps<P extends { lat: number; lng: number }>(path: readonly P[]): P[] {
+  return path.flatMap((p, i) => {
+    const q = path[i + 1]
+    if (!q) return [p]
+    const [ax, ay, bx, by] = [mercatorX(p.lng), mercatorY(p.lat), mercatorX(q.lng), mercatorY(q.lat)], n = Math.min(200, Math.ceil(Math.hypot(bx - ax, by - ay) / STEP))
+    return [p, ...Array.from({ length: Math.max(0, n - 1) }, (_, k) => {
+      const t = (k + 1) / n, rest = Object.fromEntries(Object.entries(p).map(([key, v]) => [key, typeof v === 'number' ? v + ((q as Record<string, unknown>)[key] as number - v) * t : v]))
+      return { ...rest, lat: latOfY(ay + (by - ay) * t), lng: lngOfX(ax + (bx - ax) * t) } as P
+    })]
+  })
+}
 
 /** How many pieces the arrays hold for `count`, having `room`: as they are while that is enough, else half as many more again. */
 export const roomFor = (count: number, room: number): number => (count <= room ? room : Math.max(count, Math.ceil(room * 1.5), 8))

@@ -1,9 +1,10 @@
 import { MercatorCoordinate, type CustomLayerInterface, type Map as GlMap } from 'maplibre-gl'
+import type { Earth } from '@tgcs/core/map3d/earth.ts'
+import { earthOf, earthUniforms, layOver } from './globe.ts'
 import {
   Camera, DataTexture, DoubleSide, GLSL3, HalfFloatType, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter,
-  Matrix4, Mesh, PlaneGeometry, RawShaderMaterial, RepeatWrapping, RGFormat, Scene, Vector2, Vector3, Vector4, type WebGLRenderer,
+  Mesh, PlaneGeometry, RawShaderMaterial, RepeatWrapping, RGFormat, Scene, Vector2, Vector3, Vector4, type WebGLRenderer,
 } from 'three'
-import { multiply } from '@tgcs/core/map3d/matrix.ts'
 import { smoothstep } from '@tgcs/core/util/math.ts'
 import { isFinger } from '../stores/form.ts'
 import { viewHeight } from './camera.ts'
@@ -65,8 +66,7 @@ const part = (v: number): number => v - Math.floor(v)
 export interface WindLines { show(map: WindMap, height: number): void; remove(): void }
 export interface WindLayer extends CustomLayerInterface {
   show(map: WindMap, height: number): void
-  /** `main`: from Mercator's plane to the screen, as the map is seen */
-  draw(renderer: WebGLRenderer, main: ArrayLike<number>): void
+  draw(renderer: WebGLRenderer, earth: Earth): void
   onRemove(): void
 }
 
@@ -81,7 +81,7 @@ export function windLayer(map: GlMap, id: string, redraw = () => { repaint(map) 
   const ground = new Relief(map, POINTS), none = textureOf({ width: 1, height: 1, west: 0, pixels: new Uint16Array(2) })
   const many = () => Array.from({ length: WIND_LEVELS }, () => new Vector3())
   const u = {
-    place: { value: new Matrix4() }, before: { value: none }, now: { value: none }, ground: { value: ground.texture }, groundAt: { value: new Vector3() }, blend: { value: 1 },
+    ...earthUniforms(), before: { value: none }, now: { value: none }, ground: { value: ground.texture }, groundAt: { value: new Vector3() }, blend: { value: 1 },
     boxes: { value: many() }, anchors: { value: many() }, cells: { value: new Vector3(1, 1, 0) }, rise: { value: new Vector3() }, over: { value: new Vector4() },
     eye: { value: new Vector2() }, screen: { value: new Vector2() }, unit: { value: 1 }, first: { value: 0 }, seconds: { value: 0 }, reach: { value: 0 },
     whole: { value: 1 }, wide: { value: 1 }, close: { value: 1 }, round: { value: 0 }, strength: { value: 0 }, least: { value: 30 }, levels: { value: WIND_LEVELS }, coarse: { value: 0 }, parts: { value: 1 }, thick: { value: 1 }, swing: { value: 1 },
@@ -119,8 +119,8 @@ export function windLayer(map: GlMap, id: string, redraw = () => { repaint(map) 
       changed = performance.now()
       redraw()
     },
-    render(gl, args) { if (any) this.draw(rendererOf(map, gl), args.defaultProjectionData.mainMatrix) },
-    draw(renderer, matrix) {
+    render(gl, args) { if (any) this.draw(rendererOf(map, gl), earthOf(args)) },
+    draw(renderer, earth) {
       if (!any) return
       const now = performance.now(), rad = Math.PI / 180
       // the one is gone before the other comes
@@ -145,7 +145,9 @@ export function windLayer(map: GlMap, id: string, redraw = () => { repaint(map) 
       const tilted = smoothstep(0.25, 0.55, sin)
       // A hill higher than the wind's own height has it over it all the same, and so high that the next hill doesn't hide it. From
       // above none does, and what is high up is seen farther from the middle than where it is: a tenth of the world, zoomed out
-      const least = Math.max(30, round ? 0.15 * (high - under) : (0.05 + 0.1 * tilted) * Math.min(high - under, viewHeight(map))), up = Math.min(most, b.sea ? Math.max(least, b.height - under) : b.height)
+      // Round an Earth it was seen to float over the ground: there it is as low as it can be without going into it
+      const over = (round ? 0.15 * (high - under) : (0.05 + 0.1 * tilted) * Math.min(high - under, viewHeight(map))) * (1 - 0.95 * earth.turned)
+      const least = Math.max(30, over), up = Math.min(most, b.sea ? Math.max(least, b.height - under) : b.height)
       u.blend.value = t * t * (3 - 2 * t)
       if (t === 1 && u.before.value !== u.now.value) { drop(u.before.value); u.before.value = u.now.value }
 
@@ -173,8 +175,8 @@ export function windLayer(map: GlMap, id: string, redraw = () => { repaint(map) 
       u.thick.value = mix(1, THIN)
       u.swing.value = 1 - far
       u.coarse.value = smaller && !round ? Math.max(0, Math.log2(EVEN * u.cells.value.x / world)) : 0
-      const main = Array.from(matrix), deep = main[3]! * c.x + main[7]! * c.y + main[11]! * c.z + main[15]!
-      u.place.value.fromArray(multiply(main, [unit, 0, 0, 0, 0, unit, 0, 0, 0, 0, unit, 0, eye.x, eye.y, eye.z, 1]))
+      const main = earth.near(c.x, c.y), deep = main[3]! * c.x + main[7]! * c.y + main[11]! * c.z + main[15]!
+      layOver(u, earth, eye.x, eye.y, eye.z, unit)
       u.eye.value.set(eye.x, eye.y)
       u.screen.value.set(w, h)
       u.unit.value = unit

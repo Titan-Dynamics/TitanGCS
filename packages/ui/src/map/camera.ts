@@ -17,6 +17,7 @@ import { hookFog } from './fog.ts'
 import { glCameraOf, groundTilesOf, tiledSourceOf, tileManagersOf, type GroundTiles, type Projected } from './internals.ts'
 import { airOf, haze, sky } from './sky.ts'
 import { cancelFrame, nextFrame } from './pace.ts'
+import { FLAT_UNDER } from './globe.ts'
 import { cameraOf, free, mapMode, note, setMapMode } from './view-mode.ts'
 import { eyeDistance, eyeOf } from './views.ts'
 
@@ -27,11 +28,7 @@ const MAX_PITCH = 80
 const FLAT_FOV = 2, FOV = 36.87, FULL = 25
 /** how far a tilted map is drawn, in meters: as far in the 3D view as from a vehicle, so that as much is seen in both */
 export const FAR = 300_000
-/**
- * From further out than this zoom, as the map's bar has it, the map is seen from above only: tilted, the whole world is a slab
- * with the sky round it, and its edges walls. By the maintainer.
- */
-const FLAT_UNDER = 8
+/** Seen from above only (globe.ts FLAT_UNDER): tilted, a whole flat world is a slab with the sky round it, and its edges walls. */
 const farOut = (map: GlMap): boolean => map.getZoom() + 1 < FLAT_UNDER
 /** degrees for a pixel dragged with the middle button, and for one of two fingers */
 const TURN = 0.3, FINGERS = 0.25
@@ -133,7 +130,8 @@ function holdGround(map: GlMap): void {
   if (!tiles || grounded.has(tiles) || typeof tiles.update !== 'function' || typeof tiles.tileManager?.update !== 'function') return
   grounded.add(tiles)
   const own = tiles.update
-  tiles.update = function (this: GroundTiles, camera: Projected, world: unknown, terrain: unknown): boolean {
+  tiles.update = function (this: GroundTiles, whole: Projected, world: unknown, terrain: unknown): boolean {
+    const camera = whole.projection === 'globe' && !whole.globeness && whole.mercator ? whole.mercator : whole
     const over = cameraOf(map).overGround, heights = this.tileManager
     if (over === undefined || camera.projection !== 'mercator' || typeof heights?.update !== 'function') return own.call(this, camera, world, terrain)
     const eye = cameraEye(map), put = groundCamera(camera, eye, over * metersPerWorld(eye.lat))
@@ -244,8 +242,7 @@ export function dress(map: GlMap, clouds = true): void {
   map.on('styledata', () => holdDetail(map))
   // the ground is made anew as the heights' source changes (terrain.ts changed)
   map.on('terrain', () => holdGround(map))
-  // zoomed out past the line while tilted, it levels; not on its own way in from there
-  map.on('zoom', () => { if (mapMode(map) === '3d' && farOut(map) && !glides.has(map) && !cameraOf(map).driven) setMapMode(map, '2d') })
+  map.on('zoom', () => level(map))
   fit(map)
 }
 
@@ -292,6 +289,12 @@ export function zoomBy(map: GlMap, steps: number): void {
   }
   zooming.set(map, { to, frame: nextFrame(step) })
 }
+/** Zoomed out past the line (farOut) a tilted map levels, and a turned one is north up; not on its own way in from there. */
+export function level(map: GlMap): void {
+  if (!farOut(map) || glides.has(map) || cameraOf(map).driven) return
+  if (mapMode(map) === '3d') setMapMode(map, '2d')
+  else if (map.getBearing() !== 0) faceNorth(map)
+}
 /** Turns a free view north up, at the tilt it has. */
 export function faceNorth(map: GlMap): void {
   if (free(map)) glide(map, { pitch: map.getPitch(), bearing: 0 }, 700)
@@ -306,9 +309,10 @@ export function settle(map: GlMap): void {
 
 /** Turns the map about its middle. From above, that makes it the 3D view; turned all the way down again, it is the 2D one. */
 function orbit(map: GlMap, bearing: number, pitch: number): void {
+  // from far out it does neither
+  if (farOut(map)) return
+  const to = Math.max(0, Math.min(MAX_PITCH, map.getPitch() + pitch))
   haltGlide(map)
-  // from far out it turns and does not tilt
-  const to = farOut(map) ? 0 : Math.max(0, Math.min(MAX_PITCH, map.getPitch() + pitch))
   if (mapMode(map) === '2d' && to > 0) note(map, '3d')
   else if (mapMode(map) === '3d' && to === 0) note(map, '2d')
   map.jumpTo({ bearing: map.getBearing() + bearing, pitch: to })

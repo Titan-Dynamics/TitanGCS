@@ -13,6 +13,7 @@ import { ProviderPicker } from '../../map/ProviderPicker.tsx'
 import { desktop, readSetting, useSetting, useSettingsFrom, writeSetting } from '../../stores/index.ts'
 import { HEIGHTS } from '../../map/wind.ts'
 import { WIND_HEIGHT } from '../../map/use-wind.ts'
+import { FLAT, GLOBE, MAP_SHAPE, SHAPE_DEFAULT } from '../../map/globe.ts'
 import { TRACKPAD } from '../../map/camera.ts'
 import { RIGHT_DRAG } from '../../map/right-button.ts'
 import { HAZE, HAZE_DEFAULT } from '../../map/sky.ts'
@@ -44,7 +45,7 @@ const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{sa
 /** what Reset puts back: every control of the window */
 const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
-  'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'MapType', ELEVATION_SOURCE, 'mapCache',
+  'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'MapType', ELEVATION_SOURCE, 'mapCache', MAP_SHAPE,
   'Weather_Wind', WIND_HEIGHT, CLOUDS, TIME_OF_DAY, HOUR, 'Weather_Rain', 'showairports', 'ShowNoFly', SHOW_COT, 'showtfr', 'enableadsb', ADSB_MOST, ADSB_MODELS, 'ClickSwapMAV',
   ...all3D.filter((k) => k !== keys3D.hud), HAZE, TRACKPAD, RIGHT_DRAG, STATS, QUALITY,
 ]
@@ -62,6 +63,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   const [track, setTrack] = useSetting('NUM_tracklength', 200)
   const [elevation, setElevation] = useSetting<string>(ELEVATION_SOURCE, ELEVATION_DEFAULT)
   const [access, setAccess] = useSetting('mapCache', 'ServerAndCache')
+  const [shape, setShape] = useSetting<string>(MAP_SHAPE, SHAPE_DEFAULT)
   const [clouds, setClouds] = useCloudKind()
   const [time, setTime] = useSetting(TIME_OF_DAY, OFF as string), [hour, setHour] = useSetting(HOUR, HOUR_DEFAULT)
   const [wind] = useSetting('Weather_Wind', false), [windHeight, setWindHeight] = useSetting(WIND_HEIGHT, 'Auto')
@@ -111,6 +113,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <Line label="Imagery"><ProviderPicker onCard label="Imagery" width={180} /></Line>
             <Line label="Elevation" info="Ground heights for the map. Fused: SRTM up close, Mapzen farther out and where SRTM has none. SRTM: 30 m detail, large downloads. Mapzen: worldwide, small downloads. Vehicles are always sent SRTM."><Select label="Elevation" onCard value={elevationSource(elevation)} onChange={setElevation} width={150} options={ELEVATION_SOURCES.map((v) => ({ value: v, label: v }))} /></Line>
             <Line label="Map access"><Select label="Map access" onCard value={access} onChange={setAccess} width={150} options={[{ value: 'ServerAndCache', label: 'Server and cache' }, { value: 'ServerOnly', label: 'Server only' }, { value: 'CacheOnly', label: 'Cache only' }]} /></Line>
+            <Line label="Map shape" off={limited}><Select label="Map shape" onCard disabled={limited} value={limited ? FLAT : shape} onChange={setShape} width={150} options={[{ value: GLOBE, label: 'Globe' }, { value: FLAT, label: 'Flat' }]} /></Line>
             <div className="fx g6"><Toggle label="Click on waypoint to go there" setting="Map2D_ClickWaypointGoThere" /><Info text="Makes it the current waypoint and switches to Auto, after asking." /></div>
             {!touch && <Toggle label="Wind compass" setting="Map2D_ShowWind" />}
             {/* else in the top bar's menu, by its right button */}
@@ -137,7 +140,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
                   { value: OFF, label: 'Off' }, { value: DAY, label: 'Day' }, { value: GOLDEN_HOUR, label: 'Golden hour' }, { value: NIGHT, label: 'Night' }, { value: REALTIME, label: 'Realtime' }, { value: CUSTOM, label: 'Custom' },
                 ]} />
               </Line>
-              <Under open={time === CUSTOM && !limited}><span className="mono">{`${String(hour).padStart(2, '0')}:00`}</span><span className="grow fx"><Slider label="Hour of the day" value={hour} min={0} max={23} step={1} onChange={setHour} /></span></Under>
+              <Under open={time === CUSTOM && !limited}><span className="mono">{`${String(Math.floor(hour)).padStart(2, '0')}:${hour % 1 ? '30' : '00'}`}</span><span className="grow fx"><Slider label="Hour of the day" value={hour} min={0} max={23.5} step={0.5} onChange={setHour} /></span></Under>
             </div>
             <Amount label="Haze" setting={HAZE} first={HAZE_DEFAULT} min={0} max={100} step={10} decimals={0} unit="%" off={limited} />
           </Group>

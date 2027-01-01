@@ -35,13 +35,36 @@ vec3 precipitation(float rate) {
 float wetness(float rate) { return smoothstep(.12,.6,rate)*mix(.42,.85,smoothstep(.5,12.,rate)); }
 `
 
+/**
+ * Where a place of a sheet is on the screen (globe.ts layOver): on a globe each goes round it. `front`: less than 0 on its far side, and
+ * past once around it.
+ */
+const overEarth = `
+uniform mat4 place, sphere;
+uniform vec4 facing;
+uniform vec3 spot;
+uniform vec2 tall;
+uniform float turned;
+float front = 1.;
+vec4 put(vec3 p) {
+  vec4 plain = place*vec4(p,1.);
+  if (turned <= 0.) return plain;
+  vec2 m = spot.xy+p.xy*spot.z;
+  float a = (m.x+.5)*6.28318531, t = exp(3.14159265*(1.-2.*clamp(m.y,0.,1.))), d = t*t+1.;
+  vec3 s = vec3(sin(a)*2.*t,t*t-1.,cos(a)*2.*t)/d;
+  front = abs(p.x*spot.z) > .5 ? -1. : dot(s,facing.xyz)+facing.w;
+  return mix(plain,sphere*vec4(s*(tall.x+p.z*tall.y),1.),turned);
+}
+// which way on the screen a way from a place goes: on a globe by a longer step, as the card's numbers are short
+vec4 toward(vec3 p, vec3 way) { return turned <= 0. ? place*vec4(way,0.) : (put(p+way*50.)-put(p))/50.; }
+`
+
 const spread = 0.8 / Math.hypot(...OCTAVES.map((o) => o[2]))
 const sum = OCTAVES.map(([, , w], i) => `${(w * spread).toFixed(4)}*octave(${i},p)`).join(' + ')
 
 // Local coordinates in fractions of the moving patch, with east right and south down.
 // Measurements are interpolated separately from the decorative cloud detail.
 const common = `precision highp float;
-uniform mat4 place;
 uniform sampler2D flow, rainMap, ground;
 uniform vec3 grid, groundAt;
 uniform vec2 anchor, screen, rise; // rise: a meter, and how high the middle is
@@ -63,23 +86,29 @@ float edge(vec2 p) {
 float surface(vec2 p) { return texture(ground, p * groundAt.z + groundAt.xy).r * rise.x - rise.y; }
 `
 
-export const sheetVertex = common + `
+export const sheetVertex = common + overEarth + `
 in vec3 position;
 out vec2 local;
+out float near;
 void main() {
   local = position.xy;
-  gl_Position = place * vec4(local, surface(local) + lift, 1.0);
+  gl_Position = put(vec3(local, surface(local) + lift));
+  near = front;
 }`
 
 // The ground under the eye as a plane, where the sheet is not (weather-layer.ts): behind all of the sheet, and as near to the eye as it is.
-export const floorVertex = common + `
+export const floorVertex = common + overEarth + `
 in vec3 position;
 uniform float under; // how high the ground under the eye is
 out vec2 local;
+out float near;
 void main() {
   local = position.xy;
+  near = 1.;
   gl_Position = place * vec4(local, under, 1.0);
   gl_Position.z = gl_Position.w*.999999;
+  // a globe is seen from too high for it
+  if (turned > 0.) gl_Position = vec4(2.,2.,2.,1.);
 }`
 
 // The sky of Decorative clouds. Shape and
@@ -136,7 +165,7 @@ uniform vec4 octaves[${OCTAVES.length}], streaks[${STREAKS.length}], puffs[${PUF
 uniform vec3 places[4], fieldAt;
 uniform vec2 worlds; // the world's width in the widest picture and in the forecast, 0 where they are less than all of it
 uniform float alone;
-vec2 turned(vec2 uv, float world) { return world > 0. ? vec2(mod(uv.x-.05,world)+.05,uv.y) : uv; }
+vec2 wrapped(vec2 uv, float world) { return world > 0. ? vec2(mod(uv.x-.05,world)+.05,uv.y) : uv; }
 float inside(vec2 uv, float world) {
   vec2 off = abs(uv-.5);
   return 1. - smoothstep(.45,.5,world > 0. ? off.y*.9 : max(off.x,off.y));
@@ -156,7 +185,7 @@ vec3 spline(sampler2D map, vec2 uv, int level) {
 // cloud, whether it was seen, how much is thick, and how much this picture has to say here
 vec4 look(sampler2D map, vec2 p, vec3 place, float world, float amount, int level, float pixel) {
   if (amount <= 0.) return vec4(0.);
-  vec2 at = turned(p*place.z + place.xy, world);
+  vec2 at = wrapped(p*place.z + place.xy, world);
   float w = inside(at,world)*amount;
   if (w <= 0.) return vec4(0.);
   float l = log2(max(1e-9,pixel*place.z*float(textureSize(map,0).x))) - float(level);
@@ -175,7 +204,7 @@ vec2 coverAt(vec2 p, float pixel) {
   if (left > .001) { s = look(seen0,p,places[0],worlds.x,amounts.x,0,pixel); sum += left*s.w*vec3(s.x*s.y,s.y,s.z*s.y); left *= 1.-s.w; }
   asked = max(1.-left,alone);
   // the forecast stands in where the satellites were asked and don't see, not where they are still to be asked
-  vec2 f = turned(p*fieldAt.z + fieldAt.xy, worlds.y);
+  vec2 f = wrapped(p*fieldAt.z + fieldAt.xy, worlds.y);
   float guess = max(0.,asked-sum.y)*texture(cloudField,f).r*inside(f,worlds.y);
   return clamp(vec2(sum.x,sum.z)+guess,0.,1.);
 }
@@ -293,14 +322,17 @@ float veil(vec2 p) {
 
 export const sheetFragment = common + `
 in vec2 local;
+in float near;
 uniform vec2 sun; // from a place to its shadow
 uniform float colored; // how much of the rain's colors there is
+uniform float turned; // a globe's sheet goes to its horizon, and has no edge
 out vec4 color;
 ${radarMap}
 ${cloudMap}
 void main() {
   vec2 uv = uvAt(local);
   float pixel = length(fwidth(local));
+  if (near < 0.) discard;
   float known = within(uv,around.x);
   vec2 heard = enabled.z > 0. ? measured(local,pixel) : vec2(0.);
   float rain = mix(texture(rainMap,uv).r*known,heard.x,heard.y)*enabled.z;
@@ -321,24 +353,25 @@ void main() {
     rgb = mix(rgb,wet,a);
     alpha += a*(1.-alpha);
   }
-  color = vec4(rgb,alpha)*edge(local);
+  color = vec4(rgb,alpha)*max(edge(local),turned);
 }`
 
 /** how bright the light is that the map's clouds are taken in: what the simulated cameras come to by day */
 const EXPOSURE = '1.'
 export const deckVertex = `precision highp float;
 in vec3 position;
-uniform mat4 place;
+${overEarth}
 uniform float reach, height, bend; // bend: how far down the Earth's round takes it, a unit off
 uniform vec3 eye;
 out vec2 local;
-out float level, deep; // its height, and how far it is into the view
+out float level, deep, near; // its height, how far it is into the view, and whether it is on the globe's near side
 void main() {
   local = position.xy*reach;
   vec2 off = local-eye.xy;
   // from under them they come down to the horizon, and no lower
   level = bend > 0. ? max(height-bend*dot(off,off),mix(eye.z,height,.01)) : height;
-  gl_Position = place * vec4(local,level,1.);
+  gl_Position = put(vec3(local,level));
+  near = front;
   deep = gl_Position.w;
   gl_Position.z = 0.;
 }`
@@ -371,13 +404,14 @@ uniform float lit; // how much of that sky there is, 0..1
 // The clouds from over and from under them, and in the sky a veil of ice high over them.
 export const deckFragment = `precision highp float;
 in vec2 local;
-in float level, deep;
+in float level, deep, near;
 uniform vec3 eye;
 uniform sampler2D groundDepth;
 uniform vec2 pixels; // this picture's
 uniform vec4 depths; // the depth of a point w into the view is x+y/w; how far before the ground they are all there; how much hills count
 uniform float reach, strength, high, veiled; // the veil's height, and how much of it there is to see
 uniform float grain; // a pixel of the screen in those of this picture
+uniform float turned; // a globe's sheet goes to its horizon, and has no edge
 uniform float raining; // whether rain is shown
 uniform vec4 flash; // lightning: where, how far it lights the cloud, and how bright it is
 uniform vec3 fog; // from where to where the haze is, and how much
@@ -393,7 +427,7 @@ vec3 taken(vec3 c) { return pow(1.-exp(-c*${EXPOSURE}),vec3(1./2.2)); }
 float rainAt(vec2 p, float pixel) {
   vec2 heard = measured(p,pixel);
   if (heard.y >= 1.) return heard.x;
-  vec2 f = turned(p*fieldAt.z + fieldAt.xy, worlds.y);
+  vec2 f = wrapped(p*fieldAt.z + fieldAt.xy, worlds.y);
   return mix(texture(cloudField,f).g*inside(f,worlds.y),heard.x,heard.y);
 }
 // How far past the clouds the ground is that is seen here, up or down, in the plane's units; below 0 it is before them.
@@ -407,9 +441,11 @@ float past() {
   return z >= 1. ? 1e9 : abs(level-eye.z)*(depths.y/(z-depths.x)/deep-1.);
 }
 void main() {
-  float far = length(local)/reach;
-  if (far >= 1.) { color = vec4(0.); return; }
+  float far = length(local)/reach*(1.-turned);
   float pixel = sqrt(length(dFdx(local))*length(dFdy(local)))*grain;
+  // left out and not drawn as nothing: the globe's far side is drawn after the near one in places, and would take its clouds away
+  if (near < 0.) discard;
+  if (far >= 1.) { color = vec4(0.); return; }
   float up = level-eye.z;
   bool under = up > 0.;
   up = abs(up) < 1e-9 ? 1e-9 : up;
@@ -484,7 +520,7 @@ const windColor = WIND_COLORS.map(([at, ...c], i) => {
 // at the distance where they look as large as they are meant to.
 // All is from the eye, in sides of the smallest square.
 export const windVertex = `precision highp float;
-uniform mat4 place;
+${overEarth}
 uniform sampler2D before, now, ground;
 uniform vec3 boxes[${WIND_LEVELS}], anchors[${WIND_LEVELS}]; // the middle of each square, and where that is on its own pattern, which stands still over the world
 uniform vec3 cells, groundAt, rise; // cells: how many places the wind is of, across and down, and the first one's longitude; rise: a meter, and how high the eye and the highest wind are, in meters
@@ -504,8 +540,8 @@ vec4 random(uint n) {
   return vec4(v>>8u)/16777216.;
 }
 // how much of a line's length is seen that goes a way from a place, which is a on the screen and looks so large there: 0 straight at the eye
-float seenOf(vec2 way, float size, vec4 a, float large) {
-  vec4 b = place*vec4(way*size*.001,0.,0.);
+float seenOf(vec3 p, vec2 way, float size, vec4 a, float large) {
+  vec4 b = toward(p,vec3(way*size*.001,0.));
   return length((b.xy*a.w-a.xy*b.w)*screen)/(2.*a.w*a.w)/(large*wide*.001);
 }
 vec2 windAt(vec2 p) {
@@ -557,8 +593,8 @@ void main() {
     high = (mix(layer(over.x,over.z,under,at.z),layer(over.y,over.w,under,at.z),blend)-rise.y)*rise.x;
   }
   // the ones out of view are most of them
-  vec4 a = place*vec4(p,high,1.);
-  if (a.w <= 0. || max(abs(a.x),abs(a.y)) > a.w*2.2) return;
+  vec4 a = put(vec3(p,high));
+  if (front < 0. || a.w <= 0. || max(abs(a.x),abs(a.y)) > a.w*2.2) return;
   // how large it looks, of what is meant: from half to twice that it is there, the most of them in the middle
   float large = size*whole/a.w, some = 1.-abs(log2(large));
   // in light wind there are fewer, and along the layer, where it is seen from the side, no more of them than from above
@@ -574,7 +610,7 @@ void main() {
   else {
     // One that goes away from the eye is drawn longer, back past its beginning: far off nothing would be left of it, and with the
     // wind along the view the upper half of a tilted map had none.
-    float longer = clamp(.5/max(.01,seenOf(v/speed,size,a,large)),1.,4.);
+    float longer = clamp(.5/max(.01,seenOf(vec3(p,high),v/speed,size,a,large)),1.,4.);
     // The same steps for all of its points, or each would be on a way of its own where the wind turns. And each as fast as the wind is
     // there: one that came out of calm air into a storm at the pace it began with was thrown back and forth over half an ocean.
     float way = max(.5-.5*longer,phase-(1.-tip)*.5*longer), steps = size*unit > 2e-4 ? 12. : 1.;
@@ -591,13 +627,14 @@ void main() {
   }
   vec2 along = v/max(speed,.01), aside = vec2(-along.y,along.x);
   // how much of its length is seen: one that comes at the eye would curl if it swayed
-  a = place*vec4(p,high,1.);
-  if (a.w <= 0.) return;
-  float seenLong = seenOf(along,size,a,large);
+  a = put(vec3(p,high));
+  if (front < 0. || a.w <= 0.) return;
+  float seenLong = seenOf(vec3(p,high),along,size,a,large);
   vec4 s = sway(gone,r)*smoothstep(.25,.9,seenLong)*swing;
   p += aside*s.x*size/wide;
-  a = place*vec4(p,high+s.y*size/wide,1.);
-  vec4 b = place*vec4(vec3(along+aside*s.z,s.w)*size*.001,0.);
+  vec3 to = vec3(p,high+s.y*size/wide);
+  a = put(to);
+  vec4 b = toward(to,vec3(along+aside*s.z,s.w)*size*.001);
   vec2 tangent = (b.xy*a.w-a.xy*b.w)*screen;
   float run = length(tangent);
   if (a.w <= 0. || run <= 0.) return;
@@ -623,7 +660,7 @@ void main() {
 }`
 
 // One instanced ribbon for each streak of rain. The width stays in screen pixels even as the map tilts.
-export const trailVertex = common + `
+export const trailVertex = common + overEarth + `
 in vec3 position;
 in vec4 seed;
 ${radarMap}
@@ -649,10 +686,12 @@ void main() {
   wide = 2.;
   opacity = smoothstep(0.,.12,fall)*(1.-smoothstep(.88,1.,fall)) * smoothstep(.0,.35,rate) * step(seed.w,.28+.1*rate);
   // from right above it is only specks over the radar's colors
-  tint = vec4(.62,.76,.9,opacity*.7*smoothstep(.1,.6,tilt));
+  tint = vec4(.62,.76,.9,opacity*.7*smoothstep(.1,.6,tilt)*(1.-turned));
   tint.a *= tip*edge(p)*edge(start);
-  vec4 a = place * vec4(p, surface(p)+height, 1.);
-  vec4 b = a + place * vec4(dir*.0001,0.);
+  vec3 to = vec3(p, surface(p)+height);
+  vec4 a = put(to);
+  if (front < 0.) tint.a = 0.;
+  vec4 b = a + toward(to,dir*.0001);
   vec2 tangent = (b.xy*a.w-a.xy*b.w)*screen;
   vec2 normal = vec2(-tangent.y,tangent.x)/max(1.e-10,length(tangent));
   tint.a *= smoothstep(.2,1.6,length(tangent)/max(.01,a.w*a.w)*10.);

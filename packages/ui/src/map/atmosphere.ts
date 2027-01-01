@@ -6,7 +6,7 @@
  * Decorative clouds are of the same pass (made-clouds.ts). From straight above there is no sky, and the ground is in the same light. With
  * Time of day Off the layer is not on the map (clouds.ts).
  */
-import type { CustomLayerInterface, CustomRenderMethodInput, Map as GlMap } from 'maplibre-gl'
+import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as GlMap } from 'maplibre-gl'
 import {
   Camera, ClampToEdgeWrapping, DataTexture, ExternalTexture, FramebufferTexture, GLSL3, GreaterDepth, HalfFloatType, LessEqualDepth, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending, NormalBlending, PlaneGeometry, RawShaderMaterial, RepeatWrapping, Scene, Vector2, Vector3,
   Vector4, WebGLRenderTarget, type IUniform, type WebGLRenderer,
@@ -25,6 +25,7 @@ import { viewAltitude } from './camera.ts'
 import { cloudKind } from './cloud-setting.ts'
 import { driftDelay } from './drift.ts'
 import { cameraEye } from './eye.ts'
+import { earthOf } from './globe.ts'
 import { groundDepthOf } from './internals.ts'
 import { MADE_SPEED, madeBase, madeCover, madeOver } from './made-clouds.ts'
 import { madeNoise } from './made-noise.ts'
@@ -144,7 +145,8 @@ export class Atmosphere implements CustomLayerInterface {
     this.drawn = undefined
     const map = this.#map, amount = tiltOf(map), depth = groundDepthOf(map)
     if (!depth) return
-    const rays = raysOf(map, args.defaultProjectionData.mainMatrix)
+    // on a globe it is that of the place in the middle of the view
+    const middle = MercatorCoordinate.fromLngLat(map.getCenter()), rays = raysOf(map, earthOf(args).near(middle.x, middle.y))
     if (!rays) return
     const renderer = rendererOf(map, gl)
     // a card that can't draw into such a picture keeps MapLibre's sky

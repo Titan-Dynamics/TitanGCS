@@ -2994,6 +2994,33 @@
                 }
               }
             },
+            "space": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "back": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": "#03050C"
+                },
+                "star": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": "#FFFFFF"
+                },
+                "air": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "default": "#A6CCFF"
+                }
+              }
+            },
             "dot3d": {
               "type": [
                 "string",

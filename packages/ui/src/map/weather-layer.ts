@@ -1,11 +1,11 @@
 import { MercatorCoordinate, type CustomLayerInterface, type Map as GlMap } from 'maplibre-gl'
 import {
   Camera, DataTexture, DataUtils, DoubleSide, GLSL3, GreaterDepth, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter,
-  Matrix4, Mesh, NoBlending, PlaneGeometry, RawShaderMaterial, RedFormat, RGBAFormat, Scene, Vector2, Vector3, WebGLRenderTarget,
+  Mesh, NoBlending, PlaneGeometry, RawShaderMaterial, RedFormat, RGBAFormat, Scene, Vector2, Vector3, WebGLRenderTarget,
 } from 'three'
 import { dotnetRandom } from '@tgcs/core/map3d/clouds.ts'
-import { multiply } from '@tgcs/core/map3d/matrix.ts'
 import { cameraEye } from './eye.ts'
+import { earthOf, earthUniforms, horizonOf, layOver } from './globe.ts'
 import { isReady, rendererOf } from './scene3d.ts'
 import { CloudMap } from './cloud-map.ts'
 import { rainColors, RainMap } from './rain-map.ts'
@@ -63,7 +63,7 @@ export function weatherLayer(map: GlMap, id: string, { grid, rows }: Field, of: 
   const lying = new Scene(), scene = new Scene(), camera = new Camera()
   const wet = !sky && (radar !== undefined || rows.some(r => r.rain > 0))
   const uniforms = {
-    place: { value: new Matrix4() }, screen: { value: new Vector2() }, seconds: { value: 0 }, grid: { value: new Vector3() },
+    ...earthUniforms(), screen: { value: new Vector2() }, seconds: { value: 0 }, grid: { value: new Vector3() },
     ground: { value: ground.texture }, groundAt: { value: new Vector3() }, rise: { value: new Vector2() }, flow: { value: flow.image }, rainMap: { value: rain.image },
     around: { value: new Vector2(worldIn(grid.step * grid.size), 0) }, sun: { value: new Vector2() }, ...CloudMap.uniforms(), ...RainMap.uniforms(),
     anchor: { value: new Vector2() }, colored: { value: 1 }, lift: { value: 0 }, tilt: { value: 0 }, under: { value: 0 },
@@ -86,7 +86,7 @@ export function weatherLayer(map: GlMap, id: string, { grid, rows }: Field, of: 
   // A camera that is low is as low as that ground, which is a little over the real one, or under it: what is by the camera had no shade then.
   // There it is that of a plane under the camera
   const ofGround = { uniforms, glslVersion: GLSL3, fragmentShader: sheetFragment, side: DoubleSide, blending: NoBlending } as const
-  add(lying, new PlaneGeometry(1, 1, POINTS - 1, POINTS - 1), new RawShaderMaterial({ ...ofGround, vertexShader: sheetVertex }))
+  add(lying, new PlaneGeometry(1, 1, 2 * (POINTS - 1), 2 * (POINTS - 1)), new RawShaderMaterial({ ...ofGround, vertexShader: sheetVertex }))
   add(lying, new PlaneGeometry(1, 1), new RawShaderMaterial({ ...ofGround, vertexShader: floorVertex }))
   add(over, new PlaneGeometry(2, 2), laid)
   if (wet) add(scene, ribbons(5800, 1), new RawShaderMaterial({ uniforms, glslVersion: GLSL3, vertexShader: trailVertex, fragmentShader: trailFragment, depthWrite: false, side: DoubleSide, transparent: true }))
@@ -102,15 +102,14 @@ export function weatherLayer(map: GlMap, id: string, { grid, rows }: Field, of: 
       const world = 512 * 2 ** map.getZoom()
       const size = Math.max(map.getCanvas().clientWidth, map.getCanvas().clientHeight, 800)
       // Keep the particle lattice fixed to the ground between zoom levels.
-      const scale = 2 ** Math.ceil(Math.log2(2 * size / world))
+      const eye = cameraEye(map), under = MercatorCoordinate.fromLngLat([eye.lng, eye.lat]), earth = earthOf(args)
+      const scale = 2 ** Math.ceil(Math.log2(2 * Math.max(size / world, horizonOf(earth, { x: under.x, y: under.y, alt: eye.alt }, c))))
       const x = c.x - Math.round(c.x - grid.left - (grid.size - 1) * grid.step / 2)
       const span = grid.step * grid.size
       const u = uniforms
       u.grid.value.set(((x - grid.left) / grid.step + .5) / grid.size, ((c.y - grid.top) / grid.step + .5) / grid.size, scale / span)
       if (Math.abs(u.grid.value.x - .5) > .5 || Math.abs(u.grid.value.y - .5) > .5) return
-      u.place.value.fromArray(multiply(Array.from(args.defaultProjectionData.mainMatrix), [
-        scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, scale, 0, c.x, c.y, c.z, 1,
-      ]))
+      layOver(u, earth, c.x, c.y, c.z, scale)
       u.anchor.value.set(c.x / scale % 1, c.y / scale % 1)
       u.screen.value.set(map.getCanvas().clientWidth, map.getCanvas().clientHeight)
       u.tilt.value = Math.sin(map.getPitch() * Math.PI / 180)
@@ -119,19 +118,19 @@ export function weatherLayer(map: GlMap, id: string, { grid, rows }: Field, of: 
       const horizon = map.getPitch() + map.getVerticalFieldOfView() / 2 - 90
       u.enabled.value.x = Math.max(0, Math.min(1, (.25 * map.getVerticalFieldOfView() - horizon) / 20))
       radar?.lay(u, c.x, c.y, scale)
-      u.colored.value = rainColors(map.getPitch())
+      // no rain falls round a globe, of which so much is seen that it would fall from space: its colors are there at any tilt
+      u.colored.value = Math.max(rainColors(map.getPitch()), earth.turned)
       if (sky) {
         sky.clouds.lay(u, c.x, c.y, scale, now)
         // the sun is in the northwest, as on the clouds, and half way up
         u.sun.value.set(.6, .8).multiplyScalar(sky.low * c.meterInMercatorCoordinateUnits() / scale)
       }
-      u.lift.value = .001 + .003 * u.tilt.value
+      u.lift.value = (.001 + .003 * u.tilt.value) * (1 - .95 * earth.turned)
       u.seconds.value = faded.matches ? 0 : now / 1000
       // Terrain reads are bounded and never per particle.
       const meter = c.meterInMercatorCoordinateUnits(), looking = ground.update(c.x, c.y, scale / 2)
       u.groundAt.value.set(...ground.place(c.x, c.y, scale))
       u.rise.value.set(meter / scale, c.z / scale)
-      const eye = cameraEye(map)
       u.under.value = (floorUnder(map.queryTerrainElevation([eye.lng, eye.lat]), eye.alt) * meter - c.z) / scale
       const renderer = rendererOf(map, gl)
       picture.setSize(Math.ceil(gl.drawingBufferWidth / COARSE), Math.ceil(gl.drawingBufferHeight / COARSE))
@@ -144,7 +143,7 @@ export function weatherLayer(map: GlMap, id: string, { grid, rows }: Field, of: 
       // a flat map has no depth, and nothing that could be before what lies on it
       laid.depthTest = map.getTerrain() !== null
       renderer.render(over, camera)
-      const falls = wet && u.tilt.value > FALLS
+      const falls = wet && u.tilt.value > FALLS && earth.turned < 1
       if (falls && isReady(map, renderer, scene, camera)) renderer.render(scene, camera)
       if (looking) repaint(map)
       // MapLibre coalesces requests from the vehicle, controls and weather.

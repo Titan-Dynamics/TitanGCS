@@ -3,9 +3,10 @@
  * mark in the model's place, both red near the vehicle, then yellow, then green, and gray on the ground.
  */
 import { MercatorCoordinate, type Map as GlMap } from 'maplibre-gl'
+import type { Earth } from '@tgcs/core/map3d/earth.ts'
 import { BufferAttribute, BufferGeometry, Mesh, type Matrix3, type Matrix4, type RawShaderMaterial, type Vector2, type Vector3, type Vector4 } from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { multiply, type Mat4 } from '@tgcs/core/map3d/matrix.ts'
+import { multiply } from '@tgcs/core/map3d/matrix.ts'
 import { distanceOf } from '@tgcs/core/mission/geodesy.ts'
 import { smoothstep } from '@tgcs/core/util/math.ts'
 import { predict } from '@tgcs/core/outputs/adsb/index.ts'
@@ -153,27 +154,27 @@ export class Aircraft {
     return isLimited() ? [] : [this.#mark(0), this.#body(0), this.#edge(0), this.#disc(0)]
   }
   /** With Limited each is a flat picture on the map, as large and in the same color as its model is from above. */
-  #pictures(traffic: readonly Around[], main: Mat4): Mesh[] {
+  #pictures(traffic: readonly Around[], earth: Earth): Mesh[] {
     if (!traffic.length) return []
     const all = traffic.map((g): Flat => {
       const at = MercatorCoordinate.fromLngLat([g.lng, g.lat]), perMeter = pixelsPerMeter(this.#map, g)
       const half = (drawnHalf(g.scale, perMeter) / perMeter) * SHEET.around * at.meterInMercatorCoordinateUnits()
-      return { ...shaded(g, perMeter), name: g.name, alt: g.alt, edged: !g.grounded, place: multiply(main, multiply([half, 0, 0, 0, 0, -half, 0, 0, 0, 0, half, 0, at.x, at.y, 0, 1], rot('z', -g.heading))) }
+      return { ...shaded(g, perMeter), name: g.name, alt: g.alt, edged: !g.grounded, place: multiply(earth.near(at.x, at.y), multiply([half, 0, 0, 0, 0, -half, 0, 0, 0, 0, half, 0, at.x, at.y, 0, 1], rot('z', -g.heading))) }
     })
     this.#flat ??= new FlatAircraft(() => this.#map.triggerRepaint())
     const mesh = this.#flat.of(all, rgbOf('map.casing').map((v) => v / 255), AIRCRAFT_EDGE * pixelRatio())
     return mesh ? [mesh] : []
   }
   /**
-   * What the map's own picture has of the aircraft in this frame: their marks, then their models. `main`: the map's matrix;
+   * What the map's own picture has of the aircraft in this frame: their marks, then their models. `earth`: where the map has each place;
    * `width`, `height`: its picture's, in pixels; `nearZ`: the map's own.
    */
-  draw(options: ModelOptions, main: Mat4, width: number, height: number, nearZ: number): Mesh[] {
+  draw(options: ModelOptions, earth: Earth, width: number, height: number, nearZ: number): Mesh[] {
     const shown: Mesh[] = []
     // their colors and their marks say how near the vehicle each is: with none connected there are none, by the maintainer
     const near = Object.keys(useVehicles.getState().vehicles).length > 0
     const traffic = this.#traffic(options, near), sheets: Mesh[] = [], near3 = rigged(mapMode(this.#map))
-    if (isLimited()) return this.#pictures(traffic, main)
+    if (isLimited()) return this.#pictures(traffic, earth)
     // drawn again while it changes: the map is while there are aircraft (ModelLayer.tsx)
     this.#swap = swapped(this.#swap, near3 && near, readSetting(ADSB_MODELS, false), performance.now())
     const { marks } = this.#swap, models = 1 - marks
@@ -187,7 +188,8 @@ export class Aircraft {
     const openAside = cornered && amount('map.traffic.brackets') > 0 ? 0 : open
     traffic.forEach((g, i) => {
       const at = MercatorCoordinate.fromLngLat([g.lng, g.lat], g.alt)
-      const meter = at.meterInMercatorCoordinateUnits()
+      if (earth.behind(at.x, at.y)) return
+      const meter = at.meterInMercatorCoordinateUnits(), main = earth.near(at.x, at.y)
       const world = atFarEnd(multiply(main, [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, at.x, at.y, at.z, 1]))
       // itself: as large as its picture on the 2D map from afar, and its own size up close
       // its model, at every tilt (by the maintainer)

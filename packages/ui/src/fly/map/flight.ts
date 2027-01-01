@@ -39,6 +39,8 @@ export function fpvView(p: Pose, fov: number): View {
   const nose = signed(p.pitch)
   return { ...offsetFlat(p, p.yaw, Math.cos(nose * DEG) * NOSE), alt: p.alt + Math.sin(nose * DEG) * NOSE, d: NOSE, bearing: p.yaw, pitch: 90 + nose, roll: signed(p.roll), fov }
 }
+/** From Chase and FPV the map comes back to 2D and 3D no further out than this, MapLibre's zoom: 10 on the map's bar. By the maintainer. */
+const BACK_LEAST = 9
 /**
  * The free views': over the vehicle, at the zoom the map had or the one it is brought back to (`lands`): at its height while
  * it goes with it (`follow`), else on the ground under it. `from`: where a flight to it began, whose bearing the tilted view
@@ -47,7 +49,8 @@ export function fpvView(p: Pose, fov: number): View {
 export function freeView(map: GlMap, m: MapMode, p: Pose, follow: boolean, lands: number | undefined, from?: View): View {
   const pitch = m === '2d' ? 0 : lands !== undefined && from ? from.pitch : TILT, fov = fovFor(pitch)
   const alt = drawnAlt(follow ? p.alt : map.queryTerrainElevation([p.lng, p.lat]) ?? 0)
-  return { lat: p.lat, lng: p.lng, alt, d: eyeDistance(lands ?? freeZoom(map) ?? map.getZoom(), fov, p.lat, heightOf(map)), bearing: m === '2d' ? 0 : from?.bearing ?? map.getBearing(), pitch, roll: 0, fov }
+  const zoom = lands ?? Math.max(BACK_LEAST, freeZoom(map) ?? map.getZoom())
+  return { lat: p.lat, lng: p.lng, alt, d: eyeDistance(zoom, fov, p.lat, heightOf(map)), bearing: m === '2d' ? 0 : from?.bearing ?? map.getBearing(), pitch, roll: 0, fov }
 }
 
 /**
