@@ -96,7 +96,7 @@ export function Minimized() {
                 asked.current = id
                 menu.onContextMenu(e)
               }}>
-              <button type="button" className="rl sm rl-open" aria-pressed={open.has(id)} data-place={id} data-tip={title} aria-label={title} onClick={() => pressWindow(id)}><Icon name={icon} size={18} /><span className="el rl-name">{title}</span></button>
+              <button type="button" className="rl rl-open" aria-pressed={open.has(id)} data-place={id} data-tip={title} aria-label={title} onClick={() => pressWindow(id)}><Icon name={icon} size={18} /><span className="el rl-name">{title}</span></button>
             </div>
           )
         })}

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type PointerEvent, type ReactNode } from 'react'
 import { useGlide } from '../theme/motion.ts'
-import { Icon } from '../theme/Icon.tsx'
+import { Icon, type IconName } from '../theme/Icon.tsx'
 import { useLook } from '../theme/theme.ts'
 import { writeSetting } from '../stores/settings.ts'
 import { modeKey } from '../stores/themes.ts'
@@ -19,6 +19,11 @@ const within = (e: MouseEvent, el: Element): boolean => {
 /** The button of the list a press is on while the window is a picture of itself (motion.ts turn). */
 const pictured = (e: MouseEvent, rail: Element | null): Element | undefined =>
   e.target === document.documentElement && document.documentElement.dataset['turn'] ? [...rail?.querySelectorAll('.rl') ?? []].find((b) => within(e, b)) : undefined
+
+/** A button of the bar: all are the same, a picture over a name. `now`: it is of the screen that is open. */
+const Item = ({ icon, now, children, ...rest }: { icon: IconName | { art: ReactNode }; now?: boolean } & ComponentProps<'button'>) => (
+  <button type="button" className="rl" data-part="nav-item" aria-current={now ? 'page' : undefined} {...rest}>{typeof icon === 'string' ? <Icon name={icon} size={20} /> : icon.art}{children}</button>
+)
 
 /**
  * The logo, and the screens under it. The theme says whether they are always there or hidden until asked for (`reveal`), and whether
@@ -101,17 +106,16 @@ export function Rail({ mode, reveal }: { mode: 'push' | 'overlay'; reveal: 'alwa
     <nav className={cx('rail', over && 'over')} ref={box} data-part="nav" aria-label="Screens">
       {listed.filter((s) => s !== 'sitl' || !inBrowser).map((s) => {
         const { label, icon } = button(s)
-        return <button key={s} type="button" className="rl" data-part="nav-item" aria-current={s === now ? 'page' : undefined} onClick={() => navigate(s)}><Icon name={icon} size={20} />{label}</button>
+        return <Item key={s} icon={icon} now={s === now} onClick={() => navigate(s)}>{label}</Item>
       })}
       {plugins.map((p) => (
-        <button key={p.id} type="button" className="rl" data-part="nav-item" data-tip={p.title} aria-label={p.title} aria-current={now === 'plugin' && pluginPage === p.id ? 'page' : undefined} onClick={p.open}><PluginIcon shape={p.icon} size={20} /><span className="el rl-name">{p.title.toUpperCase()}</span></button>
+        <Item key={p.id} icon={{ art: <PluginIcon shape={p.icon} /> }} now={now === 'plugin' && pluginPage === p.id} data-tip={p.title} aria-label={p.title} onClick={p.open}><span className="el rl-name">{p.title.toUpperCase()}</span></Item>
       ))}
       <Minimized />
       <span className="grow" />
-      <button type="button" className="rl sm" disabled={!tools} onClick={tools}><Icon name="tools" size={19} />TOOLS</button>
-      <button type="button" className="rl sm" aria-label={`Use the ${other} theme`} onClick={() => writeSetting(modeKey, other)}><Icon name={other === 'light' ? 'sun' : 'moon'} size={19} />{other.toUpperCase()}</button>
-      {/* the planner's own settings, under the theme's button: TP's CONFIG > Planner */}
-      <button type="button" className="rl sm" data-part="nav-item" aria-current={now === 'settings' ? 'page' : undefined} onClick={() => navigate('settings')}><Icon name="gear" size={19} />SETTINGS</button>
+      <Item icon="tools" disabled={!tools} onClick={tools}>TOOLS</Item>
+      <Item icon={light ? 'moon' : 'sun'} aria-label={`Use the ${other} theme`} onClick={() => writeSetting(modeKey, other)}>{other.toUpperCase()}</Item>
+      <Item icon="gear" now={now === 'settings'} onClick={() => navigate('settings')}>SETTINGS</Item>
     </nav>
     </div>
   )

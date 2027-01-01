@@ -19,7 +19,6 @@
 .rl>svg{transition:scale .18s var(--ease)}
 .rl:active:not(:disabled)>svg{scale:.86}
 .rl:disabled{opacity:.45}
-.rl.sm{height:46px}
 /* a plugin's screen, whose name is its writer's: no wider than the button */
 .rl-name{max-width:100%;padding:0 3px;box-sizing:border-box}
 /* the windows that were minimized, under the screens and in boxes, as they are no screens. Where there is no room for all they scroll, and
@@ -39,7 +38,7 @@
   scroll-timeline:--windows;animation:fade-from linear both,fade-to linear both;animation-timeline:scroll(self);animation-range:0px 28px,calc(100% - 28px) 100%}
 .rl-window{position:relative;flex:none}
 .rl-window.held{z-index:1}
-.rl-open{width:100%;isolation:isolate;box-sizing:border-box;border:1px solid var(--sep);background:var(--p2)}
+.rl-open{width:100%;height:46px;isolation:isolate;box-sizing:border-box;border:1px solid var(--sep);background:var(--p2)}
 .rl-open>.rl-name{padding:0 1px;font-size:9px;text-transform:uppercase;letter-spacing:0}
 :is(.rl-open:hover,.held>.rl-open){background:var(--p3)}
 .held>.rl-open{box-shadow:var(--shade-menu)}
