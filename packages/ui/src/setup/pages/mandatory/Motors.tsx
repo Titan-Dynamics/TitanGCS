@@ -7,7 +7,7 @@ import { CLASS } from '@tgcs/core/setup/motor-frame.ts'
 import { assignMotor, frameOf, functionOf, MAX_SERVOS, motorOf, motorsOf, MotorTestRun, swapMotors, type Motor, type MotorLayouts } from '@tgcs/core/setup/motors.ts'
 import { canReverse, isReversed, onDShot, reversal, REVERSE_MASK } from '@tgcs/core/setup/motor-reversal.ts'
 import type { Write } from '@tgcs/core/setup/types.ts'
-import { Button, Card, Checkbox, confirm, Icon, KeyValue, NumberField, Select, showError, showMessage, Switch, Table, toast, Tr } from '../../../components/index.ts'
+import { Button, Card, Checkbox, confirm, Icon, NumberField, Select, showError, showMessage, Switch, Table, toast, Tr } from '../../../components/index.ts'
 import { ParamSelect, useMeta } from '../../../params/index.ts'
 import { link, readMessages, useParams, useSelectedKey, useSelectedVehicle } from '../../../stores/index.ts'
 import { useShortcut } from '../../../shell/shortcuts.ts'
@@ -27,10 +27,18 @@ function useSafety(): [boolean, (on: boolean) => void] {
   return [on, setOn]
 }
 const Safety = ({ on, onChange, children }: { on: boolean; onChange(on: boolean): void; children: ReactNode }) => (
-  <Card active={on} aria-label="Safety">
+  <div className="col g6" role="group" aria-label="Safety">
     <div className="fx g12 wrap"><Switch label="The propellers are off: let the motors spin" checked={on} onChange={onChange} /><b>The propellers are off: let the motors spin</b></div>
     <About>{children}</About>
-  </Card>
+  </div>
+)
+/** How hard and how long a motor turns. `children`: the buttons for all of them. */
+const How = ({ throttle, least, seconds, most, onThrottle, onSeconds, children }: { throttle: number; least: number; seconds: number; most: number; onThrottle(v: number): void; onSeconds(v: number): void; children?: ReactNode }) => (
+  <div className="fx g12 wrap" role="group" aria-label="Test">
+    <label className="fx g8">Throttle<NumberField aria-label="Throttle" value={throttle} min={least} max={100} decimals={0} unit="%" width={90} onChange={onThrottle} /></label>
+    <label className="fx g8">Duration<NumberField aria-label="Duration" value={seconds} min={1} max={most} decimals={0} unit="s" width={90} onChange={onSeconds} /></label>
+    {children}
+  </div>
 )
 const Foot = ({ text, wrong, running, label, onStop, children }: { text: string; wrong?: boolean; running: boolean; label: string; onStop(): void; children?: ReactNode }) => (
   <div className="foot" aria-label="Motor test">
@@ -133,13 +141,11 @@ function Multirotor() {
   const can = safe && !busy
   return (
     <SetupPage title="Motor Setup" width={1100} warning="Remove the propellers" actions={f && <div className="fx g8"><ParamSelect name={f.classParam} label="Frame class" width={150} /><ParamSelect name={f.typeParam} label="Frame type" width={150} /></div>}>
-      <Safety on={safe} onChange={(on) => { setSafe(on); if (!on && running) void stop() }}>Take the propellers off first. A motor starts as soon as you press Spin, and the vehicle doesn&apos;t have to be armed.</Safety>
       {reboots && <ReverseReboot />}
-      <Card title="Test"><div className="fx g12 wrap">
-        <label className="fx g8">Throttle<NumberField aria-label="Throttle" value={throttle} min={-100} max={100} decimals={0} unit="%" width={90} onChange={setThrottle} /></label>
-        <label className="fx g8">Duration<NumberField aria-label="Duration" value={seconds} min={1} max={999} decimals={0} unit="s" width={90} onChange={setSeconds} /></label>
-        <span className="t2">All motors</span><Button disabled={!can || running} onClick={() => void send(motors)}>Spin All</Button><Button disabled={!can || running} onClick={() => void send([motors[0]!], motors.length)}>One by One</Button>
-      </div></Card>
+      <How throttle={throttle} least={-100} seconds={seconds} most={999} onThrottle={setThrottle} onSeconds={setSeconds}>
+        <Button disabled={!can || running} onClick={() => void send(motors)}>Spin All</Button><Button disabled={!can || running} onClick={() => void send([motors[0]!], motors.length)}>One by One</Button>
+      </How>
+      <Safety on={safe} onChange={(on) => { setSafe(on); if (!on && running) void stop() }}>Take the propellers off first. A motor starts as soon as you press Spin, and the vehicle doesn&apos;t have to be armed.</Safety>
       <div className="two">
         <Table label="Motors" columns="80px minmax(100px,1.4fr) 60px minmax(120px,1fr) 64px 170px" least={670} heads={['Motor', 'Position', 'Turns', 'Output', 'Reverse', asked ? 'Which one turned?' : 'Test']}>
           {motors.map((m) => {
@@ -247,12 +253,11 @@ function Wing() {
   return (
     <SetupPage title="Motor Setup" width={1100} warning="Remove the propellers before testing.">
       <LeftOver setting={SETTING} testing={test !== undefined} />
-      <Safety on={safe} onChange={(x) => { setSafe(x); if (!x && test) stop() }}>Take the propellers off first. The vehicle has to be disarmed, and its safety switch, if it has one, pressed.</Safety>
       {reboots && <ReverseReboot />}
-      <Card title="Test">
-        <KeyValue name="Throttle"><NumberField aria-label="Throttle" value={throttle} min={0} max={100} decimals={0} unit="%" width={90} onChange={setThrottle} /></KeyValue><KeyValue name="Duration"><NumberField aria-label="Duration" value={seconds} min={1} max={30} decimals={0} unit="s" width={90} onChange={setSeconds} /></KeyValue>
-        {found.length > 1 && <KeyValue name="All motors"><Button disabled={!can} onClick={() => void spin(found)}>Spin All</Button><Button disabled={!can} onClick={() => void spin(found, true)}>One by One</Button></KeyValue>}
-      </Card>
+      <How throttle={throttle} least={0} seconds={seconds} most={30} onThrottle={setThrottle} onSeconds={setSeconds}>
+        {found.length > 1 && <><Button disabled={!can} onClick={() => void spin(found)}>Spin All</Button><Button disabled={!can} onClick={() => void spin(found, true)}>One by One</Button></>}
+      </How>
+      <Safety on={safe} onChange={(x) => { setSafe(x); if (!x && test) stop() }}>Take the propellers off first. The vehicle has to be disarmed, and its safety switch, if it has one, pressed.</Safety>
       {found.length === 0 && <About>No output is set to a motor yet. Choose the one that the motor&apos;s ESC is plugged into.</About>}
       <Table label="Motors" columns="130px minmax(120px,1fr) minmax(140px,1fr) 64px 180px" least={650} heads={['Motor', 'Function', 'Output', 'Reverse', asks ? 'Which one turned?' : 'Test']}>
         {motors.map((m) => <Tr key={m.name} label={m.name} now={on.some((p) => p.name === m.name)} cells={[<b key="n">{m.name}</b>, nameOf(m.function), <Select key="o" label={`Output of ${m.name}`} width={150} value={m.servo} disabled={busy || test !== undefined} onChange={(s) => void move(m, s)}
