@@ -387,6 +387,7 @@ test.describe('Map settings', () => {
     await expect(position).toBeChecked()
     const first = await read()
     expect(Number(first['Real scale'])).toBe(1)
+    expect(first['Airports']).toBe('false')
     await more()
     const opened = await read()
 

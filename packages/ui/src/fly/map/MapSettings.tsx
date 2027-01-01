@@ -144,7 +144,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
         </div>
         <div className="col">
           <Group title="Overlays">
-            <Toggle label="Airports" setting="showairports" />
+            <Toggle label="Airports" setting="showairports" off />
             <Toggle label="No-fly zones" setting="ShowNoFly" />
             {can.ports && <Toggle label="Cursor on Target" setting={SHOW_COT} />}
             <div className="col">

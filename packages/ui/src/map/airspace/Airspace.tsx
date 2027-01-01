@@ -116,7 +116,7 @@ function useAirportHover(list: readonly Airport[]): { at: LngLat; text: string }
  * TP does, and no aircraft.
  */
 export function Airspace({ plan = false }: { plan?: boolean }) {
-  const airports = useSetting('showairports', true)[0], zones = useSetting('ShowNoFly', true)[0], tfrs = useSetting('showtfr', true)[0]
+  const airports = useSetting('showairports', false)[0], zones = useSetting('ShowNoFly', true)[0], tfrs = useSetting('showtfr', true)[0]
   const map = useMap()
   // the aircraft are asked for around FLY's map where no vehicle says where it is
   const center = useCenter(1000)
