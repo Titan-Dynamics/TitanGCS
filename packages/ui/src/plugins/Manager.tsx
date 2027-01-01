@@ -1,7 +1,7 @@
 import './plugins.css'
 import { useEffect, useState } from 'react'
 import { permissions } from '@tgcs/plugins'
-import { Button, Checkbox, Dialog, LinkButton, RefreshButton, showError } from '../components/index.ts'
+import { Button, Checkbox, Dialog, EmptyState, LinkButton, RefreshButton, showError } from '../components/index.ts'
 import { confirm } from '../components/dialogs.tsx'
 import { desktop } from '../stores/index.ts'
 import { findPlugins, isOn, turn, usePlugins, type PluginStatus } from './store.ts'
@@ -45,23 +45,24 @@ export default function Manager() {
         <LinkButton className="s12" onClick={howTo}>How to install plugins</LinkButton>
         {broken.length > 0 && <span className="s12 yl">{broken.length === 1 ? 'One plugin couldn’t be read' : `${broken.length} plugins couldn’t be read`}</span>}
       </div>
-      <div className="table">
-        <div className="row head s12 t3"><span>Enabled</span><span>Name</span><span>Author</span><span>Version</span><span>State</span><span>Permissions</span><span>Repository</span></div>
-        <div className="list" role="list" aria-label="Plugins">
-          {plugins.map((p) => (
-            <div className="row" role="listitem" key={p.id} aria-label={p.manifest.name}>
-              <span><Checkbox label={`Enable ${p.manifest.name}`} checked={isOn(p)} onChange={(on) => void change(p, on)} /></span>
-              <span className="fw6 el" data-tip={p.id}>{p.manifest.name}</span>
-              <span className="s12 t2 el">{p.manifest.author}</span>
-              <span className="n s12">{p.manifest.version}</span>
-              <span className={`s12 ${p.state === 'running' ? 'gn' : p.state === 'failed' || p.state === 'not answering' ? 'rd' : 't2'}`}>{states[p.state]}</span>
-              <span className="may s12 t2" data-tip={mayDo(p).join('\n') || undefined}>{p.manifest.permissions.length ? p.manifest.permissions.join(', ') : 'None'}</span>
-              <span>{p.manifest.repository !== undefined && <button type="button" className="repo s12" onClick={() => void desktop.call('shell.openExternal', { url: p.manifest.repository! }).catch((e: unknown) => showError('Plugins', e))}>Repository</button>}</span>
-            </div>
-          ))}
-          {plugins.length === 0 && <p className="t3">There are no plugins</p>}
+      {plugins.length === 0 ? <EmptyState icon="plug" title="No plugins" /> : (
+        <div className="table">
+          <div className="row head s12 t3"><span>Enabled</span><span>Name</span><span>Author</span><span>Version</span><span>State</span><span>Permissions</span><span>Repository</span></div>
+          <div className="list" role="list" aria-label="Plugins">
+            {plugins.map((p) => (
+              <div className="row" role="listitem" key={p.id} aria-label={p.manifest.name}>
+                <span><Checkbox label={`Enable ${p.manifest.name}`} checked={isOn(p)} onChange={(on) => void change(p, on)} /></span>
+                <span className="fw6 el" data-tip={p.id}>{p.manifest.name}</span>
+                <span className="s12 t2 el">{p.manifest.author}</span>
+                <span className="n s12">{p.manifest.version}</span>
+                <span className={`s12 ${p.state === 'running' ? 'gn' : p.state === 'failed' || p.state === 'not answering' ? 'rd' : 't2'}`}>{states[p.state]}</span>
+                <span className="may s12 t2" data-tip={mayDo(p).join('\n') || undefined}>{p.manifest.permissions.length ? p.manifest.permissions.join(', ') : 'None'}</span>
+                <span>{p.manifest.repository !== undefined && <button type="button" className="repo s12" onClick={() => void desktop.call('shell.openExternal', { url: p.manifest.repository! }).catch((e: unknown) => showError('Plugins', e))}>Repository</button>}</span>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       {open && (
         <Dialog title="Errors" width={620} onClose={() => setOpen(false)} footer={<Button variant="primary" onClick={() => setOpen(false)}>OK</Button>}>
           <pre className="errs id">{[...broken.map((b) => `${b.folder}\n${b.error}`), ...failed.map((p) => `${p.manifest.name}\n${p.errors.join('\n')}`)].join('\n\n')}</pre>

@@ -49,7 +49,7 @@ export default function MultiPlot() {
         <span className="grow" />
         <ToolButtons tools={all} />
       </div>
-      <div className="grow rel" ref={area}>
+      <div className="grow rel col" ref={area}>
         {list.length === 0 && <EmptyState icon="chart" title="No data yet">Add Data picks Status values and MAVLink fields to plot, each laid out to fit the window as you add it.</EmptyState>}
         {list.map((p, i) => {
           const c = cells[i]!
