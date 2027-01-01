@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { isPlaced } from '@tgcs/core/mission/geodesy.ts'
 import { missionOverlay, segmentHeights } from '@tgcs/core/mission/overlay.ts'
 import { missionHeights, targetHeight } from '../src/map/MissionLayer.tsx'
-import { goingTo, legTo, pathTo } from '../src/map/path.ts'
+import { goingTo, legTo, lineAhead, pathTo } from '../src/map/path.ts'
 import { placeOnReturn } from '../src/map/place.ts'
 import { addPoint } from '../src/map/track-math.ts'
 import { scaleBar } from '../src/map/scale.ts'
@@ -101,4 +101,21 @@ test('a map that stayed goes where the last one was left, but for FLY’s with a
   // where it is already, as far as a place is written down, it does not move
   expect(placeOnReturn(here, { lat: -35.36000004, lng: 149.15999996, zoom: 15.004 }, false)).toBeUndefined()
   expect(placeOnReturn(here, { ...here, zoom: 16 }, false)).toEqual({ ...here, zoom: 16 })
+})
+
+test('the line from the vehicle goes over the terrain to an altitude above it, and doesn’t ask for more ground each time it is drawn', () => {
+  const ridge = (p: { lat: number }) => 200 + 150 * Math.exp(-(((p.lat - 47.01) / 0.002) ** 2)), asked = new Set<string>()
+  const ground = (p: { lat: number; lng: number }) => {
+    asked.add(`${p.lat},${p.lng}`)
+    return ridge(p)
+  }
+  const ahead = lineAhead(), to = { lat: 47.02, lng: -121, alt: 300 }, at = (m: number) => ({ lat: 47 + m / 111_195, lng: -121, alt: 300 })
+  const line = ahead(at(0), to, 100, ground)
+  for (const p of line) expect(Math.abs(p.alt - ridge(p) - 100)).toBeLessThan(5)
+  expect([line[0], line.at(-1)]).toEqual([at(0), to])
+  const before = asked.size
+  expect(ahead(at(5), to, 100, ground)[0]).toEqual(at(5))
+  expect(asked.size).toBe(before)
+  // straight to one above home or the sea
+  expect(ahead(at(5), to, undefined, ground)).toEqual([at(5), to])
 })

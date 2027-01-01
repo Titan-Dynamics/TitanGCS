@@ -9,7 +9,7 @@ import { loiterRadius, missionGraph } from '../../src/mission/flight.ts'
 import { distance, type LatLngAlt } from '../../src/mission/geodesy.ts'
 import type { MissionItem } from '../../src/mission/item.ts'
 import { newItem } from '../../src/mission/items.ts'
-import { DEFAULT_STYLE, legColumns, legTexts, markerStyle, missionOverlay, pathLength, readMissionStyle, segmentHeights, segmentStyle, writeMissionStyle, type MissionOverlay } from '../../src/mission/overlay.ts'
+import { DEFAULT_STYLE, legColumns, legTexts, markerStyle, missionOverlay, pathLength, placeAlong, readMissionStyle, segmentHeights, segmentLine, segmentStyle, writeMissionStyle, type MissionOverlay } from '../../src/mission/overlay.ts'
 import { missionSegments, SEGMENT, type Segment } from '../../src/mission/segments.ts'
 import type { VehicleClass } from '../../src/state/current-state.ts'
 import { displayUnits, SI_UNITS } from '../../src/util/units.ts'
@@ -422,5 +422,45 @@ describe('a segment of the route in 3D', () => {
   it('is not drawn where no height is known', () => {
     expect(segmentHeights({ start: { index: 7 }, end: undefined }, heights)).toBeUndefined()
     expect(segmentHeights({ start: undefined, end: undefined }, heights)).toBeUndefined()
+  })
+})
+
+describe('a segment in 3D over the terrain', () => {
+  // two waypoints 5 km apart, 100 m above the ground, with a ridge between them that is higher than the line from one to the other
+  const ground = (p: { lat: number }) => 140 + 140 * ((p.lat - 47) / 0.045) + 190 * Math.exp(-(((p.lat - 47.0225) / 0.004) ** 2))
+  const point = (lat: number, frame: number, alt = 100): MissionItem => ({ ...newItem(Cmd.WAYPOINT), lat, lng: -121, alt, frame })
+  const lineOf = (a: MissionItem, b: MissionItem, under: (p: { lat: number }) => number | undefined = ground) => {
+    const overlay = missionOverlay(undefined, [a, b], { vehicle: 'Plane', wpRadius: 50, loiterRadius: 80, units: SI_UNITS })
+    const heights = new Map([a, b].map((i, n) => [n + 1, i.frame === 10 ? (under(i) ?? 0) + i.alt : 140 + i.alt]))
+    return segmentLine(overlay.segments[0]!, heights, under)!
+  }
+  const clearance = (line: readonly LatLngAlt[]) => Array.from({ length: 501 }, (_, i) => placeAlong(line, i / 500)).map((p) => p.alt - ground(p))
+
+  it('stays at its height above the ground where it leads to an altitude above it', () => {
+    const line = lineOf(point(47, 10), point(47.045, 10))
+    expect(line.length).toBeGreaterThan(100)
+    for (const c of clearance(line)) near(c, 100, 2)
+  })
+  it('eases from the one height above the ground to the other', () => {
+    const over = clearance(lineOf(point(47, 10, 50), point(47.045, 10, 150)))
+    near(over[0]!, 50, 0.1)
+    near(over[250]!, 100, 2)
+    near(over[500]!, 150, 0.1)
+    // from one above home: as high over the ground as it is there
+    near(clearance(lineOf(point(47, 3, 50), point(47.045, 10, 150)))[250]!, 100, 2)
+  })
+  it('is straight to one above home or the sea, through a hill too', () => {
+    const line = lineOf(point(47, 10), point(47.045, 3))
+    expect(line).toHaveLength(2)
+    expect(Math.min(...clearance(line))).toBeLessThan(0)
+  })
+  it('is straight until the ground is known, and goes over what is known of it', () => {
+    expect(lineOf(point(47, 10), point(47.045, 10), () => undefined)).toHaveLength(2)
+    const half = lineOf(point(47, 10), point(47.045, 10), (p) => (p.lat > 47.01 && p.lat < 47.012 ? undefined : ground(p)))
+    expect(half.every((p) => Number.isFinite(p.alt))).toBe(true)
+    expect(half.length).toBeLessThan(lineOf(point(47, 10), point(47.045, 10)).length)
+  })
+  it('has no more places than it needs on a very long leg', () => {
+    expect(lineOf(point(47, 10), point(57, 10)).length).toBeLessThanOrEqual(401)
   })
 })
