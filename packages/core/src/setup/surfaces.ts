@@ -15,11 +15,13 @@ const functions: Readonly<Record<number, readonly [SurfaceKind, ('left' | 'right
 }
 const nouns: Record<SurfaceKind, string> = { aileron: 'aileron', elevator: 'elevator', rudder: 'rudder', elevon: 'elevon', vtail: 'V-tail surface', flap: 'flap', flaperon: 'flaperon', spoiler: 'spoiler' }
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1)
+/** Those its outputs are set to. Of a V-tail and an elevator, which would be in one place, the V-tail. */
 export function surfacesOf(p: ParamValues): Surface[] {
-  return Array.from({ length: 32 }, (_, i) => i + 1).flatMap((servo) => {
+  const all = Array.from({ length: 32 }, (_, i) => i + 1).flatMap((servo) => {
     const f = functions[Math.round(p.get(`SERVO${servo}_FUNCTION`)?.value ?? 0)]
     return f ? [{ kind: f[0], side: f[1], servo, name: capital(`${f[1] ? `${f[1]} ` : ''}${nouns[f[0]]}`) }] : []
   })
+  return all.some((s) => s.kind === 'vtail') ? all.filter((s) => s.kind !== 'elevator') : all
 }
 const rolls: SurfaceKind[] = ['aileron', 'elevon', 'flaperon', 'spoiler'], pitches: SurfaceKind[] = ['elevator', 'elevon', 'vtail'], yaws: SurfaceKind[] = ['rudder', 'vtail'], flaps: SurfaceKind[] = ['flap', 'flaperon']
 /** Which way a surface of a side goes; for one without a side of its own (an aileron), each side. */

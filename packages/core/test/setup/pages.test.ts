@@ -151,6 +151,10 @@ describe('control surfaces', () => {
     expect(checksOf(surfacesOf(params({ SERVO1_FUNCTION: 2, SERVO2_FUNCTION: 24, SERVO3_FUNCTION: 25 }))).map((c) => c.expected)).toContain('Flaps and flaperons down')
     expect([wayOf('spoiler', 'left', 'roll'), wayOf('spoiler', 'right', 'roll'), wayOf('spoiler', 'left', 'tilt-roll')]).toEqual(['still', 'up', 'up'])
   })
+  it('of a V-tail and an elevator, which would lie over each other, there is the V-tail', () => {
+    const both = surfacesOf(params({ SERVO1_FUNCTION: 4, SERVO2_FUNCTION: 19, SERVO4_FUNCTION: 21, SERVO5_FUNCTION: 79, SERVO6_FUNCTION: 80 }))
+    expect(both.map((s) => [s.servo, s.kind])).toEqual([[1, 'aileron'], [4, 'rudder'], [5, 'vtail'], [6, 'vtail']])
+  })
   it('asks about one surface at a time, and which output it is on where the function does not tell', () => {
     const steps = (p: Record<string, number>, known?: [number, 'left' | 'right'][]) => stepsOf(checksOf(surfacesOf(params(p)))[0]!, new Map(known)).map((s) => [s.side, s.servos, s.shared])
     const two = { SERVO1_FUNCTION: 4, SERVO2_FUNCTION: 4 }

@@ -1,5 +1,5 @@
 /** The Control Surfaces check of spec/docs/06-screens.md. It sends nothing but SERVOn_REVERSED, by a press. */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { isReceived, sticksOf } from '@tgcs/core/setup/channels.ts'
 import { checksOf, stepsOf, stickOf, surfacesOf, type Check, type Step, type Surface, type SurfaceKind, type Way } from '@tgcs/core/setup/surfaces.ts'
 import { say } from '../../../speech/speaker.ts'
@@ -98,10 +98,7 @@ function Checks() {
       {armed && <Said tone="bad">Recommend disarming before checking surfaces</Said>}
       <div className="two surf">
         <div className="col g8">
-          <Card aria-label="The aircraft" className="view"><Plane surfaces={surfaces} step={step} />
-            {!tilt ? <div className="sticks">{([[sticks.yaw, sticks.throttle, 'Yaw', 'Throttle'], [sticks.roll, sticks.pitch, 'Roll', 'Pitch']] as const).map(([x, y, a, b]) => <div key={a} className={cx(a === moves && 'on')}><Stick axes={[[x, a, false], [y, b, b === 'Pitch']].map(([c, label, flip]) => ({ name: label as string, value: ins[(c as number) - 1] ?? 0, min: 0, trim: 0, max: 0, falls: (params.get(`RC${c as number}_REVERSED`)?.value === 1) !== flip }))} /></div>)}</div>
-              : <div className="sticks">{check.motion === 'tilt-nose' ? <Beside pitch={pitch} /> : <Behind roll={check.motion === 'tilt-roll' ? roll : 0} />}</div>}
-          </Card>
+          <Card aria-label="The aircraft" className="view"><Plane surfaces={surfaces} step={step} /></Card>
           <div className="readings">
             {reading(what, now[0] || '–', now[1])}
             {step.servos.slice(0, 4).map((s) => reading(`Output ${s}, ${name(`SERVO${s}_FUNCTION`, params.get(`SERVO${s}_FUNCTION`)!.value) ?? step.name}`, isReceived(outs[s - 1]) ? outs[s - 1]! : '–', 'µs', '', String(s)))}
@@ -109,6 +106,10 @@ function Checks() {
           </div>
         </div>
         <div className="col g8">
+          <Card aria-label="Sticks">
+            {!tilt ? <div className="sticks">{([[sticks.yaw, sticks.throttle, 'Yaw', 'Throttle'], [sticks.roll, sticks.pitch, 'Roll', 'Pitch']] as const).map(([x, y, a, b]) => <div key={a} className={cx(a === moves && 'on')}><Stick axes={[[x, a, false], [y, b, b === 'Pitch']].map(([c, label, flip]) => ({ name: label as string, value: ins[(c as number) - 1] ?? 0, min: 0, trim: 0, max: 0, falls: (params.get(`RC${c as number}_REVERSED`)?.value === 1) !== flip }))} /></div>)}</div>
+              : <div className="sticks">{check.motion === 'tilt-nose' ? <Beside pitch={pitch} /> : <Behind roll={check.motion === 'tilt-roll' ? roll : 0} />}</div>}
+          </Card>
           <div className="tb">{list('With the sticks', 'MANUAL')}{list('Tilting the aircraft', 'FBWA')}</div>
           <Card aria-label="Question" className="ask">
             {finished && steps.every((x) => answers[x.id] === true) ? <>
@@ -169,7 +170,7 @@ const MID = 320
 const edge = (from: Place, to: Place): Edge => (v) => from[1] + ((v - from[0]) / (to[0] - from[0])) * (to[1] - from[1])
 /** Where each ends, how far down its trailing edge is, and how deep the surfaces along that are. */
 const WING = { root: 18, tip: 273, back: 246, deep: 26 }, TAIL = { root: 0, tip: 98, back: 398, deep: 20 }
-const wingFront = edge([WING.root, 131], [WING.tip, 154]), tailFront = edge([TAIL.root, 334], [TAIL.tip, 372])
+const wingFront = edge([WING.root, 131], [WING.tip, 154]), tailFront = edge([TAIL.root, 334], [TAIL.tip, 360])
 const n = (v: number) => String(Math.round(v * 10) / 10)
 /** One side's wing or tailplane: its tip's corners are rounded, the leading one by `r` and the trailing one by `rb`. */
 const panel = (side: -1 | 1, { root, tip, back }: { root: number; tip: number; back: number }, front: Edge, r: number, rb: number): string => {
@@ -208,8 +209,7 @@ function Plane({ surfaces, step }: { surfaces: Surface[]; step: Step }) {
   const drawn = surfaces.flatMap((s) => shapes[s.kind].filter((p) => s.side === undefined || s.side === p.side).map((p) => ({ ...p, key: `${s.kind}${p.side}`, on: s.kind === step.kind && (step.side === undefined || p.side === step.side || p.name.text === 'Rudder') })))
   const unique = [...new Map(drawn.map((d) => [d.key, d])).values()].sort((a, b) => Number(a.on) - Number(b.on))
   return (
-    <svg className="plane" viewBox="0 0 640 454" role="img" aria-label={`The aircraft from above: ${step.name} ${step.way === 'still' ? 'closed' : step.way}`}>
-      <text x={MID} y={14} textAnchor="middle" fontSize={10} fontWeight={600} letterSpacing=".06em" fill="var(--t2)">NOSE</text>
+    <svg className="plane" viewBox="0 12 640 442" role="img" aria-label={`The aircraft from above: ${step.name} ${step.way === 'still' ? 'closed' : step.way}`}>
       {outline.map((d) => <path key={d} d={d} fill="var(--p4)" />)}
       {unique.map(({ key, on, points, x, y, name }) => {
         const mark = on ? marks[step.way] : undefined
@@ -225,11 +225,31 @@ function Plane({ surfaces, step }: { surfaces: Surface[]; step: Step }) {
     </svg>
   )
 }
-/** From its left side, the nose to the right: how far the nose is lifted. */
+/** The aircraft as it is held now, `angle` clockwise against the horizon; until it is tilted, a faint one shows the way `to` it. */
+const Tilt = ({ angle, to, label, from, children }: { angle: number; to: number; label: string; from: string; children: ReactNode }) => {
+  const r = 190, a = angle * Math.PI / 180
+  return (
+    <div className="col g4"><svg viewBox="-230 -120 460 240" role="img" aria-label={label}>
+      <path d="M-228 0H228" stroke="var(--t3)" strokeWidth={1.5} strokeDasharray="4 7" />
+      <g className={cx('ask-tilt', angle * Math.sign(to) >= Math.abs(to) / 2 && 'done')}><g style={{ '--to': `${to}deg` } as CSSProperties}><g transform="scale(.86)">{children}</g></g></g>
+      {Math.abs(angle) >= 1 && <path d={`M${r} 0A${r} ${r} 0 ${Math.abs(angle) > 180 ? 1 : 0} ${angle > 0 ? 1 : 0} ${n(r * Math.cos(a))} ${n(r * Math.sin(a))}`} fill="none" stroke="var(--cy)" strokeWidth={4} strokeLinecap="round" />}
+      <g className="held" style={{ transform: `rotate(${angle}deg)` }}><g transform="scale(.86)">{children}</g></g>
+    </svg><small className="t2">{from}</small></div>
+  )
+}
+/** From its left side, the nose to the right, as long as from above: how far the nose is lifted. */
 const Beside = ({ pitch }: { pitch: number }) => (
-  <div className="col g4" style={{ width: 130, alignItems: 'center' }}><svg viewBox="-60 -34 120 68" width={130} role="img" aria-label={`From the side, the nose ${Math.round(Math.abs(pitch))} degrees ${pitch < 0 ? 'down' : 'up'}`}><g transform={`rotate(${-pitch})`}>
-    <path d="M-52 -2L-49 -22H-41L-33 -2Z" fill="var(--t2)" /><path d="M-52 -3H42Q54 0 42 3H-52Z" fill="var(--t2)" /><rect x={-14} y={-1.5} width={30} height={3} rx={1.5} fill="var(--t1)" /></g></svg><small className="t2">From the side</small></div>
+  <Tilt angle={-pitch} to={-20} label={`From the side, the nose ${Math.round(Math.abs(pitch))} degrees ${pitch < 0 ? 'down' : 'up'}`} from="From the side">
+    <path d="M-104 -16L-146 -78Q-150 -84 -158 -84H-180Q-188 -84 -188 -76V-10H-104Z" fill="var(--p4)" />
+    <path d="M188 4C188 -8 170 -19 140 -23C118 -26 92 -27 60 -27H20L-176 -13Q-188 -12 -188 -4V0Q-188 6 -180 7L-60 22C-30 26 0 28 40 28H100C150 28 188 18 188 4Z" fill="var(--p4)" />
+    <g fill="var(--t3)"><path transform="translate(0 -3)" d="M-124 -4C-124 -8 -138 -10 -152 -9L-188 -4L-152 0C-138 1 -124 0 -124 -4Z" /><path transform="translate(0 7)" d="M80 0C80 -9 58 -13 34 -11C6 -9 -18 -3 -36 3C-14 6 20 8 50 8C70 8 80 6 80 0Z" /></g>
+  </Tilt>
 )
+/** From behind: the wing farthest and darkest, the body narrowing towards one, and the tail nearest. */
 const Behind = ({ roll }: { roll: number }) => (
-  <div className="col g4" style={{ width: 130, alignItems: 'center' }}><svg viewBox="-60 -34 120 68" width={130} role="img" aria-label={`From behind, rolled ${Math.round(roll)} degrees`}><g transform={`rotate(${roll})`}><rect x={-54} y={-2} width={108} height={5} rx={2} fill="var(--t2)" /><circle r={8} fill="var(--t1)" /><rect x={-1.5} y={-26} width={3} height={20} fill="var(--t2)" /></g></svg><small className="t2">From behind</small></div>
+  <Tilt angle={roll} to={20} label={`From behind, rolled ${Math.round(roll)} degrees`} from="From behind">
+    <path d="M0 3L199 8Q206 8.5 206 12Q206 15.5 199 16L0 21L-199 16Q-206 15.5 -206 12Q-206 8.5 -199 8Z" fill="var(--p4)" />
+    <circle r={32} fill="var(--p4)" /><circle cy={-5} r={21} fill="var(--t3)" opacity={0.3} />
+    <g fill="var(--t3)"><path d="M-6 -12L-4 -86Q0 -91 4 -86L6 -12Z" /><path d="M0 -18L90 -16Q96 -15.5 96 -12Q96 -8.5 90 -8L0 -6L-90 -8Q-96 -8.5 -96 -12Q-96 -15.5 -90 -16Z" /><circle cy={-11} r={11} /></g>
+  </Tilt>
 )
