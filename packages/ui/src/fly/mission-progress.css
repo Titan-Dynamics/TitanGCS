@@ -5,11 +5,12 @@
 .fly-progress .line{container-type:inline-size;position:relative;top:50%;translate:0 -50%;height:4px;border-radius:2px;background:var(--p4)}
 .fly-progress .line>i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--tk-progress-flown)}
 .fly-progress .line>b{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:var(--tk-map-waypoint-radius);background:var(--t3);box-shadow:0 0 0 2px var(--p1)}
-.fly-progress .line>b.num{width:18px;height:18px;margin:-9px 0 0 -9px;background:var(--p4);color:var(--t1);font:700 10px/18px var(--font);text-align:center;box-shadow:none}
+/* over a point without a number that is almost where it is, and under the vehicle */
+.fly-progress .line>b.num{z-index:1;width:18px;height:18px;margin:-9px 0 0 -9px;background:var(--p4);color:var(--t1);font:700 10px/18px var(--font);text-align:center;box-shadow:none}
 .fly-progress .line>b.done{background:var(--t1);color:var(--on)}
 .fly-progress .line>b.next{background:var(--tk-progress-flown);color:var(--tk-progress-next)}
 @container (max-width:240px){.fly-progress .line>b.num{width:8px;height:8px;margin:-4px 0 0 -4px;font-size:0}}
-.fly-progress .line>em{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--tk-progress-flown);box-shadow:0 0 0 2px var(--p1)}
+.fly-progress .line>em{position:absolute;z-index:2;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--tk-progress-flown);box-shadow:0 0 0 2px var(--p1)}
 /* in the top bar (TopBar.tsx) it has the room that is left, as a plate like those beside it, and none where that is too little */
 .mission-room{container:mission-room/inline-size}
 .mission-room>.fly-progress{border-radius:var(--r3);background:var(--p1);box-shadow:var(--line)}
