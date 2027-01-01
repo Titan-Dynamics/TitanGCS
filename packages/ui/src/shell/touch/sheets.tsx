@@ -69,7 +69,7 @@ function ArmChecks({ v }: { v: VehicleInfo }) {
         {line('Radio link', quality >= 70, `${Math.round(quality)}%`)}
       </div>
       {!ready && <button type="button" className="tnote" onClick={() => { close(); showWindow('prearm') }}><Icon name="warn" size={20} /><span className="grow">{why.length ? why.join('\n') : 'The vehicle says its checks fail'}</span><Icon name="right" size={18} /></button>}
-      {done < count && <button type="button" className="tnote" onClick={() => { close(); openFlyTab('tabPagePreFlight') }}><Icon name="warn" size={20} /><span className="grow">PreFlight has {count - done} {count - done === 1 ? 'item' : 'items'} left</span><Icon name="right" size={18} /></button>}
+      {done < count && <button type="button" className="tnote" onClick={() => { close(); openFlyTab('tabPagePreFlight') }}><Icon name="warn" size={20} /><span className="grow">Checklist has {count - done} {count - done === 1 ? 'item' : 'items'} left</span><Icon name="right" size={18} /></button>}
       <Slide danger disabled={!can} onSent={() => void slidArm(v.key, true)}>Slide to arm</Slide>
     </Dialog>
   )

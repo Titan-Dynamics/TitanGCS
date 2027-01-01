@@ -5,7 +5,7 @@ import type { ParamMeta } from '@tgcs/core/params/metadata.ts'
 import { roundFloat, type Param } from '@tgcs/core/params/param.ts'
 import { Button, confirm, cx, Field, Icon, LinkButton, Select } from '../components/index.ts'
 import { CONFIG_SECTION } from '../config/index.ts'
-import { flyTabs, isDisplayed } from '../fly/tabs.tsx'
+import { flyTabs, isDisplayed, tabWords } from '../fly/tabs.tsx'
 import { openFlyTab } from '../fly/open-tab.ts'
 import { helpLinks } from '../help/links.ts'
 import { openPage } from '../help/UpdatesCard.tsx'
@@ -83,7 +83,7 @@ function useEntries(vehicle: VehicleInfo | undefined, modes: readonly { name: st
     list.push({ id: 'theme', group: 'Do', kind: 'Command', icon: other === 'light' ? 'sun' : 'moon', title: `Use the ${other} theme`, detail: '', words: 'dark light appearance', run: () => writeSetting(modeKey, other) })
     for (const p of pluginScreens()) list.push({ id: `screen/plugin/${p.id}`, group: 'Go to', kind: 'Screen', icon: 'tools', title: p.title, detail: 'Plugin', run: p.open })
     for (const s of screens) if (s !== 'plugin' && (s !== 'sitl' || !inBrowser)) list.push({ id: `screen/${s}`, group: 'Go to', kind: 'Screen', icon: button(s).icon, title: button(s).label, detail: screenNames[s], words: screenWords[s] ?? '', run: () => navigate(s) })
-    for (const t of flyTabs) if (isDisplayed(t.id)) list.push({ id: `tab/${t.id}`, group: 'Go to', kind: 'Tab', icon: fly.icon, title: t.label, detail: fly.label === 'FLY' ? 'FLY tab' : 'DRIVE tab', run: () => openFlyTab(t.id) })
+    for (const t of flyTabs) if (isDisplayed(t.id)) list.push({ id: `tab/${t.id}`, group: 'Go to', kind: 'Tab', icon: fly.icon, title: t.label, detail: fly.label === 'FLY' ? 'FLY tab' : 'DRIVE tab', words: tabWords[t.id], run: () => openFlyTab(t.id) })
     for (const p of setupPages) if (isShown(p, context)) list.push(pageEntry(p, isUsable(p, context)))
     for (const s of plannerSettings) if (s.shown?.() ?? true) list.push({ id: `setting/${s.name}`, group: 'Go to', kind: 'Setting', icon: 'gear', title: s.name, detail: 'SETTINGS', words: s.words, run: () => navigate('settings') })
     for (const w of appWindows) list.push({ id: `window/${w.id}`, group: 'Tools', kind: w.tool?.group ?? 'Window', icon: 'tools', title: w.title, detail: w.tool?.text ?? '', words: w.keywords, off: w.needsVehicle && !context.connected ? 'Needs a connected vehicle' : undefined, run: () => showWindow(w.id) })

@@ -31,8 +31,8 @@ export function useShown(): ReadonlySet<string> {
 }
 /** Puts back what the bar had when the app was closed, or the profile's, and keeps it from then on. The main window does this, once. */
 export function keepBar(): void {
-  // but a tool that is no more, or has a button of its own there
-  const kept = () => readBar(readSetting(barKey, '')).filter((m) => /[: ]/.test(m.id) || appWindows.some((w) => w.id === m.id && !w.onRail))
+  // but a tool that is no more, or is not minimized now
+  const kept = () => readBar(readSetting(barKey, '')).filter((m) => /[: ]/.test(m.id) || appWindows.some((w) => w.id === m.id && !w.stays))
   useOpen.setState({ bar: kept() })
   // those that are open stay on it
   onProfile(() => useOpen.setState(({ open, bar }) => {
@@ -130,12 +130,12 @@ export function showWindow(id: string): void {
   if (!w) throw new Error(`There is no window ${id}`)
   track(named(idOf(id), 'tool_opened'))
   if (w.run) void runTool(w)
-  // asked for from a window of its own, as from the Tools window once it was moved out: in the app's, not over what asked for it
+  // asked for from a window of its own: in the app's, not over what asked for it
   else if (inOwnWindow && !inBrowser) desktop.call('window.inMain', { id }).catch(console.error)
   else showNode(id, (step) => <Shown w={w} step={step} />, { icon: w.icon ?? (w.tool && groupIcons[w.tool.group]) })
 }
 const Shown = ({ w, step }: { w: AppWindow; step: number }) => (
-  <Dialog title={w.title} width={w.width ?? 520} height={w.height} modal={false} step={step} onClose={() => closeWindow(w.id)}
+  <Dialog title={w.title} subtitle={w.Head && <w.Head />} width={w.width ?? 520} height={w.height} modal={false} step={step} onClose={() => closeWindow(w.id)}
     onPopOut={w.popOut && (() => {
       popOutWindow(w)
       closeWindow(w.id)
@@ -151,7 +151,7 @@ export function WindowHost() {
 /** Minimized it is as it was, and neither seen nor reached. */
 function Held({ id, at, away, children }: { id: string; at: number; away: boolean; children: ReactNode }) {
   // a window of its own has no bar
-  const bar = useMemo(() => (inOwnWindow || appWindows.some((w) => w.id === id && w.onRail) ? undefined : {
+  const bar = useMemo(() => (inOwnWindow || appWindows.some((w) => w.id === id && w.stays) ? undefined : {
     minimize: () => minimizeWindow(id),
     // one that was given a name for the bar keeps it
     named: (title: string) => useOpen.setState((s) => (s.open.some((o) => o.id === id && !o.bar.title) ? { open: s.open.map((o) => (o.id === id ? { ...o, bar: { ...o.bar, title } } : o)) } : s)),

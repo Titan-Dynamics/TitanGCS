@@ -24,6 +24,8 @@ export interface Check {
   and?: Check | undefined
 }
 export const newCheck = (): Check => ({ description: '', text: '', name: 'gpsstatus', condition: 'NONE', limit: 0, trueColor: 'Green', falseColor: 'Red' })
+/** One that was added and not written: there is nothing to check. */
+export const isBlank = (c: Check): boolean => !c.description.trim() && !c.text.trim()
 
 function read(f: Fields): Check {
   const and = child(f)
@@ -73,11 +75,12 @@ export function checkText(c: Check, v: Values): string {
 const given = (description: string, text: string, name: string, condition: ConditionType, limit: number, colored = true): Check =>
   ({ description, text, name, condition, limit, trueColor: colored ? 'Green' : 'White', falseColor: colored ? 'Red' : 'White' })
 const byHand = (description: string) => given(description, '', 'roll', 'NONE', 0, false)
-/** TP's checklistDefault.xml, for who has no list of their own. */
+/** For who has no list of their own: what is read, then the maintainer's standard checks, in short. */
 export const defaultChecklist: readonly Check[] = [
-  given('Verify GPS', '{value} >= 3', 'gpsstatus', 'GTEQ', 3), given('GPS Sat Count', '{value} Sats', 'satcount', 'GTEQ', 5),
-  given('Telemetry Signal', '{value}%', 'linkqualitygcs', 'GT', 95), given('Battery Level', '{value} V', 'battery_voltage', 'GT', 22),
-  given('Mode', '{value}', 'mode', 'NONE', 0, false), given('Check Altitude', '{value} < {trigger}', 'alt', 'LT', 5, false),
-  byHand('Tail and wings secured?'), byHand('All servos respond to input?'), byHand('All servos respond to pitch and roll?'),
-  byHand('Center of gravity at indicated point?'), byHand('Servo linkages are secure?'), byHand('Camera is on and ready to fly?'),
+  given('GPS Status', '{value} >= 3', 'gpsstatus', 'GTEQ', 3), given('GPS Sat Count', '{value} Sats', 'satcount', 'GTEQ', 7),
+  given('Telemetry Signal', '{value}%', 'linkqualitygcs', 'GT', 90), given('Battery Level', '{value} V', 'battery_voltage', 'GT', 12),
+  byHand('Antennas attached, transmitter on'), byHand('Transmitter/ground devices charged'), byHand('CG in range, battery strapped'),
+  byHand('Propellers installed securely'), byHand('INS calibrated, pitot cover off'), byHand('6 mode switches respond correctly'),
+  byHand('Control surfaces respond to input correctly'), byHand('Throttle run-up produces thrust, draws current'),
+  byHand('Hatches closed, no loose items inside'), byHand('Video on, channel set, recording'),
 ]

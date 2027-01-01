@@ -7,8 +7,8 @@ export const windows: AppWindow[] = [
     View: lazy(() => import('./multiplot/index.tsx')), tool: { group: 'Vehicle', text: 'A window of graphs of Status values and MAVLink fields' },
   },
   {
-    id: 'checklist', title: 'Preflight Checklist', width: 1100, popOut: { width: 1100, height: 640 }, keywords: 'checks before flight editor preflight',
-    View: lazy(() => import('./checklist/index.tsx')), tool: { group: 'TitanGCS', text: 'The checks of the PreFlight tab' },
+    id: 'checklist', title: 'Preflight Checklist', width: 1100, popOut: { width: 1100, height: 640 }, stays: true, keywords: 'checks before flight editor preflight',
+    View: lazy(() => import('./checklist/index.tsx')), tool: { group: 'TitanGCS', text: 'The checks of the Checklist tab' },
   },
   {
     id: 'warnings', title: 'Warning Manager', width: 960, popOut: { width: 960, height: 520 }, keywords: 'alerts speech custom warning coloring',

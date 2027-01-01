@@ -145,7 +145,7 @@ for (const theme of ['dark', 'light'] as const) {
         const errors = watch(page)
         await resize(page, 1440, 900)
         await look(page, 'fly', 1500)
-        for (const tab of ['Actions', 'Video', 'Tuning', 'Status', 'Inspector', 'PreFlight', 'Logs']) {
+        for (const tab of ['Actions', 'Video', 'Tuning', 'Status', 'Inspector', 'Checklist', 'Logs']) {
           const t = page.getByRole('tab', { name: tab, exact: true })
           if (!(await t.isVisible())) {
             await page.getByRole('button', { name: /^More/ }).first().click()
@@ -191,7 +191,7 @@ for (const theme of ['dark', 'light'] as const) {
         await open()
         await look(page, 'tools')
         const names = (await tools.locator('.tool button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label') ?? ''))).filter((n) => n.startsWith('Open: '))
-        const others = page.getByRole('dialog').or(page.getByRole('alertdialog')).filter({ hasNot: page.locator('.tools-list') })
+        const others = page.getByRole('dialog').or(page.getByRole('alertdialog')).filter({ hasNot: page.locator('.tools') })
         for (const name of names) {
           await open()
           now = name

@@ -13,8 +13,8 @@ import { findAll } from './find.ts'
 
 const root = join(import.meta.dirname, '../..'), file = join(root, 'packages/i18n/src/strings.json')
 type Strings = Record<string, string[] | null>
-/** Texts that code puts together, which the source does not have in one piece. */
-export const made = ['FLY', 'PLAN', 'SETUP', 'SITL', 'SETTINGS', 'TOOLS', 'LIGHT', 'DARK', 'MORE']
+/** Texts that code puts together, which the source does not have in one piece, and those that do not look like one there (find.ts). */
+export const made = ['FLY', 'PLAN', 'SETUP', 'SITL', 'SETTINGS', 'TOOLS', 'LIGHT', 'DARK', 'MORE', '6 mode switches respond correctly', 'Transmitter/ground devices charged']
 export const write = (all: Strings): string => `{\n${Object.keys(all).sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : a < b ? -1 : 1)).map((k) => `  ${JSON.stringify(k)}: ${all[k] ? `[${all[k].map((t) => JSON.stringify(t)).join(', ')}]` : 'null'}`).join(',\n')}\n}\n`
 
 if (import.meta.main) {

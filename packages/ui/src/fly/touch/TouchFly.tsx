@@ -164,7 +164,7 @@ function Commands({ v, up, onActions }: { v: VehicleInfo | undefined; up: boolea
     <div className="trow" data-part="command-row">
       <button type="button" className="tcmd wide" aria-expanded={up} onClick={onActions}><Icon name={up ? 'down' : 'up'} size={18} />Actions</button>
       {armed ? ['Auto', 'Loiter', 'RTL'].map((m) => <Press key={m} className={cx('tcmd', mode === m.toLowerCase() && 'on')} aria-pressed={mode === m.toLowerCase()} disabled={!can} onPress={() => void chooseMode(v.key, m)}>{m}</Press>) : <>
-        {count > 0 && <button type="button" className="tcmd wide" onClick={() => { setTab('tabPagePreFlight'); useTouchState.setState({ up: true, all: false }) }}>PreFlight <span className={done === count ? 'gn' : 'yl'}>{done}/{count}</span></button>}
+        {count > 0 && <button type="button" className="tcmd wide" onClick={() => { setTab('tabPagePreFlight'); useTouchState.setState({ up: true, all: false }) }}>Checklist <span className={done === count ? 'gn' : 'yl'}>{done}/{count}</span></button>}
         <button type="button" className="tcmd main" disabled={!can} onClick={() => useTouchState.setState({ sheet: 'arm' })}>Arm</button>
       </>}
     </div>

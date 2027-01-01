@@ -164,7 +164,7 @@ export function Dialog({ title, subtitle, end, onClose, onPopOut, children, foot
       {!bare && <header
         className="wt" data-part="dialog-title"
         onPointerDown={(e) => {
-          if (modal || page || (e.target as Element).closest('button')) return
+          if (modal || page || (e.target as Element).closest('button,.fld')) return
           const { x, y } = stay()
           drag.current = { dx: e.clientX - x, dy: e.clientY - y }
           e.currentTarget.setPointerCapture(e.pointerId)

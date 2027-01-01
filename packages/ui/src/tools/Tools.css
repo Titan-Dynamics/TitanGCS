@@ -1,18 +1,13 @@
-:is(.wb,.popped)>.tools { display: flex; gap: 12px; height: min(720px, calc(100vh - 150px)); min-height: 260px; }
-/* all of a window of its own */
-.popped>.tools { flex: 1; height: auto; min-height: 0; }
-.tools-list { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-.tools-scroll { flex: 1; min-height: 0; overflow: auto; }
-.tools-groups { columns: 3 220px; column-gap: 8px; }
-.tools-groups > section { break-inside: avoid; margin-bottom: 12px; display: flex; flex-direction: column; gap: 4px; }
-.tools-groups h3 { margin: 0; padding: 0 2px 2px; }
-.tool { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 2px 5px 2px 10px; border-radius: var(--r-fld); background: var(--p2); }
-.tools-sensors { width: 272px; flex: none; overflow: auto; background: var(--p2); border-radius: var(--r3); padding: 10px 12px; }
-.tools-sensors table { width: 100%; border-collapse: collapse; }
-.tools-sensors th { text-align: center; font-weight: 400; padding: 2px; }
-.tools-sensors th:first-child { text-align: left; }
-.tools-sensors td { text-align: center; padding: 0 2px; }
-.tools-sensors tbody tr { height: 26px; }
-.tools-sensors td svg { margin: auto; }
-.tools-sensors tbody th { text-align: left; }
-@media (max-width: 1000px) { .tools-sensors { display: none; } }
+/* its boxes as those of SETTINGS and Map settings, on the ground they have there */
+.win:has(>.wb>.tools) { --under: var(--k); background: var(--k); }
+.wt > .el:has(.tools-search) { overflow: visible; margin-left: 8px; }
+.tools { display: flex; flex-direction: column; gap: 10px; }
+.wb > .tools { height: min(720px, calc(100vh - 130px)); min-height: 260px; }
+.tools-cols { flex: 1 1 0; min-height: 0; overflow: auto; scrollbar-gutter: stable; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 6px; }
+.tools-cols > .col { gap: 6px; min-width: 0; }
+/* the last box of each column reaches as far down as the longest column, but for those that were searched for */
+.tools-cols:not(.found) > .col > :last-child { flex: 1 0 auto; }
+@media (max-width: 800px) { .tools-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tools .card { gap: 4px; }
+.tools .card > .ct { padding-bottom: 2px; }
+.tool { display: flex; align-items: center; gap: 8px; min-height: 30px; }

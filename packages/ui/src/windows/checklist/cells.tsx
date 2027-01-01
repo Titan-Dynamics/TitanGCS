@@ -34,10 +34,11 @@ export function ReadingCells({ name, condition, limit, options, never, extra = [
     </>
   )
 }
-export function ListFooter<T>({ list, add, onAdd, children }: { list: StoredList<T>; add: string; onAdd(): void; children?: ReactNode }) {
+export function ListFooter<T>({ list, add, onAdd, onReset, children }: { list: StoredList<T>; add: string; onAdd(): void; onReset?: () => void; children?: ReactNode }) {
   return (
     <div className="fx g8 wrap">
       <Button onClick={onAdd}>{add}</Button>
+      {onReset && <Button variant="danger-text" onClick={onReset}>Reset</Button>}
       <span className="grow" />
       {children}
       <Button variant="ghost" size="small" tip={`Reads a ${list.file}`} onClick={() => void importList(list)}>Import</Button>

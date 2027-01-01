@@ -17,7 +17,7 @@ const view = (folder: string): ComponentType => {
 /** In the screen's order. TP FlightData.cs HudTabDefaults and the rest. */
 export const flyTabs: readonly FlyTab[] = ([
   ['tabQuick', 'Dashboard', 'dashboard'], ['tabActions', 'Actions', 'actions'], ['tabVideo', 'Video', 'video'], ['tabTuning', 'Tuning', 'tuning'],
-  ['tabStatus', 'Status', 'status'], ['tabInspector', 'Inspector', 'inspector'], ['tabPagePreFlight', 'PreFlight', 'preflight'],
+  ['tabStatus', 'Status', 'status'], ['tabInspector', 'Inspector', 'inspector'], ['tabPagePreFlight', 'Checklist', 'preflight'],
   ['tabScripts', 'Scripts', 'scripts'], ['tabTLogs', 'Logs', 'tlogs'], ['tabPagemessages', 'Messages', 'messages'], ['tabParams', 'Params', 'params'],
   ['tabGauges', 'Gauges', 'gauges'], ['tabTransponder', 'Transponder', 'transponder'], ['tabSwarm', 'Swarm', 'swarm'],
   ['tabLiveData', 'Live Data', 'livedata'], ['tabLinkStats', 'Link Stats', 'linkstats'],
@@ -26,6 +26,8 @@ export const tabIcons: Partial<Record<string, IconName>> = {
   tabQuick: 'tools', tabActions: 'bolt', tabVideo: 'video', tabTuning: 'chart', tabStatus: 'list', tabInspector: 'search', tabPagePreFlight: 'check', tabScripts: 'file', tabTLogs: 'clock', tab3DMap: 'cube',
   tabPagemessages: 'warn', tabParams: 'config', tabLiveData: 'chart', tabGauges: 'compass', tabTransponder: 'radio', tabSwarm: 'net', tabLinkStats: 'plug',
 }
+/** other words Search finds a tab by */
+export const tabWords: Partial<Record<string, string>> = { tabPagePreFlight: 'preflight sensors' }
 /**
  * Every tab is there: TP's layouts (DisplayView.cs, FlightData.cs updateDisplayTabControlActions), which left some out, are not
  * here, by the maintainer. But Scripts in a browser, which can't start Python.

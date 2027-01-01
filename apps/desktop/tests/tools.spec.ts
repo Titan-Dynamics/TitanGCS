@@ -20,7 +20,7 @@ const openTools = async (page: Page) => {
 
 test.describe('one quad', () => {
   test.use({ query: 'fake=1&flown=1' })
-  test('the Tools window is searched by the keys, and shows the sensors', async ({ started: { page } }) => {
+  test('the Tools window is searched by the keys', async ({ started: { page } }) => {
     const tools = await openTools(page)
     await expect(tools.getByRole('status')).toHaveText(/^\d+ tools$/)
     await shot(page, 'tools')
@@ -48,7 +48,7 @@ test.describe('one quad', () => {
     const tools = await openTools(page)
     const names = await tools.locator('.tool button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label') ?? ''))
     expect(names.length).toBeGreaterThan(40)
-    const others = page.getByRole('dialog').or(page.getByRole('alertdialog')).filter({ hasNot: page.locator('.tools-list') })
+    const others = page.getByRole('dialog').or(page.getByRole('alertdialog')).filter({ hasNot: page.locator('.tools') })
     for (const name of names) {
       const button = tools.getByRole('button', { name, exact: true })
       if (await button.isDisabled()) throw new Error(`${name} is disabled while connected`)

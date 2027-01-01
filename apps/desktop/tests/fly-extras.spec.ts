@@ -1,4 +1,4 @@
-/** PreFlight, Live Data, Multi Plot, Gauges, Transponder, the Warning Manager and the flight summary, of a made-up quad. */
+/** Checklist, Live Data, Multi Plot, Gauges, Transponder, the Warning Manager and the flight summary, of a made-up quad. */
 import { away, expect, go, look, resize, shot, test } from './app.ts'
 import type { Page } from '@playwright/test'
 
@@ -11,27 +11,32 @@ const tab = async (page: Page, name: string) => {
   await page.getByRole('menuitem', { name, exact: true }).or(page.getByRole('menuitemcheckbox', { name, exact: true })).first().click()
 }
 
-test('PreFlight: its checks follow the vehicle, and its editor changes them', async ({ started: { page } }) => {
-  await tab(page, 'PreFlight')
-  const pane = page.getByRole('tabpanel', { name: 'PreFlight' })
+test('Checklist: its checks follow the vehicle, and its editor changes them', async ({ started: { page } }) => {
+  await tab(page, 'Checklist')
+  const pane = page.getByRole('tabpanel', { name: 'Checklist' })
   await expect(pane.getByText(/GPS Sat Count/).first()).toBeVisible()
+  await expect(pane.getByRole('table', { name: 'Sensors' }).getByRole('row', { name: /^Gyro/ }).first()).toBeVisible()
   await shot(page, 'preflight')
   await pane.getByRole('button', { name: /^Edit/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Preflight Checklist' })
   const names = dialog.getByRole('textbox', { name: 'Check', exact: true })
-  await expect(names).toHaveCount(12)
+  await expect(names).toHaveCount(14)
   await names.nth(1).fill('Enough satellites')
   await shot(page, 'checklist')
   await dialog.getByRole('button', { name: 'Delete the check' }).nth(2).click()
-  await expect(names).toHaveCount(11)
+  await expect(names).toHaveCount(13)
+  // one that is added and not written is none
+  await dialog.getByRole('button', { name: 'Add a check' }).click()
+  await expect(names).toHaveCount(14)
   await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(pane.getByText(/^\d+ of 13$/)).toBeVisible()
   await expect(pane).toContainText('Enough satellites')
   await expect(pane).not.toContainText('Telemetry Signal')
   // one that has no reading is ticked by hand
-  const byHand = pane.getByRole('checkbox', { name: /Tail and wings/ })
-  const clear = pane.getByRole('button', { name: 'Clear Ticks' })
+  const byHand = pane.getByRole('checkbox', { name: /Propellers installed/ })
+  const clear = pane.getByRole('button', { name: 'Clear', exact: true })
   await expect(clear).toBeDisabled()
-  await pane.getByText('Tail and wings secured?').click()
+  await pane.getByText('Propellers installed securely').click()
   await expect(byHand).toBeChecked()
   // those that go by a reading stay as they are
   const read = pane.getByRole('listitem', { name: /: ticked/ }), many = await read.count()
@@ -39,6 +44,16 @@ test('PreFlight: its checks follow the vehicle, and its editor changes them', as
   await expect(byHand).not.toBeChecked()
   await expect(clear).toBeDisabled()
   expect(await read.count()).toBe(many)
+  // back to the default, once that is confirmed
+  await pane.getByRole('button', { name: /^Edit/ }).click()
+  const reset = dialog.getByRole('button', { name: 'Reset' }), ask = page.getByRole('alertdialog')
+  await reset.click()
+  await ask.getByRole('button', { name: 'Cancel' }).click()
+  await expect(pane).toContainText('Enough satellites')
+  await reset.click()
+  await ask.getByRole('button', { name: 'Reset' }).click()
+  await expect(names).toHaveCount(14)
+  await expect(pane).toContainText('Telemetry Signal')
 })
 
 test('Link Stats: a tab under the map once it is added, which can be dragged to the other side', async ({ started: { page } }) => {
@@ -177,7 +192,7 @@ test.describe('with the summary turned off in CONFIG', () => {
 test('in a narrow window, and in light', async ({ started: { page } }) => {
   await look(page, 'light')
   await away(page)
-  for (const [name, file] of [['PreFlight', 'preflight-light'], ['Live Data', 'livedata-light'], ['Gauges', 'gauges-light'], ['Transponder', 'transponder-light']] as const) {
+  for (const [name, file] of [['Checklist', 'preflight-light'], ['Live Data', 'livedata-light'], ['Gauges', 'gauges-light'], ['Transponder', 'transponder-light']] as const) {
     await tab(page, name)
     await page.waitForTimeout(400)
     await shot(page, file)

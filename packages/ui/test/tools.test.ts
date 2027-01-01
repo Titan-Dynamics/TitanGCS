@@ -3,8 +3,8 @@ import { encodeV2, MAV_FRAME } from '@tgcs/core/mavlink/index.ts'
 import { newpos, distanceOf } from '@tgcs/core/mission/geodesy.ts'
 import { useToasts } from '../src/components/toasts.ts'
 import { useVehicles } from '../src/stores/vehicles.ts'
-import { toolList } from '../src/tools/list.ts'
-import { sensorRows } from '../src/tools/sensors.ts'
+import { inColumns, toolList } from '../src/tools/list.ts'
+import { sensorRows } from '../src/fly/preflight/sensors.ts'
 import type { AppWindow } from '../src/windows/registry.ts'
 import { runTool, showWindow } from '../src/windows/WindowHost.tsx'
 import { asJson, bytesFromHex, bytesFromList, decodePacket } from '../src/windows/tools/decode.ts'
@@ -27,6 +27,14 @@ describe('the Tools window', () => {
     expect(toolList(windows, 'SWARM open').groups[0]!.rows[0]!.id).toBe('b')
     expect(toolList(windows, 'pressure set').shown).toBe(1)
     expect(toolList(windows, 'pressure open').shown).toBe(0)
+  })
+  it('has its groups side by side as level as can be, in their order down each column', () => {
+    const groups = [12, 3, 5, 9, 2, 4].map((n, i) => ({ id: i, rows: Array.from({ length: n }) }))
+    const ids = (count: number, all = groups) => inColumns(all, count).map((c) => c.map((g) => g.id))
+    expect(ids(3)).toEqual([[0], [1, 3], [2, 4, 5]])
+    expect(ids(1)).toEqual([[0, 1, 2, 3, 4, 5]])
+    expect(ids(3, groups.slice(0, 2))).toEqual([[0], [1]])
+    expect(ids(3, [])).toEqual([])
   })
   it('shows the sensors present first, and says nothing of the health of one that is off', () => {
     const rows = sensorRows(0b1001, 0b1011, 0b0001)

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { checkText, defaultChecklist, formatChecklist, isTicked, newCheck, PARAM, parseChecklist, type Check, type Values } from '../../src/preflight/checklist.ts'
+import { checkText, defaultChecklist, formatChecklist, isBlank, isTicked, newCheck, PARAM, parseChecklist, type Check, type Values } from '../../src/preflight/checklist.ts'
 import { displayUnits } from '../../src/util/units.ts'
 
 const file = readFileSync(new URL('./checklistDefault.xml', import.meta.url), 'utf8')
@@ -8,10 +8,11 @@ const values = (state: Record<string, unknown>, params: Record<string, number> =
 const make = (c: Partial<Check>): Check => ({ ...newCheck(), ...c })
 
 describe('checklist.xml', () => {
-  it('reads TP’s default list, which ours is but for a unit', () => {
+  it('reads a list of twelve', () => {
     const list = parseChecklist(file)
     expect(list).toHaveLength(12)
-    expect(list.map((c) => (c.name === 'alt' ? { ...c, text: '{value} < {trigger}' } : c))).toEqual(defaultChecklist)
+    expect(list[0]).toEqual({ ...defaultChecklist[0], description: 'Verify GPS' })
+    expect(list[5]).toMatchObject({ description: 'Check Altitude', name: 'alt', condition: 'LT', limit: 5, trueColor: 'White' })
   })
   it('writes the same file', () => {
     expect(formatChecklist(parseChecklist(file)).replaceAll('\r\n', '\n').trim()).toBe(file.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n').trim())
@@ -21,6 +22,9 @@ describe('checklist.xml', () => {
     expect(parseChecklist(formatChecklist(list))).toEqual(list)
   })
   it('refuses another file', () => expect(() => parseChecklist('<ArrayOfCustomWarning />')).toThrow())
+})
+it('a check that was added and not written is blank, and one with a name or a text is not', () => {
+  expect([newCheck(), make({ description: '  ' }), make({ description: 'Props' }), make({ text: '{value} V' })].map(isBlank)).toEqual([true, true, false, false])
 })
 describe('a check', () => {
   it('is ticked by its reading, in the units shown', () => {

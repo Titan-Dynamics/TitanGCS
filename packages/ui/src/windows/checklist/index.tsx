@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import { defaultChecklist, formatChecklist, newCheck, PARAM, parseChecklist, type Check } from '@tgcs/core/preflight/checklist.ts'
-import { Combobox, Field, IconButton, Button, type Option } from '../../components/index.ts'
+import { defaultChecklist, formatChecklist, isBlank, newCheck, PARAM, parseChecklist, type Check } from '@tgcs/core/preflight/checklist.ts'
+import { Combobox, confirm, Field, IconButton, Button, type Option } from '../../components/index.ts'
+import { writeSetting } from '../../stores/index.ts'
 import { ListFooter, ReadingCells, useReadings } from './cells.tsx'
 import { colorNamed, netColors } from './colors.ts'
 import { countOf, useStored, type StoredList } from './stored.ts'
@@ -9,10 +10,15 @@ export const checklist: StoredList<Check> = { file: 'checklist.xml', one: 'check
 const extra: readonly Option<string>[] = [{ value: PARAM, label: 'A parameter', hint: PARAM }]
 const colors: Option<string>[] = netColors.map((c) => ({ value: c, label: c, hint: <i className="swatch" style={{ background: colorNamed(c) }} /> }))
 
-/** Preflight Checklist: the checks of the PreFlight tab. TP Controls/PreFlight/CheckListEditor.cs. */
+/** Preflight Checklist: the checks of the Checklist tab. TP Controls/PreFlight/CheckListEditor.cs. */
 export default function ChecklistEditor() {
   const [list, save] = useStored(checklist)
   const readings = useReadings(true)
+  // as the Checklist tab has them, which leaves out those that are blank
+  const number = (i: number) => (isBlank(list[i]!) ? undefined : list.slice(0, i + 1).filter((c) => !isBlank(c)).length)
+  const reset = async () => {
+    if (await confirm({ title: 'Preflight Checklist', text: 'Reset the checklist to default?', action: 'Reset', danger: true })) writeSetting(checklist.file, null)
+  }
   const change = (i: number, c: Check) => save(list.map((o, j) => (j === i ? c : o)))
   const move = (i: number, by: number) => {
     const next = [...list]
@@ -24,10 +30,10 @@ export default function ChecklistEditor() {
       <p className="t2 s12">{"{value} is the reading and {trigger} the limit. A parameter is the one whose name is in the check's name, in braces: Battery {BATT_CAPACITY}."}</p>
       {list.length === 0 ? <p className="t2">No checks yet.</p> : (
         <div className="rows-box">
-          <table className="rows" style={{ minWidth: 1010 }}>
-            <colgroup><col /><col style={{ width: 130 }} /><col style={{ width: 180 }} /><col style={{ width: 108 }} /><col style={{ width: 76 }} /><col style={{ width: 104 }} /><col style={{ width: 104 }} /><col style={{ width: 128 }} /></colgroup>
-            <thead><tr><th>Check</th><th>What it shows</th><th>Ticked when</th><th /><th>Limit</th><th>Ticked</th><th>Not ticked</th><th /></tr></thead>
-            <tbody>{list.map((c, i) => <Rows key={i} check={c} readings={readings} onChange={(n) => change(i, n)} ends={<>
+          <table className="rows" style={{ minWidth: 1036 }}>
+            <colgroup><col style={{ width: 26 }} /><col /><col style={{ width: 130 }} /><col style={{ width: 180 }} /><col style={{ width: 108 }} /><col style={{ width: 76 }} /><col style={{ width: 104 }} /><col style={{ width: 104 }} /><col style={{ width: 128 }} /></colgroup>
+            <thead><tr><th /><th>Check</th><th>What it shows</th><th>Ticked when</th><th /><th>Limit</th><th>Ticked</th><th>Not ticked</th><th /></tr></thead>
+            <tbody>{list.map((c, i) => <Rows key={i} number={number(i)} check={c} readings={readings} onChange={(n) => change(i, n)} ends={<>
               <IconButton icon="up" label="Move it up" disabled={i === 0} onClick={() => move(i, -1)} />
               <IconButton icon="down" label="Move it down" disabled={i === list.length - 1} onClick={() => move(i, 1)} />
               <IconButton icon="x" label="Delete the check" onClick={() => save(list.filter((_, j) => j !== i))} />
@@ -35,11 +41,11 @@ export default function ChecklistEditor() {
           </table>
         </div>
       )}
-      <ListFooter list={checklist} add="Add a check" onAdd={() => save([...list, newCheck()])}><span className="t3 s12">{countOf(checklist, list.length)}</span></ListFooter>
+      <ListFooter list={checklist} add="Add a check" onAdd={() => save([...list, newCheck()])} onReset={() => void reset()}><span className="t3 s12">{countOf(checklist, list.filter((c) => !isBlank(c)).length)}</span></ListFooter>
     </>
   )
 }
-function Rows({ check, readings, onChange, ends }: { check: Check; readings: readonly Option<string>[]; onChange(c: Check): void; ends: ReactNode }) {
+function Rows({ number, check, readings, onChange, ends }: { number: number | undefined; check: Check; readings: readonly Option<string>[]; onChange(c: Check): void; ends: ReactNode }) {
   const chain: Check[] = []
   for (let c: Check | undefined = check; c; c = c.and) chain.push(c)
   /** the check with its n-th condition replaced, or without it and those after it */
@@ -51,7 +57,8 @@ function Rows({ check, readings, onChange, ends }: { check: Check; readings: rea
   const last = chain.length - 1
   return chain.map((c, n) => (
     <tr key={n} className={n ? 'and' : undefined}>
-      {n ? <td className="t3" style={{ textAlign: 'right' }} colSpan={2}>and</td> : <>
+      {n ? <td className="t3" style={{ textAlign: 'right' }} colSpan={3}>and</td> : <>
+        <td className="n t3 s12" style={{ textAlign: 'right' }}>{number}</td>
         <td><Field onCard small width="100%" aria-label="Check" placeholder="What to check" value={c.description} onChange={(description) => put(0, { ...c, description })} /></td>
         <td><Field onCard small width="100%" aria-label="What it shows" value={c.text} onChange={(text) => put(0, { ...c, text })} /></td>
       </>}

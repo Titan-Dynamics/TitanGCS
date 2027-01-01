@@ -100,17 +100,15 @@
 [data-form="phone"] .pageview>.scroll{padding:8px 12px 24px}
 [data-form="phone"] .pageview>.scroll:has(>.param-list){padding:0}
 .tpage .tools{display:flex;flex-direction:column;gap:16px;height:auto;min-height:0}
-.tpage .tools-list,.tpage .tools-scroll{flex:none;overflow:visible}
+.tpage .tools-cols{flex:none;overflow:visible;grid-template-columns:minmax(0,1fr)}
 .tpage .tool{min-height:56px;margin-bottom:2px}
-.tpage .tools-sensors{display:block;width:100%;overflow:visible}
 .tparam{display:flex;flex-direction:column}
 .tparam .param-facts{margin-top:4px}
 .tparam-value{align-items:flex-end;width:100%}
 .tparam.param-list{flex:none;display:flex;flex-direction:column}
 .tlost .btn{min-width:0;white-space:normal;height:auto;min-height:52px}
 .win .tparam .fld.big{height:56px}
-.tpage .tools-groups{columns:auto}
-.tpage .tools-groups>section{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:6px}
-.tpage .tools-groups>section>h3{grid-column:1/-1}
+.tpage .tools .card{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:6px}
+.tpage .tools .card>.ct{grid-column:1/-1}
 .app.touch .tree .tr{height:44px;font-size:15px}
 .app.touch .tree .tr.h{height:48px;font-size:16px}
