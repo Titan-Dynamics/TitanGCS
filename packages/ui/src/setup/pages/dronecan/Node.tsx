@@ -6,6 +6,8 @@ import { readParamFile } from '@tgcs/core/params/files.ts'
 import { useState } from 'react'
 import { Button, Checkbox, confirm, Field, NumberField, prompt, Segmented, Select, showError, showMessage, toClipboard, VirtualTable, working } from '../../../components/index.ts'
 import { useMeta } from '../../../params/index.ts'
+import { can } from '../../../stores/browser.ts'
+import { folderFor } from '../../../stores/folder.ts'
 import { desktop, link, services } from '../../../stores/index.ts'
 import { firmwareOf, nodeText, SILENT, useCan } from './can.ts'
 
@@ -123,12 +125,13 @@ function Files({ node }: { node: number }) {
   if (!files) return <div className="col g8"><p className="t2 s12">The files it has, where it has some.</p><div><Button variant="primary" onClick={() => void list('/')}>Show Files</Button></div></div>
   const one = files.find((f) => f.path === picked)
   const download = async () => {
-    const to = await desktop.call('file.choosePath', { title: 'Folder for the file', directory: true, filters: [] })
+    const to = await folderFor('Folder for the file')
     if (!to || !one) return
     // a node's name for it isn't a way to another folder
     const name = base(one.name).replace(/[<>:"|?*]/g, '_').replace(/^\.+$/, '_') || 'file'
-    const r = await working(`Downloading ${one.name}`, (o) => link.call('dronecan.readFile', { node, path: one.path, to: `${to}${to.includes('\\') ? '\\' : '/'}${name}` }, o))
-    if (r) await showMessage('Files', `Saved ${name}, ${r.size} bytes.`)
+    const file = `${to}${to.includes('\\') ? '\\' : '/'}${name}`
+    const r = await working(`Downloading ${one.name}`, (o) => link.call('dronecan.readFile', { node, path: one.path, to: file }, o))
+    if (r) await (can.folders ? showMessage('Files', `Saved ${name}, ${r.size} bytes.`) : desktop.call('shell.showItem', { path: file }))
   }
   const upload = async () => {
     const from = await desktop.call('file.choosePath', { title: 'File for the node', directory: false, filters: [{ name: 'All files', extensions: ['*'] }] })

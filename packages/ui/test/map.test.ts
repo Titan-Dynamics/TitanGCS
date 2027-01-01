@@ -23,7 +23,7 @@ test('the track has no line from where a vehicle without a fix says it is', () =
   expect(addPoint(t, { lat: 34.171, lng: -118.48 }, 5)).toHaveLength(2)
 })
 test('a vehicle knows where it is once it is not at 0, 0, nor about there', () => {
-  expect([[0, 0], [0.0004, -0.0007], [NaN, 5]].map(([lat, lng]) => isPlaced({ lat: lat!, lng: lng! }))).toEqual([false, false, false])
+  expect([[0, 0], [0.0004, -0.0007], [NaN, 5], [95, 5], [5, 181]].map(([lat, lng]) => isPlaced({ lat: lat!, lng: lng! }))).toEqual([false, false, false, false, false])
   // on the equator, and on the first meridian
   expect([[0, 12], [51.5, 0], [-27.7, 153.3]].map(([lat, lng]) => isPlaced({ lat: lat!, lng: lng! }))).toEqual([true, true, true])
 })

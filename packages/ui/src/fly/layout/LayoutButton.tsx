@@ -17,7 +17,7 @@ export function LayoutButton() {
   const label = on ? 'Done with the layout' : 'Edit layout'
   return (
     <>
-      <IconButton icon="layout" label={label} iconSize={22} pressed={on} className={cx('bare layout-edit', here && 'on')} inert={!here} onClick={() => edit(!on)} onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }) }} />
+      <IconButton icon="layout" label={label} iconSize={20} pressed={on} className={cx('bare layout-edit', here && 'on')} inert={!here} onClick={() => edit(!on)} onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }) }} />
       {here && menu && <Menu anchor={menu} label="Layouts" entries={[...presets.map((p) => to(p.label, presetFor(p, layout))), ...(list.length ? ['divider' as const, ...list.map((n) => to(n.name, changeTo(n.layout, layout, false)))] : [])]} onClose={() => setMenu(undefined)} />}
     </>
   )

@@ -8,6 +8,7 @@
  * `strokeWeight`, `color argb` of a marker, t-x-d-d to take one away), and the mesh's packets are its protobuf ("TAK Protocol
  * Version 1", protocol.txt and the .proto files of the same source).
  */
+import { onEarth } from '../mission/geodesy.ts'
 import { cotTime, write, XML_HEAD, type Element } from './cot.ts'
 
 export interface Place { lat: number; lng: number }
@@ -45,8 +46,10 @@ export type CotChange = { object: CotObject } | { remove: string }
 
 interface Node { name: string; attributes: Record<string, string>; children: Node[]; text: string }
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
+/** a number that is of no character stays as it was written: anyone on the network can send one, and `fromCodePoint` throws */
+const character = (n: number): string | undefined => (n <= 0x10ffff ? String.fromCodePoint(n) : undefined)
 const plain = (s: string): string => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (all, e: string) =>
-  (e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENTITIES[e] ?? all))
+  (e[0] === '#' ? character(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENTITIES[e]) ?? all)
 const TOKEN = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[([\s\S]*?)\]\]>|<(\/?)([\w:.-]+)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g
 const ATTRIBUTE = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
 /** The first element of the text, with all in it; undefined where it is not closed as it was opened. */
@@ -104,7 +107,7 @@ function detailOf(detail: Node | undefined, type: string): Partial<CotObject> {
   o.speed = number(track?.attributes['speed'])
   const points = (detail?.children ?? []).flatMap((c): Place[] => {
     const [lat, lng] = (c.name === 'link' ? c.attributes['point'] ?? '' : '').split(',').map(Number)
-    return lat !== undefined && lng !== undefined && Number.isFinite(lat) && Number.isFinite(lng) ? [{ lat, lng }] : []
+    return lat !== undefined && lng !== undefined && onEarth({ lat, lng }) ? [{ lat, lng }] : []
   })
   const stroke = colorOf(number(child(detail, 'strokeColor')?.attributes['value'])), fill = colorOf(number(child(detail, 'fillColor')?.attributes['value']))
   const marker = child(detail, 'color'), own = colorOf(number(marker?.attributes['argb'] ?? marker?.attributes['value']))

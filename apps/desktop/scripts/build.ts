@@ -21,19 +21,20 @@ const systems = {
   'darwin-x64': { serialport: 'darwin-x64+arm64', usb: 'darwin-x64' },
   'win32-x64': { serialport: 'win32-x64', usb: 'win32-x64-msvc' },
   'linux-x64': { serialport: 'linux-x64', usb: 'linux-x64-gnu' },
+  'linux-arm64': { serialport: 'linux-arm64', usb: 'linux-arm64-gnu' },
 }
 export type NativeSystem = keyof typeof systems
 /**
  * The native packages' own parts go into dist/native and are loaded from there: no package is needed beside the build, and one
  * for Windows can be made on a Mac. All are N-API, which runs in any Electron.
  */
-export async function copyNative(only = Object.keys(systems) as NativeSystem[]): Promise<void> {
+export async function copyNative(asked?: NativeSystem[]): Promise<void> {
   const to = join(dist, 'native')
   await rm(to, { recursive: true, force: true })
   await mkdir(to, { recursive: true })
   const prebuilds = join(dirname(desktop.resolve('@serialport/bindings-cpp/package.json')), 'prebuilds')
   const usb = createRequire(services.resolve('usb'))
-  for (const s of only) {
+  for (const s of asked ?? (Object.keys(systems) as NativeSystem[])) {
     const { serialport, usb: usbName } = systems[s]
     // Electron for Linux is built against glibc
     const file = (await readdir(join(prebuilds, serialport))).find((n) => n.endsWith('.node') && !n.includes('musl'))
@@ -43,8 +44,8 @@ export async function copyNative(only = Object.keys(systems) as NativeSystem[]):
     try {
       from = usb.resolve(`@node-usb/usb-${usbName}`)
     } catch {
-      // a Mac of the other kind: pnpm-workspace.yaml's supportedArchitectures has what packages are made for
-      if (s === 'darwin-x64' || s === 'darwin-arm64') continue
+      // another kind of computer's, which only a package for one needs: pnpm-workspace.yaml's supportedArchitectures says what is here
+      if (!asked && s !== `${process.platform}-${process.arch}`) continue
       throw new Error(`usb has no native part for ${s}: run pnpm install`)
     }
     await cp(from, join(to, `usb-${usbName}.node`))
@@ -94,6 +95,8 @@ export const nodeBuilds: BuildOptions[] = [
   node('src/pluginhost/index.ts', 'pluginhost.mjs'),
   // a script's thread, beside the Python it loads
   node('../../packages/outputs/src/scripts-worker.ts', 'scripts/worker.mjs'),
+  // and those that unpack the ground's heights: whole files too, as a thread starts from no archive
+  node('src/services/heights-worker.ts', 'scripts/heights.mjs'),
   // a sandboxed preload can only be CommonJS
   { ...node('src/preload/index.ts', 'preload.cjs'), format: 'cjs', banner: {} },
 ]
@@ -125,7 +128,7 @@ export async function copyPython(): Promise<void> {
 }
 
 /** Python's own files are not in an update: they come with the whole package. */
-const pythonFile = /^scripts\/(?!worker\.mjs$)/
+const pythonFile = /^scripts\/(?!(worker|heights)\.mjs$)/
 const files = async (dir: string): Promise<string[]> => (await readdir(dir, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(dir.length + 1).replaceAll('\\', '/')).sort()
 /**
  * Says what the installed app is, for start.ts: its version, and a sum of all that an update of the code does not bring. Electron,

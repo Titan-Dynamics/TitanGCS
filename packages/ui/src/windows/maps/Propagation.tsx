@@ -27,7 +27,7 @@ export default function Propagation() {
       <Section title="RF Coverage" text="Where the vehicle can see the ground antenna at home, by line of sight, at the height it is at now.">
         <SettingCheck setting="Propagation_RFmap">Show the RF coverage</SettingCheck>
         <SettingNumber name="Antenna height" setting="Propagation_Height" first={2} unit="m" min={0} max={2000} step={0.1} decimals={1} />
-        <SettingNumber name="Range" setting="Propagation_Range" first={2} unit="km" min={0.1} max={100} step={0.5} decimals={1} />
+        <SettingNumber name="Range" setting="Propagation_Range" first={2} unit="km" min={0.1} step={0.5} decimals={1} />
         <SettingNumber name="Clearance" setting="Propagation_Clearance" first={5} unit="m" min={0} max={2000} step={1} decimals={1} tip="Height the line of sight must clear the ground by. Also the top of the clearance colors." />
       </Section>
       <Section title="Range Left" text="Rings at the distance the battery has left.">

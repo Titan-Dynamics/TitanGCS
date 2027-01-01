@@ -58,7 +58,7 @@ How to run: `corepack pnpm exec vitest run --project unit <file>`, `--project si
 | P-UP-03 | `packages/core/test/ftp/mavftp.test.ts` removes a directory with everything in it; lists with modification times where the vehicle has them. the Dokan drive does not apply: a .NET driver library |
 | P-UP-04 | `packages/outputs/test/web.test.ts` all of it |
 | P-UP-05 | `packages/core/test/rtcm/rtcm.test.ts` takes the position of the vehicle as it is now, once it has a fix; `packages/outputs/test/rtk.test.ts` tells an NTRIP service where the vehicle is now, not where home is, once it has a fix |
-| P-UP-06 | not proven: the Linux packages (AppImage, deb) are built, but were never started on Linux. The macOS package passes `apps/desktop/tests/packaged.spec.ts` |
+| P-UP-06 | `apps/desktop/tests/packaged.spec.ts`, which CI runs on the AppImage and the installed deb, for x64 and for arm64 |
 | P-UP-07 | `packages/core/test/mission/flight.test.ts` MissionSegmentizerTests. theming of WinForms does not apply |
 | P-UP-08 | `packages/core/test/locale.test.ts` no source changes the case of a name by the language of the computer; a .BIN is the binary log a .bin is |
 | P-UP-09 | `packages/core/test/link/link.test.ts` counts gaps, and takes back a packet that was only late |

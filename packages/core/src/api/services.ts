@@ -40,7 +40,8 @@ export interface MapProvider {
   downloadZooms?: { minZoom: number; maxZoom: number }
 }
 /** Where the ground's heights come from that no file of the person's own has. The vehicles are sent SRTM's whichever it is. */
-export const ELEVATION_SOURCES = ['SRTM', 'Mapzen'] as const
+/** Fused: SRTM where the ground is near enough for its detail to be seen, and Mapzen's for the rest and where SRTM has none. */
+export const ELEVATION_SOURCES = ['Fused', 'SRTM', 'Mapzen'] as const
 export type ElevationSource = (typeof ELEVATION_SOURCES)[number]
 /** What the app keeps on disk that a person can delete */
 export const STORAGE_KINDS = ['terrain', 'tiles', 'logs', 'recordings', 'sitl'] as const
@@ -128,6 +129,8 @@ export const servicesMethods = {
   ...sshMethods,
   ...pluginServicesMethods,
   'tiles.providers': method(z.object({})).returns<MapProvider[]>(),
+  /** The map's downloads: how many wait, how many run, and how many may at once. */
+  'tiles.status': method(z.object({})).returns<{ queued: number; inFlight: number; atOnce: number }>(),
   /** Downloads an area for offline use, as TP's Prefetch. */
   'tiles.prefetch': method(z.object({ provider: z.string(), area, minZoom: z.number().int(), maxZoom: z.number().int() }))
     .returns<{ fetched: number; failed: number }, Progress>(),
@@ -190,7 +193,7 @@ export const servicesMethods = {
   'elevation.grid': method(z.object({ area, columns: z.number().int().min(1).max(4000), rows: z.number().int().min(1).max(4000), coarse: z.boolean().optional() })).returns<TerrainGrid>(),
   /** Where a vehicle at an altitude is in sight of home's antenna: TP's RF coverage. Meters and degrees. */
   'elevation.sight': method(z.object({
-    home: z.object({ lat: z.number(), lng: z.number(), alt: z.number() }), altitude: z.number(), antenna: z.number(), range: z.number().min(0).max(100_000),
+    home: z.object({ lat: z.number(), lng: z.number(), alt: z.number() }), altitude: z.number(), antenna: z.number(), range: z.number().min(0),
     clearance: z.number(),
   })).returns<Coverage>(),
   /** A place by its name, over the internet; null when nothing is called that. */

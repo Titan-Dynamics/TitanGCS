@@ -1,11 +1,13 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import type { FastState, LinkInfo, StatusMessage, VehicleInfo, VehicleKey } from '@tgcs/core/api/link.ts'
+import { modelFor, type ModelName } from '@tgcs/core/map3d/model.ts'
 import type { Param } from '@tgcs/core/params/param.ts'
 import { isPlaced } from '@tgcs/core/mission/geodesy.ts'
 import { MAV_COMPONENT, MAV_TYPE } from '@tgcs/core/mavlink/generated/enums.ts'
 import { enumName, enumWords } from '@tgcs/core/mavlink/names.ts'
 import { toast } from '../components/toasts.ts'
+import type { IconName } from '../theme/Icon.tsx'
 import { link } from './clients.ts'
 
 /** The mirror of what the link host knows. Nothing here is written by the interface. */
@@ -117,8 +119,15 @@ export function vehicleName(v: VehicleInfo): string {
   const name = v.compid === 1 ? enumName(MAV_TYPE, v.type) ?? `Type ${v.type}` : enumName(MAV_COMPONENT, v.compid)?.replace(/^(MAV_)?COMP_ID_/, '') ?? `Component ${v.compid}`
   return enumWords(name, { case: 'sentence' })
 }
-const wings = new Set<number>([MAV_TYPE.FIXED_WING, MAV_TYPE.VTOL_TAILSITTER_DUOROTOR, MAV_TYPE.VTOL_TAILSITTER_QUADROTOR, MAV_TYPE.VTOL_TILTROTOR])
-export const isPlane = (v: VehicleInfo): boolean => wings.has(v.type)
+const icons: Partial<Record<ModelName, IconName>> = { plane: 'fly', quadplane: 'quadplane', helicopter: 'heli', rover: 'rover', boat: 'boat', sub: 'sub' }
+/** The picture of a vehicle's kind, by the model it has on the map. `quadEnabled`: Q_ENABLE is 1. */
+export const vehicleIcon = (v: VehicleInfo, quadEnabled: boolean): IconName => icons[modelFor(v.type, quadEnabled)] ?? 'copter'
+/** What goes on the ground or in the water, and never flies. */
+export type Driven = 'rover' | 'boat' | 'sub'
+const drives: Readonly<Record<number, Driven>> = { [MAV_TYPE.GROUND_ROVER]: 'rover', [MAV_TYPE.SURFACE_BOAT]: 'boat', [MAV_TYPE.SUBMARINE]: 'sub' }
+export const driven = (v: VehicleInfo | undefined): Driven | undefined => v && drives[v.type]
+/** On the ground or on the water: it goes somewhere at no altitude, and is asked for none. A sub has its depth. */
+export const isLevel = (v: VehicleInfo | undefined): boolean => driven(v) === 'rover' || driven(v) === 'boat'
 
 // The selection is the interface's, and every window has the same one. The link host has no event for it, so the windows
 // tell each other; a reloaded window remembers its own.

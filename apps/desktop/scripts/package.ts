@@ -1,6 +1,6 @@
 /**
- * Builds the app and its packages into release/, and checks them: `node scripts/package.ts [mac] [win] [linux]`. Without a
- * name, those that can be made on this system: a Mac makes all three. Then version.txt and checksums.txt, which the updater reads.
+ * Builds the app and its packages into release/, and checks them: `node scripts/package.ts [mac] [win] [linux] [linux-arm64]`. Without
+ * a name, those for this system: a Mac makes the first three. Then version.txt and checksums.txt, which the updater reads.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -17,15 +17,20 @@ import { codeFiles, copyNative, markShell, run, version, type NativeSystem } fro
 
 const root = join(import.meta.dirname, '..')
 const release = join(root, 'release')
-type System = 'mac' | 'win' | 'linux'
-const all: System[] = process.platform === 'darwin' ? ['mac', 'win', 'linux'] : process.platform === 'win32' ? ['win'] : ['linux']
+/** Windows and Linux are made for x64, and Linux for ARM, as a Raspberry Pi is; a Mac package for the Mac's own kind. `folder` is electron-builder's name. */
+const made = {
+  mac: { platform: 'darwin', arch: process.arch === 'arm64' ? 'arm64' : 'x64', target: Platform.MAC, folder: process.arch === 'arm64' ? 'mac-arm64' : 'mac', program: 'TitanGCS.app/Contents/MacOS/TitanGCS' },
+  win: { platform: 'win32', arch: 'x64', target: Platform.WINDOWS, folder: 'win-unpacked', program: 'TitanGCS.exe' },
+  linux: { platform: 'linux', arch: 'x64', target: Platform.LINUX, folder: 'linux-unpacked', program: 'titangcs' },
+  'linux-arm64': { platform: 'linux', arch: 'arm64', target: Platform.LINUX, folder: 'linux-arm64-unpacked', program: 'titangcs' },
+} as const
+type System = keyof typeof made
+const all: System[] = process.platform === 'darwin' ? ['mac', 'win', 'linux'] : process.platform === 'win32' ? ['win'] : [process.arch === 'arm64' ? 'linux-arm64' : 'linux']
 // --no-tests: the packages only, without starting the one for this system (CI)
 const noTests = process.argv.includes('--no-tests')
 const asked = process.argv.slice(2).filter((a) => a !== '--' && a !== '--no-tests') as System[]
-for (const a of asked) if (!['mac', 'win', 'linux'].includes(a)) throw new Error(`mac, win or linux, not ${a}`)
+for (const a of asked) if (!(a in made)) throw new Error(`${Object.keys(made).join(', ')}, not ${a}`)
 const systems = asked.length ? asked : all
-/** Windows and Linux are made for x64; a Mac package for the Mac's own kind. */
-const archOf = (s: System) => (s === 'mac' && process.arch === 'arm64' ? 'arm64' : 'x64')
 
 const files = async (dir: string): Promise<string[]> => (await readdir(dir, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name))
 const starts = async (file: string): Promise<Buffer> => {
@@ -47,13 +52,17 @@ async function systemOf(file: string): Promise<string | undefined> {
   if (b.readUInt32BE(0) === 0x7f454c46) return b.readUInt16LE(18) === 62 ? 'linux-x64' : b.readUInt16LE(18) === 183 ? 'linux-arm64' : 'linux-?'
   return undefined
 }
+/** A Raspberry Pi 5's memory comes in pages of 16 KB: a program that is laid out for smaller ones doesn't load there. */
+async function fitsPages(file: string): Promise<boolean> {
+  const b = await starts(file), [at, size, count] = [Number(b.readBigUInt64LE(32)), b.readUInt16LE(54), b.readUInt16LE(56)]
+  return Array.from({ length: count }, (_, i) => at + i * size).every((h) => b.readUInt32LE(h) !== 1 || b.readBigUInt64LE(h + 48) >= 16384n)
+}
 
 /** What would fail only on the other computer: a program for the wrong one, a file left out, a path of this one. */
 async function check(system: System): Promise<string[]> {
-  const arch = archOf(system)
-  const unpacked = join(release, system === 'mac' ? (arch === 'arm64' ? 'mac-arm64' : 'mac') : `${system}-unpacked`)
+  const { platform, arch, folder } = made[system]
+  const unpacked = join(release, folder)
   const resources = system === 'mac' ? join(unpacked, 'TitanGCS.app', 'Contents', 'Resources') : join(unpacked, 'resources')
-  const platform = { mac: 'darwin', win: 'win32', linux: 'linux' }[system]
   const wrong: string[] = []
   let programs = 0
   for (const f of await files(unpacked)) {
@@ -63,6 +72,7 @@ async function check(system: System): Promise<string[]> {
     const fine = is === `${platform}-${arch}` || (platform === 'darwin' && is === 'darwin-universal')
       || (platform === 'win32' && is === 'win32-ia32' && /elevate\.exe$/.test(f)) // electron-builder's helper, made so for every system
     if (!fine) wrong.push(`${relative(unpacked, f)} is for ${is}`)
+    if (is === 'linux-arm64' && !(await fitsPages(f))) wrong.push(`${relative(unpacked, f)} doesn't load on a Raspberry Pi 5`)
   }
   const native = await systemOf(join(resources, 'app.asar.unpacked', 'dist', 'native', `serialport-${platform}-${arch}.node`)).catch(() => undefined)
   if (!native) wrong.push('serialport has no native part')
@@ -86,14 +96,14 @@ await rm(release, { recursive: true, force: true })
 await mkdir(release, { recursive: true })
 await run()
 const shell = await markShell()
-const platforms = { mac: Platform.MAC, win: Platform.WINDOWS, linux: Platform.LINUX }
 const problems: string[] = []
 // the Windows installer says what it installs, with the build's number: resources/installer.nsh
 process.env['TGCS_FULL_VERSION'] = version
 for (const system of systems) {
-  await copyNative([`${{ mac: 'darwin', win: 'win32', linux: 'linux' }[system]}-${archOf(system)}` as NativeSystem])
-  await pack({ projectDir: root, config: 'electron-builder.yml', publish: 'never', targets: platforms[system].createTarget(null, Arch[archOf(system)]) })
-  const code = join(release, codeName(version, { mac: 'darwin', win: 'win32', linux: 'linux' }[system], archOf(system), shell))
+  const { platform, arch, target } = made[system]
+  await copyNative([`${platform}-${arch}` as NativeSystem])
+  await pack({ projectDir: root, config: 'electron-builder.yml', publish: 'never', targets: target.createTarget(null, Arch[arch]) })
+  const code = join(release, codeName(version, platform, arch, shell))
   await writeFile(code, await packCode(await codeFiles()))
   problems.push(...(await check(system)))
 }
@@ -119,9 +129,9 @@ await writeFile(join(release, 'checksums.txt'), `${sums.join('\n')}\n`)
 console.log(sums.join('\n'))
 await copyNative()
 // the package made for this system is started and driven, hidden
-const program = { darwin: ['mac', join(release, archOf('mac') === 'arm64' ? 'mac-arm64' : 'mac', 'TitanGCS.app', 'Contents', 'MacOS', 'TitanGCS')], win32: ['win', join(release, 'win-unpacked', 'TitanGCS.exe')], linux: ['linux', join(release, 'linux-unpacked', 'titangcs')] }[process.platform as string] as [System, string]
-if (systems.includes(program[0]) && !noTests) {
-  const tests = spawnSync(process.execPath, [createRequire(import.meta.url).resolve('@playwright/test/cli'), 'test', 'tests/packaged.spec.ts', 'tests/connections.spec.ts'], { cwd: root, stdio: 'inherit', env: { ...process.env, TGCS_APP: program[1] } })
+const here = systems.find((s) => made[s].platform === process.platform && (made[s].arch === process.arch || s === 'win'))
+if (here && !noTests) {
+  const tests = spawnSync(process.execPath, [createRequire(import.meta.url).resolve('@playwright/test/cli'), 'test', 'tests/packaged.spec.ts', 'tests/connections.spec.ts'], { cwd: root, stdio: 'inherit', env: { ...process.env, TGCS_APP: join(release, made[here].folder, made[here].program) } })
   if (tests.status !== 0) problems.push('The packaged app failed its tests')
 }
 if (problems.length) {

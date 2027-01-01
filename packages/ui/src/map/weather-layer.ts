@@ -26,6 +26,9 @@ function texture(size: number, channels: 1 | 4) {
 /** the ground's points each way, and how many of the screen's pixels each way are one of the shadows', which are soft */
 const POINTS = 65, COARSE = 2
 
+/** tilted by less than this, as its sine, a map has no streaks of falling rain: there nothing is seen of them (weather-shaders.ts, trailVertex) */
+const FALLS = 0.1
+
 /** how much of a texture is once around the world, 0 for one of less than that */
 const worldIn = (span: number) => (span >= 1 ? 1 / span : 0)
 
@@ -132,10 +135,11 @@ export function weatherLayer(map: GlMap, id: string, { grid, rows }: Field, of: 
       // a flat map has no depth, and nothing that could be before what lies on it
       laid.depthTest = map.getTerrain() !== null
       renderer.render(over, camera)
-      if (wet && isReady(map, renderer, scene, camera)) renderer.render(scene, camera)
+      const falls = wet && u.tilt.value > FALLS
+      if (falls && isReady(map, renderer, scene, camera)) renderer.render(scene, camera)
       if (looking) repaint(map)
       // MapLibre coalesces requests from the vehicle, controls and weather.
-      if (!faded.matches && wet && !timer) {
+      if (!faded.matches && falls && !timer) {
         timer = setTimeout(() => {
           timer = undefined
           repaint(map)

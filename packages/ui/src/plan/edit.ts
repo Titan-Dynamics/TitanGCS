@@ -1,6 +1,6 @@
 /** What the buttons, the menus and the keys do to the plan. TP GCSViews/FlightPlanner.cs. */
 import { MAV_CMD } from '@tgcs/core/mavlink/generated/enums.ts'
-import { fromUtm, utmZone, type LatLng } from '@tgcs/core/mission/geodesy.ts'
+import { fromUtm, isUtm, utmZone, type LatLng } from '@tgcs/core/mission/geodesy.ts'
 import { newItem } from '@tgcs/core/mission/items.ts'
 import { newWaypointPlace } from '@tgcs/core/mission/new-waypoint.ts'
 import type { MissionItem, MissionType } from '@tgcs/core/mission/item.ts'
@@ -260,7 +260,9 @@ export async function enterUtm(at: LatLng): Promise<void> {
   const y = x === undefined ? undefined : await askNumber('Northing', 'Northing', 6126244)
   if (x === undefined || y === undefined) return
   const [, n, half] = read(zone)!
-  const p = fromUtm({ x, y, zone: Number(n) * ((half?.toUpperCase() ?? 'S') === 'S' ? -1 : 1) })
+  const utm = { x, y, zone: Number(n) * ((half?.toUpperCase() ?? 'S') === 'S' ? -1 : 1) }
+  if (!isUtm(utm)) return showMessage('UTM', 'Invalid location')
+  const p = fromUtm(utm)
   await addHere(p)
   plan().map?.easeTo({ center: [p.lng, p.lat] })
 }

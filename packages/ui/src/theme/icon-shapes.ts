@@ -63,7 +63,8 @@ export const shapes = {
   shield: '<path d="M12 3l7.5 3v6c0 4.5-3.2 7.6-7.5 9-4.3-1.4-7.5-4.5-7.5-9V6z"/>',
   monitor: '<path d="M4 5h16v11H4zM2 20h20"/>',
   phone: '<path d="M7 3h10v18H7zM11 18h2"/>',
-  sitl: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+  // a cube that is open at every other corner, by the maintainer: `cube` is what 3D has
+  sitl: '<path d="M13.9 4.07L20 7.5v7.2M18.1 17.57L12 21l-6.1-3.43M4 14.7V7.5l6.1-3.43"/><path d="M7.4 9.4L12 12l4.6-2.6M12 12v5.3"/>',
   star: '<path d="M12 2.25L14.65 9.11L21.99 9.51L16.28 14.14L18.17 21.24L12 17.25L5.83 21.24L7.72 14.14L2.01 9.51L9.35 9.11z"/>',
   diamond: '<path d="M12 4.2 19.8 12 12 19.8 4.2 12z"/>',
   sun: '<circle cx="11.25" cy="11.25" r="4.5"/><path d="M11.25 0.75v3M11.25 18.75v3M0.75 11.25h3M18.75 11.25h3M6.45 6.45l-1.6-1.6M16.05 16.05l1.6 1.6M6.45 16.05l-1.6 1.6M16.05 6.45l1.6-1.6"/>',
@@ -83,4 +84,11 @@ export const shapes = {
   warn: '<path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   wind: '<path d="M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h7"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  // The vehicles, SITL's pictures of them (sitl/index.tsx) in outline: the button of FLY has the connected one's. `fly` is the plane
+  boat: '<path d="M2.5 13h19l-3.2 6H6.2a2 2 0 0 1-1.8-1.2z"/><path d="M6.5 13l1-4.5h6.2l2.8 4.5M10 8.5V5"/>',
+  copter: '<circle cx="6" cy="6" r="3.2"/><circle cx="18" cy="6" r="3.2"/><circle cx="6" cy="18" r="3.2"/><circle cx="18" cy="18" r="3.2"/><path d="M8.3 8.3L10 10M15.7 8.3L14 10M8.3 15.7L10 14M15.7 15.7L14 14"/><rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1"/>',
+  heli: '<path d="M1.5 6H21M11 6v2.9"/><ellipse cx="10.5" cy="13.4" rx="6.7" ry="4.5"/><path d="M16.9 12l5-.7M16.6 15l5.3-1.7M22.2 9.2v6.3"/>',
+  quadplane: '<circle cx="4.7" cy="5.2" r="2.7"/><circle cx="19.3" cy="5.2" r="2.7"/><circle cx="4.7" cy="18.8" r="2.7"/><circle cx="19.3" cy="18.8" r="2.7"/><path d="M12 2.3c1 0 1.5 1.1 1.5 2.5v4l7.7 2.3V13l-7.7-.6v4.4l1.7 1.3v1.7l-3.2-.7-3.2.7v-1.7l1.7-1.3v-4.4L2.8 13v-1.9l7.7-2.3v-4c0-1.4.5-2.5 1.5-2.5z"/>',
+  rover: '<rect x="7.6" y="4" width="8.8" height="16" rx="2.4"/><rect x="2" y="5.2" width="3.2" height="5" rx="1.1"/><rect x="18.8" y="5.2" width="3.2" height="5" rx="1.1"/><rect x="2" y="13.8" width="3.2" height="5" rx="1.1"/><rect x="18.8" y="13.8" width="3.2" height="5" rx="1.1"/>',
+  sub: '<path d="M6 10.2h8.3c3 0 4.9 1.2 6.4 2.8v2.6c-1.5 1.6-3.4 2.9-6.4 2.9H6c-2.7 0-4.3-1.9-4.3-4.15S3.3 10.2 6 10.2z"/><path d="M7.2 10.2L8 7.3h4.8l.8 2.9M10.2 7.3V4.8h2M22.4 12v4.7"/><circle cx="6" cy="14.35" r=".8" fill="currentColor"/><circle cx="10" cy="14.35" r=".8" fill="currentColor"/><circle cx="14" cy="14.35" r=".8" fill="currentColor"/>',
 } as const

@@ -2,7 +2,7 @@
  * The ground's heights for the map's terrain: tiles made here from the elevation service's heights, as Terrarium pictures,
  * which MapLibre drapes everything it draws over. The same heights as the profile's and the old 3D map's.
  */
-import { addProtocol, type Map as GlMap, type RasterDEMSourceSpecification, type RasterDEMTileSource } from 'maplibre-gl'
+import { addProtocol, type Map as GlMap, type RasterDEMSourceSpecification } from 'maplibre-gl'
 import type { ElevationSource } from '@tgcs/core/api/services.ts'
 import { ELEVATION_SOURCE, elevationSource } from '@tgcs/core/api/services-config.ts'
 import { NO_HEIGHT } from '@tgcs/core/propagation/index.ts'
@@ -11,14 +11,15 @@ import { sleep, within } from '@tgcs/core/util/time.ts'
 import { readSetting, services } from '../stores/index.ts'
 
 export const DEM = 'dem'
-/** a tile's side in heights: a tile of zoom 13 has one every 38 m at the equator, as fine as SRTM's, and one of zoom 15 every 10 m, as Mapzen's are read (elevation/mapzen.ts) */
+/** a tile's side in heights: a tile of zoom 13 has one every 38 m at the equator, as fine as SRTM's, which Fused has near, and one of zoom 15 every 10 m, as Mapzen's are read (elevation/mapzen.ts) */
 const SIDE = 128
-const FINEST: Record<ElevationSource, number> = { SRTM: 13, Mapzen: 15 }
+const FINEST: Record<ElevationSource, number> = { SRTM: 13, Mapzen: 15, Fused: 13 }
 /** cells that were on their way are asked for again after this long */
 const AGAIN_MS = 4000
 /** a finer tile comes this long after the coarsest one of its ground, and no longer waits for one than the second number */
 const AFTER_MS = 60, WAIT_MS = 2000
-const maps = new Set<GlMap>()
+/** the maps whose ground is made of the heights, and those that have the terrain's colors, which a flat one has too */
+const maps = new Set<GlMap>(), colored = new Set<GlMap>()
 let version = 0, again: ReturnType<typeof setTimeout> | undefined
 
 /**
@@ -27,22 +28,23 @@ let version = 0, again: ReturnType<typeof setTimeout> | undefined
  * place's own heights are on their way (TerrainTileManager.getSourceTile), as TP's 3D map starts a tile from its nearest
  * ancestor with heights (TerrainQuadtree.Request, whose roots are of this zoom too).
  *
- * Coarser ones are of the world's own tiles (services elevation/grid.ts far). MapLibre draws the far ground of a tilted map
+ * Coarser ones are of the world's own tiles (services elevation/grid.ts coarse). MapLibre draws the far ground of a tilted map
  * with them, the coarser the further, and reads from them how high the ground stands as it chooses what is in view (6.22
  * TileManager._addTerrainIdealTiles). There were none: that ground stood at sea level, also where it is five kilometers up,
  * and which of it was that coarse changed with every turn and tilt, so it went and came.
  */
-export const LOWEST = 9
+const LOWEST = 9
 const tiles = (): string[] => [`dem://${version}/{z}/{x}/{y}`]
 export const demSource = (from = elevationSource(readSetting(ELEVATION_SOURCE, ''))): RasterDEMSourceSpecification =>
   ({ type: 'raster-dem', tiles: tiles(), tileSize: 256, encoding: 'terrarium', minzoom: 0, maxzoom: FINEST[from] })
 /**
  * The same heights for the terrain's colors (PropagationLayer.tsx), in which sea and what isn't known have none (NO_HEIGHT). A
- * source of its own, too, as one that the ground is made of is loaded coarser than what is seen of it.
+ * source of its own, too, as one that the ground is made of is loaded coarser than what is seen of it. As coarse as the ground's
+ * for the far end of a tilted map: from zoom 9 on, the colors ended where that one's coarser tiles began.
  */
 export const COLORS = 'terrain-colors'
 const colorTiles = (): string[] => [`dem://${version}/known/{z}/{x}/{y}`]
-export const colorSource = (): RasterDEMSourceSpecification => ({ ...demSource(), minzoom: LOWEST, tiles: colorTiles() })
+const colorSource = (): RasterDEMSourceSpecification => ({ ...demSource(), tiles: colorTiles() })
 
 /** Heights as Terrarium has them: red and green the whole meters above -32768, blue the 256ths. Sea and what isn't known are at `none`. */
 export function terrarium(heights: Float32Array, none = 0): Uint8ClampedArray<ArrayBuffer> {
@@ -57,14 +59,26 @@ export function terrarium(heights: Float32Array, none = 0): Uint8ClampedArray<Ar
   return out
 }
 
+interface At { z: number; x: number; y: number }
+/**
+ * The tiles of each source that lack heights which are on their way, until they have them: they alone are asked for again, where
+ * they are in view, and not all there are, which had the whole ground made anew every few seconds. The latest LACKING of them.
+ */
+const lacking = { [DEM]: new Map<string, At>(), [COLORS]: new Map<string, At>() }, LACKING = 1000
+function lacks(source: keyof typeof lacking, key: string, at: At | undefined): void {
+  const of = lacking[source]
+  of.delete(key)
+  if (!at) return
+  of.set(key, at)
+  if (of.size > LACKING) of.delete(of.keys().next().value!)
+  again ??= setTimeout(refresh, AGAIN_MS)
+}
+/** how many of the ground's tiles wait for heights of their own */
+export const waitingHeights = (): number => lacking[DEM].size
 function refresh(): void {
-  again = undefined
-  version++
-  for (const m of maps) {
-    try {
-      m.getSource<RasterDEMTileSource>(DEM)?.setTiles(tiles())
-      m.getSource<RasterDEMTileSource>(COLORS)?.setTiles(colorTiles())
-    } catch { /* gone */ }
+  again = lacking[DEM].size + lacking[COLORS].size > 0 ? setTimeout(refresh, AGAIN_MS) : undefined
+  for (const [source, on] of [[DEM, maps], [COLORS, colored]] as const) {
+    for (const m of on) try { if (lacking[source].size > 0 && m.getSource(source)) m.refreshTiles(source, [...lacking[source].values()]) } catch { /* gone */ }
   }
 }
 
@@ -116,8 +130,8 @@ async function heights(z: number, x: number, y: number, known = false): Promise<
   const area = tileBounds(z, x, y)
   // without the services, or their heights, the ground is level: a map with no terrain beats none
   const grid = await services.call('elevation.grid', { area, columns: SIDE, rows: SIDE, ...(z < LOWEST && { coarse: true }) }).catch(() => undefined)
+  lacks(known ? COLORS : DEM, key, grid?.loading ? { z, x, y } : undefined)
   if (grid?.loading) {
-    again ??= setTimeout(refresh, AGAIN_MS)
     if (known ? !grid.heights.some(Number.isFinite) : !fill(grid.heights, SIDE)) return null
   }
   const bytes = grid ? terrarium(grid.heights, known ? NO_HEIGHT : 0) : terrarium(new Float32Array(SIDE * SIDE).fill(NaN), known ? NO_HEIGHT : 0)
@@ -132,6 +146,7 @@ async function heights(z: number, x: number, y: number, known = false): Promise<
 function changed(from: ElevationSource): void {
   whole.clear()
   coming.clear()
+  for (const of of Object.values(lacking)) of.clear()
   version++
   for (const m of maps) {
     try {
@@ -179,4 +194,15 @@ export function setTerrain(map: GlMap, on: boolean): void {
     if (map.getTerrain()) map.setTerrain(null)
   }
 }
-export const forget = (map: GlMap): void => { maps.delete(map) }
+/** Puts the heights for the terrain's colors on a map, anew if it has them, or takes them off it. */
+export function setColors(map: GlMap, on: boolean): void {
+  if (map.getSource(COLORS)) map.removeSource(COLORS)
+  if (!on) return void colored.delete(map)
+  register()
+  colored.add(map)
+  map.addSource(COLORS, colorSource())
+}
+export const forget = (map: GlMap): void => {
+  maps.delete(map)
+  colored.delete(map)
+}

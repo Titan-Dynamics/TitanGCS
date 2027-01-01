@@ -62,6 +62,9 @@ function placeOf(p: string): Place {
   return entry ? { entry, rest, id } : { entry: undefined, rest: [beside.slice(1), id, ...(name ? [name] : []), ...rest], id }
 }
 
+/** Whether it is what a person picked, or in a folder that they did. What is written beside a file they picked is in the storage. */
+export const isPicked = (p: string): boolean => placeOf(p).entry !== undefined
+
 /** Folders that were found, so that a tile does not walk down from the root each time. */
 const folders = new Map<string, FileSystemDirectoryHandle>()
 async function descend(from: FileSystemDirectoryHandle, key: string, parts: readonly string[], create: boolean): Promise<FileSystemDirectoryHandle> {

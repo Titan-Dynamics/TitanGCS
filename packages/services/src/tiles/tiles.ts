@@ -30,8 +30,8 @@ export interface TileSettings {
 export type PrefetchReport = (p: { percent: number; text: string }) => void
 export interface PrefetchResult { fetched: number; failed: number; cancelled: boolean; lastZoom: number | null }
 
-/** Requests at once. TP loads a map's tiles on five threads. */
-const CONNECTIONS = 8
+/** Requests at once, and to a service that asks not to be downloaded in bulk. TP loads a map's tiles on five threads: a tilted view has two hundred. */
+const CONNECTIONS = 16, GENTLY = 8
 /** of those, how many an area's download may take; one for a service that asks not to be downloaded in bulk */
 const PREFETCH = 4
 /** TP TilePrefetcherMenu's averageTileSize */
@@ -43,8 +43,8 @@ export const OWN_GRID = '@own'
 /** decoded tiles kept, as a map's tile needs up to a few and its neighbors need them again */
 const DECODED = 64
 
-/** A map's tiles waiting beyond this many are ones it has moved away from: the oldest are dropped. MapLibre has 16 open at most. */
-const MAP_WAITING = 64
+/** A map's tiles waiting beyond this many are ones it has moved away from: the oldest are dropped. A tilted view asks for some 250 at once (ui map/MapView.tsx), and one that is dropped leaves a gap. */
+const MAP_WAITING = 600
 /** TP GMapProvider.TimeoutMs: how long a server has to answer for a map's tile */
 const ANSWER_MS = 5_000
 /** TP GMapProvider: ReadWriteTimeout = TimeoutMs * 6, for the picture itself */
@@ -58,10 +58,14 @@ interface Waiting { key: string; go(): void; drop(): void }
  */
 class Gate {
   #free: number
+  readonly #size: number
+  readonly #most: number
   readonly #map: Waiting[] = []
   readonly #area: Waiting[] = []
-  constructor(size: number) {
+  constructor(size: number, most = MAP_WAITING) {
     this.#free = size
+    this.#size = size
+    this.#most = most
   }
   async run<T>(key: string, background: boolean, work: () => Promise<T>): Promise<T> {
     if (this.#free > 0) this.#free--
@@ -69,7 +73,7 @@ class Gate {
       await new Promise<void>((go, drop) => {
         const list = background ? this.#area : this.#map
         list.push({ key, go, drop: () => drop(new Error('Not loaded: the map moved on')) })
-        if (!background && list.length > MAP_WAITING) list.shift()!.drop()
+        if (!background && list.length > this.#most) list.shift()!.drop()
       })
     }
     try {
@@ -79,6 +83,9 @@ class Gate {
       if (next) next.go()
       else this.#free++
     }
+  }
+  get status(): { queued: number; inFlight: number; atOnce: number } {
+    return { queued: this.#map.length + this.#area.length, inFlight: this.#size - this.#free, atOnce: this.#size }
   }
   /** One asked for again by the map goes to the top. */
   promote(key: string): void {
@@ -118,8 +125,13 @@ export class TileService {
   readonly #fetch: Fetch
   readonly #signal: AbortSignal
   readonly #gate = new Gate(CONNECTIONS)
+  readonly #gently = new Gate(GENTLY)
+  /** The ground's heights have their own: the map's pictures waited behind them, and one that was dropped was not asked for again for half a minute. */
+  readonly #heights = new Gate(CONNECTIONS, Infinity)
   readonly #decoded = new Map<string, Promise<Raster | null>>()
   readonly #running = new Map<string, Promise<Tile | null>>()
+  /** those that are shown and still on their way to the disk */
+  readonly #writing = new Map<string, Tile>()
   readonly #versions = new Map<string, { at: number; found: Promise<Record<string, string>> }>()
   #wmts: { url: string; layers: Promise<WmtsLayer[]> } | undefined
 
@@ -198,13 +210,18 @@ export class TileService {
     load.then((r) => r ?? forget(), forget)
     return load
   }
+  /** What is being fetched for the maps, pictures and heights together. */
+  get status(): { queued: number; inFlight: number; atOnce: number } {
+    const all = [this.#gate, this.#gently, this.#heights].map((g) => g.status), sum = (of: keyof (typeof all)[number]) => all.reduce((n, g) => n + g[of], 0)
+    return { queued: sum('queued'), inFlight: sum('inFlight'), atOnce: sum('atOnce') }
+  }
   /** Forgets what was made from the cache, after the cache changed. */
   refresh(): void {
     this.#decoded.clear()
   }
   #once(key: string, load: () => Promise<Tile | null>, background = false): Promise<Tile | null> {
     let running = this.#running.get(key)
-    if (running && !background) this.#gate.promote(key)
+    if (running && !background) for (const gate of [this.#gate, this.#gently, this.#heights]) gate.promote(key)
     if (!running) {
       running = load().finally(() => this.#running.delete(key))
       this.#running.set(key, running)
@@ -215,12 +232,12 @@ export class TileService {
   async #load(p: ProviderDef, z: number, x: number, y: number, background: boolean, key: string): Promise<Tile | null> {
     const keep = this.settings.mapCache !== 'ServerOnly' || this.settings.offline
     if (keep) {
-      const cached = await this.cache.get(p.id, z, x, y)
+      const cached = this.#writing.get(key) ?? (await this.cache.get(p.id, z, x, y))
       if (cached && !(p.id === 'OpenStreetMap' && isBlocked(cached.data)) && !(p.id === 'ArcGIS_World_Imagery' && isGray(cached.data))) return cached
     }
     if (this.cacheOnly) return null
     if (this.#blocked.has(p.id)) throw new Error(blockedText(p.id))
-    return this.#gate.run(key, background, async () => {
+    return (p.id === 'Terrarium' ? this.#heights : p.bulkDiscouraged ? this.#gently : this.#gate).run(key, background, async () => {
       const url = await this.#url(p, z, x, y)
       if (!url) return null
       let got
@@ -238,8 +255,16 @@ export class TileService {
         this.#blocked.add(p.id)
         throw new Error(blockedText(p.id))
       }
-      if (keep) await this.cache.put(p.id, z, x, y, got.data)
-      return { data: got.data, contentType }
+      const tile = { data: got.data, contentType }
+      if (!keep) return tile
+      const kept = this.cache.put(p.id, z, x, y, got.data)
+      // an area's download is of what is on the disk; the map shows its own first, and has it again if that failed
+      if (background) await kept
+      else {
+        this.#writing.set(key, tile)
+        void kept.catch((e: unknown) => console.warn(`The tile ${key} was not kept`, e)).finally(() => this.#writing.delete(key))
+      }
+      return tile
     })
   }
 

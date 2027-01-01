@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { lazy } from '../../../components/lazy.ts'
 import { Button, confirm, Segmented, showError } from '../../../components/index.ts'
+import { inBrowser } from '../../../stores/browser.ts'
 import { link } from '../../../stores/index.ts'
 import { SetupPage } from '../mandatory/parts.tsx'
 import { usePortWay } from '../sik/port.tsx'
@@ -12,7 +13,8 @@ type Over = 'port' | 'ssh'
 export default function Terminal() {
   const [over, setOver] = useState<Over>('port')
   return (
-    <SetupPage title="Terminal" actions={<Segmented<Over> look="accent" label="Over" value={over} options={[{ value: 'port', label: 'Vehicle or port' }, { value: 'ssh', label: 'SSH' }]} onChange={setOver} />}>
+    // a browser reaches no computer by SSH
+    <SetupPage title="Terminal" actions={!inBrowser && <Segmented<Over> look="accent" label="Over" value={over} options={[{ value: 'port', label: 'Vehicle or port' }, { value: 'ssh', label: 'SSH' }]} onChange={setOver} />}>
       {over === 'ssh' ? <Suspense><Ssh /></Suspense> : <PortTerminal />}
     </SetupPage>
   )

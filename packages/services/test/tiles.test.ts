@@ -14,7 +14,11 @@ describe('tiles', () => {
     const [a, b] = await Promise.all([host.tile('OpenStreetMap', 3, 7, 4), host.tile('OpenStreetMap', 3, 7, 4)])
     expect(a).toEqual({ data: png(1), contentType: 'image/png' })
     expect(b).toBe(a)
-    expect(new Uint8Array(readFileSync(join(dataDir, 'tiles/OpenStreetMap/3/4/7.jpg')))).toEqual(png(1))
+    // shown before it is on the disk, and not fetched again meanwhile
+    expect((await host.tile('OpenStreetMap', 3, 7, 4))?.contentType).toBe('image/png')
+    const file = join(dataDir, 'tiles/OpenStreetMap/3/4/7.jpg')
+    await expect.poll(() => existsSync(file)).toBe(true)
+    expect(new Uint8Array(readFileSync(file))).toEqual(png(1))
     expect((await host.tile('OpenStreetMap', 3, 7, 4))?.contentType).toBe('image/png')
     expect(net.urls).toEqual(['https://tile.openstreetmap.org/3/7/4.png'])
   })
@@ -77,7 +81,7 @@ describe('tiles', () => {
     expect((await host.tile('OpenStreetMap', 1, 0, 0))?.data).toEqual(png(9))
     expect(new Uint8Array(readFileSync(join(dataDir, 'tiles/OpenStreetMap/1/0/0.jpg')))).toEqual(jpeg(5))
   })
-  it('has no more than 8 requests open at once', async () => {
+  it('has no more than 16 requests open at once', async () => {
     let open = 0
     let most = 0
     const base = await localServer((_, res) => {
@@ -91,7 +95,7 @@ describe('tiles', () => {
     await client.call('services.configure', { customUrl: `${base}/{z}/{x}/{y}` })
     await Promise.all(Array.from({ length: 64 }, (_, i) => host.tile('Custom', 6, i, 0)))
     expect(most).toBeGreaterThan(1)
-    expect(most).toBeLessThanOrEqual(8)
+    expect(most).toBeLessThanOrEqual(16)
   })
   // TP GMap.NET Core: the tiles to load are a stack, so what the map shows now comes first, and the ones it has moved
   // away from wait. The map drops a request when it moves on, and the app is not told.
@@ -112,51 +116,72 @@ describe('tiles', () => {
         }) as typeof fetch,
       }
     }
+    /** once so many wait, and 16 are loading */
+    const waits = (client: ReturnType<typeof hostWith>['client'], queued: number) => expect.poll(() => client.call('tiles.status', {})).toMatchObject({ queued, inFlight: 16 })
     it('loads the tiles asked for last first', async () => {
-      const net = slow(50)
-      const { host, client } = hostWith(net.fetch)
+      const net = slow(5, true), { host, client } = hostWith(net.fetch)
       await client.call('services.configure', { customUrl: 'https://tiles.example/{z}/{x}/{y}' })
       // the view it left: 80 tiles, more than can be loaded at once
       const left = Array.from({ length: 80 }, (_, i) => host.tile('Custom', 8, i, 0).catch(() => null))
-      await sleep(5)
-      const t0 = Date.now()
-      await Promise.all(Array.from({ length: 8 }, (_, i) => host.tile('Custom', 8, i, 1)))
-      // one round of the 8 that were already open, then these: not the ten rounds before them
-      expect(Date.now() - t0).toBeLessThan(400)
-      await Promise.all(left)
+      await waits(client, 64)
+      const now = Array.from({ length: 8 }, (_, i) => host.tile('Custom', 8, i, 1))
+      await waits(client, 72)
+      net.release()
+      await Promise.all([...now, ...left])
+      // the 16 that were already open, then these: not the 64 before them
+      expect(net.asked.slice(16, 24).every((path) => path.endsWith('/1'))).toBe(true)
     })
     it('a tile asked for again goes ahead of the others waiting', async () => {
-      const net = slow(40)
-      const { host, client } = hostWith(net.fetch)
+      const net = slow(5, true), { host, client } = hostWith(net.fetch)
       await client.call('services.configure', { customUrl: 'https://tiles.example/{z}/{x}/{y}' })
-      // the 8 that load at once, then the one asked for again, then more
-      const busy = Array.from({ length: 8 }, (_, i) => host.tile('Custom', 8, i, 4))
+      // the 16 that load at once, then the one asked for again, then more
+      const busy = Array.from({ length: 16 }, (_, i) => host.tile('Custom', 8, i, 4))
+      await waits(client, 0)
       const first = host.tile('Custom', 8, 0, 5)
+      await waits(client, 1)
       const rest = Array.from({ length: 40 }, (_, i) => host.tile('Custom', 8, i, 6).catch(() => null))
-      await sleep(5)
-      const t0 = Date.now()
+      await waits(client, 41)
       // still waiting, at the bottom; asked for again, it goes ahead
-      await Promise.all([host.tile('Custom', 8, 0, 5), first])
-      expect(Date.now() - t0).toBeLessThan(200)
-      await Promise.all([...busy, ...rest])
+      const again = host.tile('Custom', 8, 0, 5)
+      net.release()
+      await Promise.all([...busy, first, again, ...rest])
+      expect(net.asked[16]).toBe('/8/0/5')
+      expect(net.asked.filter((path) => path === '/8/0/5')).toHaveLength(1)
     })
-    it('drops the oldest of far more than the map can be waiting for', async () => {
-      // the first answers wait until all 300 are asked for: otherwise a slow machine frees a place while they are
-      const net = slow(30, true)
+    it('drops the oldest of far more than the map can be waiting for, and none of a view’s', async () => {
+      // the first answers wait until all are asked for: otherwise a slow machine frees a place while they are
+      const net = slow(5, true), ALL = 800, LOADS = 16, WAIT = 600
       const { host, client } = hostWith(net.fetch)
       await client.call('services.configure', { customUrl: 'https://tiles.example/{z}/{x}/{y}' })
       let dropped = 0
-      const all = Array.from({ length: 300 }, (_, i) => host.tile('Custom', 9, i, 0).then(() => 'loaded', () => (dropped++, 'dropped')))
-      // 8 are loading and 64 wait
-      await expect.poll(() => dropped, { timeout: 5000 }).toBe(300 - 8 - 64)
-      expect(net.asked.length).toBe(8)
+      const ask = (n: number, y: number) => Array.from({ length: n }, (_, i) => host.tile('Custom', 10, i, y).then(() => 'loaded', () => (dropped++, 'dropped')))
+      // a tilted view's, all at once: until each was waited for, those past the 64th were dropped, and left gaps
+      const view = ask(300, 0)
+      await expect.poll(() => net.asked.length).toBe(LOADS)
+      await sleep(50)
+      expect(dropped).toBe(0)
+      const all = ask(ALL, 1)
+      // 16 are loading and 600 wait
+      await expect.poll(() => dropped, { timeout: 5000 }).toBe(300 + ALL - LOADS - WAIT)
+      expect(net.asked.length).toBe(LOADS)
       net.release()
       const got = await Promise.all(all)
-      expect(got.filter((g) => g === 'loaded').length).toBe(8 + 64)
-      expect(net.asked.length).toBe(8 + 64)
-      // each is looked for on disk first, and a few of those answers overtake others: the newest are kept, but for some at the border
-      expect(got.slice(24, 300 - 64 - 24).every((g) => g === 'dropped')).toBe(true)
-      expect(got.slice(300 - 64 + 24).every((g) => g === 'loaded')).toBe(true)
+      expect((await Promise.all(view)).filter((g) => g === 'loaded').length + got.filter((g) => g === 'loaded').length).toBe(LOADS + WAIT)
+      // each is looked for on disk first, and some of those answers overtake others: the newest are kept, but for some at the border
+      expect(got.slice(0, ALL - WAIT - 100).every((g) => g === 'dropped')).toBe(true)
+      expect(got.slice(ALL - WAIT + 100).every((g) => g === 'loaded')).toBe(true)
+    })
+    it('has the ground’s heights wait for no picture, and drops none of them', async () => {
+      const net = slow(30, true), { host, client } = hostWith(net.fetch)
+      await client.call('services.configure', { customUrl: 'https://tiles.example/{z}/{x}/{y}' })
+      const pictures = Array.from({ length: 20 }, (_, i) => host.tile('Custom', 9, i, 0).catch(() => undefined))
+      await expect.poll(() => net.asked.length).toBe(16)
+      let dropped = 0
+      const heights = Array.from({ length: 100 }, (_, i) => host.tile('Terrarium', 9, i, 0).catch(() => void dropped++))
+      await expect.poll(() => net.asked.length).toBe(16 + 16)
+      net.release()
+      await Promise.all([...pictures, ...heights])
+      expect([net.asked.length, dropped]).toEqual([120, 0])
     })
     it('gives up on a server that does not answer within 5 seconds, as TP, and goes on with the others', async () => {
       const base = await localServer((req, res) => {
@@ -166,7 +191,7 @@ describe('tiles', () => {
       const { host, client } = hostWith(fetch)
       await client.call('services.configure', { customUrl: `${base}/{z}/{x}/{y}` })
       const t0 = Date.now()
-      const hung = Array.from({ length: 8 }, (_, i) => host.tile('Custom', 9, i, 0).then(() => 'loaded', (e: unknown) => String(e)))
+      const hung = Array.from({ length: 16 }, (_, i) => host.tile('Custom', 9, i, 0).then(() => 'loaded', (e: unknown) => String(e)))
       await sleep(5)
       expect(await host.tile('Custom', 8, 0, 0)).not.toBeNull()
       const elapsed = Date.now() - t0

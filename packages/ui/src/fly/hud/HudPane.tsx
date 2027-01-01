@@ -1,6 +1,8 @@
-import { useForm } from '../../stores/form.ts'
+import { can } from '../../stores/browser.ts'
+import { useForm, useMobile } from '../../stores/form.ts'
 import { useMemo, useRef, useState } from 'react'
 import type { VehicleKey } from '@tgcs/core/api/link.ts'
+import { speechDefaults } from '@tgcs/core/api/speech.ts'
 import { fieldInfo, itemList } from '@tgcs/core/state/field-info.ts'
 import { unitMultiplier } from '@tgcs/core/util/units.ts'
 import { Checkbox, Dialog, Field, Menu, prompt, type MenuEntry } from '../../components/index.ts'
@@ -15,6 +17,7 @@ import { onFields, readFields } from '../../stores/vehicles.ts'
 import { usePanelsMoving, useScreenShown } from '../../shell/shown.ts'
 import { HudBackground, useHudVideo } from '../../video/HudBackground.tsx'
 import { OVERLAY } from '../../video/store.ts'
+import { cancelFrame, nextFrame } from '../../map/pace.ts'
 import { pluginMenu, usePluginHud } from '../../plugins/parts.tsx'
 import { GpsDetails } from '../../shell/Gps.tsx'
 import { showWindow } from '../../windows/WindowHost.tsx'
@@ -34,15 +37,15 @@ const changesOf = (vehicle: VehicleKey | undefined): Listen => (changed) => {
   if (vehicle === undefined) return off
   const fast = fastRef(vehicle)
   let seen = fast.current
-  let frame = requestAnimationFrame(function look() {
-    frame = requestAnimationFrame(look)
+  let frame = nextFrame(function look() {
+    frame = nextFrame(look)
     if (fast.current === seen) return
     seen = fast.current
     changed()
   })
   return () => {
     off()
-    cancelAnimationFrame(frame)
+    cancelFrame(frame)
   }
 }
 const noFields: Readonly<Record<string, unknown>> = {}
@@ -67,8 +70,8 @@ export function useHud(clear = false, live = true) {
   // a phone has both right beside it
   const phone = useForm((s) => s.form === 'phone')
   const items = useSettingsFrom(ITEM)
-  const [warnVolts] = useSetting('speechbatteryvolt', 0)
-  const [warnPercent] = useSetting('speechbatterypercent', 0)
+  const [warnVolts] = useSetting('speechbatteryvolt', speechDefaults.speechbatteryvolt)
+  const [warnPercent] = useSetting('speechbatterypercent', speechDefaults.speechbatterypercent)
   const [cellCount] = useSetting('HUD_batterycellcount', 4)
   const [showCells] = useSetting('HUD_showbatterycell', false)
   // on until it is turned off, by the maintainer
@@ -132,7 +135,8 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
   const [menu, setMenu] = useState<{ x: number; y: number }>()
   const [picking, setPicking] = useState(false)
   const [gps, setGps] = useState<Element>()
-  const vehicle = useSelectedKey()
+  // the mobile interface gives the HUD its shape, and has no windows of their own
+  const vehicle = useSelectedKey(), touch = useMobile()
 
   const plugins = usePluginHud(options)
 
@@ -149,7 +153,7 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
   const entries: MenuEntry[] = [
     { label: 'HUD Style', items: hudViews.map((v) => ({ label: v.label, checked: view === v, onSelect: () => writeSetting(STYLE, v.label) })) },
     ...(view.menu?.(choices) ?? []),
-    { label: 'Aspect Ratio', items: aspects.map((a) => ({ label: a.label, checked: chosen === a.id, onSelect: () => setAspect(a.id) })) },
+    ...(touch ? [] : [{ label: 'Aspect Ratio', items: aspects.map((a) => ({ label: a.label, checked: chosen === a.id, onSelect: () => setAspect(a.id) })) }]),
     ...itemsMenu,
     ...plugins.itemsMenu,
     { label: 'User Items', onSelect: () => setPicking(true) },
@@ -161,7 +165,7 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
   ]
   return (
     <>
-      <HudBackground free={aspect === 'free'} />
+      <HudBackground free={touch || aspect === 'free'} />
       <View data={data} options={plugins.options} onPaint={plugins.onPaint} hidden={video && !marks} smooth={smooth} of={vehicle} paused={!live}
         onZone={(zone, at) => {
           if (plugins.onZone(zone)) return
@@ -173,7 +177,7 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
           e.preventDefault()
           setMenu({ x: e.clientX, y: e.clientY })
         }}
-        {...(!popOut && { onDoubleClick: popOutHud })} />
+        {...(!popOut && !touch && can.windows && { onDoubleClick: popOutHud })} />
       {menu && <Menu entries={entries} anchor={menu} label="HUD" onClose={() => setMenu(undefined)} />}
       {gps && vehicle !== undefined && <GpsDetails vehicle={vehicle} anchor={gps} inject={!popOut} onClose={() => setGps(undefined)} />}
       {picking && <UserItems onClose={() => setPicking(false)} />}

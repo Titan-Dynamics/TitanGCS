@@ -6,6 +6,7 @@ import { Button, confirm, Dialog, Field, Pad, prompt, Segmented, Select, showErr
 import { Popover } from '../../components/Popover.tsx'
 import { ask } from '../../components/dialogs.tsx'
 import { link, readField, readSetting, readUnits, services, useLinks, useVehicles, writeSetting } from '../../stores/index.ts'
+import { isLevel } from '../../stores/vehicles.ts'
 import type { LngLat } from '../../map/MapView.tsx'
 import { parseCoords } from '../../map/coords.ts'
 import { isMobile } from '../../stores/form.ts'
@@ -124,17 +125,20 @@ export async function setAltitude(): Promise<void> {
     await run('Set altitude', () => link.call('vehicle.guided', { vehicle: v.key, lat: guided.lat, lng: guided.lng, ...to }))
 }
 
+/** the vehicles that a double click has sent somewhere since they connected */
+const doubled = new Set<string>()
 /**
- * Go here: asks for the altitude every time, where the press was. `quick`, a double click, does not: it goes at the last
- * target's, or at the one the vehicle flies at. On the ground with neither there is none to go by, and it asks.
+ * Go here: asks for the altitude every time, where the press was. `quick`, a double click, asks a vehicle's the first time
+ * alone, and goes at the last target's after that. What goes on the ground or the water has none, and goes at once.
  */
 export async function flyToHere(at: LngLat, from?: Point, quick = false): Promise<void> {
   const v = await target()
   if (!v) return
   if (isMobile()) return begin(v, at)
-  const to = (quick ? guidedAlt(v) ?? flownAlt(v) : undefined) ?? (await askAlt(v, from))
+  if (isLevel(v)) return void (await sendTo(v.key, at, 0, REL))
+  const to = (quick && doubled.has(v.key) ? guidedAlt(v) : undefined) ?? (await askAlt(v, from))
   if (!to || to.alt === 0) return
-  await sendTo(v.key, at, to.alt, to.frame)
+  if ((await sendTo(v.key, at, to.alt, to.frame)) && quick) doubled.add(v.key)
 }
 
 /** On touch nothing goes there yet: the point is shown with the altitude, to be moved, and a slide sends it. */
@@ -142,6 +146,7 @@ function begin(v: VehicleInfo, at: LngLat, alt?: number): void {
   // flying, it starts with the altitude it is at: one kept from another day would send it down
   const known = guidedAlt(v) ?? flownAlt(v)
   navigate('fly')
+  if (isLevel(v)) return useTouchState.setState({ ring: undefined, up: false, going: { at, alt: 0, frame: REL } })
   useTouchState.setState({ ring: undefined, up: false, going: {
     at, alt: alt || known?.alt || Number(readSetting('guided_alt', '')) / readUnits().alt.multiplier || (v.firmware === 'ArduCopter2' ? 10 : 100),
     frame: known?.frame ?? readSetting('guided_alt_frame', REL as number),
@@ -152,20 +157,21 @@ export async function sendTo(vehicle: string, at: LngLat, alt: number, frame: nu
   return run('Go here', () => link.call('vehicle.guided', { vehicle, lat: at.lat, lng: at.lng, alt, frame }))
 }
 
-/** Go to coords: 'lat;long;alt' in the planner's unit, or 'lat;long', which asks for the altitude. */
+/** Go to coords: 'lat;long;alt' in the planner's unit, or 'lat;long', which asks for the altitude of what has one. */
 export async function flyToCoords(): Promise<void> {
   const v = await target()
   if (!v) return
+  const level = isLevel(v)
   const text = await prompt({
-    title: 'Enter Fly To Coords', label: "Please enter the coords 'lat;long;alt' or 'lat;long'", action: 'Fly To',
+    title: level ? 'Go to coords' : 'Enter Fly To Coords', label: level ? "Please enter the coords 'lat;long'" : "Please enter the coords 'lat;long;alt' or 'lat;long'", action: level ? 'Go here' : 'Fly To',
     check: (t) => (parseCoords(t) ? undefined : 'These are not coordinates'),
   })
   const p = text === null ? undefined : parseCoords(text)
   if (!p) return
   const typed = p.alt === undefined ? undefined : p.alt / readUnits().alt.multiplier
   if (isMobile()) return begin(v, p, typed)
-  const to = typed === undefined ? await askAlt(v) : { alt: typed, frame: guidedAlt(v)?.frame ?? readSetting('guided_alt_frame', REL as number) }
-  if (!to || to.alt === 0) return
+  const to = level ? { alt: 0, frame: REL } : typed === undefined ? await askAlt(v) : { alt: typed, frame: guidedAlt(v)?.frame ?? readSetting('guided_alt_frame', REL as number) }
+  if (!to || (to.alt === 0 && !level)) return
   await run('Go to coords', () => link.call('vehicle.guided', { vehicle: v.key, lat: p.lat, lng: p.lng, alt: to.alt, frame: to.frame }))
 }
 

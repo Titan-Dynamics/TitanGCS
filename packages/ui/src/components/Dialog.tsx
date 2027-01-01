@@ -1,6 +1,7 @@
 import './Dialog.css'
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { useLeave } from '../theme/motion.ts'
+import { can } from '../stores/browser.ts'
 import { useForm } from '../stores/form.ts'
 import { Button, IconButton, type ButtonProps } from './Button.tsx'
 import { Checkbox } from './Checkbox.tsx'
@@ -175,7 +176,7 @@ export function Dialog({ title, subtitle, onClose, onPopOut, children, footer, w
         {subtitle !== undefined && <span className="s12 t2 el">{subtitle}</span>}
         <span className="grow" />
         {bar && <IconButton icon="minus" label="Minimize" onClick={bar.minimize} />}
-        {onPopOut && form === 'full' && <IconButton icon="pop" label="Pop Out" onClick={onPopOut} />}
+        {onPopOut && form === 'full' && can.windows && <IconButton icon="pop" label="Pop Out" onClick={onPopOut} />}
         {onClose && !page && <IconButton icon="x" label="Close" onClick={onClose} />}
       </header>}
       {children !== undefined && <div className="wb">{children}</div>}

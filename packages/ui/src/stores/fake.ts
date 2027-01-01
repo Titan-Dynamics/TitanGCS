@@ -1,6 +1,6 @@
 // A link host that is not there: plausible vehicles, for building screens and for screenshots.
 // `&params=all` gives the vehicles every parameter ArduPilot's documentation names, some 3000.
-// `?fake=1` has one quad in Auto; `?fake=3` two links and three vehicles; `?fake=0` nothing connected.
+// `?fake=1` has one quad in Auto; `?fake=3` two links and three vehicles; `?fake=0` nothing connected. `&type=10`: the quad says it is a rover (MAV_TYPE).
 import type { desktopMethods, DesktopEvents } from '@tgcs/core/api/desktop.ts'
 import { desktopMethods as desktopSchema } from '@tgcs/core/api/desktop.ts'
 import { linkMethods, vehicleKey, type CommandResult, type FastState, type LinkEvents, type LinkInfo, type StatusMessage, type VehicleInfo } from '@tgcs/core/api/link.ts'
@@ -82,7 +82,7 @@ const item = (command: number, x: number, y: number, alt: number, p1 = 0): Missi
 function craft(linkId: string, sysid: number, plane: boolean, path: Craft['path'], armed: boolean, mode: string, battery: number): Craft {
   return {
     info: {
-      key: vehicleKey(linkId, sysid, 1), linkId, sysid, compid: 1, type: plane ? 1 : 2, autopilot: 3, firmware: plane ? 'ArduPlane' : 'ArduCopter2',
+      key: vehicleKey(linkId, sysid, 1), linkId, sysid, compid: 1, type: plane ? 1 : Number(new URLSearchParams(globalThis.location?.search).get('type') ?? 2), autopilot: 3, firmware: plane ? 'ArduPlane' : 'ArduCopter2',
       versionString: plane ? 'ArduPlane V4.6.0' : 'ArduCopter V4.6.0', serialString: 'CubeOrangePlus 003A0028 30355114', frameString: plane ? '' : 'QUAD/X', paramCount: 0, canNode: false, capabilities: 0xffff,
       ...(mode === 'Auto' && { visited: [1, 2, 3, 4] }),
     },
@@ -275,7 +275,11 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
     'vehicle.setAltOffset': () => undefined,
     'link.setProtocol': () => undefined,
     'state.customFields': () => ({}),
-    'vehicle.guided': () => undefined,
+    'vehicle.guided': ({ vehicle, ...to }) => {
+      const { info } = find(vehicle)
+      info.guided = { command: 16, p1: 0, p2: 0, p3: 0, p4: 0, ...to }
+      server.emit('vehicle', info)
+    },
     'vehicle.setAlt': () => ok,
     'vehicle.reboot': () => ok,
     'vehicle.getHome': () => home,
@@ -401,6 +405,8 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
     'swarm.goTo': () => undefined,
     'inspector.watch': ({ vehicle, names, watcher }) => void watched.set(watcher, { vehicle, names }),
     'host.configure': () => undefined,
+    'speech.configure': () => undefined,
+    'share.dashboard': () => undefined,
   } satisfies Partial<Handlers<typeof linkMethods>>
   const rest = Object.fromEntries(Object.keys(linkMethods).map((name) => [name, () => unavailable(name)])) as unknown as Handlers<typeof linkMethods>
   const server = serve<typeof linkMethods, LinkEvents>(port, linkMethods, recorded({ ...rest, ...setupHandlers((e, d) => server.emit(e, d)), ...optionalHandlers((e, d) => server.emit(e, d)), ...extras.handlers, ...outputsHandlers((e, d) => server.emit(e, d as never)), ...handlers }))

@@ -6,6 +6,8 @@ interface NativeLinks {
   list(): Promise<{ ports: NativePort[]; addresses: string[] }>
   openUsb(o: { device: string; port: number; baud: number }): Promise<{ id: string }>
   openNet(o: { kind: string; host: string; port: number; localPort?: number }): Promise<{ id: string }>
+  /** neither where the person chose no place */
+  saveFile(o: { name: string }): Promise<{ id?: string; name?: string }>
   write(o: { id: string; data: string }): Promise<void>
   close(o: { id: string }): Promise<void>
   keepRunning(o: { on: boolean; text: string }): Promise<void>
@@ -17,7 +19,14 @@ interface NativeLinks {
 }
 
 export const fromBase64 = (text: string): Uint8Array => Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
-export const toBase64 = (data: Uint8Array): string => btoa(String.fromCharCode(...data))
+export function toBase64(data: Uint8Array): string {
+  let text = ''
+  // as many at once as a call takes
+  for (let at = 0; at < data.length; at += 0x8000) text += String.fromCharCode(...data.subarray(at, at + 0x8000))
+  return btoa(text)
+}
+/** how much of a file goes over at once */
+const PART = 512 * 1024
 
 export async function startNative(plugin: NativeLinks = registerPlugin<NativeLinks>('NativeLinks')): Promise<NativeHost> {
   const lines = new Map<string, { onData(d: Uint8Array): void; onGone(why: string): void }>()
@@ -50,6 +59,17 @@ export async function startNative(plugin: NativeLinks = registerPlugin<NativeLin
           early.delete(id)
         },
       }
+    },
+    async save(name, dataFor) {
+      const { id, name: as = name } = await plugin.saveFile({ name })
+      if (id === undefined) return null
+      try {
+        const data = dataFor(as)
+        for (let at = 0; at < data.size; at += PART) await plugin.write({ id, data: toBase64(new Uint8Array(await data.slice(at, at + PART).arrayBuffer())) })
+      } finally {
+        await plugin.close({ id })
+      }
+      return as
     },
     onUsb: (changed) => void plugin.addListener('usb', changed),
     keepRunning: (on, text) => plugin.keepRunning({ on, text }),

@@ -211,6 +211,28 @@ test.describe('main to the page', () => {
     await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]!.webContents.forcefullyCrashRenderer() })
     await expect.poll(there, { timeout: 20_000 }).toBeGreaterThan(before)
   })
+  test.describe('a part of the frame that fails', () => {
+    test.use({ query: 'fake=1', settings: { ModeSelectorPinned: 'Loiter,made up', CoT_share: 'False' }, provokes: /made up/ })
+    test('says so in its place, leaves the rest as it was, and comes back by itself', async ({ started: { page } }) => {
+      const modes = page.getByRole('group', { name: 'Pinned modes' }), failed = page.getByRole('button', { name: 'Top bar stopped working' })
+      await expect(modes).toBeVisible()
+      // the top bar reads the modes that were pinned as it is drawn
+      await page.evaluate(() => {
+        const own = Reflect.get(String.prototype, 'split') as (...a: unknown[]) => string[], w = window as { mend?: () => void }
+        String.prototype.split = function (this: string, ...a: unknown[]) {
+          if (this.includes('made up')) throw new Error('made up')
+          return own.apply(this, a)
+        } as typeof String.prototype.split
+        w.mend = () => { String.prototype.split = own as typeof String.prototype.split }
+      })
+      await page.evaluate(() => { document.querySelector<HTMLElement>('header.top button')?.focus() })
+      await resize(page, 1010, 700)
+      await expect(failed).toBeVisible()
+      await expect(page.getByRole('application', { name: 'Map' }).first()).toBeVisible()
+      await page.evaluate(() => { (window as { mend?: () => void }).mend?.() })
+      await expect(modes).toBeVisible({ timeout: 15_000 })
+    })
+  })
   test('no window can be seen while testing', async ({ started: { app } }) => {
     // on Windows it is shown, for it is drawn at full speed only then: outside of every screen (main/windows.ts away)
     const seen = await app.evaluate(({ BrowserWindow, screen }) => BrowserWindow.getAllWindows().filter((w) => {

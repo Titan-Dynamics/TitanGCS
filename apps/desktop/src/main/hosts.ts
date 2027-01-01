@@ -25,7 +25,8 @@ export class Host {
 
   #start(): void {
     const started = Date.now()
-    const child = utilityProcess.fork(this.#entry, this.#args(), { serviceName: `TitanGCS ${this.name}`, stdio: 'pipe' })
+    // Node reads files and unpacks on four threads of its own: a view of the map has hundreds of tiles on the disk at once
+    const child = utilityProcess.fork(this.#entry, this.#args(), { serviceName: `TitanGCS ${this.name}`, stdio: 'pipe', env: { ...process.env, UV_THREADPOOL_SIZE: process.env['UV_THREADPOOL_SIZE'] ?? '16' } })
     this.#child = child
     for (const [out, from] of [[process.stdout, child.stdout], [process.stderr, child.stderr]] as const) from?.on('data', (d: Buffer) => {
       out.write(d)

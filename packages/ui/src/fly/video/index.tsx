@@ -6,6 +6,7 @@ import { useNetwork } from '../../connection/auto-connect.ts'
 import { DesktopDownload } from '../../connection/DesktopDownload.tsx'
 import { keysText } from '../../shell/shortcut-list.ts'
 import { inBrowser } from '../../stores/browser.ts'
+import { useMobile } from '../../stores/form.ts'
 import { desktop, services, useSetting, writeSetting } from '../../stores/index.ts'
 import { useFromLaptop } from '../../video/feed.ts'
 import { presets } from '../../video/presets.ts'
@@ -183,7 +184,7 @@ function Devices({ devices: d }: { devices: ReturnType<typeof useCaptureDevices>
 /** What the HUD draws over the video. */
 function Display() {
   const [marks, setMarks] = useSetting(OVERLAY, true)
-  const [color, setColor] = useSetting('hudcolor', '')
+  const [color, setColor] = useSetting('hudcolor', ''), touch = useMobile()
   // Until one is chosen the HUD has the theme's own (hud.text), white: the list says which of its names that is, and
   // choosing that one is choosing none. TP's is LightGray until one is chosen, by the maintainer white.
   const theme = useTokens((s) => s.all)
@@ -194,7 +195,7 @@ function Display() {
   const now = color || own
   return (
     <Card title="Display">
-      <Checkbox checked={marks} onChange={setMarks}>{`HUD Overlay (${keysText('Alt+H')})`}</Checkbox>
+      <Checkbox checked={marks} onChange={setMarks}>{touch ? 'HUD Overlay' : `HUD Overlay (${keysText('Alt+H')})`}</Checkbox>
       <div className="vrows">
         <Line name="OSD Color"><i className="vswatch" style={{ background: now.toLowerCase() }} /><Select onCard label="OSD Color" options={netColors.map((c) => ({ value: c, label: c === own ? `${spaced(c)} (default)` : spaced(c) }))} value={now} onChange={(c) => setColor(c === own ? '' : c)} width="100%" /></Line>
       </div>

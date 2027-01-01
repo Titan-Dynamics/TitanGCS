@@ -1,7 +1,7 @@
 import { CUSTOM, DAY, GOLDEN_HOUR, HOUR_DEFAULT, NIGHT, OFF, REALTIME } from '@tgcs/core/map3d/daylight.ts'
 import { ELEVATION_SOURCES } from '@tgcs/core/api/services.ts'
 import { SHOW_COT } from '../../map/tak.tsx'
-import { ELEVATION_SOURCE, elevationSource } from '@tgcs/core/api/services-config.ts'
+import { ELEVATION_DEFAULT, ELEVATION_SOURCE, elevationSource } from '@tgcs/core/api/services-config.ts'
 import { TfrStatus } from '../../map/airspace/Airspace.tsx'
 import { ADSB_MOST, ADSB_MOST_DEFAULT, ADSB_MODELS } from '../../map/airspace/traffic.ts'
 import { showWindow } from '../../windows/WindowHost.tsx'
@@ -13,12 +13,17 @@ import { desktop, readSetting, useSetting, useSettingsFrom, writeSetting } from 
 import { HEIGHTS } from '../../map/wind.ts'
 import { WIND_HEIGHT } from '../../map/use-wind.ts'
 import { TRACKPAD } from '../../map/camera.ts'
+import { RIGHT_DRAG } from '../../map/right-button.ts'
 import { HAZE, HAZE_DEFAULT } from '../../map/sky.ts'
 import { CLOUDS, useCloudKind } from '../../map/cloud-setting.ts'
 import { HOUR, TIME_OF_DAY } from '../../map/daylight.ts'
 import { allKeys as all3D, COLOR, COLOR2, defaults as in3D, hasOwnColors, keys as keys3D, toArgb, useMap3D } from '../../map3d/settings.ts'
 import { COORD_SYSTEMS, coordSystem } from '../../map/coords.ts'
 import { css } from '../../theme/tokens.ts'
+import { FULL, LIMITED, QUALITY, useLimited } from '../../map/quality.ts'
+import { can } from '../../stores/browser.ts'
+import { useMobile } from '../../stores/form.ts'
+import { STATS } from './Nerds.tsx'
 
 /**
  * Each line with the setting that draws it. TP's window has Direction to WP and Target Heading the other way round: there,
@@ -39,7 +44,7 @@ const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
   'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'MapType', ELEVATION_SOURCE, 'mapCache',
   'Weather_Wind', WIND_HEIGHT, CLOUDS, TIME_OF_DAY, HOUR, 'Weather_Rain', 'showairports', 'ShowNoFly', SHOW_COT, 'showtfr', 'enableadsb', ADSB_MOST, ADSB_MODELS, 'ClickSwapMAV',
-  ...all3D.filter((k) => k !== keys3D.hud), HAZE, TRACKPAD,
+  ...all3D.filter((k) => k !== keys3D.hud), HAZE, TRACKPAD, RIGHT_DRAG, STATS, QUALITY,
 ]
 /**
  * The one map's settings: TP's Map2DSettingsDialog.cs and what the tilted map takes of its Map3DSettingsDialog.cs.
@@ -53,13 +58,17 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   const [tip, setTip] = useSetting('mapicondesc', '')
   const [system, setSystem] = useSetting('Map2D_CoordinateSystem', 'GEO')
   const [track, setTrack] = useSetting('NUM_tracklength', 200)
-  const [elevation, setElevation] = useSetting(ELEVATION_SOURCE, 'SRTM')
+  const [elevation, setElevation] = useSetting<string>(ELEVATION_SOURCE, ELEVATION_DEFAULT)
   const [access, setAccess] = useSetting('mapCache', 'ServerAndCache')
   const [clouds, setClouds] = useCloudKind()
   const [time, setTime] = useSetting(TIME_OF_DAY, OFF as string), [hour, setHour] = useSetting(HOUR, HOUR_DEFAULT)
   const [wind] = useSetting('Weather_Wind', false), [windHeight, setWindHeight] = useSetting(WIND_HEIGHT, 'Auto')
   const [traffic, setTraffic] = useSetting('enableadsb', false)
   const [most, setMost] = useSetting(ADSB_MOST, ADSB_MOST_DEFAULT)
+  // Limited has no clouds, no time of day and no models of the aircraft: what was chosen is there again with Full
+  const limited = useLimited()
+  // the mobile interface's map has no room for the wind's dial, the position and the stats, and is turned by fingers
+  const touch = useMobile()
   const saved = useSettingsFrom('mapicondesc_default')['mapicondesc_default'] ?? tooltipDefault
   const tooltip = async (on: boolean) => {
     if (!on) return setTip('')
@@ -70,7 +79,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   }
   return (
     <Dialog title="Map settings" width={640} onClose={onClose}
-      footer={<><Button variant="primary" onClick={onClose}>Close</Button><Button onClick={() => { for (const k of keys) writeSetting(k, null) }}>Reset</Button></>}>
+      footer={<><Button variant="primary" onClick={onClose}>Close</Button><Button variant="danger-text" onClick={() => { for (const k of keys) writeSetting(k, null) }}>Reset</Button><Toggle label="Smooth movement" setting={keys3D.smooth} /></>}>
       {/* one under the other where two have no room, as on a phone */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 270px), 1fr))', gap: 20, alignItems: 'start' }}>
         <div className="col g16">
@@ -81,7 +90,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
                 <Toggle label={label} setting={key} />
               </div>
             ))}
-            <Line label="Line length"><NumberField value={length} onChange={setLength} min={0} max={2000} step={10} width={110} unit="px" aria-label="Line length" /></Line>
+            <Line label="Line length (px)"><NumberField value={length} onChange={setLength} min={0} max={2000} step={10} width={110} aria-label="Line length (px)" /></Line>
           </Group>
           <Group title="Vehicle">
             <Amount label="Camera FoV" setting={keys3D.fov} first={in3D.fov} min={30} max={120} step={5} decimals={0} unit="°" />
@@ -90,22 +99,24 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <ModelColors />
             <Line label="Other vehicles"><Select label="Other vehicles" value={others === 'Normal' ? others : 'Transparent'} onChange={setOthers} width={150} options={['Normal', 'Transparent'].map((v) => ({ value: v, label: v }))} /></Line>
             <Checkbox checked={tip !== ''} onChange={(on) => void tooltip(on)}>Show a tooltip on the vehicle</Checkbox>
-            <Toggle label="Smooth movement" setting={keys3D.smooth} />
-            <Toggle label="Trackpad controls" setting={TRACKPAD} />
+            {!touch && <>
+              <div className="fx g6"><Toggle label="Right-click to tilt/rotate" setting={RIGHT_DRAG} off none={limited} /><Info text="Usually done by dragging with the middle button. Useful without one, or without a trackpad." /></div>
+              <Toggle label="Trackpad 3D controls" setting={TRACKPAD} none={limited} />
+            </>}
           </Group>
           <Group title="On the map">
             <div className="fx g6"><Toggle label="Click on waypoint to go there" setting="Map2D_ClickWaypointGoThere" /><Info text="Makes it the current waypoint and switches to Auto, after asking." /></div>
-            <Toggle label="Wind compass" setting="Map2D_ShowWind" />
+            {!touch && <Toggle label="Wind compass" setting="Map2D_ShowWind" />}
             <Toggle label="Mission progress" setting="Map2D_ShowMissionProgress" />
-            <Toggle label="Position" setting="Map2D_ShowPosition" />
+            {!touch && <Toggle label="Position" setting="Map2D_ShowPosition" />}
             <Line label="Coordinates"><Select label="Coordinates" value={coordSystem(system)} onChange={setSystem} width={110} options={COORD_SYSTEMS.map((v) => ({ value: v, label: v }))} /></Line>
           </Group>
         </div>
         <div className="col g16">
           <Group title="Map">
             <Line label="Type"><ProviderPicker /></Line>
-            <Line label="Elevation" info="Not the terrain sent to vehicles."><Select label="Elevation" value={elevationSource(elevation)} onChange={setElevation} width={150} options={ELEVATION_SOURCES.map((v) => ({ value: v, label: v }))} /></Line>
-            <Line label="Track length"><NumberField value={track} onChange={setTrack} min={100} max={200000} step={100} width={110} aria-label="Track length" /></Line>
+            <Line label="Elevation" info="Ground heights for the map. Fused: SRTM up close, Mapzen farther out and where SRTM has none. SRTM: 30 m detail, large downloads. Mapzen: worldwide, small downloads. Vehicles are always sent SRTM."><Select label="Elevation" value={elevationSource(elevation)} onChange={setElevation} width={150} options={ELEVATION_SOURCES.map((v) => ({ value: v, label: v }))} /></Line>
+            <Line label="Track length (points)"><NumberField value={track} onChange={setTrack} min={100} max={200000} step={100} width={110} aria-label="Track length (points)" /></Line>
             <Line label="Map access"><Select label="Map access" value={access} onChange={setAccess} width={150} options={[{ value: 'ServerAndCache', label: 'Server and cache' }, { value: 'ServerOnly', label: 'Server only' }, { value: 'CacheOnly', label: 'Cache only' }]} /></Line>
             <div className="fx g8">
               <Button className="grow" onClick={() => void openCache()}>Cache folder</Button>
@@ -119,30 +130,34 @@ export function MapSettings({ onClose }: { onClose(): void }) {
               <Toggle label="Rain" setting="Weather_Rain" off />
             </div>
             {wind && <Under><span>Wind height:</span><Select label="Wind height" value={windHeight} onChange={setWindHeight} width={150} options={['Auto', ...HEIGHTS.map((h) => String(h.height))].map((v) => ({ value: v, label: v === 'Auto' ? v : `${v} m` }))} /></Under>}
-            <Line label="Clouds"><Select label="Clouds" value={clouds} onChange={setClouds} width={182} options={[{ value: 'Off', label: 'Off' }, { value: 'Decorative', label: 'Decorative' }, { value: 'Realtime', label: 'Realtime' }]} /></Line>
-            <Line label="Time of day">
-              <Select label="Time of day" value={time} onChange={setTime} width={182} options={[
+            <Line label="Clouds" off={limited}><Select label="Clouds" disabled={limited} value={limited ? 'Off' : clouds} onChange={setClouds} width={182} options={[{ value: 'Off', label: 'Off' }, { value: 'Decorative', label: 'Decorative' }, { value: 'Realtime', label: 'Realtime' }]} /></Line>
+            <Line label="Time of day" off={limited}>
+              <Select label="Time of day" disabled={limited} value={limited ? OFF : time} onChange={setTime} width={182} options={[
                 { value: OFF, label: 'Off' }, { value: DAY, label: 'Day' }, { value: GOLDEN_HOUR, label: 'Golden hour' }, { value: NIGHT, label: 'Night' }, { value: REALTIME, label: 'Realtime' }, { value: CUSTOM, label: 'Custom' },
               ]} />
             </Line>
-            {time === CUSTOM && <Under><span className="mono">{`${String(hour).padStart(2, '0')}:00`}</span><span className="grow fx"><Slider label="Hour of the day" value={hour} min={0} max={23} step={1} onChange={setHour} /></span></Under>}
-            <Amount label="Haze" setting={HAZE} first={HAZE_DEFAULT} min={0} max={100} step={10} decimals={0} unit="%" />
+            {time === CUSTOM && !limited && <Under><span className="mono">{`${String(hour).padStart(2, '0')}:00`}</span><span className="grow fx"><Slider label="Hour of the day" value={hour} min={0} max={23} step={1} onChange={setHour} /></span></Under>}
+            <Amount label="Haze" setting={HAZE} first={HAZE_DEFAULT} min={0} max={100} step={10} decimals={0} unit="%" off={limited} />
           </Group>
           <Group title="Overlays">
             <Toggle label="Airports" setting="showairports" />
             <Toggle label="No-fly zones" setting="ShowNoFly" />
-            <Toggle label="Cursor on Target" setting={SHOW_COT} />
+            {can.ports && <Toggle label="Cursor on Target" setting={SHOW_COT} />}
             <div className="fx g12" style={{ alignItems: 'center' }}>
               <Checkbox checked={traffic} onChange={(on) => void (on ? askTraffic() : Promise.resolve(true)).then((yes) => yes && setTraffic(on))}>ADS-B traffic</Checkbox>
               {/* how many at most, the nearest to the vehicle or to the middle of the map (by the maintainer) */}
               {traffic && <NumberField small aria-label="Most aircraft" start="Max" data-tip="Most aircraft shown, the nearest" value={most} min={1} max={2000} step={10} decimals={0} width={100} onChange={setMost} />}
             </div>
-            {traffic && <Under><Toggle label="Always show 3D models" setting={ADSB_MODELS} off /></Under>}
+            {traffic && <Under><Toggle label="Always show 3D models" setting={ADSB_MODELS} off none={limited} /></Under>}
             <Toggle label="TFRs (US temporary flight restrictions)" setting="showtfr" />
             <TfrStatus />
           </Group>
           <Group title="Swarm">
             <Toggle label="Click on vehicle to select" setting="ClickSwapMAV" off />
+          </Group>
+          <Group title="System">
+            <Line label="Quality" info="Limited is for slow computers: a flat 2D map, north up, with vehicles and ADS-B aircraft as flat icons. It has wind and rain, but no terrain, clouds or time of day, and at most 30 frames a second. Full has everything."><Select label="Quality" value={limited ? LIMITED : FULL} onChange={(v) => writeSetting(QUALITY, v)} width={150} options={[{ value: LIMITED, label: 'Limited' }, { value: FULL, label: 'Full' }]} /></Line>
+            {!touch && <Toggle label="Stats for nerds" setting={STATS} off />}
           </Group>
         </div>
       </div>
@@ -163,9 +178,9 @@ async function askTraffic(): Promise<boolean> {
   writeSetting('adsbserverv2', server)
   return true
 }
-function Amount({ label, setting, first, ...o }: { label: string; setting: string; first: number; min: number; max: number; step: number; decimals: number; unit: string }) {
+function Amount({ label, setting, first, off = false, ...o }: { label: string; setting: string; first: number; min: number; max: number; step: number; decimals: number; unit: string; off?: boolean }) {
   const [value, set] = useSetting(setting, first)
-  return <Line label={label}><NumberField value={value} onChange={set} {...o} width={110} steppers aria-label={label} /></Line>
+  return <Line label={label} off={off}><NumberField value={value} onChange={set} {...o} width={110} steppers disabled={off} aria-label={label} /></Line>
 }
 /**
  * The vehicles' two colors, kept as .NET's Color.ToArgb writes them; the theme's until one is picked, and again when a theme is
@@ -191,9 +206,10 @@ function ModelFile() {
     </>
   )
 }
-function Toggle({ label, setting, off = false }: { label: string; setting: string; off?: boolean }) {
+/** `none`: it is off for now, and can't be turned on, whatever was chosen */
+function Toggle({ label, setting, off = false, none = false }: { label: string; setting: string; off?: boolean; none?: boolean }) {
   const [on, set] = useSetting(setting, !off)
-  return <Checkbox checked={on} onChange={set}>{label}</Checkbox>
+  return <Checkbox checked={on && !none} disabled={none} onChange={set}>{label}</Checkbox>
 }
 const Group = ({ title, info, children }: { title: string; info?: string; children: React.ReactNode }) => <section className="col g8"><div className="fx g6"><h3 className="h3">{title}</h3>{info && <Info text={info} />}</div>{children}</section>
 /** `off`: what it is for can't be changed now, and its name is as gray as that */

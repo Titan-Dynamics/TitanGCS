@@ -6,7 +6,7 @@ import { readField, services, useField, useSelectedKey, useSetting, useUnits } f
 import { nearArea } from './area.ts'
 import { circlePoints, collection, GeoLayer, lineFeature } from './layers.tsx'
 import { useMap, type LngLat } from './MapView.tsx'
-import { COLORS, colorSource, LOWEST } from './terrain.ts'
+import { COLORS, setColors } from './terrain.ts'
 import { slot } from '../theme/tokens.ts'
 
 interface Home { lat: number; lng: number; alt: number }
@@ -35,19 +35,18 @@ export function PropagationLayer({ home: given }: { home?: Home | undefined }) {
 }
 
 const ID = 'terrain-colors'
-/** The lowest and the highest ground near by in view, which the colors go between, as the map comes to rest or goes on; `far`: from too far out for heights. */
-function useHeights(map: GlMap, wanted: boolean): { range: ReturnType<typeof heightRange>; far: boolean } {
+/** The lowest and the highest ground near by in view, which the colors go between, as the map comes to rest or goes on. */
+function useHeights(map: GlMap, wanted: boolean): ReturnType<typeof heightRange> {
   const [range, setRange] = useState<ReturnType<typeof heightRange>>()
-  const [far, setFar] = useState(false)
   useEffect(() => {
+    if (!wanted) return
     const abort = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined, busy = false, again = false
     const look = async () => {
-      // the map's tiles of 256 pixels are a zoom deeper than it is
-      const out = map.getZoom() < LOWEST - 1
-      setFar(out)
-      if (!wanted || out) return
-      const g = await services.call('elevation.grid', { area: nearArea(map), columns: 64, rows: 64 }, { signal: abort.signal })
+      const ask = { area: nearArea(map), columns: 64, rows: 64 }, o = { signal: abort.signal }
+      let g = await services.call('elevation.grid', ask, o)
+      // from far out, of the world's own tiles, as the ground there
+      if (g.tooWide) g = await services.call('elevation.grid', { ...ask, coarse: true }, o)
       if (abort.signal.aborted) return
       setRange((was) => {
         const now = heightRange(g.heights) ?? was
@@ -82,7 +81,7 @@ function useHeights(map: GlMap, wanted: boolean): { range: ReturnType<typeof hei
       off()
     }
   }, [map, wanted])
-  return { range, far }
+  return range
 }
 
 /** The ground in colors by its height, from the tiles of heights it is made of: near and far, from above and tilted, and at each altitude at once. */
@@ -95,7 +94,7 @@ function TerrainColors({ mode }: { mode: 'clearance' | 'height' }) {
   const [high] = useSetting('Propagation_Maxalt', 400)
   // a tenth of a meter is finer than the colors
   const altitude = Math.round(useField('altasl', 0) * 10) / 10
-  const { range: seen, far } = useHeights(map, mode === 'height' && !band)
+  const seen = useHeights(map, mode === 'height' && !band)
   const range = band ? { low, high } : seen
   const colors = useMemo(() => (mode === 'clearance' ? clearanceColors(altitude, clearance) : range && heightColors(range.low, range.high, band)), [mode, altitude, clearance, range?.low, range?.high, band])
   const latest = useRef(colors)
@@ -103,11 +102,11 @@ function TerrainColors({ mode }: { mode: 'clearance' | 'height' }) {
   useEffect(() => {
     const remove = () => {
       if (map.getLayer(ID)) map.removeLayer(ID)
-      if (map.getSource(COLORS)) map.removeSource(COLORS)
+      setColors(map, false)
     }
     const place = () => {
       remove()
-      map.addSource(COLORS, colorSource())
+      setColors(map, true)
       // over the base map and under everything else
       const above = map.getStyle().layers.find((l) => l.id !== 'ground' && !l.id.startsWith('base:'))?.id
       map.addLayer({ id: ID, type: 'color-relief', source: COLORS, paint: { 'color-relief-color': ramp(latest.current) } }, above)
@@ -126,7 +125,6 @@ function TerrainColors({ mode }: { mode: 'clearance' | 'height' }) {
   }, [map, colors])
 
   const shown = (m: number) => `${Math.round(m * unit.multiplier)} ${unit.name}`
-  if (far) return <div className="pill ghost s12 terrain-scale">Zoom in to color the terrain</div>
   if (mode === 'height' && !range) return null
   return (
     <div className="terrain-scale" role="img" aria-label={mode === 'clearance' ? `Clearance, red 0 to pink ${shown(clearance)}` : `Elevation, red ${shown(range!.high)} to pink ${shown(range!.low)}`}

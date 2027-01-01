@@ -2,6 +2,7 @@
 import type { LatLng } from '@tgcs/core/mission/geodesy.ts'
 import type { MenuEntry } from '../components/index.ts'
 import { poiMenu } from '../map/poi/PoiLayer.tsx'
+import { isLimited } from '../map/quality.ts'
 import { useVehicles } from '../stores/index.ts'
 import { editor, plan, usePlanScreen, type PlanEntry } from './context.ts'
 import * as edit from './edit.ts'
@@ -79,7 +80,7 @@ export const zoomEntries = (): MenuEntry[] => [
 export function toolEntries(at: LatLng): MenuEntry[] {
   return [
     { label: 'Measure Distance', onSelect: () => void measure() },
-    { label: 'Rotate Map', onSelect: () => void rotateMap() },
+    ...(isLimited() ? [] : [{ label: 'Rotate Map', onSelect: () => void rotateMap() }]),
     { label: 'Zoom To', items: zoomEntries() },
     { label: 'Prefetch', onSelect: () => prefetch() },
     { label: 'Prefetch WP Path', disabled: editor.rows.length < 1, onSelect: () => void prefetchPath() },

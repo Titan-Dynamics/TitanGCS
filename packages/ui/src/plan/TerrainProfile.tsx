@@ -2,13 +2,15 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { create } from 'zustand'
 import { FENCE_STATE_TEXT, isCircleEnforced, isLimitEnforced, type FenceLimit } from '@tgcs/core/mission/fence-check.ts'
+import { onEarth } from '@tgcs/core/mission/geodesy.ts'
 import { axisText, conflictRuns, missionProfile, niceStep, plotRange, profileAt, routeUnit, type MissionProfile, type ProfilePoint } from '@tgcs/core/mission/profile.ts'
 import { distanceText, unitText } from '@tgcs/core/util/units.ts'
 import { cx, IconButton, LinkButton, Menu } from '../components/index.ts'
 import { MapMarker, useMap } from '../map/index.ts'
 import { mac } from '../shell/shortcuts.ts'
 import { useField, useParams, useSetting, useUnits } from '../stores/index.ts'
-import { editor, usePlan } from './context.ts'
+import { useLinger } from '../theme/motion.ts'
+import { usePlan } from './context.ts'
 import { ground, useGround } from './ground.ts'
 import { usePointer, vehicleFence } from './state.ts'
 
@@ -57,31 +59,39 @@ export function ProfileMark({ profile }: { profile: MissionProfile | undefined }
 }
 const titleOf = (p: ProfilePoint) => (p.label === 'H' ? 'Home' : p.label === 'RTL' ? 'Return to launch' : /^R\d/.test(p.label) ? `Rally point ${p.label.slice(1)}` : `Waypoint ${p.label}`)
 
-export function TerrainProfile({ profile, height, onHeight }: { profile: MissionProfile | undefined; height: number; onHeight(h: number, done: boolean): void }) {
+interface Look { height: number; onHeight(h: number, done: boolean): void }
+/** ms: longer than any theme has it on its way (plan.css --plan-foot) */
+const LEAVES = 600
+/** It is there while the plan has a route. On its way out it has the last one. */
+export function TerrainProfile({ profile, shown, ...look }: Look & { profile: MissionProfile | undefined; shown: boolean }) {
+  const [last, setLast] = useState(profile), there = useLinger(shown, LEAVES)
+  if (profile && profile !== last) setLast(profile)
+  return there && last ? <Profile profile={profile ?? last} leaving={!shown} {...look} /> : null
+}
+function Profile({ profile, leaving, height, onHeight }: Look & { profile: MissionProfile; leaving: boolean }) {
   const units = useUnits()
-  const [open, setOpen] = useSetting('plan_terrain_profile_open', true)
+  const [open, setOpen] = useSetting('plan_terrain_profile_open', true), drawn = useLinger(open, LEAVES)
   const text = (meters: number) => unitText(units, 'alt', meters)
   const distance = (meters: number) => distanceText(units, meters)
   const [range, setRange] = useState<Range>()
   const [history, setHistory] = useState<(Range | undefined)[]>([])
-  const length = profile?.length ?? 0
-  const shown = range && length > 0 ? clampRange(range, length) : { start: 0, end: length }
+  const { length, fence, clearance, conflict } = profile
+  const shown = range ? clampRange(range, length) : { start: 0, end: length }
   const look = (next: Range | undefined) => {
     setHistory((h) => [...h.slice(-20), range])
     setRange(next && next.end - next.start < length - 0.5 ? next : undefined)
   }
   const drag = useRef<{ y: number; height: number }>(undefined)
-  const peak = useMemo(() => (profile ? profile.samples.reduce((h, s) => (s.ground > h ? s.ground : h), -Infinity) : -Infinity), [profile])
-  const { fence, clearance, conflict } = profile ?? {}
+  const peak = useMemo(() => profile.samples.reduce((h, s) => (s.ground > h ? s.ground : h), -Infinity), [profile])
   const near = (d: number) => {
-    const p = profile?.waypoints.reduce<ProfilePoint | undefined>((a, b) => (!a || Math.abs(b.distance - d) < Math.abs(a.distance - d) ? b : a), undefined)
+    const p = profile.waypoints.reduce<ProfilePoint | undefined>((a, b) => (!a || Math.abs(b.distance - d) < Math.abs(a.distance - d) ? b : a), undefined)
     return p ? ` near ${p.label}` : ''
   }
   const limit = (name: string, l: FenceLimit | undefined) => l && (
     <span className="t2">{name} <span className={cx('n', isLimitEnforced(fence!, l) && 'rd')}>{text(l.altitude)}</span> above home{!l.used && ' · not in FENCE_TYPE'}</span>
   )
   return (
-    <div className="plan-profile" role="region" aria-label="Terrain profile" style={{ height: open ? height : PROFILE_HEAD }}>
+    <div className="plan-profile" role="region" aria-label="Terrain profile" inert={leaving}>
       {open && <div className="grip" role="separator" aria-orientation="horizontal" aria-label="Height of the terrain profile" aria-valuenow={height} tabIndex={0}
         onKeyDown={(e) => {
           const by = { ArrowUp: 10, ArrowDown: -10 }[e.key]
@@ -100,32 +110,30 @@ export function TerrainProfile({ profile, height, onHeight }: { profile: Mission
         {/* each keeps its width, and the row is cut where it ends: squeezed, they were written over one another */}
         <div className="fx g12 reads">
           <span className="cap">Terrain profile</span>
-          {profile && Number.isFinite(peak) && <span className="t2">Peak ground <span className="n t1">{text(peak)}</span></span>}
+          {Number.isFinite(peak) && <span className="t2">Peak ground <span className="n t1">{text(peak)}</span></span>}
           {conflict ? <span className="rd b">Below terrain {text(conflict.meters)} at {distance(conflict.distance)}</span>
             : clearance && <span className="t2">Least clearance <span className={cx('n', clearance.meters < LOW_CLEARANCE ? 'yl' : 'gn')}>{text(clearance.meters)}</span>{near(clearance.distance)}</span>}
-          {!!profile?.outsideFence.length && <span className="rd b">Outside fence: {profile.outsideFence.slice(0, 4).map((p) => p.label).join(', ')}{profile.outsideFence.length > 4 && '…'}</span>}
-          {profile?.homeAway !== undefined && <span className="yl" data-tip="The legs from and to home are not in the profile. Altitudes are still relative to home.">Home is {distance(profile.homeAway)} from the mission</span>}
-          {!!profile?.farLegs.length && <span className="yl" data-tip="No terrain is loaded for a leg this long">{profile.farLegs.length === 1 ? `Leg to ${profile.farLegs[0]!.label} is ${distance(profile.farLegs[0]!.meters)}` : `${profile.farLegs.length} legs over ${distance(FAR_LEG)}`}: terrain not loaded</span>}
-          {!!profile?.farTiles && <LinkButton className="s12" data-tip={`Loads up to ${profile.farTiles} terrain tiles, 26 MB each`}
+          {!!profile.outsideFence.length && <span className="rd b">Outside fence: {profile.outsideFence.slice(0, 4).map((p) => p.label).join(', ')}{profile.outsideFence.length > 4 && '…'}</span>}
+          {profile.homeAway !== undefined && <span className="yl" data-tip="The legs from and to home are not in the profile. Altitudes are still relative to home.">Home is {distance(profile.homeAway)} from the mission</span>}
+          {!!profile.farLegs.length && <span className="yl" data-tip="No terrain is loaded for a leg this long">{profile.farLegs.length === 1 ? `Leg to ${profile.farLegs[0]!.label} is ${distance(profile.farLegs[0]!.meters)}` : `${profile.farLegs.length} legs over ${distance(FAR_LEG)}`}: terrain not loaded</span>}
+          {!!profile.farTiles && <LinkButton className="s12" data-tip={`Loads up to ${profile.farTiles} terrain tiles, 26 MB each`}
             // a little more, so that a waypoint can be moved without asking again
             onClick={() => useFarLeg.setState({ meters: profile.longestLeg * 1.05 })}>Load Anyway</LinkButton>}
-          {profile && !profile.groundComplete && <span className="yl">{ground.waiting ? 'Loading terrain…' : 'No terrain data for part of the route'}</span>}
+          {!profile.groundComplete && <span className="yl">{ground.waiting ? 'Loading terrain…' : 'No terrain data for part of the route'}</span>}
           {fence && limit('Fence ceiling', fence.ceiling)}
           {fence && limit('Fence floor', fence.floor)}
           {fence && isCircleEnforced(fence) && <span className="t2">Fence radius <span className="n">{distance(fence.radius ?? 0)}</span></span>}
           {fence?.state && <span className="t2">{FENCE_STATE_TEXT[fence.state]}</span>}
-          {!!profile?.rallyPoints.length && <span className="t2">Rally points <span className="n">{profile.rallyPoints.length}</span></span>}
+          {!!profile.rallyPoints.length && <span className="t2">Rally points <span className="n">{profile.rallyPoints.length}</span></span>}
         </div>
         <span className="grow" />
         {range && open && <LinkButton className="s12" onClick={() => look(undefined)}>Show all</LinkButton>}
         <IconButton icon={open ? 'down' : 'up'} iconSize={14} label={open ? 'Fold the terrain profile' : 'Show the terrain profile'} onClick={() => setOpen(!open)} />
       </div>
-      {open && (profile && length > 0
-        ? <Chart profile={profile} shown={shown} zoomed={range !== undefined} height={height - PROFILE_HEAD} onLook={look} onPan={setRange} onBack={history.length ? () => {
-          setRange(history.at(-1))
-          setHistory(history.slice(0, -1))
-        } : undefined} />
-        : <p className="t2 s12 none">{editor.rows.length ? 'The route has no length yet.' : 'The ground under the mission shows here once it has a route.'}</p>)}
+      {drawn && <Chart profile={profile} shown={shown} zoomed={range !== undefined} height={height - PROFILE_HEAD} onLook={look} onPan={setRange} onBack={history.length ? () => {
+        setRange(history.at(-1))
+        setHistory(history.slice(0, -1))
+      } : undefined} />}
     </div>
   )
 }
@@ -164,6 +172,7 @@ function Chart({ profile, shown, zoomed, height, onLook, onPan, onBack }: { prof
     const p = map.project([onMap.lng, onMap.lat])
     let best = 18, d: number | undefined
     for (const s of profile.samples) {
+      if (!onEarth(s)) continue
       const q = map.project([s.lng, s.lat]), away = Math.hypot(q.x - p.x, q.y - p.y)
       if (away < best) [best, d] = [away, s.distance]
     }

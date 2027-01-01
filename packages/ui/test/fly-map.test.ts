@@ -92,7 +92,7 @@ test('the eye of a view, and MapLibre’s zoom for its distance', () => {
   expect(eyeDistance(11, 36.87, 45, 800)).toBeCloseTo(eyeDistance(10, 36.87, 45, 800) / 2)
 })
 
-test('a long way back to the vehicle goes out, over the ground and in again; a short one goes straight', () => {
+test('a long way to another vehicle goes out, over the ground and in again; a short one goes straight', () => {
   // meters across the picture's height
   const size = (v: View) => 2 * v.d * Math.tan((v.fov * Math.PI) / 360)
   const tilted: View = { lat: 10, lng: 20, alt: 0, d: 3000, bearing: 30, pitch: 50, roll: 0, fov: 36.87 }

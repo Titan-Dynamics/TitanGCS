@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { useGlide } from '../theme/motion.ts'
-import { Icon, type IconName } from '../theme/Icon.tsx'
+import { Icon } from '../theme/Icon.tsx'
 import { useLook } from '../theme/theme.ts'
 import { writeSetting } from '../stores/settings.ts'
 import { modeKey } from '../stores/themes.ts'
@@ -8,6 +8,7 @@ import { cx } from '../components/cx.ts'
 import { useShellActions } from './actions.ts'
 import { Minimized } from './Minimized.tsx'
 import { listed, navigate, useNavigation } from './navigation.ts'
+import { useScreenButton } from './screen-button.ts'
 import { inBrowser } from '../stores/browser.ts'
 import { PluginIcon, usePluginPage, usePluginScreens } from '../plugins/Screen.tsx'
 
@@ -83,7 +84,7 @@ export function Rail({ mode, reveal }: { mode: 'push' | 'overlay'; reveal: 'alwa
     return () => { window.removeEventListener('pointerdown', press) }
   }, [over])
   useGlide(box, ':scope>[aria-current]', [{ of: '::before' }])
-  const now = useNavigation((s) => s.screen)
+  const now = useNavigation((s) => s.screen), button = useScreenButton()
   const plugins = usePluginScreens(), pluginPage = usePluginPage()
   const tools = useShellActions((s) => s.tools)
   const light = useLook((s) => s.light), other = light ? 'dark' : 'light'
@@ -98,9 +99,10 @@ export function Rail({ mode, reveal }: { mode: 'push' | 'overlay'; reveal: 'alwa
         : <span className="mark"><Icon name="td-mark" size={22} label="Titan Dynamics" /></span>}
       {hides && <i className="edge" />}
     <nav className={cx('rail', over && 'over')} ref={box} data-part="nav" aria-label="Screens">
-      {listed.filter((s) => s !== 'sitl' || !inBrowser).map((s) => (
-        <button key={s} type="button" className="rl" data-part="nav-item" aria-current={s === now ? 'page' : undefined} onClick={() => navigate(s)}><Icon name={s satisfies IconName} size={20} />{s.toUpperCase()}</button>
-      ))}
+      {listed.filter((s) => s !== 'sitl' || !inBrowser).map((s) => {
+        const { label, icon } = button(s)
+        return <button key={s} type="button" className="rl" data-part="nav-item" aria-current={s === now ? 'page' : undefined} onClick={() => navigate(s)}><Icon name={icon} size={20} />{label}</button>
+      })}
       {plugins.map((p) => (
         <button key={p.id} type="button" className="rl" data-part="nav-item" data-tip={p.title} aria-label={p.title} aria-current={now === 'plugin' && pluginPage === p.id ? 'page' : undefined} onClick={p.open}><PluginIcon shape={p.icon} size={20} /><span className="el rl-name">{p.title.toUpperCase()}</span></button>
       ))}

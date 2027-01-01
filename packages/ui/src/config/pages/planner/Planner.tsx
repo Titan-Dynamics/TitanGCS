@@ -9,11 +9,11 @@ import { GcsId, UnitSettings } from './parts.tsx'
 import { UpdatesCard } from '../../../help/UpdatesCard.tsx'
 import { protect } from '../../../shell/password.tsx'
 import { ShortcutGrid } from '../../../shell/ShortcutGrid.tsx'
-import { inBrowser } from '../../../stores/browser.ts'
+import { can, inBrowser } from '../../../stores/browser.ts'
 import { desktop, useSetting, writeSetting } from '../../../stores/index.ts'
 import { loadProfile } from '../../../stores/settings.ts'
 import { optOutKey } from '../../../analytics/index.ts'
-import { FORM, forms } from '../../../stores/form.ts'
+import { FORM, forms, useFinger, useMobile } from '../../../stores/form.ts'
 import { chooseTheme, chosenTheme, modeKey, openThemesFolder, themeKey, useThemes } from '../../../stores/themes.ts'
 import { useAutoHide, usePageTransitionChoice } from '../../../theme/panels.ts'
 import { showWindow } from '../../../windows/WindowHost.tsx'
@@ -68,18 +68,19 @@ function Appearance() {
   const [mode, setMode] = useSetting(modeKey, 'system')
   const { list: themes, refused } = useThemes()
   const [moves, setMoves] = usePageTransitionChoice(), [autoHide, setAutoHide] = useAutoHide()
-  const aspect = useAspectChoice()
+  // the mobile interface goes from screen to screen in one way, has no list of them at its left, and gives the HUD its shape
+  const aspect = useAspectChoice(), touch = useMobile()
   return (
     <Card title="Appearance">
       <KeyValue name="Theme"><Button title="Open the themes folder" onClick={openThemesFolder}>Open folder</Button><Select label="Theme" onCard accent width={170} value={chosenTheme(theme)} onChange={chooseTheme} options={themes.map((t) => ({ value: t.id, label: t.problem ? `${t.name} (error)` : t.name }))} /></KeyValue>
       {refused && <span className="s12 yl" role="alert">{refused}</span>}
       <Language />
       <KeyValue name="Interface"><Select label="Interface" onCard width={170} value={form} onChange={setForm} options={forms} /></KeyValue>
-      <KeyValue name="Page transitions"><Select label="Page transitions" onCard width={170} value={moves} onChange={setMoves}
-        options={[{ value: 'theme', label: 'Theme setting' }, { value: 'off', label: 'Off' }, { value: 'blink', label: 'Blink' }, { value: 'swipe', label: 'Swipe' }, { value: 'zoom', label: 'Zoom' }, { value: 'crossfade', label: 'Crossfade' }, { value: 'slide', label: 'Slide' }, { value: 'blur', label: 'Blur' }]} /></KeyValue>
+      {!touch && <KeyValue name="Page transitions"><Select label="Page transitions" onCard width={170} value={moves} onChange={setMoves}
+        options={[{ value: 'theme', label: 'Theme setting' }, { value: 'off', label: 'Off' }, { value: 'blink', label: 'Blink' }, { value: 'swipe', label: 'Swipe' }, { value: 'zoom', label: 'Zoom' }, { value: 'crossfade', label: 'Crossfade' }, { value: 'slide', label: 'Slide' }, { value: 'blur', label: 'Blur' }]} /></KeyValue>}
       <KeyValue name="Light or dark"><Select label="Light or dark" onCard width={170} value={mode} onChange={setMode} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System' }]} /></KeyValue>
-      <KeyValue name="HUD"><Select label="HUD shape" onCard width={170} value={aspect} onChange={setAspect} options={[{ value: 'auto', label: 'Auto' }, { value: '16:9', label: '16:9' }, { value: '4:3', label: '4:3' }, { value: 'free', label: 'Fill the space' }]} /></KeyValue>
-      <Checkbox checked={autoHide} onChange={setAutoHide} tip="A press on the logo shows it. Choosing a theme sets it to the theme's.">Auto hide left panel when connected</Checkbox>
+      {!touch && <KeyValue name="HUD"><Select label="HUD shape" onCard width={170} value={aspect} onChange={setAspect} options={[{ value: 'auto', label: 'Auto' }, { value: '16:9', label: '16:9' }, { value: '4:3', label: '4:3' }, { value: 'free', label: 'Fill the space' }]} /></KeyValue>}
+      {!touch && <Checkbox checked={autoHide} onChange={setAutoHide} tip="A press on the logo shows it. Choosing a theme sets it to the theme's.">Auto hide left panel when connected</Checkbox>}
       {!inBrowser && <SettingCheck setting="show_splash" first>Show splash screen</SettingCheck>}
     </Card>
   )
@@ -95,6 +96,7 @@ function General() {
         options={[...(current && !names.includes(current) ? [current] : []), ...names].map((n) => ({ value: n, label: n || 'Default' }))} />
         <Button onClick={() => void saveProfile(names, current).then((saved) => saved && read())}>Save</Button></KeyValue>
       <SettingCheck setting="ask_mode_change">Ask before changing mode</SettingCheck>
+      <SettingCheck setting="SHOWAGAIN_FlightSummary" first>Show a flight summary on disarm</SettingCheck>
       <SettingCheck setting={ALT_AMSL} tip="In place of above home">Show altitude above sea level (AMSL)</SettingCheck>
       <Checkbox checked={protectedNow} onChange={(on) => void protect(on)}>Password protect setup and settings</Checkbox>
       <Checkbox checked={!refused} onChange={(on) => setRefused(!on)} tip="Which screens and tools are used, under a random id">Share anonymous usage data</Checkbox>
@@ -108,6 +110,7 @@ function General() {
 
 /** TP GCSViews/ConfigurationView/ConfigPlanner.cs. A change is kept, and takes effect, at once. */
 export default function Planner() {
+  const finger = useFinger()
   return (
     <>
       <h1 className="h1">TitanGCS settings</h1>
@@ -115,7 +118,7 @@ export default function Planner() {
         <div className="col">
           <General />
           <Appearance />
-          <PluginsCard />
+          {can.folders && <PluginsCard />}
         </div>
         <div className="col">
           <Rates />
@@ -123,7 +126,8 @@ export default function Planner() {
             <SettingCheck setting="loadwpsonconnect" first>Load waypoints on connect</SettingCheck>
             <SettingCheck setting="Params_BG">Load active vehicle's params in background</SettingCheck>
             <SettingCheck setting="param_background_others" first>Load other vehicle's params in background</SettingCheck>
-            <SettingCheck setting="CHK_resetapmonconnect" tip="Pulses DTR as a serial port opens. Leave off for an ESP32 or ELRS TX, which it would reset">Reboot board on serial connect (DTR)</SettingCheck>
+            {can.ports && <SettingCheck setting="CHK_resetapmonconnect" tip="Pulses DTR as a serial port opens. Leave off for an ESP32 or ELRS TX, which it would reset">Reboot board on serial connect (DTR)</SettingCheck>}
+            <SettingCheck setting="norcreceiver" tip="Doesn't warn that there is none">No RC receiver</SettingCheck>
             <GcsId onCard />
           </Card>
           <Card title="Default display units">
@@ -132,8 +136,7 @@ export default function Planner() {
         </div>
         <div className="col"><SpeechCard /><StorageCard />{!inBrowser && <UpdatesCard />}</div>
       </div>
-      <h2 className="h2">Keyboard shortcuts</h2>
-      <ShortcutGrid columns={4} />
+      {!finger && <><h2 className="h2">Keyboard shortcuts</h2><ShortcutGrid columns={4} /></>}
     </>
   )
 }

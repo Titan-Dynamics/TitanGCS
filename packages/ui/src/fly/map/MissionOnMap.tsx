@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { missionLegs } from '@tgcs/core/mission/estimate.ts'
 import type { MissionItem } from '@tgcs/core/mission/item.ts'
+import { MAV_FRAME } from '@tgcs/core/mavlink/generated/enums.ts'
 import { ALT_MODES, altModeOf } from '@tgcs/core/mission/items.ts'
 import type { LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
 import { missionOverlay } from '@tgcs/core/mission/overlay.ts'
@@ -17,6 +18,7 @@ import { baseOf, posesOf } from '../../map/poses.ts'
 import { keys } from '../../map3d/settings.ts'
 import { sceneOf, type Point3 } from '../../map/scene3d.ts'
 import { readSetting, useField, useItems, useParam, useSelectedKey, useSelectedVehicle, useSetting, useUnits } from '../../stores/index.ts'
+import { isLevel } from '../../stores/vehicles.ts'
 import { goToWaypoint } from './commands.tsx'
 import { token } from '../../theme/tokens.ts'
 
@@ -61,8 +63,12 @@ export function MissionOnMap() {
   const hovers = useHovers()
   const overlay = useMemo(() => missionOverlay(home, items, { vehicle: vehicleClass, wpRadius, loiterRadius, units, hovers }), [home, items, vehicleClass, wpRadius, loiterRadius, units, hovers])
   const fenceItems = useMemo(() => fence.map((f) => f.item), [fence]), rallyItems = useMemo(() => rally.map((r) => r.item), [rally])
-  const guided = useSelectedVehicle()?.guided
-  const target = guided && mode.toLowerCase() === 'guided' && (guided.lat !== 0 || guided.lng !== 0) ? guided : undefined
+  // a rover's or a boat's is on the ground, whatever altitude went with it
+  const selected = useSelectedVehicle(), guided = selected?.guided, level = isLevel(selected)
+  const target = useMemo(() => {
+    if (!guided || mode.toLowerCase() !== 'guided' || (guided.lat === 0 && guided.lng === 0)) return undefined
+    return level ? { ...guided, alt: 0, frame: MAV_FRAME.GLOBAL_TERRAIN_ALT } : guided
+  }, [guided, mode, level])
   const altitude = (i: MissionItem) => `Alt: ${unitText(units, 'alt', i.alt)}`
   // Only in Auto is a waypoint being flown to (TP MissionProgress.cs, as the strip over the map): in another mode the vehicle still
   // says a waypoint's number, and nothing here is drawn by it
@@ -121,7 +127,7 @@ export function MissionOnMap() {
       <FenceLayer items={fenceItems} home={home} />
       <MissionLayer overlay={overlay} visited={visited} {...(flying && { current })} {...(click && { onClick: (n: number) => { if (n > 0) void goToWaypoint(n) } })} />
       <RallyLayer items={rallyItems} altitude={altitude} />
-      {target && <MapMarker at={target} z={2} alt={going?.guided?.alt}><div className="wpm active" role="img" aria-label="Guided target" data-tip={`Guided Mode\n${altitude(target)} ${ALT_MODES.find((m) => m.mode === altModeOf(target.frame))?.name ?? ''}`}>G</div></MapMarker>}
+      {target && <MapMarker at={target} z={2} alt={going?.guided?.alt}><div className="wpm active" role="img" aria-label="Guided target" data-tip={level ? 'Guided Mode' : `Guided Mode\n${altitude(target)} ${ALT_MODES.find((m) => m.mode === altModeOf(target.frame))?.name ?? ''}`}>G</div></MapMarker>}
     </>
   )
 }

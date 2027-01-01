@@ -112,6 +112,11 @@ describe('PlanEditor', () => {
     e.setCell(key, 'lng', '')
     expect(e.row(key)).toMatchObject({ lat: 34.5, lng: 0 })
     expect(() => e.setCell(key, 'p2', '1..2')).toThrow()
+    // a place there is not, at which the map would stop
+    for (const [cell, text] of [['lat', '95'], ['lat', '-277654000'], ['lng', '180.1']] as const) expect(() => e.setCell(key, cell, text)).toThrow()
+    for (const wrong of [{ y: 1e9 }, { x: 1e9 }, { zone: 99 }]) expect(() => e.setUtm(key, { ...e.utm(e.row(key)!), ...wrong })).toThrow()
+    expect(e.row(key)).toMatchObject({ lat: 34.5, lng: 0 })
+    expect(e.addPolygons([[{ lat: 1, lng: 1 }, { lat: 95, lng: 1 }, { lat: 1, lng: 2 }]])).toEqual([])
     const mgrs = e.mgrs(e.row(key)!)
     e.setMgrs(key, mgrs)
     expect(e.row(key)!.lat).toBeCloseTo(34.5, 4)

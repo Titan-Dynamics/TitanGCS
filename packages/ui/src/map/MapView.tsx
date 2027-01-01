@@ -10,18 +10,21 @@ import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { sleep } from '@tgcs/core/util/time.ts'
 import { IconButton, Pill } from '../components/index.ts'
 import { tileUrl } from '../stores/browser.ts'
-import { ELEVATION_SOURCE } from '@tgcs/core/api/services-config.ts'
-import { pixelRatio, useForm } from '../stores/form.ts'
-import { readSetting, services, useSetting, useUnits, useVehicles, writeSetting } from '../stores/index.ts'
+import { isFinger, pixelRatio, useForm } from '../stores/form.ts'
+import { useLimited } from './quality.ts'
+import { readSetting, services, useUnits, useVehicles, writeSetting } from '../stores/index.ts'
+import { useSteady } from '../stores/steady.ts'
 import { useShown } from '../shell/shortcuts.ts'
 import { useSight } from '../shell/shown.ts'
 import { placeOnReturn } from './place.ts'
 import { drawInSight, mapSight, setMapSight } from './sight.ts'
 import { blenderControls, deepest, dress, isDriven, placeOf, setDeepest, viewZoom, zoomBy } from './camera.ts'
+import { addClouds } from './clouds.ts'
 import { scaleBar } from './scale.ts'
 import { sky } from './sky.ts'
 import { forget } from './terrain.ts'
 import { PointerMark } from './PointerMark.tsx'
+import { rightAsMiddle } from './right-button.ts'
 import { firstPlace } from '../sitl/locations.ts'
 import { amount, token, useTokens } from '../theme/tokens.ts'
 
@@ -65,10 +68,12 @@ const TILE = 256
 const OPENS = 16
 /** the deepest zoom of the coarse pictures that are drawn under the map's own, and how many tiles a map that can be tilted keeps */
 const COARSE = 10, KEPT = 700
-// MapLibre asks for 16 pictures at a time, and for 8 while the map moves, which one that follows a vehicle always does: a tilted
-// view has a hundred tiles and their heights to fetch. They come from this computer's cache, or through it.
-config.MAX_PARALLEL_IMAGE_REQUESTS = 64
-config.MAX_PARALLEL_IMAGE_REQUESTS_PER_FRAME = 48
+// MapLibre asks for 16 tiles at a time, and for 8 while the map moves, which one that follows a vehicle always does, one after the
+// other: a tilted view has two hundred of heights and as many pictures, and with 64 at a time no picture was asked for before the
+// last of the heights was there. They come from this computer's cache, or through it, and how many are fetched at once is the
+// services' to say (tiles/tiles.ts).
+config.MAX_PARALLEL_IMAGE_REQUESTS = 1000
+config.MAX_PARALLEL_IMAGE_REQUESTS_PER_FRAME = 1000
 /** The theme's tone for the imagery. On the tiles' own layers, so that what is drawn over them keeps its colors. */
 const tone = () => ({ 'raster-saturation': amount('map.imagery.saturation'), 'raster-contrast': amount('map.imagery.contrast'), 'raster-brightness-max': amount('map.imagery.brightness') })
 /** what the services say of a map that turned this app away */
@@ -165,10 +170,11 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
   const [start] = useState(opens), remember = start ? undefined : kept
   const [map, setMap] = useState<GlMap>()
   const [blocked, setBlocked] = useState(false)
-  const [heights] = useSetting(ELEVATION_SOURCE, 'SRTM')
   // WebGL, which the map is drawn with, refused: the screen around it goes on without it
   const [failed, setFailed] = useState(false)
   const calls = useRef({ onClick, onDoubleClick, onPointer })
+  // with Limited none can be tilted: it is a flat map, as those that never could (quality.ts)
+  const limited = useLimited(), tilts = tilt && !limited
   const list = useProviders()
   const chosen = pickProvider(list, provider)
   useEffect(() => { calls.current = { onClick, onDoubleClick, onPointer } })
@@ -184,9 +190,10 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
       m = new GlMap({
         container: box.current!, style: providerStyle(undefined), attributionControl: false, doubleClickZoom: false, dragRotate: false, pitchWithRotate: false,
         center: [at.lng, at.lat], zoom: Math.max(0, at.zoom - 1),
-        maxZoom: 23, fadeDuration: 0, trackResize: false, maxPitch: tilt ? 85 : 0,
-        // what was in view a moment ago is still there when the map comes back to it
-        ...(tilt && { maxTileCacheSize: KEPT }),
+        maxZoom: 23, fadeDuration: 0, trackResize: false, maxPitch: tilts ? 85 : 0,
+        // What was in view a moment ago is still there when the map comes back to it. MapLibre keeps no more than so many screens'
+        // tiles, five by itself, whatever number it is given: 100 in a small window. Not on a phone or a tablet, which have no memory for it
+        ...(tilts && { maxTileCacheSize: KEPT, ...(!isFinger() && { maxTileCacheZoomLevels: 50 }) }),
       })
     } catch (e) {
       console.warn('No map:', e)
@@ -198,7 +205,7 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
     setMapSight(m, sight)
     const rest = drawInSight(m)
     m.touchZoomRotate.disableRotation()
-    // two fingers dragged up would tilt it without its terrain: the 3D button and the middle button do (camera.ts)
+    // two fingers dragged up would tilt it without its terrain: the 3D button and the mouse do (camera.ts)
     m.touchPitch.disable()
     m.keyboard.disableRotation()
     m.on('click', (e) => calls.current.onClick?.(e.lngLat, e))
@@ -224,14 +231,16 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
         if (was.current) save()
       }, 1500)
     })
-    const controls = tilt ? blenderControls(m) : undefined
+    const controls = tilts ? [blenderControls(m), rightAsMiddle(m.getCanvasContainer())] : []
     m.once('style.load', () => {
-      if (tilt) dress(m, !cloudless)
+      if (tilts) dress(m, !cloudless)
+      // Limited's rain lies under the map's lines too
+      else if (tilt) addClouds(m, false)
       setMap(m)
     })
     // The programs of what is drawn only on a map tilted to its horizon, the sky's first: made ready once the map is there, by one
     // picture from low over it that nobody sees, and not as the camera first flies down into a vehicle, which waited for them
-    if (tilt) m.once('idle', () => {
+    if (tilts) m.once('idle', () => {
       try {
         const was = { center: m.getCenter(), zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing() }
         m.jumpTo({ pitch: m.getMaxPitch() })
@@ -255,12 +264,12 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
       if (timer !== undefined && was.current) save()
       clearTimeout(timer)
       setMap(undefined)
-      controls?.()
+      for (const off of controls) off()
       steady()
       forget(m)
       m.remove()
     }
-  }, [start, remember, tilt, cloudless, sight])
+  }, [start, remember, tilts, limited, cloudless, sight])
 
   // A map that stays while another screen is open (Shell.tsx): as its screen is left it says where it is, before the map of
   // the one that is opened asks, and as it is back it goes there, but for FLY's with a vehicle (place.ts)
@@ -313,7 +322,7 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
       {map && <Context value={map}>{tilt && shown && <Weather cloudless={cloudless} />}{children}{tilt && <PointerMark />}</Context>}
       {blocked && <span className="pill ghost s12 blocked" role="status">{chosen?.name} blocks this app. Choose another map in Map Type.</span>}
       {failed && <span className="pill ghost s12 blocked" role="status">No map: WebGL could not be started on this computer.</span>}
-      <span className="credit">{[chosen?.attribution, tilt && heights === 'Mapzen' && heights].filter(Boolean).join(', ')}</span>
+      <span className="credit">{[chosen?.attribution, tilts && 'Mapzen'].filter(Boolean).join(', ')}</span>
     </div>
   )
 }
@@ -321,7 +330,7 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
 /** The zoom of the view that is shown (camera.ts viewZoom), as everyone else counts it. */
 export function useZoom(): number {
   const map = useMap()
-  const [zoom, setZoom] = useState(() => viewZoom(map) + 1)
+  const [zoom, setZoom] = useSteady(() => viewZoom(map) + 1)
   useEffect(() => {
     const on = () => { setZoom(viewZoom(map) + 1) }
     map.on('zoom', on)
@@ -331,7 +340,7 @@ export function useZoom(): number {
       map.off('zoom', on)
       map.off('moveend', on)
     }
-  }, [map])
+  }, [map, setZoom])
   return zoom
 }
 

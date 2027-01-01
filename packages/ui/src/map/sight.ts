@@ -6,6 +6,8 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import type { Map as GlMap } from 'maplibre-gl'
 import { onPanelsMoving, panelsMoving, sightOf, type Sight } from '../shell/shown.ts'
+import { cancelFrame, endOfFrame, nextFrame } from './pace.ts'
+import { isLimited } from './quality.ts'
 
 /** A map's sight: its screen's, or in sight for as long as something holds it (keepInSight). */
 interface Held { readonly sight: Sight; hold(): () => void }
@@ -71,10 +73,12 @@ export function useMapShown(map: GlMap): boolean {
  * Has nothing draw the map while it is out of sight, MapLibre itself included, which asks for a frame for each line that is
  * changed and each tile that comes. As it is back it is drawn once, with all that changed meanwhile. MapView.tsx has it so as it
  * makes the map; what it returns ends the drawing as it is back. `pace`: the least time from one picture to the next, in ms.
+ * With Limited it is drawn at the end of the frame all else is drawn in (pace.ts), and not in one of its own.
  */
-export function drawInSight(map: GlMap, pace = drawnSlowly(map) ? SLOW_MS : 0): () => void {
-  const now = map.triggerRepaint.bind(map), sight = mapSight(map)
-  let last = -Infinity, timer: ReturnType<typeof setTimeout> | undefined
+export function drawInSight(map: GlMap, pace = slowness(map)): () => void {
+  const sight = mapSight(map), whole = () => { if (!ended) map.redraw() }
+  const now = isLimited() ? () => { endOfFrame(whole) } : map.triggerRepaint.bind(map)
+  let last = -Infinity, timer: ReturnType<typeof setTimeout> | undefined, ended = false
   const draw = () => {
     if (!pace) return now()
     if (timer !== undefined) return
@@ -92,6 +96,7 @@ export function drawInSight(map: GlMap, pace = drawnSlowly(map) ? SLOW_MS : 0): 
   map.triggerRepaint = () => { if (sight.shown()) draw() }
   const off = sight.onChange((on) => { if (on) draw() })
   return () => {
+    ended = true
     off()
     clearTimeout(timer)
   }
@@ -104,22 +109,20 @@ function drawnSlowly(map: GlMap): boolean {
   const gl = map.getCanvas().getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info')
   return !!gl && !!info && /swiftshader|basic render|llvmpipe/i.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))
 }
+/** The least time there is from one picture of a map to the next on this computer, in ms; 0 for as often as the screen has one. */
+export const slowness = (map: GlMap): number => (drawnSlowly(map) ? SLOW_MS : 0)
 /** Draws the map again, if it is in sight: one out of sight is drawn as it is back (drawInSight). */
 export function repaint(map: GlMap): void {
   if (mapSight(map).shown()) map.triggerRepaint()
 }
 
-/** How frames are asked for: the browser's, or a test's. */
+/** How frames are asked for: the browser's (pace.ts), or a test's. */
 export interface Frames {
   request(each: (now: number) => void): number
   cancel(id: number): void
   now(): number
 }
-const browser: Frames = {
-  request: (each) => requestAnimationFrame(each),
-  cancel: (id) => { cancelAnimationFrame(id) },
-  now: () => performance.now(),
-}
+const browser: Frames = { request: nextFrame, cancel: cancelFrame, now: () => performance.now() }
 /** A loop over the frames: `wake` after what `want` reads has changed, `stop` at its end. */
 export interface FrameLoop { wake(): void; stop(): void }
 

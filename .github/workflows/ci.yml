@@ -1,6 +1,6 @@
 name: CI
 # Every push and pull request is checked (types, lint, unit tests), has the smoke set of the app's tests run, and is packaged
-# for the three systems and for Android. A push to
+# for the three systems, a Raspberry Pi and Android. A push to
 # development also publishes the rolling development-build prerelease and a push to main the TitanGCS-<version>
 # release; the in-app updater reads both (apps/desktop/src/main/updater.ts).
 on:
@@ -71,6 +71,8 @@ jobs:
           - { os: macos-latest, system: mac }
           - { os: windows-latest, system: win }
           - { os: ubuntu-latest, system: linux }
+          # a Raspberry Pi 5, and any other ARM computer with a 64-bit Linux
+          - { os: ubuntu-24.04-arm, system: linux-arm64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
@@ -103,6 +105,21 @@ jobs:
             apps/desktop/release/*.deb
             apps/desktop/release/*.br
             apps/desktop/release/*.txt
+      # Nobody here has a Linux computer, so both of its packages are started once, as somebody would have them
+      - name: Start the Linux packages
+        if: startsWith(matrix.system, 'linux')
+        run: |
+          sudo apt-get update -q
+          # a screen, and what a desktop has already
+          sudo apt-get install -qy xvfb xauth libgl1 libegl1 libgl1-mesa-dri libgbm1 libasound2t64 ./apps/desktop/release/*.deb
+          # Ubuntu alone refuses an AppImage its sandbox; Debian and Raspberry Pi OS don't
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          # a Raspberry Pi's driver has no OpenGL above 3.1
+          if [ "${{ matrix.system }}" = linux-arm64 ]; then export MESA_GL_VERSION_OVERRIDE=3.1; fi
+          for app in "$PWD"/apps/desktop/release/*.AppImage /opt/TitanGCS/titangcs; do
+            echo "$app"
+            TGCS_APP="$app" xvfb-run -a pnpm --filter @tgcs/desktop exec playwright test tests/packaged.spec.ts
+          done
 
   # The Android app, which has no updater: a newer one is installed over it, for which both need the same signature
   android:
@@ -170,12 +187,13 @@ jobs:
         run: |
           set -euo pipefail
           version=$(tr -d '[:space:]' < dist/mac/version.txt)
-          for s in win linux android; do
+          for s in win linux linux-arm64 android; do
             [ "$(tr -d '[:space:]' < "dist/$s/version.txt")" = "$version" ] || { echo "dist/$s has another version" >&2; exit 1; }
           done
           echo "$version" > version.txt
-          # sha256sum's lines for every package, as the updater reads them
-          cat dist/*/checksums.txt | grep -v '^$' | sort -u -k2 > checksums.txt
+          # sha256sum's lines for every package, as the updater reads them. ARM's last: a Linux copy from before there was one
+          # takes the first AppImage it finds
+          cat dist/{mac,win,linux,android,linux-arm64}/checksums.txt | grep -v '^$' > checksums.txt
           cat checksums.txt
           echo "VERSION=$version" >> "$GITHUB_OUTPUT"
 

@@ -5,7 +5,7 @@ import { Button, cx, Dialog, EmptyState, IconButton, KeyValue, ProgressBar, prom
 import { ask } from '../../components/dialogs.tsx'
 import { reloadMap, showAreaOnMap, useMapArea } from '../../map/area.ts'
 import { useProviders } from '../../map/MapView.tsx'
-import { tileUrl } from '../../stores/browser.ts'
+import { can, tileUrl } from '../../stores/browser.ts'
 import { followHost } from '../../stores/follow.ts'
 import { desktop, readSetting, services, writeSetting } from '../../stores/index.ts'
 import { downloadArea } from './DownloadArea.tsx'
@@ -183,7 +183,7 @@ export default function OfflineMaps() {
           {one && <Button size="small" onClick={() => showAreaOnMap(one.area)}>Show on Map</Button>}
           {one && <Button size="small" onClick={rename}>Rename</Button>}
           {picked.length > 0 && <>
-            <Button size="small" title="To a .mappack file, with the tiles" onClick={save}>Export</Button>
+            {can.folders && <Button size="small" title="To a .mappack file, with the tiles" onClick={save}>Export</Button>}
             <Button size="small" variant="danger-text" onClick={remove}>Delete</Button>
           </>}
           <span className="grow" />

@@ -5,6 +5,7 @@ import { cx, Icon } from '../../components/index.ts'
 import { preload } from '../../components/lazy.ts'
 import { tabId } from '../../plugins/parts.tsx'
 import { useAdded } from '../../plugins/store.ts'
+import { PartBoundary } from '../../shell/ErrorBoundary.tsx'
 import { usePage } from '../../shell/navigation.ts'
 import { Press } from '../../shell/touch/Press.tsx'
 import { chooseMode } from '../../shell/touch/send.ts'
@@ -38,9 +39,9 @@ export function TouchFly() {
   useEffect(() => { preload(flyTabs.map((t) => t.View)) }, [])
   const busy = ring !== undefined || going !== undefined
   const pull = (to: boolean) => useTouchState.setState({ up: to, all: false })
-  const hud = <div className="tfly-hud"><HudPane />{lost && <LostNote lost={lost} />}</div>
+  const hud = <div className="tfly-hud"><PartBoundary name="HUD and video"><HudPane /></PartBoundary>{lost && <LostNote lost={lost} />}</div>
   const map = (
-    <FlyMap touch={{ still: busy, onHold: (at) => useTouchState.setState({ ring: at, going: undefined, up: false }), children: <>{ring && <Ring at={ring} />}{going && <GoingPin at={going.at} />}</> }} />
+    <PartBoundary name="Map"><FlyMap touch={{ still: busy, onHold: (at) => useTouchState.setState({ ring: at, going: undefined, up: false }), children: <>{ring && <Ring at={ring} />}{going && <GoingPin at={going.at} />}</> }} /></PartBoundary>
   )
   // side by side there is room for the tabs under the HUD on a tablet
   // a phone on its side: what is known of a point held goes under the HUD, as the ring needs the whole of the map

@@ -1,5 +1,6 @@
 import type { MapMouseEvent } from 'maplibre-gl'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { PartBoundary } from '../../shell/ErrorBoundary.tsx'
 import { onPanelsMoving, panelsMoving } from '../../shell/shown.ts'
 import { TakLayer } from '../../map/tak.tsx'
 import { DowdingLayer, dowdingMenu } from '../dowding/index.tsx'
@@ -28,13 +29,16 @@ import { PAD } from './clearance.ts'
 import { useMapEdges } from './edges.ts'
 import { keysText } from '../../shell/shortcut-list.ts'
 import { useShortcut } from '../../shell/shortcuts.ts'
-import { AreaSelect, MapView, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, useZoom, VehicleLayer, ZoomRail, type LngLat, type MapViewProps } from '../../map/index.ts'
+import { AreaSelect, MapView, NorthButton, PropagationLayer, MapMarker, recordTracks, Scale, useMap, useTrack, useZoom, VehicleLayer, ZoomRail, type LngLat, type MapViewProps } from '../../map/index.ts'
 import { HEIGHTS, windColor, windIn } from '../../map/wind.ts'
 import { useShownWind } from '../../map/use-wind.ts'
 import { fastRef, readField, selectVehicle, useAllFields, useField, useHasPlace, useSelectedKey, useSelectedVehicle, useSetting, useUnits, useVehicleList, useVehicles } from '../../stores/index.ts'
+import { useSteady } from '../../stores/steady.ts'
 import { flyToCoords, flyToHere, jumpToTag, pointCameraAtCoords, pointCameraHere, setHomeHere, setOriginHere, takeoff, triggerCamera, type Point } from './commands.tsx'
 import { WherePill } from '../../map/WherePill.tsx'
 import { MapSettings, TRACK, WIND_UNIT } from './MapSettings.tsx'
+import { NerdStats } from './Nerds.tsx'
+import { useLimited } from '../../map/quality.ts'
 import { sitlHere } from '../../sitl/home.ts'
 import { RemoteIdStatus } from '../../windows/outputs/RemoteIdStatus.tsx'
 import { MapPictures } from '../../windows/outputs/web-images.ts'
@@ -146,7 +150,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
         {touch?.children}
         {touch ? <div className="over"><div className="tmap-right col g8">
           <button type="button" className="tmap" onClick={() => setSettings(true)}><Icon name="layers" size={22} />Map</button>
-          <Recenter touch />
+          {placed && <Recenter touch />}
           <TouchViews vehicle={placed} />
         </div></div> : <div className="over">
           {/* the mission's strip, as wide as the map, where there is one; under it the map's own controls in a line, its
@@ -154,12 +158,13 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
           <div className="fly-top">
             <MissionProgressBar />
             <div className="fly-view" data-coach="views">
-              <ViewSwitch vehicle={placed}><Recenter /></ViewSwitch>
+              <ViewSwitch vehicle={placed}>{placed ? <Recenter /> : <NorthButton />}</ViewSwitch>
               <Disc icon="gear" label="Map settings" onClick={() => setSettings(true)} />
             </div>
           </div>
           <Free over><ZoomRail /></Free>
           <Radar />
+          <NerdStats />
           <Corners />
           {/* the wind's dial, and beside it the scale over the position; those at the left without it */}
           <div className="fly-where">
@@ -180,8 +185,9 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
 }
 
 /**
- * Back to the vehicle, from above and north up: the map's view at rest. In 3D it stays 3D: back to the vehicle first, then to that zoom (Director.tsx recenter). By the maintainer in place of
- * TP's Follow and of the compass that turned the map north up: the map goes with the vehicle until it is moved away from it.
+ * Back to the vehicle, from above and north up: the map's view at rest. In 3D it stays 3D: back to the vehicle first, then to that zoom, as with Limited (Director.tsx recenter). By the maintainer in place of
+ * TP's Follow: the map goes with the vehicle until it is moved away from it. While there is none that knows where it is, the
+ * compass that turns the map north up is in its place (NorthButton.tsx); not in the mobile interface, where nothing turns the map.
  */
 function Recenter({ touch = false }: { touch?: boolean }) {
   const map = useMap()
@@ -207,13 +213,15 @@ function ViewSwitch({ vehicle, children }: { vehicle: boolean; children?: ReactN
   const [traffic, setTraffic] = useSetting('enableadsb', false)
   // TP's key of its 3D map
   useShortcut('Alt+F', 'Look from the vehicle, and back', () => { if (vehicle) setMode(mode === 'fpv' ? 'chase' : 'fpv') })
+  // from above alone, with Limited
+  const limited = useLimited()
   return (
     <>
       {children}
-      <Segmented<'2d' | '3d' | 'chase' | 'fpv'> look="accent" label="View" value={mode} onChange={setMode} options={[
+      {!limited && <Segmented<'2d' | '3d' | 'chase' | 'fpv'> look="accent" label="View" value={mode} onChange={setMode} options={[
           { value: '2d', label: '2D', tip: 'From above' }, { value: '3d', label: '3D', tip: 'Or drag with the middle button' },
           { value: 'chase', label: 'Chase', away: !vehicle, tip: 'Behind the vehicle. Drag to go round it, scroll to come closer' }, { value: 'fpv', label: 'FPV', away: !vehicle, tip: `From the vehicle (${keysText('Alt+F')})` },
-        ]} />
+        ]} />}
       {/* the HUD's tick, before the aircraft's: it comes and goes with the view from the vehicle, making and giving up its room (fly.css) */}
       <span className={mode === 'fpv' ? 'fly-comes on' : 'fly-comes'} inert={mode !== 'fpv'} aria-hidden={mode !== 'fpv' || undefined}><Checkbox checked={hud} onChange={setHud}>HUD</Checkbox></span>
       <Checkbox checked={traffic} onChange={setTraffic}>ADS-B</Checkbox>
@@ -223,8 +231,9 @@ function ViewSwitch({ vehicle, children }: { vehicle: boolean; children?: ReactN
 const VIEWS: [MapMode, string][] = [['2d', '2D'], ['3d', '3D'], ['chase', 'Chase'], ['fpv', 'FPV']]
 /** The same views for a finger: one button, which says the view there is. */
 function TouchViews({ vehicle }: { vehicle: boolean }) {
-  const [mode, setMode] = useMapMode()
+  const [mode, setMode] = useMapMode(), limited = useLimited()
   const [anchor, setAnchor] = useState<Element>()
+  if (limited) return null
   return (
     <>
       <button type="button" className="tmap" aria-label="View" onClick={(e) => setAnchor(e.currentTarget)}><Icon name="cube" size={22} />{VIEWS.find(([m]) => m === mode)![1]}</button>
@@ -267,7 +276,7 @@ function FpvHud() {
     measure()
     return () => { sizes.disconnect(); arrived() }
   }, [map, there, covers])
-  return there ? <div className={on ? 'fly-hudover on' : 'fly-hudover'} style={{ transitionDuration: `${HUD_FADE}ms`, top: inset, bottom: inset, '--inset': `${inset}px` } as CSSProperties}><HudPane overlay /></div> : null
+  return there ? <div className={on ? 'fly-hudover on' : 'fly-hudover'} style={{ transitionDuration: `${HUD_FADE}ms`, top: inset, bottom: inset, '--inset': `${inset}px` } as CSSProperties}><PartBoundary name="HUD and video"><HudPane overlay /></PartBoundary></div> : null
 }
 /** the room between the map's controls and the HUD over it, in px */
 const CLEAR_OF = 8
@@ -344,7 +353,6 @@ export function mapMenu(at: LngLat, overlap: boolean, several: boolean, copter: 
       { label: 'Point at coords', onSelect: () => void pointCameraAtCoords() },
       { label: 'Trigger now', onSelect: () => void triggerCamera() },
       { label: 'Show photo overlap', checked: overlap, onSelect: () => usePhotos.setState((s) => ({ overlap: !s.overlap })) },
-      'divider',
       ...gimbalMenu(),
     ] },
     { label: 'Home', items: [
@@ -484,17 +492,16 @@ function Vehicles({ onSelect }: { onSelect(): void }) {
 /** Where the vehicle is drawn, as it moves: the state's own position comes a few times a second. Looked at while the map is in sight. */
 function usePlace(vehicle: string): (LngLat & { alt: number }) | undefined {
   const map = useMap()
-  const [at, setAt] = useState<LngLat & { alt: number }>()
+  const [at, setAt] = useSteady<(LngLat & { alt: number }) | undefined>(() => undefined, (was, now) => was?.lat === now?.lat && was?.lng === now?.lng && was?.alt === now?.alt)
   useEffect(() => {
     const look = () => {
       const f = fastRef(vehicle).current
-      const next = f && isPlaced(f) ? { lat: f.lat, lng: f.lng, alt: Math.round(baseOf(vehicle) + f.alt) } : undefined
-      setAt((was) => (was?.lat === next?.lat && was?.lng === next?.lng && was?.alt === next?.alt ? was : next))
+      setAt(f && isPlaced(f) ? { lat: f.lat, lng: f.lng, alt: Math.round(baseOf(vehicle) + f.alt) } : undefined)
     }
     look()
     const loop = frameLoop(mapSight(map), look)
     return () => loop.stop()
-  }, [map, vehicle])
+  }, [map, vehicle, setAt])
   return at
 }
 /** Always beside the selected vehicle, at its height: the person's own text. */
@@ -527,18 +534,17 @@ function Wind() {
   const own = { from: useField('wind_dir', 0), speed: useField('wind_vel', 0) }
   const [key, setKey] = useSetting(WIND_UNIT, '')
   const planner = plannerUnits(units), unit = findUnit('speed', key, planner)!
-  const [view, setView] = useState({ turned: 0, speed: 0, from: 0 })
+  const [view, setView] = useSteady(() => ({ turned: 0, speed: 0, from: 0 }), (was, now) => was.turned === now.turned && was.speed === now.speed && was.from === now.from)
   useEffect(() => {
     // no more often than what is read of it changes: a map that follows a vehicle moves in every frame
     const look = () => {
       const { lat, lng } = map.getCenter(), at = shown && windIn(shown.wind, lat, lng)
-      const now = { turned: Math.round(map.getBearing()), speed: Math.round((at?.speed ?? 0) * 20) / 20, from: Math.round(at?.from ?? 0) }
-      setView((was) => (was.turned === now.turned && was.speed === now.speed && was.from === now.from ? was : now))
+      setView({ turned: Math.round(map.getBearing()), speed: Math.round((at?.speed ?? 0) * 20) / 20, from: Math.round(at?.from ?? 0) })
     }
     look()
     map.on('move', look)
     return () => { map.off('move', look) }
-  }, [map, shown])
+  }, [map, shown, setView])
   const { from, speed } = shown ? view : own, level = shown && HEIGHTS[shown.height]
   const value = fromBase(unit, speed), text = value.toFixed(value < 10 ? 1 : 0), said = `${text} ${unit.symbol}`, size = 6 + 4 * Math.min(1, speed / 10)
   const rim = level ? 36 : 27, high = level && `${Math.round(level.height * units.alt.multiplier)} ${units.alt.name}`

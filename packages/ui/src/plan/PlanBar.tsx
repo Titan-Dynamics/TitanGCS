@@ -1,14 +1,14 @@
 import { ALT_MODES } from '@tgcs/core/mission/items.ts'
 import type { MissionType } from '@tgcs/core/mission/item.ts'
 import { unitText } from '@tgcs/core/util/units.ts'
-import { Button, Checkbox, IconButton, LinkButton, NumberField, Segmented, Select, Tag } from '../components/index.ts'
+import { Button, Checkbox, IconButton, LinkButton, MenuButton, NumberField, Segmented, Select, Tag } from '../components/index.ts'
 import { useMobile } from '../stores/form.ts'
 import { useTouchPlan } from './touch-plan.ts'
 import { useSetting } from '../stores/index.ts'
 import { Icon } from '../theme/Icon.tsx'
 import { editor, usePlan } from './context.ts'
 import type { MissionProfile } from '@tgcs/core/mission/profile.ts'
-import { addBelow, choosePlan, clearAll, verifyHeights } from './edit.ts'
+import { addBelow, choosePlan, clearAll, pickRow, verifyHeights } from './edit.ts'
 import { setPlanSettings } from './state.ts'
 import { PLAN_NAMES, problemText } from './table-cells.ts'
 
@@ -23,11 +23,12 @@ export function PlanBar({ profile }: { profile: MissionProfile | undefined }) {
       <NumberField value={value * unit.multiplier} decimals={2} width={width} unit={unit.name} min={min} style={{ height: 28 }} onChange={(v) => set(v / unit.multiplier)} aria-label={label} />
     </label>
   )
-  // what the terrain profile under the map shows in red counts here as well
-  const problems = [
-    ...editor.problems(s.altWarning).filter((p) => p.kind !== 'absolute').map(problemText),
-    ...(profile?.outsideFence.length ? [`Outside fence: ${profile.outsideFence.map((p) => p.label).join(', ')}`] : []),
-    ...(profile?.conflict ? [`Below terrain ${unitText(units, 'alt', profile.conflict.meters)}`] : []),
+  // What the terrain profile under the map shows in red counts here as well. `at` is the row to look at for it, of the mission's
+  const flown = profile?.waypoints.filter((p) => p.item >= 0) ?? [], under = profile?.conflict
+  const problems: { text: string; at?: number | undefined }[] = [
+    ...editor.problems(s.altWarning).filter((p) => p.kind !== 'absolute').map((p) => ({ text: problemText(p), at: 'number' in p ? p.number - 1 : undefined })),
+    ...(profile?.outsideFence.length ? [{ text: `Outside fence: ${profile.outsideFence.map((p) => p.label).join(', ')}`, at: flown.find((p) => p.breaches.length)?.item }] : []),
+    ...(under ? [{ text: `Below terrain ${unitText(units, 'alt', under.meters)}`, at: flown.find((p) => p.distance >= under.distance)?.item }] : []),
   ]
   // which plan the list and the map's clicks are of: TP's SegmentBox at the head of its table bar
   const kind = (
@@ -57,7 +58,9 @@ export function PlanBar({ profile }: { profile: MissionProfile | undefined }) {
       {type !== 1 && editor.rows.some((r) => r.checked) && <Button size="small" onClick={() => void verifyHeights()}>Verify WP Height</Button>}
       <span className="grow" />
       {type === 0 && editor.rows.length > 0 && (problems.length === 0 ? <Tag tone="good"><Icon name="check" size={12} />Checked</Tag>
-        : <span data-tip={problems.slice(0, 12).join('\n')}><Tag tone="caution"><Icon name="warn" size={12} />{problems.length === 1 ? problems[0] : `${problems.length} problems`}</Tag></span>)}
+        : <MenuButton className="tag yl" entries={problems.map(({ text, at }) => ({ label: text, onSelect: () => { if (at !== undefined) pickRow(editor.rows[at]?.key) } }))}>
+          <Icon name="warn" size={12} />{problems.length === 1 ? problems[0]!.text : `${problems.length} problems`}
+        </MenuButton>)}
       <LinkButton className="s12" data-tip="Add a row below the selected one" onClick={() => void addBelow()}>Add</LinkButton>
       <LinkButton className="s12" disabled={editor.rows.length === 0} onClick={clearAll}>Clear All</LinkButton>
       {/* the picture of where it goes: under the map, or beside it */}

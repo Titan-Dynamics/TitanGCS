@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon, Menu, type IconName, type MenuEntry, type MenuItem } from '../../components/index.ts'
 import { collection, GeoLayer, lineFeature, MapMarker, useMap, type LngLat } from '../../map/index.ts'
 import { useField, useSetting, useSelectedVehicle, useVehicleList } from '../../stores/index.ts'
+import { isLevel } from '../../stores/vehicles.ts'
 import { useTouchState } from '../../shell/touch/state.ts'
 import { slot } from '../../theme/tokens.ts'
 import { setAltitude } from '../map/commands.tsx'
@@ -24,12 +25,12 @@ export function Ring({ at }: { at: LngLat }) {
   const map = useMap(), box = useRef<SVGSVGElement>(null)
   // the finger that held the map is still down when the ring comes under it: its lifting is no press
   const begun = useRef(false)
-  const overlap = usePhotos((s) => s.overlap), several = useVehicleList().length > 1, copter = useSelectedVehicle()?.firmware === 'ArduCopter2'
+  const overlap = usePhotos((s) => s.overlap), several = useVehicleList().length > 1, v = useSelectedVehicle(), copter = v?.firmware === 'ArduCopter2', level = isLevel(v)
   const [dowding] = useSetting('Dowding_enabled', false)
   const [menu, setMenu] = useState<{ title: string; entries: MenuEntry[]; anchor: Element }>()
   const all = mapMenu(at, overlap, several, copter, dowding)
   const named = (name: string) => all.find((e): e is MenuItem => label(e) === name)
-  const inRing = ['Go here', 'Camera/gimbal', 'POI', 'Home']
+  const inRing = ['Go here', 'Camera/gimbal', 'POI', 'Home', ...(level ? ['Go to coords'] : [])]
   const rest = all.filter((e) => !inRing.includes(label(e))).filter((e, i, l) => e !== 'divider' || (i > 0 && l[i - 1] !== 'divider'))
   // the point comes under the middle of the ring, once the room for it is there
   useEffect(() => {
@@ -48,7 +49,9 @@ export function Ring({ at }: { at: LngLat }) {
     entry?.onSelect?.()
   }
   const parts: [string, IconName, MenuItem | undefined][] = [
-    ['Go here', 'tgt', named('Go here')], ['Set altitude', 'up', { label: 'Set altitude', onSelect: () => void setAltitude() }], ['Camera', 'cam', named('Camera/gimbal')], ['POI', 'pin', named('POI')], ['Home', 'home', named('Home')], ['More', 'more', undefined],
+    ['Go here', 'tgt', named('Go here')],
+    level ? ['Go to coords', 'search', named('Go to coords')] : ['Set altitude', 'up', { label: 'Set altitude', onSelect: () => void setAltitude() }],
+    ['Camera', 'cam', named('Camera/gimbal')], ['POI', 'pin', named('POI')], ['Home', 'home', named('Home')], ['More', 'more', undefined],
   ]
   return (
     <div className="over tring-over" onPointerDown={(e) => { if (e.target === e.currentTarget) close() }}>

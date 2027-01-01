@@ -7,7 +7,7 @@ import { cx } from '../components/cx.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { ConnectionPanel } from '../connection/ConnectionPanel.tsx'
 import { useConnects } from '../stores/connect.ts'
-import { ErrorBoundary } from './ErrorBoundary.tsx'
+import { ErrorBoundary, HostBoundary, PartBoundary } from './ErrorBoundary.tsx'
 import { useConnectKeys } from '../connection/keys.ts'
 import { navigate, screens, useNavigation, type Screen } from './navigation.ts'
 import PluginScreen from '../plugins/Screen.tsx'
@@ -82,7 +82,7 @@ export function Shell() {
       <Activity key={s} mode={here || kept.includes(s) ? 'visible' : 'hidden'}>
         <ScreenOf value={s}>
           <Shown value={here}>
-            <main className={cx('screen', !here && 'away')} inert={!here} ref={s === shown && how !== 'off' && !(turned && turns()) ? arrive : undefined} aria-label={s.toUpperCase()}><ErrorBoundary name={s.toUpperCase()}><Suspense fallback={null}><Page /></Suspense></ErrorBoundary></main>
+            <main className={cx('screen', !here && 'away')} inert={!here} ref={s === shown && how !== 'off' && !(turned && turns()) ? arrive : undefined} aria-label={s.toUpperCase()}><ErrorBoundary name={s.toUpperCase()} retries={s === 'fly'}><Suspense fallback={null}><Page /></Suspense></ErrorBoundary></main>
           </Shown>
         </ScreenOf>
       </Activity>
@@ -92,12 +92,12 @@ export function Shell() {
   if (touch) return <><TouchShell>{stage}</TouchShell>{progress}</>
   return (
     <div className={cx('app', windows && 'own-bar')} data-part="app" data-nav={nav.mode} data-reveal={nav.reveal} data-connected={connected || undefined} data-armed={armed || undefined}>
-      <Rail {...nav} />
+      <PartBoundary name="Left bar"><Rail {...nav} /></PartBoundary>
       <div className="main">
-        <TopBar panelOpen={panel} onTogglePanel={() => setPanel(!panel)} />
+        <PartBoundary name="Top bar"><TopBar panelOpen={panel} onTogglePanel={() => setPanel(!panel)} /></PartBoundary>
         <div className="stage-area">
           {stage}
-          <Side open={panel} onClose={() => setPanel(false)} />
+          <HostBoundary id="connection"><Side open={panel} onClose={() => setPanel(false)} /></HostBoundary>
         </div>
       </div>
       {progress}

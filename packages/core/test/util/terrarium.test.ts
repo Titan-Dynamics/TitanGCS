@@ -40,3 +40,27 @@ describe('the heights of Mapzen’s tiles', () => {
     expect([cliff(98, 9), cliff(99, 9), cliff(100, 9)]).toEqual([90, 90, 0])
   })
 })
+it('takes out just what lies too far from the middle one of those about it: by counting, as sorting them took a tenth of a second a tile', () => {
+  let seed = 7
+  const random = () => (seed = (seed * 16_807) % 2_147_483_647) / 2_147_483_647, N = TERRARIUM_SIDE
+  for (const [zoom, land] of [[8, 900], [12, 900], [11, 0], [9, -30]] as const) {
+    // mountains with peaks that are none, and holes; at `land` a shore
+    const put = Float32Array.from({ length: N * N }, (_, i) => {
+      const v = land + 700 * Math.sin((i % N) / 9) * Math.cos(i / N / 13) + 60 * random()
+      return Math.round((random() < 0.01 ? v + 5000 * random() : land < 900 && v < 0 ? 0 : v) * 256) / 256
+    })
+    const holes = land === 0 ? new Set(Array.from({ length: 300 }, () => Math.floor(random() * N * N))) : new Set<number>()
+    const got = terrariumHeights(pixels((x, y) => (holes.has(y * N + x) ? -20_000 : put[y * N + x]!)), 3, zoom), wide = 40_075_016.68 / 2 ** zoom / N
+    let taken = 0
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const v = holes.has(y * N + x) ? undefined : put[y * N + x]!, about: number[] = [], next = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([a, b]) => [Math.min(N - 1, Math.max(0, x + a!)), Math.min(N - 1, Math.max(0, y + b!))] as const).map(([a, b]) => (holes.has(b * N + a) ? -20_000 : put[b * N + a]!))
+      for (let q = Math.max(0, y - 2); q <= Math.min(N - 1, y + 2); q++) for (let p = Math.max(0, x - 2); p <= Math.min(N - 1, x + 2); p++) if (!holes.has(q * N + p)) about.push(put[q * N + p]!)
+      const middle = about.sort((a, b) => a - b)[about.length >> 1]!, over = about[0]! <= 0.5 ? Math.min(10, wide) : wide
+      const near = v !== undefined && v - Math.min(v, ...next) <= 10 && Math.max(v, ...next) - v <= wide
+      const want = v === undefined || (!near && (v - middle > over || middle - v > wide)) ? middle : v
+      if (want !== v) taken++
+      if (got[y * N + x] !== want) throw new Error(`zoom ${zoom}, ${x} ${y}: ${got[y * N + x]} and not ${want}`)
+    }
+    expect(taken).toBeGreaterThan(100)
+  }
+})

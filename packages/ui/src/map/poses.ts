@@ -8,10 +8,12 @@ import type { SceneVehicle } from '@tgcs/core/api/map3d.ts'
 import { WorldFrame } from '@tgcs/core/map3d/frame.ts'
 import { modelFor, type ModelName } from '@tgcs/core/map3d/model.ts'
 import { VehicleTracker } from '@tgcs/core/map3d/tracker.ts'
-import { isPlaced, type LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
-import { clamp, DEG } from '@tgcs/core/util/math.ts'
+import { flatDistance, isPlaced, onEarth, type LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
+import { angleDiff, clamp, DEG } from '@tgcs/core/util/math.ts'
+import { metersPerPixel } from '@tgcs/core/util/mercator.ts'
 import { fastRef, readField, readParam, readSetting } from '../stores/index.ts'
 import { groundOf } from './heights.ts'
+import { isLimited, SEEN_PX } from './quality.ts'
 import { frameLoop, mapSight, type FrameLoop } from './sight.ts'
 import { drawnOn, type Flown } from './track-math.ts'
 import { useLinks, useVehicles } from '../stores/vehicles.ts'
@@ -55,6 +57,16 @@ export function turnOf(groundspeed: number, roll: number): number {
   return clamp((100 * 9.80665 * Math.tan(roll * DEG)) / groundspeed ** 2 / DEG, -360, 360)
 }
 
+/** the least a vehicle or one of its lines turns on a flat map, in degrees */
+const SEEN_TURN = 0.25
+const lines = ['yaw', 'bearing', 'target', 'course'] as const
+/** Whether the one is as good as the other on a flat map at `zoom`, which shows neither its height nor how it banks. */
+export function looksAs(a: Pose, b: Pose, zoom: number): boolean {
+  const seen = SEEN_PX * metersPerPixel(a.lat, zoom)
+  // the turn it is in is drawn over the next 100 m (models/lines.ts): the end of that goes aside by half of what is turned on the way
+  return a.name === b.name && flatDistance(a, b) < seen && Math.abs(a.turn - b.turn) * DEG * 50 < seen && lines.every((k) => Math.abs(angleDiff(a[k], b[k])) < SEEN_TURN)
+}
+
 export class Poses {
   readonly #map: GlMap
   readonly #frame = new WorldFrame()
@@ -72,6 +84,8 @@ export class Poses {
   constructor(map: GlMap) {
     this.#map = map
   }
+  /** how many times the scene's origin has moved */
+  get moves(): number { return this.#frame.version }
   way(key: string): readonly Flown[] {
     return this.#views.get(key)?.way ?? []
   }
@@ -103,7 +117,8 @@ export class Poses {
     if (back) for (const view of this.#views.values()) { view.tracker.reset(); view.way.length = 0 }
     this.#update(now)
     for (const each of this.#heard) each(now)
-    // the models are in the map's own picture, which is drawn again as one of them has moved
+    // the models are in the map's own picture, which is drawn again as one of them has moved; those of a flat map are over it
+    if (isLimited()) return
     const now3 = this.all().map((p) => `${p.lat.toFixed(7)} ${p.lng.toFixed(7)} ${p.alt.toFixed(1)} ${p.yaw.toFixed(1)} ${p.roll.toFixed(1)} ${p.pitch.toFixed(1)}`).join()
     if (now3 !== this.#drawn) {
       this.#drawn = now3
@@ -145,12 +160,19 @@ export class Poses {
         targetBearing: f.target_bearing, turn: turnOf(f.groundspeed, f.roll), armed,
       }, ground + (this.stands.get(key) ?? 0), smooth, now, scene?.tailsitter)
       const at = this.#frame.toLatLng(t.x, t.y)
+      // a speed that is noise carries it off the Earth: it stays as it was, and starts again from the next fix
+      if (!onEarth(at) || !Number.isFinite(base + t.z)) {
+        t.reset()
+        continue
+      }
       if (!smooth) view.way.length = 0
       else if (armed) drawnOn(view.way, { lat: at.lat, lng: at.lng, alt: t.z, time: now })
-      view.pose = {
+      const pose: Pose = {
         key, lat: at.lat, lng: at.lng, alt: base + t.z, roll: t.roll, pitch: t.pitch, yaw: t.yaw, bearing: t.navBearing, target: t.targetBearing, course: t.gpsHeading, turn: t.turn, model: { ...t.model },
         name: scene?.model ?? modelFor(vehicles[key]!.type, readParam('Q_ENABLE', key)?.value === 1),
       }
+      // on a flat map it is where it was until more can be seen of it: all that goes with it, the map too, is drawn again for each step
+      if (!view.pose || !isLimited() || !looksAs(view.pose, pose, this.#map.getZoom())) view.pose = pose
     }
   }
 }

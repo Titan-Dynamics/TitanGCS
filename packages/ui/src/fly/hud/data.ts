@@ -22,7 +22,8 @@ type Params = ReadonlyMap<string, Param>
 export function batteryLevel(volts: number, percent: number, params: Params, s: Pick<HudSettings, 'warnVolts' | 'warnPercent'>): HudData['batteryLevel'] {
   const p = (n: string) => params.get(n)?.value ?? 0
   const share = (mah: string) => (p(mah) > 0 && params.has('BATT_CAPACITY') ? (p(mah) / p('BATT_CAPACITY')) * 100 : 0)
-  const warnV = p('BATT_LOW_VOLT') || s.warnVolts, warnP = share('BATT_LOW_MAH') || s.warnPercent
+  // 0 % is what stands for a charge the vehicle doesn't measure as well: only its own limit counts it as empty
+  const warnV = p('BATT_LOW_VOLT') || s.warnVolts, warnP = share('BATT_LOW_MAH') || (percent > 0 ? s.warnPercent : 0)
   const critV = p('BATT_CRT_VOLT') || warnV, critP = share('BATT_CRT_MAH') || warnP
   if (volts <= critV || percent < critP) return 'critical'
   return volts <= warnV || percent < warnP ? 'low' : 'ok'

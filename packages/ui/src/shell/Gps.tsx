@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Chip } from '../components/Pill.tsx'
 import { Popover } from '../components/Popover.tsx'
 import { Icon } from '../theme/Icon.tsx'
+import { can } from '../stores/browser.ts'
 import { useField } from '../stores/vehicles.ts'
 import { navigate } from './navigation.ts'
 
@@ -52,7 +53,7 @@ export function GpsDetails({ vehicle, anchor, inject = true, onClose }: { vehicl
       {(sats2 > 0 || fix2 > 0) && line('GPS 2', `${words(fix2)}, ${sats2}`)}
       {line('VDOP', vdop.toFixed(2))}
       {line('Course', `${course.toFixed(1)}°`)}
-      {inject && <>
+      {inject && can.ports && <>
         <div className="ms" />
         <button type="button" className="mi" onClick={() => {
           onClose()

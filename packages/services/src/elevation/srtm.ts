@@ -48,6 +48,27 @@ export function sampleGrid(g: Grid, lat: number, lng: number): number | null {
   return bilinear(at(x, north), at(x + 1, north), at(x, north + 1), at(x + 1, north + 1), xf - x, 1 - (yf - fromSouth), (v) => v === VOID)
 }
 
+/** What sampleGrid has for each of `lats` by `lngs`, all of them in the cell, all at once: NaN where that is null. */
+export function sampleCell(g: Grid, lats: Float64Array, lngs: Float64Array): Float32Array {
+  const last = g.size - 1, { data, size } = g, columns = lngs.length, out = new Float32Array(lats.length * columns)
+  const cols = new Int32Array(columns), shares = new Float64Array(columns)
+  for (let i = 0; i < columns; i++) {
+    const xf = (lngs[i]! - Math.floor(lngs[i]!)) * last
+    cols[i] = Math.min(Math.trunc(xf), last - 1)
+    shares[i] = xf - cols[i]!
+  }
+  for (let r = 0; r < lats.length; r++) {
+    const yf = (lats[r]! - Math.floor(lats[r]!)) * last, fromSouth = Math.min(Math.trunc(yf), last - 1), row = (last - 1 - fromSouth) * size, y = 1 - (yf - fromSouth)
+    for (let i = 0; i < columns; i++) {
+      const at = row + cols[i]!, x = shares[i]!, c00 = data[at]!, c10 = data[at + 1]!, c01 = data[at + size]!, c11 = data[at + size + 1]!
+      const v = c00 === VOID || c10 === VOID || c01 === VOID || c11 === VOID ? bilinear(c00, c10, c01, c11, x, y, isVoid) ?? NaN : mix(mix(c00, c10, x), mix(c01, c11, x), y)
+      out[r * columns + i] = v < -1000 ? NaN : v
+    }
+  }
+  return out
+}
+const isVoid = (v: number): boolean => v === VOID
+
 /** C#'s Math.Round: a half goes to the even number. */
 const roundEven = (v: number): number => {
   const f = Math.floor(v)

@@ -44,8 +44,10 @@ export const ARDUPILOT_METERS_PER_DEGREE = 111_319.5
 
 /** a place this near 0, 0 is that of a vehicle without a fix, which can drift about there, in degrees */
 const NOWHERE = 0.01
+/** Whether there is such a place: nothing is further north than the pole, and a map throws at a place there. East goes on round, as the map does. */
+export const onEarth = (p: LatLng): boolean => Math.abs(p.lat) <= 90 && Number.isFinite(p.lng)
 /** Whether a vehicle that says it is there knows where it is. */
-export const isPlaced = (p: LatLng): boolean => Number.isFinite(p.lat) && Number.isFinite(p.lng) && (Math.abs(p.lat) >= NOWHERE || Math.abs(p.lng) >= NOWHERE)
+export const isPlaced = (p: LatLng): boolean => onEarth(p) && Math.abs(p.lng) <= 180 && (Math.abs(p.lat) >= NOWHERE || Math.abs(p.lng) >= NOWHERE)
 
 /** Meters over the ground between two points on a sphere of EARTH_RADIUS, whatever their altitudes. */
 export function distance(a: LatLng, b: LatLng): number {
@@ -170,11 +172,8 @@ export interface TransverseMercatorParams {
   falseEasting: number
   falseNorthing: number
 }
-const adjustLng = (x: number): number => {
-  while (x > Math.PI) x -= 2 * Math.PI
-  while (x < -Math.PI) x += 2 * Math.PI
-  return x
-}
+// taken off at once: one turn after the other never ends for a number so large that a turn doesn't change it
+const adjustLng = (x: number): number => (Math.abs(x) <= Math.PI ? x : x - 2 * Math.PI * Math.round(x / (2 * Math.PI)))
 export function transverseMercator(o: TransverseMercatorParams): TransverseMercator {
   const a = o.semiMajor
   const f = o.inverseFlattening === 0 ? 0 : 1 / o.inverseFlattening
@@ -254,6 +253,8 @@ export interface Utm {
   y: number
   zone: number
 }
+/** Whether numbers that were typed can be a place in UTM: further out than its zone they are none, or one at the pole. */
+export const isUtm = (u: Utm): boolean => u.x > 0 && u.x < 1e6 && u.y >= 0 && u.y <= 1e7 && Number.isInteger(u.zone) && Math.abs(u.zone) >= 1 && Math.abs(u.zone) <= 60
 const zones = new Map<number, TransverseMercator>()
 function zoneProjection(zone: number): TransverseMercator {
   let p = zones.get(zone)

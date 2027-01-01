@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { fastOf } from '../../src/host/link-host.ts'
 import { openLink } from './fake.ts'
 
 const text = (s: string) => ({ severity: 6, text: s, id: 0, chunk_seq: 0 })
@@ -17,6 +18,13 @@ describe('what the link gives a vehicle’s state', () => {
     say('ATTITUDE', { roll: 0.5 }, { sysid: 2 })
     expect(link.vehicle(1, 1).state.roll).toBe(0)
     expect(link.vehicle(2, 1).state.roll).toBeCloseTo(28.6, 1)
+  })
+  it('has the screen draw numbers a picture can be made of alone, whatever a vehicle says', () => {
+    const { heartbeat, vehicle } = openLink()
+    heartbeat()
+    const v = vehicle()
+    Object.assign(v.state, { alt: 3e38, altasl: -Infinity, roll: NaN, yaw: 90, vz: -3e38 })
+    expect(fastOf(v)).toMatchObject({ alt: 100_000, altasl: 0, roll: 0, yaw: 90, vz: -100_000 })
   })
   it('warns with PreArm texts however minor they are, and lists each text once', () => {
     const { say, heartbeat, vehicle } = openLink()

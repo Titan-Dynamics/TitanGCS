@@ -7,7 +7,8 @@ const zoom = async (page: Page, by: number, times: number) => {
   await page.waitForTimeout(2000)
 }
 
-test.setTimeout(60_000)
+// each view is waited for, and without a graphics card each turn of the wheel is
+test.setTimeout(180_000)
 test('weather fields on the map survive the tilt and stop when disabled', async ({ started: { page } }) => {
   let offline = false, asked = 0
   const errors: string[] = []
@@ -171,6 +172,18 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
   await toggle('Wind')
   // what was fetched is kept, also with the overlay turned off and on
   await expect(map).toHaveAttribute('data-weather', 'wind')
+  // Limited has them too, the wind on a sheet over its map in place of a layer in it
+  await toggle('Rain')
+  await expect(map).toHaveAttribute('data-weather', 'wind forecast radar')
+  await page.getByRole('button', { name: 'Map settings' }).click()
+  for (const [quality, sheets] of [['Limited', 1], ['Full', 0]] as const) {
+    await settings.getByRole('combobox', { name: 'Quality' }).click()
+    await page.getByRole('option', { name: quality, exact: true }).click()
+    await expect(page.locator('.screen:not(.away) [data-part="wind"]')).toHaveCount(sheets)
+    await expect(map).toHaveAttribute('data-weather', 'wind forecast radar')
+    await page.waitForTimeout(1000)
+    await shot(page, `weather-${quality.toLowerCase()}`)
+  }
   // an index and a piece for each height, once, and for the height of the clouds and the ground
   expect(winds).toBeLessThanOrEqual(22)
   // the service allows 100 a minute

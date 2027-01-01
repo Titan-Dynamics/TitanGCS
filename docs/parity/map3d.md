@@ -34,7 +34,7 @@ Tests: **U** `packages/core/test/map3d/{terrain,scene,overlays}.test.ts` (TP's T
 | P-3D-06 | POIs and rally points in the 2D map's pictures (the disc in the POI's color, the purple disc with a white R: `GMapMarkerPOI.Draw`, `GMapMarkerRallyPt.Draw`), square to the camera, their names under the mouse (TP `68c53725c`) | `Overlays/PointsOverlay.cs` | E, L; `packages/core/test/poi/poi.test.ts` for the outline's color |
 | P-3D-06 | The turn arc for planes only (TP `43e057b72`) | `Common.IsPlane` | U went with the old engine, which the maintainer took out: MapLibre draws the 3D map |
 | P-3D-10 | A telemetry log shows in it | `Map3D.Vehicles.cs` | S, with a log of a vehicle on the ground. Speed, pause and rewind: not proven |
-| P-3D-11 | Stats For Nerds | `Map3D.cs` | E |
+| P-3D-11 | Stats For Nerds | `Map3D.cs` | E, on the one map again: `fly/map/Nerds.tsx`, `map/nerds.ts`; `apps/desktop/tests/stats.spec.ts`, `packages/ui/test/frame-stats.test.ts` |
 | P-3D-12 | Hidden: nothing is drawn. No vehicle: one picture a second | `Map3D.cs` | E |
 | P-3D-12 | Memory freed after a minute hidden | `Map3D.cs` | not proven in the app; U for the terrain's own went with the old engine, which the maintainer took out: MapLibre draws the 3D map |
 | P-3D-12 | Goes back to the 2D map's place on disconnect | `Map3D.cs` | S |
@@ -49,10 +49,10 @@ By the maintainer the 2D map and this one are one: `packages/ui/src/map`, MapLib
 |---|---|---|
 | Terrain from the elevation service and a sky, from the start | `map/camera.ts` dress, `map/terrain.ts` (`dem://` tiles, Terrarium) | L in the app under test over made-up hills; real ground seen by the maintainer |
 | 2D, 3D, Chase and FPV in FLY (Alt+F for FPV); 2D and 3D in PLAN. From above the camera's angle of view is 2°, MapLibre's own from a tilt of 25° on, so that what is high is over its place on the ground. Once no vehicle is connected Chase and FPV are flown out of into 2D, over where it was (`camera.spec.ts`) | `fly/map/FlyMap.tsx` ViewSwitch, `map/TiltButton.tsx`, `map/camera.ts` fit | L; the zoom is the same after every change of view (measured) |
-| The middle button turns the map, with Shift it moves it, with Ctrl it zooms; two fingers on a trackpad turn it (Trackpad Controls in Map Settings) | `map/camera.ts` blenderControls | L (middle button); the trackpad not tried |
+| The middle button turns the map, with Shift it moves it, with Ctrl it zooms, and a drag with a mouse's right button is the same where that is turned on (Right-click to tilt/rotate in Map Settings); two fingers on a trackpad turn it (Trackpad 3D controls there) | `map/camera.ts` blenderControls, `map/right-button.ts` | L, `fly-screen.spec.ts`, U `packages/ui/test/right-button.test.ts` (the mouse); the trackpad not tried |
 | Every change of view is flown: the view goes over from the one into the other in a second, the size things are drawn at evenly, the turn the short way round; between 2D and 3D the map tilts | `map/views.ts` blend, `fly/map/flight.ts`, `map/camera.ts` settle | U `packages/ui/test/fly-map.test.ts`; where each view comes to rest measured in the app under test, the same zoom after every change. How it looks on the way was not seen: the hidden window draws a frame or two a second |
 | The map holds the vehicle itself in the middle, at its height, in 2D and 3D; moved a little (the vehicle within a fifth of the map's shorter side of its middle) it comes back at once, and moved further it stays the person's until they move it back to within that or press Re-center | `fly/map/follow.ts` | L: panned 128 px, back within 2 s; panned 346 px, still there 3.5 s on, also after a zoom out and in; panned back to 117 px and let go, with the vehicle again; Re-center and Chase bring it back |
-| Re-center, where TP's Follow is: the vehicle in the middle from above, north up, at zoom 15. 3D stays 3D, tilted and turned as it is: one that was moved away comes back as near as it is, and the next press goes to zoom 15 (`fly-screen.spec.ts`). Always flown to, also from Chase and FPV, and from far away out, over the ground and in again (`map/views.ts` `arc`) | `fly/map/Director.tsx` `recenter`; `fly-map.test.ts` "a long way back to the vehicle" | L: from 3D and 4 km away, and from Chase: zoom 15.00, bearing 0, pitch 0, within 15 m of the vehicle, the view 2D |
+| Re-center, where TP's Follow is: the vehicle in the middle from above, north up, at zoom 15. 3D stays 3D, tilted and turned as it is: one that was moved away comes back as near as it is, and the next press goes to zoom 15 (`fly-screen.spec.ts`). Always flown to, and straight, also from Chase, FPV and far away | `fly/map/Director.tsx` `recenter` | L: from 3D and 4 km away, and from Chase: zoom 15.00, bearing 0, pitch 0, within 15 m of the vehicle, the view 2D |
 | The zoom's bar measures by the map's own limits, whatever MapLibre's is while the camera is flown, and shows the zoom of the view that is shown, which a flight ends at; it comes and goes with the view, with no wait | `map/camera.ts` `viewZoom`, `deepest`; `map/MapView.tsx` `ZoomRail` | L: flown back from 4 km away in 3D: of 24 all the way while MapLibre's limit was 33, the knob at 36.0% as it landed and after; from Chase: 24 down to 15 |
 | Tiles: 64 asked for at a time (MapLibre's 16, and 8 while the map moves, which one that follows a vehicle always does), 700 kept, and the coarse ones of zoom 10 and less drawn under the map's own | `map/MapView.tsx` | not measured |
 | Every vehicle a model at its height in every view, eased as TP's (VehicleTracker, Smooth Movement), never smaller than its 2D picture was; its lines, turn arc and avoidance rings at its height; the others by InactiveDisplayStyle | `map/ModelLayer.tsx`, `map/poses.ts` | L |
@@ -67,9 +67,9 @@ By the maintainer the 2D map and this one are one: `packages/ui/src/map`, MapLib
 | Chase and FPV draw from a few centimeters to 300 km, and the view from above from well before the ground: MapLibre's own start would cut off the model and the ground under it | `map/camera.ts` depthRange, fit (MapLibre's camera state, no public call) | L |
 | One Map Settings window, the 3D map's under 3D; without Rotate the map, Show the distance to home, Camera Dist and Camera Height | `fly/map/MapSettings.tsx` | L |
 | Chase starts 3.4 lengths of the model behind it and a third of one above, every time; the wheel goes a tenth nearer or further with each notch | `fly/map/chase.ts` | not looked at since |
-| PLAN's compass: its needle points north, a press turns the map north up. FLY has Re-center for that | `map/NorthButton.tsx` | L: turned 60°, back to 0 after a press |
+| PLAN's compass: its needle points north, a press turns the map north up. FLY has Re-center for that, and the compass while no vehicle knows where it is | `map/NorthButton.tsx` | L: turned 60°, back to 0 after a press |
 
-Not as the 2D map had them: a leg's dashes (jumps and takeoff legs are solid), the casing under the legs, the part of the leg behind the vehicle in another color, ADS-B pictures as flat pictures (each is a solid now). Not on the one map yet: the HUD over the map, Stats For Nerds, legs that follow the ground for terrain altitudes, loiter circles at their height, what plugins, KML, photos and the gimbal draw (on the ground as before). The old engine was taken out by the maintainer, and MapLibre draws the 3D map: what is left in `packages/ui/src/map3d` is its settings (`settings.ts`), the vehicles' models (`sources.ts`, read in `model.worker.ts`), the vehicles the link host knows (`vehicles.ts`) and the clouds' shader (`gl/shaders.ts`). The app tests that count on the flat map's lines and settings names are stale.
+Not as the 2D map had them: a leg's dashes (jumps and takeoff legs are solid), the casing under the legs, the part of the leg behind the vehicle in another color, ADS-B pictures as flat pictures (each is a solid now). Not on the one map yet: the HUD over the map, legs that follow the ground for terrain altitudes, loiter circles at their height, what plugins, KML, photos and the gimbal draw (on the ground as before). The old engine was taken out by the maintainer, and MapLibre draws the 3D map: what is left in `packages/ui/src/map3d` is its settings (`settings.ts`), the vehicles' models (`sources.ts`, read in `model.worker.ts`), the vehicles the link host knows (`vehicles.ts`) and the clouds' shader (`gl/shaders.ts`). The app tests that count on the flat map's lines and settings names are stale.
 
 ## Speed
 
@@ -84,6 +84,28 @@ The folder keeps the tiles and heights. Not measured: Windows, Linux, weaker gra
 - A log's or a vehicle's clock is not used: a position is as old as the moment it came.
 - The mock's small 2D map in the corner is not made: FLY has the 2D map beside it.
 - The registry entry that asks Windows for the faster graphics card is not made. The map asks the browser engine for it (`powerPreference`); whether Windows follows was not tried.
+
+## Quality
+
+Map Settings, System, by the maintainer (`packages/ui/src/map/quality.ts`): Full and Limited, which is for slow computers: a flat
+map, from above alone and north up, with pictures as fine as Full's.
+
+- It has no ground with heights, and all that is on it lies on it. The vehicle is a picture of its model from right above, made
+  once and turned to its heading (`map/VehicleSprites.tsx`), and the aircraft around are flat pictures in place of models
+  (`map/airspace/sheet.ts`, `map/models/flat.ts`). Propagation colors the ground all the same.
+- Of the weather it has the rain and the wind, as Full has them from above, and no clouds, and there is no time of day. What was
+  chosen of them is there again with Full. The wind's lines are the same, on a sheet of their own over the map
+  (`map/wind-sheet.ts`): as a layer in it they had the whole map drawn again thirty times a second.
+- A drag with the middle or the right button does nothing there, and two fingers on a trackpad zoom, with Trackpad 3D controls off. Re-center first brings
+  the map back at the zoom it has, and then takes it to 15.
+- The map, the HUD and the radar are drawn together, 30 times a second at most (`map/pace.ts`), the map only once something on
+  it has moved by half a pixel or turned by a quarter of a degree (`map/poses.ts` `looksAs`), and the radar four times a second.
+  Measured with the made-up vehicle flying at zoom 15 and aircraft around it (hidden window, 1440 × 900 at 150 %, Intel Arc B390,
+  2026-12-31), the graphics card's 3D use of the app alone: 18.6% with Full, 7.4% with Limited and 7.5% with its rain. The wind adds
+  one to two percent on its sheet, and more than four as a layer of the map; on a map at rest, which costs nothing, it takes 1.6%.
+
+`apps/desktop/tests/quality.spec.ts`, `apps/desktop/tests/weather.spec.ts`, `packages/ui/test/pace.test.ts`,
+`packages/ui/test/terrain-colors.test.ts`, `packages/ui/test/wind-sheet.test.ts`.
 
 ## The ground round the camera
 
@@ -101,7 +123,7 @@ TP `Terrain/TerrainQuadtree.cs`, `Map3D.cs` ViewRadius. `packages/ui/src/map/aro
 - The far ground has its heights too. MapLibre draws it in tiles coarser than zoom 9, which had none: a tile that wide is
   over dozens of SRTM cells. It stood at sea level, the plateau behind Everest five kilometers under its place, and came up
   as the map was turned or tilted and its tiles were finer ones. Those tiles are of the world's own heights now (Mapzen's,
-  `services/src/elevation/grid.ts` far), whichever source is chosen. Measured in the app (hidden window, 2026-12-31): before,
+  `services/src/elevation/grid.ts` coarse), whichever source is chosen. Measured in the app (hidden window, 2026-12-31): before,
   the ground's tiles of zoom 3 to 8 in a view over Everest had no heights; after, each has those of the tile a zoom coarser.
   `packages/services/test/elevation.test.ts`.
 - The tiles the ground is drawn in are chosen by the camera's height over the ground in Chase and FPV too, as the sources'
@@ -109,6 +131,14 @@ TP `Terrain/TerrainQuadtree.cs`, `Map3D.cs` ViewRadius. `packages/ui/src/map/aro
   look. Measured the same day, FPV 330 m up, nose from 25 degrees down to 15 up: before, another set of tiles at every angle
   within 10 degrees of level, the coarsest at level; after, the same set from 3 down to 10 up, and nearer ones only where
   they leave the picture. `packages/ui/test/camera-depth.test.ts`.
+- What is on the disk is there at once. Measured in the app (hidden window, no network, 2026-12-31), from a jump until every
+  tile of the new view was there: over Everest 8.2 s before and 0.7 s after, low in the Alps 11.3 s and 1.0 s, the same turned
+  round 4.1 s and 0.4 s, and back at a place seen a while ago 2.5 s and none. The heights took it: each tile's 16 384 were asked
+  for one by one (30 ms a tile, 0.6 after), and the false peaks of Mapzen's looked for by sorting (up to 150 ms a tile, 5 to 20
+  after, with the same result to the last height), all on the thread that hands out the pictures, which waited for the last of
+  them. They are unpacked on threads of their own now (`apps/desktop/src/services/heights.ts`), a picture is shown before it is
+  on the disk, only tiles that lack heights are asked for again, and the map keeps the 700 tiles it was always told to: MapLibre
+  had it at five screens' worth, whatever the number (`map/MapView.tsx` maxTileCacheZoomLevels).
 - The sky has the far ground's color under the line it ends at too (`map/fog.ts` skyUnder). MapLibre's draws nothing there:
   from far out and looking north, where the world's map ends at 85 degrees before the sky begins, a dark bar stood between
   the two. `packages/ui/test/fog.test.ts`.

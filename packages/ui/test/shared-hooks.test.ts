@@ -17,6 +17,8 @@ const hooks = vi.hoisted(() => {
     rendering = false
     live = true
     renders = 0
+    /** how often a state was set, to the value it had too */
+    sets = 0
     constructor(public hook: (p: P) => R, public props: P) { this.render() }
     render(): void {
       let n = 0
@@ -70,6 +72,7 @@ const hooks = vi.hoisted(() => {
       if (!s.set) {
         s.value = typeof first === 'function' ? (first as () => unknown)() : first
         s.set = (v: unknown) => {
+          h.sets++
           const next = typeof v === 'function' ? (v as (old: unknown) => unknown)(s.value) : v
           if (Object.is(next, s.value) || !h.live) return
           s.value = next
@@ -102,9 +105,31 @@ vi.mock('react', async (real) => ({
 }))
 const { useLinger, useStay } = await import('../src/theme/motion.ts')
 const { useHostState, usePoll } = await import('../src/stores/follow.ts')
+const { useSteady } = await import('../src/stores/steady.ts')
 
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => { vi.useRealTimers() })
+
+describe('useSteady', () => {
+  it('gives React a change alone: it keeps what it is given, the same value too, until the component is drawn again', () => {
+    const h = hooks.mount(() => useSteady(() => 1), undefined), [, set] = h.result
+    for (let i = 0; i < 1000; i++) set(1)
+    expect([h.result[0], h.sets]).toEqual([1, 0])
+    set(2)
+    for (let i = 0; i < 1000; i++) set(2)
+    expect([h.result[0], h.sets]).toEqual([2, 1])
+    set(1)
+    expect([h.result[0], h.sets]).toEqual([1, 2])
+    expect(h.result[1]).toBe(set)
+  })
+  it('has what the same is said by `same`, against what was last shown and not what was last given', () => {
+    const h = hooks.mount(() => useSteady(() => ({ at: 0 }), (was, now) => Math.abs(now.at - was.at) < 10), undefined), [, set] = h.result
+    for (let at = 1; at < 10; at++) set({ at })
+    expect(h.result[0]).toEqual({ at: 0 })
+    set({ at: 10 })
+    expect(h.result[0]).toEqual({ at: 10 })
+  })
+})
 
 describe('useStay', () => {
   it('is there as soon as it opens, and after it closes until it is gone', () => {

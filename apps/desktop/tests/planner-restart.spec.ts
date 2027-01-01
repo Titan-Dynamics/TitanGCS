@@ -41,9 +41,9 @@ test('each setting is kept and takes effect', async ({ started, relaunch }) => {
         await asks.press('Enter')
         await page.waitForTimeout(80)
       }
-    } else if (/^(GCS ID|Track length)$/.test(name)) {
+    } else if (name === 'GCS ID') {
       const field = page.locator('.planner').getByRole('spinbutton', { name }).or(page.locator('.planner').getByRole('textbox', { name }))
-      await field.fill(name === 'GCS ID' ? '250' : '900')
+      await field.fill('250')
       await field.press('Tab')
     } else {
       await page.getByRole('combobox', { name, exact: true }).click()

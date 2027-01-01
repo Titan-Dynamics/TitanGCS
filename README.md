@@ -41,7 +41,7 @@ missions, parameter files and logs.
 
 ### Watch the weather
 
-<img alt="Clouds and wind over the coast and among the Himalayas, flying in the rain, and above the clouds" src=".github/screenshots/weather.webp">
+<img alt="Clouds and wind over the coast and among the Himalayas, and flying in the rain, from behind and from above" src=".github/screenshots/weather.webp">
 
 - Clouds from satellites, rain from radars and wind from 10 m to 12 km up, on the 2D and the 3D map.
 
@@ -58,6 +58,14 @@ missions, parameter files and logs.
 - Live air traffic in every view, colored by how near it is: green, yellow, then red.
 - A radar with each aircraft's height above or below yours. Click one for its callsign, type, speed and climb.
 - From the internet, your own receiver or the vehicle's, with spoken warnings if you like.
+
+### Propagation
+
+<img alt="The ground in red where it is as high as the vehicle, and a dashed line around where its radio reaches" src=".github/screenshots/propagation.webp">
+
+- How far your radio reaches at the height you fly at, by line of sight over the real terrain and the Earth's curve.
+- The ground in color by how close it comes to the vehicle, or by its own height.
+- How far the battery still takes you, around home and around the vehicle.
 
 ### Plan
 
@@ -89,7 +97,7 @@ missions, parameter files and logs.
 
 ### On a phone or a tablet
 
-<img alt="The same flight on a tablet and a phone" src=".github/screenshots/devices.webp">
+<img alt="FLY on an Android tablet and an Android phone" src=".github/screenshots/devices.webp">
 
 - A phone has a layout made for touch, where commands that matter are sent by sliding. A tablet has the full interface, or that one if you
   choose it.
@@ -117,6 +125,7 @@ is a folder with a JSON file: [write your own](docs/themes.md).
 | **Windows** 10 or later | `TitanGCS-…-win-x64-setup.exe`, or the `.zip` to run without installing |
 | **macOS**, Apple silicon | `TitanGCS-…-mac-arm64.dmg` |
 | **Linux**, x64 | `TitanGCS-…-linux-x86_64.AppImage`, or the `.deb` |
+| **Raspberry Pi 5**, 64-bit OS | `TitanGCS-…-linux-arm64.deb`, or the `.AppImage` |
 | **Android** 8 or later | `TitanGCS-…-android.apk` |
 
 Get them from the [latest release](https://github.com/Titan-Dynamics/TitanGCS/releases/latest), or the newest changes from
@@ -135,6 +144,7 @@ The installers are not signed yet, so the system asks the first time:
 | Windows x64 | ✅ In use | |
 | macOS, Apple silicon | ✅ In use | |
 | Linux x64 | 🧪 Built, needs testers | |
+| Raspberry Pi 5 | 🧪 Built, needs testers | 64-bit Raspberry Pi OS, Bookworm or later |
 | Android 8 or later | 🧪 Early | USB serial, UDP and TCP links |
 | Chrome and Edge | 🧪 Early | USB serial, Bluetooth and WebSocket links. UDP, TCP, SITL and scripts need the desktop app |
 | iPhone and iPad | 🧪 Early | In the browser, joined to a computer |
@@ -179,6 +189,7 @@ with your version filled in.
   [ArduPilot](https://ardupilot.org), whose [firmware](https://firmware.ardupilot.org/), simulator and
   [terrain heights](https://terrain.ardupilot.org/) (SRTM) it uses
 - Motor diagrams: [ArduPilot documentation](https://ardupilot.org/copter/docs/connect-escs-and-motors.html) (CC BY-SA 3.0)
+- Terrain heights on the map: [Mapzen's terrain tiles](https://registry.opendata.aws/terrain-tiles/) on AWS
 - Live traffic: [adsb.fi](https://adsb.fi) open data, for personal, non-commercial use
 - Airports: [OurAirports](https://ourairports.com/data/) (public domain). US flight restrictions: [FAA](https://tfr.faa.gov/)
 - Weather: clouds from [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/) and [EUMETSAT](https://view.eumetsat.int), rain from

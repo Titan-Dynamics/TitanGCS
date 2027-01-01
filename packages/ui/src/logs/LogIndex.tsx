@@ -8,7 +8,7 @@ import { Button, Checkbox, confirm, EmptyState, Field, ProgressBar, showMessage,
 import { modeColor } from '../fly/summary/facts.ts'
 import { sizeText } from '../fly/tlogs/log-index.ts'
 import { pickProvider, useProviders } from '../map/index.ts'
-import { tileUrl } from '../stores/browser.ts'
+import { can, tileUrl } from '../stores/browser.ts'
 import { desktop, services, useSetting } from '../stores/index.ts'
 import { chooseFolder, fileName, openLog, showInFolder } from './open.tsx'
 import { convertTo } from './run.ts'
@@ -138,8 +138,8 @@ export default function LogIndex() {
   return (
     <div className="li col g8">
       <div className="fx g10">
-        <Button size="small" disabled={!folder} onClick={() => look(undefined)}>Default Folder</Button>
-        <Button size="small" onClick={() => void chooseFolder('Choose Folder').then((p) => p && look(p))}>Choose Folder…</Button>
+        {can.folders && <><Button size="small" disabled={!folder} onClick={() => look(undefined)}>Default Folder</Button>
+          <Button size="small" onClick={() => void chooseFolder('Choose Folder').then((p) => p && look(p))}>Choose Folder…</Button></>}
         <span className="t2 s12 el">{(folder ?? root) && `${folder ?? root} and the folders under it`}</span><span className="grow" />
         <Field icon="search" small clearable width={220} aria-label="Search logs" placeholder="Search logs" value={search} onChange={setSearch} />
         <Button size="small" disabled={busy !== undefined} onClick={scan}>Refresh</Button>

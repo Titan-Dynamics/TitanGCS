@@ -13,6 +13,8 @@ test('the battery warns by the vehicle’s limits, and by the planner’s where 
   // without a critical limit, low is critical, as in TP
   expect(batteryLevel(9.5, 90, params({}), planner)).toBe('critical')
   expect(batteryLevel(15, 19, params({}), planner)).toBe('critical')
+  // a vehicle that doesn't measure the charge has it at 0: that is no low battery, but where it has a limit of its own
+  expect([batteryLevel(15, 0, params({}), planner), batteryLevel(15, 0, p, planner)]).toEqual(['ok', 'critical'])
 })
 test('the numbers are in the chosen units', () => {
   const d = hudData({ DistToHome: 100, targetalt: 100, wp_dist: 50, battery_voltage: 12 }, { alt: 100, airspeed: 10, verticalspeed: 2 } as never,

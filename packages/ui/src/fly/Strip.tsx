@@ -1,6 +1,7 @@
 /** A strip of the FLY screen's tabs, with its menus. TP ThemedTabStrip and FlightData.cs ShowStripMenu. */
 import { useState, type MouseEvent } from 'react'
 import { Menu, Tabs, type MenuEntry } from '../components/index.ts'
+import { can } from '../stores/browser.ts'
 import { desktop, writeSetting } from '../stores/index.ts'
 import { keys } from './open-tab.ts'
 import { byId, own } from './pages.tsx'
@@ -55,7 +56,7 @@ export function Strip({ side, mine, others, removed, value, onKeep, onChange, on
         drag={{ group: 'fly', strip: side, onDrop: drop }}
         onTabContextMenu={(id, e) => show(e, [
           // the only way to it, by the maintainer: a double press on a tab did it too, as TP's does, and came by mistake
-          { label: 'Pop Out', icon: 'pop', disabled: !own.has(id), onSelect: () => popOut(id) },
+          ...(can.windows ? [{ label: 'Pop Out', icon: 'pop' as const, disabled: !own.has(id), onSelect: () => popOut(id) }] : []),
           ...(others ? [{ label: side === 'hud' ? 'Move Under the Map' : 'Move Under the HUD', onSelect: () => onKeep(without(id), [...others, id]) }] : []),
           { label: 'Move Left', disabled: mine[0] === id, onSelect: () => move(id, -1) },
           { label: 'Move Right', disabled: mine.at(-1) === id, onSelect: () => move(id, 1) },

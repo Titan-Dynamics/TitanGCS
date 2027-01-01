@@ -19,7 +19,7 @@ export const windows: AppWindow[] = [
   { id: 'map-cache', title: 'Map Cache', width: 720, keywords: 'gmapcache tiles disk space remove clear', View: later(() => import('./MapCache.tsx')), tool: { group, text: 'What the map cache holds, and removing it' } },
   { id: 'map-type', title: 'Map Type', width: 520, keywords: 'provider source custom wms wmts mapbox satellite server key', View: later(() => import('./MapType.tsx')), tool: { group, text: 'The map shown, and servers of your own' } },
   {
-    id: 'import-map-tiles', title: 'Import Map Tiles', View: none, keywords: 'custom map folder inject zoom', run: () => import('./files.tsx').then((m) => m.importMapTiles()).catch(tell),
+    id: 'import-map-tiles', title: 'Import Map Tiles', needs: 'folders', View: none, keywords: 'custom map folder inject zoom', run: () => import('./files.tsx').then((m) => m.importMapTiles()).catch(tell),
     tool: { group, text: 'Copy a folder of tiles (zoom/y/x.jpg) into the Custom map' },
   },
   {

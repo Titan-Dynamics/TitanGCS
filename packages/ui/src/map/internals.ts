@@ -30,6 +30,8 @@ export interface Projected { readonly projection?: string; readonly zoom: number
  */
 export interface GroundTiles {
   update?(camera: Projected, world: unknown, terrain: unknown): boolean
+  /** those of the latest frame */
+  getRenderableTiles?(): DrawnTile[]
   tileManager?: { update?(camera: Projected, world: unknown, terrain: unknown): unknown }
 }
 /** The tiles a map's ground is drawn in (6.22 Map.terrain.tileManager); none on a flat map. camera.ts has them chosen for a camera of its own (holdGround). */
@@ -54,7 +56,15 @@ export interface TileManager {
   used?: boolean
   /** the terrain is made of its tiles */
   usedForTerrain?: boolean
+  /** its tiles in view, and those kept for when the view comes back, at most `max`: maplibre-gl 6.22 InViewTiles and TileCache. nerds.ts counts them */
+  _inViewTiles?: { getAllTiles?(): DrawnTile[] }
+  _outOfViewCache?: { max?: number; data?: Record<string, { value: DrawnTile }[]> }
 }
+/** maplibre-gl 6.22 Tile, as far as nerds.ts reads it: how far it has come, and its pictures on the graphics card. `rttObjects`: a ground tile's, made of what lies on it. */
+export interface DrawnTile { state?: string; tileID: TileId; texture?: { size?: readonly [number, number] } | null; demTexture?: { size?: readonly [number, number] } | null; rttObjects?: unknown[] }
+/** The map as it draws a frame, maplibre-gl 6.22 Map._render, and what makes the ground's pictures, Painter.renderToTexture: Stats for nerds times them (nerds.ts). */
+export interface Drawing { _render?: (stamp: number) => unknown; painter?: { renderToTexture?: { rttSize?: number } | null } }
+export const drawingOf = (map: GlMap): Drawing | undefined => map as unknown as Drawing
 /** Each source's tile manager, by the source's id: maplibre-gl 6.22 Map.style.tileManagers, none before the style is there. camera.ts and around.ts go through the sources by it. */
 export const tileManagersOf = (map: GlMap): Record<string, TileManager> | undefined =>
   (map as unknown as { style?: { tileManagers?: Record<string, TileManager> } }).style?.tileManagers

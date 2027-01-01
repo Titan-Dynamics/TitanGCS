@@ -19,6 +19,7 @@ import { TooltipHost } from './components/Tooltip.tsx'
 import { startJoysticks } from './joystick/session.ts'
 import { preload } from './components/lazy.ts'
 import { Search } from './search/register.ts'
+import { ErrorBoundary, HostBoundary } from './shell/ErrorBoundary.tsx'
 import { PopOut, Shell } from './shell/Shell.tsx'
 import { followAutoConnect } from './connection/auto-connect.ts'
 import { DemoTour } from './sitl/DemoFlight.tsx'
@@ -152,17 +153,17 @@ export async function mount(root: HTMLElement, host?: BrowserHost): Promise<void
   })
   createRoot(root).render(
     <InLanguage>{() => <>
-      {view === null ? <Shell /> : view === '' ? <Waiting /> : <PopOut view={view} />}
-      {view === null && <VideoHost />}
-      <WindowHost />
-      {view === null && inBrowser && <JoinOffer />}
-      {view === null && host && <BrowserNotice />}
-      {view === null && !inBrowser && <DemoTour />}
-      {view === null && !inBrowser && mac && <TouchBar />}
-      {view === null && <PluginShortcuts />}
-      <DialogHost />
-      <ToastHost />
-      <TooltipHost />
+      <ErrorBoundary name="TitanGCS" retries>{view === null ? <Shell /> : view === '' ? <Waiting /> : <PopOut view={view} />}</ErrorBoundary>
+      {view === null && <HostBoundary id="video"><VideoHost /></HostBoundary>}
+      <HostBoundary id="windows"><WindowHost /></HostBoundary>
+      {view === null && inBrowser && <HostBoundary id="join"><JoinOffer /></HostBoundary>}
+      {view === null && host && <HostBoundary id="notice"><BrowserNotice /></HostBoundary>}
+      {view === null && !inBrowser && <HostBoundary id="demo"><DemoTour /></HostBoundary>}
+      {view === null && !inBrowser && mac && <HostBoundary id="touch-bar"><TouchBar /></HostBoundary>}
+      {view === null && <HostBoundary id="plugins"><PluginShortcuts /></HostBoundary>}
+      <HostBoundary id="dialogs"><DialogHost /></HostBoundary>
+      <HostBoundary id="toasts"><ToastHost /></HostBoundary>
+      <HostBoundary id="tooltips"><TooltipHost /></HostBoundary>
     </>}</InLanguage>,
   )
   // what is typed right after Ctrl+K is lost for as long as its code is still on the way

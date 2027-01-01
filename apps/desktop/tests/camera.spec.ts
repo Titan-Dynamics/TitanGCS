@@ -4,7 +4,7 @@ import { encodeV2 } from '@tgcs/core/mavlink/frame.ts'
 import type { Page } from '@playwright/test'
 import { addLink, expect, test } from './app.ts'
 
-test.use({ query: '' })
+test.use({ query: '', settings: { Map_RightDrag: 'True' } })
 const who = { sysid: 1, compid: 1 }
 let craft: Server, timer: NodeJS.Timeout, placed = false
 const sockets = new Set<Socket>()
@@ -62,12 +62,14 @@ test('Chase and FPV are there once the vehicle knows where it is; in Chase a cli
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
   await page.waitForTimeout(400)
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  await page.mouse.move(x + 150, y, { steps: 8 })
-  await page.mouse.up()
-  await page.waitForTimeout(700)
-  await expect(menu).toHaveCount(0)
+  for (const button of ['left', 'right'] as const) {
+    await page.mouse.move(x, y)
+    await page.mouse.down({ button })
+    await page.mouse.move(x + 150, y, { steps: 8 })
+    await page.mouse.up({ button })
+    await page.waitForTimeout(700)
+    await expect(menu).toHaveCount(0)
+  }
 })
 
 for (const from of ['Chase', 'FPV'])

@@ -3,17 +3,20 @@ import type { ReactNode } from 'react'
 import { ConfirmDialog, MessageDialog, PromptDialog, type PromptDialogProps } from './Dialog.tsx'
 import { desktop } from '../stores/clients.ts'
 import { toClipboard } from './clipboard.ts'
+import { Failsafe } from './Failsafe.tsx'
+import { toastError } from './toasts.ts'
 import { readSetting, writeSetting } from '../stores/settings.ts'
 
 interface Open { id: number; render(): ReactNode }
 const useOpen = create<{ list: Open[] }>(() => ({ list: [] }))
 let next = 1
 
+const close = (id: number): void => useOpen.setState((s) => ({ list: s.list.filter((o) => o.id !== id) }))
 export function ask<T>(render: (done: (answer: T) => void) => ReactNode): Promise<T> {
   return new Promise((resolve) => {
     const id = next++
     const done = (answer: T) => {
-      useOpen.setState((s) => ({ list: s.list.filter((o) => o.id !== id) }))
+      close(id)
       resolve(answer)
     }
     useOpen.setState((s) => ({ list: [...s.list, { id, render: () => render(done) }] }))
@@ -58,8 +61,14 @@ export async function showError(title: string, error: unknown): Promise<void> {
   await ask<void>((done) => <MessageDialog title={title} text={text} onClose={() => done()} copy={toClipboard} copyText={[title, text, version].filter(Boolean).join('\n')} />)
 }
 
-/** Rendered once, by the app. */
+/** Rendered once, by the app. One that fails is closed, with why: nothing was answered, and nothing is done. */
 export function DialogHost() {
   const list = useOpen((s) => s.list)
-  return list.map((o) => <div key={o.id}>{o.render()}</div>)
+  return list.map((o) => (
+    <Failsafe key={o.id} onFail={(e) => {
+      close(o.id)
+      toastError('This window stopped working', e)
+    }}><div><Drawn render={o.render} /></div></Failsafe>
+  ))
 }
+const Drawn = ({ render }: Pick<Open, 'render'>) => render()

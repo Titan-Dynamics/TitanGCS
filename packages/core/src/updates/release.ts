@@ -40,9 +40,9 @@ export const codeFor = (names: Iterable<string>, platform: string, arch: string,
 
 /** The file an installed copy is updated with. */
 export function packageFor(names: Iterable<string>, platform: string, arch: string): string | undefined {
-  const all = [...names]
+  const all = [...names], own = (n: string) => n.includes('arm64') === (arch === 'arm64')
   if (platform === 'win32') return all.find((n) => /setup.*\.exe$/i.test(n))
-  if (platform === 'linux') return all.find((n) => /\.AppImage$/i.test(n))
-  if (platform === 'darwin') return all.find((n) => /mac.*\.zip$/i.test(n) && n.includes('arm64') === (arch === 'arm64'))
+  if (platform === 'linux') return all.find((n) => /\.AppImage$/i.test(n) && own(n))
+  if (platform === 'darwin') return all.find((n) => /mac.*\.zip$/i.test(n) && own(n))
   return undefined
 }

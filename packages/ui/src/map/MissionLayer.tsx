@@ -9,6 +9,7 @@ import { toAsl } from '@tgcs/core/mission/items.ts'
 import { flatDistance, type LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
 import { markerColor, markerStyle, readMissionStyle, segmentHeights, segmentStyle, type InsertMarker, type MissionOverlay, type MissionStyle } from '@tgcs/core/mission/overlay.ts'
 import { readField, readParam, useParam, useSelectedKey, useSetting } from '../stores/index.ts'
+import { useSteady } from '../stores/steady.ts'
 import { useGround } from './heights.ts'
 import { posesOf } from './poses.ts'
 import { sceneOf, type Line3, type Point3 } from './scene3d.ts'
@@ -172,16 +173,22 @@ export function MissionLayer({ overlay, current, visited, selected, onClick, onD
   )
 }
 
-/** Whether a place is on the map or just beside it. The function changes when the map has come to rest somewhere else. */
+/**
+ * Whether a place is on the map or just beside it. The function changes when the map has come to rest somewhere else, by more than
+ * half of what is taken beside it: one that goes with a vehicle comes to rest in every frame.
+ */
 export function useInView(): (p: LngLat) => boolean {
   const map = useMap()
-  const [bounds, setBounds] = useState(() => map.getBounds())
+  const [bounds, setBounds] = useSteady(() => map.getBounds(), (was, now) => {
+    const w = (was.getEast() - was.getWest()) / 8, h = (was.getNorth() - was.getSouth()) / 8
+    return Math.abs(now.getWest() - was.getWest()) < w && Math.abs(now.getEast() - was.getEast()) < w && Math.abs(now.getSouth() - was.getSouth()) < h && Math.abs(now.getNorth() - was.getNorth()) < h
+  })
   useEffect(() => {
     const moved = () => { setBounds(map.getBounds()) }
     map.on('moveend', moved)
     moved()
     return () => { map.off('moveend', moved) }
-  }, [map])
+  }, [map, setBounds])
   return useMemo(() => {
     const w = (bounds.getEast() - bounds.getWest()) / 4, h = (bounds.getNorth() - bounds.getSouth()) / 4
     return (p: LngLat) => p.lng > bounds.getWest() - w && p.lng < bounds.getEast() + w && p.lat > bounds.getSouth() - h && p.lat < bounds.getNorth() + h

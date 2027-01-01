@@ -5,7 +5,7 @@ import type { VehicleLog } from '@tgcs/core/api/logs.ts'
 import { Button, Checkbox, cx, Icon, LinkButton, MenuButton, ProgressBar, showError, VirtualTable, type Column, type MenuEntry } from '../components/index.ts'
 import { sizeText } from '../fly/tlogs/log-index.ts'
 import { desktop, useField, useSelectedKey } from '../stores/index.ts'
-import { inBrowser } from '../stores/browser.ts'
+import { can, inBrowser } from '../stores/browser.ts'
 import { NoVehicle } from '../windows/NoVehicle.tsx'
 import { showWindow } from '../windows/WindowHost.tsx'
 import { downloadLogs, eraseLogs, listLogs, logDate, stopJob, tickLogs, useDataflash } from './vehicle-logs.ts'
@@ -24,7 +24,7 @@ const tools: MenuEntry[] = [
   { label: 'MATLAB file', onSelect: () => void makeOf('MATLAB file', ['mat'], ['bin', 'log']) },
   'divider',
   { label: 'Auto analysis', onSelect: () => void analyzeLog() },
-  { label: 'Geo reference images', onSelect: () => showWindow('geotag') },
+  ...(can.folders ? [{ label: 'Geo reference images', onSelect: () => showWindow('geotag') }] : []),
   { label: 'Anonymize log file', onSelect: () => void makeOf('Anonymize log file', ['anonymous'], ['bin']) },
 ]
 

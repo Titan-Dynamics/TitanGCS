@@ -5,6 +5,7 @@ import { within } from '@tgcs/core/util/time.ts'
 import { basename, join } from 'node:path'
 import { Elevation } from './elevation/elevation.ts'
 import { sight, terrainGrid } from './elevation/grid.ts'
+import type { readHeights } from './elevation/mapzen.ts'
 import { firmwareHandlers } from './firmware/index.ts'
 import type { Hardware } from './firmware/ports.ts'
 import { geocode } from './geocode.ts'
@@ -30,6 +31,8 @@ export interface ServicesPlatform {
   logDir: string
   /** the most memory the ground's heights are kept in, in bytes */
   gridMemory?: number
+  /** unpacks a height tile elsewhere than on this thread */
+  readHeights?: typeof readHeights
   /** the app's resources folder, for the simulators in its sitl/ */
   resourcesDir?: string | undefined
   /** serial ports and USB; replaced in tests */
@@ -52,7 +55,7 @@ export class ServicesHost {
     const tiles = (this.#tiles = new TileService(join(dataDir, 'tiles'), fetch, this.#stopping.signal))
     const offline = new OfflineMaps(tiles.cache, join(dataDir, 'offlinemaps.json'), (areas) => this.#emit('offlineAreas', areas))
     const elevation = new Elevation(join(dataDir, 'srtm'), fetch, this.#stopping.signal, {
-      tile: async (z, x, y) => (await tiles.tile('Terrarium', z, x, y))?.data ?? null, ...(platform.gridMemory && { memory: platform.gridMemory }),
+      tile: async (z, x, y) => (await tiles.tile('Terrarium', z, x, y))?.data ?? null, ...(platform.gridMemory && { memory: platform.gridMemory }), ...(platform.readHeights && { read: platform.readHeights }),
     })
     tiles.imagery = async () => (await elevation.geotiffs()).files
     const extra = { folders: [] as string[], imagery: '' }
@@ -94,6 +97,7 @@ export class ServicesHost {
         if (s.sitlDir !== undefined) sitl.ownDir = s.sitlDir || undefined
       },
       'tiles.providers': () => tiles.list(),
+      'tiles.status': () => tiles.status,
       'tiles.prefetch': async (p, ctx) => {
         // TP TilePrefetcherMenu's name
         const name = `Area ${((p.area.north + p.area.south) / 2).toFixed(4)}, ${((p.area.west + p.area.east) / 2).toFixed(4)}`

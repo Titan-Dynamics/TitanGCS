@@ -4,10 +4,12 @@ import {
   batteriesOf, batteryNames, calibrated, currentText, hasAmps, hasModule, isDroneCan, isOn, isUnknownCurrent, missesSettings, moduleOf, needsReboot, portOf, powerModules, powerPorts, readsCurrent, readsVoltage, remainingText,
   sendsItself, setMonitor, startNames,
 } from '@tgcs/core/setup/battery.ts'
+import { speechDefaults } from '@tgcs/core/api/speech.ts'
 import { sleep } from '@tgcs/core/util/time.ts'
 import { Button, Card, Checkbox, KeyValue, NumberField, Select, showError, type Option } from '../../../components/index.ts'
 import { ParamNumber, useMeta, writeParam } from '../../../params/index.ts'
-import { link, readField, useField, useParams, useSelectedKey, useSetting, writeSetting, readSetting } from '../../../stores/index.ts'
+import { can } from '../../../stores/browser.ts'
+import { link, readField, useField, useParams, useSelectedKey, useSetting, writeSetting } from '../../../stores/index.ts'
 import { rebootAutopilot } from '../../../shell/commands.ts'
 import { About, ParamRow, SetupPage, useArmed, writeAll } from './parts.tsx'
 
@@ -121,21 +123,20 @@ function Measured({ n, what, unit, reading, factor, unknown }: { n: number; what
     </KeyValue>
   )
 }
-/** Whether this computer says when battery 1 is low; what it says is under speech in the Planner settings. */
+/** Whether this computer says when battery 1 is low; what it says is under speech in the Planner settings. The HUD warns at the same limits where the vehicle has none: without speech they are there alone. */
 function Alert() {
   const [battery, setBattery] = useSetting('speechbatteryenabled', false), [speech] = useSetting('speechenable', false)
-  const [volt, setVolt] = useSetting('speechbatteryvolt', 9.6), [percent, setPercent] = useSetting('speechbatterypercent', 20)
+  const [volt, setVolt] = useSetting('speechbatteryvolt', speechDefaults.speechbatteryvolt), [percent, setPercent] = useSetting('speechbatterypercent', speechDefaults.speechbatterypercent)
   const on = battery && speech
   return (
     <div className="fx g10 wrap" style={{ minHeight: 34 }}>
-      <Checkbox checked={on} tip="This computer says when battery 1 is low, every 30 seconds while it is" onChange={(x) => {
+      {!can.speech ? <span className="t2">Battery warning</span> : <Checkbox checked={on} tip="This computer says when battery 1 is low, every 30 seconds while it is" onChange={(x) => {
         setBattery(x)
         if (!x) return
         // nothing is said with speech off
         writeSetting('speechenable', true)
-        for (const [k, usual] of [['speechbattery', 'WARNING, Battery at {batv} Volt, {batp} percent'], ['speechbatteryvolt', 9.6], ['speechbatterypercent', 20]] as const) if (readSetting<string>(k, '') === '') writeSetting(k, usual)
-      }}>Low battery alert</Checkbox>
-      {on && <><NumberField aria-label="Alert below this voltage" value={volt} min={0} max={1000} step={0.1} decimals={1} unit="V" width={96} onChange={setVolt} /><NumberField aria-label="Or with less than this left" value={percent} min={0} max={1000} decimals={0} unit="%" width={96} onChange={setPercent} /></>}
+      }}>Low battery alert</Checkbox>}
+      {(on || !can.speech) && <><NumberField aria-label="Alert below this voltage" value={volt} min={0} max={1000} step={0.1} decimals={1} unit="V" width={96} onChange={setVolt} /><NumberField aria-label="Or with less than this left" value={percent} min={0} max={1000} decimals={0} unit="%" width={96} onChange={setPercent} /></>}
     </div>
   )
 }

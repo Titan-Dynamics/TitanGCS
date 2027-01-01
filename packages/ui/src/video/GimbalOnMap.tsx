@@ -4,6 +4,9 @@ import { lazy } from '../components/lazy.ts'
 import type { MenuEntry } from '../components/index.ts'
 import { coverMap } from '../fly/map/edges.ts'
 import { MapMarker } from '../map/index.ts'
+import { can, inBrowser } from '../stores/browser.ts'
+import { isMobile } from '../stores/form.ts'
+import { fromLaptop } from './feed.ts'
 import { placeGimbal, popOutGimbal, useGimbal } from './gimbal.ts'
 
 const GimbalVideo = lazy(() => import('./GimbalVideo.tsx'))
@@ -34,8 +37,10 @@ export function GimbalPointer() {
   const at = useGimbal((s) => s.pointer)
   return at && <MapMarker at={{ lat: at.lat, lng: at.lng }}><div className="gdot" role="img" aria-label="Where the mouse points in the gimbal’s video" /></MapMarker>
 }
-export const gimbalMenu = (): MenuEntry[] => [
+/** Nothing in a browser, which gets no camera's stream but that of a computer it has joined. */
+export const gimbalMenu = (): MenuEntry[] => (inBrowser && !fromLaptop() ? [] : [
+  'divider',
   { label: 'Video full sized', onSelect: () => { placeGimbal('full') } },
   { label: 'Video mini', onSelect: () => { placeGimbal('mini') } },
-  { label: 'Video pop out', onSelect: popOutGimbal },
-]
+  ...(can.windows && !isMobile() ? [{ label: 'Video pop out', onSelect: popOutGimbal }] : []),
+])

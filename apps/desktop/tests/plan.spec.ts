@@ -263,22 +263,49 @@ test('picking with a box, deleting, the menu and the plan that stays', async ({ 
   await expect(rows(page)).toHaveCount(4)
 })
 
+const drop = (page: Page, name: string, text: string) => page.evaluate(([n, t]) => {
+  const data = new DataTransfer()
+  data.items.add(new File([t!], n!))
+  document.querySelector('.plan-map .maplibregl-canvas')!.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }))
+}, [name, text])
 test('a file dropped on the map is loaded, and one that is none says so', SMOKE, async ({ started: { page } }) => {
   await open(page)
-  const drop = (name: string, text: string) => page.evaluate(([n, t]) => {
-    const data = new DataTransfer()
-    data.items.add(new File([t!], n!))
-    document.querySelector('.plan-map .maplibregl-canvas')!.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }))
-  }, [name, text])
-  await drop('line.kml', '<kml><Document><Placemark><LineString><coordinates>153.33,-27.765,60 153.335,-27.762,0</coordinates></LineString></Placemark></Document></kml>')
+  await drop(page, 'line.kml', '<kml><Document><Placemark><LineString><coordinates>153.33,-27.765,60 153.335,-27.762,0</coordinates></LineString></Placemark></Document></kml>')
   await expect(rows(page)).toHaveCount(2)
   await expect(cell(page, 'Alt (m) of 1')).toHaveValue('60')
-  await drop('notes.pdf', 'x')
+  await drop(page, 'notes.pdf', 'x')
   await expect(page.getByText("notes.pdf isn't a file a plan can be loaded from.")).toBeVisible()
+})
+test('a latitude past the pole is refused where it is typed, and one of a file leaves PLAN there, to be put right', async ({ started: { page } }) => {
+  const { at, click } = await open(page), lat = cell(page, 'Lat of 2')
+  await click(-120, 0)
+  await click(120, 40)
+  const was = await lat.inputValue()
+  await lat.fill('95')
+  await lat.press('Enter')
+  await lat.press('Escape')
+  await expect(lat).toHaveValue(was)
+  const line = (n: number, lat: number) => [n, 0, n ? 3 : 0, 16, 0, 0, 0, 0, lat, 153.3301 + n / 1000, 100, 1].join('\t')
+  await drop(page, 'far.waypoints', ['QGC WPL 110', line(0, -27.7654), line(1, -27.7654), line(2, 95.5), line(3, -27.7664)].join('\r\n'))
+  await expect(lat).toHaveValue('95.5')
+  await page.mouse.move(at(0, -40).x, at(0, -40).y)
+  await page.mouse.wheel(0, -300)
+  await page.waitForTimeout(600)
+  await lat.fill('-27.766')
+  await lat.press('Enter')
+  await expect(lat).toHaveValue('-27.766')
+  await expect(rows(page)).toHaveCount(3)
 })
 
 test('home, measuring, the polygon’s card, the profile, the style and the docking', async ({ started: { page } }) => {
   const { click, map } = await open(page)
+  const profile = page.getByRole('region', { name: 'Terrain profile' })
+  await expect(profile).toHaveCount(0)
+  // it is there while the plan has a route: home is one end of it
+  await click(-150, -90)
+  await expect(profile.getByRole('img')).toBeVisible()
+  await page.keyboard.press(undo)
+  await expect(profile).toHaveCount(0)
   await click(-150, -90)
   await click(150, -60)
   await page.getByRole('button', { name: /^Home/ }).last().click()
@@ -311,7 +338,6 @@ test('home, measuring, the polygon’s card, the profile, the style and the dock
   await expect(card).toBeHidden()
   await expect(rows(page)).toHaveCount(2)
 
-  const profile = page.getByRole('region', { name: 'Terrain profile' })
   const chart = (await profile.getByRole('img').boundingBox())!
   await page.mouse.move(chart.x + 200, chart.y + 40)
   await page.mouse.down()
@@ -414,8 +440,10 @@ test.describe('a mission that leaves the fence', () => {
   test('is not said to be without problems', SMOKE, async ({ started: { page } }) => {
     await open(page)
     await expect(page.getByRole('region', { name: 'Terrain profile' })).toContainText('Outside fence: 3, 4')
-    await expect(page.locator('.plan-bar')).toContainText('Outside fence: 3, 4')
-    await expect(page.locator('.plan-bar')).not.toContainText('no problems')
+    // what is wrong is listed, and a press on it goes to the waypoint
+    await page.locator('.plan-bar').getByRole('button', { name: 'Outside fence: 3, 4' }).click()
+    await page.getByRole('menuitem', { name: 'Outside fence: 3, 4' }).click()
+    await expect(page.locator('.wp-card.on').getByRole('button', { name: 'Delete 3' })).toBeVisible()
   })
 })
 

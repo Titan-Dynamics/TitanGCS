@@ -16,6 +16,7 @@ import { cameraEye } from './eye.ts'
 import { hookFog } from './fog.ts'
 import { glCameraOf, groundTilesOf, tiledSourceOf, tileManagersOf, type GroundTiles, type Projected } from './internals.ts'
 import { airOf, haze, sky } from './sky.ts'
+import { cancelFrame, nextFrame } from './pace.ts'
 import { cameraOf, free, mapMode, note, setMapMode } from './view-mode.ts'
 import { eyeDistance, eyeOf } from './views.ts'
 
@@ -34,7 +35,7 @@ const FLAT_UNDER = 8
 const farOut = (map: GlMap): boolean => map.getZoom() + 1 < FLAT_UNDER
 /** degrees for a pixel dragged with the middle button, and for one of two fingers */
 const TURN = 0.3, FINGERS = 0.25
-/** the setting that has two fingers on a trackpad turn the map: on until turned off */
+/** the setting that has two fingers on a trackpad turn the map: on until turned off, and off with Limited */
 export const TRACKPAD = 'Map_TrackpadControls'
 
 /**
@@ -251,7 +252,7 @@ export function dress(map: GlMap, clouds = true): void {
 const glides = new WeakMap<GlMap, number>()
 /** Ends a tilt or a turn that is on its way (glide). */
 export const haltGlide = (map: GlMap): void => {
-  cancelAnimationFrame(glides.get(map) ?? 0)
+  cancelFrame(glides.get(map) ?? 0)
   glides.delete(map)
 }
 /**
@@ -268,10 +269,10 @@ function glide(map: GlMap, to: { pitch: number; bearing?: number; zoom?: number 
     try {
       map.jumpTo({ pitch: from.pitch + (to.pitch - from.pitch) * k, bearing: from.bearing + turn * k, roll: from.roll * (1 - k), ...(to.zoom !== undefined && { zoom: from.zoom + (to.zoom - from.zoom) * k }) })
     } catch { return }
-    if (t < 1) return void glides.set(map, requestAnimationFrame(step))
+    if (t < 1) return void glides.set(map, nextFrame(step))
     glides.delete(map)
   }
-  glides.set(map, requestAnimationFrame(step))
+  glides.set(map, nextFrame(step))
 }
 /** where a zoom by the buttons is on its way to */
 const zooming = new WeakMap<GlMap, { to: number; frame: number }>()
@@ -281,18 +282,16 @@ const zooming = new WeakMap<GlMap, { to: number; frame: number }>()
  */
 export function zoomBy(map: GlMap, steps: number): void {
   const before = zooming.get(map)
-  if (before) cancelAnimationFrame(before.frame)
+  if (before) cancelFrame(before.frame)
   const from = map.getZoom(), to = Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), Math.round(before?.to ?? from) + steps)), start = performance.now()
   const step = (now: number) => {
     const t = Math.min(1, Math.max(0, (now - start) / 250))
     try { map.jumpTo({ zoom: from + (to - from) * easeInOutCubic(t) }) } catch { return void zooming.delete(map) }
-    if (t < 1) zooming.set(map, { to, frame: requestAnimationFrame(step) })
+    if (t < 1) zooming.set(map, { to, frame: nextFrame(step) })
     else zooming.delete(map)
   }
-  zooming.set(map, { to, frame: requestAnimationFrame(step) })
+  zooming.set(map, { to, frame: nextFrame(step) })
 }
-/** Takes a free view to a zoom, as it is tilted and turned. */
-export const zoomTo = (map: GlMap, zoom: number): void => glide(map, { pitch: map.getPitch(), zoom }, 900)
 /** Turns a free view north up, at the tilt it has. */
 export function faceNorth(map: GlMap): void {
   if (free(map)) glide(map, { pitch: map.getPitch(), bearing: 0 }, 700)
@@ -323,9 +322,10 @@ export const fromWheel = (e: WheelEvent): boolean => {
 }
 
 /**
- * Blender's ways of moving a view. The middle button turns it, with Shift it moves it and with Ctrl it zooms; two fingers on a
- * trackpad turn it, with Shift they move it, and a pinch or Ctrl zooms. The left button moves the map and the wheel zooms, as
- * they did. Not while the camera goes with a vehicle.
+ * Blender's ways of moving a view. The middle button turns it, with Shift it moves it and with Ctrl it zooms, and so does the
+ * right one where that is turned on (right-button.ts); two fingers on a trackpad turn it, with Shift they move it, and a pinch or
+ * Ctrl zooms. The left button moves the map and the wheel zooms, as they did. Not while the camera goes with a vehicle. A map that
+ * can't be tilted has none of it (MapView.tsx): the middle button does nothing there, and two fingers zoom.
  */
 export function blenderControls(map: GlMap): () => void {
   const el = map.getCanvasContainer()

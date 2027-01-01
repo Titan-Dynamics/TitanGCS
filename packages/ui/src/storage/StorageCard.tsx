@@ -1,10 +1,13 @@
 import { STORAGE_KINDS, type StorageKind } from '@tgcs/core/api/services.ts'
 import { useCallback, useEffect, useState } from 'react'
 import { Button, Card, KeyValue } from '../components/index.ts'
+import { inBrowser } from '../stores/browser.ts'
 import { services } from '../stores/index.ts'
 import { formatSize } from '../windows/maps/text.ts'
 import { clearStorage, stored } from './clear.ts'
 
+/** a browser has no SITL */
+const kinds = STORAGE_KINDS.filter((kind) => kind !== 'sitl' || !inBrowser)
 /** What it was the last time, shown until it is known again: a large map cache takes a while to count */
 let known: Partial<Record<StorageKind, number>> = {}
 
@@ -17,12 +20,12 @@ export function StorageCard() {
   }, () => undefined), [])
   useEffect(() => {
     const left = new AbortController()
-    for (const kind of STORAGE_KINDS) void read(kind, left.signal)
+    for (const kind of kinds) void read(kind, left.signal)
     return () => left.abort()
   }, [read])
   return (
     <Card title="Storage">
-      {STORAGE_KINDS.map((kind) => {
+      {kinds.map((kind) => {
         const bytes = sizes[kind]
         return (
           <KeyValue key={kind} name={stored[kind].label}>

@@ -85,3 +85,23 @@
 @container (max-width:660px){.map:has(.fly-wind-box) .credit{max-width:calc(100% - 304px)}}
 .map:has(.fly-wind-box.high) .credit{max-width:calc(100% - 512px)}
 @container (max-width:660px){.map:has(.fly-wind-box.high) .credit{max-width:calc(100% - 322px)}}
+/* Stats for nerds, over the map's upper right corner: beside the zoom's bar while that is there (its top: Nerds.tsx) */
+.map>.over>.nerds{position:absolute;right:8px;top:8px;z-index:2;width:344px;padding:8px 12px;transform-origin:top right;border-radius:var(--r-panel);background:var(--glass-deep);box-shadow:var(--line-glass);font:11.3px/15px var(--mono);pointer-events:none}
+.map>.over:has(>.fly-free.over.on)>.nerds{right:60px}
+.nerds .ntitle{display:block;font:var(--w7) 12.7px/23px var(--font);color:var(--t1)}
+.nerds .nsec{display:flex;align-items:center;gap:6px;font:var(--w7) 10px/18px var(--font);color:var(--cy)}
+.nerds .nsec::after{content:'';flex:1;height:1px;background:color-mix(in srgb,var(--cy) 24%,transparent)}
+.nerds .nrow{display:flex;white-space:pre;height:15px}
+.nerds .nrow+.nsec{margin-top:6px}
+.nerds .nname{flex:0 0 84px;color:var(--t2)}
+.nerds .nval{flex:1 1 0;min-width:0;display:flex;align-items:center;overflow:hidden}
+.nerds .nval>span:last-child{overflow:hidden;text-overflow:ellipsis}
+.nerds .v{color:var(--t1)}.nerds .dim{color:var(--t3)}.nerds .info{color:var(--vi)}
+.nerds .ngraph{position:relative;margin-top:4px;height:54px;background:var(--p2);box-shadow:var(--line-glass)}
+.nerds .ngraph>canvas{display:block;width:100%;height:100%}
+.nerds .ngraph>i{position:absolute;right:4px;font:normal 9.7px/12px var(--mono);color:var(--t3)}
+.nerds .nlegend{display:flex;align-items:center;gap:4px;height:17px;margin-bottom:2px;font-size:9.7px}
+.nerds .nlegend>i{width:8px;height:8px;background:currentColor}.nerds .nlegend>i:not(:first-child){margin-left:6px}
+.nerds .nlegend>i.line{height:2px;width:10px;color:var(--vi)}
+.nerds .nzooms{display:flex;align-items:flex-end;gap:2px;height:12px;margin-right:6px}.nerds .nzooms>i{flex:none;width:5px}.nerds .nzooms>i.zero{background:var(--t3);opacity:.4}
+.nerds .nbar{flex:none;width:108px;height:7px;margin-right:8px;background:var(--track)}.nerds .nbar>i{display:block;height:100%;background:currentColor}

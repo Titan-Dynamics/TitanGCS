@@ -16,6 +16,15 @@ export const can = {
   get askPorts(): boolean { return inBrowser && !nativeLinks() },
   /** Safari and Firefox have no Web Serial, nor has any browser on an iPhone or iPad, or for a page that came by http */
   get serial(): boolean { return !inBrowser || nativeLinks() || 'serial' in navigator },
+  get bluetooth(): boolean { return !inBrowser || 'bluetooth' in navigator },
+  /** Android's web view has no voices */
+  get speech(): boolean { return !inBrowser || 'speechSynthesis' in globalThis },
+  /** serial ports for more than the vehicle's link: a GPS, an antenna tracker, another ground station, a board to flash */
+  get ports(): boolean { return can.serial && !nativeLinks() },
+  /** folders of this device, and files that are written while the app works: what the person picks in Android's web view is a copy */
+  get folders(): boolean { return !inBrowser || (!nativeLinks() && 'showDirectoryPicker' in globalThis) },
+  /** windows of their own: in the Android app one would take the app's place */
+  get windows(): boolean { return !nativeLinks() },
 }
 
 /** Main answers `tile:` in the desktop app; in a browser public/sw.js of apps/web does. `z`, `x` and `y` may be a map's placeholders. */

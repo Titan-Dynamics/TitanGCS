@@ -1,18 +1,24 @@
 package com.titandynamics.titangcs;
 
 import android.Manifest;
+import android.app.Activity;
 import android.app.PendingIntent;
+import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbDeviceConnection;
 import android.hardware.usb.UsbManager;
+import android.net.Uri;
 import android.os.Build;
+import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.view.WindowManager;
+import androidx.activity.result.ActivityResult;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -20,6 +26,7 @@ import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
@@ -28,6 +35,7 @@ import com.hoho.android.usbserial.driver.UsbSerialPort;
 import com.hoho.android.usbserial.driver.UsbSerialProber;
 import com.hoho.android.usbserial.util.SerialInputOutputManager;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetSocketAddress;
@@ -43,7 +51,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * What a WebView lacks: USB serial, UDP and TCP, and going on with the screen off. It carries bytes and knows nothing of MAVLink. The page has
+ * What a WebView lacks: USB serial, UDP and TCP, saving a file, and going on with the screen off. It carries bytes and knows nothing of MAVLink. The page has
  * its other half in src/native.ts. Events: `data` {id, data}, `gone` {id, why}, `usb` {} when something was plugged in or out.
  */
 @CapacitorPlugin(name = "NativeLinks", permissions = @Permission(strings = { Manifest.permission.POST_NOTIFICATIONS }, alias = "notifications"))
@@ -324,6 +332,62 @@ public class NativeLinksPlugin extends Plugin {
             }
             if (to == null) other[0] = p.getSocketAddress();
             received(id, Arrays.copyOf(p.getData(), p.getLength()));
+        }
+    }
+
+    /** {name} -> {id, name}: a file where the person wants it, by the name it has there, that `write` and `close` fill. {} where they want none. */
+    @PluginMethod
+    public void saveFile(PluginCall call) {
+        // of a type that leaves the name's ending as it is
+        Intent ask = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream");
+        try {
+            startActivityForResult(call, ask.putExtra(Intent.EXTRA_TITLE, call.getString("name", "")), "saved");
+        } catch (ActivityNotFoundException e) {
+            call.reject("This device has no window to choose where to save.");
+        }
+    }
+
+    @ActivityCallback
+    private void saved(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Uri file = result.getData() == null ? null : result.getData().getData();
+        if (result.getResultCode() != Activity.RESULT_OK || file == null) {
+            call.resolve();
+            return;
+        }
+        work.execute(() -> {
+            try {
+                OutputStream out = getContext().getContentResolver().openOutputStream(file, "wt");
+                if (out == null) throw new IOException("Android did not open the file.");
+                String id = "file:" + call.getCallbackId();
+                lines.put(id, new Open(new Line() {
+                    @Override
+                    public void write(byte[] data) throws IOException {
+                        out.write(data);
+                    }
+
+                    @Override
+                    public void close() {
+                        try {
+                            out.close();
+                        } catch (IOException ignored) {
+                            // all of it was written
+                        }
+                    }
+                }));
+                JSObject r = new JSObject();
+                r.put("id", id);
+                r.put("name", nameOf(file, call.getString("name", "")));
+                call.resolve(r);
+            } catch (IOException | RuntimeException e) {
+                call.reject(String.valueOf(e.getMessage()));
+            }
+        });
+    }
+
+    private String nameOf(Uri file, String otherwise) {
+        try (Cursor c = getContext().getContentResolver().query(file, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+            return c != null && c.moveToFirst() && !c.isNull(0) ? c.getString(0) : otherwise;
         }
     }
 

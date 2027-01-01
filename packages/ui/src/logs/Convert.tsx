@@ -2,6 +2,7 @@
 import './analysis.css'
 import { useState } from 'react'
 import { Button, Checkbox, cx, Field, NumberField, showError, Tiles, working } from '../components/index.ts'
+import { can } from '../stores/browser.ts'
 import { desktop, services } from '../stores/index.ts'
 import { formatOf, formats, takes, useConvert } from './formats.ts'
 import { chooseLogs, fileName, showInFolder } from './open.tsx'
@@ -32,12 +33,12 @@ export default function Convert() {
       }} />
       {to === 'split' && <NumberField width={170} start="Pieces" aria-label="Pieces" min={2} max={100} decimals={0} value={pieces} onChange={setPieces} />}
       {to === 'csv' && <Field aria-label="Only these messages" placeholder="Only these messages: GPS, ATT (all when empty)" value={types} onChange={setTypes} />}
-      <div className="fx g8 s12">
+      {can.folders && <div className="fx g8 s12">
         <Checkbox checked={folder === undefined} onChange={(on) => {
           if (on) setFolder(undefined)
           else desktop.call('file.choosePath', { title: 'Save in', directory: true, filters: [] }).then((p) => p && setFolder(p), (e: unknown) => showError('Save in', e))
         }}>Beside each log</Checkbox>{folder && <span className="t2 el">{folder}</span>}
-      </div>
+      </div>}
       {paths.length > good.length && <span className="yl s12">{paths.length - good.length === 1 ? '1 of them is' : `${paths.length - good.length} of them are`} not a .{f.of.join(' or .')} and will be left out.</span>}
       {done && <div className="tile col g4 s12" role="status">
         <span className={cx('b', done.files.length ? 'gn' : 'yl')}>{done.files.length === 0 ? 'Nothing was made' : `Made ${done.files.length <= 4 ? done.files.map(fileName).join(', ') : `${done.files.length} files`}`}</span>

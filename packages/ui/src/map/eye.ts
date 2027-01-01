@@ -2,6 +2,7 @@
 import { MercatorCoordinate, type Map as GlMap } from 'maplibre-gl'
 import { northEastOf } from '@tgcs/core/mission/geodesy.ts'
 import { DEG } from '@tgcs/core/util/math.ts'
+import { drawnAlt } from './quality.ts'
 import { onMap, type View } from './views.ts'
 
 /** A place so many meters along a view's look past what it looks at, or before it: less than 0. */
@@ -34,6 +35,6 @@ export function modelSeen(far: number, span: number, from: number): number {
 /** How many of the screen's pixels a meter is at a place, seen square on: by how far it is from the camera, whichever side of it. */
 export function pixelsPerMeter(map: GlMap, at: { lat: number; lng: number; alt: number }): number {
   const eye = cameraEye(map), { north, east } = northEastOf(at, eye)
-  const far = Math.hypot(north, east, at.alt - eye.alt)
+  const far = Math.hypot(north, east, drawnAlt(at.alt) - eye.alt)
   return (map.getContainer().clientHeight || 1) / 2 / (Math.tan((map.getVerticalFieldOfView() * DEG) / 2) * Math.max(far, 0.01))
 }

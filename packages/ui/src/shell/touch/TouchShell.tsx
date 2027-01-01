@@ -9,8 +9,9 @@ import { modeKey } from '../../stores/themes.ts'
 import { useField, useVehicles } from '../../stores/vehicles.ts'
 import { useLook } from '../../theme/theme.ts'
 import { appWindows } from '../../windows/registry.ts'
-import { ErrorBoundary } from '../ErrorBoundary.tsx'
+import { ErrorBoundary, PartBoundary } from '../ErrorBoundary.tsx'
 import { navigate, useNavigation, type Screen } from '../navigation.ts'
+import { useScreenButton } from '../screen-button.ts'
 import { ArmSheet, ModeSheet } from './sheets.tsx'
 import { More } from './More.tsx'
 import { followTouch, useTouchState } from './state.ts'
@@ -27,14 +28,14 @@ export function TouchShell({ children }: { children: ReactNode }) {
   const close = () => useTouchState.setState({ page: undefined })
   return (
     <div className="app touch" data-part="app" data-connected={connected || undefined} data-armed={armed || undefined}>
-      <TouchBar />
-      <Foot />
+      <PartBoundary name="Top bar"><TouchBar /></PartBoundary>
+      <PartBoundary name="Left bar"><Foot /></PartBoundary>
       <div className="main">
         <Downloading />
         <div className="stage-area" data-under={page !== undefined || undefined}>
           {children}
-          {page === 'link' && <div className="tpage"><ConnectionPanel onClose={close} /></div>}
-          {page === 'more' && <div className="tpage"><More /></div>}
+          {page === 'link' && <div className="tpage"><ErrorBoundary name="Connection"><ConnectionPanel onClose={close} /></ErrorBoundary></div>}
+          {page === 'more' && <div className="tpage"><ErrorBoundary name="More"><More /></ErrorBoundary></div>}
           {page === 'tools' && tools && <div className="tpage pad"><ErrorBoundary name="Tools"><Suspense fallback={null}><tools.View /></Suspense></ErrorBoundary></div>}
         </div>
         {ask && (
@@ -81,14 +82,18 @@ function Foot() {
   const phone = useForm((s) => s.form === 'phone')
   const now = useNavigation((s) => s.screen), page = useTouchState((s) => s.page)
   const light = useLook((s) => s.light), other = light ? 'dark' : 'light'
+  const button = useScreenButton()
   const more = page === 'more' || (phone && page === undefined && (now === 'sitl' || now === 'settings'))
   const item = (label: string, icon: IconName, on: boolean, go: () => void, name?: string) => (
     <button key={label} type="button" className={cx('tnav', on && 'on')} data-part="nav-item" aria-label={name} aria-current={on ? 'page' : undefined} onClick={go}><Icon name={icon} size={22} /><span>{label}</span></button>
   )
-  const screen = (s: Screen, icon: IconName = s as IconName) => item(s.toUpperCase(), icon, page === undefined && now === s && !more, () => {
-    navigate(s)
-    if (s === 'setup') useTouchState.setState({ listing: true })
-  })
+  const screen = (s: Exclude<Screen, 'plugin'>) => {
+    const { label, icon } = button(s)
+    return item(label, icon, page === undefined && now === s && !more, () => {
+      navigate(s)
+      if (s === 'setup') useTouchState.setState({ listing: true })
+    })
+  }
   return (
     <nav className="tfoot" data-part="nav" aria-label="Screens">
       {!phone && <span className="mark"><Icon name="td-mark" size={30} label="Titan Dynamics" /></span>}
@@ -98,7 +103,7 @@ function Foot() {
         <span className="grow" />
         {!inBrowser && screen('sitl')}
         {item(other.toUpperCase(), light ? 'moon' : 'sun', false, () => writeSetting(modeKey, other), `Use the ${other} theme`)}
-        {screen('settings', 'gear')}
+        {screen('settings')}
       </>}
     </nav>
   )

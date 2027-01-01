@@ -2,6 +2,7 @@ import './ftp.css'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { FtpProgress } from '@tgcs/core/api/ftp.ts'
 import { Button, confirm, cx, Icon, IconButton, LinkButton, ProgressBar, prompt, showMessage, useContextMenu, type MenuEntry } from '../../../components/index.ts'
+import { folderFor } from '../../../stores/folder.ts'
 import { desktop, link, useSelectedKey } from '../../../stores/index.ts'
 import { badName, crumbs, dateText, deleteQuestion, entriesOf, joinPath, parentOf, sizeText, sorted, summary, typeOf, uploadOf, type Entry, type SortBy, type Upload } from './files.ts'
 
@@ -73,7 +74,7 @@ function Files({ vehicle }: { vehicle: string }) {
   }
   const download = async (burst = true) => {
     if (some.length === 0 || busy) return
-    const to = await desktop.call('file.choosePath', { title: 'Where to put the files', filters: [], directory: true })
+    const to = await folderFor('Where to put the files')
     if (to === null) return
     const items = some.map(({ path, isDirectory, size }) => ({ path, isDirectory, size }))
     await work(some.length === 1 ? `Downloading ${some[0]!.name}` : `Downloading ${some.length} items`, async (o) => {
