@@ -2597,7 +2597,6 @@
   "Needs a connected vehicle": ["Necesita un vehículo conectado", "Exige un véhicule connecté", "Braucht ein verbundenes Fahrzeug"],
   "Needs heli firmware": ["Requiere firmware heli", "Exige le firmware heli", "Braucht Heli-Firmware"],
   "Needs the RTS and CTS wires": ["Necesita los cables RTS y CTS", "Il faut les fils RTS et CTS", "Braucht die RTS- und CTS-Leitungen"],
-  "Needs TitanGCS on a computer": ["Necesita TitanGCS en un equipo", "Exige TitanGCS sur un ordinateur", "Braucht TitanGCS auf einem Computer"],
   "Net count": ["Número de redes", "Nombre de réseaux", "Netzzahl"],
   "Network adapter": ["Adaptador de red", "Carte réseau", "Netzwerkadapter"],
   "Network discovery": ["Detección en la red", "Découverte réseau", "Netzwerksuche"],

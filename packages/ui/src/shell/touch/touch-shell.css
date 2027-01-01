@@ -75,7 +75,6 @@
 .tmore-head{display:flex;align-items:center;gap:14px;padding:8px}
 .tmore{display:flex;align-items:center;gap:16px;min-height:64px;padding:8px 16px;border-radius:var(--r3);background:var(--p2);font-size:16px}
 .tmore>svg{color:var(--t2);flex:none}
-.tmore:disabled{color:var(--t2)}
 
 [data-mobile]:not([data-upright])[data-form="phone"] .tgrid{grid-template-columns:repeat(3,1fr)}
 [data-mobile]:not([data-upright])[data-form="phone"] .wb:has(>.tdisarm){display:grid;grid-template-columns:1.4fr 1fr;align-items:start}
