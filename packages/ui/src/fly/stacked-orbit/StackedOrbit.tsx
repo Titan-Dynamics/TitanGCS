@@ -46,7 +46,7 @@ const io: Orbiter = {
 export default function StackedOrbit() {
   const kind = useStackKind()
   if (kind !== 'none') return <Stack kind={kind} />
-  return <Unavailable why="For planes and copters only, for now."><Stack kind={undefined} /></Unavailable>
+  return <Unavailable why="For planes and copters only"><Stack kind={undefined} /></Unavailable>
 }
 
 function Stack({ kind }: { kind: 'plane' | 'copter' | undefined }) {

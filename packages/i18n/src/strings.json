@@ -1573,7 +1573,7 @@
   "For every channel whose axis is Custom": ["Para cada canal cuyo eje es Custom", "Pour chaque voie dont l’axe est Custom", "Für jeden Kanal mit der Achse Custom"],
   "For Google Earth: the vehicles and the plan": ["Para Google Earth: los vehículos y el plan", "Pour Google Earth : les véhicules et le plan", "Für Google Earth: die Fahrzeuge und der Plan"],
   "For large vehicles: the level position only": ["Para vehículos grandes: solo la posición nivelada", "Pour les grands véhicules : position à plat seulement", "Für große Fahrzeuge: nur die waagerechte Lage"],
-  "For planes and copters only, for now.": ["Solo para aviones y multicópteros, por ahora.", "Pour avions et multicoptères seulement, pour l’instant.", "Vorerst nur für Flugzeuge und Multikopter."],
+  "For planes and copters only": ["Solo para aviones y multicópteros", "Pour avions et multicoptères seulement", "Nur für Flugzeuge und Multikopter"],
   "For your pocket. Alarms stay on.": ["Para el bolsillo. Las alarmas siguen activas.", "Pour la poche. Les alarmes restent actives.", "Für die Tasche. Alarme bleiben an."],
   "Force bootloader": ["Forzar bootloader", "Forcer le bootloader", "Bootloader erzwingen"],
   "Force {0}": ["Forzar {0}", "Forcer « {0} »", "{0} erzwingen"],
