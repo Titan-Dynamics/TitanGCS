@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { batteriesOf, batteryNames, calibrated, currentText, isUnknownCurrent, moduleOf, needsReboot, portOf, remainingText, setMonitor } from '../../src/setup/battery.ts'
-import { canBeSimple, channelFunction, channelNames, parseOptions, positionOf, RadioCalibration, switchPlace } from '../../src/setup/channels.ts'
+import { canBeSimple, channelFunction, channelNames, positionOf, RadioCalibration, switchPlace } from '../../src/setup/channels.ts'
 import { accelNeeded } from '../../src/setup/accel-cal.ts'
 import { compassesOf, compassNeeded, moved, orderWrites, stateOf } from '../../src/setup/compass-list.ts'
 import { whatHappens } from '../../src/setup/failsafe.ts'
@@ -40,10 +40,6 @@ describe('flight modes', () => {
     expect([1100, 1500, 1900].map((v) => switchPlace(params({}), 7, v))).toEqual(['low', 'middle', 'high'])
     expect(switchPlace(params({ RC7_REVERSED: 1, RC_OPTIONS: 128 }), 7, 1900)).toBe('low')
     expect(switchPlace(params({ RC7_REVERSED: 1, RC_OPTIONS: 32 }), 7, 1900)).toBe('high')
-  })
-  it('reads the list someone typed', () => {
-    expect(parseOptions(' rc7_option,\nRC7_OPTION\r\nrc13_option')).toEqual(['RC7_OPTION', 'RC13_OPTION'])
-    expect(parseOptions(' \n')).toHaveLength(8)
   })
 })
 describe('serial ports', () => {

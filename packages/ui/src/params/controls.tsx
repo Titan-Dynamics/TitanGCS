@@ -50,7 +50,7 @@ export interface ParamControlProps {
   /** its accessible name; the parameter's own when it is left out */
   label?: string
   disabled?: boolean
-  width?: number
+  width?: number | '100%'
   /** ms to wait after the last change before it is written */
   delay?: number
   onWritten?(value: number): void
@@ -88,7 +88,7 @@ export function ParamNumber({ name, label, disabled, width = 110, delay = 300, s
 }
 
 /** One of its documented options, or of those given. A value that is none of them is shown as its number. */
-export function ParamSelect({ name, label, disabled, width = 200, delay, shown, options, onWritten }: Omit<ParamControlProps, 'width'> & { width?: number | '100%'; /** in place of its value, while that is borrowed */ shown?: number | undefined; options?: readonly Option<number>[] }) {
+export function ParamSelect({ name, label, disabled, width = 200, delay, shown, options, onWritten }: ParamControlProps & { /** in place of its value, while that is borrowed */ shown?: number | undefined; options?: readonly Option<number>[] }) {
   const p = useParamValue(name, delay)
   const listed = options ?? p.meta?.values?.all.map((c) => ({ value: c.value, label: c.name, hint: c.value })) ?? []
   const now = shown ?? p.value, value = now === undefined ? undefined : optionOf(listed, now)

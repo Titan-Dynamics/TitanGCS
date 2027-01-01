@@ -23,8 +23,10 @@ export function channelFunction(p: ParamValues, channel: number, rover: boolean,
 }
 
 export const modeRanges = ['Up to 1230', '1231 - 1360', '1361 - 1490', '1491 - 1620', '1621 - 1749', '1750 and up'] as const
+/** The first pulse of each position. */
+export const modeStarts = [0, 1231, 1361, 1491, 1621, 1750] as const
 /** Which of the six positions a pulse is, from 0; -1 with no signal. */
-export const positionOf = (pulse: number | undefined): number => !isReceived(pulse) ? -1 : pulse >= 1750 ? 5 : pulse > 1620 ? 4 : pulse > 1490 ? 3 : pulse > 1360 ? 2 : pulse > 1230 ? 1 : 0
+export const positionOf = (pulse: number | undefined): number => !isReceived(pulse) ? -1 : modeStarts.findLastIndex((from) => pulse >= from)
 /** The mode parameter of a position, from 1, by what each firmware calls it. */
 export const modeParam = (p: ParamValues, n: number): string | undefined => [`FLTMODE${n}`, `MODE${n}`, `COM_FLTMODE${n}`].find((name) => p.has(name))
 const simple = ['althold', 'auto', 'autotune', 'land', 'loiter', 'ofloiter', 'poshold', 'rtl', 'sport', 'stabilize', 'flowhold', 'zigzag']
@@ -35,12 +37,6 @@ export function switchPlace(p: ParamValues, channel: number, pulse: number): 'lo
   if (pulse >= 1200 && pulse <= 1800) return 'middle'
   const reversed = whole(p, `RC${channel}_REVERSED`) === 1 && (whole(p, 'RC_OPTIONS') & 128) !== 0
   return pulse > 1800 !== reversed ? 'high' : 'low'
-}
-export const usualOptions = Array.from({ length: 8 }, (_, i) => `RC${i + 5}_OPTION`)
-/** The list someone typed, or the usual one for none. */
-export function parseOptions(text: string): string[] {
-  const names = [...new Set(text.split(/[,\n\r]/).map((s) => s.trim().toUpperCase()).filter(Boolean))]
-  return names.length > 0 ? names : usualOptions
 }
 
 export const CHANNELS = 16
