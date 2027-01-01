@@ -12,7 +12,7 @@ export function Fold({ open, id, children }: { open: boolean; id?: string | unde
 }
 /** longer than it takes to close (Fold.css), in ms */
 const LEAVES = 320
-/** What comes and goes at the side of something, in a row with gaps of 8 px: its room opens and closes. One that is there from the start does not move. */
+/** What comes and goes at the side of something, in a row with gaps of 8 px, or of its --gap: its room opens and closes. One that is there from the start does not move. */
 export function Beside({ open, children }: { open: boolean; children: ReactNode }) {
   const there = useLinger(open, LEAVES), [last, setLast] = useState({ open, came: false })
   if (last.open !== open) setLast({ open, came: open })

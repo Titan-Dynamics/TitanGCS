@@ -106,6 +106,8 @@ header.top{height:40px;flex:none;display:flex;align-items:center;gap:5px;margin-
 .top .layout-edit{transition:width var(--normal) var(--ease),margin var(--normal) var(--ease),opacity var(--normal) var(--ease),scale var(--normal) var(--ease),color var(--quick)}
 .top .layout-edit:not(.on){width:0;margin-right:-5px;opacity:0;scale:.6}
 @starting-style{.top .layout-edit.on{width:0;margin-right:-5px;opacity:0;scale:.6}}
+.top .beside{--gap:5px}
+.top .beside>span{display:flex}
 .top .conn{gap:8px;padding:0 9px}
 .top .conn[aria-expanded="true"]{background:var(--p3)}
 .top .conn>.tag{height:16px;padding:0 5px}

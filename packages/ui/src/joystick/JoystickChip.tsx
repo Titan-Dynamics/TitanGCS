@@ -1,4 +1,5 @@
 import { Icon } from '../theme/Icon.tsx'
+import { Beside } from '../components/Fold.tsx'
 import { MenuButton } from '../components/Menu.tsx'
 import { useShortcut } from '../shell/shortcuts.ts'
 import { useJoystick } from '../stores/joystick.ts'
@@ -12,11 +13,10 @@ import { toggleEnabled } from './session.ts'
 export function JoystickChip() {
   const { connected, enabled } = useJoystick()
   useShortcut('Ctrl+J', 'Open the joystick setup', () => showWindow('joystick'))
-  if (!connected) return null
   return (
-    <MenuButton className={`chip ${enabled ? 'cy' : ''}`} style={{ padding: '0 8px' }} label={`Joystick, ${enabled ? 'enabled' : 'disabled'}`} entries={[
+    <Beside open={connected}><MenuButton className={`chip ${enabled ? 'cy' : ''}`} style={{ padding: '0 8px' }} label={`Joystick, ${enabled ? 'enabled' : 'disabled'}`} entries={[
       { label: enabled ? 'Disable' : 'Enable', onSelect: () => void toggleEnabled() },
       { label: 'Settings', shortcut: 'Ctrl+J', onSelect: () => showWindow('joystick') },
-    ]}><Icon name="joy" size={20} /></MenuButton>
+    ]}><Icon name="joy" size={20} /></MenuButton></Beside>
   )
 }
