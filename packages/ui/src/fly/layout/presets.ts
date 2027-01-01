@@ -12,10 +12,10 @@ const HUD_SIDE = 0.5
 const float = (panel: string, ax: Float['ax'], ay: Float['ay'], x: number, y: number, w: number, h: number): Float => ({ panel, ax, ay, x, y, w, h })
 const tile = (value: string): DashboardTile => ({ ...(defaults.find((t) => t.value === value) ?? tileOf(value)) })
 
-/** clear of the map's own controls at its top left, the mission's strip over them, and of its credit */
-const UNDER_CONTROLS = 104, OVER_CREDIT = 28
-/** the HUD and video under the map's controls, from their left end to their right one */
-const video: Float = { ...float(HUD, -1, -1, 12, UNDER_CONTROLS, 376, 282), fit: true }
+/** clear of the map's own controls at its top left, and of its credit */
+const UNDER_CONTROLS = 56, OVER_CREDIT = 28
+/** the HUD and video where it floats over the whole map, and in Widgets four fifths of that */
+const VIDEO = { w: 640, h: 480 }, SMALLER = { w: 512, h: 384 }
 
 const values = ['alt', 'groundspeed', 'airspeed', 'verticalspeed', 'battery_voltage', 'DistToHome'], TILE = { w: 124, h: 68, gap: 8 }
 const at = (i: number) => Math.round((i - (values.length - 1) / 2) * (TILE.w + TILE.gap))
@@ -30,11 +30,11 @@ export const presets: readonly Preset[] = [
   } },
   // by the maintainer: the map alone, and no tabs under it; and so Full HUD
   { id: 'map', label: 'Full map', tip: 'Map everywhere, with the HUD and the dashboard floating over it', layout: {
-    dock: leaf(MAP), tiles: {}, grid: { columns: 5, rows: 3 }, floats: [float(DASHBOARD, 1, 1, 8, 8, 620, 204), float(HUD, -1, 1, 8, 8, 640, 480)],
+    dock: leaf(MAP), tiles: {}, grid: { columns: 5, rows: 3 }, floats: [float(DASHBOARD, 1, 1, 8, 8, 620, 204), float(HUD, -1, 1, 8, 8, VIDEO.w, VIDEO.h)],
   } },
   { id: 'widgets', label: 'Widgets', tip: 'Map everywhere, with single values floating over it', layout: {
     dock: leaf(MAP), tiles: Object.fromEntries(values.map((v, i) => [`tile:${i + 1}`, tile(v)])),
-    floats: [video, ...values.map((_, i) => float(`tile:${i + 1}`, 0, 1, at(i), OVER_CREDIT, TILE.w, TILE.h))],
+    floats: [float(HUD, -1, -1, 12, UNDER_CONTROLS, SMALLER.w, SMALLER.h), ...values.map((_, i) => float(`tile:${i + 1}`, 0, 1, at(i), OVER_CREDIT, TILE.w, TILE.h))],
   } },
   { id: 'video', label: 'Full HUD', tip: 'HUD and video everywhere, with the map floating over it', layout: {
     dock: leaf(HUD), tiles: {}, floats: [float(MAP, 1, 1, 8, 8, leastFloating(MAP).w, leastFloating(MAP).h)],

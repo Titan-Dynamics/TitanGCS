@@ -12,9 +12,7 @@ The panels of the FLY screen can be put anywhere: docked beside each other, or f
 
 **While it is not edited** a video that floats can still be moved, by dragging it anywhere on it, and made another size by its edges. It is not docked that way, nor taken to any line.
 
-**What floats over the map** is said to the map (`fly/map/edges.ts`), and the map's own parts go out of its way (`fly/map/clearance.ts`): the wind, the position and the credit go over it, the radar over it or, where the person put it at the top, under it, and the controls, the mission's strip and the zoom's bar take the room beside it.
-
-**The video of Widgets** is as wide as the map's controls, from the button that brings the map back to its settings, whatever is among them, until it is given a size of its own.
+**What floats over the map** is said to the map (`fly/map/edges.ts`), and the map's own parts go out of its way (`fly/map/clearance.ts`): the wind, the position and the credit go over it, the radar over it or, where the person put it at the top, under it, and the controls and the zoom's bar take the room beside it.
 
 **A layout without tabs** has those that Search opens in a window of the page, which can be moved out to one of its own (`fly/TabWindow.tsx`).
 

@@ -128,14 +128,14 @@ export function useArrange({ canvas, layout, room, solved, viewOf, setLive }: Co
       if (aim.kind === 'dock') next = edge?.layout ?? dockAt(source.layout, panel, aim.side, aim.beside)
       else if (aim.kind === 'swap') next = swapPanels(source.layout, panel, aim.with)
       else if (aim.kind === 'float') {
-        next = floatAt(source.layout, panel, snapped.box, room, shut, flies)
+        next = floatAt(source.layout, panel, snapped.box, room, shut)
         guides = snapped.guides
       } else next = aim.kind === 'away' && !fresh ? remove(source.layout, panel) : layout
       // on the screen as it is now: what is dragged leaves its room to the others only once it is let go
       if (aim.kind === 'float') at = snapped.box
       else if (aim.kind === 'swap') at = solved.boxes.get(aim.with)
       else if (aim.kind === 'dock') at = sideOf(aim.beside === undefined ? { x: 0, y: 0, ...room } : solved.boxes.get(aim.beside)!, aim.side, share)
-      if (flies) setLive(floatAt(layout, panel, snapped.box, room, shut, true))
+      if (flies) setLive(floatAt(layout, panel, snapped.box, room, shut))
       setDrag({ source, x: m.clientX, y: m.clientY, aim, at, guides })
     }, (done, moved) => {
       setDrag(undefined)
@@ -169,7 +169,7 @@ export function useArrange({ canvas, layout, room, solved, viewOf, setLive }: Co
     let next: Layout | undefined
     follow(e, (m) => {
       const p = pointOn(m)
-      next = floatAt(layout, panel, within({ ...was, x: was.x + p.x - first.x, y: was.y + p.y - first.y }, room), room, shut, true)
+      next = floatAt(layout, panel, within({ ...was, x: was.x + p.x - first.x, y: was.y + p.y - first.y }, room), room, shut)
       setLive(next)
     }, (done, moved) => {
       setLive(undefined)
@@ -211,7 +211,7 @@ export function EditLayer({ layout, kept, solved, room, arrange, viewOf, setLive
     else if (e.key === 'Enter' && isTile(panel)) arrange.editTile({ panel, fresh: false })
     else if (by && floats.includes(panel)) {
       const [x = 0, y = 0] = by, view = viewOf(kept), shut = view.shut && panel === UNDER
-      keepLayout(floatAt(kept, panel, e.shiftKey ? resized(b, { right: true, bottom: true }, x, y, leastFloating(panel), room, panel === HUD ? view.aspect : undefined) : within({ ...b, x: b.x + x, y: b.y + y }, room), room, shut, !e.shiftKey))
+      keepLayout(floatAt(kept, panel, e.shiftKey ? resized(b, { right: true, bottom: true }, x, y, leastFloating(panel), room, panel === HUD ? view.aspect : undefined) : within({ ...b, x: b.x + x, y: b.y + y }, room), room, shut))
     } else return
     e.preventDefault()
     e.stopPropagation()

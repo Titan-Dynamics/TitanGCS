@@ -219,13 +219,4 @@ it('the HUD is as large as its shape has room for, in the middle of its place', 
   expect(pictureIn(tall, undefined)).toEqual(tall)
   expect(pictureIn(wide, undefined)).toEqual({ x: 400, y: 0, w: 1200, h: 600 })
 })
-it('the video of Widgets is as wide as the map’s controls until it is given another size', () => {
-  const room = { w: 1400, h: 800 }, view = (controls?: number) => ({ aspect: 4 / 3, shut: true, controls })
-  const layout = presets.find((p) => p.id === 'widgets')!.layout, at = (l: typeof layout, controls?: number) => solve(l, room, view(controls)).boxes.get('hud')!
-  // before the map has said how wide they are, and as they change
-  expect([at(layout).w, at(layout, 412).w, at(layout, 412).h, at(layout, 300).w]).toEqual([376, 412, 309, 300])
-  // moved it still goes by them, also once it was kept; made larger it is as large as that
-  const box = at(layout, 412), moved = readLayout(writeLayout(floatAt(layout, 'hud', { ...box, x: 500 }, room, false, true)))!
-  expect(at(moved, 300).w).toBe(300)
-  expect(at(floatAt(layout, 'hud', { ...box, w: 600, h: 450 }, room), 300).w).toBe(600)
-})
+

@@ -281,29 +281,16 @@ test.describe('a layout without tabs', () => {
 })
 
 test.describe('the video over the map', () => {
-  // the map with its tabs, and the video as Widgets has it
-  const over = { dock: { dir: 'down', a: { panel: 'map' }, b: { panel: 'tabs:map' } }, floats: [{ panel: 'hud', ax: -1, ay: -1, x: 12, y: 104, w: 376, h: 282, fit: true }], tiles: {} }
+  // the map with its tabs, and the video under the map's controls
+  const over = { dock: { dir: 'down', a: { panel: 'map' }, b: { panel: 'tabs:map' } }, floats: [{ panel: 'hud', ax: -1, ay: -1, x: 12, y: 56, w: 376, h: 282 }], tiles: {} }
   test.use({ query: 'fake=1&traffic=around', settings: { enableadsb: 'True', FlightData_Layout: JSON.stringify(over) } })
   const wait = (page: Page) => page.waitForTimeout(500)
-  test('is as wide as the map’s controls, is dragged and made larger without the editor, and the map’s own parts go out of its way', async ({ started: { page, userData } }) => {
+  test('is dragged and made larger without the editor, and the map’s own parts go out of its way', async ({ started: { page, userData } }) => {
     await expect(page.locator('.maplibregl-canvas').first()).toBeVisible()
     await settled(page)
     await mark(page)
     const part = async (of: string) => (await page.locator(of).boundingBox())!
-    const line = await part('.fly-view'), first = await box(page, 'hud')
-    expect(first.x).toBeCloseTo(line.x, 0)
-    expect(first.width).toBeCloseTo(line.width, -1)
-    // also as the line grows, by the HUD's tick in the view from the vehicle
-    const view = (name: string) => page.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name, exact: true }), apart = async () => Math.abs((await box(page, 'hud')).width - (await part('.fly-view')).width)
-    expect(await apart()).toBeLessThan(2)
-    await view('FPV').click()
-    await expect.poll(async () => (await part('.fly-view')).width).toBeGreaterThan(line.width + 30)
-    await expect.poll(apart).toBeLessThan(2)
-    await view('2D').click()
-    await expect.poll(async () => (await box(page, 'hud')).width).toBeCloseTo(first.width, -1)
-    await settled(page)
-
-    const where = await part('.fly-where'), map = await box(page, 'map')
+    const first = await box(page, 'hud'), where = await part('.fly-where'), map = await box(page, 'map')
     // over the wind and the position: they go over it
     await drag(page, middle(first), { x: map.x + first.width / 2 + 10, y: map.y + map.height - first.height / 2 - 5 })
     const low = await box(page, 'hud')
@@ -321,8 +308,9 @@ test.describe('the video over the map', () => {
     const large = await box(page, 'hud')
     expect(large.width).toBeGreaterThan(mid.width + 60)
     expect(large.width / large.height).toBeCloseTo(mid.width / mid.height, 1)
-    expect(Math.round(large.x)).toBe(Math.round(mid.x))
-    await expect.poll(() => kept(userData)).not.toContain('"fit"')
+    expect(Math.abs(large.x - mid.x)).toBeLessThanOrEqual(1)
+    // and kept so
+    await expect.poll(async () => (JSON.parse(await kept(userData) || '{}') as { floats?: { w: number }[] }).floats?.[0]?.w ?? 0).toBeGreaterThan(mid.width + 60)
 
     // the radar: over the video from the foot, and under it from the top
     const radar = page.getByRole('group', { name: 'ADS-B radar' })

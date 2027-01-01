@@ -13,7 +13,7 @@ import { still, useLinger } from '../../theme/motion.ts'
 import { Tiles } from '../dashboard/Tiles.tsx'
 import { useAspect } from '../hud/aspect.ts'
 import { HudPane } from '../hud/HudPane.tsx'
-import { coverMap, useMapEdges } from '../map/edges.ts'
+import { coverMap } from '../map/edges.ts'
 import { FlyMap } from '../map/FlyMap.tsx'
 import { byId, Pages } from '../pages.tsx'
 import { Strip } from '../Strip.tsx'
@@ -51,8 +51,8 @@ export function FlyCanvas({ layout, groups }: { layout: Layout; groups: Groups }
   // the layout while something of it is dragged, in place of the kept one
   const [live, setLive] = useState<Layout>(), now = live ?? layout
   // docked it is closed while the layout is edited, and what is over it where it is without it
-  const aspect = useAspect(), closed = groups.open.map === undefined || (editing && !floating(layout, UNDER)), controls = useMapEdges((s) => s.controls)
-  const viewOf = useCallback((l: Layout): View => ({ aspect: shapes[aspect], shut: closed && closes(l), controls }), [aspect, closed, controls])
+  const aspect = useAspect(), closed = groups.open.map === undefined || (editing && !floating(layout, UNDER))
+  const viewOf = useCallback((l: Layout): View => ({ aspect: shapes[aspect], shut: closed && closes(l) }), [aspect, closed])
   const solved = useMemo<Solved>(() => (room ? solve(now, room, viewOf(now)) : { boxes: new Map(), bars: [] }), [now, room, viewOf])
   // as they are drawn: the HUD is as large as its picture, whose frame is the panel's, with nothing round it
   const drawn = useMemo<Solved['boxes']>(() => new Map([...solved.boxes].map(([p, b]) => [p, p === HUD ? pictureIn(b, shapes[aspect]) : b])), [solved, aspect])

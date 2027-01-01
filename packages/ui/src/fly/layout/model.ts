@@ -27,11 +27,7 @@ export interface Split {
 }
 export type Dock = Leaf | Split
 /** A floating panel. It keeps its distance from the edge or the middle it is nearest to: -1 the left or the top, 0 the middle, 1 the right or the bottom. */
-export interface Float extends Size {
-  panel: string; ax: -1 | 0 | 1; ay: -1 | 0 | 1; x: number; y: number
-  /** as wide as the map's controls are, whatever those are, until a person makes it another size */
-  fit?: true
-}
+export interface Float extends Size { panel: string; ax: -1 | 0 | 1; ay: -1 | 0 | 1; x: number; y: number }
 export interface Layout {
   dock: Dock | null
   /** the last one is on top */
@@ -102,8 +98,6 @@ export interface View {
   aspect: number | undefined
   /** the tabs under the map are closed to their strip */
   shut: boolean
-  /** how wide the map's controls are, once they are there (fly/map/edges.ts) */
-  controls?: number | undefined
 }
 export interface Bar {
   path: string
@@ -189,9 +183,7 @@ function autoSize(n: Split, box: Box, room: number, hud: 'a' | 'b' | undefined):
 }
 /** A floating panel's box, all of it in sight however small the window is. */
 export function floatBox(f: Float, room: Size, view: View): Box {
-  // the map's own controls are no measure for the map itself
-  const min = leastFloating(f.panel), wide = (f.fit && f.panel !== MAP && view.controls) || f.w
-  const w = Math.min(Math.max(min.w, wide), Math.max(60, room.w - EDGE * 2)), full = f.panel === HUD && view.aspect !== undefined ? Math.ceil(w / view.aspect) : Math.max(min.h, f.h)
+  const min = leastFloating(f.panel), w = Math.min(Math.max(min.w, f.w), Math.max(60, room.w - EDGE * 2)), full = f.panel === HUD && view.aspect !== undefined ? Math.ceil(w / view.aspect) : Math.max(min.h, f.h)
   const open = Math.min(full, Math.max(STRIP, room.h - EDGE * 2)), h = view.shut && f.panel === UNDER ? STRIP : open
   const x = f.ax < 0 ? f.x : f.ax > 0 ? room.w - w - f.x : (room.w - w) / 2 + f.x
   const y = f.ay < 0 ? f.y : f.ay > 0 ? room.h - h - f.y : (room.h - open) / 2 + f.y
@@ -293,14 +285,14 @@ export function dockAt(l: Layout, panel: string, side: Side, beside?: string, sh
   if (at === undefined) return l
   return { ...rest, dock: rest.dock ? change(rest.dock, at, put) : node }
 }
-/** Has a panel float in this box, over all the others. `moved`: it is as large as it was, and one that goes by the map's controls still does. */
-export function floatAt(l: Layout, panel: string, { x, y, w, h }: Box, room: Size, shut = false, moved = false): Layout {
+/** Has a panel float in this box, over all the others. */
+export function floatAt(l: Layout, panel: string, { x, y, w, h }: Box, room: Size, shut = false): Layout {
   const end = (at: number, size: number, whole: number) => (at + size / 2 < whole / 3 ? -1 : at + size / 2 > (whole * 2) / 3 ? 1 : 0)
   const from = (a: -1 | 0 | 1, at: number, size: number, whole: number) => Math.round(a < 0 ? at : a > 0 ? whole - at - size : at - (whole - size) / 2)
   const ax = end(x, w, room.w), ay = end(y, h, room.h), was = l.floats.find((f) => f.panel === panel)
   // closed to its strip it is still as high as it was once it opens
   const high = shut && was ? was.h : h
-  const f: Float = { panel, ax, ay, x: from(ax, x, w, room.w), y: ay === 0 && high !== h ? Math.round(y - (room.h - high) / 2) : from(ay, y, h, room.h), w: Math.round(w), h: Math.round(high), ...(moved && was?.fit && { fit: true as const }) }
+  const f: Float = { panel, ax, ay, x: from(ax, x, w, room.w), y: ay === 0 && high !== h ? Math.round(y - (room.h - high) / 2) : from(ay, y, h, room.h), w: Math.round(w), h: Math.round(high) }
   const rest = lift(l, panel)
   return { ...rest, floats: [...rest.floats, f] }
 }
@@ -436,7 +428,7 @@ export function readLayout(value: unknown): Layout | undefined {
     if (!isRaw(f) || ![f['x'], f['y'], f['w'], f['h']].every(isNumber) || !known(f['panel'])) return []
     // the map may have the place of a smaller video, which has its size again as they change back
     const { x, y, w, h } = f as unknown as Box, min = leastFloating(f['panel'] === MAP ? HUD : f['panel'])
-    return [{ panel: f['panel'], ax: third(f['ax']), ay: third(f['ay']), x, y, w: Math.max(min.w, w), h: Math.max(min.h, h), ...(f['fit'] === true && { fit: true as const }) }]
+    return [{ panel: f['panel'], ax: third(f['ax']), ay: third(f['ay']), x, y, w: Math.max(min.w, w), h: Math.max(min.h, h) }]
   })
   if (!whole && floats.length === 0 && raw['dock'] !== null) return undefined
   const many = (n: number, most: number) => clamp(Math.round(n), 1, most)
