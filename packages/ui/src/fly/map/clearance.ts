@@ -12,8 +12,8 @@ export const RAIL = 36, LEAST_RAIL = 150
 
 /** The map's parts as they stand with nothing over them; one that isn't there is left out. */
 export interface Parts {
-  /** the strip of the mission with the line of controls under it. `need`: how wide that line is with all of it side by side */
-  top?: { h: number; need: number; /** the strip's height; 0 without one */ strip: number; line: Size }
+  /** the line of controls. `need`: how wide it is with all of it side by side */
+  top?: { need: number; line: Size }
   rail?: boolean
   /** the wind and the position, at the lower left */
   where?: Box
@@ -59,8 +59,8 @@ export function clearOf(part: Box, others: readonly Box[], room: Size, first: 'u
   return beside ?? { x: 0, y: 0 }
 }
 
-/** The strip and the controls: beside what covers them where the controls have room there, and under it otherwise. */
-function topRow({ h, need }: NonNullable<Parts['top']>, covers: readonly Box[], room: Size): NonNullable<Places['top']> {
+/** The controls: beside what covers them where they have room there, and under it otherwise. */
+function topRow({ need, line: { h } }: NonNullable<Parts['top']>, covers: readonly Box[], room: Size): NonNullable<Places['top']> {
   const wide = room.w - PAD * 2, wants = Math.min(need, wide)
   for (const y of [PAD, ...covers.map((c) => c.y + c.h + GAP).sort((a, b) => a - b)]) {
     if (y + h > room.h - GAP) break
@@ -88,10 +88,9 @@ export function placeCorners(parts: Parts, covers: readonly Box[], room: Size): 
   /** what each of the rest has to be clear of, and what it goes round once it has to go */
   const must = [...over], round = [...over]
   if (parts.top) {
-    const { strip, line } = parts.top, t = (out.top = topRow(parts.top, over, room)), moved = t.left !== PAD || t.right !== PAD || t.top !== PAD
-    const boxes = [...(strip ? [{ x: t.left, y: t.top, w: room.w - t.left - t.right, h: strip }] : []), { x: t.left, y: t.top + (strip && strip + GAP), ...line }]
-    round.push(...boxes)
-    if (moved) must.push(...boxes)
+    const t = (out.top = topRow(parts.top, over, room)), box = { x: t.left, y: t.top, ...parts.top.line }
+    round.push(box)
+    if (t.left !== PAD || t.right !== PAD || t.top !== PAD) must.push(box)
   }
   if (parts.rail) {
     const r = (out.rail = railAt(round, over, room)), box = { x: room.w - r.right - RAIL, y: r.top, w: RAIL, h: room.h - r.top - r.bottom }

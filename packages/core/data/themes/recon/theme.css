@@ -17,8 +17,7 @@
 /* a tile's bar is thin and square, on a plain track */
 [data-part="tile-bar"]{height:3px;border-radius:0;background:var(--tk-surface-strong)!important}
 [data-part="tile-bar"] i{border-radius:0}
-/* the mission's strip over the map */
-[data-part="mission-strip"]{height:34px}
+/* the mission's strip */
 [data-part="mission-line"]{height:2px;margin-right:10px;border-radius:0;background:var(--tk-glass-strong)}
 [data-part="mission-mark"]{border-radius:1px;box-shadow:0 0 0 1px var(--tk-map-waypoint-border);background:var(--tk-map-waypoint-background);color:var(--tk-map-waypoint-text)}
 @container (min-width:240.5px){[data-part="mission-mark"]:not(:empty){width:14px;height:14px;margin:-7px 0 0 -7px;font-size:11px;line-height:14px}}

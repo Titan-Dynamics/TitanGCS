@@ -85,8 +85,20 @@ header.top{height:40px;flex:none;display:flex;align-items:center;gap:5px;margin-
 .steady>i::before{content:attr(data-text)}
 /* pins that do not fit wrap out of sight, the last ones first, as TP drops them */
 .pins{display:flex;flex-wrap:wrap;align-items:center;height:28px;padding:2px;gap:2px;background:var(--p1);border-radius:var(--r3);overflow:hidden;flex:0 1 auto;min-width:0;box-shadow:var(--line);isolation:isolate}
-.pins>.sg{height:24px;padding:0 6px;font-size:11.5px;flex:none}
+.pins>.sg{display:grid;grid-template-columns:1fr;height:24px;padding:0 6px;font-size:11.5px;flex:none}
+.pins>.sg>span{min-width:0;overflow:clip;overflow-clip-margin:3px}
 .pins>.div{width:1px;height:16px;background:var(--t3);margin:4px 3px}
+/* one that comes or goes (TopBar.tsx): its room opens or closes, the gap before it with it, and it fades; with the last one the plate */
+.pins,.pins>*{transition:grid-template-columns var(--normal) var(--ease),width var(--normal) var(--ease),margin var(--normal) var(--ease),padding var(--normal) var(--ease),opacity var(--normal) var(--ease),color var(--quick)}
+.pins>.sg.gone{grid-template-columns:0fr;margin-left:-2px;padding:0;opacity:0}
+.pins>.div.gone{width:0;margin:4px 0 4px -2px;opacity:0}
+.pins.gone{margin-right:-5px;padding:2px 0;opacity:0}
+@starting-style{
+  .pins>.sg.new{grid-template-columns:0fr;margin-left:-2px;padding:0;opacity:0}
+  .pins>.div.new{width:0;margin:4px 0 4px -2px;opacity:0}
+  .pins{margin-right:-5px;padding:2px 0;opacity:0}
+}
+@media (prefers-reduced-motion:reduce){.pins,.pins>*{transition:none}}
 /* where a docked mode that is dragged would go: before or after this one */
 .pins>.sg[data-drop="before"]{box-shadow:inset 2px 0 0 var(--cy)}
 .pins>.sg[data-drop="after"]{box-shadow:inset -2px 0 0 var(--cy)}

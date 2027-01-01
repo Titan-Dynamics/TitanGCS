@@ -23,6 +23,7 @@ import { css } from '../../theme/tokens.ts'
 import { FULL, LIMITED, QUALITY, useLimited } from '../../map/quality.ts'
 import { can } from '../../stores/browser.ts'
 import { useMobile } from '../../stores/form.ts'
+import { MISSION_BAR } from '../MissionProgress.tsx'
 import { STATS } from './Nerds.tsx'
 
 /**
@@ -42,7 +43,7 @@ const tooltipDefault = '{alt}{altunit} {airspeed}{speedunit} id:{sysid} Sats:{sa
 /** what Reset puts back: every control of the window */
 const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
-  'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowMissionProgress', 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'MapType', ELEVATION_SOURCE, 'mapCache',
+  'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'MapType', ELEVATION_SOURCE, 'mapCache',
   'Weather_Wind', WIND_HEIGHT, CLOUDS, TIME_OF_DAY, HOUR, 'Weather_Rain', 'showairports', 'ShowNoFly', SHOW_COT, 'showtfr', 'enableadsb', ADSB_MOST, ADSB_MODELS, 'ClickSwapMAV',
   ...all3D.filter((k) => k !== keys3D.hud), HAZE, TRACKPAD, RIGHT_DRAG, STATS, QUALITY,
 ]
@@ -79,7 +80,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   }
   return (
     <Dialog title="Map settings" width={640} onClose={onClose}
-      footer={<><Button variant="primary" onClick={onClose}>Close</Button><Button variant="danger-text" onClick={() => { for (const k of keys) writeSetting(k, null) }}>Reset</Button><Toggle label="Smooth movement" setting={keys3D.smooth} /></>}>
+      footer={<><Button variant="primary" onClick={onClose}>Close</Button><Button variant="danger-text" onClick={() => { for (const k of [...keys, ...(touch ? [MISSION_BAR] : [])]) writeSetting(k, null) }}>Reset</Button><Toggle label="Smooth movement" setting={keys3D.smooth} /></>}>
       {/* one under the other where two have no room, as on a phone */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 270px), 1fr))', gap: 20, alignItems: 'start' }}>
         <div className="col g16">
@@ -107,7 +108,8 @@ export function MapSettings({ onClose }: { onClose(): void }) {
           <Group title="On the map">
             <div className="fx g6"><Toggle label="Click on waypoint to go there" setting="Map2D_ClickWaypointGoThere" /><Info text="Makes it the current waypoint and switches to Auto, after asking." /></div>
             {!touch && <Toggle label="Wind compass" setting="Map2D_ShowWind" />}
-            <Toggle label="Mission progress" setting="Map2D_ShowMissionProgress" />
+            {/* else in the top bar's menu, by its right button */}
+            {touch && <Toggle label="Mission progress" setting={MISSION_BAR} />}
             {!touch && <Toggle label="Position" setting="Map2D_ShowPosition" />}
             <Line label="Coordinates"><Select label="Coordinates" value={coordSystem(system)} onChange={setSystem} width={110} options={COORD_SYSTEMS.map((v) => ({ value: v, label: v }))} /></Line>
           </Group>

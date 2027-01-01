@@ -422,6 +422,32 @@ export function useLinger(on: boolean, ms: number): boolean {
   return there && (on || ms > 0)
 }
 
+/** One of a row's names: there, or new, or gone and on its way out of sight */
+export interface Coming { name: string; is?: 'new' | 'gone' }
+/** A row after its names changed: those that went stay where they were. */
+export function comings(was: readonly Coming[], names: readonly string[]): Coming[] {
+  const before = new Map(was.map((x) => [x.name, x]))
+  const row = names.map((name): Coming => {
+    const x = before.get(name)
+    return x && x.is !== 'gone' ? x : { name, is: 'new' }
+  })
+  was.forEach(({ name }, i) => {
+    if (!names.includes(name)) row.splice(i === 0 ? 0 : row.findIndex((r) => r.name === was[i - 1]!.name) + 1, 0, { name, is: 'gone' })
+  })
+  return row
+}
+/** The names of a row, and for as long as a movement takes those that went too: for a style that opens the room of a new one and closes that of a gone one. Those that are there at first are not new. */
+export function useComings(names: readonly string[]): readonly Coming[] {
+  const key = names.join('\n'), [row, setRow] = useState(() => ({ key, all: names.map((name): Coming => ({ name })) }))
+  if (row.key !== key) setRow({ key, all: comings(row.all, names) })
+  useEffect(() => {
+    if (!row.all.some((x) => x.is)) return
+    const timer = setTimeout(() => setRow((r) => ({ ...r, all: r.all.filter((x) => x.is !== 'gone').map(({ name }) => ({ name })) })), still() ? 0 : normal() + 80)
+    return () => clearTimeout(timer)
+  }, [row])
+  return row.all
+}
+
 // The theme
 
 /** Changes every color at once, the new ones spreading from the last press. `change` is always run, whatever can be shown. */

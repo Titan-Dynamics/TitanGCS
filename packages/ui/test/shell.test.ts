@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { formatEndpoint, isBluetooth, isFlightController, parseEndpoint, portName, rate } from '../src/connection/format.ts'
 import { configuredModes, movedPin, switchPlaces, toolbarModes } from '../src/shell/modes.ts'
 import { matches } from '../src/shell/shortcuts.ts'
+import { comings } from '../src/theme/motion.ts'
 
 const modes = [{ id: 0, name: 'Stabilize' }, { id: 3, name: 'Auto' }, { id: 5, name: 'Loiter' }, { id: 6, name: 'RTL' }, { id: 9, name: 'Land' }]
 const params = (...values: number[]) => new Map(values.map((value, i) => [`FLTMODE${i + 1}`, { value }]))
@@ -19,9 +20,22 @@ describe('modes', () => {
     expect(movedPin(docked, 'Drift', 'Drift')).toEqual(docked)
     expect(movedPin(docked, 'Auto', 'Land')).toEqual(docked)
   })
+  it('leaves those that go from the bar in their places while they close, and says which are new', () => {
+    const bar = ['Stabilize', 'AltHold', 'Loiter', '|', 'Drift'].map((name) => ({ name }))
+    const marks = (row: ReturnType<typeof comings>) => row.map((x) => x.name + (x.is ? ` ${x.is}` : ''))
+    const off = comings(bar, ['Loiter', 'Drift'])
+    expect(marks(off)).toEqual(['Stabilize gone', 'AltHold gone', 'Loiter', '| gone', 'Drift'])
+    // and back before they are out of sight, with one more
+    expect(marks(comings(off, ['Stabilize', 'AltHold', 'Loiter', 'Auto', '|', 'Drift']))).toEqual(['Stabilize new', 'AltHold new', 'Loiter', 'Auto new', '| new', 'Drift'])
+    // in another order, and none
+    expect(marks(comings(bar, ['Drift', 'Loiter']))).toEqual(['Stabilize gone', 'AltHold gone', 'Drift', 'Loiter', '| gone'])
+    expect(marks(comings(bar, []))).toEqual(['Stabilize gone', 'AltHold gone', 'Loiter gone', '| gone', 'Drift gone'])
+  })
   it('has the configured modes, then the pins, and only what the vehicle has', () => {
     expect(toolbarModes(['Loiter', 'Auto'], ['Auto', 'Land', 'QHOVER'], modes)).toEqual({ configured: ['Loiter', 'Auto'], own: ['Land'] })
     expect(toolbarModes([], ['Auto', 'Land', 'QHOVER'], modes)).toEqual({ configured: [], own: ['Auto', 'Land'] })
+    // the configured ones turned off: the docked ones alone, a configured one that is docked too
+    expect(toolbarModes(['Loiter', 'Auto'], ['Auto', 'Land', 'QHOVER'], modes, false)).toEqual({ configured: [], own: ['Auto', 'Land'] })
   })
 })
 

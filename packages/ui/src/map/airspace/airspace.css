@@ -18,8 +18,6 @@
 @starting-style{.map>.over>.radar.on{opacity:0}}
 /* the map's credit under it takes two lines there */
 @container (max-width:870px){.map>.over>.radar{--foot:40px}}
-/* under the mission's strip, where there is one */
-.map>.over:has(>.fly-top>.fly-progress)>.radar{--top:56px}
 /* dragged up or down (Radar.tsx) it is where the pointer has it; let go, it glides to the top or the foot */
 .map>.over>.radar.held{transition:none;translate:none!important}
 /* it goes over to the map's edge where there is no zoom's bar: behind the vehicle and in it (fly.css .fly-free) */

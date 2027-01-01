@@ -43,8 +43,8 @@ export function ModeMenu({ anchor, modes, configured, places, from, current, pin
         {/* where it is on the switch */}
         {own && <span className="place" aria-label={`${from}${places.get(mode)?.join(` and ${from}`) ?? ''}`}>{places.get(mode)?.join(',')}</span>}
         <span className={cx('txt', mode === current && 'bb')}>{mode}</span>
-        {/* a configured mode is in the top bar as it is */}
-        {!own && (
+        {/* a configured mode is in the top bar as it is, where those are shown there */}
+        {!(own && pins.all) && (
           <button type="button" tabIndex={-1} aria-label={`${pins.pinned.includes(mode) ? 'Undock' : 'Dock'} ${mode}`} data-tip={pins.pinned.includes(mode) ? 'Undock' : 'Dock in the top bar'} aria-pressed={pins.pinned.includes(mode)} onClick={(e) => {
             e.stopPropagation()
             pins.togglePin(mode)

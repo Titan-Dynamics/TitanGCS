@@ -47,11 +47,10 @@ function Panel() {
       void meter.look()
       const el = box.current, over = el?.parentElement
       if (!el || !over) return
-      // under the mission's strip, and under the map's controls where they reach as far as it
-      const top = over.querySelector<HTMLElement>('.fly-top'), strip = top?.querySelector<HTMLElement>('.fly-progress'), last = top?.querySelector('.fly-view')?.lastElementChild
+      // under the map's controls where they reach as far as it
+      const top = over.querySelector<HTMLElement>('.fly-top'), last = top?.querySelector('.fly-view')?.lastElementChild
       const reached = last && last.getBoundingClientRect().right + EDGE > over.getBoundingClientRect().right - parseFloat(getComputedStyle(el).right) - el.offsetWidth
-      const from = top && (reached ? top.offsetTop + top.offsetHeight : strip ? top.offsetTop + strip.offsetHeight : 0)
-      el.style.top = `${(from ?? 0) + EDGE}px`
+      el.style.top = `${(top && reached ? top.offsetTop + top.offsetHeight : 0) + EDGE}px`
       // and smaller where the map is lower than it
       el.style.scale = String(Math.min(1, Math.max(0.5, (over.clientHeight - el.offsetTop - EDGE) / el.offsetHeight)))
     }

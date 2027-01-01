@@ -817,6 +817,7 @@
   "Configuration names can be at most 20 characters long.": ["El nombre puede tener como máximo 20 caracteres.", "Nom de configuration : 20 caractères maximum.", "Konfigurationsnamen dürfen höchstens 20 Zeichen lang sein."],
   "Configuration saved as '{0}'.": ["Configuración guardada como «{0}».", "Configuration enregistrée sous « {0} ».", "Konfiguration als „{0}“ gespeichert."],
   "Configure": ["Configurar", "Configurer", "Konfigurieren"],
+  "Configured flight modes": ["Modos de vuelo configurados", "Modes de vol configurés", "Konfigurierte Flugmodi"],
   "Configured modes": ["Modos configurados", "Modes configurés", "Konfigurierte Modi"],
   "Confirm": ["Confirmar", "Confirmer", "Bestätigen"],
   "Connect": ["Conectar", "Connecter", "Verbinden"],

@@ -1,20 +1,9 @@
 .flat{border-radius:0}
 .page{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
-.fly-progress{height:36px;padding:0 24px;gap:12px;border-radius:18px}
-.fly-progress .line{container-type:inline-size;flex:1 1 0;min-width:40px;height:4px;border-radius:2px;background:var(--p4);position:relative}
-.fly-progress .line>i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--tk-progress-flown)}
-.fly-progress .line>b{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:var(--tk-map-waypoint-radius);background:var(--t3);box-shadow:0 0 0 2px var(--float)}
-.fly-progress .line>b.num{width:18px;height:18px;margin:-9px 0 0 -9px;background:var(--p4);color:var(--t1);font:700 10px/18px var(--font);text-align:center;box-shadow:none}
-.fly-progress .line>b.done{background:var(--t1);color:var(--on)}
-.fly-progress .line>b.next{background:var(--tk-progress-flown);color:var(--tk-progress-next)}
-@container (max-width:240px){.fly-progress .line>b.num{width:8px;height:8px;margin:-4px 0 0 -4px;font-size:0}}
-.fly-progress .line>em{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--tk-progress-flown);box-shadow:0 0 0 2px var(--float)}
-/* The map's own controls at its top left: the mission's strip, as wide as the map, where there is one, and under it one line
-   with the button that brings the map back to the vehicle, the views, the ticks for the aircraft around and for the HUD
-   where it is, and the settings after all of them; no further than the zoom's rail. */
+/* The map's own controls at its top left, in one line: the button that brings the map back to the vehicle, the views, the
+   ticks for the aircraft around and for the HUD where it is, and the settings after all of them; no further than the zoom's rail. */
 .map>.over>.fly-top{position:absolute;left:12px;top:12px;right:12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
 .fly-top>*{pointer-events:auto}
-.fly-top>.fly-progress{align-self:stretch;pointer-events:none}
 /* on a map too narrow for the line it goes on under itself, clear of the zoom's bar */
 .fly-view{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;max-width:calc(100% - 44px)}
 /* Every part of the line is as high as the theme has the map's buttons, as round as they are, and of their glass: the views
@@ -60,8 +49,6 @@
 .fly-hudover>.hud-shade{position:absolute;inset:calc(-1*var(--inset,0px)) 0;pointer-events:none}
 @starting-style{.fly-hudover.on{opacity:0}}
 @media (prefers-reduced-motion:reduce){.fly-hudover{transition:none}}
-/* the zoom's rail starts under the mission's strip; without that it is as high as the map */
-.map>.over:has(>.fly-top>.fly-progress) .zoom{top:56px}
 .fly-wind{position:relative;display:block;overflow:visible;width:100%;height:100%;border-radius:50%;background:var(--glass-dark);pointer-events:none}
 .fly-wind-box{position:relative;flex:none;width:54px;height:54px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;pointer-events:auto}
 /* the same all around: it turns with the arrow */

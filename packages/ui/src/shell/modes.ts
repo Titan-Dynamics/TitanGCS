@@ -21,13 +21,15 @@ export function switchPlaces(params: ReadonlyMap<string, Pick<Param, 'value'>>, 
 }
 /** TP ToolStripVehicleState.GetVehicleFltModes: the modes on the vehicle's switch, in order, each once. */
 export const configuredModes = (params: ReadonlyMap<string, Pick<Param, 'value'>>, modes: readonly Mode[], firmware: string): string[] => [...switchPlaces(params, modes, firmware).keys()]
+/** Whether the configured modes are in the top bar without being docked: on until turned off in its menu (TopBar.tsx) */
+const ALL = 'ModeSelectorPinAll'
 /**
- * TP ToolbarModes with its Pin All on, which by the maintainer it always is here (`ModeSelectorPinAll` is not read): the configured
- * modes, then the person's own pins; pins this vehicle does not have stay saved and do not show.
+ * TP ToolbarModes: the configured modes, where `all` are shown, then the person's own pins; pins this vehicle does not have stay
+ * saved and do not show.
  */
-export function toolbarModes(configured: readonly string[], pinned: readonly string[], modes: readonly Mode[]): { configured: string[]; own: string[] } {
+export function toolbarModes(configured: readonly string[], pinned: readonly string[], modes: readonly Mode[], all = true): { configured: string[]; own: string[] } {
   const has = new Set(modes.map((m) => m.name.toUpperCase()))
-  const first = [...new Set(configured.slice(0, 6))]
+  const first = all ? [...new Set(configured.slice(0, 6))] : []
   return { configured: first, own: [...new Set(pinned.filter((p) => has.has(p.toUpperCase()) && !first.includes(p)))] }
 }
 
@@ -61,10 +63,10 @@ export function movedPin(list: readonly string[], mode: string, before: string |
  * maintainer: the docked ones are at the top.
  */
 export function usePins() {
-  const [pinned, setPinned] = useSetting('ModeSelectorPinned', '')
+  const [pinned, setPinned] = useSetting('ModeSelectorPinned', ''), [all, showAll] = useSetting(ALL, true)
   const list = split(pinned)
   return {
-    pinned: list,
+    pinned: list, all, showAll,
     togglePin: (mode: string) => setPinned((list.includes(mode) ? list.filter((m) => m !== mode) : [...list, mode]).join(',')),
     movePin: (mode: string, before: string | undefined) => setPinned(movedPin(list, mode, before).join(',')),
   }

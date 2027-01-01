@@ -38,7 +38,7 @@ export function TouchBar() {
 }
 function OfVehicle({ vehicle }: { vehicle: VehicleInfo }) {
   const armed = useField('armed', false, vehicle.key), mode = useField('mode', '', vehicle.key)
-  const modes = useModes(vehicle), bar = toolbarModes(useConfiguredModes(vehicle, modes), usePins().pinned, modes)
+  const modes = useModes(vehicle), { pinned, all } = usePins(), bar = toolbarModes(useConfiguredModes(vehicle, modes), pinned, modes, all)
   return <Shows vehicle={{ key: vehicle.key, armed, armedText: t(armed ? 'Armed' : 'Disarmed'), armText: t(armed ? 'Disarm' : 'Arm'), mode, modes: [...bar.configured, ...bar.own] }} />
 }
 const hex = (name: TokenName) => `#${rgbOf(name).map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`

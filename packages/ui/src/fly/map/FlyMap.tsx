@@ -51,7 +51,7 @@ import { Corners } from './Corners.tsx'
 import { hideMark, pinMark } from '../../map/PointerMark.tsx'
 import { insertPoi, PoiLayer, poiMenu } from '../../map/poi/PoiLayer.tsx'
 import { KmlLayer } from '../../plan/kml-overlay.tsx'
-import { MissionOnMap, MissionProgressBar } from './MissionOnMap.tsx'
+import { MissionOnMap } from './MissionOnMap.tsx'
 import { OrbitLayer } from '../stacked-orbit/OrbitLayer.tsx'
 import { stackedOrbitHere, useStackKind } from '../stacked-orbit/state.ts'
 import { gimbalMenu, GimbalPointer, GimbalStage } from '../../video/GimbalOnMap.tsx'
@@ -153,10 +153,8 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
           {placed && <Recenter touch />}
           <TouchViews vehicle={placed} />
         </div></div> : <div className="over">
-          {/* the mission's strip, as wide as the map, where there is one; under it the map's own controls in a line, its
-              settings after all the others (fly.css) */}
+          {/* the map's own controls in a line, its settings after all the others (fly.css) */}
           <div className="fly-top">
-            <MissionProgressBar />
             <div className="fly-view" data-coach="views">
               <ViewSwitch vehicle={placed}>{placed ? <Recenter /> : <NorthButton />}</ViewSwitch>
               <Disc icon="gear" label="Map settings" onClick={() => setSettings(true)} />

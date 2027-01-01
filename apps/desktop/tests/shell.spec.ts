@@ -461,6 +461,42 @@ test.describe('the top bar', () => {
     }
     await shot(page, 'top-bar-steady')
   })
+  test('its right button turns the mission’s progress and the configured flight modes off and on', async ({ started: { app, page } }) => {
+    const modes = page.getByRole('group', { name: 'Pinned modes' }).getByRole('button'), mission = page.getByRole('progressbar', { name: 'Mission progress' })
+    await expect(modes).toHaveText(['Stabilize', 'Althold', 'Loiter', 'Auto', 'RTL', 'Land'])
+    await expect(mission).toBeVisible()
+    await mission.click({ button: 'right' })
+    const menu = page.getByRole('menu', { name: 'Top bar' }), tick = (name: string) => menu.getByRole('menuitemcheckbox', { name })
+    await expect(tick('Configured flight modes')).toBeChecked()
+    await tick('Configured flight modes').click()
+    // those that are docked alone, in their order
+    await expect(modes).toHaveText(['Stabilize', 'Loiter', 'RTL'])
+    await tick('Mission progress').click()
+    await expect(mission).toHaveCount(0)
+    await expect(tick('Mission progress')).not.toBeChecked()
+    await tick('Mission progress').click()
+    await expect(mission).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+    // a docked mode has its own menu, and not both
+    await modes.filter({ hasText: 'Loiter' }).click({ button: 'right' })
+    await expect(page.getByRole('menu')).toHaveCount(1)
+    await page.getByRole('menuitem', { name: 'Undock' }).click()
+    await expect(modes).toHaveText(['Stabilize', 'RTL'])
+    // a configured one is docked from the list
+    await page.getByRole('button', { name: /^Flight mode: / }).click()
+    await page.getByRole('option', { name: /Althold/ }).hover()
+    await page.getByRole('button', { name: 'Dock Althold' }).click()
+    await expect(modes).toHaveText(['Stabilize', 'RTL', 'Althold'])
+    // on Windows the bar is the window's title bar, whose own menu stays away
+    if (process.platform === 'win32') {
+      expect(await app.evaluate(({ BrowserWindow }) => {
+        let kept = false
+        BrowserWindow.getAllWindows()[0]!.emit('system-context-menu', { preventDefault: () => { kept = true } }, { x: 0, y: 0 })
+        return kept
+      })).toBe(true)
+    }
+  })
 })
 
 test.describe('looks', () => {

@@ -202,6 +202,8 @@ export class Windows {
         if ('ui_colors' in changed && !splash) dress()
       })
       win.on('closed', stop)
+      // a right click on the page's top bar is the page's, which has a menu there (TopBar.tsx): Windows has its own for a title bar, still there by Alt+Space
+      win.on('system-context-menu', (e) => e.preventDefault())
     }
     // the page's own title is the name alone
     win.on('page-title-updated', (e) => e.preventDefault())

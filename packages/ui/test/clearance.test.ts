@@ -3,8 +3,8 @@ import { clearOf, GAP, LEAST_RAIL, PAD, placeCorners, RAIL, type Parts } from '.
 
 const room = { w: 1300, h: 800 }
 const where = { x: 12, y: 734, w: 320, h: 54 }, credit = { x: 1040, y: 778, w: 200, h: 12 }
-const radar = { x: 1056, y: 588, w: 184, h: 184 }, atTop = { ...radar, y: 56 }
-const parts: Parts = { top: { h: 78, need: 420, strip: 36, line: { w: 376, h: 34 } }, rail: true, where, credit, radar }
+const radar = { x: 1056, y: 588, w: 184, h: 184 }, atTop = { ...radar, y: 12 }
+const parts: Parts = { top: { need: 420, line: { w: 376, h: 34 } }, rail: true, where, credit, radar }
 const video = { w: 376, h: 282 }
 const at = (x: number, y: number, size = video) => [{ x, y, ...size }]
 
@@ -16,8 +16,7 @@ describe('the map’s corners', () => {
     const free = placeCorners(parts, at(420, 250), room)!
     expect([free.where, free.credit, free.radar]).toEqual([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }])
     expect(free.top).toEqual({ left: PAD, right: PAD, top: PAD })
-    // under the mission's strip, as without it
-    expect(free.rail).toEqual({ right: PAD, top: 56, bottom: PAD })
+    expect(free.rail).toEqual({ right: PAD, top: PAD, bottom: PAD })
   })
   it('at the foot go over a video that covers them', () => {
     const left = placeCorners(parts, at(12, 506), room)!
@@ -29,7 +28,7 @@ describe('the map’s corners', () => {
     expect(words.y + words.h).toBe(506 - GAP)
     expect(round.y + round.h).toBe(words.y - GAP)
     expect(right.where).toEqual({ x: 0, y: 0 })
-    expect(right.rail).toEqual({ right: PAD, top: 56, bottom: 800 - 506 + GAP })
+    expect(right.rail).toEqual({ right: PAD, top: PAD, bottom: 800 - 506 + GAP })
   })
   it('the radar goes over what covers it from the foot, and under it from the top', () => {
     const high = placeCorners({ ...parts, radar: atTop, radarTop: true }, at(912, 56), room)!
@@ -39,7 +38,7 @@ describe('the map’s corners', () => {
   })
   it('the controls at the top go beside a video there, and under one that leaves no room for them', () => {
     expect(placeCorners(parts, at(0, 0), room)!.top).toEqual({ left: 376 + GAP, right: PAD, top: PAD })
-    // at the right they stay where they are, and the strip ends before it
+    // at the right they stay where they are, and end before it
     expect(placeCorners(parts, at(924, 0), room)!.top).toEqual({ left: PAD, right: 1300 - 924 + GAP, top: PAD })
     expect(placeCorners(parts, at(100, 0, { w: 1100, h: 300 }), room)!.top).toEqual({ left: PAD, right: PAD, top: 300 + GAP })
   })

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import { IconButton } from '../components/Button.tsx'
 import { Menu } from '../components/Menu.tsx'
@@ -8,8 +8,11 @@ import { Tag } from '../components/Tag.tsx'
 import { cx } from '../components/cx.ts'
 import { JoystickChip } from '../joystick/JoystickChip.tsx'
 import { LayoutButton } from '../fly/layout/LayoutButton.tsx'
+import { MISSION_BAR, MissionProgressBar } from '../fly/MissionProgress.tsx'
+import { useSetting } from '../stores/settings.ts'
 import { useConnections, useField, useSelectedVehicle, useVehicleList, vehicleName } from '../stores/vehicles.ts'
 import { Icon } from '../theme/Icon.tsx'
+import { useComings } from '../theme/motion.ts'
 import { useShellActions } from './actions.ts'
 import { armOrDisarm, setMode } from './commands.ts'
 import { GpsChip } from './Gps.tsx'
@@ -24,16 +27,31 @@ export function TopBar({ panelOpen, onTogglePanel }: { panelOpen: boolean; onTog
   const search = useShellActions((s) => s.search)
   const key = mac ? '⌘K' : 'Ctrl K'
   useShortcut('Ctrl+K', 'Search everything', () => search?.())
+  const [menu, setMenu] = useState<{ x: number; y: number }>()
   return (
-    <header className="top" data-part="topbar">
+    <header className="top" data-part="topbar" onContextMenu={(e) => {
+      // not for what has a menu of its own, nor for what hangs from the bar
+      if (e.defaultPrevented || !e.currentTarget.contains(e.target as Node)) return
+      e.preventDefault()
+      setMenu({ x: e.clientX, y: e.clientY })
+    }}>
       {vehicle && <VehicleState key={vehicle.key} vehicle={vehicle} />}
       <JoystickChip />
-      <span className="grow" />
+      <div className="grow mission-room"><MissionProgressBar /></div>
       <LayoutButton />
       <IconButton icon="search" label={`Search everything, ${key}`} iconSize={20} className="bare" disabled={!search} onClick={search} />
       <ConnectionChip vehicle={vehicle} open={panelOpen} onClick={onTogglePanel} />
+      {menu && <BarMenu at={menu} onClose={() => setMenu(undefined)} />}
     </header>
   )
+}
+/** The bar's right button: what there is to be in it. */
+function BarMenu({ at, onClose }: { at: { x: number; y: number }; onClose(): void }) {
+  const [mission, showMission] = useSetting(MISSION_BAR, true), { all, showAll } = usePins()
+  return <Menu anchor={at} label="Top bar" entries={[
+    { label: 'Mission progress', checked: mission, onSelect: () => showMission(!mission) },
+    { label: 'Configured flight modes', checked: all, onSelect: () => showAll(!all) },
+  ]} onClose={onClose} />
 }
 
 /**
@@ -60,13 +78,17 @@ function Steady({ text, of }: { text: string; of: readonly string[] }) {
   return <span className="steady"><span>{text}</span>{of.map((w) => <i key={w} data-text={w} aria-hidden />)}</span>
 }
 
+/** stands between the configured modes and the person's own, in the place of a name */
+const DIVIDER = '|'
 function VehicleState({ vehicle }: { vehicle: VehicleInfo }) {
   const armed = useField('armed', false, vehicle.key)
   const mode = useField('mode', '', vehicle.key)
   const modes = useModes(vehicle)
   const configured = useConfiguredModes(vehicle, modes), places = useSwitchPlaces(vehicle, modes)
   const pins = usePins()
-  const bar = toolbarModes(configured, pins.pinned, modes)
+  const bar = toolbarModes(configured, pins.pinned, modes, pins.all)
+  // what comes opens its room in the bar, and what goes closes it (Shell.css .pins)
+  const row = useComings([...bar.configured, ...(bar.configured.length > 0 && bar.own.length > 0 ? [DIVIDER] : []), ...bar.own])
   const [list, setList] = useState<Element>()
   // The mode blinks when it changes other than by its own list: a button of the bar, a key, the vehicle's switch or the vehicle
   // itself. The name changes at once all the same
@@ -78,18 +100,17 @@ function VehicleState({ vehicle }: { vehicle: VehicleInfo }) {
     if (picked.current !== mode) setBlinks((n) => n + 1)
     picked.current = undefined
   }, [vehicle.key, mode])
-  const pin = (m: string) => <button key={m} type="button" className={cx('sg', m === mode && 'sel')} aria-pressed={m === mode} onClick={() => void setMode(vehicle.key, m)}>{m}</button>
   // The person's own: the right button undocks one, and a drag puts it elsewhere among them. Those of the vehicle's switch
   // are its parameters'
   const [menu, setMenu] = useState<{ x: number; y: number; mode: string }>()
   const reorder = useReorder('x', bar.own, pins.movePin)
-  const docked = (m: string) => (
-    <button key={m} type="button" className={cx('sg', m === mode && 'sel')} aria-pressed={m === mode} onClick={() => void setMode(vehicle.key, m)} {...reorder(m)}
-      onContextMenu={(e) => {
-        e.preventDefault()
-        setMenu({ x: e.clientX, y: e.clientY, mode: m })
-      }}>{m}</button>
-  )
+  const own = (m: string) => ({
+    ...reorder(m),
+    onContextMenu: (e: MouseEvent) => {
+      e.preventDefault()
+      setMenu({ x: e.clientX, y: e.clientY, mode: m })
+    },
+  })
   return (
     <>
       <Chip data-guard data-coach="arm" className={armed ? 'armed' : 'disarmed'} data-tip={armed ? 'Disarm' : 'Arm'} onClick={() => void armOrDisarm(vehicle.key)}><Steady text={armed ? 'Armed' : 'Disarmed'} of={['Armed', 'Disarmed']} /></Chip>
@@ -101,11 +122,11 @@ function VehicleState({ vehicle }: { vehicle: VehicleInfo }) {
           void setMode(vehicle.key, m)
         }} />
       )}
-      {bar.configured.length + bar.own.length > 0 && (
-        <div className="pins" role="group" aria-label="Pinned modes">
-          {bar.configured.map(pin)}
-          {bar.configured.length > 0 && bar.own.length > 0 && <span className="div" />}
-          {bar.own.map(docked)}
+      {row.length > 0 && (
+        <div className={cx('pins', row.every((x) => x.is === 'gone') && 'gone')} role="group" aria-label="Pinned modes">
+          {row.map(({ name: m, is }) => m === DIVIDER ? <span key={m} className={cx('div', is)} /> : (
+            <button key={m} type="button" className={cx('sg', m === mode && 'sel', is)} aria-pressed={m === mode} onClick={() => void setMode(vehicle.key, m)} {...(is === 'gone' && { inert: true, 'aria-hidden': true })} {...(bar.own.includes(m) && own(m))}><span>{m}</span></button>
+          ))}
         </div>
       )}
       {menu && <Menu anchor={menu} label={menu.mode} entries={[{ label: 'Undock', onSelect: () => pins.togglePin(menu.mode) }]} onClose={() => setMenu(undefined)} />}
