@@ -61,7 +61,7 @@ export function chaseOf(span: () => number, tall: () => number) {
 export type Chase = ReturnType<typeof chaseOf>
 
 /**
- * Chase: a drag with the left or the middle button, or with a finger, goes round the vehicle, the wheel comes closer; on a
+ * Chase: a drag with any button of the mouse (right-button.ts), or with a finger, goes round the vehicle, the wheel comes closer; on a
  * trackpad two fingers go round it and a pinch comes closer, as they turn and zoom the free views, and so does a pinch of two
  * fingers on a screen. A press that is no drag stays the map's: it opens its menu and selects what is under it, as in the
  * other views.

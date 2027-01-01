@@ -24,6 +24,7 @@ import { scaleBar } from './scale.ts'
 import { sky } from './sky.ts'
 import { forget } from './terrain.ts'
 import { PointerMark } from './PointerMark.tsx'
+import { rightAsMiddle } from './right-button.ts'
 import { firstPlace } from '../sitl/locations.ts'
 import { amount, token, useTokens } from '../theme/tokens.ts'
 
@@ -204,7 +205,7 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
     setMapSight(m, sight)
     const rest = drawInSight(m)
     m.touchZoomRotate.disableRotation()
-    // two fingers dragged up would tilt it without its terrain: the 3D button and the middle button do (camera.ts)
+    // two fingers dragged up would tilt it without its terrain: the 3D button and the mouse do (camera.ts)
     m.touchPitch.disable()
     m.keyboard.disableRotation()
     m.on('click', (e) => calls.current.onClick?.(e.lngLat, e))
@@ -230,7 +231,7 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
         if (was.current) save()
       }, 1500)
     })
-    const controls = tilts ? blenderControls(m) : undefined
+    const controls = tilts ? [blenderControls(m), rightAsMiddle(m.getCanvasContainer())] : []
     m.once('style.load', () => {
       if (tilts) dress(m, !cloudless)
       // Limited's rain lies under the map's lines too
@@ -263,7 +264,7 @@ export function MapView({ provider = '', opens, remember: kept = 'maplast', tilt
       if (timer !== undefined && was.current) save()
       clearTimeout(timer)
       setMap(undefined)
-      controls?.()
+      for (const off of controls) off()
       steady()
       forget(m)
       m.remove()

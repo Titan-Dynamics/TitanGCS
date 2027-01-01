@@ -720,4 +720,31 @@ test.describe('With no vehicle', () => {
     await compass.click()
     await expect.poll(turned).toBe('-45deg')
   })
+  test('a drag with a mouse’s right button turns the map and opens no menu, and a click opens it; a trackpad’s turns nothing', async ({ started: { page } }) => {
+    const map = page.getByRole('application', { name: 'Map', exact: true }), box = (await map.boundingBox())!, at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    const compass = page.getByRole('button', { name: 'North up' }), menu = page.getByRole('menu')
+    const turned = () => compass.evaluate((b) => b.style.getPropertyValue('--turn'))
+    const drag = async () => {
+      await page.mouse.move(at.x, at.y)
+      await page.mouse.down({ button: 'right' })
+      await page.mouse.move(at.x + 120, at.y, { steps: 5 })
+      await page.mouse.up({ button: 'right' })
+      await page.waitForTimeout(300)
+    }
+    expect(await turned()).toBe('-45deg')
+    await drag()
+    expect(await turned()).not.toBe('-45deg')
+    await expect(menu).toHaveCount(0)
+    await page.mouse.click(at.x, at.y, { button: 'right' })
+    await expect(menu).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+    await compass.click()
+    await expect.poll(turned).toBe('-45deg')
+    // two fingers, which scroll by less than a wheel does
+    await map.locator('.maplibregl-canvas').evaluate((e, p) => e.dispatchEvent(new WheelEvent('wheel', { deltaY: 3, clientX: p.x, clientY: p.y, bubbles: true, cancelable: true })), at)
+    await drag()
+    expect(await turned()).toBe('-45deg')
+    await expect(menu).toBeVisible()
+  })
 })
