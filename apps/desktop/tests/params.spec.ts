@@ -17,9 +17,11 @@ test('3000 parameters scroll and are searched without a stall', async ({ started
   const list = await open(page)
   const grid = list.getByRole('grid')
   expect(Number(await grid.getAttribute('aria-rowcount'))).toBeGreaterThan(2500)
-  // with room for them, every action is a button: no menu that holds one
-  await expect(list.getByRole('button', { name: 'Reboot', exact: true })).toBeVisible()
-  await expect(list.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
+  // with room for them, every action is a button, but for two
+  await expect(list.getByRole('button', { name: 'Compare', exact: true })).toBeVisible()
+  await list.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Reboot', 'Reset'])
+  await page.keyboard.press('Escape')
   await page.evaluate(() => {
     const w = window as unknown as { slow: number[] }
     w.slow = []
@@ -99,7 +101,11 @@ test('search, groups, filters, favorites and editing in the table', async ({ sta
 
   // the filters, then the write
   await search.fill('')
-  await list.getByRole('checkbox', { name: 'Modified' }).click()
+  const modified = async () => {
+    await list.getByRole('button', { name: 'Filter', exact: true }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Modified' }).click()
+  }
+  await modified()
   await expect(list.getByRole('grid')).toHaveAttribute('aria-rowcount', '4')
   await page.keyboard.press('ControlOrMeta+s')
   // BATT_MONITOR needs a reboot, which isn't offered to a quad in the air
@@ -109,7 +115,7 @@ test('search, groups, filters, favorites and editing in the table', async ({ sta
   await told.getByRole('button', { name: 'OK' }).click()
   await expect(write).toBeDisabled()
   await expect(list.getByText('No parameters match.')).toBeVisible()
-  await list.getByRole('checkbox', { name: 'Modified' }).click()
+  await modified()
 
   // a group, and favorites first; they are kept
   await list.getByRole('treeitem', { name: /^RTL/ }).first().click()

@@ -5,10 +5,11 @@ import { formatParam } from '@tgcs/core/params/files.ts'
 import type { ParamNode } from '@tgcs/core/params/names.ts'
 import type { ParamRow } from '@tgcs/core/params/table.ts'
 import {
-  Button, Checkbox, cx, Dialog, EmptyState, IconButton, MenuButton, Icon, showMessage, Splitter, toClipboard, Tree, useContextMenu, VirtualTable, type Column, type MenuEntry, type TreeNode, type VirtualTableHandle,
+  Button, cx, Dialog, EmptyState, IconButton, MenuButton, Icon, showMessage, Splitter, toClipboard, Tree, useContextMenu, VirtualTable, type Column, type MenuEntry, type TreeNode, type VirtualTableHandle,
 } from '../components/index.ts'
 import { useShortcut } from '../shell/shortcuts.ts'
 import { useForm } from '../stores/form.ts'
+import { useLinger } from '../theme/motion.ts'
 import { NoVehicle } from '../windows/NoVehicle.tsx'
 import { useParams, useSelectedVehicle, useSetting, useSettingsFrom, writeSetting } from '../stores/index.ts'
 import { useOpenedParams } from '../shell/files.ts'
@@ -50,6 +51,8 @@ const groupNodes = (nodes: readonly ParamNode[]): TreeNode[] => nodes.filter((n)
   return { id: n.text, label: n.text, end: count(n).toLocaleString('en'), ...(children.length > 0 && { children }) }
 })
 const ALL = ''
+/** longer than the groups take to slide out, in ms: what is in them goes with them */
+const LEAVES = 500
 
 /**
  * Every parameter of the vehicle: CONFIG's Parameters, and FLY's Params tab (`embedded`: without the groups at
@@ -72,14 +75,14 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
   const [collapsed, setCollapsed] = useSetting('rawparam_panel1collapsed', false)
   const [embeddedGroups, setEmbeddedGroups] = useState(false)
   const groups = phone ? false : embedded ? embeddedGroups : !collapsed
-  const listWidth = width - (groups ? 144 : 0)
+  const listWidth = width - (groups ? 144 : 0), drawn = useLinger(groups, LEAVES)
   const [widths, setWidth] = useWidths()
   const grid = useRef<VirtualTableHandle>(null)
 
   // the table is the same one when its contents change: `version` is what tells
   const rows = useMemo(() => (void version, table.rows({ search: typed, group, modified: only === 'modified', nonDefault: only === 'nonDefault' })), [table, version, typed, group, only])
   const size = t.list.size
-  const nodes = useMemo((): TreeNode[] => (groups ? [{ id: ALL, label: 'All', end: size.toLocaleString('en') }, ...groupNodes((void params, table.tree).children)] : []), [groups, table, size, params])
+  const nodes = useMemo((): TreeNode[] => (drawn ? [{ id: ALL, label: 'All', end: size.toLocaleString('en') }, ...groupNodes((void params, table.tree).children)] : []), [drawn, table, size, params])
   const hasDefaults = useMemo(() => (void version, table.hasDefaults), [table, version])
   const current = table.row(selected ?? '') ?? rows[0]
   const changes = pending(t)
@@ -189,14 +192,14 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
   const save = () => void saveParamFile(`${vehicle?.radio ? `TitanLRS-${vehicle.radio}` : vehicle?.versionString.split(' ')[0] || 'parameters'}.param`, table.toFile())
   const compare = () => void compareWithTable(t)
   const reset = () => void resetToDefault(vehicle, params)
-  const toggle = (what: 'modified' | 'nonDefault') => (on: boolean) => setOnly(on ? what : undefined)
+  const toggle = (what: 'modified' | 'nonDefault') => setOnly(only === what ? undefined : what)
   const reboot = () => void askReboot(vehicle)
   const discard = () => table.revert()
-  // Every action a button while they fit, with no room at all left between the search and them, and the search as narrow as
+  // Every action but Reboot and Reset a button while they fit, with no room at all left between the search and them, and the search as narrow as
   // it gets, for it gives its room first: how wide that line is, is measured while it is shown, for it goes by the theme's
   // letters and by which buttons there are, and kept for when it is not
   const tools = useRef<HTMLDivElement>(null)
-  const buttons = `${changes > 0} ${hasDefaults}`
+  const buttons = String(changes > 0)
   const [whole, setWhole] = useState({ buttons, width: 0 })
   const roomy = width >= (whole.buttons === buttons ? whole.width : 0)
   useLayoutEffect(() => {
@@ -211,18 +214,12 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
   const tight = width < 420
   const more: MenuEntry[] = [
     ...(roomy ? [] : [
-      { label: 'Modified', checked: only === 'modified', onSelect: () => toggle('modified')(only !== 'modified') },
-      ...(hasDefaults ? [{ label: 'Not Default', checked: only === 'nonDefault', onSelect: () => toggle('nonDefault')(only !== 'nonDefault') }] : []),
-      'divider' as const,
       { label: 'Load', onSelect: load }, { label: 'Save', disabled: size === 0, onSelect: save }, { label: 'Compare', disabled: size === 0, onSelect: compare }, 'divider' as const,
     ]),
     ...(tight ? [{ label: 'Refresh', disabled: !online, onSelect: refresh }] : []),
-    // with room for every button, these are buttons too, and there is no menu
-    ...(roomy ? [] : [
-      { label: 'Reboot', disabled: !online, onSelect: reboot },
-      ...(changes > 0 ? [{ label: 'Discard Changes', onSelect: discard }] : []),
-      { label: 'Reset', tone: 'danger' as const, disabled: !online, onSelect: reset },
-    ]),
+    { label: 'Reboot', disabled: !online, onSelect: reboot },
+    ...(!roomy && changes > 0 ? [{ label: 'Discard Changes', onSelect: discard }] : []),
+    { label: 'Reset', tone: 'danger', disabled: !online, onSelect: reset },
   ]
   const drop = (e: DragEvent) => {
     const file = e.dataTransfer.files[0]
@@ -255,32 +252,27 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
       {!embedded && <WriteKey write={write} />}
       <div className="col grow" ref={main}>
         <div ref={tools} className={cx('fx tools nw', roomy ? 'g4 whole' : 'g6')}>
-          {!phone && <IconButton icon="list" filled label={groups ? 'Hide the groups' : 'Show the groups'} aria-expanded={groups} onClick={() => showGroups(!groups)} />}
-          <SearchBox value={search} onChange={setSearch} label="Search parameters" width={embedded ? 200 : 304} suggest={(text) => suggestNames(params.keys(), text)} />
-          {roomy && <Checkbox small checked={only === 'modified'} onChange={toggle('modified')}>Modified</Checkbox>}
-          {roomy && hasDefaults && <Checkbox small checked={only === 'nonDefault'} onChange={toggle('nonDefault')}>Not Default</Checkbox>}
-          <span className="grow" />
+          {!phone && <IconButton icon="list" iconSize={20} className="bare" label={groups ? 'Hide the groups' : 'Show the groups'} aria-expanded={groups} onClick={() => showGroups(!groups)} />}
           {roomy && <>
-            <Button size="small" onClick={load}>Load</Button>
-            <Button size="small" disabled={size === 0} onClick={save}>Save</Button>
+            <Button size="small" icon="folder" onClick={load}>Load</Button>
+            <Button size="small" icon="save" disabled={size === 0} onClick={save}>Save</Button>
             <Button size="small" disabled={size === 0} onClick={compare}>Compare</Button>
           </>}
-          {!tight && <Button size="small" disabled={!online} onClick={refresh}>Refresh</Button>}
+          <SearchBox value={search} onChange={setSearch} label="Search parameters" width={embedded ? 200 : 304} suggest={(text) => suggestNames(params.keys(), text)} />
+          <MenuButton className={cx('ib bare', only && 'lit')} label="Filter" placement="below" entries={[
+            { label: 'Modified', checked: only === 'modified', onSelect: () => toggle('modified') },
+            ...(hasDefaults ? [{ label: 'Not Default', checked: only === 'nonDefault', onSelect: () => toggle('nonDefault') }] : []),
+          ]}><Icon name="filter" size={20} /></MenuButton>
+          <span className="grow" />
+          {!tight && <Button size="small" variant="accent" icon="dl" className="reads" disabled={!online} onClick={refresh}>Refresh</Button>}
           {roomy && changes > 0 && <IconButton icon="undo" label="Discard Changes" onClick={discard} />}
-          <Button size="small" variant="danger" disabled={!online || changes === 0} busy={t.writing} count={changes > 0 && !t.writing ? changes : undefined} onClick={write}>{t.writing ? 'Writing' : 'Write'}</Button>
-          {more.length > 0 && <MenuButton className="ib" label="More" placement="below-end" entries={more}><Icon name="more" /></MenuButton>}
-          {roomy && <>
-            <span className="rule" />
-            <Button size="small" disabled={!online} onClick={reboot}>Reboot</Button>
-            <Button size="small" variant="danger-text" disabled={!online} onClick={reset}>Reset</Button>
-          </>}
+          <Button size="small" variant="danger" icon="ul" className="writes" disabled={!online || changes === 0} busy={t.writing} count={changes > 0 && !t.writing ? changes : undefined} onClick={write}>{t.writing ? 'Writing' : 'Write'}</Button>
+          <MenuButton className="ib dots" label="More" placement="below-end" entries={more}><Icon name="morev" /></MenuButton>
         </div>
-        {groups ? (
-          <Splitter id={embedded ? 'params-groups-fly' : 'params-groups'} direction="across" initial={140} min={90} minOther={240} label="Groups">
-            <Tree className="groups" nodes={nodes} pickGroups selected={group} onSelect={setGroup} label="Groups" />
-            {list}
-          </Splitter>
-        ) : list}
+        <Splitter id={embedded ? 'params-groups-fly' : 'params-groups'} direction="across" initial={140} min={90} minOther={240} label="Groups" open={groups}>
+          <Tree className="groups" nodes={nodes} pickGroups selected={group} onSelect={setGroup} label="Groups" />
+          {list}
+        </Splitter>
         {menu}
       </div>
       {phone && sheet && current && <Dialog title={current.name} onClose={() => setSheet(false)} footer={<>

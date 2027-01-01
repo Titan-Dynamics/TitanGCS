@@ -2,10 +2,24 @@
 .param-list{flex:1 1 0;min-width:0;min-height:0;display:flex}
 .param-list>.col{min-width:0}
 .param-list .tools{height:48px;flex:none;padding:0 10px}
+/* the icons at its ends have room around them of their own */
+[data-form="full"] .param-list .tools{padding:0 2px 0 4px}
 /* with every button in it none is narrower than it is, but the search, which says so itself: that is how the line is measured (FullParamList.tsx) */
 .param-list .tools.whole>:not(.grow){flex-shrink:0}
-.param-list .tools>.rule{width:1px;height:20px;background:var(--p3)}
-.param-list .groups{height:100%;padding:0 2px 8px 6px;gap:0}
+/* the buttons as high as the search; where fingers press them they are higher (touch.css) */
+[data-form="full"] .param-list .tools>.btn{height:30px;border-radius:var(--r-fld)}
+[data-form="full"] .param-list .tools>.dots{width:18px}
+/* the filter, while there is one */
+.param-list .tools>.lit{color:var(--cy)}
+/* Refresh and Write, as PLAN's Read and Write (plan.css) */
+.param-list .tools>:is(.reads,.writes){font-weight:var(--w7)}
+.param-list .tools>.reads{background:var(--tk-planTool-primary);color:var(--tk-planTool-primaryText)}
+.param-list .tools>.writes{background:var(--tk-planTool-write);color:var(--tk-planTool-writeText)}
+.param-list .tools>.writes:hover:not(:disabled){background:var(--tk-planTool-writeHover);filter:none}
+.param-list .groups{height:100%;padding:6px 4px 8px;gap:0;background:var(--k);--under:var(--k)}
+/* without the groups the list reaches the edge */
+.param-list .split>.sbar{transition:width var(--long) var(--ease-move)}
+.param-list .split.shut>.sbar{width:0}
 .param-list .vt .row>.c>.col{min-width:0}
 .param-list .val{display:block;width:100%;text-align:right;overflow:hidden;text-overflow:ellipsis}
 .param-list .val>s{margin-right:6px}

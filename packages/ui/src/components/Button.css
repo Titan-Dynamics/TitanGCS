@@ -18,6 +18,9 @@
 .ib:hover:not(:disabled){background:var(--p3);color:var(--t1)}
 .ib.f:hover:not(:disabled){background:var(--p4)}
 .ib[aria-pressed="true"]{color:var(--cy)}
+/* an icon alone, as in the top bar: in the accent under the pointer and while it is on */
+.ib:where(.bare){width:26px;height:32px;color:var(--t1)}
+.ib.bare:is(:hover,[aria-pressed="true"]):not(:disabled){background:none;color:var(--cy)}
 .lk{color:var(--cy);font-weight:var(--w6);flex:none}
 .lk:hover:not(:disabled){text-decoration:underline;text-underline-offset:2px}
 .spin{width:12px;height:12px;border-radius:50%;border:2px solid var(--p4);border-top-color:var(--t1);animation:spin .8s linear infinite;flex:none}

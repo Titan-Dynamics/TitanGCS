@@ -1480,6 +1480,7 @@
   "Files and failsafe": ["Archivos y failsafe", "Fichiers et failsafe", "Dateien und Failsafe"],
   "Files of the node": ["Archivos del nodo", "Fichiers du nœud", "Dateien des Knotens"],
   "Fill the space": ["Llenar el espacio", "Remplir l’espace", "Platz füllen"],
+  "Filter": ["Filtro", "Filtre", "Filter"],
   "Filter logs": ["Logs de filtros", "Logs des filtres", "Filter-Logs"],
   "Filtered - {0} - CAM Messages found": ["Filtrado: {0} mensajes CAM", "Filtrage - {0} - messages CAM trouvés", "Gefiltert: {0} CAM-Nachrichten gefunden"],
   "Filtered - {0} - TRIG Messages found": ["Filtrado: {0} mensajes TRIG", "Filtrage - {0} - messages TRIG trouvés", "Gefiltert: {0} TRIG-Nachrichten gefunden"],
