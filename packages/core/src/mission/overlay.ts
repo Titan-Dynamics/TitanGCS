@@ -8,9 +8,9 @@ import type { VehicleClass } from '../state/current-state.ts'
 import type { DisplayUnits } from '../util/units.ts'
 import { formatFixed } from './dotnet.ts'
 import { hasLocation, isBookmark, isLand, isLocated, isLoiter, isNode, isRegionOfInterest, isTakeoff, knownHome, liftOffs, loiterRadius, missionGraph } from './flight.ts'
-import { bearing, DEG, distance, type LatLngAlt } from './geodesy.ts'
+import { bearing, DEG, distance, flatDistance, type LatLng, type LatLngAlt } from './geodesy.ts'
 import type { MissionItem } from './item.ts'
-import { plainFrame, toAsl } from './items.ts'
+import { followsTerrain, plainFrame, toAsl } from './items.ts'
 import { missionSegments, SEGMENT, type Segment, type SegmentKind } from './segments.ts'
 
 export interface MissionMarker {
@@ -329,4 +329,56 @@ export function segmentHeights(s: { start: { index: number } | undefined; end: {
   const from = s.start && heights.get(s.start.index + 1), to = s.end && heights.get(s.end.index + 1)
   const known = from ?? to
   return known === undefined ? undefined : [from ?? known, to ?? known]
+}
+
+/** Meters above sea level; undefined where it isn't known */
+type GroundAt = (p: LatLng) => number | undefined
+/** Meters between the places a line over the terrain takes the ground's height at, as far apart as the elevation data's own, and the most of them on one line: a longer one has them further apart. */
+const TERRAIN_STEP = 30, TERRAIN_STEPS = 400
+/**
+ * A line flown over the terrain: as high above the ground as at its start, eased to what it is at its end, as ArduPilot flies to
+ * an altitude in the terrain's frame (profile.ts sampleRoute has the same). It goes over the places whose ground is known; the
+ * two ends are where they are given.
+ */
+export function overTerrain(path: readonly LatLng[], [from, to]: readonly [number, number], [aboveFrom, aboveTo]: readonly [number, number], ground: GroundAt): LatLngAlt[] {
+  const meters = path.slice(1).map((p, i) => flatDistance(path[i]!, p)), total = meters.reduce((sum, m) => sum + m, 0)
+  const first = path[0]!, last = path.at(-1)!, line: LatLngAlt[] = [{ lat: first.lat, lng: first.lng, alt: from }]
+  const spacing = Math.max(TERRAIN_STEP, total / TERRAIN_STEPS)
+  let gone = 0
+  meters.forEach((long, i) => {
+    const a = path[i]!, b = path[i + 1]!, steps = Math.max(1, Math.ceil(long / spacing))
+    for (let k = 1; k <= steps; k++) {
+      if (i === meters.length - 1 && k === steps) break
+      const p = { lat: a.lat + ((b.lat - a.lat) * k) / steps, lng: a.lng + ((b.lng - a.lng) * k) / steps }, under = ground(p)
+      if (under !== undefined) line.push({ ...p, alt: under + aboveFrom + (aboveTo - aboveFrom) * ((gone + (long * k) / steps) / total) })
+    }
+    gone += long
+  })
+  line.push({ lat: last.lat, lng: last.lng, alt: to })
+  return line
+}
+/**
+ * A segment of the route as it is drawn in 3D: straight from height to height, or over the terrain where what it leads to has its
+ * altitude in the terrain's frame. undefined where no height is known.
+ */
+export function segmentLine(s: Pick<Segment, 'start' | 'end' | 'path'>, heights: ReadonlyMap<number, number>, ground: GroundAt): LatLngAlt[] | undefined {
+  const ends = segmentHeights(s, heights)
+  if (!ends || s.path.length < 2) return undefined
+  const aim = (s.end ?? s.start)?.item, start = s.start?.item, under = ground(s.path[0]!)
+  if (aim && followsTerrain(aim.frame) && under !== undefined) {
+    const above = !start || followsTerrain(start.frame) ? (start ?? aim).alt : ends[0] - under
+    return overTerrain(s.path, ends, [above, aim.alt], ground)
+  }
+  const along = s.path.map(() => 0)
+  s.path.forEach((p, i) => { if (i > 0) along[i] = along[i - 1]! + flatDistance(p, s.path[i - 1]!) })
+  const total = along.at(-1)!
+  return s.path.map((p, i) => ({ lat: p.lat, lng: p.lng, alt: ends[0] + (ends[1] - ends[0]) * (total ? along[i]! / total : 0) }))
+}
+/** The place a share of the way along a line, by its length over the ground. */
+export function placeAlong(line: readonly LatLngAlt[], share: number): LatLngAlt {
+  const meters = line.slice(1).map((p, i) => flatDistance(line[i]!, p))
+  let left = share * meters.reduce((sum, m) => sum + m, 0), i = 0
+  while (i < meters.length - 1 && left > meters[i]!) left -= meters[i++]!
+  const a = line[i]!, b = line[i + 1] ?? a, t = meters[i] ? Math.min(1, left / meters[i]!) : 0
+  return { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t, alt: a.alt + (b.alt - a.alt) * t }
 }

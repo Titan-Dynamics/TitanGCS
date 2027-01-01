@@ -6,12 +6,12 @@ import { FOOT_ALPHA, MIDDLE, MIDDLE_ALPHA, UNDER, wallHeight } from '@tgcs/core/
 import type { MissionItem } from '@tgcs/core/mission/item.ts'
 import { SEGMENT } from '@tgcs/core/mission/segments.ts'
 import { toAsl } from '@tgcs/core/mission/items.ts'
-import { flatDistance, type LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
-import { markerColor, markerStyle, readMissionStyle, segmentHeights, segmentStyle, type InsertMarker, type MissionOverlay, type MissionStyle } from '@tgcs/core/mission/overlay.ts'
+import type { LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
+import { markerColor, markerStyle, pathLength, placeAlong, readMissionStyle, segmentLine, segmentStyle, type InsertMarker, type MissionOverlay, type MissionStyle } from '@tgcs/core/mission/overlay.ts'
 import { readField, readParam, useParam, useSelectedKey, useSetting } from '../stores/index.ts'
 import { useGround } from './heights.ts'
 import { posesOf } from './poses.ts'
-import { sceneOf, type Line3, type Point3 } from './scene3d.ts'
+import { sceneOf, type Line3 } from './scene3d.ts'
 import { themedStyle } from './mission-style.ts'
 import { circlePoints, collection, GeoLayer, lineFeature, MapMarker, polygonFeature } from './layers.tsx'
 import { useMap, type LngLat } from './MapView.tsx'
@@ -88,30 +88,26 @@ export function MissionLayer({ overlay, current, visited, selected, onClick, onD
     return m.radius > 0 && color !== 'transparent' ? [lineFeature([...circlePoints(m, m.radius), circlePoints(m, m.radius)[0]!], { color })] : []
   })), [overlay.markers, style])
   // Each is at its height: relative ones count from the ground at home, as the vehicle's does; the legs go from height to
-  // height, with an arrowhead where the 2D map's had one, and a line stands each waypoint on the ground under it. The leg
-  // being flown keeps its look: where the vehicle is going is another line, from the vehicle itself. TP WPOverlay2.cs, and
-  // Map3D Overlays/MissionOverlay.cs for the heights.
+  // height, or over the terrain to one in its frame, with an arrowhead where the 2D map's had one, and a line stands each
+  // waypoint on the ground under it. The leg being flown keeps its look: where the vehicle is going is another line, from the
+  // vehicle itself. TP WPOverlay2.cs, and Map3D Overlays/MissionOverlay.cs for the heights.
   const ground = useGround()
   const heights = useMemo(() => missionHeights(overlay, ground), [overlay, ground])
+  const legs = useMemo(() => overlay.segments.map((s) => segmentLine(s, heights, ground)), [overlay.segments, heights, ground])
   useEffect(() => {
     const scene = sceneOf(map)
     const lines: Line3[] = []
-    for (const s of overlay.segments) {
-      const ends = segmentHeights(s, heights)
-      if (!ends || s.path.length < 2) continue
-      const [from, to] = ends
+    for (const [n, s] of overlay.segments.entries()) {
+      const path = legs[n]
+      if (!path) continue
       const look = segmentStyle(s, style)
       const flown = s.start !== undefined && s.end !== undefined && s.end.index + 1 !== current && visited?.has(s.start.index + 1) && visited.has(s.end.index + 1)
-      let gone = 0
-      const along = s.path.map((p, i) => (gone += i ? flatDistance(p, s.path[i - 1]!) : 0))
-      const path = s.path.map((p, i): Point3 => ({ lat: p.lat, lng: p.lng, alt: from + (to - from) * (gone ? along[i]! / gone : 0) }))
       const color = flown && look.color === token('map.route.line') ? token('map.route.done') : look.color
       lines.push({ path, color, width: look.width })
       // in the leg's middle, pointing on: a tenth of a straight leg, no shorter than 4 m and no longer than 60
-      if (arrows && look.arrow && path.length === 2) {
-        const [a, b] = path as [Point3, Point3], meters = gone, long = Math.min(60, Math.max(4, meters * 0.1)) / Math.max(meters, 1e-6)
-        const at = (t: number): Point3 => ({ lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t, alt: a.alt + (b.alt - a.alt) * t })
-        if (long < 0.5) lines.push({ path: [at(0.5 - long / 2), at(0.5 + long / 2)], color, width: look.width * 4, taper: true })
+      if (arrows && look.arrow && s.path.length === 2) {
+        const meters = pathLength(path), long = Math.min(60, Math.max(4, meters * 0.1)) / Math.max(meters, 1e-6)
+        if (long < 0.5) lines.push({ path: [placeAlong(path, 0.5 - long / 2), placeAlong(path, 0.5 + long / 2)], color, width: look.width * 4, taper: true })
       }
     }
     for (const c of overlay.climbs) {
@@ -125,7 +121,7 @@ export function MissionLayer({ overlay, current, visited, selected, onClick, onD
     }
     scene.set('mission', { lines })
     return () => { scene.set('mission', undefined) }
-  }, [map, heights, overlay, style, current, visited, ground, arrows])
+  }, [map, heights, legs, overlay, style, current, visited, ground, arrows])
   const inView = useInView()
   const markers = useMemo(() => {
     // a survey can have thousands: those in view, and as many of them as can be told apart
@@ -134,12 +130,17 @@ export function MissionLayer({ overlay, current, visited, selected, onClick, onD
     return each > 1 ? seen.filter((m, i) => i % each === 0 || m.number === current || selected?.has(m.number)) : seen
   }, [overlay.markers, inView, current, selected])
   const zoom = map.getZoom()
+  // on the leg it adds to
+  const middleOf = (i: InsertMarker): number => {
+    const leg = legs[overlay.segments.findIndex((s) => s.start?.index === i.after - 1 && s.end?.index === i.before - 1 && !(s.flags & SEGMENT.ALTERNATE))]
+    return leg ? placeAlong(leg, 0.5).alt : 0
+  }
   return (
     <>
       <GeoLayer id="route-circles" data={circles} layers={circleLayers} />
       {onInsert && zoom >= 12 && overlay.inserts.filter((i) => inView(i.at)).slice(0, 150).map((i) => (
         <MapMarker key={`+${i.after}-${i.before}`} at={i.at} draggable={onInsertDrop !== undefined} onDrop={(at) => onInsertDrop?.(i, at)}
-          alt={((heights.get(i.after) ?? heights.get(i.before) ?? 0) + (heights.get(i.before) ?? heights.get(i.after) ?? 0)) / 2}>
+          alt={middleOf(i)}>
           <button type="button" className="wpm plus" aria-label={`Add a waypoint between ${i.after} and ${i.before}`} onClick={(e) => {
             e.stopPropagation()
             onInsert(i)

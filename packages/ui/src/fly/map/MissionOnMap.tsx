@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { missionLegs } from '@tgcs/core/mission/estimate.ts'
 import type { MissionItem } from '@tgcs/core/mission/item.ts'
-import { ALT_MODES, altModeOf } from '@tgcs/core/mission/items.ts'
+import { ALT_MODES, altModeOf, followsTerrain } from '@tgcs/core/mission/items.ts'
 import type { LatLngAlt } from '@tgcs/core/mission/geodesy.ts'
 import { missionOverlay } from '@tgcs/core/mission/overlay.ts'
 import type { VehicleClass } from '@tgcs/core/state/current-state.ts'
@@ -12,6 +12,7 @@ import { useMapMode } from '../../map/view-mode.ts'
 import { useGround } from '../../map/heights.ts'
 import { missionHeights, targetHeight, useHovers } from '../../map/MissionLayer.tsx'
 import { glide } from '../../map/glide.ts'
+import { lineAhead } from '../../map/path.ts'
 import { linesFade } from '../../map/models/lines.ts'
 import { baseOf, posesOf } from '../../map/poses.ts'
 import { keys } from '../../map3d/settings.ts'
@@ -78,6 +79,10 @@ export function MissionOnMap() {
     return {
       waypoint: to && height !== undefined ? { lat: to.lat, lng: to.lng, alt: height } : undefined,
       guided: target && { lat: target.lat, lng: target.lng, alt: targetHeight(target, baseOf(vehicle), ground) },
+      // the heights above the ground, of those in the terrain's frame
+      waypointAbove: to && followsTerrain(to.frame) ? to.alt : undefined,
+      guidedAbove: target && followsTerrain(target.frame) ? target.alt : undefined,
+      ground,
     }
   }, [vehicle, flying, overlay, current, ground, target])
   // Not in the view from the vehicle: they would start at the eye itself, where a line is no line. Given every frame, and drawn
@@ -89,6 +94,7 @@ export function MissionOnMap() {
   useEffect(() => {
     if (vehicle === undefined || view === 'fpv') return
     const poses = posesOf(map), scene = sceneOf(map)
+    const toWaypoint = lineAhead(), toGuided = lineAhead()
     let last = 0, waypoint: Point3 | undefined, guided: Point3 | undefined
     scene.clear('going', () => linesFade(map, vehicle))
     const off = poses.use((now) => {
@@ -96,9 +102,11 @@ export function MissionOnMap() {
       last = now
       waypoint = to?.waypoint && glide(waypoint, to.waypoint, ms)
       guided = to?.guided && glide(guided, to.guided, ms)
-      scene.set('going', p && (waypoint ?? guided) ? { lines: [
-        ...(waypoint ? [{ path: [p, waypoint], color: token('map.route.active'), width: 3 }] : []),
-        ...(guided ? [{ path: [p, guided], color: token('map.guided'), width: 3 }] : []),
+      // over the terrain once the end is there, and straight while it goes over to another place
+      const above = (at: Point3, end: Point3 | undefined, height: number | undefined) => (at === end ? height : undefined)
+      scene.set('going', p && to && (waypoint ?? guided) ? { lines: [
+        ...(waypoint ? [{ path: toWaypoint(p, waypoint, above(waypoint, to.waypoint, to.waypointAbove), to.ground), color: token('map.route.active'), width: 3 }] : []),
+        ...(guided ? [{ path: toGuided(p, guided, above(guided, to.guided, to.guidedAbove), to.ground), color: token('map.guided'), width: 3 }] : []),
       ] } : undefined)
     })
     return () => {
