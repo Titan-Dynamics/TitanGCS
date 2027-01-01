@@ -1,11 +1,24 @@
 /** The pictures on the tiles that start a simulated vehicle or install a firmware, on a 64 x 64 grid, in the text's color: what is second to the shape is half of it. */
 const rotors = [[15, 17], [49, 17], [15, 47], [49, 47]] as const
+const Rotor = ({ x, y }: { x: number; y: number }) => <><circle cx={x} cy={y} r="8.5" fill="none" stroke="currentColor" strokeWidth="2.5" /><circle cx={x} cy={y} r="2.6" /></>
+
+/** A plane from above, as its model on the map (plane.glb). */
+export const planePicture = <path d="M30.6 11.3h2.8c1.3 0 2 5 2 9.6v2.5h24.1c1.7 0 2.5 3.5 2.5 10.2l-27.3 2.6-1.1 9.2 7 1.6c1.5.4 2.3 2.4 2.3 5.7H21.1c0-3.3.8-5.3 2.3-5.7l7-1.6-1.1-9.2L2 33.6c0-6.7.8-10.2 2.5-10.2h24.1v-2.5c0-4.6.7-9.6 2-9.6z" />
+
+const arms = [[17, 17], [47, 17], [17, 47], [47, 47]] as const
+/** A copter from above, with the quadplane's rotors at the ends of its arms. */
+export const copterPicture = (
+  <>
+    {arms.map(([x, y]) => <g key={`${x}${y}`}><line x1="32" y1="32" x2={x} y2={y} stroke="currentColor" opacity=".5" strokeWidth="3" /><Rotor x={x} y={y} /></g>)}
+    <rect x="27" y="27" width="10" height="10" rx="2" />
+  </>
+)
 
 /** A plane from above, with a boom under each wing and a rotor at each end of it. */
 export const quadPlanePicture = (
   <>
     <path opacity=".5" d="M13.7 19h2.6v26h-2.6zM47.7 19h2.6v26h-2.6z" />
-    {rotors.map(([x, y]) => <g key={`${x}${y}`}><circle cx={x} cy={y} r="8.5" fill="none" stroke="currentColor" strokeWidth="2.5" /><circle cx={x} cy={y} r="2.6" /></g>)}
+    {rotors.map(([x, y]) => <Rotor key={`${x}${y}`} x={x} y={y} />)}
     <path d="M32 4c2.3 0 3.6 3.4 3.6 7.5V26L61 29.5v5L35.6 36l-1.4 15.5 6.8 3.6V59l-9-1.6L23 59v-3.9l6.8-3.6L28.4 36 3 34.5v-5L28.4 26V11.5C28.4 7.4 29.7 4 32 4z" />
   </>
 )

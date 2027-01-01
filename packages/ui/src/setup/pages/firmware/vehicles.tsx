@@ -1,12 +1,11 @@
 /** The vehicles ArduPilot has a firmware for, as TP's tiles. */
 import type { ReactNode } from 'react'
-import { heliPicture, roverPicture, subPicture } from '../../../theme/vehicle-pictures.tsx'
+import { copterPicture, heliPicture, planePicture, roverPicture, subPicture } from '../../../theme/vehicle-pictures.tsx'
 
-const quad = [[46.1, 17.9], [46.1, 46.1], [17.9, 46.1], [17.9, 17.9]] as const
 export interface VehicleKind { /** the manifest's mav-type */ type: string; title: string; text: string; icon: ReactNode }
 export const vehicleKinds: readonly VehicleKind[] = [
-  { type: 'FIXED_WING', title: 'Plane', text: 'Fixed wing and VTOL', icon: <path d="M32 8c2 0 3 3 3 6v8l20 11v5l-20-6v10l6 5v4l-9-3-9 3v-4l6-5V32L9 38v-5l20-11v-8c0-3 1-6 3-6z" /> },
-  { type: 'Copter', title: 'Copter', text: 'Tri, quad, Y6, hexa, octa', icon: <>{quad.map(([x, y]) => <g key={`${x}${y}`}><line x1="32" y1="32" x2={x} y2={y} stroke="currentColor" opacity=".5" strokeWidth="3" /><circle cx={x} cy={y} r="8" fill="none" stroke="currentColor" strokeWidth="3" /></g>)}<rect x="27" y="27" width="10" height="10" rx="2" /></> },
+  { type: 'FIXED_WING', title: 'Plane', text: 'Fixed wing and VTOL', icon: planePicture },
+  { type: 'Copter', title: 'Copter', text: 'Tri, quad, Y6, hexa, octa', icon: copterPicture },
   { type: 'HELICOPTER', title: 'Heli', text: 'Traditional', icon: heliPicture },
   { type: 'GROUND_ROVER', title: 'Rover', text: 'Cars and boats', icon: roverPicture },
   { type: 'SUBMARINE', title: 'Sub', text: 'Underwater vehicles', icon: subPicture },

@@ -1,6 +1,6 @@
 // The shapes in spec/design/icons, drawn on 24 x 24 and stroked in the text's color; td-mark has its own box (Icon.tsx).
 // One drawn anew is drawn for 16 px, where 1.5 units are a pixel: its lines on pixels' centres ((n + 0.5) * 1.5) and a
-// pixel or two clear inside each shape, or it blurs into a blot (net, radio, setup, tools, sun).
+// pixel or two clear inside each shape, or it blurs into a blot (net, radio, setup, grid, sun).
 export const shapes = {
   batt: '<rect x="7.5" y="5" width="9" height="16" rx="2"/><path d="M10.5 2.5h3"/>',
   // the Bluetooth mark
@@ -20,13 +20,14 @@ export const shapes = {
   ext: '<path d="M14 5h5v5M19 5l-8 8M11 6H5v13h13v-6"/>',
   eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
   file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
-  fly: '<path d="M12 3c1 0 1.6 1 1.6 2.4V9l7.4 4.3v2L13.6 13v4.2l2.4 1.8V21l-4-1.2L8 21v-2l2.4-1.8V13L3 15.3v-2L10.4 9V5.4C10.4 4 11 3 12 3z"/>',
+  fly: '<path d="M12 3.5c1.1 0 1.7 1.4 1.7 3.4v1.35h6c1.2 0 1.8 1.4 1.8 4.7l-7.9 1-.5 3.3 2.3.5c.9.2 1.35 1.1 1.35 2.75H7.25c0-1.65.45-2.55 1.35-2.75l2.3-.5-.5-3.3-7.9-1c0-3.3.6-4.7 1.8-4.7h6V6.9c0-2 .6-3.4 1.7-3.4z"/>',
   folder: '<path d="M3.5 6.5h6l2 2.5h9v10h-17z"/>',
   follow: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
-  // a cog: six broad teeth, round at the top and at the root, and a hole. The spec's gear was drawn as rays and read as the
+  // a cog: six broad teeth, round at their corners, and a hole. The spec's gear was drawn as rays and read as the
   // theme's sun; one of eight narrow teeth with straight sides blurred at 16 px
-  gear: '<path d="M9.84 5.34L9.97 2.46A9.75 9.75 0 0 1 14.03 2.46L14.16 5.34A7 7 0 0 1 16.68 6.8L19.25 5.48A9.75 9.75 0 0 1 21.27 8.99L18.85 10.54A7 7 0 0 1 18.85 13.46L21.27 15.01A9.75 9.75 0 0 1 19.25 18.52L16.68 17.2A7 7 0 0 1 14.16 18.66L14.03 21.54A9.75 9.75 0 0 1 9.97 21.54L9.84 18.66A7 7 0 0 1 7.32 17.2L4.75 18.52A9.75 9.75 0 0 1 2.73 15.01L5.15 13.46A7 7 0 0 1 5.15 10.54L2.73 8.99A9.75 9.75 0 0 1 4.75 5.48L7.32 6.8A7 7 0 0 1 9.84 5.34Z"/><circle cx="12" cy="12" r="3"/>',
+  gear: '<path d="M9.32 3.66A0.9 0.9 0 0 1 10.18 3L13.82 3A0.9 0.9 0 0 1 14.68 3.66L15.24 5.68A0.5 0.5 0 0 0 15.85 6.03L17.88 5.51A0.9 0.9 0 0 1 18.89 5.93L20.7 9.07A0.9 0.9 0 0 1 20.56 10.15L19.1 11.65A0.5 0.5 0 0 0 19.1 12.35L20.56 13.85A0.9 0.9 0 0 1 20.7 14.93L18.89 18.07A0.9 0.9 0 0 1 17.88 18.49L15.85 17.97A0.5 0.5 0 0 0 15.24 18.32L14.68 20.34A0.9 0.9 0 0 1 13.82 21L10.18 21A0.9 0.9 0 0 1 9.32 20.34L8.76 18.32A0.5 0.5 0 0 0 8.15 17.97L6.12 18.49A0.9 0.9 0 0 1 5.11 18.07L3.3 14.93A0.9 0.9 0 0 1 3.44 13.85L4.9 12.35A0.5 0.5 0 0 0 4.9 11.65L3.44 10.15A0.9 0.9 0 0 1 3.3 9.07L5.11 5.93A0.9 0.9 0 0 1 6.12 5.51L8.15 6.03A0.5 0.5 0 0 0 8.76 5.68Z"/><circle cx="12" cy="12" r="3"/>',
   filter: '<path d="M4 5h16l-6.2 7.4V19l-3.6-2v-4.6z"/>',
+  grid: '<rect x="2.25" y="2.25" width="7.5" height="7.5" rx="1"/><rect x="14.25" y="2.25" width="7.5" height="7.5" rx="1"/><rect x="2.25" y="14.25" width="7.5" height="7.5" rx="1"/><rect x="14.25" y="14.25" width="7.5" height="7.5" rx="1"/>',
   grip: '<circle cx="9" cy="7" r="1" fill="currentColor"/><circle cx="15" cy="7" r="1" fill="currentColor"/><circle cx="9" cy="12" r="1" fill="currentColor"/><circle cx="15" cy="12" r="1" fill="currentColor"/><circle cx="9" cy="17" r="1" fill="currentColor"/><circle cx="15" cy="17" r="1" fill="currentColor"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11.25v5.25"/><circle cx="12" cy="7.75" r=".6" fill="currentColor"/>',
   // GitHub's own mark
@@ -76,8 +77,7 @@ export const shapes = {
   // the brand's own file (01_Primary Logo/logo.svg), to the number
   'td-mark': '<path d="M135.1,8.89l-25.6,50.69,25.6,140.8,25.6-140.8-25.6-50.69ZM0,0v28.49l106.66,28.28,25.6-50.69L0,0ZM137.95,6.08L270.2,0v28.49l-106.66,28.28-25.6-50.69Z" fill="currentColor" stroke="none"/>',
   tgt: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
-  tools: '<rect x="2.25" y="2.25" width="7.5" height="7.5" rx="1"/><rect x="14.25" y="2.25" width="7.5" height="7.5" rx="1"/><rect x="2.25" y="14.25" width="7.5" height="7.5" rx="1"/><rect x="14.25" y="14.25" width="7.5" height="7.5" rx="1"/>',
-  wrench: '<path d="M19.43 6.69L16.41 9.71L14.29 7.59L17.31 4.57A5 5 0 0 0 10.48 11.12L4.61 16.99A1.7 1.7 0 0 0 7.01 19.39L12.88 13.52A5 5 0 0 0 19.43 6.69Z"/>',
+  tools: '<path d="M21.2 6.2L17.6 9.8L14.2 6.4L17.8 2.8A6 6 0 0 0 9.9 10.5L3.1 17.3A2.55 2.55 0 0 0 6.7 20.9L13.5 14.1A6 6 0 0 0 21.2 6.2Z"/>',
   trash: '<path d="M5 7h14M9.5 7V4.5h5V7M7 7l1 13h8l1-13"/>',
   ul: '<path d="M12 16V5M7.5 9L12 4.5 16.5 9M5 20h14"/>',
   undo: '<path d="M8 5L4 9l4 4"/><path d="M4 9h10a5 5 0 0 1 0 10h-3"/>',

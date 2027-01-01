@@ -8,7 +8,6 @@
 .sitl-preview{display:block;width:100%;height:auto;border-radius:var(--r2);background:var(--tk-video-background)}
 .sitl .cards{padding:12px 12px 6px;display:flex;flex-direction:column;gap:6px;flex:1 1 0;min-height:0;overflow:auto}
 /* the vehicles' pictures: what is behind is fainter */
-.sitl-art .dim{opacity:.5}
 /* a card that a tick at the right of its title has on: off, all but the tick is gray */
 .sitl-opt>fieldset{display:flex;flex-direction:column;gap:8px;min-width:0;border:0;margin:0;padding:0}
 .sitl-opt>fieldset,.sitl-opt>.ch>.ct{transition:opacity var(--normal)}

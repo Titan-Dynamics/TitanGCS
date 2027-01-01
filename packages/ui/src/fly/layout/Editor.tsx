@@ -229,7 +229,7 @@ export function EditLayer({ layout, kept, solved, room, arrange, viewOf, setLive
             <Knob className="away" icon="x" label={`Remove ${name}`} onClick={() => keepLayout(remove(kept, panel))} />
             <div className="fe-tools">
               {tile && <Knob icon="gear" label={`Change ${name}`} onClick={() => arrange.editTile({ panel, fresh: false })} />}
-              {panel === dash && <Knob icon="tools" label="Columns and Rows" onClick={({ currentTarget }) => setGrid((g) => (g ? undefined : currentTarget))} />}
+              {panel === dash && <Knob icon="grid" label="Columns and Rows" onClick={({ currentTarget }) => setGrid((g) => (g ? undefined : currentTarget))} />}
               {over >= 0 ? <Knob icon="dockside" label={`Dock ${name}`} onClick={() => dock(panel, b)} /> : <Knob icon="pop" label={`Float ${name}`} onClick={() => float(panel, b)} />}
             </div>
             {!small && <span className="fe-name"><Icon name={panelIcon(panel)} size={16} /><span className="el">{name}</span></span>}

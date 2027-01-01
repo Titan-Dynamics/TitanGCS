@@ -13,7 +13,7 @@ import { swipeTo } from '../map/swipe.ts'
 import { useShortcut } from '../shell/shortcuts.ts'
 import { useTouchBarButtons } from '../shell/touch-bar.ts'
 import { services, useSetting, useUnits } from '../stores/index.ts'
-import { boatPicture, heliPicture, quadPlanePicture, roverPicture } from '../theme/vehicle-pictures.tsx'
+import { boatPicture, copterPicture, heliPicture, planePicture, quadPlanePicture, roverPicture } from '../theme/vehicle-pictures.tsx'
 import { cameraAtStart, CameraCard, CameraOptionsCard } from './CameraCard.tsx'
 import { clearStorage } from '../storage/clear.ts'
 import { HeadingDial } from './HeadingDial.tsx'
@@ -30,11 +30,9 @@ import { Terminal } from './Terminal.tsx'
  * TP's are all but the helicopter (SITL.Layout.cs Swarms), and the quadplane and the boat are started one at a time as they were.
  */
 interface Tile { /** what the choice of it is kept as (SITL_Vehicle), wherever it is in the list */ id: number; name: string; about: string; vehicle: SitlVehicle; model: string; swarm?: true; picture: ReactNode }
-const arms = [[46.1, 17.9], [46.1, 46.1], [17.9, 46.1], [17.9, 17.9]] as const
-const plane = <path d="M32 8c2 0 3 3 3 6v8l20 11v5l-20-6v10l6 5v4l-9-3-9 3v-4l6-5V32L9 38v-5l20-11v-8c0-3 1-6 3-6z" />
 const tiles: readonly Tile[] = [
-  { id: 1, name: 'Plane', about: 'Fixed wing', vehicle: 'plane', model: '', swarm: true, picture: plane },
-  { id: 0, name: 'Copter', about: 'Quad, hexa, octa', vehicle: 'copter', model: '', swarm: true, picture: <>{arms.map(([x, y]) => <g key={`${x}${y}`} fill="none" stroke="currentColor" strokeWidth="3"><line className="dim" x1="32" y1="32" x2={x} y2={y} /><circle cx={x} cy={y} r="8" /></g>)}<rect x="27" y="27" width="10" height="10" rx="2" /></> },
+  { id: 1, name: 'Plane', about: 'Fixed wing', vehicle: 'plane', model: '', swarm: true, picture: planePicture },
+  { id: 0, name: 'Copter', about: 'Quad, hexa, octa', vehicle: 'copter', model: '', swarm: true, picture: copterPicture },
   { id: 2, name: 'Rover', about: 'Car', vehicle: 'rover', model: '', swarm: true, picture: roverPicture },
   { id: 3, name: 'Heli', about: 'Traditional', vehicle: 'copter', model: 'heli', picture: heliPicture },
   { id: 4, name: 'QuadPlane', about: 'Vertical take-off', vehicle: 'plane', model: 'quadplane', picture: quadPlanePicture },
@@ -178,7 +176,7 @@ export default function Sitl() {
         <div className={cx('cards', active && 'off')}><fieldset disabled={active}>
           {/* one at a time, kept for the next time: TP SITL.Layout.cs Pick */}
           <Tiles label="Vehicle" least={170} value={tile.id} onPick={(id: number) => { setVehicle(id); /* a model is one vehicle's */ setModel('') }} options={tiles.map((t) => ({
-            value: t.id, title: t.name, text: t.about, label: t.name, art: <svg className="sitl-art" width="56" height="56" viewBox="0 0 64 64" fill="currentColor">{t.picture}</svg>,
+            value: t.id, title: t.name, text: t.about, label: t.name, art: <svg width="56" height="56" viewBox="0 0 64 64" fill="currentColor">{t.picture}</svg>,
           }))} />
           <Card title="Home Location">
             {/* by the maintainer on one line: the list of places has the room the rest leaves */}

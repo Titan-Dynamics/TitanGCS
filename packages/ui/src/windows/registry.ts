@@ -7,7 +7,7 @@ import type { IconName } from '../theme/Icon.tsx'
 export const toolGroups = ['Vehicle', 'Firmware & Hardware', 'Logs', 'Maps & Terrain', 'Outputs & Links', 'Swarm', 'Video', 'TitanGCS', 'Developer'] as const
 export type ToolGroup = (typeof toolGroups)[number]
 export const groupIcons: Readonly<Record<ToolGroup, IconName>> = {
-  Vehicle: 'compass', 'Firmware & Hardware': 'plug', Logs: 'file', 'Maps & Terrain': 'layers', 'Outputs & Links': 'link', Swarm: 'net', Video: 'video', TitanGCS: 'config', Developer: 'wrench',
+  Vehicle: 'compass', 'Firmware & Hardware': 'plug', Logs: 'file', 'Maps & Terrain': 'layers', 'Outputs & Links': 'link', Swarm: 'net', Video: 'video', TitanGCS: 'config', Developer: 'tools',
 }
 
 /**
