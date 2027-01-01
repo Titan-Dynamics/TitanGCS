@@ -7,6 +7,7 @@ import { typeNames, typeOf } from '@tgcs/core/dronecan/dsdl.ts'
 import { timeOfDay } from '@tgcs/core/util/time.ts'
 import { useEffect, useRef, useState } from 'react'
 import { Button, Checkbox, confirm, cx, MenuButton, Select, showError, showMessage, Table, Tr, useContextMenu, working, type MenuEntry } from '../../../components/index.ts'
+import { can as has, inBrowser } from '../../../stores/browser.ts'
 import { desktop, link, useSelectedVehicle, useSetting } from '../../../stores/index.ts'
 import { showWindow } from '../../../windows/WindowHost.tsx'
 import { SetupPage } from '../mandatory/parts.tsx'
@@ -15,6 +16,8 @@ import { gpsOverTcp, NodePane, restart, update } from './Node.tsx'
 
 const ways = { MAVLinkCAN1: 'MAVLink, CAN 1', MAVLinkCAN2: 'MAVLink, CAN 2', SLCAN: 'SLCAN', MCastCan1: 'Multicast, CAN 1', MCastCan2: 'Multicast, CAN 2' } as const
 type Way = keyof typeof ways
+/** A browser has no multicast, and SLCAN needs a serial port. */
+const offered = (Object.keys(ways) as Way[]).filter((w) => !(inBrowser && w.startsWith('MCast')) && (w !== 'SLCAN' || has.ports))
 /** those this page goes by; 0 is those of nodes that have no ID yet. TP _wanted */
 const wanted = [0, ...['NodeStatus', 'GetNodeInfo', 'RestartNode', 'param.GetSet', 'param.ExecuteOpcode', 'file.BeginFirmwareUpdate', 'file.Read', 'file.GetInfo', 'dynamic_node_id.Allocation', 'debug.LogMessage'].map((n) => typeOf(`uavcan.protocol.${n}`).id)]
 const levels = ['Debug', 'Info', 'Warning', 'Error']
@@ -41,7 +44,7 @@ export default function DroneCan() {
   const [save, setSave] = useState(false), [exit, setExit] = useState(true)
   const [adapters, setAdapters] = useState<{ name: string; address: string }[]>([]), [adapter, setAdapter] = useState('')
   const [ports, setPorts] = useState<SerialPortInfo[]>([]), [port, setPort] = useState(''), [baud, setBaud] = useSetting('dronecan_baud', 115200)
-  const mine = way in ways ? (way as Way) : 'MAVLinkCAN1'
+  const mine = offered.find((w) => w === way) ?? 'MAVLinkCAN1'
   const open = can.state === 'open', closed = can.state === 'closed'
   const multicast = mine.startsWith('MCast'), direct = mine === 'SLCAN' && !vehicle
   useEffect(() => {
@@ -96,8 +99,10 @@ export default function DroneCan() {
     return [
       { label: 'Update Firmware', disabled: off, onSelect: () => void update(n!, 'newest') }, { label: 'Update to Beta Firmware', disabled: off, onSelect: () => void update(n!, 'beta') },
       { label: 'Update From a File...', disabled: off, onSelect: () => void update(n!, 'file') }, 'divider',
-      { label: 'GPS Over TCP: Here3', disabled: off, onSelect: () => void gpsOverTcp(null) }, { label: 'GPS Over TCP: Here3+ or Here4', disabled: off, onSelect: () => void gpsOverTcp(n!.id) },
-      { label: 'GPS Over TCP: Here3+ or Here4, Without Lock', disabled: off, onSelect: () => void gpsOverTcp(n!.id, false) }, 'divider',
+      ...(inBrowser ? [] : [
+        { label: 'GPS Over TCP: Here3', disabled: off, onSelect: () => void gpsOverTcp(null) }, { label: 'GPS Over TCP: Here3+ or Here4', disabled: off, onSelect: () => void gpsOverTcp(n!.id) },
+        { label: 'GPS Over TCP: Here3+ or Here4, Without Lock', disabled: off, onSelect: () => void gpsOverTcp(n!.id, false) }, 'divider' as const,
+      ]),
       { label: 'Restart', disabled: off, tone: 'danger', onSelect: () => void restart(n!.id) },
     ]
   }
@@ -105,7 +110,7 @@ export default function DroneCan() {
   return (
     <SetupPage title="DroneCAN/UAVCAN">
       <div className="card"><div className="fx g10 wrap">
-        <span className="t2">Connect by</span><Select label="Connect by" width={170} value={mine} disabled={!closed} options={Object.entries(ways).map(([value, label]) => ({ value: value as Way, label }))} onChange={setWay} />
+        <span className="t2">Connect by</span><Select label="Connect by" width={170} value={mine} disabled={!closed} options={offered.map((value) => ({ value, label: ways[value] }))} onChange={setWay} />
         {multicast && <Select label="Network adapter" width={220} disabled={!closed} value={adapter} options={adapters.map((a) => ({ value: a.address, label: `${a.name}, ${a.address}` }))} onChange={setAdapter} />}
         {direct && <><AllowPort disabled={!closed} /><Select label="Port" width={220} disabled={!closed} value={port || undefined} placeholder="Port of the adapter" options={ports.map((p) => ({ value: p.path, label: p.description || p.path }))} onChange={setPort} />
           <Select label="Speed" width={110} disabled={!closed} value={baud} options={[57600, 115200, 230400, 460800, 921600].map((b) => ({ value: b, label: String(b) }))} onChange={setBaud} /></>}
