@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AppInfo } from '@tgcs/core/api/desktop.ts'
-import { Button, Card, Checkbox, IconButton, LinkButton, showError, showMessage } from '../components/index.ts'
+import { Button, Card, Checkbox, IconButton, LinkButton, showError, showMessage, Tag } from '../components/index.ts'
 import { checkForUpdate, devUpdates, update, useUpdate } from '../shell/platform.tsx'
 import { desktop, useSetting } from '../stores/index.ts'
 import { useSelectedVehicle } from '../stores/vehicles.ts'
@@ -30,8 +30,7 @@ export function UpdatesCard() {
   const offered = check?.offered
   const look = () => void checkForUpdate().then((c) => { if (!c?.offered) void showMessage('Updates', `No update found.\n${c?.running ?? ''}`) }, (e: unknown) => showError('Updates', e))
   return (
-    <Card title="Updates" end={<IconButton icon="github" iconSize={18} label="GitHub" onClick={() => openPage(repository)} />}>
-      <div className="col"><span className="n" style={{ fontWeight: 700 }}>{info?.version ?? '-'}</span><span className="s12 t2">{check?.running ?? (dev ? 'Development builds' : 'Releases')}</span></div>
+    <Card title={<span className="fx g8">Updates{info && <Tag>{`Running ${info.version}`}</Tag>}</span>} end={<IconButton icon="github" iconSize={18} label="GitHub" onClick={() => openPage(repository)} />}>
       {offered && (
         <div className="col g6" role="status">
           <span className="bb">{offered.dev ? 'A new dev build is available' : `TitanGCS ${offered.version} is available`}</span>
