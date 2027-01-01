@@ -269,7 +269,7 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
           <Button size="small" variant="danger" icon="ul" className="writes" disabled={!online || changes === 0} busy={t.writing} count={changes > 0 && !t.writing ? changes : undefined} onClick={write}>{t.writing ? 'Writing' : 'Write'}</Button>
           <MenuButton className="ib dots" label="More" placement="below-end" entries={more}><Icon name="morev" /></MenuButton>
         </div>
-        <Splitter id={embedded ? 'params-groups-fly' : 'params-groups'} direction="across" initial={140} min={90} minOther={240} label="Groups" open={groups}>
+        <Splitter id={embedded ? 'params-groups-fly' : 'params-groups'} direction="across" initial={140} min={90} minOther={240} label="Groups" open={groups} flush>
           <Tree className="groups" nodes={nodes} pickGroups selected={group} onSelect={setGroup} label="Groups" />
           {list}
         </Splitter>

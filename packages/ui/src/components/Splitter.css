@@ -19,3 +19,7 @@
 .sbar::after{transition:opacity var(--quick)}
 .split.shut>.sbar{pointer-events:none}
 .split.shut>.sbar::after{opacity:0}
+/* or nothing */
+.split.flush>.sbar{transition:width var(--long) var(--ease-move),height var(--long) var(--ease-move)}
+.split.flush.shut>.sbar{width:0}
+.split.flush.down.shut>.sbar{width:auto;height:0}

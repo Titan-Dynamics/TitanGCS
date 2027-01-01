@@ -305,6 +305,24 @@ test('Status: every field, found by name or by what it says, and live', SMOKE, a
   await list.evaluate((el) => { el.scrollTop = el.scrollHeight })
   await expect(list.getByRole('listitem').last()).toBeInViewport()
 })
+test('Status: a value that is pressed has its graph, and one that says nothing has none', async ({ started: { page } }) => {
+  await tab(page, 'Status')
+  const list = page.getByRole('group', { name: 'Status values' }), graph = page.getByRole('group', { name: /^Graph of/ }), search = page.getByRole('textbox', { name: 'Search the status values' })
+  await search.fill('customfield1')
+  await list.getByRole('listitem').first().click()
+  await expect(list.locator('[aria-current]')).toHaveCount(0)
+  await search.fill('satcount2')
+  const value = list.getByRole('listitem').first()
+  await value.click()
+  await expect(graph).toBeVisible()
+  await value.click()
+  await expect(graph).toHaveCount(0)
+  // two quick presses leave none of its text selected, which took the press after them
+  await value.getByText('16').dblclick()
+  expect(await page.evaluate(() => String(getSelection()))).toBe('')
+  await value.getByText('16').click()
+  await expect(graph).toBeVisible()
+})
 
 const files = (app: ElectronApplication, file: string) => app.evaluate(({ dialog }, p) => {
   dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: p })

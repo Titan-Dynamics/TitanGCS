@@ -23,10 +23,12 @@ export interface SplitterProps {
   label: string
   /** Whether the sized side is there. It comes in from its edge and goes out to it, and pushes the other, which stays the same element. */
   open?: boolean
+  /** the bar goes with the sized side, and the other has all of it */
+  flush?: boolean
   children: [ReactNode, ReactNode]
 }
 /** Two parts and the bar between them. A double click puts it back. */
-export function Splitter({ id, direction, initial, min = 120, minOther = 120, most, sized = 'first', label, open = true, children }: SplitterProps) {
+export function Splitter({ id, direction, initial, min = 120, minOther = 120, most, sized = 'first', label, open = true, flush, children }: SplitterProps) {
   const box = useRef<HTMLDivElement>(null)
   const [saved, save] = useSetting(`split_${id}`, 0)
   const [live, setLive] = useState<number>()
@@ -76,7 +78,7 @@ export function Splitter({ id, direction, initial, min = 120, minOther = 120, mo
     return there && <div ref={sizedSide} className="side sized" style={style} inert={!open} aria-hidden={!open || undefined}>{children[first ? 0 : 1]}</div>
   }
   return (
-    <div className={cx('split', down && 'down', !(open && there) && 'shut')} ref={box}>
+    <div className={cx('split', down && 'down', flush && 'flush', !(open && there) && 'shut')} ref={box}>
       {side(true)}
       <div
         className={cx('sbar', live !== undefined && 'drag')} role="separator" tabIndex={open ? 0 : -1} aria-hidden={!open || undefined} aria-label={label} aria-orientation={down ? 'horizontal' : 'vertical'} aria-valuenow={size} aria-valuemin={min}

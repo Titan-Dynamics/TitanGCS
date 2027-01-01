@@ -1,5 +1,6 @@
 import './status.css'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { nameAndUnit } from '@tgcs/core/state/field-info.ts'
 import { cx, Dialog, EmptyState, Field, Splitter } from '../../components/index.ts'
@@ -7,7 +8,7 @@ import { followStatus, recorder } from '../../plots/index.ts'
 import { useAllFields, useUnits } from '../../stores/index.ts'
 import { closeWindow, showNode } from '../../windows/WindowHost.tsx'
 import { SeriesGraph, type Series } from '../inspector/FieldGraph.tsx'
-import { lines, unitOf } from './groups.ts'
+import { lines, unitOf, type Line } from './groups.ts'
 import { isGraphable, isLong, isNothing, names, search, shownText, valueText } from './values.ts'
 
 /** `about`: TP's description, with the unit. `full`: the value with all its digits. `on`: the one that is picked, whose graph is beside the list. */
@@ -18,8 +19,8 @@ const Value = memo(function Value({ name, text, full, unit, about, on, onPick }:
   return (
     <div
       className={cx('value', isLong(name) && 'long', nothing && 'nothing', on && 'on')} role="listitem" aria-current={on || undefined} data-tip={[about === name ? name : `${name}: ${about}`, text !== full && full].filter(Boolean).join('\n')}
-      // a press picks it and another lets it go; one that ends a selection of its text is for the text
-      onClick={() => { if (!window.getSelection()?.toString()) onPick(on ? undefined : name) }}
+      // a press picks it and another lets it go; one that says nothing has no graph to show
+      onClick={() => { if (on || !nothing) onPick(on ? undefined : name) }}
     >
       <span className="name id"><span className="el">{name.slice(0, cut)}</span>{name.slice(cut)}</span>
       <span className="now"><b>{text || '–'}</b>{unit && text && <i>{unit}</i>}</span>
@@ -28,6 +29,24 @@ const Value = memo(function Value({ name, text, full, unit, about, on, onPick }:
 })
 
 const PILL = 32, HEADING = 34, GAP = 6, WIDTH = 172
+const columns = (el: HTMLElement): number | undefined => {
+  const width = el.firstElementChild?.clientWidth
+  return width ? Math.max(1, Math.floor((width + GAP) / (WIDTH + GAP))) : undefined
+}
+const topOf = (all: readonly Line[], name: string): number => {
+  let y = 0
+  for (const l of all) {
+    if ('names' in l && l.names.includes(name)) break
+    y += 'names' in l ? PILL : HEADING
+  }
+  return y
+}
+/** What stays where it is as the columns change: the one picked last while it is in sight, or else the first that is. */
+function held(all: readonly Line[], { top, height }: { top: number; height: number }, picked: string | undefined): string | undefined {
+  const y = picked === undefined ? -1 : topOf(all, picked)
+  if (y >= top && y + PILL <= top + height) return picked
+  return all.flatMap((l) => ('names' in l ? l.names.slice(0, 1) : [])).find((n) => topOf(all, n) >= top)
+}
 
 /** The rows in sight only: most of the 500 values change with every update. */
 function Values({ found, current, onPick }: { found: readonly string[]; current: string | undefined; onPick(name: string | undefined): void }) {
@@ -35,37 +54,53 @@ function Values({ found, current, onPick }: { found: readonly string[]; current:
   const units = useUnits()
   const scroller = useRef<HTMLDivElement>(null)
   const [cols, setCols] = useState(4)
-  useLayoutEffect(() => {
-    const el = scroller.current
-    if (!el) return
-    const measure = () => {
-      const width = el.firstElementChild?.clientWidth
-      if (width) setCols(Math.max(1, Math.floor((width + GAP) / (WIDTH + GAP))))
-    }
-    const observer = new ResizeObserver(measure)
-    measure()
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
   const all = useMemo(() => lines(found, cols), [found, cols])
   const about = useMemo(() => new Map(found.map((n) => [n, { unit: unitOf(n, units), about: nameAndUnit(n, units) }])), [found, units])
   const virtual = useVirtualizer({ count: all.length, getScrollElement: () => scroller.current, estimateSize: (i) => ('names' in all[i]! ? PILL : HEADING), overscan: 4 })
-  const picked = useRef(current)
-  useLayoutEffect(() => { picked.current = current })
-  // the headings are somewhere else with another number of columns, and so is the one that is picked: it stays in sight
+  // the one picked last, also once it is let go, and what was in sight before the list was made larger or smaller
+  const picked = useRef(current), shown = useRef(all), seen = useRef<{ top: number; height: number }>(undefined)
+  useLayoutEffect(() => { if (current !== undefined) picked.current = current })
+  // the headings are somewhere else with another number of columns
   useLayoutEffect(() => {
+    shown.current = all
     virtual.measure()
-    const at = all.findIndex((l) => 'names' in l && picked.current !== undefined && l.names.includes(picked.current))
-    if (at >= 0) virtual.scrollToIndex(at, { align: 'center' })
   }, [virtual, all])
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    setCols((was) => columns(el) ?? was)
+    // in one go, so that no frame has the new columns at the old place: it runs on each of them while the graph comes or goes
+    const fit = () => {
+      const cols = columns(el), old = shown.current, was = seen.current, name = picked.current
+      if (!cols) return
+      flushSync(() => setCols(cols))
+      const all = shown.current, height = el.clientHeight, keep = was && held(old, was, name)
+      let top = el.scrollTop
+      if (was && keep !== undefined) top = was.top + topOf(all, keep) - topOf(old, keep)
+      else if (!was && name !== undefined) top = topOf(all, name) - (height - PILL) / 2
+      // nor does it go under the list's lower edge as that comes up
+      if (keep !== undefined && keep === name) top = Math.max(top, topOf(all, keep) + PILL - height)
+      if (top !== el.scrollTop) {
+        el.scrollTop = top
+        // its rows are there in this frame, and not in the next
+        el.dispatchEvent(new Event('scroll'))
+      }
+      seen.current = { top: el.scrollTop, height }
+    }
+    const observer = new ResizeObserver(fit)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   // with one picked the arrows go from it to those around it, as in the inspector's list; without one they scroll
   const keys = (e: KeyboardEvent) => {
     if (current === undefined) return
     const rows = all.flatMap((l, index) => ('names' in l ? [{ index, names: l.names }] : []))
     const r = rows.findIndex((row) => row.names.includes(current)), c = rows[r]?.names.indexOf(current) ?? 0
-    const flat = rows.flatMap((row) => row.names), i = flat.indexOf(current)
-    const to = e.key === 'Escape' ? [undefined] : e.key === 'ArrowLeft' ? [flat[i - 1]] : e.key === 'ArrowRight' ? [flat[i + 1]]
-      : e.key === 'ArrowUp' ? [rows[r - 1]?.names[Math.min(c, rows[r - 1]!.names.length - 1)]] : e.key === 'ArrowDown' ? [rows[r + 1]?.names[Math.min(c, rows[r + 1]!.names.length - 1)]] : undefined
+    const flat = rows.flatMap((row) => row.names), i = flat.indexOf(current), column = rows.map((row) => row.names[Math.min(c, row.names.length - 1)]!)
+    // past those that say nothing
+    const says = (n: string) => !isNothing(shownText(n, fields[n], units))
+    const to = e.key === 'Escape' ? [undefined] : e.key === 'ArrowLeft' ? [flat.slice(0, Math.max(0, i)).findLast(says)] : e.key === 'ArrowRight' ? [flat.slice(i + 1).find(says)]
+      : e.key === 'ArrowUp' ? [column.slice(0, Math.max(0, r)).findLast(says)] : e.key === 'ArrowDown' ? [column.slice(r + 1).find(says)] : undefined
     if (!to) return
     e.preventDefault()
     const [name] = to
@@ -75,7 +110,7 @@ function Values({ found, current, onPick }: { found: readonly string[]; current:
     if (row) virtual.scrollToIndex(row.index, { align: 'auto' })
   }
   return (
-    <div className="list" ref={scroller} tabIndex={0} role="group" aria-label="Status values" onKeyDown={keys}>
+    <div className="list" ref={scroller} tabIndex={0} role="group" aria-label="Status values" onKeyDown={keys} onScroll={({ currentTarget: el }) => { seen.current = { top: el.scrollTop, height: el.clientHeight } }}>
       <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>
         {virtual.getVirtualItems().map(({ index, start }) => {
           const line = all[index]!, style = { transform: `translateY(${start}px)` }
@@ -140,6 +175,9 @@ export default function Status() {
   }, [])
   // words and dates are picked as the others are, and have nothing to graph
   const graphed = current !== undefined && isGraphable(current) ? current : undefined
+  // the graph goes as it was
+  const [last, setLast] = useState(graphed)
+  if (graphed !== undefined && graphed !== last) setLast(graphed)
   const list = found.length
     ? <Values key={`list ${text}`} found={found} current={current} onPick={setCurrent} />
     : <EmptyState key="none" icon="search" title="Nothing found">No status value has “{text.trim()}” in its name.</EmptyState>
@@ -157,11 +195,9 @@ export default function Status() {
         <span className="n s12 t3" aria-live="polite">{found.length} of {names.length}</span>
       </div>
       <div className="col grow box" ref={box}>
-        {graphed ? (
-          <Splitter key={String(shape.across)} id={shape.across ? 'StatusAcross' : 'StatusDown'} direction={shape.across ? 'across' : 'down'} sized="second" initial={shape.size} min={shape.across ? 260 : 190} minOther={shape.across ? 220 : 90} label="Size of the graph">
-            {[list, <StatusGraph key={graphed} name={graphed} onPopOut={() => showGraph(graphed)} />]}
-          </Splitter>
-        ) : list}
+        <Splitter flush open={graphed !== undefined} id={shape.across ? 'StatusAcross' : 'StatusDown'} direction={shape.across ? 'across' : 'down'} sized="second" initial={shape.size} min={shape.across ? 260 : 190} minOther={shape.across ? 220 : 90} label="Size of the graph">
+          {[list, last !== undefined && <StatusGraph key={last} name={last} onPopOut={() => showGraph(last)} />]}
+        </Splitter>
       </div>
     </div>
   )

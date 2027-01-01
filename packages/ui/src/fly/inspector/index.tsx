@@ -79,6 +79,10 @@ export default function Inspector() {
     // the id says all of it; the line is a new object each time
     [at?.id, at?.field],
   )
+  // the graph goes as it was
+  const [last, setLast] = useState(key)
+  if (key && !(last && graphOf(key) === graphOf(last))) setLast(key)
+  const empty = lines.length === 0 && !searching && vehicles.length === 0
 
   const watched = JSON.stringify(lines.filter((l) => l.level === 2 && l.open).map((l) => [l.vehicle.key, l.rate!.name]))
   useWatched(watched)
@@ -95,6 +99,19 @@ export default function Inspector() {
     sizes.observe(el)
     return () => sizes.disconnect()
   }, [])
+  // the chosen line does not go under the list's lower edge as the graph comes up
+  useEffect(() => {
+    const el = tree.current
+    if (!el) return
+    let height = el.clientHeight
+    const sizes = new ResizeObserver(() => {
+      const list = el.getBoundingClientRect(), row = el.querySelector('.row.on')?.getBoundingClientRect()
+      if (row && row.bottom - list.top <= height && row.bottom > list.bottom) el.scrollTop += row.bottom - list.bottom
+      height = el.clientHeight
+    })
+    sizes.observe(el)
+    return () => sizes.disconnect()
+  }, [empty])
 
   const toggle = (l: Line, open = !l.open) => setOpened(new Map(opened).set(l.foldId, open))
   const go = (i: number) => {
@@ -165,16 +182,17 @@ export default function Inspector() {
         <span className="fx g6 s12 nw" data-tip="Also list what TitanGCS sends"><Switch checked={own} onChange={setOwn} label="GCS traffic" />GCS traffic</span>
       </div>
       <div className="col grow" ref={box}>
-        {lines.length === 0 && !searching && vehicles.length === 0 ? <NoVehicle /> : key ? (
-          <Splitter key={String(shape.across)} id={shape.across ? 'InspectorAcross' : 'InspectorDown'} direction={shape.across ? 'across' : 'down'} sized="second" initial={shape.size} min={shape.across ? 260 : 190} minOther={shape.across ? 220 : 90} label="Size of the graph">
-            {[list, <FieldGraph key={`${key.vehicle} ${fieldKeyTitle(key)}`} k={key} onPopOut={() => showGraph(key)} />]}
+        {empty ? <NoVehicle /> : (
+          <Splitter flush open={key !== undefined} id={shape.across ? 'InspectorAcross' : 'InspectorDown'} direction={shape.across ? 'across' : 'down'} sized="second" initial={shape.size} min={shape.across ? 260 : 190} minOther={shape.across ? 220 : 90} label="Size of the graph">
+            {[list, last && <FieldGraph key={graphOf(last)} k={last} onPopOut={() => showGraph(last)} />]}
           </Splitter>
-        ) : list}
+        )}
       </div>
     </div>
   )
 }
 
+const graphOf = (k: FieldKey) => `${k.vehicle} ${fieldKeyTitle(k)}`
 const lineId = (id: string) => `insp-${id.replace(/\W+/g, '_')}`
 const valueOf = (l: Line): string => formatField(l.field!, readings(l.vehicle.key, l.rate!.name).at(-1)?.data)
 /** TP CopySelected: the line as it reads. */

@@ -17,9 +17,6 @@
 .param-list .tools>.writes{background:var(--tk-planTool-write);color:var(--tk-planTool-writeText)}
 .param-list .tools>.writes:hover:not(:disabled){background:var(--tk-planTool-writeHover);filter:none}
 .param-list .groups{height:100%;padding:6px 4px 8px;gap:0;background:var(--k);--under:var(--k)}
-/* without the groups the list reaches the edge */
-.param-list .split>.sbar{transition:width var(--long) var(--ease-move)}
-.param-list .split.shut>.sbar{width:0}
 .param-list .vt .row>.c>.col{min-width:0}
 .param-list .val{display:block;width:100%;text-align:right;overflow:hidden;text-overflow:ellipsis}
 .param-list .val>s{margin-right:6px}
