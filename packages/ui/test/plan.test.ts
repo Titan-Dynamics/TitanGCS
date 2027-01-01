@@ -7,7 +7,7 @@ import { commandTable } from '@tgcs/core/mission/commands.ts'
 import { editor, usePlanScreen } from '../src/plan/context.ts'
 import { inBox, outlineAt, pressWhileDrawing } from '../src/plan/drawing.ts'
 import { addBelow, clearAll, drawnPolygonToFence, duplicate, pickRow, removeRows, setFenceKind, showPlan, verifyHeights } from '../src/plan/edit.ts'
-import { readPlanFile, shapeOf, type PlanFile } from '../src/plan/files.ts'
+import { readPlanFile, shapeOf, takeFiles, type PlanFile } from '../src/plan/files.ts'
 import { ground, groundCache, groundFollower, TRIES } from '../src/plan/ground.ts'
 import { homeOf, timeText } from '../src/plan/cards.tsx'
 import { deletePicked } from '../src/plan/map-menu.ts'
@@ -323,6 +323,12 @@ describe('files', () => {
     const found = read(file('a.kml', '<kml><Document><Placemark><name>Gate</name><Point><coordinates>149,-35,0</coordinates></Point></Placemark><Placemark><LineString><coordinates>149,-35,60 149.1,-35.1,0</coordinates></LineString></Placemark></Document></kml>'))
     expect(found.items.map((i) => i.alt)).toEqual([60, 80])
     expect(found.pois).toEqual([expect.objectContaining({ name: 'Gate', lat: -35 })])
+  })
+  it('takes a Default Alt of 0 for a file’s waypoints that have no height', async () => {
+    editor.configure({ defaultAlt: 0 })
+    await takeFiles([file('a.kml', '<kml><Document><Placemark><LineString><coordinates>149,-35,60 149.1,-35.1,0</coordinates></LineString></Placemark></Document></kml>')])
+    expect(editor.rows.map((r) => r.alt)).toEqual([60, 0])
+    editor.configure({ defaultAlt: 100 })
   })
   it('finds a shape file’s sidecars whatever their case', () => {
     const shp = file('Area.shp', 's'), all = [shp, file('AREA.DBF', 'd'), file('area.prj', 'p'), file('other.prj', 'q')]

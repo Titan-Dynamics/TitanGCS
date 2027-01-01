@@ -73,7 +73,7 @@ export async function takeFiles(files: readonly PlanFile[], append = false): Pro
         continue
       }
       const { defaultAlt, altMode } = editor.settings
-      const found = readPlanFile(file, files, { defaultAlt: defaultAlt || 100, frame: altMode })
+      const found = readPlanFile(file, files, { defaultAlt, frame: altMode })
       if (found.errors.length) await showMessage('Load File', `${found.errors.length === 1 ? 'A line' : `${found.errors.length} lines`} of ${file.name} could not be read:\n${found.errors.slice(0, 10).join('\n')}`)
       if (!found.items.length && !found.pois.length) {
         await showMessage('Load File', `There is nothing for a plan in ${file.name}.`)

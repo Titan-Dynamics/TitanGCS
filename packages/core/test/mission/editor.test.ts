@@ -45,13 +45,21 @@ describe('PlanEditor', () => {
     expect(e.cellText(e.row(key)!, 'alt')).toBe('100')
     e.configure({ spline: true })
     expect(e.row(e.addAt(at))!.command).toBe(MAV_CMD.SPLINE_WAYPOINT)
-    e.configure({ defaultAlt: 0 })
-    expect(e.cellText(e.row(e.addAt(at))!, 'alt')).toBe('15')
     e.type = 1
     e.configure({ wpRadius: 12.346 })
     expect(e.row(e.addAt(at))).toMatchObject({ command: MAV_CMD.FENCE_CIRCLE_EXCLUSION, p1: 12.35, alt: 0 })
     e.type = 2
     expect(e.row(e.addAt(at))).toMatchObject({ command: MAV_CMD.RALLY_POINT })
+  })
+  it('adds at 0 where Default Alt is 0, whatever the vehicle', () => {
+    for (const vehicle of ['Copter', 'Plane', 'Rover'] as const) {
+      const e = editor({ vehicle, defaultAlt: 0 }), key = e.addAt(at)
+      expect([e.previewAt(at).alt, e.row(key)!.alt, e.row(e.insertOnLeg(key, at)!)!.alt]).toEqual([0, 0, 0])
+      // one that is given stays
+      expect(e.row(e.add(MAV_CMD.WAYPOINT, { ...at, alt: 30 }))!.alt).toBe(30)
+      e.type = 2
+      expect(e.row(e.addAt(at))!.alt).toBe(0)
+    }
   })
   it('says what a click on the map would add, without adding it', () => {
     const e = editor({ defaultAlt: 80, altMode: 3 })

@@ -504,7 +504,7 @@ export class PlanEditor {
   // ---- positions and altitudes ----
 
   /**
-   * TP setfromMap: the position, where the command has one, and for `alt` in meters the altitude, 0 being Default Alt.
+   * TP setfromMap: the position, where the command has one, and for `alt` in meters the altitude, 0 being Default Alt, which may be 0 itself.
    * With verify height on, Default Alt above the terrain, whatever it was.
    */
   #place(item: MissionItem, p: LatLng, alt?: number): MissionItem {
@@ -515,11 +515,11 @@ export class PlanEditor {
       out.lng = Number(formatFixed(p.lng, 7))
     }
     if (alt !== undefined && hasAltitude(info)) {
-      const { defaultAlt, verifyHeight, altMode, vehicle, units, terrain } = this.#settings
+      const { defaultAlt, verifyHeight, altMode, units, terrain } = this.#settings
       const m = units.alt.multiplier
       const above = Math.trunc(Number(formatG(defaultAlt * m, 7)))
       const given = Math.trunc(Number(formatG(alt * m, 7)))
-      let shown = above === 0 ? (vehicle === 'Copter' ? 15 : 50) : given !== 0 ? given : Number(formatG(defaultAlt * m, 7))
+      let shown = given !== 0 ? given : Number(formatG(defaultAlt * m, 7))
       if (verifyHeight) {
         shown = above
         const ground = altMode === 3 && !this.#home ? undefined : terrain(out)
