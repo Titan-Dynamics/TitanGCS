@@ -151,7 +151,7 @@ export default function Sitl() {
         </div>
       )}
       <div className="pn rel" style={{ display: text && 'none' }}>
-        <MapView provider={useSetting('MapType', '')[0]} remember="sitl_map" label="Home location" tilt cloudless onClick={({ lat, lng }) => setHome({ lat, lng })}>
+        <MapView provider={useSetting('MapType', '')[0]} remember="sitl_map" label="Home location" tilt cloudless weather={false} onClick={({ lat, lng }) => setHome({ lat, lng })}>
           <Opens at={home} map={map} />
           <MapMarker at={home} alt={alt} draggable onDrop={({ lat, lng }) => setHome({ lat, lng })}>
             <div className="sitl-home"><HeadingDial at={home} alt={alt} heading={heading} onChange={setHeading} /><HomeMark tip="Home. Click on the map, or drag this, to put it somewhere else" /></div>
