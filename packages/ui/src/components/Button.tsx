@@ -6,7 +6,7 @@ import { cx } from './cx.ts'
 type ButtonBase = Omit<ComponentProps<'button'>, 'type'>
 export interface ButtonProps extends ButtonBase {
   /**
-   * `primary` is the surface's one main action; `accent` the blue fill; `danger` the red fill (Write Params, Stop);
+   * `primary` is the surface's one main action; `accent` the blue fill; `danger` the red fill (Write, Stop);
    * `danger-text` a quiet button with red text (Delete); `ghost` has no fill; `go` the green fill of what starts something that
    * `danger` then stops (TP's StartStopButton: Start and Stop, Record HUD and Stop Recording).
    */
@@ -15,7 +15,7 @@ export interface ButtonProps extends ButtonBase {
   icon?: IconName | undefined
   /** shows a spinner and takes no presses */
   busy?: boolean
-  /** a number in a badge: "Write Params 3" */
+  /** a number in a badge: "Write 3" */
   count?: number | undefined
   /** shown on hover */
   tip?: string | undefined
@@ -32,6 +32,14 @@ export function Button({ variant = 'default', size = 'normal', icon, busy, count
     </button>
   )
 }
+
+type PairProps = Pick<ButtonProps, 'busy' | 'disabled' | 'tip' | 'onClick' | 'className'> & { 'data-autofocus'?: true | undefined }
+/** The one Refresh, and PLAN's Read: the same color, weight and height everywhere, and at the left of Write where there is one. */
+export const RefreshButton = ({ children = 'Refresh', className, ...rest }: PairProps & { children?: string }) => <Button variant="accent" className={cx('rf', className)} {...rest}>{children}</Button>
+/** The one Write, of what goes to the vehicle: red, with how many changes wait where that is known. */
+export const WriteButton = ({ busy, count, className, ...rest }: PairProps & { count?: number | undefined }) => (
+  <Button variant="danger" className={cx('wr', className)} busy={busy ?? false} count={busy ? undefined : count || undefined} {...rest}>{busy ? 'Writing' : 'Write'}</Button>
+)
 
 export interface IconButtonProps extends ButtonBase {
   icon: IconName

@@ -3,7 +3,7 @@ import type { Choice } from '@tgcs/core/params/choices.ts'
 import { isBitSet, toggleBit } from '@tgcs/core/params/choices.ts'
 import { roundFloat } from '@tgcs/core/params/param.ts'
 import { kindOf, limitsOf, unitOf, type ShownRow } from '@tgcs/core/tuning/changes.ts'
-import { Button, Checkbox, confirm, cx, Icon, NumberField, Popover, Select } from '../../../components/index.ts'
+import { Checkbox, confirm, cx, Icon, NumberField, Popover, RefreshButton, Select, WriteButton } from '../../../components/index.ts'
 import { useShortcut } from '../../../shell/shortcuts.ts'
 import type { Waiting } from './use-changes.ts'
 
@@ -48,7 +48,7 @@ export function RowInput({ shown, waiting: w, locked, label, onFocus, big }: { s
   )
 }
 
-/** The bar at the foot: Write Params first, then Refresh, the page's own, and how it stands. */
+/** The bar at the foot: Refresh, then Write, the page's own, and how it stands. */
 export function Foot({ waiting: w, onWrite, onRefresh, note, children }: { waiting: Waiting; onWrite(): void; onRefresh(): void; note?: string | undefined; children?: ReactNode }) {
   useShortcut('Ctrl+S', 'Write the changed parameters', () => {
     // what is still being typed counts
@@ -58,8 +58,8 @@ export function Foot({ waiting: w, onWrite, onRefresh, note, children }: { waiti
   const { text, tone } = w.state
   return (
     <div className="tn-foot">
-      <Button variant="danger" onClick={onWrite} disabled={w.changes.size === 0 || w.busy} tip="Send the changes to the vehicle">Write Params</Button>
-      <Button icon="refresh" onClick={onRefresh} disabled={w.busy}>Refresh</Button>
+      <RefreshButton onClick={onRefresh} disabled={w.busy} />
+      <WriteButton onClick={onWrite} disabled={w.changes.size === 0 || w.busy} tip="Send the changes to the vehicle" />
       {children}
       <span className={cx('b el', tone === 'changed' ? 'gn' : tone === 'wrong' ? 'rd' : 't2')} role="status">{text}</span>
       {note !== undefined && <span className="yl el">{note}</span>}

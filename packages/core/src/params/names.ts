@@ -52,7 +52,7 @@ const isEnable = (name: string): boolean => name.endsWith('ENABLE')
 export const sortEnables = (names: Iterable<string>): string[] =>
   [...names].sort((a, b) => Number(isEnable(b)) - Number(isEnable(a)) || compareNames(a, b))
 /**
- * The order Write Params sends changes in: enables, the rest, and the system ID after them all, also after those written
+ * The order Write sends changes in: enables, the rest, and the system ID after them all, also after those written
  * by name.
  */
 export function writeOrder(names: Iterable<string>): { first: string[]; systemIds: string[] } {

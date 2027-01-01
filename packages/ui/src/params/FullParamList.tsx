@@ -5,7 +5,7 @@ import { formatParam } from '@tgcs/core/params/files.ts'
 import type { ParamNode } from '@tgcs/core/params/names.ts'
 import type { ParamRow } from '@tgcs/core/params/table.ts'
 import {
-  Button, cx, Dialog, EmptyState, IconButton, MenuButton, Icon, showMessage, Splitter, toClipboard, Tree, useContextMenu, VirtualTable, type Column, type MenuEntry, type TreeNode, type VirtualTableHandle,
+  Button, cx, Dialog, EmptyState, Icon, IconButton, MenuButton, RefreshButton, showMessage, Splitter, toClipboard, Tree, useContextMenu, VirtualTable, WriteButton, type Column, type MenuEntry, type TreeNode, type VirtualTableHandle,
 } from '../components/index.ts'
 import { useShortcut } from '../shell/shortcuts.ts'
 import { useForm } from '../stores/form.ts'
@@ -264,9 +264,9 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
             ...(hasDefaults ? [{ label: 'Not Default', checked: only === 'nonDefault', onSelect: () => toggle('nonDefault') }] : []),
           ]}><Icon name="filter" size={20} /></MenuButton>
           <span className="grow" />
-          {!tight && <Button size="small" variant="accent" icon="refresh" className="reads" disabled={!online} onClick={refresh}>Refresh</Button>}
+          {!tight && <RefreshButton disabled={!online} onClick={refresh} />}
           {roomy && changes > 0 && <IconButton icon="undo" label="Discard Changes" onClick={discard} />}
-          <Button size="small" variant="danger" icon="ul" className="writes" disabled={!online || changes === 0} busy={t.writing} count={changes > 0 && !t.writing ? changes : undefined} onClick={write}>{t.writing ? 'Writing' : 'Write'}</Button>
+          <WriteButton disabled={!online || changes === 0} busy={t.writing} count={changes} onClick={write} />
           <MenuButton className="ib dots" label="More" placement="below-end" entries={more}><Icon name="morev" /></MenuButton>
         </div>
         <Splitter id={embedded ? 'params-groups-fly' : 'params-groups'} direction="across" initial={140} min={90} minOther={240} label="Groups" open={groups} flush>
@@ -277,7 +277,7 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
       </div>
       {phone && sheet && current && <Dialog title={current.name} onClose={() => setSheet(false)} footer={<>
         {current.defaultText !== undefined && !current.meta?.readOnly && <Button size="large" disabled={current.defaultText === current.text} onClick={() => void change(table, current.name, current.defaultText!)}>Default</Button>}
-        <Button size="large" variant="primary" disabled={!online || changes === 0} busy={t.writing} onClick={() => { write(); setSheet(false) }}>{changes > 1 ? `Write ${changes} changes` : `Write ${current.text}`}</Button>
+        <WriteButton disabled={!online || changes === 0} busy={t.writing} count={changes > 1 ? changes : undefined} onClick={() => { write(); setSheet(false) }} />
       </>}><div className="param-list tparam col g12"><ParamDetail table={table} row={current} onVehicle={params.get(current.name)?.value ?? current.value} offline={!vehicle} /></div></Dialog>}
       {!embedded && !phone && current && <aside className="detail col g12" aria-label={current.name}><ParamDetail table={table} row={current} onVehicle={params.get(current.name)?.value ?? current.value} offline={!vehicle} /></aside>}
     </div>

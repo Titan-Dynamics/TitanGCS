@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import type { VehicleInfo } from '@tgcs/core/api/link.ts'
 import type { ParamMeta } from '@tgcs/core/params/metadata.ts'
 import { roundFloat, type Param } from '@tgcs/core/params/param.ts'
-import { Button, confirm, cx, Field, Icon, LinkButton, Select } from '../components/index.ts'
+import { Button, confirm, cx, Field, Icon, LinkButton, Select, WriteButton } from '../components/index.ts'
 import { CONFIG_SECTION } from '../config/index.ts'
 import { flyTabs, isDisplayed, tabWords } from '../fly/tabs.tsx'
 import { openFlyTab } from '../fly/open-tab.ts'
@@ -259,7 +259,7 @@ function Editor({ name, value, meta, onDone }: ChangeProps) {
         }} />}
       {rangeOf(meta) && <span className={out ? 'yl s12' : 't3 s12'}>{out ? `Outside its range, ${rangeOf(meta)}` : `Range ${rangeOf(meta)}`}</span>}
       {meta?.rebootRequired && <span className="t3 s12">Takes effect after a reboot.</span>}
-      <div className="fx g6"><Button variant="primary" disabled={!Number.isFinite(number) || number === Number(shown)} onClick={write}>Write</Button><Button onClick={() => {
+      <div className="fx g6"><WriteButton disabled={!Number.isFinite(number) || number === Number(shown)} onClick={write} /><Button onClick={() => {
         setText(shown)
         onDone()
       }}>Cancel</Button></div>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { isFtpUri } from '@tgcs/core/camera/address.ts'
 import type { CameraInfo } from '@tgcs/core/camera/camera.ts'
 import type { CameraSettingRow, CameraSettingsView } from '@tgcs/core/camera/session.ts'
-import { Button, Dialog, Field, Select, showError, Slider } from '../components/index.ts'
+import { Button, Dialog, Field, RefreshButton, Select, showError, Slider } from '../components/index.ts'
 import { link, services } from '../stores/clients.ts'
 import { useCameras } from './gimbal.ts'
 
@@ -29,7 +29,7 @@ export function CameraSettings({ camera, onClose }: { camera: CameraInfo; onClos
   const id = key.split('/').slice(-2).join(':')
   return (
     <Dialog title={`Custom Settings — ${view?.model || camera.model || 'Camera'} (${id})`} width={780} onClose={onClose}
-      footer={<><Button icon="refresh" onClick={() => { setTurn((t) => t + 1) }}>Refresh</Button><Button onClick={onClose}>Close</Button></>}>
+      footer={<><RefreshButton onClick={() => { setTurn((t) => t + 1) }} /><Button onClick={onClose}>Close</Button></>}>
       <div className="col g6" style={{ minHeight: 160 }}>
         <p className="t2 m0" role="status">{text || view?.status}</p>
         {view?.rows.map((r) => <Setting key={r.name} row={r} set={set} />)}

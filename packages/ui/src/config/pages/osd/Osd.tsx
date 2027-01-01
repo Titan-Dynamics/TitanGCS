@@ -5,7 +5,7 @@ import type { OsdSlot } from '@tgcs/core/api/osd.ts'
 import { ANALOG, osdConfig, pasteLayout, screenGrid, screenInUse, slotOf, type OsdItem, type OsdScreen } from '@tgcs/core/osd/config.ts'
 import { describeOsd, osdStep, osdWithin, showsWhat } from '@tgcs/core/osd/describe.ts'
 import { roundFloat } from '@tgcs/core/params/param.ts'
-import { Button, Checkbox, confirm, cx, Field, NumberField, ProgressDialog, Select, showMessage, Splitter, Tabs, Tick } from '../../../components/index.ts'
+import { Button, Checkbox, confirm, cx, Field, NumberField, ProgressDialog, RefreshButton, Select, showMessage, Splitter, Tabs, Tick, WriteButton } from '../../../components/index.ts'
 import { link, useField, useSelectedKey, useSetting } from '../../../stores/index.ts'
 import { useShortcut } from '../../../shell/shortcuts.ts'
 import { useToken } from '../../../theme/tokens.ts'
@@ -269,8 +269,8 @@ function Osd({ vehicle }: { vehicle: string }) {
       <h1 className="h1">Onboard OSD</h1>
       {/* TP ConfigOSD.cs: from the left Refresh, Write, Discard Changes and Write changes live, and screens 5 and 6's at the right */}
       <div className="fx g6 wrap">
-        <Button icon="refresh" disabled={w.busy} onClick={() => void refresh()}>Refresh</Button>
-        <Button variant="danger" disabled={w.busy || w.changes.size === 0} count={w.changes.size || undefined} onClick={() => void write()}>Write</Button>
+        <RefreshButton disabled={w.busy} onClick={() => void refresh()} />
+        <WriteButton disabled={w.busy || w.changes.size === 0} count={w.changes.size} onClick={() => void write()} />
         <Button disabled={w.changes.size === 0 || w.busy} onClick={() => void confirm({ title: 'Discard Changes', text: 'Put back what the vehicle has?', action: 'Discard' }).then((yes) => { if (yes) w.clear() })}>Discard Changes</Button>
         <Checkbox checked={live} onChange={setLive} tip="Each change is written as it is made">Write changes live</Checkbox>
         <span className={cx('b grow', w.state.tone === 'changed' ? 'gn' : w.state.tone === 'wrong' ? 'rd' : 't2')} role="status">{w.state.text}</span>

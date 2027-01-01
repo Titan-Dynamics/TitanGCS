@@ -28,7 +28,7 @@ async function radioMayDrop(radio: VehicleInfo): Promise<boolean> {
   const armed = Object.values(useVehicles.getState().vehicles).filter((v) => v.linkId === radio.linkId && isArmed(v))
   if (armed.length === 0) return true
   return confirm({
-    title: 'Write Params', danger: true, action: 'Write',
+    title: 'Write', danger: true, action: 'Write',
     text: `${armed.map(vehicleName).join(', ')} on this link ${armed.length > 1 ? 'are' : 'is'} armed. Writing the TitanLRS ${radio.radio}'s parameters can drop the link.`,
   })
 }
@@ -71,7 +71,7 @@ export async function saveParamFile(name: string, text: string): Promise<void> {
   }
 }
 
-/** Puts a file's values in the table for Write Params to send. With no vehicle they are the table. */
+/** Puts a file's values in the table for Write to send. With no vehicle they are the table. */
 export async function loadIntoTable(t: OpenTable, vehicle: VehicleInfo | undefined, dropped?: File): Promise<void> {
   const file = dropped ? await parse(dropped.name, await dropped.text()) : await openParamFile('Load')
   if (!file) return
@@ -149,14 +149,14 @@ async function finish(vehicle: VehicleInfo, w: Written, taken: Iterable<string>)
 async function sendAll(vehicle: VehicleInfo, values: Values): Promise<Written> {
   const w = nothingYet(vehicle)
   const taken: string[] = []
-  await withProgress('Write Params', ({ signal, onProgress }) => send(vehicle.key, values, w, signal, onProgress, (n, ok) => ok && taken.push(n)), { delay: 400 })
+  await withProgress('Write', ({ signal, onProgress }) => send(vehicle.key, values, w, signal, onProgress, (n, ok) => ok && taken.push(n)), { delay: 400 })
   await finish(vehicle, w, taken)
   return w
 }
 /** What became of it, when there is anything to say; then the list again, where it no longer is what the vehicle has. */
 async function say(vehicle: VehicleInfo, w: Written): Promise<void> {
   const report = writeReport(w)
-  const answer = report && (await showReport('Write Params', report.message, report.sections, report.offerReboot ? 'Reboot' : undefined))
+  const answer = report && (await showReport('Write', report.message, report.sections, report.offerReboot ? 'Reboot' : undefined))
   if (answer?.second) await rebootAutopilot(vehicle.key, { asked: true })
   else if (w.countChanged && !w.armed && isOnline(vehicle)) await download(vehicle)
 }
@@ -175,7 +175,7 @@ export async function writeTable(t: OpenTable, vehicle: VehicleInfo | undefined)
   }
   t.setWriting(true)
   try {
-    await withProgress('Write Params', async ({ signal, onProgress: progress }) => {
+    await withProgress('Write', async ({ signal, onProgress: progress }) => {
       await send(vehicle.key, plan.first, w, signal, progress, each)
       if (plan.byName.size > 0 && !w.canceled && isOnline(vehicle)) {
         try {
@@ -221,7 +221,7 @@ export async function refreshParams(vehicle: VehicleInfo | undefined, t?: OpenTa
   t?.table.revert()
   return true
 }
-/** Changes in a table that Write Params would send. */
+/** Changes in a table that Write would send. */
 export const pending = (t: OpenTable): number => t.table.changes.size + t.table.writePlan.byName.size
 
 /** TP's Commit Params and Ctrl+Y: MAV_CMD_PREFLIGHT_STORAGE. */

@@ -2,7 +2,7 @@
 import './dataflash.css'
 import { useState } from 'react'
 import type { VehicleLog } from '@tgcs/core/api/logs.ts'
-import { Button, Checkbox, cx, Icon, LinkButton, MenuButton, ProgressBar, showError, VirtualTable, type Column, type MenuEntry } from '../components/index.ts'
+import { Button, Checkbox, cx, Icon, LinkButton, MenuButton, ProgressBar, RefreshButton, showError, VirtualTable, type Column, type MenuEntry } from '../components/index.ts'
 import { sizeText } from '../fly/tlogs/log-index.ts'
 import { desktop, useField, useSelectedKey } from '../stores/index.ts'
 import { can, inBrowser } from '../stores/browser.ts'
@@ -65,7 +65,7 @@ export default function DataflashLogs() {
         <Button size="small" tip="Open the folder the logs download to" onClick={folder}>Log folder</Button>
         <MenuButton className="btn sm" label="The log index, and converting, analyzing and geotagging with logs" entries={tools}>Tools<Icon name="down" size={12} /></MenuButton>
         <span className="grow" />
-        <Button size="small" variant="primary" icon="refresh" disabled={!idle || vehicle === undefined} tip="Get the list of logs on the vehicle" onClick={() => void listLogs()}>Refresh</Button>
+        <RefreshButton disabled={!idle || vehicle === undefined} tip="Get the list of logs on the vehicle" onClick={() => void listLogs()} />
       </div>
       {vehicle === undefined ? <div className="col grow"><NoVehicle /></div> : <>
         <div className="fx g6 wrap">

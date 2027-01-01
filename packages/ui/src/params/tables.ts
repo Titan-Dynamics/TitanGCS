@@ -16,7 +16,7 @@ export class OpenTable {
   readonly table: ParamTable
   /** grows with every change of what it shows */
   version = 0
-  /** Write Params is at work */
+  /** Write is at work */
   writing = false
   #from: ReadonlyMap<string, Param> | undefined
   #meta: (name: string) => ParamMeta | undefined = () => undefined

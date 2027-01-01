@@ -41,8 +41,8 @@ export function TouchPlan({ profile }: { profile: MissionProfile | undefined }) 
         ) : (
           <div className="trow">
             <button type="button" className="tcmd" onClick={() => { setTall(false); useTouchPlan.setState({ adding: true }) }}><Icon name="plus" size={18} />Add</button>
-            <button type="button" className="tcmd" disabled={!can} onClick={() => void readPlan()}><Icon name="dl" size={18} />Read</button>
-            <button type="button" className="tcmd write" disabled={!can} onClick={() => void writePlan()}><Icon name="ul" size={18} />Write</button>
+            <button type="button" className="tcmd read" disabled={!can} onClick={() => void readPlan()}>Read</button>
+            <button type="button" className="tcmd write" disabled={!can} onClick={() => void writePlan()}>Write</button>
           </div>
         ))}
       </div>

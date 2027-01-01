@@ -4,7 +4,7 @@ import rules from '../../../../../core/data/SerialOptionRules.json'
 import { applyRule, crowded, mavlinkPorts, parseUarts, portsOf, speedText, type SerialRules } from '@tgcs/core/setup/serial.ts'
 import type { Write } from '@tgcs/core/setup/types.ts'
 import { useMeta } from '../../../params/index.ts'
-import { Button, Card, Checkbox, cx, IconButton, KeyValue, NumberField, Popover, Select, showError } from '../../../components/index.ts'
+import { Button, Card, Checkbox, cx, IconButton, KeyValue, NumberField, Popover, RefreshButton, Select, showError, WriteButton } from '../../../components/index.ts'
 import { link, useParams, useSelectedKey } from '../../../stores/index.ts'
 import { About, RebootButton, Said, SetupPage, writeAll } from './parts.tsx'
 
@@ -71,9 +71,8 @@ export default function Serial() {
   }
   return (
     <SetupPage title="Serial Ports" width={1100} actions={<div className="fx g8">
-      <Button size="small" variant="accent" icon="refresh" busy={reading} disabled={!key || ports.length === 0} onClick={refresh}>Refresh</Button>
-      {/* as the Parameters page's: red, with how many there are to write */}
-      <Button size="small" variant="danger" icon="ul" disabled={!key || waiting.length === 0} busy={writing} count={waiting.length > 0 && !writing ? waiting.length : undefined} onClick={() => void write()}>{writing ? 'Writing' : 'Write'}</Button>
+      <RefreshButton busy={reading} disabled={!key || ports.length === 0} onClick={refresh} />
+      <WriteButton disabled={!key || waiting.length === 0} busy={writing} count={waiting.length} onClick={() => void write()} />
       {waiting.length > 0 && !writing && <IconButton icon="undo" label="Discard Changes" onClick={() => { setEdits(new Map()); setSaid(undefined) }} />}
     </div>}>
       {ports.length === 0 ? <About>No serial ports</About> : <div className="cards" style={{ '--least': '300px' } as CSSProperties}>

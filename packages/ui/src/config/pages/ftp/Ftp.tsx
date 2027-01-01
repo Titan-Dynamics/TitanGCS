@@ -1,7 +1,7 @@
 import './ftp.css'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { FtpProgress } from '@tgcs/core/api/ftp.ts'
-import { Button, confirm, cx, Icon, IconButton, LinkButton, ProgressBar, prompt, showMessage, useContextMenu, type MenuEntry } from '../../../components/index.ts'
+import { Button, confirm, cx, Icon, IconButton, LinkButton, ProgressBar, prompt, RefreshButton, showMessage, useContextMenu, type MenuEntry } from '../../../components/index.ts'
 import { folderFor } from '../../../stores/folder.ts'
 import { desktop, link, useSelectedKey } from '../../../stores/index.ts'
 import { badName, crumbs, dateText, deleteQuestion, entriesOf, joinPath, parentOf, sizeText, sorted, summary, typeOf, uploadOf, type Entry, type SortBy, type Upload } from './files.ts'
@@ -184,7 +184,7 @@ function Files({ vehicle }: { vehicle: string }) {
             <span key={c.path} className="fx g8">{i > 0 && <span className="t3">/</span>}<button type="button" className="b" aria-current={i === all.length - 1 ? 'location' : undefined} disabled={busy} onClick={() => void open(c.path)}>{c.name}</button></span>
           ))}
         </nav>
-        <Button icon="refresh" onClick={() => void open(folder)} disabled={busy} tip="F5">Refresh</Button>
+        <RefreshButton onClick={() => void open(folder)} disabled={busy} tip="F5" />
       </div>
       <div className={cx('tb ftp', over && 'over')} onContextMenu={(e: MouseEvent) => menu.onContextMenu(e)}
         onDragOver={(e) => {

@@ -91,7 +91,7 @@ test('a TitanLRS TX and RX are shown with their link, and chosen from it for the
     await grid.getByRole('textbox', { name: 'TX_POWER' }).fill('50')
     await page.keyboard.press('Enter')
     await list.getByRole('button', { name: 'Write' }).click()
-    const ask = page.getByRole('alertdialog', { name: 'Write Params' })
+    const ask = page.getByRole('alertdialog', { name: 'Write', exact: true })
     await expect(ask).toContainText("Fixed wing on this link is armed. Writing the TitanLRS TX's parameters can drop the link.")
     await ask.getByRole('button', { name: 'Cancel' }).click()
     await page.waitForTimeout(500)

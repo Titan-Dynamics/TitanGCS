@@ -125,7 +125,7 @@ export class ParamTable {
 
   // ---- changes ----
 
-  /** What was typed for one: a number, or a sum. Nothing is sent before Write Params. */
+  /** What was typed for one: a number, or a sum. Nothing is sent before Write. */
   setText(name: string, text: string, acceptOutOfRange = false): SetResult {
     let value = evaluate(text)
     // a servo's direction before it was RCn_REVERSED: 0 isn't one

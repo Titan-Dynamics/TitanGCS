@@ -11,11 +11,8 @@
 [data-form="full"] .param-list .tools>.dots{width:18px}
 /* the filter, while there is one */
 .param-list .tools>.lit{color:var(--cy)}
-/* Refresh and Write, as PLAN's Read and Write (plan.css) */
-.param-list .tools>:is(.reads,.writes){font-weight:var(--w7)}
-.param-list .tools>.reads{background:var(--tk-planTool-primary);color:var(--tk-planTool-primaryText)}
-.param-list .tools>.writes{background:var(--tk-planTool-write);color:var(--tk-planTool-writeText)}
-.param-list .tools>.writes:hover:not(:disabled){background:var(--tk-planTool-writeHover);filter:none}
+/* the search is apart from what is before it */
+.param-list .tools>.btn+.find{margin-left:8px}
 .param-list .groups{height:100%;padding:6px 4px 8px;gap:0;background:var(--k);--under:var(--k)}
 .param-list .vt .row>.c>.col{min-width:0}
 .param-list .val{display:block;width:100%;text-align:right;overflow:hidden;text-overflow:ellipsis}

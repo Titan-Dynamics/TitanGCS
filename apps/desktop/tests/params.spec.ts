@@ -109,7 +109,7 @@ test('search, groups, filters, favorites and editing in the table', async ({ sta
   await expect(list.getByRole('grid')).toHaveAttribute('aria-rowcount', '4')
   await page.keyboard.press('ControlOrMeta+s')
   // BATT_MONITOR needs a reboot, which isn't offered to a quad in the air
-  const told = page.getByRole('dialog', { name: 'Write Params' })
+  const told = page.getByRole('dialog', { name: 'Write', exact: true })
   await expect(told).toContainText('Reboot to apply some of the changes.')
   await expect(told.getByRole('button', { name: 'Reboot' })).toHaveCount(0)
   await told.getByRole('button', { name: 'OK' }).click()

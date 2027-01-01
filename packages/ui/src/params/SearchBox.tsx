@@ -27,7 +27,7 @@ export function SearchBox({ value, onChange, suggest, label, width }: { value: s
     e.stopPropagation()
   }
   return (
-    <div ref={box} style={{ flex: `0 1 ${typeof width === 'number' ? `${width}px` : width ?? 'auto'}`, minWidth: 110 }}>
+    <div ref={box} className="find" style={{ flex: `0 1 ${typeof width === 'number' ? `${width}px` : width ?? 'auto'}`, minWidth: 110 }}>
       <Field
         icon="search" clearable value={value} placeholder="Search" aria-label={label} role="combobox" aria-expanded={names.length > 0} aria-controls={id} aria-autocomplete="list"
         aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined} onKeyDown={keys} onBlur={() => setOpen(false)}

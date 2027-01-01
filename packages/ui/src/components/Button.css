@@ -7,7 +7,14 @@
 .btn.dt{color:var(--rd)}
 .btn.lg{height:38px;padding:0 16px;font-size:14px}
 .btn.sm{height:26px;padding:0 9px;font-size:12px;border-radius:var(--r2)}
+/* the one Refresh (PLAN's Read is the same) and the one Write, in the colors that a theme has for them */
+.btn.rf{background:var(--tk-planTool-primary);color:var(--tk-planTool-primaryText);font-weight:var(--w7)}
+.btn.wr{background:var(--tk-planTool-write);color:var(--tk-planTool-writeText)}
+[data-form="full"] .btn:is(.rf,.wr){font-size:12px}
+/* what is small beside one of them is as high as it */
+[data-form="full"] .fx:has(>:is(.rf,.wr))>:is(.btn,.fld).sm{height:30px;border-radius:var(--r-fld)}
 .btn:hover:not(:disabled){filter:brightness(1.12)}
+.btn.wr:hover:not(:disabled){background:var(--tk-planTool-writeHover);filter:none}
 .btn:active:not(:disabled){filter:brightness(.92)}
 [data-theme="light"] .btn:hover:not(:disabled){filter:brightness(.96)}
 .btn:disabled,.ib:disabled,.lk:disabled{opacity:.45}

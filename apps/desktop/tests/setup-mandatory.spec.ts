@@ -113,7 +113,7 @@ test.describe('what the pages do', () => {
     await expect(view.getByRole('row', { name: 'INS_GYRO_FILTER' })).toContainText('46')
     expect((await calls(page)).includes('params.write')).toBe(false)
     await view.getByRole('checkbox', { name: 'Write BATT_LOW_VOLT' }).click()
-    await view.getByRole('button', { name: 'Write the ticked ones' }).click()
+    await view.getByRole('button', { name: 'Write', exact: true }).click()
     await expect(view.getByText(/parameters were written/)).toBeVisible()
     await expect(view.getByRole('row', { name: 'INS_GYRO_FILTER' })).toContainText('The same')
     await expect(view.getByRole('row', { name: 'BATT_LOW_VOLT' })).not.toContainText('The same')

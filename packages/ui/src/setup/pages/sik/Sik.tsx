@@ -107,7 +107,7 @@ export default function Sik() {
       const { board } = await link.call('sik.identify', { way: way! }, o)
       return services.call('firmware.radio', path ? { path } : { board, beta: from === 'beta' }, o)
     })
-    if (!got || !(await confirm({ title: 'Firmware', text: `Write ${got.name} to the radio?`, action: 'Write firmware', danger: true }))) return
+    if (!got || !(await confirm({ title: 'Firmware', text: `Write ${got.name} to the radio?`, action: 'Write', danger: true }))) return
     const r = await working('Firmware', (o) => link.call('sik.program', { way: way!, name: got.name, data: got.data }, o).then(() => true), { sure: (p) => p.percent >= 0 })
     setPair(undefined)
     if (r) await showMessage('Firmware', 'The firmware is written. Load the settings to see that the radio works.')

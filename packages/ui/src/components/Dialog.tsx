@@ -3,7 +3,7 @@ import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type K
 import { useLeave } from '../theme/motion.ts'
 import { can } from '../stores/browser.ts'
 import { useForm } from '../stores/form.ts'
-import { Button, IconButton, type ButtonProps } from './Button.tsx'
+import { Button, IconButton, WriteButton, type ButtonProps } from './Button.tsx'
 import { Checkbox } from './Checkbox.tsx'
 import { Field } from './Field.tsx'
 import { ProgressBar } from './ProgressBar.tsx'
@@ -198,7 +198,7 @@ const copyKeys = (title: string, text: string, copy: ((text: string) => void) | 
 export interface ConfirmDialogProps {
   title: string
   text: string
-  /** what the main button does, by name: "Arm", "Write Params" */
+  /** what the main button does, by name: "Arm", "Write" */
   action: string
   cancel?: string
   danger?: boolean
@@ -214,7 +214,8 @@ export function ConfirmDialog({ title, text, action, cancel = 'Cancel', danger, 
       title={title} width={420} alert onClose={() => onAnswer(false, true)} onKeyDown={copyKeys(title, text, copy)}
       footer={<>
         {/* Enter does not press a dangerous one by itself */}
-        <Button variant={danger ? 'danger' : 'primary'} data-autofocus={danger ? undefined : true} onClick={() => onAnswer(true, again)}>{action}</Button>
+        {action === 'Write' ? <WriteButton data-autofocus={danger ? undefined : true} onClick={() => onAnswer(true, again)} />
+          : <Button variant={danger ? 'danger' : 'primary'} data-autofocus={danger ? undefined : true} onClick={() => onAnswer(true, again)}>{action}</Button>}
         <Button data-autofocus={danger ? true : undefined} onClick={() => onAnswer(false, true)}>{cancel}</Button>
         <span className="grow" />
         {askAgain && <Checkbox small checked={again} onChange={setAgain}>Show me again</Checkbox>}

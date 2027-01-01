@@ -1,7 +1,7 @@
 import './tlogs.css'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Button, cx, EmptyState, Icon, LinkButton, Segmented, Select, showError, Slider, Unavailable } from '../../components/index.ts'
+import { Button, cx, EmptyState, Icon, LinkButton, RefreshButton, Segmented, Select, showError, Slider, Unavailable } from '../../components/index.ts'
 import DataflashLogs from '../../logs/DataflashLogs.tsx'
 import { browseLog } from '../../logs/open.tsx'
 import { convertTo } from '../../logs/run.ts'
@@ -88,7 +88,7 @@ function TelemetryLogs() {
         <Button size="small" disabled={!pickedPath && !info} tip="Make a KML, GPX, CSV or other file of it" onClick={() => convertTo('kmz', [pickedPath ?? info!.file])}>Convert</Button>
         <Button size="small" tip="Open the log folder, at the log picked" onClick={() => void (pickedPath ? desktop.call('shell.showItem', { path: pickedPath }) : desktop.call('shell.openDataFolder', { folder: 'logs' })).catch(problem('Log folder'))}>Log folder</Button>
         <Button size="small" busy={opening} tip="Play a telemetry log from anywhere" onClick={() => void load()}>Load Log</Button>
-        <Button size="small" variant="primary" icon="refresh" tip="Look through the log folder again" onClick={scan}>Refresh</Button>
+        <RefreshButton tip="Look through the log folder again" onClick={scan} />
       </div>
       <div className="tb">
         <div className="hd cap"><span className="grow">Log</span><span className="sys">System</span><span className="len">Length</span><span className="sz">Size</span></div>

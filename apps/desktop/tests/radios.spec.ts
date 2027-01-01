@@ -68,7 +68,7 @@ test('loads, copies, saves and reprograms a pair of SiK radios', async ({ starte
     await page.getByRole('button', { name: 'Upload From a File' }).click()
     await expect(told).toContainText('Write radio.ihx to the radio', { timeout: 30_000 })
     expect(local.erased).toBe(false)
-    await told.getByRole('button', { name: 'Write firmware' }).click()
+    await told.getByRole('button', { name: 'Write', exact: true }).click()
     await expect(told).toContainText('The firmware is written.', { timeout: 30_000 })
     expect(local.flash.size).toBe(300)
   } finally {

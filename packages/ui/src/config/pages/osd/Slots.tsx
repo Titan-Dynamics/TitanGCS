@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { OsdSlot, OsdSlotChange } from '@tgcs/core/api/osd.ts'
 import { SLOT_TYPES } from '@tgcs/core/osd/describe.ts'
 import type { Param } from '@tgcs/core/params/param.ts'
-import { Button, Combobox, Dialog, NumberField, Select, showMessage } from '../../../components/index.ts'
+import { Button, Combobox, Dialog, NumberField, Select, showMessage, WriteButton } from '../../../components/index.ts'
 import { link } from '../../../stores/index.ts'
 
 const types = SLOT_TYPES.map((label, value) => ({ value: value as number, label }))
@@ -34,7 +34,7 @@ export function Slots({ vehicle, slots, params, value, onDone, onClose }: {
   }
   return (
     <Dialog title="Screen 5 and 6 Parameters" width={860} onClose={at === undefined ? onClose : () => undefined} footer={<>
-      <Button variant="danger" busy={at !== undefined} disabled={changed.length === 0 || bad !== undefined} onClick={() => void write()}>Write and Refresh</Button>
+      <WriteButton busy={at !== undefined} disabled={changed.length === 0 || bad !== undefined} onClick={() => void write()} />
       <Button onClick={onClose} disabled={at !== undefined}>Close</Button>
       <span className="grow t2" role="status">{at ?? (bad ? `The vehicle has no ${bad.name}` : changed.length > 0 ? `${changed.length} changed` : '')}</span>
     </>}>

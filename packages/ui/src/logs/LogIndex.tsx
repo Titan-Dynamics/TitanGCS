@@ -4,7 +4,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { LogIndexEntry } from '@tgcs/core/api/services-logs.ts'
 import { durationText, typeFolderName } from '@tgcs/core/logs/index-text.ts'
 import { shortDateText } from '@tgcs/core/util/time.ts'
-import { Button, Checkbox, confirm, EmptyState, Field, ProgressBar, showMessage, toClipboard, useContextMenu, VirtualTable, type Column } from '../components/index.ts'
+import { Button, Checkbox, confirm, EmptyState, Field, ProgressBar, RefreshButton, showMessage, toClipboard, useContextMenu, VirtualTable, type Column } from '../components/index.ts'
 import { modeColor } from '../fly/summary/facts.ts'
 import { sizeText } from '../fly/tlogs/log-index.ts'
 import { pickProvider, useProviders } from '../map/index.ts'
@@ -142,7 +142,7 @@ export default function LogIndex() {
           <Button size="small" onClick={() => void chooseFolder('Choose Folder').then((p) => p && look(p))}>Choose Folder</Button></>}
         <span className="t2 s12 el">{(folder ?? root) && `${folder ?? root} and the folders under it`}</span><span className="grow" />
         <Field icon="search" small clearable width={220} aria-label="Search logs" placeholder="Search logs" value={search} onChange={setSearch} />
-        <Button size="small" icon="refresh" disabled={busy !== undefined} onClick={scan}>Refresh</Button>
+        <RefreshButton disabled={busy !== undefined} onClick={scan} />
       </div>
       <div className="col grow" onContextMenu={menu.onContextMenu}>
         <VirtualTable label="Logs" rows={shown} columns={columns} rowKey={(l) => l.path} rowHeight={72} selected={at} onSelect={(l) => setAt(l.path)} onActivate={(l) => !l.damaged && openLog(l.path)} onRowContextMenu={(l) => { pressed.current = l }} rowClass={(l) => (l.damaged ? 'bad' : undefined)}

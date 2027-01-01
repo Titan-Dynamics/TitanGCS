@@ -19,11 +19,6 @@
 .plan-tools>button{height:30px;border-radius:var(--r3);box-shadow:var(--line-glass)}
 .plan-tools .ptool{display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--tk-planTool-background);font-size:12px;font-weight:var(--w7);white-space:nowrap}
 .plan-tools .ptool:hover:not(:disabled),.plan-tools .method:hover,.plan-tools .ib:hover:not(:disabled){background:linear-gradient(var(--tk-planTool-hover),var(--tk-planTool-hover)),var(--tk-planTool-background)}
-.plan-tools .ptool.pri,.plan-tools .ptool.pri:hover:not(:disabled){background:var(--tk-planTool-primary);color:var(--tk-planTool-primaryText)}
-/* the one that changes the vehicle: TuningLayout.StyleWrite has it in red */
-.plan-tools .ptool.write{background:var(--tk-planTool-write);color:var(--tk-planTool-writeText)}
-.plan-tools .ptool.write:hover:not(:disabled){background:var(--tk-planTool-writeHover)}
-.plan-tools .ptool.pri:hover:not(:disabled){filter:brightness(1.08)}
 .plan-tools .ptool:disabled{opacity:.45}
 .plan-tools .ib{width:30px;background:var(--tk-planTool-background)}
 .plan-tools .method{padding:0 8px 0 10px;background:var(--tk-planTool-background);color:var(--t1)}
@@ -144,6 +139,6 @@
 .plan-empty{padding:18px 8px;max-width:420px}
 .plan-rules{max-height:180px;overflow:auto;background:var(--p2);border-radius:var(--r3);padding:2px}
 /* by the map's own width: the table may be beside it */
-@container (max-width:920px){.plan-tools .ptool span{display:none}.plan-tools .ptool{padding:0 8px}.plan-tools .ptool .kept{display:inline}}
+@container (max-width:920px){.plan-tools .ptool span{display:none}.plan-tools>:is(.ptool,.btn){padding:0 8px}}
 @container (max-height:460px){.plan-left{flex-direction:row}.plan-scale{display:none}}
 

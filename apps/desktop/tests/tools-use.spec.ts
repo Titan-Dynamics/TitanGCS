@@ -100,7 +100,7 @@ test.describe('one quad', () => {
     await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [p] }) }, file)
     await run('Restore Parameters')
     await expect(page.getByRole('alertdialog')).toContainText('Write the 2 parameters of back.param')
-    await answer(page, 'Restore Parameters', 'Write Params')
+    await answer(page, 'Restore Parameters', 'Write')
     await told(page, /Set 1 params[\s\S]*Failed to set 1:[\s\S]*NOT_HERE/)
     expect((await sent(page, 'params.write')).flatMap((p) => (p as { values: object[] }).values)).toContainEqual({ name: 'BATT_CAPACITY', value: 4321 })
   })

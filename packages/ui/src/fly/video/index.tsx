@@ -1,7 +1,7 @@
 import './video.css'
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { addressSource, pipelineSource, withScheme, type VideoSource } from '@tgcs/core/camera/stream.ts'
-import { Button, Card, Checkbox, cx, Field, MenuButton, Select, showError, type MenuEntry } from '../../components/index.ts'
+import { Button, Card, Checkbox, cx, Field, MenuButton, RefreshButton, Select, showError, type MenuEntry } from '../../components/index.ts'
 import { useNetwork } from '../../connection/auto-connect.ts'
 import { DesktopDownload } from '../../connection/DesktopDownload.tsx'
 import { keysText } from '../../shell/shortcut-list.ts'
@@ -170,7 +170,7 @@ function Pipeline({ value, onChange, onKey }: { value: string; onChange: (v: str
 function Devices({ devices: d }: { devices: ReturnType<typeof useCaptureDevices> }) {
   return (
     <>
-      <Line name="Device" more={<Button variant="accent" icon="refresh" onClick={d.refresh}>Refresh</Button>}>
+      <Line name="Device" more={<RefreshButton onClick={d.refresh} />}>
         <Select onCard label="Capture device" options={d.list.map((x) => ({ value: x.id, label: x.label }))} value={d.chosen?.id ?? ''} onChange={d.choose} placeholder={d.text} disabled={!d.list.length} width="100%" />
       </Line>
       <Line name="Format">

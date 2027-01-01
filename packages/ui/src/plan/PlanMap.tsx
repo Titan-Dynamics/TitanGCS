@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from
 import { TakLayer } from '../map/tak.tsx'
 import { PluginLayers } from '../plugins/parts.tsx'
 import type { MapMouseEvent } from 'maplibre-gl'
-import { Button, Disc, Icon, IconButton, Menu, type IconName, type MenuEntry } from '../components/index.ts'
+import { Button, Disc, Icon, IconButton, Menu, RefreshButton, WriteButton, type IconName, type MenuEntry } from '../components/index.ts'
 import { mapMode, setMapMode } from '../map/view-mode.ts'
 import { ModelLayer } from '../map/ModelLayer.tsx'
 import { MapType } from '../map/MapType.tsx'
@@ -177,8 +177,8 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
             </div>
             <span className="grow" />
             <div className="plan-tools">
-              <Tool icon="dl" label="Read" look="pri" worded disabled={!vehicle} onClick={() => void readPlan()} />
-              <Tool icon="ul" label="Write" look="write" worded disabled={!vehicle} onClick={() => void writePlan()} />
+              <RefreshButton disabled={!vehicle} onClick={() => void readPlan()}>Read</RefreshButton>
+              <WriteButton disabled={!vehicle} onClick={() => void writePlan()} />
               <Method onClick={show('How to write', methodEntries)} />
             </div>
           </div>}
@@ -230,9 +230,8 @@ function Method({ onClick }: { onClick(e: MouseEvent<HTMLElement>): void }) {
   useSetting('plan_write_fast', false)
   return <button type="button" className="fx g4 s12 b t2 method" aria-haspopup="menu" aria-label="How to write" onClick={onClick}>{transferMethod(type)}<Icon name="down" size={12} /></button>
 }
-/** `look`: Read in the accent, Write in red. */
-function Tool({ icon, label, look, worded, disabled, onClick }: { icon: IconName; label: string; look?: 'pri' | 'write'; /** keeps its word where there is little room */ worded?: boolean; disabled?: boolean; onClick(e: MouseEvent<HTMLElement>): void }) {
-  return <button type="button" className={`ptool${look ? ` ${look}` : ''}`} aria-label={label} data-tip={label} disabled={disabled} onClick={onClick}><Icon name={icon} size={15} /><span className={worded ? 'kept' : ''}>{label}</span></button>
+function Tool({ icon, label, disabled, onClick }: { icon: IconName; label: string; disabled?: boolean; onClick(e: MouseEvent<HTMLElement>): void }) {
+  return <button type="button" className="ptool" aria-label={label} data-tip={label} disabled={disabled} onClick={onClick}><Icon name={icon} size={15} /><span>{label}</span></button>
 }
 function Propagation() {
   usePlan()

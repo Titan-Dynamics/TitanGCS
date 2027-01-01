@@ -1,7 +1,7 @@
 import './maps.css'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { OfflineArea, OfflineAreaStats, OfflinePreview } from '@tgcs/core/api/services.ts'
-import { Button, cx, Dialog, EmptyState, IconButton, KeyValue, ProgressBar, prompt, Row, showError, showMessage, withProgress } from '../../components/index.ts'
+import { Button, cx, Dialog, EmptyState, IconButton, KeyValue, ProgressBar, prompt, RefreshButton, Row, showError, showMessage, withProgress } from '../../components/index.ts'
 import { ask } from '../../components/dialogs.tsx'
 import { reloadMap, showAreaOnMap, useMapArea } from '../../map/area.ts'
 import { useProviders } from '../../map/MapView.tsx'
@@ -192,7 +192,7 @@ export default function OfflineMaps() {
       </>}
       <div className="fx g6">
         <span className="s12 t2 grow" aria-live="polite">{cache ? `Cache: ${plural(cache.tiles, 'tile')}, ${formatSize(cache.bytes)}` : 'Cache: counting'}</span>
-        <IconButton icon="refresh" label="Refresh" onClick={() => {
+        <RefreshButton onClick={() => {
           setStats({})
           setCache(undefined)
           recount()

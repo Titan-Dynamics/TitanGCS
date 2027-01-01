@@ -1,7 +1,7 @@
 /** Dataflash logs of a companion computer (APSync), over SSH. TP Log/LogDownloadscp.cs. */
 import { useState } from 'react'
 import { KEY_CHANGED, type SshLog, type SshPlace } from '@tgcs/core/api/services-ssh-logs.ts'
-import { Button, Checkbox, confirm, EmptyState, Field, isCancel, Labeled, NumberField, showError, toast, VirtualTable, withProgress, type Column, type Work } from '../components/index.ts'
+import { Button, Checkbox, confirm, EmptyState, Field, isCancel, Labeled, NumberField, RefreshButton, showError, toast, VirtualTable, withProgress, type Column, type Work } from '../components/index.ts'
 import { sizeText } from '../fly/tlogs/log-index.ts'
 import { services, useSetting, writeSetting, readSetting } from '../stores/index.ts'
 import { openLog, showInFolder } from './open.tsx'
@@ -85,7 +85,7 @@ export default function SshLogs() {
       <div className="fx g8"><Labeled label="User" className="grow"><Field value={user} onChange={setUser} /></Labeled><Labeled label="Password" className="grow"><Field type="password" value={password} onChange={setPassword} /></Labeled></div>
       <Labeled label="Folder"><Field value={folder} onChange={setFolder} /></Labeled>
       <div className="fx g8">
-        <Button variant={logs ? 'default' : 'primary'} icon="refresh" disabled={!enough} onClick={() => void list()}>Refresh</Button>
+        <RefreshButton disabled={!enough} onClick={() => void list()} />
         <Button variant={logs ? 'primary' : 'default'} disabled={ticked.size === 0} count={ticked.size || undefined} onClick={() => void download(logs!.filter((l) => ticked.has(l.name)))}>Download</Button>
         <Button disabled={!logs?.length} onClick={() => void download(logs!)}>Download All</Button>
         <span className="grow" />

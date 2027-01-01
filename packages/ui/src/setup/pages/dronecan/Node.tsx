@@ -4,7 +4,7 @@ import type { CanFile } from '@tgcs/core/dronecan/files.ts'
 import type { CanParam } from '@tgcs/core/dronecan/params.ts'
 import { readParamFile } from '@tgcs/core/params/files.ts'
 import { useState } from 'react'
-import { Button, Checkbox, confirm, Field, NumberField, prompt, Segmented, Select, showError, showMessage, toClipboard, VirtualTable, working } from '../../../components/index.ts'
+import { Button, Checkbox, confirm, Field, NumberField, prompt, RefreshButton, Segmented, Select, showError, showMessage, toClipboard, VirtualTable, working, WriteButton } from '../../../components/index.ts'
 import { useMeta } from '../../../params/index.ts'
 import { can } from '../../../stores/browser.ts'
 import { folderFor } from '../../../stores/folder.ts'
@@ -36,7 +36,7 @@ function Params({ node }: { node: number }) {
   })
   const write = async () => {
     const todo = list.filter((p) => changes.has(p.name))
-    if (!(await confirm({ title: 'Write Parameters', text: `Write ${todo.length === 1 ? 'this parameter' : `these ${todo.length} parameters`} to ${nodeText(node)}?\n${todo.slice(0, 12).map((p) => `${p.name}: ${p.value} to ${changes.get(p.name)}`).join('\n') + (todo.length > 12 ? `\nand ${todo.length - 12} more` : '')}`, action: 'Write' }))) return
+    if (!(await confirm({ title: 'Write', text: `Write ${todo.length === 1 ? 'this parameter' : `these ${todo.length} parameters`} to ${nodeText(node)}?\n${todo.slice(0, 12).map((p) => `${p.name}: ${p.value} to ${changes.get(p.name)}`).join('\n') + (todo.length > 12 ? `\nand ${todo.length - 12} more` : '')}`, action: 'Write' }))) return
     const failed: string[] = []
     let saved = false
     await working(`Writing to node ${node}`, async ({ signal, onProgress }) => {
@@ -54,9 +54,9 @@ function Params({ node }: { node: number }) {
       onProgress({ percent: 100, text: 'Saving them in the node' })
       saved = await link.call('dronecan.saveParams', { node }, { signal })
     })
-    if (failed.length) await showError('Write Parameters', `Not written:\n${failed.join('\n')}`)
-    else if (saved) await showMessage('Write Parameters', 'The node has them, and keeps them. Some changes apply once the node has started again.')
-    else await showError('Write Parameters', "The node didn't say that it keeps them. They may be gone once it starts again.")
+    if (failed.length) await showError('Write', `Not written:\n${failed.join('\n')}`)
+    else if (saved) await showMessage('Write', 'The node has them, and keeps them. Some changes apply once the node has started again.')
+    else await showError('Write', "The node didn't say that it keeps them. They may be gone once it starts again.")
   }
   const load = async () => {
     const f = await desktop.call('file.open', { title: 'Load from file', filters: [{ name: 'Parameters', extensions: ['param', 'parm'] }] })
@@ -88,8 +88,8 @@ function Params({ node }: { node: number }) {
       {one && <div className="s12 t2" aria-label="About the parameter">{about?.description ?? one.name}{one.default !== undefined ? ` Default ${one.default}.` : ''}{one.min !== undefined && one.max !== undefined ? ` ${one.min} to ${one.max}.` : ''}
         {about?.values && <Select label={`${one.name} choices`} width="100%" value={Number(changes.get(one.name) ?? one.value)} options={about.values.all.map((x) => ({ value: x.value, label: `${x.value}: ${x.name}` }))} onChange={(v) => change(one, v)} />}</div>}
       <div className="fx g6 wrap">
-        <Button variant="primary" disabled={changes.size === 0} onClick={() => void write()}>Write Parameters</Button>
-        <Button icon="refresh" onClick={() => void read()}>Refresh</Button>
+        <RefreshButton onClick={() => void read()} />
+        <WriteButton disabled={changes.size === 0} count={changes.size} onClick={() => void write()} />
         <Button onClick={() => tell('Load from file', load())}>Load from file</Button>
         <Button onClick={() => tell('Save to file', save())}>Save to file</Button>
       </div>
@@ -148,7 +148,7 @@ function Files({ node }: { node: number }) {
         columns={[{ id: 'name', header: 'Name', width: 200, grow: true, render: (f) => (f.directory ? `${f.name}/` : f.name), sort: (f) => f.name }]} /></div>
       <div className="fx g6 wrap">
         <Button disabled={at === '/'} onClick={() => void list(at.replace(/\/[^/]+\/?$/, '') || '/')}>Up</Button>
-        <Button disabled={!one || one.directory} onClick={() => void download()}>Download</Button><Button onClick={() => void upload()}>Upload</Button><Button icon="refresh" onClick={() => void list(at)}>Refresh</Button>
+        <Button disabled={!one || one.directory} onClick={() => void download()}>Download</Button><Button onClick={() => void upload()}>Upload</Button><RefreshButton onClick={() => void list(at)} />
       </div>
     </div>
   )

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { afterTune, batteryTypes, initialTune, tuneDefaults, tuneError, type TuneInput } from '@tgcs/core/setup/initial-tune.ts'
 import type { Write } from '@tgcs/core/setup/types.ts'
 import { significant } from '@tgcs/core/util/number.ts'
-import { Button, Card, Checkbox, KeyValue, NumberField, Select, showMessage, Table, Tr } from '../../../components/index.ts'
+import { Button, Card, Checkbox, KeyValue, NumberField, Select, showMessage, Table, Tr, WriteButton } from '../../../components/index.ts'
 import { link, useParams, useSelectedKey, useSelectedVehicle } from '../../../stores/index.ts'
 import { About, isPlaneFirmware, LinkTo, Said, SetupPage } from './parts.tsx'
 
@@ -50,7 +50,7 @@ export default function InitialTune() {
               {there.map((w) => <Tr key={w.name} label={w.name} off={!differs(w)} cells={[differs(w) && <Checkbox key="t" label={`Write ${w.name}`} checked={!off.has(w.name)} onChange={(x) => { const n = new Set(off); if (x) n.delete(w.name); else n.add(w.name); setOff(n) }} />, <b key="n">{w.name}</b>, show(params.get(w.name)!.value), <b key="v" className={differs(w) ? 'gn' : ''}>{differs(w) ? show(w.value) : 'The same'}</b>]} />)}
             </Table>
             {absent.length > 0 && <About>Not on this vehicle: {absent.map((w) => w.name).join(', ')}.</About>}
-            <div className="fx g10"><span className="t2 grow">{ticked.length} ticked</span><Button variant="danger" disabled={ticked.length === 0} busy={busy} onClick={() => void write()}>Write the ticked ones</Button></div>
+            <div className="fx g10"><span className="t2 grow">{ticked.length} ticked</span><WriteButton disabled={ticked.length === 0} busy={busy} onClick={() => void write()} /></div>
             {said && <Said tone={said.ok ? 'good' : 'bad'}>{said.text}</Said>}
             {said?.ok && asked > 0 && <Card title="After the first flight"><ol className="about" style={{ paddingLeft: 18 }}>{afterTune(v).map((t) => <li key={t}>{t}</li>)}</ol></Card>}
           </>}

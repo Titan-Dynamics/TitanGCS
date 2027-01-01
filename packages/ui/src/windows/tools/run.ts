@@ -70,7 +70,7 @@ export async function restoreParameters(): Promise<void> {
   if (!file) return
   const values = readParamFile(file.text)
   if (!values.size) throw new Error(`There are no parameters in ${file.name}.`)
-  if (!(await confirm({ title: 'Restore Parameters', text: `Write the ${values.size} parameters of ${file.name}?`, action: 'Write Params', danger: true }))) return
+  if (!(await confirm({ title: 'Restore Parameters', text: `Write the ${values.size} parameters of ${file.name}?`, action: 'Write', danger: true }))) return
   const known = new Map((await link.call('params.list', { vehicle: v.key })).map((p) => [p.name, p.value]))
   const result = await withProgress('Restore Parameters', ({ signal, onProgress }) => restoreParams(values, {
     value: (name) => known.get(name),

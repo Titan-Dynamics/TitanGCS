@@ -26,7 +26,8 @@
 .tplan-adding .ib{width:56px;height:56px;border-radius:var(--r3)}
 .tplan-adding .fld.select{height:56px;flex:1 1 0;min-width:0}
 .tplan:not([data-upright]) .tplan-adding{flex:1 1 0;overflow:auto}
-.tcmd.write{background:var(--tk-planTool-write);color:var(--tk-planTool-writeText)}
+.tcmd.read{background:var(--tk-planTool-primary);color:var(--tk-planTool-primaryText);font-weight:var(--w7)}
+.tcmd.write{background:var(--tk-planTool-write);color:var(--tk-planTool-writeText);font-weight:var(--w7)}
 .tcmd.tplan-add{flex:1.8 1 0}
 .body.plan>.plan-panel{position:absolute;inset:0;width:100%!important;max-width:none;z-index:6}
 /* the cards at the size of a finger */

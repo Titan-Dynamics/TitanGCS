@@ -111,7 +111,7 @@ test('files: saved, compared, loaded with their three questions, and written', a
   await expect(report.getByRole('heading', { name: /^Not on the vehicle/ })).toBeVisible()
   await report.getByRole('button', { name: 'OK' }).click()
   await write.click()
-  const done = page.getByRole('dialog', { name: 'Write Params' })
+  const done = page.getByRole('dialog', { name: 'Write', exact: true })
   await expect(done.getByRole('table', { name: 'Not on the vehicle' })).toContainText('NOT_A_PARAM', { timeout: 60_000 })
   // an INT8 can't be 500, and the vehicle's own number for it is said
   await expect(done.getByRole('table', { name: 'The vehicle made it another value' })).toContainText('BATT_LOW_TIMER')
