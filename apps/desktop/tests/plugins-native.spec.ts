@@ -69,6 +69,17 @@ test('Plugins: a native part runs, talks with the plugin, and its vehicle is con
   await page.getByRole('dialog', { name: 'Plugin Manager' }).getByRole('button', { name: 'Close' }).click()
   await expect.poll(() => page.evaluate(() => document.body.innerText.includes('Native Vehicle') || document.querySelector('[data-link-state="open"]') !== null), { timeout: 20_000 }).toBe(true)
   await page.screenshot({ path: test.info().outputPath('connected.png') })
+  // a link to it that the person closed is opened again from the endpoints
+  const links = page.locator('.lcard:not(.leaving)'), again = page.getByRole('button', { name: 'Connect to Native Vehicle' })
+  await page.locator('.top .chip.conn').click()
+  await expect(again).toHaveCount(0)
+  await links.getByRole('button', { name: 'Disconnect' }).click()
+  await expect(links).toHaveCount(0)
+  await again.click()
+  await expect(links.getByRole('button', { name: 'Disconnect' })).toBeVisible({ timeout: 15_000 })
+  await expect(again).toHaveCount(0)
+  await page.screenshot({ path: test.info().outputPath('reconnected.png') })
+  await page.getByRole('complementary', { name: 'Connection' }).getByRole('button', { name: 'Close' }).click()
   // off: its program is asked to end, and does; the vehicle goes with it
   await page.keyboard.press('ControlOrMeta+p')
   await row(page, 'Native Vehicle').getByRole('checkbox').click({ force: true })

@@ -36,6 +36,7 @@ import { useLaptop } from './laptop.ts'
 import { ShareCard } from './ShareCard.tsx'
 import { useFinger } from '../stores/form.ts'
 import { AllowPort } from './AllowPort.tsx'
+import { freeOffers, useOfferedLinks } from './offered.ts'
 import { useSerialPorts } from './ports.ts'
 import { DesktopDownload } from './DesktopDownload.tsx'
 import { connectNative, useNativePorts } from './native.ts'
@@ -67,7 +68,8 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
   const any = links.length > 0
   const free = ports.filter((p) => !links.some((l) => l.state !== 'closed' && l.label === p.path))
   // nothing at all to connect to, in the app: only what adds a link is there, and no word about what is not
-  const bare = !any && ports.length === 0 && added.length === 0 && connects.length === 0 && !error && !inBrowser && !nativeLinks()
+  const offers = freeOffers(useOfferedLinks((o) => o.list), links, connects)
+  const bare = !any && ports.length === 0 && added.length === 0 && offers.length === 0 && connects.length === 0 && !error && !inBrowser && !nativeLinks()
 
   const choose = (v: VehicleInfo) => {
     const name = vehicleName(v)
@@ -119,9 +121,16 @@ export function ConnectionPanel({ ref, going, onClose }: { ref?: Ref<HTMLElement
         ))}
         {!bare && <Section title="Available endpoints:">{free.length > 0 && <LinkButton className="s12" data-tip="Listen on every serial port for a vehicle" disabled={connects.length > 0} onClick={() => void connectAuto()}>AUTO</LinkButton>}</Section>}
         {free.map((p, i) => <SerialCard key={p.path} port={p} main={!any && i === 0 && isFlightController(p)} />)}
+        {offers.map((o) => (
+          <Card row key={o.id}>
+            <Icon name="net" className="t2" />
+            <div className="col grow" style={{ minWidth: 0 }}><span className="bb el">{o.name}</span><span className="s12 t2 el">{o.transport.kind === 'tcp' ? 'TCP' : 'UDP'} {o.at}</span></div>
+            <Button size="small" variant={!any ? 'primary' : 'default'} aria-label={`Connect to ${o.name}`} onClick={() => void connect(o.transport, o.name, { ...useConnectOptions.getState(), getParams: o.getParams && useConnectOptions.getState().getParams })}>Connect</Button>
+          </Card>
+        ))}
         {nativeLinks() && <NativePorts />}
         {!can.serial && <span className="s12 yl" role="status">{isSecureContext ? 'This browser can’t open serial ports. Use Chrome or Edge on a computer, or the desktop app.' : 'Serial ports need a page that came by https, or the desktop app.'}</span>}
-        {can.serial && free.length === 0 && !nativeLinks() && !bare && <span className="s12 t2" role="status">{error ?? (ports.length ? 'All serial ports in use' : inBrowser ? 'No serial ports allowed for this site' : 'No serial ports')}</span>}
+        {can.serial && free.length === 0 && offers.length === 0 && !nativeLinks() && !bare && <span className="s12 t2" role="status">{error ?? (ports.length ? 'All serial ports in use' : inBrowser ? 'No serial ports allowed for this site' : 'No serial ports')}</span>}
         {can.askPorts && can.serial && <div><AllowPort /></div>}
         <UsbRadios ports={ports} />
         <AddedLinks list={added} />

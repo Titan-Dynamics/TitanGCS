@@ -282,12 +282,16 @@ export const calls: Record<CallName, (c: CallContext, ...a: any[]) => unknown> =
   // as the simulator's Start joins it (sitl/run.ts): the address the person chose last stays theirs, and a vehicle that is connected is not left
   linkOffer: async ({ file, signal }, o: { name?: unknown; url?: unknown; getParams?: unknown }) => {
     const { transport, at } = linkOf(o?.url), name = String(o?.name ?? '').trim().slice(0, 60) || file.manifest.name
-    const [{ connect, disconnect, useConnects }] = await Promise.all([import('../stores/connect.ts')])
-    const id = offered(file, signal, async () => { await Promise.all(linksAt(transport.kind, at).filter((l) => l.state !== 'closed').map((l) => disconnect(l.id))) })
+    const [{ connect, disconnect, useConnects }, { offerLink }] = await Promise.all([import('../stores/connect.ts'), import('../connection/offered.ts')])
+    const getParams = o?.getParams !== false
+    let back = (): void => undefined
+    const id = offered(file, signal, async () => { back(); await Promise.all(linksAt(transport.kind, at).filter((l) => l.state !== 'closed').map((l) => disconnect(l.id))) })
+    // it stays among the endpoints: a link to it that the person closed is opened again from there
+    back = offerLink({ id, name, transport, at, getParams })
     const busy = useConnects.getState().list.length > 0 || Object.values(useLinks.getState().links).some((l) => l.state === 'open' || l.state === 'connecting')
     if (busy) return { id, connected: false }
     const kept = ['TCP_host', 'TCP_port', 'UDP_host', 'UDP_port', 'comport'].map((k) => [k, readSetting(k, '')] as const)
-    const connected = connect(transport, name, { getParams: o?.getParams !== false })
+    const connected = connect(transport, name, { getParams })
     for (const [k, v] of kept) writeSetting(k, v === '' ? null : v)
     return { id, connected: await connected }
   },

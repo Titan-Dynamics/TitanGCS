@@ -547,8 +547,11 @@ await link.withdraw()      // disconnects it; video.withdraw() stops the video i
   learns where to answer.
 - An offer is not made while another link is open or connecting: it resolves with `connected: false`, and the user can
   connect by hand later. The user's own last address in the Connection settings is left as it was.
-- `video.offer` puts the stream in the HUD (`rtsp://`, `udp://`, `tcp://` or `http://`, as in the Video settings). It
-  replaces what the HUD shows.
+- While it is offered and has no link, the vehicle is listed by its name under **Available endpoints** in the Connection
+  panel, with a Connect button: that is how a link the user closed, or one that was not made, is opened.
+- `video.offer` adds the stream by its name to the Video presets (`rtsp://`, `udp://`, `tcp://` or `http://`, as in the
+  Video settings). It begins by itself in the HUD once it is there and nothing else plays, as the simulator's does, and
+  does not replace a stream that is playing.
 - Offers are withdrawn when the plugin stops.
 
 ## Limitations
