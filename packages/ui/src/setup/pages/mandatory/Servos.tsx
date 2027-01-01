@@ -34,7 +34,7 @@ export default function Servos() {
   return (
     <SetupPage title="Servo Output">
       <LeftOver setting={SETTING} testing={testing !== undefined} />
-      <Table label="Servo outputs" fit columns="max-content minmax(138px,max-content) fit-content(220px) max-content max-content max-content minmax(212px,1fr) max-content minmax(112px,max-content) max-content" heads={['#', 'Live value (µs)', 'Function', 'Rev', 'Min', 'Trim', '', 'Max', 'Equidistant', 'Test']}>
+      <Table label="Servo outputs" fit columns="max-content minmax(138px,max-content) minmax(96px,max-content) max-content max-content max-content minmax(212px,1fr) max-content minmax(112px,max-content) max-content" heads={['#', 'Live value (µs)', 'Function', 'Rev', 'Min', 'Trim', '', 'Max', 'Equidistant', 'Test']}>
         {rows.map((n) => <Servo key={`${key}${n}`} n={n} f={functions.get(n) ?? 0} testing={testing === n} blocked={armed || (testing !== undefined && testing !== n)} onTest={(t, r) => void start(n, t, r)} onStop={stop} />)}
       </Table>
     </SetupPage>
@@ -54,7 +54,7 @@ function Servo({ n, f, testing, blocked, onTest, onStop }: { n: number; f: numbe
   const by = (step: number) => <IconButton icon={step < 0 ? 'minus' : 'plus'} filled label={step < 0 ? 'Decrease' : 'Increase'} disabled={testing || !trim.param} onClick={() => setTrim(Math.min(MOST, Math.max(LEAST, range.trim + step)))} />
   const motor = isMotorFunction(f)
   return <Tr label={`Output ${n}`} off={f === 0} cells={[<span className="t3" key="n">{n}</span>, <><PulseBar value={now} label={`Output ${n} now`} marks={[range.min, range.max]} min={LEAST} max={MOST} /><span className="n" style={{ width: 34 }}>{isReceived(now) ? now : '–'}</span></>,
-    <ParamSelect key="f" name={`${s}_FUNCTION`} label={`Function of output ${n}`} width="100%" disabled={testing} shown={testing ? f : undefined} />, <ParamCheck key="r" name={`${s}_REVERSED`} label={`Reverse output ${n}`} disabled={testing} />,
+    <div key="f" style={{ flex: '1 1 auto', minWidth: 0, maxWidth: 220 }}><ParamSelect name={`${s}_FUNCTION`} label={`Function of output ${n}`} width="100%" disabled={testing} shown={testing ? f : undefined} /></div>, <ParamCheck key="r" name={`${s}_REVERSED`} label={`Reverse output ${n}`} disabled={testing} />,
     field(min, 'Min', (v) => void min.set(v), even), field(trim, 'Trim', setTrim),
     <>{by(-10)}<Slider label={`Trim of output ${n}, slider`} value={range.trim} min={LEAST} max={MOST} step={10} disabled={testing || !trim.param} onChange={setTrim} />{by(10)}</>, field(max, 'Max', (v) => void max.set(v), even),
     <><Checkbox checked={even} disabled={testing} label={`Equidistant, output ${n}`} tip="Keep Min and Max the same distance from Trim" onChange={(on) => { setEven(on); if (on) set(center(range)) }} />
