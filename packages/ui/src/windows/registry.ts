@@ -29,6 +29,8 @@ export interface AppWindow {
   popOut?: { width: number; height: number; /** over every other window, the main one too */ onTop?: boolean }
   /** on the bar at the left while it is minimized; its group's where it says none */
   icon?: IconName
+  /** it has a button of its own on that bar, and is not minimized to it */
+  onRail?: boolean
   /** where the Tools window lists it, and what it says about it there */
   tool?: {
     group: ToolGroup

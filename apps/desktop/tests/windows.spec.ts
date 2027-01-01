@@ -120,12 +120,12 @@ test.describe('from when the app was closed', () => {
   const field = { vehicle: '1:1:1', sysid: 1, compid: 1, msgid: 30, message: 'ATTITUDE', field: 'roll' }
   const kept = [
     { id: 'tab:tabPagemessages', title: 'Messages', icon: 'warn' }, { id: 'graph:status alt', title: 'alt', icon: 'chart' }, { id: 'graph:1:1:1 30 roll', title: 'ATTITUDE.roll', icon: 'chart', data: field },
-    { id: 'logbrowse 1', title: 'gone.bin', icon: 'file', data: 'C:/gone.bin' }, { id: `flight-summary 1:1:1 ${flight.start}`, title: 'Flight', icon: 'info', data: flight }, { id: 'a tool that is no more', title: 'Gone', icon: 'x' }, { id: 'nothere', title: 'Gone', icon: 'x' },
+    { id: 'logbrowse 1', title: 'gone.bin', icon: 'file', data: 'C:/gone.bin' }, { id: `flight-summary 1:1:1 ${flight.start}`, title: 'Flight', icon: 'info', data: flight }, { id: 'a tool that is no more', title: 'Gone', icon: 'x' }, { id: 'tools', title: 'Tools', icon: 'tools' }, { id: 'nothere', title: 'Gone', icon: 'x' },
   ]
   test.use({ settings: { auto_hide_left_panel: 'False', Interface_Minimized: JSON.stringify(kept) } })
   test('a window of each kind opens again', async ({ started: { page } }) => {
     const windows = page.getByRole('group', { name: 'Minimized windows' })
-    // one that is not among the tools now is left out
+    // one that is not among the tools now is left out, and Tools, which has its own button there
     await expect(windows.locator('[data-place]')).toHaveCount(6)
     await expect(page.getByRole('dialog')).toHaveCount(0)
     for (const { id } of kept.slice(0, 5)) {

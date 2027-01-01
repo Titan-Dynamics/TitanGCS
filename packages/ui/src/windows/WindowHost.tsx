@@ -31,8 +31,8 @@ export function useShown(): ReadonlySet<string> {
 }
 /** Puts back what the bar had when the app was closed, or the profile's, and keeps it from then on. The main window does this, once. */
 export function keepBar(): void {
-  // but a tool that is no more
-  const kept = () => readBar(readSetting(barKey, '')).filter((m) => /[: ]/.test(m.id) || appWindows.some((w) => w.id === m.id))
+  // but a tool that is no more, or has a button of its own there
+  const kept = () => readBar(readSetting(barKey, '')).filter((m) => /[: ]/.test(m.id) || appWindows.some((w) => w.id === m.id && !w.onRail))
   useOpen.setState({ bar: kept() })
   // those that are open stay on it
   onProfile(() => useOpen.setState(({ open, bar }) => {
@@ -151,7 +151,7 @@ export function WindowHost() {
 /** Minimized it is as it was, and neither seen nor reached. */
 function Held({ id, at, away, children }: { id: string; at: number; away: boolean; children: ReactNode }) {
   // a window of its own has no bar
-  const bar = useMemo(() => (inOwnWindow ? undefined : {
+  const bar = useMemo(() => (inOwnWindow || appWindows.some((w) => w.id === id && w.onRail) ? undefined : {
     minimize: () => minimizeWindow(id),
     // one that was given a name for the bar keeps it
     named: (title: string) => useOpen.setState((s) => (s.open.some((o) => o.id === id && !o.bar.title) ? { open: s.open.map((o) => (o.id === id ? { ...o, bar: { ...o.bar, title } } : o)) } : s)),
