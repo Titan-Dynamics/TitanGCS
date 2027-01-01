@@ -63,12 +63,12 @@ export function metadataFor(firmware: string, versionString = ''): ParamMetadata
   return k.metadata
 }
 
-/** A function from a name to what is known of it, for the selected vehicle's firmware. It changes as more is loaded. */
-export function useMeta(): (name: string) => ParamMeta | undefined {
+/** A function from a name to what is known of it, for the selected vehicle's firmware, or that of a log. It changes as more is loaded. */
+export function useMeta(of?: { firmware: string | null; version: string }): (name: string) => ParamMeta | undefined {
   const loaded = useVersion((s) => s.version)
   const vehicle = useSelectedVehicle()
-  const firmware = vehicle?.firmware ?? 'ArduCopter2'
-  const versionString = vehicle?.versionString
+  const firmware = (of ? of.firmware : vehicle?.firmware) ?? 'ArduCopter2'
+  const versionString = of ? of.version : vehicle?.versionString
   return useMemo(() => {
     // it is what makes the same question give another answer
     void loaded

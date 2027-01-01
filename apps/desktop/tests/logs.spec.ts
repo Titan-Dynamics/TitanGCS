@@ -173,6 +173,32 @@ test('the Logs tab makes files of a log, and opens one in the old browser, from 
   await expect(page.getByRole('dialog', { name: 'Log Browse' }).getByText('ArduCopter V')).toBeVisible({ timeout: 20_000 })
 })
 
+test('the Logs tab’s Tools have the log reviews, which open a log and save its parameters', async ({ started: { app, page, userData } }) => {
+  await choose(app, FLIGHT)
+  await page.getByRole('tab', { name: 'Logs', exact: true }).click()
+  const review = async (name: string) => {
+    await page.getByRole('button', { name: /^The log index, and/ }).click()
+    await page.getByRole('menuitem', { name, exact: true }).click()
+    const win = page.getByRole('dialog', { name })
+    await win.getByRole('button', { name: 'Open Log' }).first().click()
+    await expect(win.getByText('copter-flight.bin')).toBeVisible({ timeout: 20_000 })
+    return win
+  }
+  const report = await review('Hardware Report')
+  await expect(report.getByText('ArduCopter V')).toBeVisible({ timeout: 20_000 })
+  await expect(report.getByText('IMU 1', { exact: true })).toBeVisible()
+  const saved = join(userData, 'saved.param')
+  await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = (() => Promise.resolve({ canceled: false, filePath })) as never }, saved)
+  await report.getByRole('radio', { name: 'Parameters' }).or(report.getByRole('button', { name: 'Parameters', exact: true })).first().click()
+  await report.getByRole('button', { name: 'Save', exact: true }).first().click()
+  await expect.poll(() => readFile(saved, 'utf8').catch(() => '')).toMatch(/^FRAME_CLASS[, \t]+1\b/m)
+  await report.getByRole('button', { name: 'Close', exact: true }).click()
+  for (const name of ['MAGFit', 'Filter Review', 'PID Review']) {
+    const win = await review(name)
+    await win.getByRole('button', { name: 'Close', exact: true }).click()
+  }
+})
+
 function fmt(type: number, length: number, name: string, format: string, columns: string): Buffer {
   const b = Buffer.alloc(89)
   b.set([0xa3, 0x95, 128, type, length])

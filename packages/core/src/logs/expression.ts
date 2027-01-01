@@ -7,7 +7,7 @@
 import { distance } from '../mission/geodesy.ts'
 import { DEG } from '../util/math.ts'
 import type { DataLog, LogRecord } from './format.ts'
-import { DECLINATION, INCLINATION, INTENSITY } from './generated/mag-tables.ts'
+import { DECLINATION, INCLINATION, INTENSITY } from './mag-tables.ts'
 import { paramValues } from './query.ts'
 import { SeriesBuilder, type Series } from './series.ts'
 

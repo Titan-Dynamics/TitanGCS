@@ -27,7 +27,7 @@ export const DIRECTIONS = 20
 const length = (v: Vec) => Math.hypot(v[0], v[1], v[2])
 
 /** Solves a small symmetric system by elimination; undefined when it has no single answer. */
-function solve(a: number[][], b: number[]): number[] | undefined {
+export function solve(a: readonly number[][], b: number[]): number[] | undefined {
   const n = b.length, m = a.map((row, i) => [...row, b[i]!])
   for (let i = 0; i < n; i++) {
     let best = i

@@ -76,6 +76,176 @@ export interface SpectrogramResult {
   db: Float32Array
   rate: number
 }
+/** What a rate controller logs: the target, the actual rate, the error, its parts, and all of them together. */
+export const PID_KEYS = ['Tar', 'Act', 'Err', 'P', 'I', 'D', 'FF', 'DFF', 'Out'] as const
+export type PidKey = (typeof PID_KEYS)[number]
+/** The values the controller's parameters had from `from` to `to`, in ms, by their names without the prefix. `longest`: the most samples in a row. */
+export interface PidSet { from: number; to: number; values: Record<string, number>; longest?: number }
+/** A controller a log has: `type` is the message it is in. Times in ms. */
+export interface PidAxis { id: string; type: string; name: string; unit: string; /** the log has its target and rate in radians */ radians?: boolean; prefix: string; from: number; to: number; keys: PidKey[]; sets: PidSet[] }
+/** What the answer to a step says: times in s, overshoot in percent. One that doesn't settle near 1 has its end alone. */
+export interface StepStats { final: number; rise?: number; peak?: number; peakTime?: number; overshoot?: number; settling?: number }
+export interface PidSetResult {
+  windows: number
+  /** the mean amplitude at each frequency, and the power for each Hz */
+  amplitude: Partial<Record<PidKey, Float64Array>>
+  power: Partial<Record<PidKey, Float64Array>>
+  /** the answer to a step, a sample each 1/rate: the mean, and some of the `count` it is of */
+  step?: { mean: Float64Array; each: Float64Array[]; count: number; stats?: StepStats }
+}
+/** By the controller's sets of values; null for one without enough samples in a row. */
+export interface PidResult { freq: Float64Array; rate: number; size: number; sets: (PidSetResult | null)[] }
+/** The gyros of a log with fast samples: `after` is after their filters. `ids` are their device IDs, `flight` from the first throttle to the last, in ms. */
+export interface GyroInfo {
+  sources: { id: string; kind: 'batch' | 'raw'; sensor: number; after: boolean; /** Hz */ rate: number }[]
+  /** of the firmware's filters (VER.FV) */
+  version: number
+  ids: number[]
+  primary: number
+  flight?: [from: number, to: number]
+}
+const notchSettings = z.object({
+  enable: z.number(), mode: z.number(), freq: z.number(), bandwidth: z.number(), attenuation: z.number(), ref: z.number(), minRatio: z.number(), harmonics: z.number(), options: z.number(), escMask: z.number(),
+})
+const filterSettings = z.object({ /** INS_GYRO_FILTER */ lowPass: z.number(), version: z.number().int(), notches: z.array(notchSettings).max(4) })
+export type FilterSettings = z.infer<typeof filterSettings>
+/** By the gyro's axes: the mean amplitude at each frequency, and the power for each Hz. */
+export interface GyroSpectrum { amplitude: Float64Array[]; power: Float64Array[] }
+interface Band { mean: Float64Array; least: Float64Array; most: Float64Array }
+/** Where a notch was: the first harmonic over time (ms, Hz) for each thing it followed, and where each harmonic was in what is looked at. */
+export interface NotchReview {
+  /** the log hasn't got what it follows */
+  missing?: boolean
+  lines: { x: Float64Array; y: Float64Array }[]
+  harmonics: { harmonic: number; /** it is never under this */ least: number; mean: number; from: number; to: number }[]
+}
+export interface FilterReview {
+  rate: number
+  size: number
+  freq: Float64Array
+  /** as logged before and after the vehicle's filters, and what those asked for would make of it */
+  before?: GyroSpectrum
+  after?: GyroSpectrum
+  estimate?: GyroSpectrum
+  /** what the filters let through, and how late in degrees */
+  bode: { freq: Float64Array; gain: Band; phase: Band }
+  /** null for one that is off */
+  notches: (NotchReview | null)[]
+  /** where the vehicle logged them */
+  logged: { x: Float64Array; y: Float64Array }[][]
+  /** there are no samples in what is looked at */
+  empty?: boolean
+  /** how much of the time there are enough samples for, 0 to 1 */
+  usable?: number
+  mean: { throttle?: number; rpm1?: number; rpm2?: number; escRpm?: number; motors?: number }
+}
+export type Three = [x: number, y: number, z: number]
+/** A compass's calibration as its parameters have it. `motor` is for each ampere. */
+export interface MagCalibration { offsets: Three; diagonals: Three; offDiagonals: Three; scale: number; motor: Three; orientation: number }
+/** The compasses of a log, from 1, and what they can be fitted with. */
+export interface MagSetup {
+  compasses: { compass: number; id: number; use: boolean; external: boolean; healthy: boolean; existing: MagCalibration }[]
+  attitudes: { id: string; label: string }[]
+  /** the one the vehicle flew by */
+  attitude: string | undefined
+  place?: [lat: number, lng: number]
+  /** of their readings, in ms */
+  range: [from: number, to: number]
+  /** whether the battery's current can be made up for */
+  current: boolean
+}
+export interface MagFitted {
+  kind: 'existing' | 'offsets' | 'scale' | 'iron'
+  /** the battery's current is made up for */
+  motor: boolean
+  /** none where the flight doesn't tell enough, or tells what can't be */
+  calibration?: MagCalibration
+  /** in mGauss, on average */
+  error?: number
+  /** at `times` of its compass: the field in mGauss, how far that is off, and how far its heading is from the attitude's in degrees */
+  lines?: { field: Float64Array[]; error: Float64Array; heading: Float64Array }
+}
+export interface MagFitResult {
+  /** of the earth's field there, in mGauss and degrees */
+  strength: number
+  declination: number
+  inclination: number
+  compasses: {
+    compass: number
+    /** of all directions, those it was turned to, 0 to 1 */
+    coverage: number
+    /** what the fits are for */
+    orientation: number
+    /** the mount that fits best, and how many times worse the next is; none for a compass inside the autopilot */
+    mounted?: { best: number; ratio: number; wrong: boolean }
+    times: Float64Array
+    /** the field there should be */
+    field: Float64Array[]
+    fits: MagFitted[]
+  }[]
+  current?: { x: Float64Array; y: Float64Array }
+}
+export type SensorFact = 'use' | 'external' | 'calibrated' | 'ironCalibrated' | 'motorCalibrated' | 'windCompensated' | 'healthy' | 'accelCalibrated' | 'gyroCalibrated' | 'accelWarm' | 'gyroWarm' | 'accelHealthy' | 'gyroHealthy'
+export interface HardwareSensor {
+  kind: 'imu' | 'compass' | 'baro' | 'airspeed' | 'gps' | 'rangefinder' | 'flow' | 'visual'
+  number: number
+  /** the parameters with its device IDs: two for a gyro and an accelerometer that are not one part. `node`: the name of the DroneCAN node it is on */
+  parts: { param: string; id: number; label?: 'Gyro' | 'Accelerometer'; node?: string }[]
+  facts: { fact: SensorFact; ok: boolean }[]
+  primary?: boolean
+  type?: { param: string; value: number }
+  /** what the vehicle found it to be */
+  device?: string
+  node?: string
+  /** from the center of gravity: forward, right and down in meters. `second`: the other antenna of a GPS with two */
+  position?: Three
+  second?: Three
+}
+/** On DroneCAN. `bus` from 0, where the log tells. */
+export interface HardwareNode { bus?: number; node: number; name: string; version: string; hash: string; uid: string }
+export interface HardwareOutput { output: number; function: number; can: { driver: number; as: 'esc' | 'servo' | 'himark'; number: number }[] }
+/** `protocol`: SERIALn_PROTOCOL of a port. `limit`: the most there can be, `rough` where that is a guess. `least`: how far its axis goes either way at least. Times in ms. */
+export interface HardwareGraph {
+  name: string
+  unit: string
+  lines: { label: string; x: Float64Array; y: Float64Array }[]
+  protocol?: number | undefined
+  detail?: string | undefined
+  baud?: number
+  limit?: number
+  rough?: boolean
+  least?: number
+  /** it is on or off */
+  steps?: boolean
+}
+export interface HardwareReport {
+  firmware?: string
+  /** its operating system */
+  system?: string
+  /** of its commit */
+  hash?: string
+  board?: string
+  boardId?: number
+  vehicle?: { name: string; frame: { param: string; value: number }[] }
+  sensors: HardwareSensor[]
+  nodes: HardwareNode[]
+  outputs: HardwareOutput[]
+  /** each restart by the watchdog, and it as a line for ArduPilot's decoder */
+  watchdogs: { rows: [name: string, value: string][]; line: string }[]
+  /** ArduPilot's internal errors as they came */
+  errors: { time: number; errors: string[]; line: number; count: number }[]
+  /** the errors of the coprocessor for the outputs */
+  coprocessor?: { what: 'status' | 'autopilot' | 'iomcu' | 'delayed'; count: number }[] | undefined
+  /** arming checks are skipped */
+  unchecked: boolean
+  /** it has a dump of a crash */
+  crashed: boolean
+  /** it has a mission, a fence or rally points */
+  plans: boolean
+  files: { name: string; size: number }[]
+  graphs: HardwareGraph[]
+  sizes: { type: string; count: number; bytes: number }[]
+}
 export type AnalysisStatus = 'GOOD' | 'WARN' | 'FAIL' | 'NA' | 'UNKNOWN'
 /** TP's Auto Analysis. `text` is the report as TP's LogAnalyzer prints it. */
 export interface LogAnalysis {
@@ -96,6 +266,9 @@ export type LogFormatName = (typeof LOG_FORMATS)[number]
 
 const id = z.string()
 const fftSize = z.number().int().min(256).max(16_384).refine((n) => (n & (n - 1)) === 0, 'a power of 2')
+/** a controller is logged far slower than a gyro */
+const pidSize = z.number().int().min(64).max(16_384).refine((n) => (n & (n - 1)) === 0, 'a power of 2')
+const gyroKind = z.enum(['batch', 'raw'])
 const types = z.array(z.string().min(1))
 export const logsServicesMethods = {
   /** Reads where its messages are. A gigabyte takes seconds; cancelling closes it. */
@@ -132,6 +305,19 @@ export const logsServicesMethods = {
   'logs.fftWav': method(z.object({ path: z.string(), size: fftSize.default(1024) })).returns<FftResult>(),
   'logs.spectrogram': method(z.object({ id, source: z.string(), axis: z.number().int().min(0).max(2), size: fftSize.default(1024), from: z.number().optional(), to: z.number().optional() }))
     .returns<SpectrogramResult, Progress>(),
+  /** The rate controllers a log has the messages and parameters of, and one of them. */
+  'logs.pidSources': method(z.object({ id })).returns<{ id: string; type: string; name: string }[]>(),
+  'logs.pidAxis': method(z.object({ id, axis: z.string() })).returns<PidAxis, Progress>(),
+  'logs.pid': method(z.object({ id, axis: z.string(), size: pidSize, from: z.number().optional(), to: z.number().optional() })).returns<PidResult, Progress>(),
+  'logs.pidSpectrogram': method(z.object({ id, axis: z.string(), key: z.enum(PID_KEYS), size: pidSize })).returns<SpectrogramResult, Progress>(),
+  /** The gyros whose filters can be looked at, one of them with its filters, and its spectrogram: as logged, or after the filters asked for. */
+  'logs.gyros': method(z.object({ id })).returns<GyroInfo>(),
+  'logs.filterReview': method(z.object({ id, kind: gyroKind, sensor: z.number().int().min(0).max(2), size: pidSize, settings: filterSettings, from: z.number().optional(), to: z.number().optional() })).returns<FilterReview, Progress>(),
+  'logs.gyroSpectrogram': method(z.object({ id, kind: gyroKind, sensor: z.number().int().min(0).max(2), axis: z.number().int().min(0).max(2), after: z.boolean(), size: pidSize, settings: filterSettings.optional() })).returns<SpectrogramResult, Progress>(),
+  /** The compasses of a log, and every calibration its flight gives them. */
+  'logs.magSetup': method(z.object({ id })).returns<MagSetup>(),
+  'logs.magFit': method(z.object({ id, attitude: z.string(), lat: z.number(), lng: z.number(), from: z.number().optional(), to: z.number().optional(), mounts: z.record(z.string(), z.enum(['square', 'all'])) })).returns<MagFitResult, Progress>(),
+  'logs.hardware': method(z.object({ id })).returns<HardwareReport, Progress>(),
   'logs.analyze': method(z.object({ id })).returns<LogAnalysis, Progress>(),
   /** TP's Mag Offsets from Log: for each compass of a .bin, .log or .tlog. */
   'logs.magOffsets': method(z.object({ path: z.string() })).returns<MagOffsets[], Progress>(),

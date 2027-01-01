@@ -26,6 +26,12 @@ const tools: MenuEntry[] = [
   { label: 'Auto analysis', onSelect: () => void analyzeLog() },
   ...(can.folders ? [{ label: 'Geo reference images', onSelect: () => showWindow('geotag') }] : []),
   { label: 'Anonymize log file', onSelect: () => void makeOf('Anonymize log file', ['anonymous'], ['bin']) },
+  'divider',
+  { label: 'Hardware Report', onSelect: () => showWindow('hardware-report') },
+  { label: 'MAGFit', onSelect: () => showWindow('magfit') },
+  { label: 'Filter Review', onSelect: () => showWindow('filter-review') },
+  { label: 'PID Review', onSelect: () => showWindow('pid-review') },
+  { label: 'Filter Tool', onSelect: () => showWindow('filter-tool') },
 ]
 
 export default function DataflashLogs() {

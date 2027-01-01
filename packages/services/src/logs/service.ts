@@ -1,11 +1,16 @@
 /** The handlers of core/src/api/services-logs.ts. */
-import type { logsServicesMethods } from '@tgcs/core/api/services-logs.ts'
+import type { GyroInfo, logsServicesMethods } from '@tgcs/core/api/services-logs.ts'
 import { parseExpression } from '@tgcs/core/logs/expression.ts'
-import { logEvents, logMissions, logModes, logParams, logPhotos, logTracks, thin } from '@tgcs/core/logs/index.ts'
+import { logEvents, logMissions, logModes, logParams, logPhotos, logTracks, paramValues, thin } from '@tgcs/core/logs/index.ts'
 import { analyzeLog } from '@tgcs/core/logs/analysis.ts'
+import { filterReview, gyroInfo, gyroSpectrogram, gyroWindows, type GyroWindows } from '@tgcs/core/logs/filter-review.ts'
+import { trackingOf, type Tracking } from '@tgcs/core/logs/notch-tracking.ts'
+import { pidData, pidReview, pidSources, pidSpectrogram, type PidData } from '@tgcs/core/logs/pid.ts'
 import { fftSources, samplesOf, spectrogram, spectrum, wavSamples } from '@tgcs/core/logs/fft.ts'
-import { drain, drive } from '@tgcs/core/logs/format.ts'
+import { drain, drive, type DataLog } from '@tgcs/core/logs/format.ts'
+import { hardwareReport } from '@tgcs/core/logs/hardware.ts'
 import { magOffsets } from '@tgcs/core/logs/mag.ts'
+import { magFit, magSetup } from '@tgcs/core/logs/magfit.ts'
 import { itemsFor, presets } from '@tgcs/core/logs/presets.ts'
 import type { CallContext, Handlers } from '@tgcs/core/rpc/index.ts'
 import type { Progress } from '@tgcs/core/api/link.ts'
@@ -31,6 +36,24 @@ export function logService(p: LogServicePlatform): { handlers: Handlers<typeof l
   const index = new LogIndex(p.logDir, join(p.dataDir, 'logindex.json'))
   const run = <T>(steps: Generator<number, T>, text: string, ctx: CallContext<Progress>): Promise<T> =>
     drive(steps, { signal: ctx.signal, pause, onProgress: (d) => ctx.progress({ percent: d * 100, text }) })
+  // a controller's samples are read once for each log that is open: its spectra are asked for again with each part that is looked at
+  const kept = new WeakMap<object, Map<string, unknown>>()
+  const keep = async <T>(id: string, key: string, make: (log: DataLog) => T | Promise<T>, most = 8): Promise<T> => {
+    const log = logs.log(id), known = kept.get(log) ?? new Map<string, unknown>()
+    kept.set(log, known)
+    if (known.has(key)) return known.get(key) as T
+    const value = await make(log)
+    while (known.size >= most) known.delete(known.keys().next().value!)
+    known.set(key, value)
+    return value
+  }
+  const controller = (id: string, axis: string, ctx: CallContext<Progress>): Promise<PidData> => keep(id, `pid ${axis}`, (log) => run(pidData(log, axis), 'Reading the samples', ctx))
+  const gyros = (id: string): Promise<GyroInfo> => keep(id, 'gyros', gyroInfo)
+  const tracking = (id: string): Promise<Tracking> => keep(id, 'tracking', (log) => trackingOf(log, paramValues(log)))
+  const gyro = async (id: string, q: { kind: string; sensor: number; size: number }, after: boolean, ctx: CallContext<Progress>): Promise<GyroWindows | undefined> => {
+    const source = (await gyros(id)).sources.find((s) => s.kind === q.kind && s.sensor === q.sensor && s.after === after)
+    return source && keep(id, `gyro ${source.id} ${q.size}`, (log) => run(gyroWindows(log, source, q.size), 'Reading the samples', ctx))
+  }
   return {
     stop: () => logs.closeAll(),
     handlers: {
@@ -78,6 +101,24 @@ export function logService(p: LogServicePlatform): { handlers: Handlers<typeof l
         const samples = await run(samplesOf(logs.log(id), source, from, to), 'Reading the samples', ctx)
         return run(spectrogram(samples, axis, size), 'Working out the spectrogram', ctx)
       },
+      'logs.pidSources': ({ id }) => pidSources(logs.log(id)),
+      'logs.pidAxis': async ({ id, axis }, ctx) => (await controller(id, axis, ctx)).axis,
+      'logs.pid': async ({ id, axis, size, from, to }, ctx) => run(pidReview(await controller(id, axis, ctx), size, from, to), 'Working out the spectrum', ctx),
+      'logs.pidSpectrogram': async ({ id, axis, key, size }, ctx) => run(pidSpectrogram(await controller(id, axis, ctx), key, size), 'Working out the spectrogram', ctx),
+      'logs.gyros': ({ id }) => gyros(id),
+      'logs.filterReview': async ({ id, settings, from, to, ...q }, ctx) => {
+        const before = await gyro(id, q, false, ctx), after = await gyro(id, q, true, ctx)
+        if (!before && !after) throw new Error('The log has no such gyro')
+        return run(filterReview(before, after, settings, await tracking(id), from, to), 'Working out the spectrum', ctx)
+      },
+      'logs.gyroSpectrogram': async ({ id, axis, after, settings, ...q }, ctx) => {
+        const windows = await gyro(id, q, after, ctx)
+        if (!windows) throw new Error('The log has no such gyro')
+        return run(gyroSpectrogram(windows, axis, settings, await tracking(id)), 'Working out the spectrogram', ctx)
+      },
+      'logs.magSetup': ({ id }) => keep(id, 'compasses', magSetup),
+      'logs.magFit': ({ id, ...q }, ctx) => run(magFit(logs.log(id), q), 'Fitting the compasses', ctx),
+      'logs.hardware': ({ id }, ctx) => keep(id, 'hardware', (log) => run(hardwareReport(log), 'Reading the log', ctx)),
       'logs.analyze': ({ id }, ctx) => {
         const { name, size } = logs.info(id)
         return run(analyzeLog(logs.log(id), name, size), 'Analyzing the log', ctx)

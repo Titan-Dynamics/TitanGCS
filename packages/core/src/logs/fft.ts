@@ -12,30 +12,24 @@ export interface Samples { names: string[]; runs: Run[] }
 /** Hann's window, scaled so that a sine's amplitude comes out. */
 const hann = (n: number): Float64Array => Float64Array.from({ length: n }, (_, i) => (2 / n) * (1 - Math.cos((2 * Math.PI * i) / n)))
 
-/** The magnitudes of the first half of a real signal's transform. `size` is a power of 2. */
-export class Fft {
+/** A transform of complex numbers, in place. `size` is a power of 2. */
+export class Transform {
   readonly size: number
-  readonly #window: Float64Array
+  /** where each sample goes before `run` */
+  readonly order: Uint32Array
   readonly #cos: Float64Array
   readonly #sin: Float64Array
-  readonly #order: Uint32Array
-  readonly #re: Float64Array
-  readonly #im: Float64Array
   constructor(size: number) {
     if (size < 2 || (size & (size - 1)) !== 0) throw new Error('The size of an FFT is a power of 2')
     this.size = size
-    this.#window = hann(size)
     this.#cos = Float64Array.from({ length: size / 2 }, (_, i) => Math.cos((2 * Math.PI * i) / size))
     this.#sin = Float64Array.from({ length: size / 2 }, (_, i) => -Math.sin((2 * Math.PI * i) / size))
-    this.#order = new Uint32Array(size)
-    for (let i = 1; i < size; i++) this.#order[i] = (this.#order[i >> 1]! >> 1) | (i & 1 ? size >> 1 : 0)
-    this.#re = new Float64Array(size)
-    this.#im = new Float64Array(size)
+    this.order = new Uint32Array(size)
+    for (let i = 1; i < size; i++) this.order[i] = (this.order[i >> 1]! >> 1) | (i & 1 ? size >> 1 : 0)
   }
-  magnitudes(x: Float64Array, at: number, out: Float64Array): void {
-    const n = this.size, re = this.#re, im = this.#im
-    for (let i = 0; i < n; i++) re[this.#order[i]!] = x[at + i]! * this.#window[i]!
-    im.fill(0)
+  /** Of samples that are in `order`. With `re` and `im` the other way round it is the inverse, times `size`. */
+  run(re: Float64Array, im: Float64Array): void {
+    const n = this.size
     for (let half = 1; half < n; half *= 2) {
       const step = n / (2 * half)
       for (let start = 0; start < n; start += 2 * half) {
@@ -49,7 +43,28 @@ export class Fft {
         }
       }
     }
-    for (let i = 0; i < n / 2; i++) out[i] = Math.hypot(re[i]!, im[i]!)
+  }
+}
+/** The magnitudes of the first half of a real signal's transform. */
+export class Fft {
+  readonly size: number
+  readonly #transform: Transform
+  readonly #window: Float64Array
+  readonly #re: Float64Array
+  readonly #im: Float64Array
+  constructor(size: number) {
+    this.#transform = new Transform(size)
+    this.size = size
+    this.#window = hann(size)
+    this.#re = new Float64Array(size)
+    this.#im = new Float64Array(size)
+  }
+  magnitudes(x: Float64Array, at: number, out: Float64Array): void {
+    const re = this.#re, im = this.#im, { order } = this.#transform
+    for (let i = 0; i < this.size; i++) re[order[i]!] = x[at + i]! * this.#window[i]!
+    im.fill(0)
+    this.#transform.run(re, im)
+    for (let i = 0; i < this.size / 2; i++) out[i] = Math.hypot(re[i]!, im[i]!)
   }
 }
 /** The smallest is TP's: double.Epsilon. */

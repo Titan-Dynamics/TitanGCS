@@ -60,3 +60,17 @@ export const plotColors = ['--cy', '--mg', '--gn', '--yl', '--vi', '--t1', '--rd
 export const plotColor = (i: number): string => plotColors[i % plotColors.length]!
 /** Past the last color, the same ones dashed. */
 export const plotDash = (i: number): number[] | undefined => [undefined, [8, 4], [2, 3]][Math.floor(i / plotColors.length) % 3]
+/** Where a scale of logarithms has its lines: 1, 2 and 5 of each ten, or even steps where little of it is in view. `from` and `to` are logarithms. */
+export function logTicks(from: number, to: number): number[] {
+  const low = 10 ** from, high = 10 ** to, ticks: number[] = []
+  if (high / low < 4) {
+    const rough = (high - low) / 6, ten = 10 ** Math.floor(Math.log10(rough)), step = ten * ([1, 2, 5, 10].find((m) => m * ten >= rough) ?? 10)
+    for (let n = Math.ceil(low / step); n * step <= high; n++) ticks.push(Math.log10(n * step))
+    return ticks
+  }
+  for (let d = Math.floor(from); d <= to; d++) for (const m of to - from > 5 ? [1] : [1, 2, 5]) {
+    const at = d + Math.log10(m)
+    if (at >= from - 1e-9 && at <= to + 1e-9) ticks.push(at)
+  }
+  return ticks
+}

@@ -26,6 +26,8 @@ export interface PlotSeries {
 export interface PlotMark { x: number; label?: string; color?: string; /** the line its label is on, from the top, so that one kind leaves room for another */ row?: number }
 /** A stretch to tint: a mode, a failsafe. */
 export interface PlotBand { from: number; to: number; color: string; label?: string }
+/** A picture under the lines, as a spectrogram: where it lies on the left axis and along x, and what it has at a place. */
+export interface PlotPicture { image: CanvasImageSource & { width: number; height: number }; x: Range; y: Range; text?: (x: number, y: number) => string | undefined }
 export interface TimePlotProps {
   /** what it is, for who can't see it */
   label: string
@@ -39,12 +41,15 @@ export interface TimePlotProps {
   right?: Range | undefined
   /** x is seconds since 1970 and shown as the clock's unless this says otherwise; `exact` for the pointer's */
   xText?: (x: number, exact: boolean) => string
-  xTicks?: (from: number, to: number) => number[]
+  xTicks?: (from: number, to: number) => number[] | undefined
   yText?: (y: number, axis: 'left' | 'right') => string
   /** what the value axes may step by; whatever fits unless said */
   ySteps?: number[]
+  /** px the value axes have at least, so that plots under each other line up */
+  yRoom?: number
   marks?: readonly PlotMark[]
   bands?: readonly PlotBand[]
+  picture?: PlotPicture | undefined
   /** what is in view, to keep several plots together. Without onView the plot keeps its own. */
   view?: Range | undefined
   onView?: ((view: Range | undefined) => void) | undefined
@@ -65,6 +70,8 @@ const ROOM_FOR_AXES = 110
 const colorOf = (el: Element, color: string) => (color.startsWith('--') ? getComputedStyle(el).getPropertyValue(color).trim() : color)
 export const cssColor = (color: string): string => (color.startsWith('--') ? `var(${color})` : color)
 const zone = () => -new Date().getTimezoneOffset() * 60
+/** Ticks at whole seconds and minutes of a time that starts at 0. */
+export const secondTicks = (from: number, to: number): number[] | undefined => (to - from < 4 ? undefined : timeTicks(from, to, 0))
 const clockTicks = (from: number, to: number) => (to - from < 4 ? undefined : timeTicks(from, to, zone()))
 const plain = (y: number) => String(Number(y.toPrecision(6)))
 
@@ -78,7 +85,7 @@ export function TimePlot(props: TimePlotProps) {
   const plot = useRef<uPlot>(undefined)
   const now = useRef(props)
   const [own, setOwn] = useState<Range>()
-  const [at, setAt] = useState<{ index: number; left: number; width: number }>()
+  const [at, setAt] = useState<{ index: number; left: number; width: number; x: number; y: number }>()
   const [panning, setPanning] = useState(false)
   const view = props.onView ? props.view : own
   const shown = useRef(view)
@@ -118,7 +125,7 @@ export function TimePlot(props: TimePlotProps) {
         values: (_u, ticks) => ticks.map((t) => yText(t, axis)), ...(now.current.ySteps && { incrs: now.current.ySteps }),
         size: (u, values) => {
           u.ctx.font = `500 ${11 * devicePixelRatio}px ${getComputedStyle(el).fontFamily}`
-          return Math.ceil(Math.max(0, ...(values ?? []).map((v) => u.ctx.measureText(v).width)) / devicePixelRatio) + 12
+          return Math.max(now.current.yRoom ?? 0, Math.ceil(Math.max(0, ...(values ?? []).map((v) => u.ctx.measureText(v).width)) / devicePixelRatio) + 12)
         },
       })
       const two = series.some((s) => s.axis === 'right'), one = !two || series.some((s) => s.axis !== 'right')
@@ -147,12 +154,12 @@ export function TimePlot(props: TimePlotProps) {
           bind: { mousedown: (_u, _t, handler) => (e: MouseEvent) => (e.button === 0 && !e.shiftKey ? handler(e) : null) },
         },
         hooks: {
-          drawClear: [(u) => paint(u, el, now.current.bands ?? [])],
+          drawClear: [(u) => { if (now.current.picture) lay(u, now.current.picture); paint(u, el, now.current.bands ?? []) }],
           draw: [(u) => mark(u, el, font, now.current.marks ?? [])],
           setCursor: [(u) => {
             const index = u.cursor.idx, x = u.cursor.left ?? -1
             const on = index != null && x >= 0
-            setAt(on ? { index, left: u.over.offsetLeft + x, width: el.clientWidth } : undefined)
+            setAt(on ? { index, left: u.over.offsetLeft + x, width: el.clientWidth, x: u.posToVal(x, 'x'), y: u.posToVal(u.cursor.top ?? 0, 'left') } : undefined)
             point(on ? u.posToVal(x, 'x') : undefined)
           }],
           setSelect: [(u) => {
@@ -217,7 +224,7 @@ export function TimePlot(props: TimePlotProps) {
   useEffect(() => {
     // the scales' ranges say what it becomes
     plot.current?.setScale('x', { min: 0, max: 1 })
-  }, [place, look])
+  }, [place, look, props.picture])
 
   const keys = (e: KeyboardEvent) => {
     const [from, to] = inView(), width = to - from, middle = (from + to) / 2
@@ -227,13 +234,14 @@ export function TimePlot(props: TimePlotProps) {
     moveTo(next())
   }
   const xs = data[0] ?? []
-  const x = at && xs[at.index]
+  const x = at && (props.picture ? at.x : xs[at.index]), here = at && props.picture?.text?.(at.x, at.y)
   return (
     <div className={cx('tplot', panning && 'panning')} ref={box} role="img" aria-label={label} tabIndex={props.still ? undefined : 0} onKeyDown={keys}
       style={props.ground ? { background: 'var(--chart)' } : undefined}>
       {at && x != null && !panning && (
         <div className="tplot-tip s11" style={at.left > at.width / 2 ? { right: at.width - at.left + 10 } : { left: at.left + 10 }}>
           <span className="t2">{(props.xText ?? clockText)(x, true)}</span>
+          {here && <span className="n">{here}</span>}
           {series.map((s, i) => {
             if (s.helper || s.hidden) return null
             const value = readingAt(xs, data[i + 1] ?? [], at.index, (inView()[1] - inView()[0]) / 20)
@@ -250,6 +258,15 @@ function evenly(_u: uPlot, _i: number, from: number, to: number, step: number, _
   const ticks: number[] = []
   for (let n = Math.ceil(from / step); n * step <= to; n++) ticks.push(Number((n * step).toPrecision(12)))
   return ticks
+}
+function lay(u: uPlot, { image, x, y }: PlotPicture): void {
+  const { left, top, width, height } = u.bbox, x0 = u.valToPos(x[0], 'x', true), x1 = u.valToPos(x[1], 'x', true), y0 = u.valToPos(y[0], 'left', true), y1 = u.valToPos(y[1], 'left', true)
+  u.ctx.save()
+  u.ctx.beginPath()
+  u.ctx.rect(left, top, width, height)
+  u.ctx.clip()
+  u.ctx.drawImage(image, x0, y1, x1 - x0, y0 - y1)
+  u.ctx.restore()
 }
 function paint(u: uPlot, el: Element, bands: readonly PlotBand[]): void {
   const { left, top, width, height } = u.bbox
@@ -288,14 +305,15 @@ function mark(u: uPlot, el: Element, font: string, marks: readonly PlotMark[]): 
   ctx.restore()
 }
 
-export const PlotKey = ({ color }: { color: string }) => <i className="plot-mark" style={{ background: cssColor(color) }} />
-export interface LegendItem { label: string; color: string; text?: string; hidden?: boolean; tip?: string }
+export const PlotKey = ({ color, dash }: { color: string; dash?: boolean | undefined }) =>
+  <i className="plot-mark" style={{ background: dash ? `repeating-linear-gradient(90deg,${cssColor(color)} 0 4px,transparent 4px 6px)` : cssColor(color) }} />
+export interface LegendItem { label: string; color: string; dash?: boolean; text?: string; hidden?: boolean; tip?: string }
 /** Each line's name and what `text` says of it. With onToggle a press hides or shows it. */
 export function PlotLegend({ items, onToggle, children }: { items: readonly LegendItem[]; onToggle?: (index: number) => void; children?: ReactNode }) {
   return (
     <div className="plot-legend">
       {items.map((s, i) => {
-        const inner = <><PlotKey color={s.color} /><span>{s.label}</span>{s.text !== undefined && <span className="n t2">{s.text}</span>}</>
+        const inner = <><PlotKey color={s.color} dash={s.dash} /><span>{s.label}</span>{s.text !== undefined && <span className="n t2">{s.text}</span>}</>
         return onToggle ? <button key={i} type="button" aria-pressed={!s.hidden} data-tip={s.tip} onClick={() => onToggle(i)}>{inner}</button> : <span key={i} data-tip={s.tip}>{inner}</span>
       })}
       {children}

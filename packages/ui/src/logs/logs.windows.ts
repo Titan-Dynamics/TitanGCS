@@ -13,6 +13,7 @@ const later = (load: () => Promise<{ default: ComponentType }>): ComponentType =
 }
 const none = () => null
 const big = { width: 'min(1200px, calc(100vw - 120px))', popOut: { width: 1200, height: 800 } }
+const wide = { width: 'min(1500px, calc(100vw - 80px))', popOut: { width: 1500, height: 950 } }
 /** TP has a tool for each thing a log can be turned into: they are one window, opened at it. */
 const convert = (to: LogFormatName, title: string, text: string): AppWindow =>
   ({ id: `log-to-${to}`, title, View: none, tool: { group: 'Logs', text, press: 'Pick a log' }, run: async () => (await import('./run.ts')).convertTo(to) })
@@ -28,6 +29,11 @@ export const windows: AppWindow[] = [
   convert('rtcm', 'Extract RTCM', 'Extract RTCM corrections from a tlog'),
   convert('dashware', 'DashWare Export', 'Make a DashWare file from a .bin log'),
   { id: 'mag-offsets', title: 'Mag Offsets from Log', width: 480, keywords: 'compass magfit calibration', View: later(() => import('./MagOffsets.tsx')), tool: { group: 'Logs', text: 'Work out compass offsets from a log' } },
+  { id: 'filter-review', title: 'Filter Review', ...wide, keywords: 'ardupilot gyro notch vibration spectrum bode raw imu batch webtools', View: later(() => import('./review/FilterReview.tsx')), tool: { group: 'Logs', text: 'See what gyro filters did in a flight, and try others' } },
+  { id: 'hardware-report', title: 'Hardware Report', ...wide, keywords: 'ardupilot sensors board firmware watchdog internal errors can nodes outputs voltage temperature webtools', View: later(() => import('./review/HardwareReport.tsx')), tool: { group: 'Logs', text: 'See a vehicle’s parts and how they fared in a log' } },
+  { id: 'magfit', title: 'MAGFit', ...wide, keywords: 'ardupilot compass calibration offsets iron scale motor magnetometer webtools', View: later(() => import('./review/MagFit.tsx')), tool: { group: 'Logs', text: 'Calibrate compasses from a flight' } },
+  { id: 'pid-review', title: 'PID Review', ...wide, keywords: 'ardupilot rate controller step response tune spectrum webtools', View: later(() => import('./review/PidReview.tsx')), tool: { group: 'Logs', text: 'See how rate controllers follow their target' } },
+  { id: 'filter-tool', title: 'Filter Tool', ...big, keywords: 'ardupilot gyro notch low pass bode pid response webtools', View: later(() => import('./review/FilterTool.tsx')), tool: { group: 'Logs', text: 'See what gyro filters and PIDs do' } },
   { id: 'ssh-logs', title: 'Download Logs over SSH', desktopOnly: true, width: 560, keywords: 'scp sftp apsync companion', View: later(() => import('./SshLogs.tsx')), tool: { group: 'Logs', text: 'Download logs from APSync by SCP' } },
   { id: 'sort-tlogs', title: 'Sort TLogs', needs: 'folders', View: none, tool: { group: 'Logs', text: 'Sort the logs of a folder by vehicle type and system ID', press: 'Pick a folder' }, run: async () => (await import('./run.ts')).sortFolder() },
   { id: 'sort-logs', title: 'Re-sort All Logs', View: none, tool: { group: 'Logs', text: 'Re-sort every log in the log folder', press: 'Sort' }, run: async () => (await import('./run.ts')).sortAllLogs() },
