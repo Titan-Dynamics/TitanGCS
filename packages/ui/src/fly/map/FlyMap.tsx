@@ -56,7 +56,7 @@ import { OrbitLayer } from '../stacked-orbit/OrbitLayer.tsx'
 import { stackedOrbitHere, useStackKind } from '../stacked-orbit/state.ts'
 import { gimbalMenu, GimbalPointer, GimbalStage } from '../../video/GimbalOnMap.tsx'
 import { PhotoLayer } from '../photos/PhotoLayer.tsx'
-import { PluginLayers, pluginMenu } from '../../plugins/parts.tsx'
+import { PluginLayers, PluginMapBars, pluginMenu } from '../../plugins/parts.tsx'
 import { usePhotos } from '../photos/photos.ts'
 import { useLinger } from '../../theme/motion.ts'
 import { css, token } from '../../theme/tokens.ts'
@@ -105,7 +105,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
   return (
     <>
       <GimbalStage>
-      <MapView provider={provider} label="Map" tilt
+      <MapView provider={provider} label="Map" screen="fly" tilt
         onClick={(at, e) => {
           const press = e.originalEvent
           if (closing.current.now || touch?.still) return
@@ -148,7 +148,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
         {!touch && <FpvHud />}
         {touch && <Hold onHold={touch.onHold} />}
         {touch?.children}
-        {touch ? <div className="over"><div className="tmap-right col g8">
+        {touch ? <div className="over"><div className="pl-mapbars-touch"><PluginMapBars /></div><div className="tmap-right col g8">
           <button type="button" className="tmap" onClick={() => setSettings(true)}><Icon name="layers" size={22} />Map</button>
           {placed && <Recenter touch />}
           <TouchViews vehicle={placed} />
@@ -158,6 +158,7 @@ export function FlyMap({ touch }: { touch?: { /** the vehicle does not move the 
             <div className="fly-view" data-coach="views">
               <ViewSwitch vehicle={placed}>{placed ? <Recenter /> : <NorthButton />}</ViewSwitch>
               <Disc icon="gear" label="Map settings" onClick={() => setSettings(true)} />
+              <PluginMapBars />
             </div>
           </div>
           <Free over><ZoomRail /></Free>

@@ -124,7 +124,7 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
       // a press that closes a menu does only that. A menu's own presses come through here too
       if ((e.target as Element).closest('.map')) opened.current = document.querySelector('.menu:not(.leaving)') !== null
     }}>
-      <MapView provider={provider} label="Plan map" tilt cloudless onPointer={(at) => usePointer.setState({ at: at && { lat: at.lat, lng: at.lng } })}
+      <MapView provider={provider} label="Plan map" screen="plan" tilt cloudless onPointer={(at) => usePointer.setState({ at: at && { lat: at.lat, lng: at.lng } })}
         onClick={(at, e) => {
           // nor the one that a finger held on the map ends with, which opened the menu
           if (!opened.current && !menu) click(at, e)

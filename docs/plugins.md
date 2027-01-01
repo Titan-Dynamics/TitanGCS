@@ -48,13 +48,14 @@ Calls that act on a vehicle, the plan, logs or the simulator need a permission d
 |---|---|
 | Add a full-page screen to the left navigation rail, with its own icon | `host.ui.addScreen` |
 | Add a tab to the FLY screen | `host.ui.addTab` |
+| Add a small bar to the FLY map, after its settings | `host.ui.addMapBar` |
 | Add entries to the map and HUD context menus | `host.ui.addMapMenu`, `addPlanMenu`, `addHudMenu` |
 | Show dialogs and toasts, speak, and post severity-tagged messages to the Messages list and the HUD | `host.ui.message`, `confirm`, `prompt`, `toast`, `speak`, `notify` |
 | Read the selected vehicle's state and subscribe to MAVLink messages from all vehicles | `host.cs`, `host.mavlink.subscribe` |
 | Send MAVLink messages and commands, set mode, arm, guided fly-to | `host.mavlink.send`, `command`, `setMode`, `arm`, `flyTo` |
 | Read and write parameters | `host.params.get`, `set` |
 | Read and edit the plan on the PLAN screen; read and write a vehicle's mission | `host.plan`, `host.mission` |
-| Draw points, lines, areas and circles on the FLY and PLAN maps as Cursor on Target (CoT) objects, share them with TAK, and read the objects TAK sends; read POIs and terrain elevation | `host.map.set`, `tak`, `pois`, `elevation` |
+| Draw points, lines, areas and circles on the FLY and PLAN maps as Cursor on Target (CoT) objects, share them with TAK, and read the objects TAK sends; read POIs and terrain elevation; see the map as it is shown | `host.map.set`, `tak`, `pois`, `elevation`, `view`, `capture` |
 | Add text items to the HUD, draw on it, and hide its built-in elements | `host.hud.addItem`, `onPaint`, `hide`, `setIcon` |
 | Provide values that the user can select to display on the Dashboard | `host.dashboard.addValue` |
 | Read log files (.tlog, .bin, .log, .ulg) | `host.logs` |
@@ -192,6 +193,7 @@ The schema is strict: an unknown key fails validation and the plugin is listed a
 | `logs.read` | `logs.list`, `logs.open` |
 | `sitl` | `sitl.status`, `sitl.start`, `sitl.stop` |
 | `tak` | `map.tak`, and `share: true` in `map.set` |
+| `map.read` | `map.view`, `map.capture` |
 | `microphone` | `audio.record`, and `getUserMedia({ audio })` in the plugin's page |
 | `camera` | `getUserMedia({ video })` in the plugin's page |
 
@@ -326,6 +328,21 @@ Theme tokens are available in the page as CSS variables and update when the them
 Base styles cover `body`, headings, `button` (`.primary`, `.danger`), `input`, `select` and `table`. Utility classes: `.card`,
 `.row`, `.col`, `.grid`, `.grow`, `.n` (tabular figures), `.big`, `.t2`, `.t3`, `.gn`, `.yl`, `.rd`, `.cy`.
 
+### A bar on the map
+
+```js
+const bar = host.ui.addMapBar({ id: 'ask', title: 'Ask', width: 240, openWidth: 380, openHeight: 440 })
+bar.page(html, 'body{background:none;padding:0}', 'bar.js')
+bar.hold(true) // open until bar.hold(false), for something the person must see
+```
+
+A page in the FLY map's line of buttons, after the map's settings, in every arrangement of FLY; in the touch layout it is at
+the top of the map, in the middle. Closed, it is `width` pixels wide and as high as the map's buttons. It opens down over the
+map, to `openWidth` by `openHeight`, while the pointer is over it, something in it has the focus, or the plugin holds it open.
+The frame has no background and no outline: give the page's body none, and its parts the map buttons' glass
+(`var(--tk-mapButton-background)`) and outline (`var(--tk-outline-glass)`), so the map shows through where there is nothing. The page is drawn and talks as a screen's (`page`, `update`,
+`send`, `onEvent`, `onMessage`).
+
 ### Vehicles
 
 ```js
@@ -405,6 +422,21 @@ value.set(12.4)                                                                 
 const pois = await host.map.pois()                                                     // [{ name, lat, lng }]
 const [ground] = await host.map.elevation([{ lat, lng }])                              // meters AMSL, null where there is no data
 ```
+
+### The map in view
+
+```js
+// permission: map.read. The FLY map, or the PLAN map while PLAN is the screen that is open
+const view = await host.map.view()          // { screen, center, zoom, bearing, pitch, corners, width, height }
+const { image, view: at } = await host.map.capture({ maxSize: 1280 })   // a JPEG of the map with all that is drawn on it
+```
+
+- `corners` are the picture's four corners as latitudes and longitudes, clockwise from the top left. With `pitch` 0, a
+  pixel's place is between them in Web Mercator, whatever the `bearing`.
+- `capture` fails while the map is tilted (3D), while it is zoomed out so far that the Earth is round, and while neither FLY nor PLAN is open. It waits up to five seconds for
+  tiles still coming in. The picture is at most `maxSize` pixels (4096 at most) on its longer side.
+- Titan Planner gave plugins the maps themselves (`FDGMapControl`, `FPGMapControl`); these are what its plugins took
+  from them, the view area and `ToImage`.
 
 Once added by the user, a dashboard value behaves like any built-in tile (trend, bar, gauge, alert levels). Tiles are keyed by
 plugin folder name and value `id`; changing either orphans existing tiles.

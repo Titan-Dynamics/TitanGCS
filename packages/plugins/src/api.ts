@@ -19,6 +19,7 @@ export const permissions = {
   'logs.read': 'Read the logs in the log folder',
   sitl: 'Start and stop the simulator',
   tak: 'Read what TAK sends, and share what it draws on the maps with TAK',
+  'map.read': 'See the map as it is shown',
   microphone: 'Record from the microphone',
   camera: 'Use the camera',
 } as const
@@ -57,6 +58,24 @@ export interface Plugin {
 }
 
 export interface LatLng { lat: number; lng: number }
+/**
+ * The map as it is shown: on the FLY screen, or on the PLAN screen when that is the one open. `corners` are where the
+ * picture's corners are, clockwise from its top left; with `pitch` 0 a point of the picture is between them in Web
+ * Mercator, whatever the `bearing` (degrees, the map turned so that this is up). `width` and `height` are the picture's,
+ * in pixels.
+ */
+export interface MapView {
+  screen: 'fly' | 'plan'
+  center: LatLng
+  zoom: number
+  bearing: number
+  pitch: number
+  corners: [LatLng, LatLng, LatLng, LatLng]
+  width: number
+  height: number
+}
+/** A picture of the map as it is shown, as JPEG, and where it is. */
+export interface MapCapture { view: MapView; image: Uint8Array; type: 'image/jpeg' }
 export interface CommandAnswer { outcome: 'accepted' | 'rejected' | 'timeout' | 'sent'; result?: number | undefined; text: string }
 export interface VehicleRef { key: string; sysid: number; compid: number; firmware: string }
 export interface Message<T = Record<string, unknown>> { name: string; vehicle: VehicleRef; time: number; data: T }
@@ -152,6 +171,11 @@ export interface Screen extends Panel {
   /** to a page that is shown; one that is not is drawn from what `page` was last given as it comes into sight, and `onEvent` is told `show` */
   update(patch: PagePatch): void
   onEvent(cb: (e: PageEvent) => void): Off
+}
+/** A bar on the FLY map: a page as a screen's, and what keeps it open. */
+export interface MapBar extends Screen {
+  /** Open while true, as if the pointer were over it, until it is let go: for what must be seen (a question waiting) */
+  hold(open: boolean): void
 }
 export interface HudItem {
   /** `text`: nothing is drawn while it is empty */
@@ -298,6 +322,14 @@ export interface PluginHost {
     addTab(id: string, title: string): Screen
     /** A screen of its own in the list at the app's left, under the app's. A plugin's settings and setup belong in it (or in its tab): it adds nothing to SETUP. */
     addScreen(o: { id: string; title: string; icon?: IconShape }): Screen
+    /**
+     * A small page of the plugin's own on the FLY map's bar, after its settings button, in every arrangement of FLY (at the
+     * top of the map in the touch layout). Closed it is `width` CSS pixels wide (240 by default) and as high as the bar's
+     * buttons, with nothing behind it but the map: the page's background is the page's. While the pointer is over it,
+     * something in it has the focus, or the plugin holds it open, it opens down over the map to `openWidth` by `openHeight`
+     * (380 by 440). The page is drawn and talks as a screen's (`page`, `update`, `send`, `onEvent`, `onMessage`).
+     */
+    addMapBar(o: { id: string; title: string; width?: number; openWidth?: number; openHeight?: number }): MapBar
     message(title: string, text: string): Promise<void>
     confirm(title: string, text: string, action: string): Promise<boolean>
     prompt(title: string, label: string, value?: string): Promise<string | null>
@@ -319,6 +351,14 @@ export interface PluginHost {
     pois(): Promise<{ name: string; lat: number; lng: number }[]>
     /** The ground's height at each place, meters above sea level, from the app's elevation data (not the vehicle's); null where it has none. 500 places at most. */
     elevation(points: readonly LatLng[]): Promise<(number | null)[]>
+    /** TP FDGMapControl and FPGMapControl ViewArea: where the map that is shown is. Fails while neither FLY nor PLAN is open. Permission: map.read */
+    view(): Promise<MapView>
+    /**
+     * TP GMapControl.ToImage: a picture of the map as it is shown, with everything drawn on it, at most `maxSize` pixels
+     * on its longer side (1280 by default, 4096 at most). Fails while it is tilted (3D): its points are then not on a
+     * plane. Permission: map.read
+     */
+    capture(o?: { maxSize?: number; quality?: number }): Promise<MapCapture>
   }
   readonly hud: {
     /** TP OnCustomPaint: called about ten times a second while the HUD is in view, on an empty picture its size that is laid over it. */

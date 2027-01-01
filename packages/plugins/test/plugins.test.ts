@@ -1,6 +1,6 @@
 /** The host, the runtime and the example the app comes with, with a channel in place of the worker. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { API, manifest, type PageEvent, type Plugin } from '../src/api.ts'
+import { API, manifest, type MapBar, type PageEvent, type Plugin } from '../src/api.ts'
 import { CALLS, PluginManager, type PluginFile } from '../src/host.ts'
 import { startRuntime } from '../src/runtime.ts'
 import type { FromPlugin, Kind } from '../src/protocol.ts'
@@ -241,6 +241,19 @@ describe('the interface of api 2', () => {
     expect(total).toBe(0)
     expect(calls.map(([, m, a]) => [m, a])).toEqual([['logsList', []], ['logsOpen', ['a.tlog']], ['logsRows', ['L1', ['ATT'], 0, 1000]], ['logsClose', ['L1']], ['missionRead', [undefined]]])
   })
+  it('the map is seen only with map.read', async () => {
+    const errors: string[] = []
+    manager.set([file('peeker', { loaded: async (h) => {
+      for (const f of [() => h.map.view(), () => h.map.capture()]) await f().catch((e: Error) => errors.push(e.message))
+    } })], () => true)
+    await tick()
+    expect(errors).toHaveLength(2)
+    expect(errors.every((e) => e.includes('needs the permission'))).toBe(true)
+    expect(calls).toEqual([])
+    manager.set([file('looker', { loaded: async (h) => { await h.map.view(); await h.map.capture({ maxSize: 800 }) } }, ['map.read'])], () => true)
+    await tick()
+    expect(calls.map(([, m, a]) => [m, a])).toEqual([['mapView', []], ['mapCapture', [{ maxSize: 800 }]]])
+  })
   it('the simulator is started and stopped by a plugin that may, and by no other', async () => {
     manager.set([file('starter', { loaded: async (h) => { await h.sitl.start({ vehicle: 'copter' }) } }, ['vehicle.send'])], () => true)
     await tick()
@@ -370,6 +383,26 @@ describe('the interface of api 2', () => {
     manager.press('tabpage', (added('tab')[0]!.value as { onEvent: { $cb: number } }).onEvent, { name: '', type: 'show', data: {} })
     await tick()
     expect(events).toEqual([{ name: '', type: 'show', data: {} }])
+  })
+  it('a bar on the map takes a page as a tab does, and is held open while its plugin holds it', async () => {
+    let bar!: MapBar
+    manager.set([file('barred', { loaded: (h) => {
+      bar = h.ui.addMapBar({ id: 'ask', title: 'Ask', width: 200 })
+      bar.page('<input>', 'body{background:none}')
+    } })], () => true)
+    await tick()
+    expect(added('mapBar').map((c) => [c.key, (c.value as { width: number; openWidth: number; openHeight: number }).width, (c.value as { openWidth: number }).openWidth])).toEqual([['ask', 200, 380]])
+    expect(added('html').map((h) => h.key)).toEqual(['mapBar:ask'])
+    bar.hold(true)
+    await tick()
+    expect(added('hold').map((h) => h.key)).toEqual(['mapBar:ask'])
+    bar.hold(false)
+    await tick()
+    expect(added('hold')).toHaveLength(0)
+    bar.hold(true)
+    bar.remove()
+    await tick()
+    expect([added('mapBar'), added('html'), added('hold')].map((l) => l.length)).toEqual([0, 0, 0])
   })
   it('a page has a script of the plugin’s own, by its file beside the main one, and the two talk', async () => {
     const got: unknown[] = []

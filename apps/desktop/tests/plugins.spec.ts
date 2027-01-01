@@ -323,3 +323,37 @@ show()
   await page.mouse.up()
   await expect(frame.locator('#told')).toHaveText(/^apart own held pointer(up|cancel)$/)
 })
+
+test('a plugin’s bar on the FLY map opens as its plugin holds it, and the plugin gets a picture of the map', async ({ started }) => {
+  const { page, userData } = started
+  write(userData, 'looker', {
+    'plugin.json': JSON.stringify({ name: 'Looker', version: '1.0.0', main: 'index.js', permissions: ['map.read'] }),
+    'index.js': `export default { loaded(host) {
+  const bar = host.ui.addMapBar({ id: 'look', title: 'Look', width: 120, openWidth: 300, openHeight: 200 })
+  bar.page('<button id="look">Look</button><p id="seen"></p>', 'body{background:none}', 'page.js')
+  bar.onMessage(async () => {
+    bar.hold(true)
+    try {
+      const { image, type, view } = await host.map.capture({ maxSize: 400 }), now = await host.map.view()
+      bar.send({ seen: [type, image.length > 1000, Math.max(view.width, view.height), view.screen, now.corners.length].join(' ') })
+    } catch (e) { bar.send({ seen: 'FAILED ' + e.message }) }
+  })
+} }`,
+    'page.js': `document.getElementById('look').addEventListener('click', () => { plugin.send({}) })
+plugin.onMessage((m) => { document.getElementById('seen').textContent = m.seen })
+`,
+  })
+  await page.keyboard.press('ControlOrMeta+p')
+  const row = page.getByRole('listitem', { name: 'Looker' })
+  await row.getByRole('checkbox').click({ force: true })
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(row).toContainText('Running')
+  await to(page, 'FLY')
+  const bar = page.locator('.pl-mapbar'), frame = page.frameLocator('iframe[title="Look"]'), high = async () => (await bar.locator('.pl-mapbar-in').boundingBox())?.height ?? 0
+  await expect(bar).toBeVisible()
+  const closed = await high()
+  // held open by its plugin; pointed at it opens too, but a hidden window's pointer goes to the plugin's page alone
+  await frame.getByRole('button', { name: 'Look' }).click()
+  await expect.poll(high).toBeGreaterThan(closed + 100)
+  await expect(frame.locator('#seen')).toHaveText('image/jpeg true 400 fly 4', { timeout: 15_000 })
+})
