@@ -9,6 +9,10 @@
 .fld.select.lit:hover::after{translate:110% 0;transition:translate calc(var(--long)*2) ease-in-out}
 .fld.combo:not(.off),.fld.combo:not(.off)>svg{cursor:pointer}
 .opts{max-height:min(420px,60vh);min-width:120px}
+.opts.find:popover-open{display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.opts.find>.fld{flex:none}
+.opts.find:popover-open>[role=listbox]{flex:0 1 auto;min-height:0;overflow:auto;margin:0 -6px -6px;padding:0 6px 6px}
+.opts.find.sheet>.fld{position:sticky;top:64px;z-index:2;margin-bottom:8px}
 .mi.opt{cursor:pointer}
 .mi.opt[aria-selected="true"]>.txt{font-weight:var(--w6)}
 .mi.opt>.sub{color:var(--t3);font-size:12px}

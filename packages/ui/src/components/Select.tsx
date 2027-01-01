@@ -1,9 +1,9 @@
 import { t as say } from '@tgcs/i18n'
 import './Menu.css'
 import './Select.css'
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { Icon } from '../theme/Icon.tsx'
-import { fieldClass, type FieldLook } from './Field.tsx'
+import { Field, fieldClass, type FieldLook } from './Field.tsx'
 import { Popover } from './Popover.tsx'
 import { cx } from './cx.ts'
 
@@ -17,9 +17,18 @@ export interface Option<T> {
   group?: string
 }
 
-function Options<T>({ id, anchor, options, active, value, onActive, onPick, onClose, empty, title, anchored }: {
+/** From this many on, a list has a search over it. */
+const LONG = 12
+/** Those with every word of the text in their name, in English or as shown, or in their value. */
+function matching<T>(options: readonly Option<T>[], text: string): readonly Option<T>[] {
+  const words = text.trim().toLowerCase().split(/\s+/)
+  return options.filter((o) => words.every((w) => `${o.label} ${say(o.label)} ${String(o.value)}`.toLowerCase().includes(w)))
+}
+
+function Options<T>({ id, anchor, options, active, value, onActive, onPick, onClose, empty, title, anchored, search }: {
   id: string; anchor: Element; options: readonly Option<T>[]; active: number; value: T | undefined
   onActive(i: number): void; onPick(o: Option<T>): void; onClose(): void; empty: string; title?: string | undefined; anchored?: boolean
+  search?: { text: string; onText(text: string): void; onKeys(e: KeyboardEvent): void } | undefined
 }) {
   const box = useRef<HTMLDivElement>(null)
   const byMouse = useRef(false)
@@ -28,8 +37,17 @@ function Options<T>({ id, anchor, options, active, value, onActive, onPick, onCl
     if (!byMouse.current) box.current?.querySelector(`#${CSS.escape(`${id}-${active}`)}`)?.scrollIntoView({ block: 'nearest' })
     byMouse.current = false
   }, [active, id])
-  return (
-    <Popover anchor={anchor} onClose={onClose} role="listbox" id={id} className="menu opts" fit takeFocus={false} ref={box} title={title} {...(anchored && { anchored })}>
+  const searched = search !== undefined
+  useLayoutEffect(() => {
+    // it stays where it is as fewer are found: as wide, and as high where it is over its field or a sheet, whose foot is under the keyboard
+    const el = box.current
+    if (!searched || !el) return
+    const sheet = el.classList.contains('sheet')
+    if (!sheet) el.style.width = `${el.offsetWidth + 1}px`
+    if (sheet || el.offsetTop < anchor.getBoundingClientRect().top) el.style.height = `${el.offsetHeight}px`
+  }, [searched, anchor])
+  const list = (
+    <>
       {options.length === 0 && <div className="none">{empty}</div>}
       {options.map((o, i) => (
         <div key={i}>
@@ -49,6 +67,17 @@ function Options<T>({ id, anchor, options, active, value, onActive, onPick, onCl
           </div>
         </div>
       ))}
+    </>
+  )
+  if (!search) return <Popover anchor={anchor} onClose={onClose} role="listbox" id={id} className="menu opts" fit takeFocus={false} ref={box} title={title} {...(anchored && { anchored })}>{list}</Popover>
+  return (
+    <Popover anchor={anchor} onClose={onClose} className="menu opts find" fit ref={box} title={title} onKeyDown={search.onKeys}>
+      <Field
+        icon="search" clearable data-autofocus placeholder="Search" aria-label="Search" value={search.text} onChange={search.onText}
+        role="combobox" aria-expanded aria-controls={id} aria-autocomplete="list" aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined}
+      />
+      {/* the focus stays in the search */}
+      <div role="listbox" id={id} onMouseDown={(e) => e.preventDefault()}>{list}</div>
     </Popover>
   )
 }
@@ -83,19 +112,22 @@ export interface SelectProps<T> extends FieldLook {
   accent?: boolean
   style?: CSSProperties
 }
-/** One of a list. Typing goes to the option that starts with it. */
+/** One of a list. Typing goes to the option that starts with it, or searches a long list. */
 export function Select<T extends string | number>({ value, options, onChange, label, placeholder = '', disabled, accent, onCard, small, changed, width, style }: SelectProps<T>) {
   const id = useId()
   const button = useRef<HTMLButtonElement>(null)
   const [anchor, setAnchor] = useState<Element>()
   const [active, setActive] = useState(-1)
-  const { list, hold, still } = useHeld(options, anchor !== undefined)
+  const [find, setFind] = useState('')
+  const { list: all, hold, still } = useHeld(options, anchor !== undefined)
+  const long = all.length >= LONG, list = long && find.trim() ? matching(all, find) : all
   const typed = useRef({ text: '', at: 0 })
   const chosen = options.findIndex((o) => o.value === value)
 
   const open = () => {
     if (disabled || !button.current) return
     setActive(chosen >= 0 ? chosen : step(options, -1, 1))
+    setFind('')
     hold()
     setAnchor(button.current)
   }
@@ -110,6 +142,7 @@ export function Select<T extends string | number>({ value, options, onChange, la
       open()
     } else if (e.key === 'ArrowDown') setActive((a) => step(list, a, 1))
     else if (e.key === 'ArrowUp') setActive((a) => step(list, a, -1))
+    else if (long && !['Enter', 'Escape', 'Tab'].includes(e.key)) return e.stopPropagation() // the search takes it
     else if (e.key === 'Home') setActive(step(list, -1, 1))
     else if (e.key === 'End') setActive(step(list, list.length, -1))
     else if (e.key === 'Enter' || (e.key === ' ' && e.timeStamp - typed.current.at > 700)) pick(list[active])
@@ -131,12 +164,13 @@ export function Select<T extends string | number>({ value, options, onChange, la
         ref={button} type="button" role="combobox" aria-haspopup="listbox" aria-expanded={anchor !== undefined} aria-controls={anchor && id} aria-label={label}
         aria-activedescendant={anchor && active >= 0 ? `${id}-${active}` : undefined} disabled={disabled}
         data-part="select" className={fieldClass({ onCard, small, changed }, 'select', accent && 'lit', anchor !== undefined && 'open')} style={{ width, ...style }}
-        onClick={() => (anchor ? setAnchor(undefined) : open())} onKeyDown={keys} onBlur={() => setAnchor(undefined)}
+        onClick={() => (anchor ? setAnchor(undefined) : open())} onKeyDown={keys} onBlur={() => { if (!long) setAnchor(undefined) }}
       >
         <span className={cx('el', chosen >= 0 ? 'v' : 't3')}>{options[chosen]?.label ?? (value === undefined ? placeholder : String(value))}</span>
         <Icon name="down" size={small ? 13 : 14} />
       </button>
-      {anchor && <Options id={id} anchor={anchor} options={list} active={active} value={value} onActive={setActive} onPick={pick} onClose={() => setAnchor(undefined)} title={label ?? placeholder} empty="Nothing to choose from" />}
+      {anchor && <Options id={id} anchor={anchor} options={list} active={active} value={value} onActive={setActive} onPick={pick} onClose={() => setAnchor(undefined)} title={label ?? placeholder} empty={find ? 'Nothing found' : 'Nothing to choose from'}
+        search={long ? { text: find, onKeys: keys, onText: (text) => { setFind(text); setActive(text.trim() ? step(matching(all, text), -1, 1) : chosen) } } : undefined} />}
     </>
   )
 }
@@ -161,8 +195,7 @@ export function Combobox({ value, options, onChange, label, placeholder, disable
   const [active, setActive] = useState(-1)
   const { list, hold, still } = useHeld(options, anchor !== undefined)
   const shown = options.find((o) => o.value === value)?.label ?? value
-  const words = draft?.trim().toLowerCase().split(/\s+/) ?? []
-  const found = draft === undefined ? list : list.filter((o) => words.every((w) => `${o.label} ${say(o.label)} ${o.value}`.toLowerCase().includes(w)))
+  const found = draft === undefined ? list : matching(list, draft)
 
   const open = (text: string | undefined) => {
     if (!anchor) hold()
