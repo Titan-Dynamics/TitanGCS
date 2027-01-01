@@ -16,6 +16,8 @@ export const can = {
   get askPorts(): boolean { return inBrowser && !nativeLinks() },
   /** Safari and Firefox have no Web Serial, nor has any browser on an iPhone or iPad, or for a page that came by http */
   get serial(): boolean { return !inBrowser || nativeLinks() || 'serial' in navigator },
+  /** windows of their own: in the Android app one would take the app's place */
+  get windows(): boolean { return !nativeLinks() },
 }
 
 /** Main answers `tile:` in the desktop app; in a browser public/sw.js of apps/web does. `z`, `x` and `y` may be a map's placeholders. */

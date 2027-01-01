@@ -1,3 +1,4 @@
+import { can } from '../../stores/browser.ts'
 import { useForm, useMobile } from '../../stores/form.ts'
 import { useMemo, useRef, useState } from 'react'
 import type { VehicleKey } from '@tgcs/core/api/link.ts'
@@ -176,7 +177,7 @@ export function HudPane({ onSwap, popOut = false, overlay = false }: { onSwap?: 
           e.preventDefault()
           setMenu({ x: e.clientX, y: e.clientY })
         }}
-        {...(!popOut && !touch && { onDoubleClick: popOutHud })} />
+        {...(!popOut && !touch && can.windows && { onDoubleClick: popOutHud })} />
       {menu && <Menu entries={entries} anchor={menu} label="HUD" onClose={() => setMenu(undefined)} />}
       {gps && vehicle !== undefined && <GpsDetails vehicle={vehicle} anchor={gps} inject={!popOut} onClose={() => setGps(undefined)} />}
       {picking && <UserItems onClose={() => setPicking(false)} />}

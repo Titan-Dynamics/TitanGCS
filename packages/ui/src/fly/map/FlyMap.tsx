@@ -353,7 +353,6 @@ export function mapMenu(at: LngLat, overlap: boolean, several: boolean, copter: 
       { label: 'Point at coords', onSelect: () => void pointCameraAtCoords() },
       { label: 'Trigger now', onSelect: () => void triggerCamera() },
       { label: 'Show photo overlap', checked: overlap, onSelect: () => usePhotos.setState((s) => ({ overlap: !s.overlap })) },
-      'divider',
       ...gimbalMenu(),
     ] },
     { label: 'Home', items: [

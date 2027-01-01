@@ -10,6 +10,8 @@ import { Button, Checkbox, EmptyState, Field, IconButton, MenuButton, ProgressBa
 import { modeColor } from '../fly/summary/facts.ts'
 import { joinColumns, PlotLegend, plotColor, plotDash, TimePlot, type PlotSeries, type Range } from '../plots/index.ts'
 import { useShortcut } from '../shell/shortcuts.ts'
+import { can } from '../stores/browser.ts'
+import { isMobile } from '../stores/form.ts'
 import { desktop, services, useSetting, writeSetting } from '../stores/index.ts'
 import { LogMap, type Cursor } from './LogMap.tsx'
 import { LogTable, type TableHandle } from './LogTable.tsx'
@@ -292,7 +294,7 @@ function Browser({ info, onLoad }: { info: OpenLogInfo; onLoad(): void }) {
             setPreset('')
           } }] : []),
           { label: 'Clear Graph', disabled: !lines.length, onSelect: () => setLines([]) }, { label: 'Export the graph…', disabled: !there.length, onSelect: () => void exportGraph() }, 'divider',
-          { label: 'Open another log…', onSelect: () => void chooseLog('Open another log').then((p) => p && browseLog(p)) }, { label: 'Convert this log…', onSelect: () => convertTo('kmz', [info.path]) }, { label: 'In a window of its own', onSelect: popOut },
+          { label: 'Open another log…', onSelect: () => void chooseLog('Open another log').then((p) => p && browseLog(p)) }, { label: 'Convert this log…', onSelect: () => convertTo('kmz', [info.path]) }, ...(can.windows && !isMobile() ? [{ label: 'In a window of its own', onSelect: popOut }] : []),
         ]}>More</MenuButton>
       </div>
       <div className="fx g16 wrap s12">
