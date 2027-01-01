@@ -341,7 +341,8 @@ export function startFakeLink(port: Port, vehicles: 0 | 1 | 3): void {
         done.push(p ? { name, ok: true, value: Math.fround(value) } : { name, ok: false, error: 'No such parameter' })
         ctx.progress({ percent: (100 * (i + 1)) / values.length, text: name })
       }
-      server.emit('params', { key: vehicle, changed: values.flatMap(({ name }) => c.params.get(name) ?? []) })
+      // the link host tells everyone with its next state, after it has answered
+      setTimeout(() => server.emit('params', { key: vehicle, changed: values.flatMap(({ name }) => c.params.get(name) ?? []) }), 200)
       return done
     },
     'mission.items': ({ vehicle, type }) => plan(vehicle, type).map((item, seq) => ({ seq, item })),

@@ -20,7 +20,7 @@ export const useVehicles = create<{
 type Fields = Record<string, unknown>
 const useStates = create<{ states: Record<VehicleKey, Fields> }>(() => ({ states: {} }))
 const useMessageStore = create<{ messages: Record<VehicleKey, readonly StatusMessage[]> }>(() => ({ messages: {} }))
-const useParamStore = create<{ params: Record<VehicleKey, ReadonlyMap<string, Param>> }>(() => ({ params: {} }))
+export const useParamStore = create<{ params: Record<VehicleKey, ReadonlyMap<string, Param>> }>(() => ({ params: {} }))
 
 const nothing: Fields = {}
 const noMessages: readonly StatusMessage[] = []
@@ -95,6 +95,14 @@ export function useParam(name: string, vehicle?: VehicleKey): Param | undefined 
   return useParamStore((s) => (key === undefined ? undefined : s.params[key]?.get(name)))
 }
 
+/**
+ * A value that the vehicle has just confirmed. The link host tells of it with its next state, a moment after it has answered: what
+ * shows the parameter must not go back to the old value in between.
+ */
+export const putParam = (vehicle: VehicleKey, name: string, value: number): void => useParamStore.setState((s) => {
+  const p = s.params[vehicle]?.get(name)
+  return p && p.value !== value ? { params: { ...s.params, [vehicle]: new Map(s.params[vehicle]).set(name, { ...p, value }) } } : s
+})
 /** How many parameters of a vehicle are known now. */
 export const readParamCount = (vehicle: VehicleKey): number => useParamStore.getState().params[vehicle]?.size ?? 0
 /** A parameter now, for an event handler or a drawing. */

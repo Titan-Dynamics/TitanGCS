@@ -5,7 +5,7 @@
 import type { CommandResult, Progress, VehicleInfo, VehicleKey } from '@tgcs/core/api/link.ts'
 import { MAV_AUTOPILOT, MAV_CMD, MAV_RESULT } from '@tgcs/core/mavlink/generated/enums.ts'
 import { compareParams, hasIssues, readParamFile, sameParamValue } from '@tgcs/core/params/files.ts'
-import { roundFloat, type Param } from '@tgcs/core/params/param.ts'
+import type { Param } from '@tgcs/core/params/param.ts'
 import { sleep } from '@tgcs/core/util/time.ts'
 import { confirm, isCancel, showError, showMessage, toast, withProgress } from '../components/index.ts'
 import { rebootAutopilot } from '../shell/commands.ts'
@@ -132,7 +132,7 @@ async function send(vehicle: VehicleKey, values: Values, w: Written, signal: Abo
     progress({ percent: (100 * i) / values.length, text: `Writing ${name} (${i + 1} of ${values.length})` })
     const [r] = await link.call('params.write', { vehicle, values: [{ name, value }] }).catch((e: unknown) => [{ name, ok: false, value: undefined, error: e instanceof Error ? e.message : String(e) }])
     if (r?.ok) {
-      sayWritten(`${name} = ${roundFloat(Math.fround(r.value ?? value))}`)
+      sayWritten(name, r.value ?? value)
       if (r.value !== undefined && !sameParamValue(r.value, value)) w.kept.push({ name, value, now: r.value })
     } else w.failed.push({ name, value, error: r?.error ?? 'The link closed' })
     each?.(name, r?.ok ?? false)

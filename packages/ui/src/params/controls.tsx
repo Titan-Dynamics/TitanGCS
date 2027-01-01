@@ -81,19 +81,19 @@ export function ParamNumber({ name, label, disabled, width = 110, delay = 300, s
   const shown = p.value === undefined ? undefined : roundFloat(Math.fround(p.value / scale))
   const field = (
     <NumberField value={shown} onChange={(v) => void set(v)} aria-label={label ?? p.name} disabled={disabled || !p.param} width={width} unit={unit ?? p.meta?.units} {...range} step={by}
-      decimals={decimals} steppers={steppers} outOfRange="mark" changed={p.writing} data-tip={p.meta?.description} />
+      decimals={decimals} steppers={steppers} outOfRange="mark" data-tip={p.meta?.description} />
   )
   if (!slider || range.min === undefined || range.max === undefined) return field
   return <div className="fx g10 grow"><Slider label={label ?? p.name} value={shown ?? range.min} min={range.min} max={range.max} step={by} disabled={disabled || !p.param} onChange={(v) => void set(v)} />{field}</div>
 }
 
 /** One of its documented options, or of those given. A value that is none of them is shown as its number. */
-export function ParamSelect({ name, label, disabled, width = 200, delay, options, onWritten }: ParamControlProps & { options?: readonly Option<number>[] }) {
+export function ParamSelect({ name, label, disabled, width = 200, delay, shown, options, onWritten }: Omit<ParamControlProps, 'width'> & { width?: number | '100%'; /** in place of its value, while that is borrowed */ shown?: number | undefined; options?: readonly Option<number>[] }) {
   const p = useParamValue(name, delay)
   const listed = options ?? p.meta?.values?.all.map((c) => ({ value: c.value, label: c.name, hint: c.value })) ?? []
-  const value = p.value === undefined ? undefined : optionOf(listed, p.value)
+  const now = shown ?? p.value, value = now === undefined ? undefined : optionOf(listed, now)
   const all = value === undefined || listed.some((o) => o.value === value) ? listed : [...listed, { value, label: `${value}`, hint: 'not in the list' }]
-  return <Select label={label ?? p.name} value={value} options={all} width={width} disabled={disabled || !p.param} changed={p.writing} onChange={(v) => void p.set(v).then((ok) => ok && onWritten?.(v))} />
+  return <Select label={label ?? p.name} value={value} options={all} width={width} disabled={disabled || !p.param} onChange={(v) => void p.set(v).then((ok) => ok && onWritten?.(v))} />
 }
 
 export interface ParamCheckProps extends ParamControlProps {
