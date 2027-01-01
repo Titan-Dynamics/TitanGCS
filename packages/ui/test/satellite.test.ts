@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { airOfWorld, cloudOf, coverAt, loadSatellite, lowByNight, maskedCloud, newestOf, scattered, satelliteFor, sharesOf, sunOver, temperatures, thickOf, tilesOf, usualAir } from '../src/map/satellite.ts'
-import { skyReading, weatherGrid, type Reading } from '../src/map/weather.ts'
+import { skyReading, weatherGrid, type Reading, worldArea } from '../src/map/weather.ts'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -161,6 +161,12 @@ it('asks for both pictures of the one time that they share, and gives the sky it
 it('takes the frame before one that is not all there yet', async () => {
   serve({ infrared: '2026-12-28T00:40:00Z', visible: '2026-12-28T00:40:00Z' }, 'Infrared/default/2026-12-28T00:40:00Z')
   expect((await loadSatellite(grid, rows, new AbortController().signal, now))?.frames[0]?.utc).toBe('00:30')
+})
+
+it('has a satellite in the picture of the world that one of its tiles is missing of', async () => {
+  serve({ infrared: '2026-12-28T00:40:00Z', visible: '2026-12-28T00:40:00Z' }, 'Level6/2/1/0.png')
+  const world = await loadSatellite(worldArea(), undefined, new AbortController().signal, now)
+  expect(world?.frames.map((f) => f.name)).toContain('GOES-West')
 })
 
 it('does without the forecast, by what is usual for the place', async () => {

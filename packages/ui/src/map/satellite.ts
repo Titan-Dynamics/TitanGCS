@@ -268,24 +268,28 @@ async function fromGibs(satellite: Gibs & { lng: number }, air: Air, unsure: num
   const frame = async (time: number, last = false) => {
     const at = zulu(time)
     const heat = new Uint8ClampedArray(width * height * 4), light = new Uint8ClampedArray(width * height * 4), dark = new Uint8ClampedArray(width * height * 4)
-    let whole = true
+    let whole = true, some = false
     await Promise.all(Array.from({ length: t.across * t.down }, async (_, i) => {
       const x = i % t.across, y = Math.floor(i / t.across)
       if (t.y + y < 0 || t.y + y >= t.n || !wanted(x, y)) return
       const place = async (layer: string, into: Uint8ClampedArray, when = at) => {
-        const got = await tile(layer, when, t.level, t.y + y, wrap(t.x + x), signal)
+        let got = await tile(layer, when, t.level, t.y + y, wrap(t.x + x), signal).catch((e: unknown) => { if (wide) return undefined; throw e })
+        // of the world each piece that is not there yet is that of the frame before, of which nothing is seen from so far
+        for (let back = 1; wide && !got && when === at && back < 3; back++) got = await tile(layer, zulu(time - back * EVERY), t.level, t.y + y, wrap(t.x + x), signal).catch(() => undefined)
         // GeoColor comes later than the others: its newest does, as fog is slow
         if (!got || Math.abs(got.time - time) > APART) return false
         lay(got.rgba, into, width, x, y)
         return true
       }
       const [seen, lit] = await Promise.all([place(satellite.infrared, heat), both && place(satellite.visible, light).catch(() => false), night && place(night, dark, 'default').catch(() => false)])
-      if (!seen || (both && !lit && !last)) whole = false
+      some ||= seen
+      // and one that is not to be had is another satellite's or the forecast's, and takes none of the others with it
+      if (!wide && (!seen || (both && !lit && !last))) whole = false
     }))
-    return whole ? { time, heat, light, dark } : undefined
+    return whole && some ? { time, heat, light, dark } : undefined
   }
   // the newest is still being put out at times, with tiles missing: the one before it is whole
-  const got = await frame(newest) ?? await frame(newest - EVERY) ?? await frame(newest - 2 * EVERY, true)
+  const got = await frame(newest) ?? (wide ? undefined : await frame(newest - EVERY) ?? await frame(newest - 2 * EVERY, true))
   if (!got) return
   const scale = TILE * t.n, degrees = temperatures(got.heat, width)
   // the sun's height, for each few pixels
