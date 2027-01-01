@@ -12,6 +12,7 @@ import { showWindow } from '../windows/WindowHost.tsx'
 import { PageView } from './PageView.tsx'
 import { added, askToPaint, paintPlugins, press, useAdded, type Contribution, type Held } from './store.ts'
 import { faded, token } from '../theme/tokens.ts'
+import { can } from '../stores/browser.ts'
 import { useSetting, writeSetting } from '../stores/settings.ts'
 import { readList, writeList } from '../fly/hud/items.ts'
 
@@ -28,7 +29,7 @@ export const pluginMenu = (kind: 'mapMenu' | 'hudMenu', ...args: unknown[]): Men
 
 /** Ctrl+P: the plugins, in SETTINGS. */
 export function PluginShortcuts(): ReactNode {
-  useShortcut('Ctrl+P', 'Open the plugin manager', () => showWindow('plugins'))
+  useShortcut('Ctrl+P', 'Open the plugin manager', () => { if (can.folders) showWindow('plugins') })
   return null
 }
 

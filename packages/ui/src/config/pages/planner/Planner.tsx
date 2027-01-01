@@ -118,7 +118,7 @@ export default function Planner() {
         <div className="col">
           <General />
           <Appearance />
-          <PluginsCard />
+          {can.folders && <PluginsCard />}
         </div>
         <div className="col">
           <Rates />

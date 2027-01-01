@@ -13,6 +13,7 @@ import { AreaSelect, MapView, PropagationLayer, Scale, useMap, VehicleLayer, Zoo
 import { pickProvider, useProviders } from '../map/MapView.tsx'
 import { PoiLayer } from '../map/poi/PoiLayer.tsx'
 import { Airspace } from '../map/airspace/Airspace.tsx'
+import { can } from '../stores/browser.ts'
 import { useSetting } from '../stores/index.ts'
 import { mac } from '../shell/shortcuts.ts'
 import { useForm, useMobile } from '../stores/form.ts'
@@ -106,12 +107,13 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
   }
   const show = (label: string, entries: () => MenuEntry[]) => (e: MouseEvent<HTMLElement>) => setButton({ anchor: e.currentTarget, label, entries })
   const [type_, setType] = useSetting('MapType', ''), providers = useProviders()
+  const inject: MenuEntry[] = can.folders ? ['divider', { label: 'Inject Custom Map', onSelect: () => void injectCustomMap() }] : []
   const mapMenu: MenuEntry[] = !touch ? [] : [
     { label: 'Map type', items: providers.map((p) => ({ label: p.name, checked: p.id === pickProvider(providers, type_)?.id, onSelect: () => setType(p.id) })) },
     { label: 'Zoom to', items: zoomEntries() }, { label: 'Find Location', onSelect: () => void findLocation() },
     ...(plan().map && !isLimited() ? [{ label: '3D', checked: mapMode(plan().map!) !== '2d', onSelect: () => setMapMode(plan().map!, mapMode(plan().map!) === '2d' ? '3d' : '2d') }] : []),
-    { label: 'Terrain Profile', checked: terrain, disabled: !profile, onSelect: () => setTerrain(!terrain) }, { label: 'Grid', checked: grid, onSelect: () => setGrid(!grid) }, 'divider',
-    { label: 'Inject Custom Map', onSelect: () => void injectCustomMap() },
+    { label: 'Terrain Profile', checked: terrain, disabled: !profile, onSelect: () => setTerrain(!terrain) }, { label: 'Grid', checked: grid, onSelect: () => setGrid(!grid) },
+    ...inject,
   ]
   return (
     <div className={`plan-map${drawing || pick ? ' aiming' : ''}`} data-dragged={live !== undefined || undefined} style={{ '--plan-foot': `${foot}px` } as CSSProperties} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }} onDrop={(e) => {
@@ -183,7 +185,7 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
           {!touch && <div className="plan-left col g8">
             <Disc icon="poly" label="Polygon" onClick={show('Polygon', () => polygonEntries(centerOf()))} />
             <Disc icon="tgt" label="Zoom to" onClick={show('Zoom to', zoomEntries)} />
-            <Disc icon="layers" label="Map" onClick={show('Map', () => [{ label: 'Grid', checked: grid, onSelect: () => setGrid(!grid) }, 'divider', { label: 'Inject Custom Map', onSelect: () => void injectCustomMap() }])} />
+            <Disc icon="layers" label="Map" onClick={show('Map', () => [{ label: 'Grid', checked: grid, onSelect: () => setGrid(!grid) }, ...inject])} />
             <TiltButton />
             <NorthButton />
           </div>}

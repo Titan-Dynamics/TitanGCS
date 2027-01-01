@@ -42,7 +42,7 @@ export interface AppWindow {
   /** it needs the network or the programs of this computer, which a browser doesn't give (stores/browser.ts) */
   desktopOnly?: boolean
   /** it does nothing without them (stores/browser.ts) */
-  needs?: 'ports'
+  needs?: 'ports' | 'folders'
   /** it has nothing to show without one */
   needsVehicle?: boolean
   /** a tool that only does something, with no window: it is run instead of opened */

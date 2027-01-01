@@ -46,6 +46,14 @@ test.describe('the Android app on a tablet', () => {
     await expect(ekf.getByRole('button', { name: 'Pop Out' })).toHaveCount(0)
     expect(page.context().pages()).toHaveLength(1)
   })
+  test('has nothing that needs a folder of the tablet', async ({ app: { page, url } }) => {
+    await open(page, url)
+    await offers(page, ['Offline Maps', 'Log Index', 'Convert Logs'], ['Import Map Tiles', 'Sort TLogs', 'Geotag Photos', 'Plugin Manager', 'Security'])
+    await page.getByRole('button', { name: 'PLAN', exact: true }).click()
+    await page.getByRole('button', { name: 'Map', exact: true }).click()
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Grid' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Inject Custom Map' })).toHaveCount(0)
+  })
   test('has no speech to set up, as its web view has none', async ({ app: { page, url } }) => {
     await open(page, url)
     await offers(page, ['Message severity', 'Vario'], ['Speech'])
