@@ -75,11 +75,16 @@ export function trafficFrom(middle: { lat: number; lng: number }): { lat: number
   const mine = fastRef(useVehicles.getState().selected ?? '').current
   return mine && (mine.lat !== 0 || mine.lng !== 0) ? { lat: mine.lat, lng: mine.lng } : middle
 }
+/** Those that were shown last, where there are more than Max: one that isn't among them takes the place of one that is once it is this much nearer, or the two came and went in turn */
+let among: ReadonlySet<string> = new Set()
+const NEARER = 0.9
 /** The nearest of them to a place, as far as Max allows: all of them, where they are fewer. */
 export function nearestTraffic<P extends Plane>(planes: readonly P[], from: { lat: number; lng: number }, now = Date.now()): readonly P[] {
   const most = Math.max(1, Number(readSetting(ADSB_MOST, ADSB_MOST_DEFAULT)) || ADSB_MOST_DEFAULT)
   if (planes.length <= most) return planes
-  return planes.map((p) => ({ p, away: distanceOf(from, predict(p, now)) })).sort((a, b) => a.away - b.away).slice(0, most).map((x) => x.p)
+  const nearest = planes.map((p) => ({ p, away: distanceOf(from, predict(p, now)) * (among.has(p.id) ? NEARER : 1) })).sort((a, b) => a.away - b.away).slice(0, most).map((x) => x.p)
+  among = new Set(nearest.map((p) => p.id))
+  return nearest
 }
 /** The aircraft that are on their way out of sight, and how much of them is still to be seen, 1 to 0; none once they are gone. */
 export function leavingTraffic(now = performance.now()): { planes: readonly Plane[]; seen: number } | undefined {

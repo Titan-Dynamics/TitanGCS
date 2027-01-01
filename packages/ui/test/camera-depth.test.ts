@@ -1,8 +1,25 @@
 import { MercatorCoordinate } from 'maplibre-gl'
 import { expect, it } from 'vitest'
 import { groundCamera, NEAR, timesFor } from '../src/map/camera.ts'
+import { atFarEnd } from '../src/map/models/math.ts'
 import { floorUnder } from '../src/map/weather-layer.ts'
 
+it('draws an aircraft that is farther than the map draws at its far end, where it was on the screen', () => {
+  // a place so far along the look, from a picture that begins at 0.3 m and ends at 300 km
+  const near = 0.3, far = 300_000, place = (away: number) => [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, (far + near) / (far - near), 1, 40, 9, (away * (far + near) - 2 * far * near) / (far - near), away]
+  for (const away of [299_999, 300_000, 300_001, 340_000, 460_000]) {
+    const at = atFarEnd(place(away)), [z, w] = [Math.fround(at[14]!), Math.fround(at[15]!)]
+    // inside, as the graphics card has it
+    expect(z / w).toBeLessThan(1)
+    expect(z / w).toBeGreaterThan(0.9999995)
+    expect([at[12], at[13], at[15]]).toEqual([40, 9, away])
+    // and the whole of its model
+    expect(at[10]! / at[11]!).toBeCloseTo(at[14]! / at[15]!, 12)
+  }
+  // one that is nearer is where it was
+  const nearer = place(100_000)
+  expect(atFarEnd(nearer)).toBe(nearer)
+})
 it('has the shade of the ground by the camera on a plane that is under it, however low the camera is', () => {
   expect(floorUnder(430, 480)).toBe(430)
   // the ground as it is said to be, higher than the camera, or not loaded yet

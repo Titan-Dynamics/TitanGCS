@@ -20,7 +20,7 @@ import { ADSB_MODELS, awayColors, bankOf, leavingTraffic, nearestTraffic, nearne
 import { pixelsPerMeter } from '../eye.ts'
 import type { ModelOptions } from '../ModelLayer.tsx'
 import { mapMode, rigged } from '../view-mode.ts'
-import { pixels, rot } from './math.ts'
+import { atFarEnd, pixels, rot } from './math.ts'
 import { bodyDepthMaterial, bodyMaterial, discMaterial, edgeMaterial, markMaterial } from './shaders.ts'
 import { pixelRatio } from '../../stores/form.ts'
 import { isLimited } from '../quality.ts'
@@ -188,7 +188,7 @@ export class Aircraft {
     traffic.forEach((g, i) => {
       const at = MercatorCoordinate.fromLngLat([g.lng, g.lat], g.alt)
       const meter = at.meterInMercatorCoordinateUnits()
-      const world = multiply(main, [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, at.x, at.y, at.z, 1])
+      const world = atFarEnd(multiply(main, [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, at.x, at.y, at.z, 1]))
       // itself: as large as its picture on the 2D map from afar, and its own size up close
       // its model, at every tilt (by the maintainer)
       const model = models > 0 && world[15]! > nearZ ? this.#model(g.name) : undefined
@@ -196,7 +196,7 @@ export class Aircraft {
         const perMeter = pixelsPerMeter(this.#map, g), half = drawnHalf(g.scale, perMeter, near3) / perMeter, heads = multiply(rot('z', -g.heading), rot('y', g.bank))
         // all of it over the ground, which would hide the half of a large one below its middle where it is drawn wide from afar
         const lift = Math.max(0, g.ground + ABOVE_GROUND - model.low * half - g.alt), up = lift > 0 ? MercatorCoordinate.fromLngLat([g.lng, g.lat], g.alt + lift) : at
-        const lifted = lift > 0 ? multiply(main, [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, up.x, up.y, up.z, 1]) : world
+        const lifted = lift > 0 ? atFarEnd(multiply(main, [meter, 0, 0, 0, 0, -meter, 0, 0, 0, 0, meter, 0, up.x, up.y, up.z, 1])) : world
         const place = multiply(lifted, multiply(heads, [half, 0, 0, 0, 0, half, 0, 0, 0, 0, half, 0, 0, 0, 0, 1]))
         const { tint, seen: whole } = shaded(g, perMeter), seen = whole * models
         const body = this.#body(i), b = body.material.uniforms as { place: { value: Matrix4 }; turn: { value: Matrix3 }; base: { value: Vector4 } }

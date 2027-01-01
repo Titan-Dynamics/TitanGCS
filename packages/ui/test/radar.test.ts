@@ -64,3 +64,13 @@ it('shows as many aircraft as Max, the nearest', () => {
   writeSetting(ADSB_MOST, 10)
   expect(nearestTraffic(all, own, 0)).toHaveLength(4)
 })
+it('keeps the last that Max allows until another is clearly nearer, for the two not to come and go in turn', () => {
+  const near = (d: number, id: string) => ({ ...plane(0, d), id }), shown = (x: number, y: number) => nearestTraffic([near(100, 'n'), near(x, 'x'), near(y, 'y')], own, 0).map((p) => p.id).sort().join('')
+  writeSetting(ADSB_MOST, 2)
+  expect(shown(8000, 8100)).toBe('nx')
+  // as they fly side by side
+  for (const y of [7900, 8050, 7600, 7990]) expect(shown(8000, y)).toBe('nx')
+  expect(shown(8000, 7000)).toBe('ny')
+  expect(shown(7500, 8000)).toBe('ny')
+  writeSetting(ADSB_MOST, 10)
+})
