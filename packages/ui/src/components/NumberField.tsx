@@ -2,6 +2,7 @@ import { useState, type ComponentProps, type KeyboardEvent, type ReactNode } fro
 import { IconButton } from './Button.tsx'
 import { fieldClass, type FieldLook } from './Field.tsx'
 import { cx } from './cx.ts'
+import { Icon } from '../theme/Icon.tsx'
 import { formatNumber, parseNumber, stepped, unclearComma } from './number.ts'
 
 export interface NumberFieldProps extends FieldLook, Omit<ComponentProps<'input'>, 'onChange' | 'value' | 'width' | 'min' | 'max' | 'step'> {
@@ -19,13 +20,15 @@ export interface NumberFieldProps extends FieldLook, Omit<ComponentProps<'input'
   outOfRange?: 'refuse' | 'mark'
   /** minus and plus buttons beside it */
   steppers?: boolean
+  /** an arrow up and one down in it, which do what the keys do */
+  arrows?: boolean
 }
 /**
  * A number with its unit. Up and Down step it, Escape puts back what was there. The mouse wheel scrolls past it
  * (TP Look.cs), and a number is never quietly changed to fit.
  */
 export function NumberField({
-  value, onChange, unit, start, min, max, step = 1, decimals, outOfRange = 'refuse', steppers, onCard, small, changed, width, className, disabled, style, onKeyDown, onBlur, ...rest
+  value, onChange, unit, start, min, max, step = 1, decimals, outOfRange = 'refuse', steppers, arrows, onCard, small, changed, width, className, disabled, style, onKeyDown, onBlur, ...rest
 }: NumberFieldProps) {
   const shown = value === undefined ? '' : formatNumber(value, decimals)
   const [draft, setDraft] = useState<string>()
@@ -76,6 +79,14 @@ export function NumberField({
         {...rest}
       />
       {unit !== undefined && <span className="unit">{unit}</span>}
+      {arrows && <span className="arrows" aria-hidden onMouseDown={(e) => e.preventDefault()}>
+        {([['up', 1], ['down', -1]] as const).map(([icon, by]) => (
+          <button key={icon} type="button" tabIndex={-1} disabled={disabled} onPointerDown={(e) => {
+            // the keys go on from there; a finger would only bring up the keyboard
+            if (e.pointerType === 'mouse') e.currentTarget.closest('.num')?.querySelector('input')?.focus()
+          }} onClick={() => move(by)}><Icon name={icon} size={12} /></button>
+        ))}
+      </span>}
     </span>
   )
   if (!steppers) return field

@@ -1,6 +1,7 @@
 import './Row.css'
 import './Table.css'
-import type { CSSProperties, ReactNode } from 'react'
+import { useRef, type CSSProperties, type ReactNode } from 'react'
+import { useColumns } from '../theme/motion.ts'
 import { cx } from './cx.ts'
 
 export interface TableProps {
@@ -13,6 +14,8 @@ export interface TableProps {
   least?: number | undefined
   /** the headings stay in sight as it scrolls; give it a height or a max-height to scroll in */
   sticky?: boolean | undefined
+  /** the rows share their columns, so that one of max-content is as wide as its widest cell, and goes over into another width */
+  fit?: boolean | undefined
   /** lower rows, with fields written without a box round them */
   dense?: boolean | undefined
   className?: string | undefined
@@ -23,10 +26,12 @@ export interface TableProps {
  * A table of a few rows of Tr, each a grid of `columns`, with its headings on the heading ground and a rule under each row, in the
  * lists' outline. For a long list, one to sort or one of thousands: VirtualTable.
  */
-export function Table({ label, columns, heads, least, sticky, dense, className, style, children }: TableProps) {
+export function Table({ label, columns, heads, least, sticky, fit, dense, className, style, children }: TableProps) {
+  const table = useRef<HTMLDivElement>(null), head = useRef<HTMLDivElement>(null)
+  useColumns(table, head, fit ?? false)
   return (
-    <div className={cx('tb gt', sticky && 'sticky', dense && 'dense', className)} role="table" aria-label={label} style={{ '--cols': columns, '--least': `${least ?? 0}px`, ...style } as CSSProperties}>
-      <div role="row" className="th">{heads.map((h, i) => <span role="columnheader" key={i}>{h}</span>)}</div>
+    <div ref={table} className={cx('tb gt', sticky && 'sticky', fit && 'fit', dense && 'dense', className)} role="table" aria-label={label} style={{ '--cols': columns, '--least': `${least ?? 0}px`, ...style } as CSSProperties}>
+      <div ref={head} role="row" className="th">{heads.map((h, i) => <span role="columnheader" key={i}>{h}</span>)}</div>
       {children}
     </div>
   )

@@ -17,6 +17,8 @@
   .lk{min-height:44px;display:inline-flex;align-items:center}
   .fld,.fld.sm{height:48px;font-size:15px;padding:0 12px}
   .fld>.unit{font-size:13px}
+  .fld:has(>.arrows){min-width:104px}
+  .fld>.arrows{width:36px}
   /* under 16 px a phone zooms in on what is typed in */
   .fld>input,textarea{font-size:16px}
   .ckl,.rdl,.ckl.small{min-height:48px;gap:12px;font-size:15px}

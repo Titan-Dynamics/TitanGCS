@@ -6,8 +6,10 @@
 /* the current row is in the colors of what is chosen (.seld, Row.css), its corners as a field's in it */
 .gt .now{border-radius:var(--r-fit);border-color:transparent}
 .gt .off{color:var(--t3)}
-.gt [role=cell]{min-width:0;display:flex;align-items:center;gap:6px}
+.gt [role=cell]{min-width:0;display:flex;align-items:center;gap:6px;--gap:6px}
 .tb.gt.sticky{overflow-y:auto}
+.tb.gt.fit{display:grid;grid-template-columns:var(--cols);column-gap:12px}
+.gt.fit>[role=row]{grid-column:1/-1;grid-template-columns:subgrid}
 .gt.sticky>.th{position:sticky;top:0;z-index:1}
 /* dense: lower rows, and the fields in them written without a box round them */
 .gt.dense [role=row]{min-height:32px;padding:2px 12px}

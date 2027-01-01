@@ -120,14 +120,51 @@ test.describe('what the pages do', () => {
   })
   test('an output is tested and stopped, and Equidistant moves both ends', async ({ started: { page } }) => {
     const view = await open(page, 'Servo Output')
-    await view.getByRole('button', { name: 'Test output 5: Sweep' }).click()
-    await view.getByRole('button', { name: 'Stop testing output 5' }).click()
-    await expect(view.getByRole('button', { name: 'Test output 5: Sweep' })).toBeVisible()
     const trim = view.getByLabel('Trim of output 5', { exact: true })
+    await view.getByRole('button', { name: 'Test output 5', exact: true }).click()
+    // nothing of its row changes meanwhile
+    for (const off of [trim, view.getByLabel('Function of output 5'), view.getByLabel('Test of output 5')]) await expect(off).toBeDisabled()
+    await view.getByRole('button', { name: 'Stop testing output 5' }).click()
+    await expect(view.getByRole('button', { name: 'Test output 5', exact: true })).toBeVisible()
+    await expect(trim).toBeEnabled()
     await trim.fill('1600')
     await trim.press('Enter')
     await expect(view.getByLabel('Min of output 5')).toHaveValue('1200')
     await expect(view.getByLabel('Max of output 5')).toHaveValue('2000')
+    // by 10: its arrow, and the keys from there
+    await trim.locator('xpath=..').locator('.arrows button').first().click()
+    await expect(trim).toHaveValue('1610')
+    await expect(view.getByLabel('Min of output 5')).toHaveValue('1210')
+    await page.keyboard.press('ArrowDown')
+    await expect(trim).toHaveValue('1600')
+    await expect(view.getByLabel('Max of output 5')).toHaveValue('2000')
+    // and the buttons beside its slider
+    const row = view.getByRole('row', { name: 'Output 5', exact: true })
+    await row.getByRole('button', { name: 'Increase' }).click()
+    await expect(trim).toHaveValue('1610')
+    await row.getByRole('button', { name: 'Decrease' }).click()
+    await expect(trim).toHaveValue('1600')
+  })
+  test('the numbers of an output go only where the keys take them while they are written', async ({ started: { page } }) => {
+    const view = await open(page, 'Servo Output')
+    await view.getByLabel('Trim of output 5', { exact: true }).focus()
+    await page.evaluate(() => {
+      const g = globalThis as unknown as { seen: string[] }, of = (n: string) => document.querySelector<HTMLInputElement>(`[aria-label="${n}"]`)!.value
+      g.seen = []
+      const look = () => {
+        const now = ['Min of output 5', 'Trim of output 5', 'Max of output 5', 'Offset of output 5, µs'].map(of).join(' ')
+        if (g.seen.at(-1) !== now) g.seen.push(now)
+        requestAnimationFrame(look)
+      }
+      look()
+    })
+    // each after the one before began to be written
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press('ArrowUp')
+      await page.waitForTimeout(380)
+    }
+    await page.waitForTimeout(900)
+    expect(await page.evaluate(() => (globalThis as unknown as { seen: string[] }).seen)).toEqual([0, 10, 20, 30, 40, 50].map((d) => `${1100 + d} ${1500 + d} ${1900 + d} 400`))
   })
   test('the radio calibration is taken step by step, and leaving it writes nothing', SMOKE, async ({ started: { page } }) => {
     const view = await open(page, 'Radio Calibration')

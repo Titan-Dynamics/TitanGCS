@@ -4,7 +4,7 @@ import { formatBorrowed, parseBorrowed } from '@tgcs/core/setup/fixed-wing-motor
 import { functionOf, MAX_SERVOS } from '@tgcs/core/setup/motors.ts'
 import type { ParamValues } from '@tgcs/core/setup/types.ts'
 import { Button, Card, showMessage } from '../../../components/index.ts'
-import { link, readSetting, useParams, useSelectedVehicle, useSetting, writeSetting } from '../../../stores/index.ts'
+import { link, putParam, readSetting, useParams, useSelectedVehicle, useSetting, writeSetting } from '../../../stores/index.ts'
 import { About, writeAll } from './parts.tsx'
 
 export type BorrowSetting = 'FixedWingMotorTest_Borrowed' | 'ServoOutputTest_Borrowed'
@@ -21,6 +21,8 @@ export async function drive(vehicle: string, sysid: number, setting: BorrowSetti
   const lent = new Map([...(before?.sysid === sysid ? before.functions : []), ...outputs.flatMap(({ servo }): [number, number][] => { const f = functions.get(servo) ?? 0; return f === 0 ? [] : [[servo, f]] })])
   if (lent.size > 0) writeSetting(setting, formatBorrowed(sysid, lent))
   const end = await link.call('outputs.drive', { vehicle, outputs }, { onProgress: (p) => p.driving && onDriving() })
+  const left = new Set(end.left.map(([s]) => s))
+  for (const { servo } of outputs) if (lent.has(servo) && !left.has(servo)) putParam(vehicle, `SERVO${servo}_FUNCTION`, lent.get(servo)!)
   writeSetting(setting, end.left.length > 0 ? formatBorrowed(sysid, new Map(end.left)) : null)
   return end
 }

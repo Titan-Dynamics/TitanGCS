@@ -317,6 +317,30 @@ export function useFitted(row: RefObject<HTMLElement | null>, shape: string): vo
     }
   }, [shape])
 }
+/**
+ * The columns of a grid go over into their new widths as what is in them changes. `heads`: a cell of each column, which has its
+ * width. One that gets another width as the grid itself does, with its window, just has it.
+ */
+export function useColumns(grid: RefObject<HTMLElement | null>, heads: RefObject<HTMLElement | null>, on: boolean): void {
+  useLayoutEffect(() => {
+    const el = grid.current, row = heads.current
+    if (!on || !el || !row) return
+    let was: { columns: string; width: number } | undefined, move: Animation | undefined
+    const watch = new ResizeObserver(() => {
+      // on its way: what changes meanwhile is seen once it is there
+      if (move?.playState === 'running') return
+      const now = { columns: getComputedStyle(el).gridTemplateColumns, width: el.clientWidth }
+      if (was && was.width === now.width && was.columns !== now.columns && !still())
+        move = el.animate([{ gridTemplateColumns: was.columns }, { gridTemplateColumns: now.columns }], { duration: normal(), easing: easeMove() })
+      was = now
+    })
+    for (const cell of row.children) watch.observe(cell)
+    return () => {
+      watch.disconnect()
+      move?.cancel()
+    }
+  }, [grid, heads, on])
+}
 
 // What folds
 
