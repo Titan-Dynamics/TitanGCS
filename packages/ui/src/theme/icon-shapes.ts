@@ -49,7 +49,8 @@ export const shapes = {
   morev: '<circle cx="12" cy="6" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="18" r="1.3" fill="currentColor"/>',
   pause: '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
   pin: '<path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
-  plan: '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8 16.5c3-2 1-7 4.5-8.5 1.2-.5 2.2-.8 3.2-1.2"/>',
+  // a mission's legs, there and back with round turns, from the ring at the top left to the one at the bottom right
+  plan: '<path d="M5.3 10.17L7.11 16.93A3 3 0 0 0 12.91 15.38L11.09 8.62A3 3 0 0 1 16.89 7.07L18.7 13.83"/><circle cx="4.65" cy="7.76" r="2.5"/><circle cx="19.35" cy="16.24" r="2.5"/>',
   play: '<path d="M8 5l11 7-11 7z"/>',
   plug: '<path d="M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',

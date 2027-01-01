@@ -30,15 +30,14 @@ export const subPicture = (
     <path opacity=".5" d="M57 28.5c2.6 0 4 3.2 4 6.5 0 1.2-.6 2-1.6 2.5v1c1 .5 1.6 1.3 1.6 2.5 0 3.3-1.4 6.5-4 6.5z" />
   </>
 )
-/** A rover from its side, as its model on the map (rover.glb): a truck with its cab, fenders and off-road tires. */
+const tires = [[8, 7], [47, 7], [8, 37], [47, 37]] as const
+/** A rover from above, as its model on the map (rover.glb): off-road tires, the hood with its louvers, and the roof in the glass. */
 export const roverPicture = (
   <>
-    <path fillRule="evenodd" d="M3.5 31l4-7H18l6-11h19l9 11h5l4 7v7h-1.6a13.8 13.8 0 0 0-24.8 0h-5.2a13.8 13.8 0 0 0-24.8 0H3.5zM22.5 24h10v-7.5h-6.2zM35.5 24h12.3l-6.2-7.5h-6.1z" />
-    {[17, 47].map((x) => (
-      <g key={x} fill="none" stroke="currentColor">
-        <circle cx={x} cy="45" r="9.5" strokeWidth="4.5" /><circle cx={x} cy="45" r="11.8" strokeWidth="2" strokeDasharray="3 2.3" /><circle cx={x} cy="45" r="3.2" fill="currentColor" stroke="none" />
-      </g>
-    ))}
+    <path opacity=".5" d="M15 14h6v5h-6zM43 14h6v5h-6zM15 45h6v5h-6zM43 45h6v5h-6z" />
+    {tires.map(([x, y]) => <path key={`${x}${y}`} d={`M${x + 1.5} ${y}h6l1.5 1.5v3h-1v1.5h1v3h-1v1.5h1v3h-1v1.5h1v3l-1.5 1.5h-6l-1.5-1.5v-3h1v-1.5h-1v-3h1v-1.5h-1v-3h1v-1.5h-1v-3z`} />)}
+    <path fillRule="evenodd" d="M24.5 4h15L44 8.5v47L39.5 60h-15L20 55.5v-47zM25 22l-2 3v15l2.5 7h13l2.5-7V25l-2-3zM26 9.5v1.6h12V9.5zM26 13v1.6h12V13zM26 16.5v1.6h12v-1.6z" />
+    <path opacity=".5" fillRule="evenodd" d="M25 22h14l2 3v15l-2.5 7h-13L23 40V25zM27 26l-1 1v13l1 1h10l1-1V27l-1-1z" /><path d="M27 26h10l1 1v13l-1 1H27l-1-1V27z" />
   </>
 )
 /** A helicopter from its side: the cabin with its window, the tail with its rotor, and the skids. */
