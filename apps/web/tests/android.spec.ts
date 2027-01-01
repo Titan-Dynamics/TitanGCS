@@ -16,6 +16,20 @@ async function open(page: Page, url: string, query = ''): Promise<void> {
   await page.goto(`${url}?${query}quiet=1`)
   await page.getByRole('application', { name: 'Map', exact: true }).waitFor()
 }
+/** What Search everything has, which is every page, tool and setting that is offered. */
+async function offers(page: Page, there: readonly string[], not: readonly string[]): Promise<void> {
+  await page.getByRole('button', { name: 'Search everything' }).click()
+  const words = page.getByRole('combobox', { name: 'Search everything' }), found = page.getByRole('option')
+  for (const name of there) {
+    await words.fill(name)
+    await expect(found.filter({ hasText: name }).first(), name).toBeVisible()
+  }
+  for (const name of not) {
+    await words.fill(name)
+    await expect(found.filter({ hasText: name }), name).toHaveCount(0)
+  }
+  await page.keyboard.press('Escape')
+}
 
 test.describe('the Android app on a tablet', () => {
   test.use({ viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: true })
@@ -31,5 +45,15 @@ test.describe('the Android app on a tablet', () => {
     await expect(ekf.getByRole('button', { name: 'Close' })).toBeVisible()
     await expect(ekf.getByRole('button', { name: 'Pop Out' })).toHaveCount(0)
     expect(page.context().pages()).toHaveLength(1)
+  })
+  test('has nothing that needs a serial port but the vehicle’s link', async ({ app: { page, url } }) => {
+    await open(page, url)
+    await offers(page, ['MAVLink Signing', 'Sik Radio', 'GCS ID'], [
+      'Install Firmware', 'RTK/GPS Inject', 'Bluetooth Setup', 'Antenna Tracker', 'AM32', 'DFU Mode', 'MAVLink Mirror', 'NMEA', 'Cursor on Target', 'microdrones', 'Follow Me', 'Moving Base', 'Reboot board on serial connect',
+    ])
+    await page.locator('.top .chip.conn').click()
+    await expect(page.getByRole('button', { name: 'Add a Serial Port…' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Add link' }).click()
+    await expect(page.getByRole('menuitem')).toHaveText([/^UDP/, /^TCP/, /^UDP/, /^WebSocket/])
   })
 })

@@ -1,6 +1,6 @@
 import { Button, type ButtonProps } from '../components/Button.tsx'
 import { showError } from '../components/dialogs.tsx'
-import { inBrowser } from '../stores/browser.ts'
+import { can, inBrowser } from '../stores/browser.ts'
 
 // What is used of Web Serial and WebUSB; TypeScript's DOM library has neither.
 interface Askable { requestPort?(): Promise<unknown>; requestDevice?(o: object): Promise<unknown> }
@@ -18,7 +18,7 @@ async function allow(kind: 'serial' | 'dfu'): Promise<void> {
     if (!(e instanceof DOMException && e.name === 'NotFoundError')) await showError('Connect', e)
   }
 }
-/** Nothing in the desktop app, which sees every port. */
+/** Nothing in the desktop app, which sees every port, nor where there are none to ask for. */
 export function AllowPort({ kind = 'serial', ...props }: { kind?: 'serial' | 'dfu' } & Omit<ButtonProps, 'onClick' | 'children'>) {
-  return inBrowser && <Button size="small" {...props} onClick={() => void allow(kind)}>{kind === 'serial' ? 'Add a Serial Port…' : 'Add a DFU Device…'}</Button>
+  return inBrowser && can.ports && <Button size="small" {...props} onClick={() => void allow(kind)}>{kind === 'serial' ? 'Add a Serial Port…' : 'Add a DFU Device…'}</Button>
 }

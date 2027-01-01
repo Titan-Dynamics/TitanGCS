@@ -20,6 +20,7 @@ import { allKeys as all3D, COLOR, COLOR2, defaults as in3D, hasOwnColors, keys a
 import { COORD_SYSTEMS, coordSystem } from '../../map/coords.ts'
 import { css } from '../../theme/tokens.ts'
 import { FULL, LIMITED, QUALITY, useLimited } from '../../map/quality.ts'
+import { can } from '../../stores/browser.ts'
 import { useMobile } from '../../stores/form.ts'
 import { STATS } from './Nerds.tsx'
 
@@ -138,7 +139,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
           <Group title="Overlays">
             <Toggle label="Airports" setting="showairports" />
             <Toggle label="No-fly zones" setting="ShowNoFly" />
-            <Toggle label="Cursor on Target" setting={SHOW_COT} />
+            {can.ports && <Toggle label="Cursor on Target" setting={SHOW_COT} />}
             <div className="fx g12" style={{ alignItems: 'center' }}>
               <Checkbox checked={traffic} onChange={(on) => void (on ? askTraffic() : Promise.resolve(true)).then((yes) => yes && setTraffic(on))}>ADS-B traffic</Checkbox>
               {/* how many at most, the nearest to the vehicle or to the middle of the map (by the maintainer) */}

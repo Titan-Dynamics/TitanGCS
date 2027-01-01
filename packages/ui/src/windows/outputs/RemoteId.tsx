@@ -4,6 +4,7 @@ import { enumWords } from '@tgcs/core/mavlink/names.ts'
 import type { RemoteIdState } from '@tgcs/core/api/remoteid.ts'
 import { Button, Card, confirm, Dot, KeyValue, SettingSelect, SettingText, showError } from '../../components/index.ts'
 import { useHostState } from '../../stores/follow.ts'
+import { can } from '../../stores/browser.ts'
 import { link, useSettingsFrom } from '../../stores/index.ts'
 import { GpsText } from './GpsText.tsx'
 import { identityOf } from './remoteid-identity.ts'
@@ -57,12 +58,12 @@ export default function RemoteId() {
         <Pick name="UA Type" setting="ODID_UA_type" options={uaTypes} />
         <p className="s12 t3">Optional settings. Typically these are set in the ArduRemoteID device instead.</p>
       </Card>
-      <Card title="GPS of the operator">
+      {can.ports && <Card title="GPS of the operator">
         <EndpointRows prefix={gpsKeys} name="GPS on" baud={9600} disabled={connected} />
         <KeyValue name="Position" value={<GpsText gps={state?.gps.fix} />} />
         <div className="fx g8"><Button onClick={() => setLines(viewing ? undefined : [])}>{viewing ? 'Hide what it sends' : 'Show what it sends'}</Button><span className="grow" /><Button variant={connected ? 'default' : 'primary'} busy={busy} disabled={!connected && !from} onClick={connect}>{connected ? 'Disconnect' : 'Connect Base GPS'}</Button></div>
         {viewing && <pre className="olast sel-text" aria-label="What the GPS sends" tabIndex={0} style={{ minHeight: 90 }}>{lines.slice(-60).map((l, i) => <span key={i} className={l.used ? 'gn' : undefined}>{l.text}{'\n'}</span>)}</pre>}
-      </Card>
+      </Card>}
       <Bar status={state?.status.text || 'Waits for a vehicle with a Remote ID transmitter'} tone={state?.status.tone ?? 'off'} />
     </div>
   )

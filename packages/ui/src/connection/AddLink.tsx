@@ -157,7 +157,7 @@ export function AddedLinks({ list }: { list: readonly Entry[] }) {
             { label: names.udpcl, end: 'Send to a host', onSelect: () => add('udpcl') },
           ]),
           { label: names.ws, end: 'Connect to an address', onSelect: () => add('ws') },
-          { label: names.ble, end: 'Look for radios', onSelect: () => (inBrowser ? void askAndConnect() : add('ble')) },
+          ...(can.bluetooth ? [{ label: names.ble, end: 'Look for radios', onSelect: () => (inBrowser ? void askAndConnect() : add('ble')) }] : []),
         ]}
       ><Icon name="plus" />Add link</MenuButton>
     </>

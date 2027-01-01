@@ -9,11 +9,11 @@ import { GcsId, UnitSettings } from './parts.tsx'
 import { UpdatesCard } from '../../../help/UpdatesCard.tsx'
 import { protect } from '../../../shell/password.tsx'
 import { ShortcutGrid } from '../../../shell/ShortcutGrid.tsx'
-import { inBrowser } from '../../../stores/browser.ts'
+import { can, inBrowser } from '../../../stores/browser.ts'
 import { desktop, useSetting, writeSetting } from '../../../stores/index.ts'
 import { loadProfile } from '../../../stores/settings.ts'
 import { optOutKey } from '../../../analytics/index.ts'
-import { FORM, forms, useMobile } from '../../../stores/form.ts'
+import { FORM, forms, useFinger, useMobile } from '../../../stores/form.ts'
 import { chooseTheme, chosenTheme, modeKey, openThemesFolder, themeKey, useThemes } from '../../../stores/themes.ts'
 import { useAutoHide, usePageTransitionChoice } from '../../../theme/panels.ts'
 import { showWindow } from '../../../windows/WindowHost.tsx'
@@ -110,7 +110,7 @@ function General() {
 
 /** TP GCSViews/ConfigurationView/ConfigPlanner.cs. A change is kept, and takes effect, at once. */
 export default function Planner() {
-  const touch = useMobile()
+  const finger = useFinger()
   return (
     <>
       <h1 className="h1">TitanGCS settings</h1>
@@ -126,7 +126,7 @@ export default function Planner() {
             <SettingCheck setting="loadwpsonconnect" first>Load waypoints on connect</SettingCheck>
             <SettingCheck setting="Params_BG">Load active vehicle's params in background</SettingCheck>
             <SettingCheck setting="param_background_others" first>Load other vehicle's params in background</SettingCheck>
-            <SettingCheck setting="CHK_resetapmonconnect" tip="Pulses DTR as a serial port opens. Leave off for an ESP32 or ELRS TX, which it would reset">Reboot board on serial connect (DTR)</SettingCheck>
+            {can.ports && <SettingCheck setting="CHK_resetapmonconnect" tip="Pulses DTR as a serial port opens. Leave off for an ESP32 or ELRS TX, which it would reset">Reboot board on serial connect (DTR)</SettingCheck>}
             <SettingCheck setting="norcreceiver" tip="Doesn't warn that there is none">No RC receiver</SettingCheck>
             <GcsId onCard />
           </Card>
@@ -136,7 +136,7 @@ export default function Planner() {
         </div>
         <div className="col"><SpeechCard /><StorageCard />{!inBrowser && <UpdatesCard />}</div>
       </div>
-      {!touch && <><h2 className="h2">Keyboard shortcuts</h2><ShortcutGrid columns={4} /></>}
+      {!finger && <><h2 className="h2">Keyboard shortcuts</h2><ShortcutGrid columns={4} /></>}
     </>
   )
 }

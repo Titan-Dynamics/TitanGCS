@@ -16,6 +16,9 @@ export const can = {
   get askPorts(): boolean { return inBrowser && !nativeLinks() },
   /** Safari and Firefox have no Web Serial, nor has any browser on an iPhone or iPad, or for a page that came by http */
   get serial(): boolean { return !inBrowser || nativeLinks() || 'serial' in navigator },
+  get bluetooth(): boolean { return !inBrowser || 'bluetooth' in navigator },
+  /** serial ports for more than the vehicle's link: a GPS, an antenna tracker, another ground station, a board to flash */
+  get ports(): boolean { return can.serial && !nativeLinks() },
   /** windows of their own: in the Android app one would take the app's place */
   get windows(): boolean { return !nativeLinks() },
 }
