@@ -3,7 +3,7 @@
 /* how high the foot is that everything at the map's lower edge stands on: the terrain profile, which comes, folds and goes with it, and the
    rest over that. One that is dragged is where the pointer is */
 @property --plan-foot{syntax:'<length>';inherits:true;initial-value:0px}
-.plan-map{position:absolute;inset:0;container-type:size;--map-type:56px;transition:--plan-foot var(--long) var(--ease-move)}
+.plan-map{position:absolute;inset:0;container-type:size;--map-type:50px;transition:--plan-foot var(--long) var(--ease-move)}
 .plan-map[data-dragged]{transition:none}
 /* a marker's own order stays among the markers, under the buttons */
 .plan-map .gl{isolation:isolate}
@@ -15,7 +15,8 @@
 /* TP Controls/PlanMapOverlay.cs: the app's own buttons on the glass, each a chip; FlightPlanner.MapOverlay.cs AddPlanButtons says which is which */
 /* they float, each by itself */
 .plan-tools{display:flex;gap:6px}
-.plan-tools>button{height:36px;border-radius:var(--r3);box-shadow:var(--line-glass)}
+/* as high as the buttons over the parameters (params.css) */
+.plan-tools>button{height:30px;border-radius:var(--r3);box-shadow:var(--line-glass)}
 .plan-tools .ptool{display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--tk-planTool-background);font-size:12px;font-weight:var(--w7);white-space:nowrap}
 .plan-tools .ptool:hover:not(:disabled),.plan-tools .method:hover,.plan-tools .ib:hover:not(:disabled){background:linear-gradient(var(--tk-planTool-hover),var(--tk-planTool-hover)),var(--tk-planTool-background)}
 .plan-tools .ptool.pri,.plan-tools .ptool.pri:hover:not(:disabled){background:var(--tk-planTool-primary);color:var(--tk-planTool-primaryText)}
@@ -24,10 +25,10 @@
 .plan-tools .ptool.write:hover:not(:disabled){background:var(--tk-planTool-writeHover)}
 .plan-tools .ptool.pri:hover:not(:disabled){filter:brightness(1.08)}
 .plan-tools .ptool:disabled{opacity:.45}
-.plan-tools .ib{width:36px;background:var(--tk-planTool-background)}
+.plan-tools .ib{width:30px;background:var(--tk-planTool-background)}
 .plan-tools .method{padding:0 8px 0 10px;background:var(--tk-planTool-background);color:var(--t1)}
 .plan-map .credit{bottom:calc(var(--plan-foot) + 36px)}
-.plan-left{position:absolute;left:12px;top:56px}
+.plan-left{position:absolute;left:12px;top:50px}
 .plan-scale{position:absolute;left:12px;bottom:calc(var(--plan-foot) + 72px);pointer-events:none!important}
 /* down to what stands over the terrain profile */
 .plan-map .map>.over .zoom{bottom:var(--plan-foot);max-height:none;height:auto;transition:none}

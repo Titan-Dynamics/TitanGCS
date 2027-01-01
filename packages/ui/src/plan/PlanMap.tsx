@@ -167,8 +167,8 @@ export function PlanMap({ profile }: { profile: MissionProfile | undefined }) {
           </>}
           {!touch && <div className="plan-top">
             <div className="plan-tools">
-              <Tool icon="folder" label="Load" look="pri" onClick={show('Load File', loadEntries)} />
-              <Tool icon="save" label="Save" look="pri" onClick={() => void savePlan()} />
+              <Tool icon="folder" label="Load" onClick={show('Load File', loadEntries)} />
+              <Tool icon="save" label="Save" onClick={() => void savePlan()} />
               <Tool icon="search" label="Find" onClick={() => void findLocation()} />
             </div>
             <div className="plan-tools">
@@ -230,7 +230,7 @@ function Method({ onClick }: { onClick(e: MouseEvent<HTMLElement>): void }) {
   useSetting('plan_write_fast', false)
   return <button type="button" className="fx g4 s12 b t2 method" aria-haspopup="menu" aria-label="How to write" onClick={onClick}>{transferMethod(type)}<Icon name="down" size={12} /></button>
 }
-/** `look`: TP's own buttons there (FlightPlanner.MapOverlay.cs AddPlanButtons): the files and Read in the accent, Write in red. */
+/** `look`: Read in the accent, Write in red. */
 function Tool({ icon, label, look, worded, disabled, onClick }: { icon: IconName; label: string; look?: 'pri' | 'write'; /** keeps its word where there is little room */ worded?: boolean; disabled?: boolean; onClick(e: MouseEvent<HTMLElement>): void }) {
   return <button type="button" className={`ptool${look ? ` ${look}` : ''}`} aria-label={label} data-tip={label} disabled={disabled} onClick={onClick}><Icon name={icon} size={15} /><span className={worded ? 'kept' : ''}>{label}</span></button>
 }
