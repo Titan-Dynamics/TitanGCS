@@ -64,7 +64,7 @@ async function parse(name: string, text: string): Promise<{ name: string; values
 }
 export async function saveParamFile(name: string, text: string): Promise<void> {
   try {
-    const saved = await desktop.call('file.save', { title: 'Save', name, filters: [{ name: 'Param List', extensions: ['param', 'parm'] }], text })
+    const saved = await desktop.call('file.save', { title: 'Save', name, filters: FILTERS, text })
     if (saved) toast({ tone: 'success', title: 'Parameters saved', text: saved.path })
   } catch (e) {
     await showError('Save', e)

@@ -57,21 +57,21 @@ export function serveDesktop(port: Port, win: Window, { settings, mounts, lines,
     'themes.list': () => readOwnThemes(),
     'log.recent': () => [...lines],
 
-    'file.open': async ({ filters }) => {
-      const at = await one(await pickFiles(filters, false))
+    'file.open': async ({ filters, kind }) => {
+      const at = await one(await pickFiles(filters, false, kind))
       return at === null ? null : { name: path.basename(at), path: at, text: await (await fileAt(at)).text() }
     },
-    'file.openFiles': async ({ filters, multiple }) => {
+    'file.openFiles': async ({ filters, multiple, kind }) => {
       // the browser doesn't give the files beside a shape file: they are picked with it
       const shape = filters.some((f) => f.extensions.includes('shp'))
-      const all = await pickFiles(shape ? filters.map((f) => ({ ...f, extensions: [...f.extensions, 'dbf', 'prj', 'cpg'] })) : filters, multiple || shape)
+      const all = await pickFiles(shape ? filters.map((f) => ({ ...f, extensions: [...f.extensions, 'dbf', 'prj', 'cpg'] })) : filters, multiple || shape, kind)
       if (!all?.length) return null
       const { folder, paths } = await mounts.add(all)
       return { folder, files: await Promise.all(paths.map(async (p) => ({ name: path.basename(p), data: new Uint8Array(await (await fileAt(p)).arrayBuffer()) }))) }
     },
     'file.read': async ({ path: p }) => ({ name: path.basename(p), data: new Uint8Array(await (await fileAt(p)).arrayBuffer()) }),
-    'file.save': async ({ name, filters, text, byExtension, data }) => {
-      const to = await pickSave(name, filters)
+    'file.save': async ({ name, filters, text, byExtension, data, kind }) => {
+      const to = await pickSave(name, filters, kind)
       if (to === null) return null
       const dataFor = (as: string) => new Blob([(data as Uint8Array<ArrayBuffer> | undefined) ?? byExtension?.[path.extname(as).slice(1).toLowerCase()] ?? text])
       if (!to) {
@@ -83,18 +83,18 @@ export function serveDesktop(port: Port, win: Window, { settings, mounts, lines,
       await out.close()
       return { path: (await mounts.add([to])).paths[0]! }
     },
-    'file.choosePath': async ({ filters, directory, save }) => {
+    'file.choosePath': async ({ filters, directory, save, kind }) => {
       if (directory) {
-        const folder = await pickFolder()
+        const folder = await pickFolder(kind)
         return folder && (await mounts.add([folder])).paths[0]!
       }
-      if (save === undefined) return one(await pickFiles(filters, false))
-      const to = await pickSave(save, filters)
+      if (save === undefined) return one(await pickFiles(filters, false, kind))
+      const to = await pickSave(save, filters, kind)
       if (to === undefined) throw new Error('This browser has no window to choose where to save. Use Chrome or Edge, or the desktop app.')
       return to && one([to])
     },
-    'file.choosePaths': async ({ filters }) => {
-      const all = await pickFiles(filters, true)
+    'file.choosePaths': async ({ filters, kind }) => {
+      const all = await pickFiles(filters, true, kind)
       return all?.length ? (await mounts.add(all)).paths : []
     },
 

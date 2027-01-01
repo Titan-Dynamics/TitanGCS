@@ -7,6 +7,11 @@ import { platformMethods } from './platform.ts'
 import { webviewMethods, type WebViewEvents } from './webview.ts'
 
 const filters = z.array(z.object({ name: z.string(), extensions: z.array(z.string()) })).default([])
+/**
+ * Where a window for a file opens: in `folder`, else in the one where the person last chose something of this `kind`, which is
+ * kept for it. ui stores/clients.ts says the kind for every window.
+ */
+const where = { kind: z.string().optional(), folder: z.string().optional() }
 export interface AppInfo {
   version: string
   platform: 'darwin' | 'win32' | 'linux'
@@ -53,16 +58,16 @@ export const desktopMethods = {
   'themes.list': method(z.object({})).returns<ThemeSource[]>(),
   'log.recent': method(z.object({})).returns<LogLine[]>(),
   /** Text of a file the person chose, or null when they cancelled. */
-  'file.open': method(z.object({ title: z.string(), filters })).returns<{ name: string; path: string; text: string } | null>(),
-  /** The bytes of files the person chose. A shape file brings those that belong to it: .dbf, .prj and .cpg. `folder` is where the window opens. */
-  'file.openFiles': method(z.object({ title: z.string(), filters, folder: z.string().optional(), multiple: z.boolean().default(false) })).returns<{ folder: string; files: { name: string; data: Uint8Array }[] } | null>(),
+  'file.open': method(z.object({ title: z.string(), filters, ...where })).returns<{ name: string; path: string; text: string } | null>(),
+  /** The bytes of files the person chose. A shape file brings those that belong to it: .dbf, .prj and .cpg. */
+  'file.openFiles': method(z.object({ title: z.string(), filters, ...where, multiple: z.boolean().default(false) })).returns<{ folder: string; files: { name: string; data: Uint8Array }[] } | null>(),
   /** A file the app was asked to open: from the system, the command line, or dropped on the window. */
   'file.read': method(z.object({ path: z.string().regex(/\.(waypoints|txt|mission|param|parm|stl|glb)$/i) })).returns<{ name: string; data: Uint8Array }>(),
-  'file.save': method(z.object({ title: z.string(), name: z.string(), filters, text: z.string(), folder: z.string().optional(), /** other text for a file that ends in this: { mission: ... } */ byExtension: z.record(z.string(), z.string()).optional(), /** in place of the text */ data: z.instanceof(Uint8Array).optional() })).returns<{ path: string } | null>(),
-  /** `save` is a name to offer for a new file, which somebody else will write. `folder` is where the window opens. */
-  'file.choosePath': method(z.object({ title: z.string(), filters, directory: z.boolean().default(false), save: z.string().optional(), folder: z.string().optional() })).returns<string | null>(),
+  'file.save': method(z.object({ title: z.string(), name: z.string(), filters, text: z.string(), ...where, /** other text for a file that ends in this: { mission: ... } */ byExtension: z.record(z.string(), z.string()).optional(), /** in place of the text */ data: z.instanceof(Uint8Array).optional() })).returns<{ path: string } | null>(),
+  /** `save` is a name to offer for a new file, which somebody else will write. */
+  'file.choosePath': method(z.object({ title: z.string(), filters, directory: z.boolean().default(false), save: z.string().optional(), ...where })).returns<string | null>(),
   /** As choosePath, for as many files as are picked; none when it is closed. */
-  'file.choosePaths': method(z.object({ title: z.string(), filters, folder: z.string().optional() })).returns<string[]>(),
+  'file.choosePaths': method(z.object({ title: z.string(), filters, ...where })).returns<string[]>(),
   /** `onTop`: it stays over every other window, but in a browser, which has no such thing. */
   'window.popOut': method(z.object({ view: z.string(), title: z.string(), width: z.number(), height: z.number(), onTop: z.boolean().optional() })).returns<void>(),
   /** From a window of its own: shows one of the app's windows (ui windows/registry.ts) in the main window, which comes to the front. */

@@ -1483,7 +1483,6 @@
   "Files": ["Archivos", "Fichiers", "Dateien"],
   "Files and failsafe": ["Archivos y failsafe", "Fichiers et failsafe", "Dateien und Failsafe"],
   "Files of the node": ["Archivos del nodo", "Fichiers du nœud", "Dateien des Knotens"],
-  "Files to upload": ["Archivos a subir", "Fichiers à envoyer", "Dateien zum Hochladen"],
   "Fill the space": ["Llenar el espacio", "Remplir l’espace", "Platz füllen"],
   "Filter logs": ["Logs de filtros", "Logs des filtres", "Filter-Logs"],
   "Filtered - {0} - CAM Messages found": ["Filtrado: {0} mensajes CAM", "Filtrage - {0} - messages CAM trouvés", "Gefiltert: {0} CAM-Nachrichten gefunden"],

@@ -67,7 +67,7 @@ test('a copter: tuned, fenced, and its files', async ({ page, sitl, started }) =
     try {
       const data = Buffer.alloc(40_000, 'titan')
       writeFileSync(join(dir, 'a.txt'), data)
-      await started.app.evaluate(({ dialog }, to) => { dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [to] }) }, dir)
+      const choose = (path: string) => started.app.evaluate(({ dialog }, to) => { dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [to] }) }, path)
       await config(page, 'MAVFtp')
       const row = (name: string) => page.getByRole('option', { name: new RegExp(`^${name}`) })
       const answer = async (text: string, action: string) => {
@@ -79,7 +79,8 @@ test('a copter: tuned, fenced, and its files', async ({ page, sitl, started }) =
       await answer('tgcs', 'Make')
       await row('tgcs').dblclick()
       await expect(page.getByText('Empty folder', { exact: true })).toBeVisible()
-      await page.getByLabel('Files to upload').setInputFiles(join(dir, 'a.txt'))
+      await choose(join(dir, 'a.txt'))
+      await page.getByRole('button', { name: 'Upload', exact: true }).click()
       await expect(row('a.txt')).toContainText('40.0 kB', { timeout: 30_000 })
       expect(readFileSync(join(sitl.dir, 'tgcs/a.txt')).equals(data)).toBe(true)
       await page.getByRole('button', { name: 'Rename', exact: true }).click()
@@ -89,6 +90,7 @@ test('a copter: tuned, fenced, and its files', async ({ page, sitl, started }) =
       await page.getByRole('button', { name: 'Checksum', exact: true }).click()
       await expect(page.getByText(/^b\.txt: 0x[0-9A-F]{8}$/)).toBeVisible()
       await page.keyboard.press('Escape')
+      await choose(dir)
       await page.getByRole('button', { name: 'Download', exact: true }).click()
       await expect(page.getByText(/^Downloaded to /)).toBeVisible({ timeout: 30_000 })
       expect(readFileSync(join(dir, 'b.txt')).equals(data)).toBe(true)

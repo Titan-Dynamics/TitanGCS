@@ -76,14 +76,21 @@ export const link = channel<typeof linkMethods, LinkEvents>()
 /** Tiles, elevation, SITL, logs. */
 export const services = channel<typeof servicesMethods, ServicesEvents>()
 const main = channel<typeof desktopMethods, DesktopEvents>()
+interface FileWindow { title: string; filters?: readonly { name: string; extensions: readonly string[] }[] }
+/** What a window for a file is for, by which the folder last chosen in it is kept: one kind of file, whether opened or saved, else what its title says. */
+export function kindOf({ title, filters }: FileWindow): string {
+  const first = filters?.[0]
+  return first && !first.extensions.includes('*') ? `${first.name} ${first.extensions[0]}` : title
+}
 /** What the system's own window for a file says, in the language chosen: it is no element of the page (jsx/translate.ts). */
 function said<P>(method: PropertyKey, params: P): P {
   if (!String(method).startsWith('file.choose')) return params
-  const { title, filters } = params as { title: string; filters?: readonly { name: string }[] }
+  const { title, filters } = params as FileWindow
   return { ...params, title: t(title), ...(filters && { filters: filters.map((f) => ({ ...f, name: t(f.name) })) }) }
 }
+const ofKind = <P>(method: PropertyKey, params: P): P => (/^file\.(open|save|choose)/.test(String(method)) ? { ...params, kind: kindOf(params as FileWindow) } : params)
 /** The main process: settings, files, windows. */
-export const desktop: typeof main = { ...main, call: (method, params, options) => main.call(method, said(method, params), options) }
+export const desktop: typeof main = { ...main, call: (method, params, options) => main.call(method, said(method, ofKind(method, params)), options) }
 
 /** A browser's port as the rpc's. */
 export function portOf(port: MessagePort): Port {

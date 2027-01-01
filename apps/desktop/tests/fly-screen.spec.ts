@@ -308,8 +308,13 @@ test('Status: every field, found by name or by what it says, and live', SMOKE, a
 
 const files = (app: ElectronApplication, file: string) => app.evaluate(({ dialog }, p) => {
   dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: p })
-  dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [p] })
+  dialog.showOpenDialog = ((_: unknown, { defaultPath }: Electron.OpenDialogOptions) => {
+    Object.assign(globalThis, { openedAt: defaultPath })
+    return Promise.resolve({ canceled: false, filePaths: [p] })
+  }) as never
 }, file)
+/** the folder that the last window for a file opened in */
+const openedAt = (app: ElectronApplication) => app.evaluate(() => (globalThis as { openedAt?: string }).openedAt)
 
 test.describe('zooming', () => {
   // two points on the ground, to see what a zoom is about
@@ -562,6 +567,8 @@ test('the map: it glides with the vehicle until it is dragged, zooms in steps to
   await expect(marker('Tree')).toHaveCount(0)
   await menu(mid.x - 160, mid.y + 160, 'POI', 'Import')
   await expect(page.getByText('1 POI imported, 1 already here')).toBeVisible()
+  // where they were saved
+  expect(await openedAt(app)).toBe(userData)
   await expect(page.getByRole('img', { name: /^POI / })).toHaveCount(2)
   await writeFile(file, 'nothing of use')
   await menu(mid.x - 160, mid.y + 160, 'POI', 'Import')

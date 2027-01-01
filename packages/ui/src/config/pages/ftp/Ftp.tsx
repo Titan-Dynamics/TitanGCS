@@ -22,7 +22,6 @@ function Files({ vehicle }: { vehicle: string }) {
   const [job, setJob] = useState<Job>()
   const [said, setSaid] = useState<{ text: string; file?: string | undefined }>({ text: 'Ready' })
   const [over, setOver] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
   const listing = useRef<AbortController>(undefined)
   const rows = sorted(entries, sort.by, sort.descending)
   const some = rows.filter((e) => picked.has(e.name))
@@ -100,6 +99,10 @@ function Files({ vehicle }: { vehicle: string }) {
     if (files.length > 1) setSaid({ text: sent === files.length ? `${sent} files uploaded` : `${sent} of ${files.length} files uploaded` })
     void open(folder, files[0]?.path.split('/')[0])
   }
+  const chooseFiles = async () => {
+    const chosen = await desktop.call('file.openFiles', { title: 'Upload', filters: [], multiple: true }).catch((e: unknown) => showMessage('Upload', messageOf(e)))
+    if (chosen) void upload({ folders: [], files: chosen.files.map(({ name, data }) => ({ path: name, file: new File([data as Uint8Array<ArrayBuffer>], name) })) })
+  }
   const remove = async () => {
     if (some.length === 0 || busy || !(await confirm({ title: 'Delete', text: deleteQuestion(some), action: 'Delete', danger: true }))) return
     for (const e of some) if (!(await work(`Deleting ${e.name}`, async (o) => {
@@ -163,7 +166,7 @@ function Files({ vehicle }: { vehicle: string }) {
   const menu = useContextMenu((): MenuEntry[] => [
     { label: 'Download', icon: 'dl', disabled: busy || some.length === 0, onSelect: () => void download() },
     { label: 'Download Part by Part', disabled: busy || some.length === 0, onSelect: () => void download(false) },
-    { label: 'Upload', icon: 'ul', disabled: busy, onSelect: () => input.current?.click() },
+    { label: 'Upload', icon: 'ul', disabled: busy, onSelect: () => void chooseFiles() },
     { label: 'New Folder', icon: 'folder', disabled: busy, onSelect: () => void newFolder() },
     { label: 'Rename', shortcut: 'F2', disabled: busy || !one, onSelect: () => void rename() },
     { label: 'Checksum (CRC32)', disabled: busy || !one || one.isDirectory, onSelect: () => void checksum() },
@@ -223,7 +226,7 @@ function Files({ vehicle }: { vehicle: string }) {
       </div>
       <div className="fx g6 wrap">
         <Button variant="primary" disabled={busy || some.length === 0} onClick={() => void download()}>Download</Button>
-        <Button disabled={busy} onClick={() => input.current?.click()}>Upload</Button>
+        <Button disabled={busy} onClick={() => void chooseFiles()}>Upload</Button>
         <Button disabled={busy} onClick={() => void newFolder()}>New Folder</Button>
         <Button disabled={busy || !one} onClick={() => void rename()}>Rename</Button>
         <Button variant="danger-text" disabled={busy || some.length === 0} onClick={() => void remove()}>Delete</Button>
@@ -231,11 +234,6 @@ function Files({ vehicle }: { vehicle: string }) {
         <Button disabled={busy || !one || one.isDirectory} onClick={() => void checksum()}>Checksum</Button>
         <span className="grow" /><span className="t2 s12">{found === 'read' && summary(rows, picked)}</span>
       </div>
-      <input ref={input} type="file" multiple hidden aria-label="Files to upload" onChange={(e) => {
-        const files = [...(e.target.files ?? [])].map((file) => ({ path: file.name, file }))
-        e.target.value = ''
-        void upload({ folders: [], files })
-      }} />
       {job ? (
         <div className="fx g10">
           <span className="el" role="status">{text || job.title}</span>

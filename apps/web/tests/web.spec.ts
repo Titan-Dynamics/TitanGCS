@@ -176,12 +176,14 @@ test('a file that is picked is opened by the workers too', async ({ app: { page 
     const out = await at.createWritable()
     await out.write('NOT_A_LOG,1\n')
     await out.close()
-    Object.assign(window, { showOpenFilePicker: async () => [at] })
+    Object.assign(window, { showOpenFilePicker: async ({ id }: { id?: string }) => { Object.assign(window, { openedBy: id }); return [at] } })
   })
   await page.getByRole('button', { name: 'TOOLS' }).click()
   await page.getByRole('button', { name: 'Open: Review Log [Legacy]' }).click()
   await page.getByRole('button', { name: 'Load A Log' }).click()
   // the services have read it, and say what it is not
   await expect(page.getByRole('dialog').filter({ hasText: 'picked.param' }).first()).toBeVisible()
+  // by which Chrome opens the next one in the same folder
+  expect(await page.evaluate(() => (window as { openedBy?: string }).openedBy)).toBe('Logs_bin')
   await shot(page, 'picked')
 })

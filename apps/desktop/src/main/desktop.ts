@@ -1,9 +1,10 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, extname } from 'node:path'
-import { app, clipboard, dialog, shell, type BrowserWindow } from 'electron'
+import { app, clipboard, shell, type BrowserWindow } from 'electron'
 import { desktopMethods, type AppInfo, type DesktopEvents } from '@tgcs/core/api/desktop.ts'
 import { serve, type Port, type Server } from '@tgcs/core/rpc/index.ts'
 import { underTest } from './errors.ts'
+import { fileWindows } from './file-windows.ts'
 import { readWithSidecars } from './files.ts'
 import type { platformMethods } from '@tgcs/core/api/platform.ts'
 import type { Handlers } from '@tgcs/core/rpc/index.ts'
@@ -35,6 +36,7 @@ export function serveDesktop(port: Port, win: BrowserWindow, web: WebViews, sett
     server.emit('bluetooth', { devices: devices.map((d) => ({ id: d.deviceId, name: d.deviceName })) })
   }
   win.webContents.removeAllListeners('select-bluetooth-device').on('select-bluetooth-device', onRadios)
+  const ask = fileWindows(win, settings)
   const server = serve<typeof desktopMethods, DesktopEvents>(port, desktopMethods, {
     ...web.handlers,
     'bluetooth.choose': ({ id }) => {
@@ -65,28 +67,27 @@ export function serveDesktop(port: Port, win: BrowserWindow, web: WebViews, sett
       return readOwnThemes(folder)
     },
     'log.recent': () => [...log.lines],
-    'file.open': async ({ title, filters }) => {
-      const { filePaths: [path] } = await dialog.showOpenDialog(win, { title, filters, properties: ['openFile'] })
+    'file.open': async ({ title, filters, ...where }) => {
+      const [path] = await ask.open({ title, filters, properties: ['openFile'] }, where)
       return path ? { name: basename(path), path, text: await readFile(path, 'utf8') } : null
     },
-    'file.openFiles': async ({ title, filters, folder, multiple }) => {
-      const { filePaths } = await dialog.showOpenDialog(win, { title, filters, ...(folder && { defaultPath: folder }), properties: multiple ? ['openFile', 'multiSelections'] : ['openFile'] })
-      return filePaths[0] ? { folder: dirname(filePaths[0]), files: await readWithSidecars(filePaths) } : null
+    'file.openFiles': async ({ title, filters, multiple, ...where }) => {
+      const paths = await ask.open({ title, filters, properties: multiple ? ['openFile', 'multiSelections'] : ['openFile'] }, where)
+      return paths[0] ? { folder: dirname(paths[0]), files: await readWithSidecars(paths) } : null
     },
     'file.read': async ({ path }) => ({ name: basename(path), data: new Uint8Array(await readFile(path)) }),
-    'file.save': async ({ title, name, filters, text, folder, byExtension, data }) => {
-      const { filePath } = await dialog.showSaveDialog(win, { title, defaultPath: folder ? join(folder, name) : name, filters })
-      if (!filePath) return null
-      await writeFile(filePath, data ?? byExtension?.[extname(filePath).slice(1).toLowerCase()] ?? text)
-      return { path: filePath }
+    'file.save': async ({ title, name, filters, text, byExtension, data, ...where }) => {
+      const path = await ask.save({ title, filters }, name, where)
+      if (path === null) return null
+      await writeFile(path, data ?? byExtension?.[extname(path).slice(1).toLowerCase()] ?? text)
+      return { path }
     },
-    'file.choosePath': async ({ title, filters, directory, save, folder }) => {
-      if (save !== undefined) return (await dialog.showSaveDialog(win, { title, filters, defaultPath: folder ? join(folder, save) : save })).filePath || null
-      const { filePaths: [path] } = await dialog.showOpenDialog(win, { title, filters, ...(folder && { defaultPath: folder }), properties: [directory ? 'openDirectory' : 'openFile'] })
+    'file.choosePath': async ({ title, filters, directory, save, ...where }) => {
+      if (save !== undefined) return ask.save({ title, filters }, save, where)
+      const [path] = await ask.open({ title, filters, properties: [directory ? 'openDirectory' : 'openFile'] }, where)
       return path ?? null
     },
-    'file.choosePaths': async ({ title, filters, folder }) =>
-      (await dialog.showOpenDialog(win, { title, filters, ...(folder && { defaultPath: folder }), properties: ['openFile', 'multiSelections'] })).filePaths,
+    'file.choosePaths': ({ title, filters, ...where }) => ask.open({ title, filters, properties: ['openFile', 'multiSelections'] }, where),
     'window.popOut': ({ view, title, width, height, onTop }) => windows.popOut(view, title, width, height, onTop),
     'window.inMain': ({ id }) => windows.showInMain(id),
     'window.view': () => windows.given(win),

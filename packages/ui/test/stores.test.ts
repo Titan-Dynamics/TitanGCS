@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { desktopMethods, type DesktopEvents } from '@tgcs/core/api/desktop.ts'
 import { serve, type Handlers } from '@tgcs/core/rpc/index.ts'
-import { channel, portOf } from '../src/stores/clients.ts'
+import { channel, kindOf, portOf } from '../src/stores/clients.ts'
 import { linkQuality } from '../src/stores/connect.ts'
 import { formatSetting, parseSetting } from '../src/stores/settings.ts'
 
@@ -14,6 +14,12 @@ function host(name: string) {
   return { port: portOf(port1 as never), server, close: () => port1.close() }
 }
 const ask = { title: '', filters: [] }
+
+it('knows a window for a file by the kind of file, in whatever it is asked for, and one for any file or a folder by its title', () => {
+  const any = { name: 'All files', extensions: ['*'] }
+  for (const title of ['Load', 'Save']) expect(kindOf({ title, filters: [{ name: 'Settings', extensions: ['txt'] }, any] })).toBe('Settings txt')
+  expect([kindOf({ title: 'Firmware', filters: [any] }), kindOf({ title: 'Photos', filters: [] }), kindOf({ title: 'Upload' })]).toEqual(['Firmware', 'Photos', 'Upload'])
+})
 
 describe('channel', () => {
   it('keeps calls until there is a port', async () => {

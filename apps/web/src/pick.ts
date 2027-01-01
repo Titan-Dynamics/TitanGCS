@@ -21,6 +21,8 @@ export function typesOf(filters: readonly Filter[]): PickerType[] {
     return ends.length ? [{ description: name, accept: { 'application/octet-stream': ends } }] : []
   })
 }
+/** The browser opens a window in the folder last chosen in one of the same id: letters, digits, _ and -, 32 of them at most. `kind`: core's api/desktop.ts. */
+export const idOf = (kind: string | undefined): { id?: string } => (kind ? { id: kind.replace(/\W+/g, '_').slice(0, 32) } : {})
 const canceled = (e: unknown): boolean => e instanceof DOMException && e.name === 'AbortError'
 async function orNull<T>(work: Promise<T>): Promise<T | null> {
   try {
@@ -41,17 +43,17 @@ function byInput(filters: readonly Filter[], multiple: boolean): Promise<File[] 
     input.click()
   })
 }
-export const pickFiles = async (filters: readonly Filter[], multiple: boolean): Promise<(Handle | File)[] | null> =>
-  pickers.showOpenFilePicker ? orNull(pickers.showOpenFilePicker({ multiple, types: typesOf(filters) })) : byInput(filters, multiple)
-export async function pickFolder(): Promise<FileSystemDirectoryHandle | null> {
+export const pickFiles = async (filters: readonly Filter[], multiple: boolean, kind?: string): Promise<(Handle | File)[] | null> =>
+  pickers.showOpenFilePicker ? orNull(pickers.showOpenFilePicker({ multiple, types: typesOf(filters), ...idOf(kind) })) : byInput(filters, multiple)
+export async function pickFolder(kind?: string): Promise<FileSystemDirectoryHandle | null> {
   if (!pickers.showDirectoryPicker) throw new Error('This browser can’t open a folder. Use Chrome or Edge, or the desktop app.')
-  return orNull(pickers.showDirectoryPicker({ mode: 'readwrite' }))
+  return orNull(pickers.showDirectoryPicker({ mode: 'readwrite', ...idOf(kind) }))
 }
 /** Null when it was canceled; undefined when there can be no such window: an old browser, or too long since the person pressed something. */
-export async function pickSave(name: string, filters: readonly Filter[]): Promise<Handle | null | undefined> {
+export async function pickSave(name: string, filters: readonly Filter[], kind?: string): Promise<Handle | null | undefined> {
   if (!pickers.showSaveFilePicker) return undefined
   try {
-    return await orNull(pickers.showSaveFilePicker({ suggestedName: name, types: typesOf(filters) }))
+    return await orNull(pickers.showSaveFilePicker({ suggestedName: name, types: typesOf(filters), ...idOf(kind) }))
   } catch (e) {
     if (e instanceof DOMException && e.name === 'SecurityError') return undefined
     throw e
