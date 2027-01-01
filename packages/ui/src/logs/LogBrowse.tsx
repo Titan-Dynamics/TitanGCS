@@ -224,7 +224,7 @@ function Browser({ info, onLoad }: { info: OpenLogInfo; onLoad(): void }) {
   const menu = useContextMenu((): MenuEntry[] => [
     { label: 'Show all of the log', disabled: !view, onSelect: () => setView(undefined) },
     { label: 'Clear Graph', disabled: !lines.length, onSelect: () => setLines([]) },
-    { label: 'Export the graph…', disabled: !there.length, onSelect: () => void exportGraph() },
+    { label: 'Export the graph', disabled: !there.length, onSelect: () => void exportGraph() },
   ], 'Graph')
   const options = [{ value: '', label: 'Preset graphs' }, ...Object.keys(own).map((n) => ({ value: `*${n}`, label: n, group: 'Saved' })), ...presets.map((p) => ({ value: p.name, label: p.name, group: 'Ready-made' }))]
 
@@ -244,7 +244,7 @@ function Browser({ info, onLoad }: { info: OpenLogInfo; onLoad(): void }) {
         {lines.map((l) => {
           const s = drawn.get(lineId(l))?.stats
           const key = lineId(l)
-          return <LegendLine key={key} line={l} text={s && s.count ? `${g4(s.min)} to ${g4(s.max)}, mean ${g4(s.mean)}` : s ? 'nothing here' : '…'} unit={drawn.get(key)?.unit ?? ''}
+          return <LegendLine key={key} line={l} text={s && s.count ? `${g4(s.min)} to ${g4(s.max)}, mean ${g4(s.mean)}` : s ? 'nothing here' : '–'} unit={drawn.get(key)?.unit ?? ''}
             onToggle={() => setLines(lines.map((x) => (x === l ? { ...l, hidden: !l.hidden } : x)))} onAxis={() => setLines(lines.map((x) => (x === l ? { ...l, right: !l.right } : x)))}
             onModify={l.field !== undefined && l.bit === undefined ? () => void modify({ key, type: l.type!, field: l.field! }) : undefined} onRemove={() => setLines(lines.filter((x) => x !== l))} />
         })}
@@ -254,7 +254,7 @@ function Browser({ info, onLoad }: { info: OpenLogInfo; onLoad(): void }) {
   const middle = map ? (
     <Splitter id="logbrowse_map" direction="across" sized="second" initial={460} min={220} minOther={280} label="Between the graph and the map">
       {plot}
-      {places ? <LogMap places={places} view={inView} cursor={cursor} onPick={(ms) => void goTo(ms, 'map')} /> : <div className="lb none t3 s12">Reading the positions…</div>}
+      {places ? <LogMap places={places} view={inView} cursor={cursor} onPick={(ms) => void goTo(ms, 'map')} /> : <div className="lb none t3 s12">Reading the positions</div>}
     </Splitter>
   ) : plot
   const lower = (
@@ -287,14 +287,14 @@ function Browser({ info, onLoad }: { info: OpenLogInfo; onLoad(): void }) {
           <Button size="small" disabled={!expression.trim()} tip="Graph it on the left axis; with :2 after it, on the right" onClick={() => void addExpression()}>Graph</Button>
         </form>
         <MenuButton className="btn sm" entries={[
-          { label: 'Save this graph…', disabled: !lines.length, onSelect: () => void saveGraph() },
+          { label: 'Save this graph', disabled: !lines.length, onSelect: () => void saveGraph() },
           ...(preset.startsWith('*') ? [{ label: `Delete ${preset.slice(1)}`, onSelect: () => {
             const { [preset.slice(1)]: _, ...rest } = own
             saveGraphs(JSON.stringify(rest))
             setPreset('')
           } }] : []),
-          { label: 'Clear Graph', disabled: !lines.length, onSelect: () => setLines([]) }, { label: 'Export the graph…', disabled: !there.length, onSelect: () => void exportGraph() }, 'divider',
-          { label: 'Open another log…', onSelect: () => void chooseLog('Open another log').then((p) => p && browseLog(p)) }, { label: 'Convert this log…', onSelect: () => convertTo('kmz', [info.path]) }, ...(can.windows && !isMobile() ? [{ label: 'In a window of its own', onSelect: popOut }] : []),
+          { label: 'Clear Graph', disabled: !lines.length, onSelect: () => setLines([]) }, { label: 'Export the graph', disabled: !there.length, onSelect: () => void exportGraph() }, 'divider',
+          { label: 'Open another log', onSelect: () => void chooseLog('Open another log').then((p) => p && browseLog(p)) }, { label: 'Convert this log', onSelect: () => convertTo('kmz', [info.path]) }, ...(can.windows && !isMobile() ? [{ label: 'In a window of its own', onSelect: popOut }] : []),
         ]}>More</MenuButton>
       </div>
       <div className="fx g16 wrap s12">
@@ -324,7 +324,7 @@ function Browser({ info, onLoad }: { info: OpenLogInfo; onLoad(): void }) {
 function LegendLine({ line, text, unit, onToggle, onAxis, onModify, onRemove }: { line: Line; text: string; unit: string; onToggle(): void; onAxis(): void; onModify: (() => void) | undefined; onRemove(): void }) {
   const name = lineLabel(line)
   const menu = useContextMenu((): MenuEntry[] => [
-    { label: line.right ? 'On the left axis' : 'On the right axis', onSelect: onAxis }, ...(onModify ? [{ label: 'Scale and offset…', onSelect: onModify }] : []), { label: line.hidden ? 'Show' : 'Hide', onSelect: onToggle }, 'divider', { label: 'Remove Item', onSelect: onRemove },
+    { label: line.right ? 'On the left axis' : 'On the right axis', onSelect: onAxis }, ...(onModify ? [{ label: 'Scale and offset', onSelect: onModify }] : []), { label: line.hidden ? 'Show' : 'Hide', onSelect: onToggle }, 'divider', { label: 'Remove Item', onSelect: onRemove },
   ], name)
   return (
     <span className="lb-key" onContextMenu={menu.onContextMenu}>

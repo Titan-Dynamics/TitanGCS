@@ -136,7 +136,7 @@ export default function GimbalVideo({ onMap = false }: { onMap?: boolean }) {
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={() => { if (!drag) useGimbal.setState({ pointer: null }) }}
         onContextMenu={(e) => { e.preventDefault(); if (is(c.MoveCameraToMouseLocation, { ...e, button: 2 } as unknown as PointerEvent)) return; setMenu({ x: e.clientX, y: e.clientY }) }}>
         <VideoPicture channel="gimbal" fit="contain" />
-        {!shown && <div className="gnone">{status.state === 'error' ? status.error : status.source ? `${status.name} · ${status.error || 'connecting…'}` : list.length ? 'No video started' : 'No camera has reported a video stream. Choose Video Stream in the menu to enter one.'}</div>}
+        {!shown && <div className="gnone">{status.state === 'error' ? status.error : status.source ? `${status.name} · ${status.error || 'connecting'}` : list.length ? 'No video started' : 'No camera has reported a video stream. Choose Video Stream in the menu to enter one.'}</div>}
         {drag && rectangle(drag.from.x, drag.from.y, drag.to.x, drag.to.y)}
         {!drag && t?.shape === 'rectangle' && rectangle(t.x1, t.y1, t.x2, t.y2)}
         {!drag && t?.shape === 'point' && rectangle(t.x - (t.radius ?? 0.05), t.y - (t.radius ?? 0.05), t.x + (t.radius ?? 0.05), t.y + (t.radius ?? 0.05), true)}

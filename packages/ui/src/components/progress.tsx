@@ -35,13 +35,13 @@ function Running<P extends Progress>({ title, use, o, started, onCancel, onOver 
   useEffect(() => { if (over) onOver() }, [over, onOver])
   const sure = now !== undefined && (o.sure?.(now) ?? false)
   return (
-    <ProgressDialog title={title} subtitle={o.subtitle} percent={now?.percent ?? -1} text={canceled ? 'Canceling…' : now?.text ?? o.text ?? ''}
+    <ProgressDialog title={title} subtitle={o.subtitle} percent={now?.percent ?? -1} text={canceled ? 'Canceling' : now?.text ?? o.text ?? ''}
       {...(o.facts && { facts: o.facts(now, seconds) })} {...(!sure && { onCancel })} />
   )
 }
 
 /**
- * Runs the work at once, and shows its progress in a window with Cancel, which aborts its signal and says "Canceling…" until it
+ * Runs the work at once, and shows its progress in a window with Cancel, which aborts its signal and says "Canceling" until it
  * ends. The window closes as the work ends. It gives the work's answer, or throws its error: an AbortError once it was canceled.
  */
 export async function withProgress<T, P extends Progress = Progress>(title: string, run: (w: Work<P>) => Promise<T>, o: ProgressOptions<P> = {}): Promise<T> {

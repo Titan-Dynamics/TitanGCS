@@ -137,7 +137,7 @@ describe.skipIf(noPlane)(noPlane ? `plane: SKIPPED, ${noPlane}` : 'plane', () =>
     }
     const status: string[] = []
     await sendStack(io, plan, center, new Set(), (_, text) => { status.push(text) }, () => false)
-    expect(status).toEqual(['Sending...', 'Accepted'])
+    expect(status).toEqual(['Sending', 'Accepted'])
     expect(String(s.state['mode']).toUpperCase()).toBe('GUIDED')
     await until('it circles the point at 120 m', () => s.fast !== undefined && Math.abs(s.fast.alt - 120) < 8 && distanceOf(center, s.fast) < 150)
   })

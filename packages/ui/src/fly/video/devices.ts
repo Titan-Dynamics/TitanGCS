@@ -15,7 +15,7 @@ export function formatsOf(c: { width?: { max?: number } | undefined; height?: { 
 /** The capture devices, listed when they are first wanted. `video_device` and `video_options` are TP's: places in the lists. */
 export function useCaptureDevices(wanted: boolean) {
   const [list, setList] = useState<Device[]>([])
-  const [text, setText] = useState('Listing capture devices…')
+  const [text, setText] = useState('Listing capture devices')
   const [chosen, setChosen] = useState<Device>()
   const [formats, setFormats] = useState<Format[]>([])
   const [formatText, setFormatText] = useState('Choose a capture device')
@@ -24,7 +24,7 @@ export function useCaptureDevices(wanted: boolean) {
 
   const read = useCallback(async (d: Device) => {
     const mine = ++turn.current
-    setChosen(d); setFormats([]); setFormatText('Reading formats…')
+    setChosen(d); setFormats([]); setFormatText('Reading formats')
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: d.id } } })
       const found = formatsOf(stream.getVideoTracks()[0]!.getCapabilities())
@@ -36,7 +36,7 @@ export function useCaptureDevices(wanted: boolean) {
   }, [])
   const refresh = useCallback(async () => {
     const mine = ++turn.current
-    setList([]); setText('Listing capture devices…'); setChosen(undefined); setFormats([]); setFormatText('Choose a capture device')
+    setList([]); setText('Listing capture devices'); setChosen(undefined); setFormats([]); setFormatText('Choose a capture device')
     try {
       const all = async (): Promise<MediaDeviceInfo[]> => (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput')
       let found = await all()

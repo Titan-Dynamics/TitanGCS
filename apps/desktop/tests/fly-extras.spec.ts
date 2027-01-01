@@ -58,7 +58,7 @@ test('Link Stats: a tab under the map once it is added, which can be dragged to 
 test('Live Data: graphs what is chosen, and keeps it', async ({ started: { page } }) => {
   await tab(page, 'Live Data')
   await expect(page.getByText('low / high / mean')).toBeVisible()
-  await page.getByRole('button', { name: 'Choose Values…' }).first().click()
+  await page.getByRole('button', { name: 'Choose Values' }).first().click()
   const dialog = page.getByRole('dialog', { name: 'Choose Values' })
   await dialog.getByRole('textbox', { name: 'Search the values' }).fill('groundspeed')
   await dialog.getByRole('checkbox', { name: 'groundspeed', exact: true }).click()

@@ -45,7 +45,7 @@ export function UpdatesCard() {
       </div>
       <div className="fx g6 wrap">
         {offered && <Button variant="primary" onClick={() => void update()}>Update</Button>}
-        <Button disabled={checking} onClick={look}>{checking ? 'Checking…' : 'Check for updates'}</Button>
+        <Button disabled={checking} onClick={look}>{checking ? 'Checking' : 'Check for updates'}</Button>
         <Button onClick={() => openPage(releasesUrl)}>Releases</Button>
         <Button onClick={report}>Report issue</Button>
       </div>

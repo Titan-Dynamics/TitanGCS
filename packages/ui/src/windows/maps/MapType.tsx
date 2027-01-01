@@ -19,7 +19,7 @@ export default function MapType() {
           <div className="fx g8" key={id}>
             <span className="grow el"><span className="b">{id}</span> <span className="t2">{text}</span></span>
             {providers.find((p) => p.id === id)?.configured && <span className="s12 gn">set up</span>}
-            <Button size="small" aria-label={`Set up ${id}`} onClick={() => void setUpMap(id).catch((e: unknown) => showError('Map', e))}>Set Up…</Button>
+            <Button size="small" aria-label={`Set up ${id}`} onClick={() => void setUpMap(id).catch((e: unknown) => showError('Map', e))}>Set Up</Button>
           </div>
         ))}
       </div>

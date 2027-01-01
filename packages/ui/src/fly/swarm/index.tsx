@@ -67,7 +67,7 @@ export default function Swarm() {
         <Button disabled={none} onClick={() => void run('Arm', arm(true), `Arm ${names}?`)}>Arm</Button>
         <Button disabled={none} onClick={() => void run('Disarm', arm(false), `Disarm ${names}?${flying(picked).length ? ` ${flying(picked).length} of them fly.` : ''}`)}>Disarm</Button>
         <Button disabled={none} onClick={() => void run('RTL', mode('RTL'), homing > 1 ? `${homing} planes will circle home at one height.` : undefined, false)}>RTL</Button>
-        <Button variant="ghost" onClick={() => showWindow('formation')}>Formation…</Button>
+        <Button variant="ghost" onClick={() => showWindow('formation')}>Formation</Button>
         <span className="grow" />
         <DelayField />
         <Waiting />

@@ -115,5 +115,5 @@ function checkCss(at: string, css: string): void {
   const plain = css.replaceAll(/\/\*[^]*?\*\//g, '').replaceAll(/\\([\da-f]{1,6})\s?|\\(.)/gi, (_, code?: string, ch?: string) => (code ? String.fromCodePoint(Math.min(Number.parseInt(code, 16), 0x10FFFF)) : ch ?? ''))
   if (/@import/i.test(plain)) throw new ThemeError(`${at}theme.css can't import another file`)
   if (/@layer/i.test(plain)) throw new ThemeError(`${at}theme.css can't have layers of its own`)
-  if (/(?:image-set|\bsrc)\s*\(/i.test(plain) || [...plain.matchAll(/url\(\s*["']?([^)]*)/gi)].some(([, to]) => !/^data:/i.test(to!))) throw new ThemeError(`${at}theme.css can only have pictures written into it: url(data:…)`)
+  if (/(?:image-set|\bsrc)\s*\(/i.test(plain) || [...plain.matchAll(/url\(\s*["']?([^)]*)/gi)].some(([, to]) => !/^data:/i.test(to!))) throw new ThemeError(`${at}theme.css can only have pictures written into it: url(data:)`)
 }

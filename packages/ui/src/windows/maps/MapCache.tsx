@@ -36,7 +36,7 @@ export default function MapCache() {
       await showError('Map Cache', e)
     }
   }
-  if (!rows) return <p className="t2" aria-live="polite">Counting tiles…</p>
+  if (!rows) return <p className="t2" aria-live="polite">Counting tiles</p>
   const total: CacheRow = { provider: TOTAL, total: true, bytes: rows.reduce((n, r) => n + r.bytes, 0), tiles: rows.reduce((n, r) => n + r.tiles, 0) }
   const columns: Column<CacheRow>[] = [
     { id: 'name', header: 'Name', width: 180, grow: true, render: (r) => <span className={r.total ? 'b' : 'el'}>{r.provider}</span>, sort: (r) => r.provider },

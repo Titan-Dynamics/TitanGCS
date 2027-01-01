@@ -38,7 +38,7 @@ function Picker({ boardIds, selection: first = {}, onAnswer }: PickerOptions & {
   // for a known board only what there is a choice in
   const shown = names.filter(([f]) => !boardIds || f === 'platform' || (['mavType', 'release', 'version'].includes(f) && ((choice?.options[f].length ?? 0) > 1 || selection[f])))
   const picked = choice?.firmware.find((f) => f.url === url)
-  const text = error ?? (!choice ? 'Loading…' : choice.total === 0 ? 'No firmware matches the current filters' : choice.total > ROWS ? `Too many matches (${choice.total.toLocaleString('en-US')}) - apply more filters`
+  const text = error ?? (!choice ? 'Loading' : choice.total === 0 ? 'No firmware matches the current filters' : choice.total > ROWS ? `Too many matches (${choice.total.toLocaleString('en-US')}) - apply more filters`
     : picked ? fileOf(picked) : 'Please pick a file to download and upload (.apj)')
   return (
     <Dialog

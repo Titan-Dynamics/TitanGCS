@@ -123,7 +123,7 @@ export function LogTable({ id, types, bootTime, onPick, ref }: { id: string; typ
             const r = rowOf(i)
             return (
               <div key={i} role="row" aria-rowindex={i + 2} aria-selected={i === picked} className={cx('r n s12', i === picked && 'on')} onClick={() => setPicked(i)} onDoubleClick={() => r && onPick(r)}>
-                {r ? <><span className="no t3" role="gridcell">{r.line + 1}</span><span className="tm t2" role="gridcell">{rowTime(r.timeMs, bootTime)}</span><span className="ty" role="gridcell">{r.type}</span>{r.values.map((v, j) => <span key={j} role="gridcell" className="v">{v}</span>)}</> : <span className="no t3">…</span>}
+                {r ? <><span className="no t3" role="gridcell">{r.line + 1}</span><span className="tm t2" role="gridcell">{rowTime(r.timeMs, bootTime)}</span><span className="ty" role="gridcell">{r.type}</span>{r.values.map((v, j) => <span key={j} role="gridcell" className="v">{v}</span>)}</> : <span className="no t3">–</span>}
               </div>
             )
           })}

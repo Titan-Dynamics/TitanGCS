@@ -77,7 +77,7 @@ export async function each(vehicles: readonly VehicleInfo[], name: string, steps
       if (latest.get(v.key) !== round) return undefined
     }
     const run = (async () => {
-      say(v.key, `${name}…`, 'sending')
+      say(v.key, `${name}: sending`, 'sending')
       for (const step of typeof steps === 'function' ? steps(v) : steps) {
         const refused = await step(v).then(answer, (e: unknown) => (e instanceof Error ? e.message : String(e)))
         if (refused === undefined) continue

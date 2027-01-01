@@ -73,7 +73,7 @@ export default function Serial() {
     <SetupPage title="Serial Ports" width={1100} actions={<div className="fx g8">
       <Button size="small" variant="accent" busy={reading} disabled={!key || ports.length === 0} onClick={refresh}>Refresh</Button>
       {/* as the Parameters page's: red, with how many there are to write */}
-      <Button size="small" variant="danger" disabled={!key || waiting.length === 0} busy={writing} count={waiting.length > 0 && !writing ? waiting.length : undefined} onClick={() => void write()}>{writing ? 'Writing...' : 'Write'}</Button>
+      <Button size="small" variant="danger" disabled={!key || waiting.length === 0} busy={writing} count={waiting.length > 0 && !writing ? waiting.length : undefined} onClick={() => void write()}>{writing ? 'Writing' : 'Write'}</Button>
       {waiting.length > 0 && !writing && <IconButton icon="undo" label="Discard Changes" onClick={() => { setEdits(new Map()); setSaid(undefined) }} />}
     </div>}>
       {ports.length === 0 ? <About>No serial ports</About> : <div className="cards" style={{ '--least': '300px' } as CSSProperties}>

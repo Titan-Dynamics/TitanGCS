@@ -19,7 +19,7 @@ export default function Osd() {
     let n = 0
     try {
       for (const name of names) {
-        setSaid({ text: `Setting ${++n} of ${names.length}…` })
+        setSaid({ text: `Setting ${++n} of ${names.length}` })
         const [r] = await link.call('params.write', { vehicle: key, values: [{ name, value: RATE }] })
         if (!r?.ok) throw new Error(r?.error ?? `The vehicle didn't take ${name}.`)
       }

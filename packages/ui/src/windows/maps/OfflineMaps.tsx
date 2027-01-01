@@ -168,7 +168,7 @@ export default function OfflineMaps() {
                 <span className="t2 el" role="gridcell" style={wide.map} title={a.provider}>{a.provider}</span>
                 <span className="n s14" role="gridcell" style={wide.zoom}>{a.minZoom}-{a.maxZoom}</span>
                 <span className="n s14 nw" role="gridcell" style={wide.tiles}>{s && share !== undefined
-                  ? <>{spaced(s.tiles)} / {spaced(s.expected)} <span className={cx('s12', whole(share) ? 'gn' : 'yl')}>{percent(share)}</span></> : 'counting…'}</span>
+                  ? <>{spaced(s.tiles)} / {spaced(s.expected)} <span className={cx('s12', whole(share) ? 'gn' : 'yl')}>{percent(share)}</span></> : 'counting'}</span>
                 <span className="n s14 nw" role="gridcell" style={wide.size}>{s ? formatSize(s.bytes) : ''}</span>
               </Row>
             )
@@ -191,7 +191,7 @@ export default function OfflineMaps() {
         </div>
       </>}
       <div className="fx g6">
-        <span className="s12 t2 grow" aria-live="polite">{cache ? `Cache: ${plural(cache.tiles, 'tile')}, ${formatSize(cache.bytes)}` : 'Cache: counting…'}</span>
+        <span className="s12 t2 grow" aria-live="polite">{cache ? `Cache: ${plural(cache.tiles, 'tile')}, ${formatSize(cache.bytes)}` : 'Cache: counting'}</span>
         <IconButton icon="redo" label="Refresh" onClick={() => {
           setStats({})
           setCache(undefined)
@@ -217,7 +217,7 @@ function Facts({ area, stats }: { area: OfflineArea; stats: OfflineAreaStats | u
   return (
     <div className="col grow" style={{ justifyContent: 'space-between', minWidth: 0 }}>
       <KeyValue name="Size" value={<span className="s14">{sizeText(area.area)}</span>} />
-      <KeyValue name="On disk" value={<span className="s14">{stats ? formatSize(stats.bytes) : 'counting…'}</span>} />
+      <KeyValue name="On disk" value={<span className="s14">{stats ? formatSize(stats.bytes) : 'counting'}</span>} />
       <KeyValue name="Added" value={<span className="s14">{day(area.created, true)}</span>} />
       <KeyValue name="From" value={<span className="el">{area.source}</span>} />
       <div className="fx g8">

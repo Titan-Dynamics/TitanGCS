@@ -182,7 +182,7 @@ function Finder({ vehicle, modes, onClose }: { vehicle: VehicleInfo | undefined;
     <div className="finder" ref={whole} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="box" role="dialog" aria-modal aria-label="Search everything" onKeyDown={key}>
         <div className="ask"><Icon name="search" size={20} />
-          <input ref={input} role="combobox" aria-label="Search everything" aria-expanded aria-controls={`${id}-list`} aria-activedescendant={now && `${id}-${at}`} autoComplete="off" spellCheck={false} placeholder="Pages, parameters, modes, tools…" value={query} onChange={(e) => {
+          <input ref={input} role="combobox" aria-label="Search everything" aria-expanded aria-controls={`${id}-list`} aria-activedescendant={now && `${id}-${at}`} autoComplete="off" spellCheck={false} placeholder="Pages, parameters, modes, tools" value={query} onChange={(e) => {
             setQuery(e.target.value)
             setChosen('')
           }} />

@@ -65,8 +65,8 @@ function Folder({ start, onClose }: { start: string; onClose(): void }) {
   ]
   return (
     <Dialog title={native() ? 'Files' : 'Files in this browser'} subtitle={at} width={760} onClose={onClose} footer={<>
-      <Button disabled={busy} onClick={add}>Add Files…</Button>
-      {can.folders && <Button disabled={busy} onClick={addFolder}>Add a Folder…</Button>}
+      <Button disabled={busy} onClick={add}>Add Files</Button>
+      {can.folders && <Button disabled={busy} onClick={addFolder}>Add a Folder</Button>}
     </>}>
       {/* nothing is over what was picked together */}
       <div><Button size="small" disabled={at === '/' || path.dirname(at) === '/picked'} onClick={() => setAt(path.dirname(at))}>Up</Button></div>

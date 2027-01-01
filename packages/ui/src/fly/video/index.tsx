@@ -217,7 +217,7 @@ function Recording({ shown }: { shown: boolean }) {
         <Button onClick={folder}>Open Folder</Button>
         {shown && <Button onClick={() => void snapshot('hud')}>Save Picture</Button>}
       </div>
-      <p className="s12 m0" role="status">{recording.state === 'on' ? 'Recording to the log folder' : recording.state === 'ending' ? 'Finishing the recording…' : 'Saves the HUD and its video to the log folder'}</p>
+      <p className="s12 m0" role="status">{recording.state === 'on' ? 'Recording to the log folder' : recording.state === 'ending' ? 'Finishing the recording' : 'Saves the HUD and its video to the log folder'}</p>
     </Card>
   )
 }

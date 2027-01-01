@@ -159,7 +159,7 @@ export default function Sik() {
         <Card title="Status LEDs"><p className="t2">Green blinks while it looks for the other radio, and stays on once it has it. Red blinks while data goes out, and stays on while the radio waits for firmware.</p><div><Button onClick={() => void desktop.call('shell.openExternal', { url: LEDS })}>Open the guide</Button></div></Card>
         <Card title="Firmware"><p className="t2">Writes firmware to the local radio. For the remote one, plug that one into this computer.</p>
           <div className="fx g8 wrap"><Button disabled={off || way.kind === 'vehicle'} onClick={() => void program('stable')}>Upload Firmware</Button><Button disabled={off || way.kind === 'vehicle'} onClick={() => void program('beta')}>Upload Beta Firmware</Button>
-            <Button disabled={off || way.kind === 'vehicle'} onClick={() => void program('file')}>Upload From a File...</Button></div></Card>
+            <Button disabled={off || way.kind === 'vehicle'} onClick={() => void program('file')}>Upload From a File</Button></div></Card>
         <Card title="Factory settings"><p className="t2">Puts both radios back to how they came, and loses the settings they have.</p><div><Button variant="danger-text" disabled={off} onClick={() => void reset()}>Reset to Defaults</Button></div></Card>
       </div>
     </SetupPage>

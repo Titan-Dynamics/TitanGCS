@@ -36,7 +36,7 @@ function useHere(on: boolean): Here {
 export function Direction({ to }: { to: LngLat }) {
   const [on, setOn] = useState(false), { at, heading, error } = useHere(on), units = useUnits()
   if (!on) return <Button size="large" onClick={() => setOn(true)}><Icon name="compass" size={20} />Show the Direction</Button>
-  if (!at) return <span className="t2" role="status">{error ?? 'Finding this device’s position…'}</span>
+  if (!at) return <span className="t2" role="status">{error ?? 'Finding this device’s position'}</span>
   const a = { ...at, alt: 0 }, b = { ...to, alt: 0 }, way = (bearing(a, b) + 360) % 360, far = `${unitText(units, 'dist', distance(a, b))} from you`
   const turn = heading === undefined ? undefined : ((way - heading + 540) % 360) - 180
   return (

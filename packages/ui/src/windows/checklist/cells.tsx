@@ -40,8 +40,8 @@ export function ListFooter<T>({ list, add, onAdd, children }: { list: StoredList
       <Button onClick={onAdd}>{add}</Button>
       <span className="grow" />
       {children}
-      <Button variant="ghost" size="small" tip={`Reads a ${list.file}`} onClick={() => void importList(list)}>Import…</Button>
-      <Button variant="ghost" size="small" onClick={() => void exportList(list)}>Export…</Button>
+      <Button variant="ghost" size="small" tip={`Reads a ${list.file}`} onClick={() => void importList(list)}>Import</Button>
+      <Button variant="ghost" size="small" onClick={() => void exportList(list)}>Export</Button>
     </div>
   )
 }

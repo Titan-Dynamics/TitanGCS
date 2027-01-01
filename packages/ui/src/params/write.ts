@@ -16,7 +16,7 @@ export function sayWritten(text: string): void {
   clearTimeout(timer)
   timer = setTimeout(() => {
     const more = written.length - 10
-    toast({ key: 'param-written', tone: 'success', title: written.length === 1 ? 'Parameter written' : 'Parameters written', text: [...written.slice(0, 10), ...(more > 0 ? [`+${more} more...`] : [])].join('\n'), duration: 2500 })
+    toast({ key: 'param-written', tone: 'success', title: written.length === 1 ? 'Parameter written' : 'Parameters written', text: [...written.slice(0, 10), ...(more > 0 ? [`and ${more} more`] : [])].join('\n'), duration: 2500 })
     written = []
   }, 250)
 }

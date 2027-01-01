@@ -94,7 +94,7 @@ export default function SshLogs() {
       <div className="col" style={{ height: 260 }}>
         <VirtualTable label="Logs on the computer" rows={logs ?? []} columns={columns} rowKey={(l) => l.name} rowHeight={30} onSelect={tick} empty={<EmptyState icon="folder" title={logs ? 'No logs' : 'No logs listed'}>{logs ? 'There are no .bin files in that folder.' : 'Press Refresh to list the logs of the companion computer.'}</EmptyState>} />
       </div>
-      {files.length > 0 && <div className="fx g8"><span className="gn s12 grow" role="status">Downloaded {countText(files.length, 'log')}</span><Button size="small" onClick={() => showInFolder(files[0]!)}>Open Log Folder</Button><Button size="small" onClick={() => convertTo('kmz', files)}>Convert…</Button>{files.length === 1 && <Button size="small" onClick={() => openLog(files[0]!)}>View Log</Button>}</div>}
+      {files.length > 0 && <div className="fx g8"><span className="gn s12 grow" role="status">Downloaded {countText(files.length, 'log')}</span><Button size="small" onClick={() => showInFolder(files[0]!)}>Open Log Folder</Button><Button size="small" onClick={() => convertTo('kmz', files)}>Convert</Button>{files.length === 1 && <Button size="small" onClick={() => openLog(files[0]!)}>View Log</Button>}</div>}
     </div>
   )
 }

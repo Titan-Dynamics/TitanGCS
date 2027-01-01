@@ -6,7 +6,7 @@ import { statusText } from '../src/fly/video/status.ts'
 const of = (s: Partial<VideoStatus>): VideoStatus => ({ channel: 'hud', run: 1, state: 'playing', name: 'RTSP stream', source: { kind: 'rtsp', url: 'rtsp://127.0.0.1:8554/video' }, width: 1280, height: 720, quiet: 0, error: '', ...s })
 test('says what plays, in TP’s words', () => {
   expect(statusText(of({ state: 'off', source: null, name: '', width: 0, height: 0 }))).toEqual({ text: 'No video started' })
-  expect(statusText(of({ state: 'connecting', width: 0, height: 0 }))).toEqual({ text: 'RTSP stream · connecting…', tone: 'caution' })
+  expect(statusText(of({ state: 'connecting', width: 0, height: 0 }))).toEqual({ text: 'RTSP stream · connecting', tone: 'caution' })
   expect(statusText(of({}))).toEqual({ text: 'RTSP stream · 1280 × 720', tone: 'good' })
   expect(statusText(of({ state: 'error', error: 'The server has no such stream', source: null }))).toEqual({ text: 'The server has no such stream', tone: 'bad' })
 })

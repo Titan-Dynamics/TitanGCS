@@ -44,7 +44,7 @@ export function AccelCalibration() {
   const pos = step?.pos ?? 0, now = positions.find((p) => p.pos === pos), idle = step === undefined && busy === undefined && !armed
   // the two other ways are buttons of the same card, by the maintainer: what each is for is its tip
   const side = (what: 'level' | 'simple', tip: string, button: string) => <Button busy={busy === what} disabled={!idle && busy !== what} tip={tip} onClick={() => void other(what)}>{button}</Button>
-  const said = (what: 'level' | 'simple') => (busy === what ? <Said key={what}>Keep the vehicle still…</Said> : told[what] && <Said key={what} tone={told[what].ok ? 'good' : 'bad'}>{told[what].text}</Said>)
+  const said = (what: 'level' | 'simple') => (busy === what ? <Said key={what}>Keep the vehicle still</Said> : told[what] && <Said key={what} tone={told[what].ok ? 'good' : 'bad'}>{told[what].text}</Said>)
   return (
         <Card title="Calibrate Accel">
           {!step ? <>
@@ -56,7 +56,7 @@ export function AccelCalibration() {
             {/* one row while it runs, by the maintainer: Next (TP's "Click when Done"), Cancel, and what to do; the position's picture is the one lit below */}
             <Button variant="primary" disabled={!step.ready} onClick={() => void link.call('accel.confirm', { vehicle: key }).catch((e: unknown) => showError('Accel Calibration', e))}>Next</Button>
             <Button onClick={() => run.current?.abort()}>Cancel</Button>
-            <span>{!step.ready ? 'Hold still…' : now ? `Place the vehicle ${now.name}` : step.said ?? 'Keep the vehicle still'}</span>
+            <span>{!step.ready ? 'Hold still' : now ? `Place the vehicle ${now.name}` : step.said ?? 'Keep the vehicle still'}</span>
           </div>}
           <div className="poses">{positions.map((p, i) => <div key={p.pos} className={cx('pose', p.pos === pos && 'now')} aria-current={p.pos === pos || undefined}><img src={pictures[i]} alt="" style={{ objectViewBox: content[i] } as CSSProperties} /><span>{p.short}</span></div>)}</div>
         </Card>

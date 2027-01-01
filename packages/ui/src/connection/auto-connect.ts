@@ -22,7 +22,7 @@ const usbToast = (title: string, text: string | undefined) => toast({
 })
 
 export function followAutoConnect(): void {
-  link.on('usbWaiting', () => usbToast('New device detected', 'Awaiting port enumeration...'))
+  link.on('usbWaiting', () => usbToast('New device detected', 'Awaiting port enumeration'))
   link.on('connectFound', ({ transport, label, description, by }) => {
     // the person was quicker
     if (connected() || (transport.kind === 'serial' && useBlocked.getState().on)) return

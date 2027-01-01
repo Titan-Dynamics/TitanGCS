@@ -73,7 +73,7 @@ export default function Fft() {
       </div>
       {(opening.state === 'opening' || busy !== undefined) && <ProgressBar value={opening.state === 'opening' ? opening.percent : busy ?? -1} label="Working out the frequencies" />}
       {graphs.length === 0 ? (
-        <div className="grow lb none"><EmptyState icon={nothing ? 'warn' : 'folder'} title={nothing ? 'Nothing to work with' : file ? 'Reading…' : 'No log is open'}>
+        <div className="grow lb none"><EmptyState icon={nothing ? 'warn' : 'folder'} title={nothing ? 'Nothing to work with' : file ? 'Reading the log' : 'No log is open'}>
           {opening.state === 'failed' ? `It couldn't be read: ${opening.error}` : nothing ? 'There is too little in it to work with. Try other data.' : 'Open the log of a flight to see the frequencies of its vibration. FFT Setup, under Optional Hardware, has what the vehicle records for it.'}
         </EmptyState></div>
       ) : (

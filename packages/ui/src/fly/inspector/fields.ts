@@ -37,7 +37,7 @@ export function formatField(f: FieldDef, data: Readonly<Record<string, unknown>>
   }
   if (Array.isArray(value)) {
     const text = value.slice(0, MAX_LISTED).map((v) => numberText(f, v)).join(', ')
-    return value.length > MAX_LISTED ? `${text}, … (${value.length})` : text
+    return value.length > MAX_LISTED ? `${text} and ${value.length - MAX_LISTED} more` : text
   }
   return numberText(f, value)
 }

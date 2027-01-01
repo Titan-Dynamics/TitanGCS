@@ -158,7 +158,7 @@ function Install() {
   }
   const note = (type: string) => {
     const v = list?.versions[release][type]
-    return v ? `V${v} ${releases[release]}` : list ? (release === 'BETA' ? 'No beta version' : 'Not available') : problem ? 'Not available' : 'Loading...'
+    return v ? `V${v} ${releases[release]}` : list ? (release === 'BETA' ? 'No beta version' : 'Not available') : problem ? 'Not available' : 'Loading'
   }
   return (
     <SetupPage title="Install Firmware" actions={<Segmented label="Release" look="panel" style={{ marginLeft: 'auto' }} value={release} onChange={setRelease}

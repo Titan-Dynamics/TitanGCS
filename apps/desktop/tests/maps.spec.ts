@@ -333,7 +333,7 @@ test.describe('terrain', () => {
     expect(await status('GDAL Custom')).toBe(404)
     await openTool(page, 'Custom GDAL Imagery')
     const win = page.getByRole('dialog', { name: 'Custom GDAL Imagery' }).first()
-    await win.getByRole('button', { name: 'Choose Folder…' }).click()
+    await win.getByRole('button', { name: 'Choose Folder' }).click()
     await expect(page.getByText(/^1 picture for the map, and 0 files of terrain heights\./)).toBeVisible()
     await page.getByRole('button', { name: 'OK' }).click()
     await win.getByRole('button', { name: 'Show This Map' }).click()

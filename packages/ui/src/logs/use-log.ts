@@ -16,7 +16,7 @@ export function useOpenLog(path: string | undefined): Opening {
     const stop = new AbortController()
     let id: string | undefined
     const close = () => void (id !== undefined && services.call('logs.close', { id }).catch(console.warn))
-    setNow({ state: 'opening', percent: 0, text: 'Opening…' })
+    setNow({ state: 'opening', percent: 0, text: 'Opening' })
     services.call('logs.open', { path }, { signal: stop.signal, onProgress: (p) => !stop.signal.aborted && setNow({ state: 'opening', ...p }) }).then((info) => {
       id = info.id
       if (stop.signal.aborted) close()

@@ -29,7 +29,7 @@ export function StorageCard() {
         const bytes = sizes[kind]
         return (
           <KeyValue key={kind} name={stored[kind].label}>
-            <span className="n">{bytes === undefined ? '…' : formatSize(bytes)}</span>
+            <span className="n">{bytes === undefined ? '–' : formatSize(bytes)}</span>
             <Button size="small" variant="danger-text" disabled={!bytes} aria-label={stored[kind].title}
               onClick={() => void clearStorage(kind).then((asked) => { if (asked) void read(kind) })}>Delete</Button>
           </KeyValue>

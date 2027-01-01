@@ -53,7 +53,7 @@ export default function TrackerUi() {
         </KeyValue>
         <KeyValue name="Baud rate"><Select label="Baud rate" width={230} value={baud} options={serialBauds.map((b) => ({ value: b, label: String(b) }))} onChange={setBaud} disabled={on} /></KeyValue>
         <div className="fx g8">
-          <Dot {...(state && state.tone !== 'off' && { tone: state.tone })} /><span className="grow s14" role="status">{state?.status ?? '…'}{looking && `: ${Math.round(looking.pan)}°, ${looking.snr.toFixed(1)} dB`}</span>
+          <Dot {...(state && state.tone !== 'off' && { tone: state.tone })} /><span className="grow s14" role="status">{state?.status ?? '–'}{looking && `: ${Math.round(looking.pan)}°, ${looking.snr.toFixed(1)} dB`}</span>
           <Button disabled={!on} onClick={() => void find()}>{state?.finding ? 'Cancel' : 'Find Trim Pan (Sik Radio)'}</Button>
           <Button variant={on ? 'default' : 'primary'} busy={busy} disabled={!on && !path} onClick={press}>{on ? 'Disconnect' : 'Connect'}</Button>
         </div>

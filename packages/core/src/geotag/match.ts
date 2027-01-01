@@ -76,14 +76,14 @@ export function matchByCam(photos: readonly PhotoFile[], log: FlightLog, o: CamO
   say(`Using AMSL Altitude ${o.amsl ? 'True' : 'False'}`)
   if (o.amsl || o.shutterLag > 0) {
     if (!log.positions.length) {
-      say('The log has no GPS positions. Aborting....')
+      say('The log has no GPS positions. Aborting.')
       return undefined
     }
     say(`Log locations : ${log.positions.length}`)
   }
   say(`Log Read with - ${log.cam.length} - CAM Messages found`)
   if (!log.cam.length) {
-    say('Log file problem. No CAM messages. Aborting....')
+    say('Log file problem. No CAM messages. Aborting.')
     return undefined
   }
   const cam: LogLocation[] = []
@@ -131,7 +131,7 @@ export function matchByTrigger(photos: readonly PhotoFile[], log: FlightLog, o: 
   say(`Using AMSL Altitude ${o.amsl ? 'True' : 'False'}`)
   say(`Log Read with - ${log.trig.length} - TRIG Messages found`)
   if (!log.trig.length) {
-    say('Log file problem. No TRIG messages. Aborting....')
+    say('Log file problem. No TRIG messages. Aborting.')
     return undefined
   }
   const trig = dropEnds(log.trig, o)

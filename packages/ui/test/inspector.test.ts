@@ -95,7 +95,7 @@ describe('MAVLinkFieldsTests', () => {
   test('APayloadIsListedInPartAndNotGraphed', () => {
     const f = field('FILE_TRANSFER_PROTOCOL', 'payload'), data = { payload: Array<number>(251).fill(0) }
     expect(fieldValues(f, data)).toBeUndefined()
-    expect(formatField(f, data)).toMatch(/… \(251\)$/)
+    expect(formatField(f, data)).toMatch(/0 and 235 more$/)
   })
   test('UnixTimeIsADate', () => expect(formatField(field('SYSTEM_TIME', 'time_unix_usec'), { time_unix_usec: 1700000000000000n })).toBe('2023-11-14 22:13:20.000 UTC'))
   test('AGraphIsTitledByItsFieldAndSender', () => {

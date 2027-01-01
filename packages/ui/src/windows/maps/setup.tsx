@@ -15,12 +15,12 @@ const own: Record<string, (() => Promise<boolean>) | undefined> = {
     check: (t) => (!t || (/^https?:\/\//i.test(t) && /\{q\}|\{z\}/.test(t)) ? undefined : 'An address starts with http:// or https:// and has {z}, {x} and {y} in it'), empty: true,
   }),
   'MapBox User': () => text({
-    title: 'MapBox Style', label: 'Enter MapBox Share URL', key: 'MapBoxURL', placeholder: 'https://api.mapbox.com/styles/v1/…?access_token=…',
+    title: 'MapBox Style', label: 'Enter MapBox Share URL', key: 'MapBoxURL', placeholder: 'https://api.mapbox.com/styles/v1/',
     note: 'In Mapbox Studio, choose Share on the style and copy its address, which holds the key.',
     check: (t) => (/\/styles\/[^/]+\/[^/]+\/[^/.]+.*access_token=[^#&=]+/.test(t) ? undefined : 'Not a style’s share address with its access token'),
   }),
   'MapBox Satellite': () => text({
-    title: 'MapBox Satellite', label: 'Access token', key: 'MapBoxAPIKey', placeholder: 'pk.…', note: 'A key of your own Mapbox account. Mapbox’s terms for it apply.',
+    title: 'MapBox Satellite', label: 'Access token', key: 'MapBoxAPIKey', placeholder: 'pk.', note: 'A key of your own Mapbox account. Mapbox’s terms for it apply.',
     check: (t) => (/^\S+$/.test(t) ? undefined : 'Enter the token'),
   }),
   'WMS Custom': () => server('WMS'),
@@ -111,7 +111,7 @@ function ServerDialog({ kind, done }: { kind: keyof typeof servers; done(ok: boo
             setUrl(v)
             setLayers(undefined)
           }} placeholder="https://" aria-label={s.ask} autoFocus spellCheck={false} width="100%" onKeyDown={(e) => { if (e.key === 'Enter' && url.trim() && !busy) void look() }} />
-          <Button disabled={busy || !url.trim()} onClick={() => void look()}>{busy ? 'Asking…' : 'Get Layers'}</Button>
+          <Button disabled={busy || !url.trim()} onClick={() => void look()}>{busy ? 'Asking' : 'Get Layers'}</Button>
         </div>
       </Labeled>
       {layers && (

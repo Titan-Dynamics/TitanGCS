@@ -105,7 +105,7 @@ export function LiveGraph({ source, tools, label, color = 0, children }: {
   const units = graphUnits(source.units, derivative)
   const menu = useContextMenu([
     { label: 'Reset', disabled: !view, onSelect: () => setView(undefined) },
-    { label: 'Save Data As CSV…', disabled: graph.x.length === 0, onSelect: () => void saveCsv(source, points) },
+    { label: 'Save Data As CSV', disabled: graph.x.length === 0, onSelect: () => void saveCsv(source, points) },
   ], 'Graph')
   // readings of a vehicle that has gone stay; with none and no vehicle, what every such tab says
   const connected = useSelectedKey() !== undefined

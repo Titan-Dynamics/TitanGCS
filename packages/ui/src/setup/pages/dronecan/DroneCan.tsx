@@ -98,7 +98,7 @@ export default function DroneCan() {
     const off = !n || n.id === can.own
     return [
       { label: 'Update Firmware', disabled: off, onSelect: () => void update(n!, 'newest') }, { label: 'Update to Beta Firmware', disabled: off, onSelect: () => void update(n!, 'beta') },
-      { label: 'Update From a File...', disabled: off, onSelect: () => void update(n!, 'file') }, 'divider',
+      { label: 'Update From a File', disabled: off, onSelect: () => void update(n!, 'file') }, 'divider',
       ...(inBrowser ? [] : [
         { label: 'GPS Over TCP: Here3', disabled: off, onSelect: () => void gpsOverTcp(null) }, { label: 'GPS Over TCP: Here3+ or Here4', disabled: off, onSelect: () => void gpsOverTcp(n!.id) },
         { label: 'GPS Over TCP: Here3+ or Here4, Without Lock', disabled: off, onSelect: () => void gpsOverTcp(n!.id, false) }, 'divider' as const,
@@ -139,7 +139,7 @@ export default function DroneCan() {
                 const [m, tone] = mode(n), [h, color] = health(n)
                 return <div key={n.id} role="presentation" style={{ display: 'contents' }} onMouseDown={() => useCan.setState({ picked: n.id })}><Tr now={n.id === picked} label={`Node ${n.id}`} cells={[
                   <span className="n b">{n.id}</span>,
-                  <button type="button" className={n.info ? 'b' : 't2'} style={{ textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis' }} onClick={() => useCan.setState({ picked: n.id })}>{n.info?.name ?? 'Asking for its name...'}</button>,
+                  <button type="button" className={n.info ? 'b' : 't2'} style={{ textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis' }} onClick={() => useCan.setState({ picked: n.id })}>{n.info?.name ?? 'Asking for its name'}</button>,
                   <span className={tone}>{m}</span>, <span className={color}>{h}</span>, <span className="n t2">{lasting(n.uptime)}</span>, <span className="n t2">{n.info?.hardware}</span>,
                   <span className="n">{n.info && <>{`${n.info.softwareMajor}.${n.info.softwareMinor}`}{newer[n.id] && <span className="ac">{` → ${newer[n.id]}`}</span>}</>}</span>]} /></div>
               })}

@@ -26,7 +26,7 @@ export default function Adsb() {
     setReading(true)
     link.call('params.readNames', { vehicle: key, names: hidden.split(',') }).catch((e: unknown) => showError('ADS-B', e)).finally(() => setReading(false))
   }, [key, hidden])
-  const later = (group: string, isOn: boolean) => isOn && !lists(group) && <Said>{reading ? 'Reading its settings from the vehicle…' : 'Its settings come once the vehicle has restarted and is connected again.'}</Said>
+  const later = (group: string, isOn: boolean) => isOn && !lists(group) && <Said>{reading ? 'Reading its settings from the vehicle' : 'Its settings come once the vehicle has restarted and is connected again.'}</Said>
   const rest = (group: string) => [...params.keys()].filter((n) => n.startsWith(group) && !known.has(n)).sort().map((n) => <ParamRow key={n} of={n} title={meta(n)?.humanName ?? n} />)
   const apart = (title: string, name: string, indent = false) => (params.has(`${name}_XY`) || params.has(`${name}_Z`)) && <KeyValue name={title} indent={indent}>
     {params.has(`${name}_XY`) && <ParamNumber name={`${name}_XY`} label={`${title}, across`} unit="m across" width={130} />}{params.has(`${name}_Z`) && <ParamNumber name={`${name}_Z`} label={`${title}, up or down`} unit="m up or down" width={150} />}
@@ -81,7 +81,7 @@ function Transponder({ vehicle }: { vehicle: string }) {
     // as they are sent over the air: eight letters, digits or spaces
     const id = (ids?.[what] ?? '').toUpperCase().replaceAll(/[^A-Z0-9 ]/g, '').slice(0, 8).trim()
     setBusy(what)
-    setSaid({ [what]: 'Saving…' })
+    setSaid({ [what]: 'Saving' })
     try {
       const { has } = await link.call('transponder.save', { vehicle, what, id })
       setIds((i) => ({ ...i, [what]: has ?? id }))

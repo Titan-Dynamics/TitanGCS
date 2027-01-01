@@ -65,7 +65,7 @@ test('loads, copies, saves and reprograms a pair of SiK radios', async ({ starte
     const file = join(userData, 'radio.ihx')
     await writeFile(file, ihex(new TextEncoder().encode('HM-TRP'.padEnd(300, '.'))))
     await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] }) }, file)
-    await page.getByRole('button', { name: 'Upload From a File...' }).click()
+    await page.getByRole('button', { name: 'Upload From a File' }).click()
     await expect(told).toContainText('Write radio.ihx to the radio', { timeout: 30_000 })
     expect(local.erased).toBe(false)
     await told.getByRole('button', { name: 'Write firmware' }).click()

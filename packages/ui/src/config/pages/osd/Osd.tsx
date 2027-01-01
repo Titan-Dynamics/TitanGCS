@@ -221,7 +221,7 @@ function Osd({ vehicle }: { vehicle: string }) {
     if (w.changes.size === 0) return quiet ? undefined : void showMessage('Write', 'There are no changes to write.')
     // by itself it doesn't send again what the vehicle didn't take
     const wrong = await w.write(undefined, quiet ? (name) => !w.failed.has(name) : undefined)
-    if (wrong.length > 0) void showMessage('Error', `Write Failed for ${wrong.length} params: ${wrong.slice(0, 3).join(', ')}${wrong.length > 3 ? '...' : ''}`)
+    if (wrong.length > 0) void showMessage('Error', `Write Failed for ${wrong.length} params: ${wrong.slice(0, 3).join(', ') + (wrong.length > 3 ? ` and ${wrong.length - 3} more` : '')}`)
   }
   useShortcut('Ctrl+S', 'Write the changed parameters', () => void write())
   const leaving = useRef(() => {})

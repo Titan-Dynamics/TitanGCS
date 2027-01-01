@@ -411,7 +411,7 @@ test('Re-sort All Logs puts a log in the folder of its vehicle, once it is said 
   await page.getByRole('dialog', { name: 'Tools' }).getByRole('button', { name: 'Close' }).click()
   const index = await openTool(page, 'Log Index')
   await expect(index.getByText('loose.bin')).toBeVisible()
-  await index.getByRole('button', { name: 'Choose Folder…' }).click()
+  await index.getByRole('button', { name: 'Choose Folder' }).click()
   await expect(index.getByText('00000012.bin')).toBeVisible()
   await expect(index.getByText('loose.bin')).toHaveCount(0)
   await index.getByRole('checkbox', { name: 'Select every log' }).check()
@@ -434,7 +434,7 @@ test('a graph is saved by name, exported, popped out, and a line of the log foun
   await expect(key).toContainText(/ to /)
   const more = (name: string) => w.getByRole('button', { name: 'More', exact: true }).click().then(() => page.getByRole('menuitem', { name }).click())
 
-  await more('Save this graph…')
+  await more('Save this graph')
   const ask = page.getByRole('dialog', { name: 'Save this graph' })
   await ask.getByRole('textbox').fill('My height')
   await ask.getByRole('textbox').press('Enter')
@@ -448,7 +448,7 @@ test('a graph is saved by name, exported, popped out, and a line of the log foun
   await app.evaluate(({ dialog }, f) => {
     dialog.showSaveDialog = (() => Promise.resolve({ canceled: false, filePath: f })) as never
   }, csv)
-  await more('Export the graph…')
+  await more('Export the graph')
   await expect.poll(async () => (await readFile(csv, 'utf8').catch(() => '')).split('\n').length).toBeGreaterThan(50)
   expect((await readFile(csv, 'utf8')).split('\n')[0]).toContain('CTUN.Alt')
 

@@ -59,7 +59,7 @@ function Checks({ vehicle, linkId }: { vehicle: string; linkId: string }) {
       {state ? <div className="fx g8 gn b s15"><Icon name="check" />{state}</div> : (
         <>
           {failures.map((f) => <div key={f} className="fx g8 sel-text" style={{ alignItems: 'flex-start' }}><Icon name="warn" className="yl" style={{ flex: 'none', marginTop: 1 }} /><span>{f}</span></div>)}
-          {failures.length === 0 && <><span className="b">Prearm checks failing</span><span className="t2">Waiting for error messages...</span></>}
+          {failures.length === 0 && <><span className="b">Prearm checks failing</span><span className="t2">Waiting for error messages</span></>}
           {answer && <span className="rd s12">{answer}</span>}
           <span className="fx"><Button size="small" busy={busy} disabled={!canAsk} tip="Have the vehicle run its checks now" onClick={() => void run()}>Run Checks</Button></span>
         </>

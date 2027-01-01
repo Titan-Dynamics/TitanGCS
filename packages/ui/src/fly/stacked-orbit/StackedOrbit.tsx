@@ -184,13 +184,13 @@ function Stack({ kind }: { kind: 'plane' | 'copter' | undefined }) {
               <span className="n s12">{alt(nowIn(v.key))}</span>,
               <span className="n cy">{slot ? alt(slot.target) : '–'}</span>,
               <span className="n s12 t2">{v.paramCount || '–'}</span>,
-              <span className={`el s12 ${state?.ok ? 'gn' : state && state.text !== 'Sending...' ? 'yl' : 't2'}`} data-tip={state?.text}>{state?.text ?? (slot && why ? why : '')}</span>,
+              <span className={`el s12 ${state?.ok ? 'gn' : state && state.text !== 'Sending' ? 'yl' : 't2'}`} data-tip={state?.text}>{state?.text ?? (slot && why ? why : '')}</span>,
             ]} />
           )
         })}
       </Table>
       <div className="s12" role="status">
-        <div>{busy ? 'Sending...' : plan.slots.length === 0 ? 'Tick the aircraft to stack.' : `${plan.slots.length} aircraft, ${alt(plan.slots[0]!.target)} to ${alt(top!.target)}.`}</div>
+        <div>{busy ? 'Sending' : plan.slots.length === 0 ? 'Tick the aircraft to stack.' : `${plan.slots.length} aircraft, ${alt(plan.slots[0]!.target)} to ${alt(top!.target)}.`}</div>
         {plan.errors.map((e) => <div key={e} className="rd b">{e}</div>)}
         {plan.warnings.map((w) => <div key={w} className="yl">{w}</div>)}
         {center && plan.slots.length > 0 && ground?.at === at && Number.isNaN(groundAmsl) && frame !== 10 && <div className="yl">The ground at the center isn’t known (no elevation data), so the clearance above it isn’t checked.</div>}

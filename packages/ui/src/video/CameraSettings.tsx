@@ -8,17 +8,17 @@ import { useCameras } from './gimbal.ts'
 
 /** The camera's own settings, from the definition it names. TP Controls/CameraCustomSettingsForm.cs */
 export function CameraSettings({ camera, onClose }: { camera: CameraInfo; onClose: () => void }) {
-  const { key } = camera, [view, setView] = useState<CameraSettingsView>(), [text, setText] = useState('Requesting camera information…'), [turn, setTurn] = useState(0)
+  const { key } = camera, [view, setView] = useState<CameraSettingsView>(), [text, setText] = useState('Requesting camera information'), [turn, setTurn] = useState(0)
   const readOnly = useCameras((v) => v.readOnly)
   useEffect(() => {
     const end = new AbortController(), o = { signal: end.signal }
     const load = async (): Promise<void> => {
-      setView(undefined); setText('Requesting camera information…')
+      setView(undefined); setText('Requesting camera information')
       const about = await link.call('camera.about', { camera: key }, o)
       if (!about) { setText('Camera does not advertise a custom settings definition'); return }
-      setText('Loading camera definition…')
+      setText('Loading camera definition')
       const definition: Uint8Array = isFtpUri(about.uri)
-        ? await link.call('camera.definition', { camera: key, uri: about.uri }, { ...o, onProgress: (p) => { setText(`Downloading camera definition… ${p.total ? Math.round((p.done / p.total) * 100) : 0}%`) } })
+        ? await link.call('camera.definition', { camera: key, uri: about.uri }, { ...o, onProgress: (p) => { setText(`Downloading camera definition: ${p.total ? Math.round((p.done / p.total) * 100) : 0}%`) } })
         : await services.call('video.definition', { url: about.uri }, o)
       await link.call('camera.settings', { camera: key, definition: definition as Uint8Array<ArrayBuffer> }, { ...o, onProgress: (v) => { setText(''); setView(v) } })
     }
@@ -46,7 +46,7 @@ function Setting({ row: r, set }: { row: CameraSettingRow; set: (name: string, v
   const min = Number(r.min), max = Number(r.max), step = Number(r.step) || (r.whole ? 1 : (max - min) / 100)
   const slides = r.min !== null && r.max !== null && max > min && step > 0 && (max - min) / step <= 100_000 && (!r.whole || Number.isInteger(step))
   const inList = r.options.some((o) => o.value === r.value)
-  const detail = r.error ?? (r.pending ? 'Applying…' : r.value === null ? 'Waiting for camera' : [r.name, r.min !== null && `Min: ${r.min}`, r.max !== null && `Max: ${r.max}`, r.step !== null && `Step: ${r.step}`].filter(Boolean).join(' '))
+  const detail = r.error ?? (r.pending ? 'Applying' : r.value === null ? 'Waiting for camera' : [r.name, r.min !== null && `Min: ${r.min}`, r.max !== null && `Max: ${r.max}`, r.step !== null && `Step: ${r.step}`].filter(Boolean).join(' '))
   return (
     <div className="kv" style={{ alignItems: 'flex-start' }}>
       <div className="grow"><div>{label}</div><div className="csdetail" style={r.error ? { color: 'var(--rd)' } : undefined}>{detail}</div></div>

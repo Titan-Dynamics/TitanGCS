@@ -50,7 +50,7 @@ test('while a radio is written to: quitting, closing and reloading ask, and seri
     await page.getByRole('combobox', { name: 'Port' }).click()
     await page.getByRole('option', { name: 'A TCP address' }).click()
     await page.getByLabel('Address and port').fill(`127.0.0.1:${port}`)
-    await page.getByRole('button', { name: 'Upload From a File...' }).click()
+    await page.getByRole('button', { name: 'Upload From a File' }).click()
     await page.getByRole('button', { name: 'Write firmware' }).click({ timeout: 30_000 })
     hold = true
     await expect.poll(() => radio.flash.size, { timeout: 60_000 }).toBeGreaterThan(0)

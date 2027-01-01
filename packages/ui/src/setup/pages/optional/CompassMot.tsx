@@ -57,7 +57,7 @@ export default function CompassMot() {
               {state === 'idle'
                 ? <Button variant="primary" disabled={!key || armed} tip={armed ? 'Disarm the vehicle first' : undefined} onClick={() => void start()}>Start</Button>
                 : <><Button variant="primary" disabled={state !== 'running'} onClick={() => void link.call('compassmot.finish', { vehicle: on }).catch((e: unknown) => showError('Compass/Motor Calibration', e))}>Finish</Button><Button variant="danger" onClick={() => run.current?.abort()}>Cancel</Button></>}
-              {state !== 'idle' ? <Said>{state === 'asked' ? 'Asking the vehicle to start…' : 'Running: raise the throttle slowly.'}</Said> : end && <Said tone={end.ok ? 'good' : 'bad'}>{end.text}</Said>}
+              {state !== 'idle' ? <Said>{state === 'asked' ? 'Asking the vehicle to start' : 'Running: raise the throttle slowly.'}</Said> : end && <Said tone={end.ok ? 'good' : 'bad'}>{end.text}</Said>}
             </div>
           </Card>
           <Card title="What it measures">

@@ -184,7 +184,7 @@ export default function Sitl() {
             {/* by the maintainer on one line: the list of places has the room the rest leaves */}
             <div className="sitl-place">
               <span className="k">Location</span>
-              <Select label="Location" onCard style={GROWS} value={chosen?.Name} placeholder="Choose..." onChange={(n) => choose(n)} options={places.map((p) => ({ value: p.Name, label: p.Name, ...(!builtInPlaces.includes(p) && { group: own.includes(p) ? 'Saved' : 'ArduPilot' }) }))} />
+              <Select label="Location" onCard style={GROWS} value={chosen?.Name} placeholder="Choose" onChange={(n) => choose(n)} options={places.map((p) => ({ value: p.Name, label: p.Name, ...(!builtInPlaces.includes(p) && { group: own.includes(p) ? 'Saved' : 'ArduPilot' }) }))} />
               <span className="k">Heading</span>
               <NumberField aria-label="Heading" onCard width={78} unit="°" min={0} max={360} value={heading} onChange={setHeading} />
             </div>

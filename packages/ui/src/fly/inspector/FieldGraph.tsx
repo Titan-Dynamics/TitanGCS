@@ -107,7 +107,7 @@ export function SeriesGraph({ series, onPopOut }: { series: Series; onPopOut?: (
       await showError('Save Data As CSV', e)
     }
   }
-  const menu = useContextMenu([{ label: 'Reset', disabled: !zoom, onSelect: () => setZoom(undefined) }, { label: 'Save Data As CSV…', disabled: graph.x.length === 0, onSelect: () => void save() }], 'Graph')
+  const menu = useContextMenu([{ label: 'Reset', disabled: !zoom, onSelect: () => setZoom(undefined) }, { label: 'Save Data As CSV', disabled: graph.x.length === 0, onSelect: () => void save() }], 'Graph')
 
   return (
     <section className="tile grow col g6 field-graph" aria-label={title}>

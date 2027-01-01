@@ -42,5 +42,5 @@ export async function downloadAllFirmware(): Promise<void> {
   if (!r) return
   const text = `${r.files} files are in ${r.folder}.`
   if (r.failed.length === 0) await showMessage('Download All Firmware', text)
-  else await showMessage('Download All Firmware', `${text}\n\n${r.failed.length} couldn't be downloaded:\n${r.failed.slice(0, 10).join('\n')}${r.failed.length > 10 ? '\n...' : ''}`)
+  else await showMessage('Download All Firmware', `${text}\n\n${r.failed.length} couldn't be downloaded:\n${r.failed.slice(0, 10).join('\n')}${r.failed.length > 10 ? `\nand ${r.failed.length - 10} more` : ''}`)
 }

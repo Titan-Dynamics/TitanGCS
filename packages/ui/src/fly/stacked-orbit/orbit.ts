@@ -51,7 +51,7 @@ export async function sendStack(io: Orbiter, plan: OrbitPlan<Plane>, center: Lat
       for (const s of slots.slice(i)) status(s.aircraft.key, 'Not sent')
       return
     }
-    status(slot.aircraft.key, 'Sending...')
+    status(slot.aircraft.key, 'Sending')
     const r = await sendSlot(io, slot, center, plan.frame)
     status(slot.aircraft.key, r.text, r.ok)
     if (!r.ok) {

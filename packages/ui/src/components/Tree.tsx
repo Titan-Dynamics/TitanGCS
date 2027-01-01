@@ -156,7 +156,7 @@ export function Tree({ nodes, selected, onSelect, label, defaultOpen = [], open,
   const body = sought ? results : nav ? branch(nodes, 1) : lines.map(item)
   const field = search !== undefined && (
     <Field
-      icon="search" small clearable value={find} onChange={setFind} placeholder="Search..." aria-label={search}
+      icon="search" small clearable value={find} onChange={setFind} placeholder="Search" aria-label={search}
       onKeyDown={(e) => {
         if (e.key === 'Enter' && found[0]) press(found[0].node)
         else if (e.key === 'Escape' && find) setFind('')

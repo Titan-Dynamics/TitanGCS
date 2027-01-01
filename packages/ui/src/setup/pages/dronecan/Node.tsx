@@ -36,7 +36,7 @@ function Params({ node }: { node: number }) {
   })
   const write = async () => {
     const todo = list.filter((p) => changes.has(p.name))
-    if (!(await confirm({ title: 'Write Parameters', text: `Write ${todo.length === 1 ? 'this parameter' : `these ${todo.length} parameters`} to ${nodeText(node)}?\n${todo.slice(0, 12).map((p) => `${p.name}: ${p.value} to ${changes.get(p.name)}`).join('\n')}${todo.length > 12 ? '\n...' : ''}`, action: 'Write' }))) return
+    if (!(await confirm({ title: 'Write Parameters', text: `Write ${todo.length === 1 ? 'this parameter' : `these ${todo.length} parameters`} to ${nodeText(node)}?\n${todo.slice(0, 12).map((p) => `${p.name}: ${p.value} to ${changes.get(p.name)}`).join('\n') + (todo.length > 12 ? `\nand ${todo.length - 12} more` : '')}`, action: 'Write' }))) return
     const failed: string[] = []
     let saved = false
     await working(`Writing to node ${node}`, async ({ signal, onProgress }) => {
@@ -200,7 +200,7 @@ export function NodePane({ n, newer }: { n: CanNodeState; newer: string | undefi
       {tab === 'Details' && <Details n={n} />}
       {tab === 'Update' && <div className="col g8">
         <p className="t2 s12">{`It has ${n.info ? `${n.info.softwareMajor}.${n.info.softwareMinor}` : 'not said which firmware it has'}.${newer ? ` There is ${newer}.` : ''} The newest firmware is found on the internet and sent to it.`}</p>
-        <div className="fx g6 wrap"><Button variant="primary" onClick={() => void update(n, 'newest')}>Update Firmware</Button><Button onClick={() => void update(n, 'beta')}>Update to Beta Firmware</Button><Button onClick={() => void update(n, 'file')}>Update From a File...</Button></div>
+        <div className="fx g6 wrap"><Button variant="primary" onClick={() => void update(n, 'newest')}>Update Firmware</Button><Button onClick={() => void update(n, 'beta')}>Update to Beta Firmware</Button><Button onClick={() => void update(n, 'file')}>Update From a File</Button></div>
       </div>}
       <Button variant="danger-text" onClick={() => void restart(n.id)}>Restart the node</Button>
     </aside>

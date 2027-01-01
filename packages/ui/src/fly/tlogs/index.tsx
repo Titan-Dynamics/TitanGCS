@@ -78,14 +78,14 @@ function TelemetryLogs() {
     e.preventDefault()
     setSpeed(nextSpeed(info.speed, e.key !== '-'))
   }
-  const status = opening ? 'Opening…'
-    : openName ? `Open: ${openName}` : state === 'loading' ? 'Looking through the log folder…' : count ? 'Double-click to play' : undefined
+  const status = opening ? 'Opening'
+    : openName ? `Open: ${openName}` : state === 'loading' ? 'Looking through the log folder' : count ? 'Double-click to play' : undefined
   return (
     <Unavailable why={locked ? 'Not available while connected to a vehicle' : undefined} className="grow"><div className="col grow g6" onKeyDown={keys}>
       <div className="fx g6 wrap">
         <span className="b el grow">{count ? `Telemetry logs (${count})` : 'Telemetry logs'}</span>
         <Button size="small" disabled={!pickedPath && !info} tip="Open it in the log browser, to graph it" onClick={() => browseLog(pickedPath ?? info!.file)}>Graph Log</Button>
-        <Button size="small" disabled={!pickedPath && !info} tip="Make a KML, GPX, CSV or other file of it" onClick={() => convertTo('kmz', [pickedPath ?? info!.file])}>Convert…</Button>
+        <Button size="small" disabled={!pickedPath && !info} tip="Make a KML, GPX, CSV or other file of it" onClick={() => convertTo('kmz', [pickedPath ?? info!.file])}>Convert</Button>
         <Button size="small" tip="Open the log folder, at the log picked" onClick={() => void (pickedPath ? desktop.call('shell.showItem', { path: pickedPath }) : desktop.call('shell.openDataFolder', { folder: 'logs' })).catch(problem('Log folder'))}>Log folder</Button>
         <Button size="small" busy={opening} tip="Play a telemetry log from anywhere" onClick={() => void load()}>Load Log</Button>
         <Button size="small" variant="primary" tip="Look through the log folder again" onClick={scan}>Refresh</Button>

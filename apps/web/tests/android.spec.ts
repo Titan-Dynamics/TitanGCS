@@ -55,7 +55,7 @@ test.describe('the Android app on a tablet', () => {
     await page.getByRole('button', { name: 'SETTINGS', exact: true }).click()
     await page.getByRole('button', { name: 'Open Folder' }).click()
     const files = page.getByRole('dialog', { name: 'Files', exact: true })
-    await expect(files.getByRole('button', { name: 'Add a Folder…' })).toHaveCount(0)
+    await expect(files.getByRole('button', { name: 'Add a Folder' })).toHaveCount(0)
     await files.getByRole('button', { name: 'Download theme.schema.json' }).click()
     await expect.poll(() => page.evaluate(() => (globalThis as unknown as { saved: [string, string][] }).saved.map(([name, text]) => [name, text.includes('$schema')]))).toEqual([['theme.schema.json', true]])
     await files.getByRole('button', { name: 'Close' }).click()
@@ -96,7 +96,7 @@ test.describe('the Android app on a tablet', () => {
       'Install Firmware', 'RTK/GPS Inject', 'Bluetooth Setup', 'Antenna Tracker', 'AM32', 'DFU Mode', 'MAVLink Mirror', 'NMEA', 'Cursor on Target', 'microdrones', 'Follow Me', 'Moving Base', 'Reboot board on serial connect',
     ])
     await page.locator('.top .chip.conn').click()
-    await expect(page.getByRole('button', { name: 'Add a Serial Port…' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Add a Serial Port' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Add link' }).click()
     await expect(page.getByRole('menuitem')).toHaveText([/^UDP/, /^TCP/, /^UDP/, /^WebSocket/])
   })

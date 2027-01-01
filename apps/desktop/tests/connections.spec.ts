@@ -157,7 +157,7 @@ test('a Bluetooth radio is found, chosen and flown through', async ({ started: {
   await chip(page).click()
   await page.getByRole('button', { name: 'Add link' }).click()
   await page.getByRole('menuitem', { name: /^Bluetooth/ }).click()
-  await expect(page.getByText('Looking for radios…')).toBeVisible()
+  await expect(page.getByText('Looking for radios')).toBeVisible()
   await app.evaluate(({ BrowserWindow }) => {
     const { webContents } = BrowserWindow.getAllWindows()[0]!
     webContents.emit('select-bluetooth-device', { preventDefault: () => undefined }, [{ deviceId: 'radio-1', deviceName: 'ELRS TX' }], (id: string) =>

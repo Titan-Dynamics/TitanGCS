@@ -66,7 +66,7 @@ export function useHidden(on: boolean, names: readonly string[]): 'reading' | 'r
   return !missing || asked?.of !== of ? undefined : asked.done ? 'restart' : 'reading'
 }
 export const hiddenText = (h: 'reading' | 'restart' | undefined): string | undefined =>
-  h === 'reading' ? 'Reading its settings from the vehicle…' : h === 'restart' ? 'Its settings come once the vehicle has restarted and is connected again.' : undefined
+  h === 'reading' ? 'Reading its settings from the vehicle' : h === 'restart' ? 'Its settings come once the vehicle has restarted and is connected again.' : undefined
 
 /** One of a parameter's options; `words` name them where they are clearer, or where the vehicle's documentation is missing. */
 export function Choose({ title, of, words, width = 220, hint, indent, onWritten }: { title: ReactNode; of: string | readonly string[]; words?: readonly Option<number>[]; width?: number; hint?: ReactNode; indent?: boolean; onWritten?: (value: number) => void }) {

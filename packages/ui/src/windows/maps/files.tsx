@@ -37,7 +37,7 @@ async function scan(): Promise<boolean> {
   const left = skipped.slice(0, 10).map((s) => `    ${s.path.split(/[\\/]/).pop() ?? s.path}: ${s.why}`)
   await showMessage('Custom GDAL Imagery', [
     files.length ? `${plural(pictures, 'picture')} for the map, and ${plural(files.length - pictures, 'file')} of terrain heights.` : 'No GeoTIFF files that can be used were found.',
-    ...(left.length ? ['', `${plural(skipped.length, 'file')} can’t be used:`, ...left, ...(skipped.length > left.length ? [`    …and ${skipped.length - left.length} more`] : [])] : []),
+    ...(left.length ? ['', `${plural(skipped.length, 'file')} can’t be used:`, ...left, ...(skipped.length > left.length ? [`    and ${skipped.length - left.length} more`] : [])] : []),
   ].join('\n'))
   reloadMap()
   return pictures > 0
@@ -51,7 +51,7 @@ function Imagery({ onClose }: { onClose(): void }) {
   const tell = (e: unknown) => void showError('Custom GDAL Imagery', e)
   return (
     <Dialog title="Custom GDAL Imagery" width={520} onClose={onClose} footer={<>
-      <Button variant="primary" onClick={() => void chooseImagery().catch(tell)}>Choose Folder…</Button>
+      <Button variant="primary" onClick={() => void chooseImagery().catch(tell)}>Choose Folder</Button>
       <Button disabled={!folder} onClick={() => void scan().catch(tell)}>Scan Again</Button>
       <Button disabled={!folder} onClick={() => {
         writeSetting('GDALImageDir', null)

@@ -32,7 +32,7 @@ async function makeTerrainDat(): Promise<void> {
   for (const { lat, lon } of degreesOf(area)) {
     let path: string
     try {
-      path = await withProgress(`Generate terrain data for Lat ${lat} Lon ${lon}`, (w) => services.call('terrain.makeDat', { lat, lon, spacing }, w), { text: 'Starting...' })
+      path = await withProgress(`Generate terrain data for Lat ${lat} Lon ${lon}`, (w) => services.call('terrain.makeDat', { lat, lon, spacing }, w), { text: 'Starting' })
     } catch (e) {
       // cancelled: the rest are not made either, where TP goes on with the next and says each was made
       if (isCancel(e)) break

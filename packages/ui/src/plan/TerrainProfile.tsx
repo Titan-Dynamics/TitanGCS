@@ -113,13 +113,13 @@ function Profile({ profile, leaving, height, onHeight }: Look & { profile: Missi
           {Number.isFinite(peak) && <span className="t2">Peak ground <span className="n t1">{text(peak)}</span></span>}
           {conflict ? <span className="rd b">Below terrain {text(conflict.meters)} at {distance(conflict.distance)}</span>
             : clearance && <span className="t2">Least clearance <span className={cx('n', clearance.meters < LOW_CLEARANCE ? 'yl' : 'gn')}>{text(clearance.meters)}</span>{near(clearance.distance)}</span>}
-          {!!profile.outsideFence.length && <span className="rd b">Outside fence: {profile.outsideFence.slice(0, 4).map((p) => p.label).join(', ')}{profile.outsideFence.length > 4 && '…'}</span>}
+          {!!profile.outsideFence.length && <span className="rd b">Outside fence: {profile.outsideFence.slice(0, 4).map((p) => p.label).join(', ')}{profile.outsideFence.length > 4 && ` and ${profile.outsideFence.length - 4} more`}</span>}
           {profile.homeAway !== undefined && <span className="yl" data-tip="The legs from and to home are not in the profile. Altitudes are still relative to home.">Home is {distance(profile.homeAway)} from the mission</span>}
           {!!profile.farLegs.length && <span className="yl" data-tip="No terrain is loaded for a leg this long">{profile.farLegs.length === 1 ? `Leg to ${profile.farLegs[0]!.label} is ${distance(profile.farLegs[0]!.meters)}` : `${profile.farLegs.length} legs over ${distance(FAR_LEG)}`}: terrain not loaded</span>}
           {!!profile.farTiles && <LinkButton className="s12" data-tip={`Loads up to ${profile.farTiles} terrain tiles, 26 MB each`}
             // a little more, so that a waypoint can be moved without asking again
             onClick={() => useFarLeg.setState({ meters: profile.longestLeg * 1.05 })}>Load Anyway</LinkButton>}
-          {!profile.groundComplete && <span className="yl">{ground.waiting ? 'Loading terrain…' : 'No terrain data for part of the route'}</span>}
+          {!profile.groundComplete && <span className="yl">{ground.waiting ? 'Loading terrain' : 'No terrain data for part of the route'}</span>}
           {fence && limit('Fence ceiling', fence.ceiling)}
           {fence && limit('Fence floor', fence.floor)}
           {fence && isCircleEnforced(fence) && <span className="t2">Fence radius <span className="n">{distance(fence.radius ?? 0)}</span></span>}

@@ -49,13 +49,13 @@ export default function LiveData() {
   return (
     <div className="livedata col grow g8">
       <div className="fx g6 wrap">
-        <Button size="small" tip="Choose the values to graph" onClick={() => setChoosing(true)}>Choose Values…</Button>
+        <Button size="small" tip="Choose the values to graph" onClick={() => setChoosing(true)}>Choose Values</Button>
         <ToolButtons tools={tools} />
         <Button size="small" onClick={() => void saveCsv(source, tools.points)}>Save Data As CSV</Button>
         <span className="grow" />
         <Button size="small" tip="A window of graphs of Status values and MAVLink fields" onClick={() => showWindow('multiplot')}>Multi Plot</Button>
       </div>
-      {names.length === 0 ? <EmptyState icon="chart" title="No values chosen" actions={<Button onClick={() => setChoosing(true)}>Choose Values…</Button>} /> : (
+      {names.length === 0 ? <EmptyState icon="chart" title="No values chosen" actions={<Button onClick={() => setChoosing(true)}>Choose Values</Button>} /> : (
         <LiveGraph source={source} tools={tools} label="Live Data">
           {(graph, plot) => <>
             {plot}

@@ -24,7 +24,7 @@ export function StreamSelector({ onClose }: { onClose: () => void }) {
           <Select value={chosen} options={list.map((s, i) => ({ value: i, label: `${s.stream.name || `Stream ${s.stream.id}`}${s.model ? ` (${s.model})` : ''}` }))} placeholder={list.length ? 'Choose a stream' : 'It reports none'}
             disabled={!list.length} onChange={(i) => { setChosen(i); setText(list[i]!.stream.pipeline) }} width="100%" />
         </Labeled>
-        <Labeled label="GStreamer pipeline"><Field value={text} onChange={setText} placeholder="rtspsrc location=rtsp://… ! … ! appsink name=outsink" /></Labeled>
+        <Labeled label="GStreamer pipeline"><Field value={text} onChange={setText} placeholder="rtspsrc location=rtsp://host:8554/stream ! decodebin ! appsink name=outsink" /></Labeled>
       </div>
     </Dialog>
   )

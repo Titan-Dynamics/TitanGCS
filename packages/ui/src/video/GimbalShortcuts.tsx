@@ -32,7 +32,7 @@ export function GimbalShortcuts({ onClose }: { onClose: () => void }) {
           e.preventDefault(); e.stopPropagation()
           const only = ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key), key = name as KeyKey
           if (isModifierKey(key)) { if (only) void take(name, mods(e)) } else if (!only) void take(name, e.keyCode | (isHeld(key) ? 0 : mods(e)))
-        }}>{asking === name ? (mouse ? 'Press here…' : 'Press a key…') : text || 'None'}</Button>
+        }}>{asking === name ? (mouse ? 'Press here' : 'Press a key') : text || 'None'}</Button>
       <Button size="small" aria-label={`Clear ${label}`} onClick={() => { setC((now) => ({ ...now, [name]: none })) }}>Clear</Button>
     </Fragment>
   )

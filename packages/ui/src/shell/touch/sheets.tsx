@@ -36,7 +36,7 @@ function Modes({ v }: { v: VehicleInfo }) {
       <div className="tdisarm">
         <span className="h2">{armed ? 'Disarm' : 'Arm'}</span>
         <span className="t2">{armed ? 'This stops the motors. In the air the aircraft falls.' : 'Its checks are shown first.'}</span>
-        {armed ? <Slide danger disabled={!can} onSent={() => void slidArm(v.key, false)}>Slide to disarm</Slide> : <Button size="large" disabled={!can} onClick={() => useTouchState.setState({ sheet: 'arm' })}>Arm…</Button>}
+        {armed ? <Slide danger disabled={!can} onSent={() => void slidArm(v.key, false)}>Slide to disarm</Slide> : <Button size="large" disabled={!can} onClick={() => useTouchState.setState({ sheet: 'arm' })}>Arm</Button>}
       </div>
     </Dialog>
   )

@@ -35,7 +35,7 @@ As `Controls/FlightPlannerVideoOptions.cs` lays it out and says it (`ui/src/fly/
 
 - Across the top, how the video is, with a dot in its state's color (gray, amber, green with a ring, red), and Start in the accent or
   Stop in red (StatusIndicator, StartStopButton). Its words are TP's UpdateStatus and PlayingState: "No video started", why nothing
-  plays, "RTSP stream · connecting…", "· no video for 4 s", "· 1280 × 720". Ours beside them: "· <why> · trying again" while a
+  plays, "RTSP stream · connecting", "· no video for 4 s", "· 1280 × 720". Ours beside them: "· <why> · trying again" while a
   stream that broke off is taken up again. Only a stream with pictures coming is green.
 - **Video Source**: Source (TP's four, as `video_source` keeps them), then the chosen one's rows: Device with Refresh and Format,
   URL with Presets, URL, or Pipeline, which starts as TP's DefaultPipeline. Presets is ours: each writes its address and starts
@@ -51,7 +51,7 @@ controls without being run where it was written.
 
 - **A stream that broke off and came back was never shown again.** The services forgot the picture's size when a stream broke off,
   a window says a size once, and the HUD shows the video only while the size is known: so after any reconnection the stream
-  played unseen, and the tab said "connecting…" for good. The size is kept now (`services/src/video/index.ts`), and a window says
+  played unseen, and the tab said "connecting" for good. The size is kept now (`services/src/video/index.ts`), and a window says
   it again after its picture was cleared (`ui/src/video/player.ts`). `rtsp.test.ts` "takes a stream up again that broke off ...".
 - **An RTSP stream that went silent while its server still answered was never taken up again**: only a closed connection began a
   new session. After five seconds without a packet (rtspsrc's default `timeout`) the session is given up and begun anew, every

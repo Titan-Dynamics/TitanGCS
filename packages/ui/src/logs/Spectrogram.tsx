@@ -52,7 +52,7 @@ export default function Spectrogram() {
       </div>
       {(opening.state === 'opening' || busy !== undefined) && <ProgressBar value={opening.state === 'opening' ? opening.percent : busy ?? -1} label="Working out the frequencies" />}
       {source ? <div className="grow col g8">{made.map((m, i) => (typeof m === 'string' ? <div key={i} className="grow lb none rd s12">{AXES[i]}: {m}</div> : <Picture key={i} name={`${source.name} ${AXES[i]}`} r={m} min={min} max={max} />))}</div> : (
-        <div className="grow lb none"><EmptyState icon={all || opening.state === 'failed' ? 'warn' : 'folder'} title={all ? 'Nothing to work with' : opening.state === 'failed' ? 'The log could not be read' : path ? 'Reading…' : 'No log is open'}>
+        <div className="grow lb none"><EmptyState icon={all || opening.state === 'failed' ? 'warn' : 'folder'} title={all ? 'Nothing to work with' : opening.state === 'failed' ? 'The log could not be read' : path ? 'Reading the log' : 'No log is open'}>
           {opening.state === 'failed' ? opening.error : all ? 'The log has no batches or raw data of a gyro or an accelerometer.' : 'Open a log that has batches of IMU samples, or raw IMU data. FFT Setup, under Optional Hardware, has the vehicle record them.'}
         </EmptyState></div>
       )}

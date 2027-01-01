@@ -27,7 +27,7 @@ export default function WebServer() {
           <Button disabled={!state?.running} onClick={() => toClipboard(state!.address, 'Address copied')}>Copy the address</Button>
         </div>
       </Card>
-      <Bar status={state ? `${state.status}${state.running && state.clients ? `, ${state.clients} connected` : ''}` : '…'} tone={state?.tone ?? 'off'}><Button variant={on ? 'default' : 'primary'} onClick={() => setOn(!on)}>{on ? 'Stop' : 'Start'}</Button></Bar>
+      <Bar status={state ? `${state.status}${state.running && state.clients ? `, ${state.clients} connected` : ''}` : '–'} tone={state?.tone ?? 'off'}><Button variant={on ? 'default' : 'primary'} onClick={() => setOn(!on)}>{on ? 'Stop' : 'Start'}</Button></Bar>
     </div>
   )
 }

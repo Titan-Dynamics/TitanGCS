@@ -46,7 +46,7 @@ function Photo() {
   const photo = photos[at]
   return (
     <div className="geotag-photo">
-      {!photo || picture?.path !== photo.path ? <div className="none">{photo ? 'Opening…' : 'Click a photo on the map to see it here'}</div>
+      {!photo || picture?.path !== photo.path ? <div className="none">{photo ? 'Opening' : 'Click a photo on the map to see it here'}</div>
         : picture.url ? <img src={picture.url} alt={photo.name} /> : <div className="none">This photo can’t be shown here</div>}
       {photos.length > 0 && (
         <div className="bar">

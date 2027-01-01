@@ -116,7 +116,7 @@ describe('changes', () => {
   })
   it('says how it stands', () => {
     expect(stateLine({ changes: 1 })).toEqual({ text: '1 change to write', tone: 'changed' })
-    expect(stateLine({ changes: 2, writing: 2 }).text).toBe('Writing 2 parameters\u2026')
+    expect(stateLine({ changes: 2, writing: 2 }).text).toBe('Writing 2 parameters')
     expect(stateLine({ changes: 2, failed: 1 })).toEqual({ text: '1 parameter not written. Try again.', tone: 'wrong' })
     expect(stateLine({ changes: 0, missing: 3 }).text).toBe('3 parameters did not come from the vehicle. Try again.')
     expect(stateLine({ changes: 0, written: true }).text).toBe('Written to the vehicle')

@@ -27,7 +27,7 @@ describe('offline map texts, as TP', () => {
     const areas = Array.from({ length: 14 }, (_, i) => entry(`a${i}`))
     const text = packText({ tiles: 1234, providers: ['OpenStreetMap', 'Other'], areas, application: '', created: null }, [provider])
     expect(text).toMatch(/^1,234 tiles in file\n {4}a0 {2}\(OpenStreetMap, zoom 1–12\)/)
-    expect(text).toContain('…and 2 more')
+    expect(text).toContain('and 2 more')
     expect(text).toContain('no map source named Other.')
     expect(packText({ tiles: 1, providers: ['OpenStreetMap'], areas: [], application: '', created: null }, [provider])).toMatch(/^1 tile in file\nMap sources: OpenStreetMap\n\nImport/)
     expect(importText({ added: 2, skipped: 1, ignored: 0, cancelled: false, areas: [entry('a')], unknownProviders: [] })).toBe('2 tiles copied, 1 was already present.\n1 area added to the list.')

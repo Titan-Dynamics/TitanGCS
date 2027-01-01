@@ -60,7 +60,7 @@ test('works the nodes of the bus of a vehicle: parameters, firmware, files, and 
     await writeFile(file, image)
     await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] }) }, file)
     await pane.getByRole('radio', { name: 'Update' }).or(pane.getByRole('tab', { name: 'Update' })).click()
-    await pane.getByRole('button', { name: 'Update From a File...' }).click()
+    await pane.getByRole('button', { name: 'Update From a File' }).click()
     await expect(ask).toContainText('Send node.bin (3 KB) to node 42')
     expect(gps.firmware).toBeUndefined()
     await ask.getByRole('button', { name: 'Update', exact: true }).click()

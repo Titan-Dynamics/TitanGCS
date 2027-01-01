@@ -41,7 +41,7 @@ export default function LoadedDems() {
         <Button size="small" onClick={() => void desktop.call('shell.openDataFolder', { folder: 'srtm' }).catch(tell)}>Open Folder</Button>
         <Button size="small" onClick={() => void scan().catch(tell)}>Scan Again</Button>
         <span className="grow" />
-        <span className="s12 t2">{models ? plural(models.length, 'model') : 'Reading…'}</span>
+        <span className="s12 t2">{models ? plural(models.length, 'model') : 'Loading'}</span>
       </div>
     </div>
   )

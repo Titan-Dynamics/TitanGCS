@@ -20,5 +20,5 @@ async function allow(kind: 'serial' | 'dfu'): Promise<void> {
 }
 /** Nothing in the desktop app, which sees every port, nor where there are none to ask for. */
 export function AllowPort({ kind = 'serial', ...props }: { kind?: 'serial' | 'dfu' } & Omit<ButtonProps, 'onClick' | 'children'>) {
-  return inBrowser && can.ports && <Button size="small" {...props} onClick={() => void allow(kind)}>{kind === 'serial' ? 'Add a Serial Port…' : 'Add a DFU Device…'}</Button>
+  return inBrowser && can.ports && <Button size="small" {...props} onClick={() => void allow(kind)}>{kind === 'serial' ? 'Add a Serial Port' : 'Add a DFU Device'}</Button>
 }

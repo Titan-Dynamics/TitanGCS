@@ -45,7 +45,7 @@ export function packText(info: PackInfo, providers: readonly MapProvider[]): str
   const lines = [`${plural(info.tiles, 'tile')} in file`]
   if (info.areas.length) {
     for (const a of info.areas.slice(0, LISTED)) lines.push(`    ${a.name}  (${a.provider}, zoom ${a.minZoom}–${a.maxZoom})`)
-    if (info.areas.length > LISTED) lines.push(`    …and ${info.areas.length - LISTED} more`)
+    if (info.areas.length > LISTED) lines.push(`    and ${info.areas.length - LISTED} more`)
   } else lines.push(`Map sources: ${info.providers.join(', ')}`)
   const unknown = [...new Set([...info.providers, ...info.areas.map((a) => a.provider)])].filter((p) => !known(providers, p))
   if (unknown.length) lines.push('', `This computer has no map source named ${unknown.join(', ')}. Those tiles will be copied but cannot be displayed.`)

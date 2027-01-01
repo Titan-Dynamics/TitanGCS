@@ -130,8 +130,8 @@ const count = (n: number, of: string): string => `${n} ${of}${n === 1 ? '' : 's'
 export interface PageState { reading?: boolean; writing?: number; failed?: number; missing?: number; changes: number; written?: boolean }
 /** The line beside the buttons. TP ShowState. */
 export function stateLine({ reading, writing = 0, failed = 0, missing = 0, changes, written }: PageState): { text: string; tone: 'plain' | 'changed' | 'wrong' } {
-  if (reading) return { text: 'Reading from the vehicle\u2026', tone: 'plain' }
-  if (writing > 0) return { text: `Writing ${count(writing, 'parameter')}\u2026`, tone: 'plain' }
+  if (reading) return { text: 'Reading from the vehicle', tone: 'plain' }
+  if (writing > 0) return { text: `Writing ${count(writing, 'parameter')}`, tone: 'plain' }
   if (failed > 0) return { text: `${count(failed, 'parameter')} not written. Try again.`, tone: 'wrong' }
   if (missing > 0) return { text: `${count(missing, 'parameter')} did not come from the vehicle. Try again.`, tone: 'wrong' }
   if (changes > 0) return { text: `${count(changes, 'change')} to write`, tone: 'changed' }

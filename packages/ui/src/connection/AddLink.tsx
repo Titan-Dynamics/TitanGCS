@@ -132,7 +132,7 @@ function BluetoothEntry({ entry }: { entry: Entry }) {
       if (looking) void chooseBluetooth(null)
       remove(entry.id)
     }}>
-      <div className="fx g8"><span className="s12 t2 el grow" role="status">{!looking ? 'Not looking' : found.length ? 'Choose a radio' : 'Looking for radios…'}</span>{!looking && <Button size="small" aria-label="Look for Bluetooth radios" onClick={look}>Look</Button>}</div>
+      <div className="fx g8"><span className="s12 t2 el grow" role="status">{!looking ? 'Not looking' : found.length ? 'Choose a radio' : 'Looking for radios'}</span>{!looking && <Button size="small" aria-label="Look for Bluetooth radios" onClick={look}>Look</Button>}</div>
       {looking && found.map((d) => (
         <div className="fx g8" key={d.id}>
           <div className="col grow" style={{ minWidth: 0 }}><span className="bb el">{d.name || 'Unnamed'}</span><span className="s12 t2 el">{d.id}</span></div>

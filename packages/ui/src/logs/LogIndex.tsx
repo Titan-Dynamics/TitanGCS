@@ -118,7 +118,7 @@ export default function LogIndex() {
     const here = pressed.current
     return !here ? [] : [
     { label: 'View Log', disabled: here.damaged, onSelect: () => openLog(here.path) }, { label: 'Open Log Folder', onSelect: () => showInFolder(here.path) },
-    { label: 'Copy path', onSelect: () => toClipboard(here.path) }, 'divider', { label: 'Delete…', tone: 'danger', onSelect: () => void remove([here]) },
+    { label: 'Copy path', onSelect: () => toClipboard(here.path) }, 'divider', { label: 'Delete', tone: 'danger', onSelect: () => void remove([here]) },
     ]
   }, 'Log')
   const columns: Column<LogIndexEntry>[] = [
@@ -139,7 +139,7 @@ export default function LogIndex() {
     <div className="li col g8">
       <div className="fx g10">
         {can.folders && <><Button size="small" disabled={!folder} onClick={() => look(undefined)}>Default Folder</Button>
-          <Button size="small" onClick={() => void chooseFolder('Choose Folder').then((p) => p && look(p))}>Choose Folder…</Button></>}
+          <Button size="small" onClick={() => void chooseFolder('Choose Folder').then((p) => p && look(p))}>Choose Folder</Button></>}
         <span className="t2 s12 el">{(folder ?? root) && `${folder ?? root} and the folders under it`}</span><span className="grow" />
         <Field icon="search" small clearable width={220} aria-label="Search logs" placeholder="Search logs" value={search} onChange={setSearch} />
         <Button size="small" disabled={busy !== undefined} onClick={scan}>Refresh</Button>
@@ -154,7 +154,7 @@ export default function LogIndex() {
         <span className="b">{countText(chosen.length || shown.length, 'log')}{chosen.length > 0 && ' selected'}</span>
         <span className="t2 s12">{durationText(total((s) => s.airTime))} in the air  ·  {meters(total((s) => s.distance))}</span>
         <span className="grow" />
-        <Button size="small" disabled={chosen.length === 0} onClick={() => convertTo('kmz', chosen.map((l) => l.path))}>Convert…</Button>
+        <Button size="small" disabled={chosen.length === 0} onClick={() => convertTo('kmz', chosen.map((l) => l.path))}>Convert</Button>
         <Button size="small" variant="danger-text" disabled={chosen.length === 0 || busy !== undefined} onClick={() => void remove(chosen)}>Delete Selected</Button>
       </div>
     </div>

@@ -57,7 +57,7 @@ export function stopJob(): void {
   const { job } = useDataflash.getState()
   if (!job || job.stopping) return
   jobIs({ stopping: true })
-  say(job.kind === 'download' ? 'Stopping the download...' : 'Stopping...')
+  say(job.kind === 'download' ? 'Stopping the download' : 'Stopping')
   job.stop.abort()
 }
 
@@ -66,7 +66,7 @@ export async function listLogs(): Promise<void> {
   if (vehicle === undefined) return
   const { signal } = start('list', vehicle)
   listIs(vehicle, { logs: [], ticked: new Set(), saved: new Map() })
-  say('Getting the list of logs...')
+  say('Getting the list of logs')
   try {
     const logs = await link.call('dataflash.list', { vehicle }, { signal, onProgress: (p) => jobIs({ percent: p.percent }) })
     listIs(vehicle, { logs: logs.sort((a, b) => b.id - a.id) })
