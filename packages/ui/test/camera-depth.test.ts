@@ -1,7 +1,16 @@
 import { MercatorCoordinate } from 'maplibre-gl'
 import { expect, it } from 'vitest'
 import { groundCamera, NEAR, timesFor } from '../src/map/camera.ts'
+import { floorUnder } from '../src/map/weather-layer.ts'
 
+it('has the shade of the ground by the camera on a plane that is under it, however low the camera is', () => {
+  expect(floorUnder(430, 480)).toBe(430)
+  // the ground as it is said to be, higher than the camera, or not loaded yet
+  expect(floorUnder(431, 430.5)).toBe(429.5)
+  expect(floorUnder(null, 500)).toBe(0)
+  // under the sea's level
+  expect(floorUnder(0, -2)).toBe(-3)
+})
 it('draws the ground under a vehicle the map is zoomed in on, however high that is', () => {
   // the camera over the middle of the view, that middle over the sea, in meters: the ground is as far under it at the most
   for (const [away, middle] of [[145, 2000], [145, 150], [40, 6000], [3000, 2000], [50_000, 100], [20, -400]] as const) {

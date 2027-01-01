@@ -5,6 +5,7 @@ import {
 } from 'three'
 import { dotnetRandom } from '@tgcs/core/map3d/clouds.ts'
 import { multiply } from '@tgcs/core/map3d/matrix.ts'
+import { cameraEye } from './eye.ts'
 import { isReady, rendererOf } from './scene3d.ts'
 import { CloudMap } from './cloud-map.ts'
 import { rainColors, RainMap } from './rain-map.ts'
@@ -12,7 +13,7 @@ import { Relief } from './relief.ts'
 import { repaint } from './sight.ts'
 import type { WeatherSky } from './clouds.ts'
 import { vector, type Field } from './weather.ts'
-import { overFragment, overVertex, sheetFragment, sheetVertex, trailFragment, trailVertex } from './weather-shaders.ts'
+import { floorVertex, overFragment, overVertex, sheetFragment, sheetVertex, trailFragment, trailVertex } from './weather-shaders.ts'
 
 const half = DataUtils.toHalfFloat
 function texture(size: number, channels: 1 | 4) {
@@ -49,6 +50,8 @@ function ribbons(count: number, segments: number) {
  * What of the weather lies on the ground: the clouds' shadows, or the rain, in a radar's colors and falling. They are two layers, as
  * the shadows are under the clouds, and the rain is over them, the same with clouds and without.
  */
+/** How high the plane is that stands for the ground by the camera: at the ground under it, and under the camera itself whatever the ground is said to be. */
+export const floorUnder = (ground: number | null, eye: number): number => Math.min(ground ?? 0, eye - 1)
 export function weatherLayer(map: GlMap, id: string, { grid, rows }: Field, of: { sky: WeatherSky } | { radar: RainMap | undefined }): CustomLayerInterface {
   const sky = 'sky' in of ? of.sky : undefined, radar = 'sky' in of ? undefined : of.radar
   const flow = texture(grid.size, 4), rain = texture(grid.size, 1), ground = new Relief(map, POINTS)
@@ -63,7 +66,7 @@ export function weatherLayer(map: GlMap, id: string, { grid, rows }: Field, of: 
     place: { value: new Matrix4() }, screen: { value: new Vector2() }, seconds: { value: 0 }, grid: { value: new Vector3() },
     ground: { value: ground.texture }, groundAt: { value: new Vector3() }, rise: { value: new Vector2() }, flow: { value: flow.image }, rainMap: { value: rain.image },
     around: { value: new Vector2(worldIn(grid.step * grid.size), 0) }, sun: { value: new Vector2() }, ...CloudMap.uniforms(), ...RainMap.uniforms(),
-    anchor: { value: new Vector2() }, colored: { value: 1 }, lift: { value: 0 }, tilt: { value: 0 },
+    anchor: { value: new Vector2() }, colored: { value: 1 }, lift: { value: 0 }, tilt: { value: 0 }, under: { value: 0 },
     enabled: { value: new Vector3(1, +!!sky, +wet) },
   }
   const gone: { dispose(): void }[] = [ground, rain.image, flow.image]
@@ -80,7 +83,11 @@ export function weatherLayer(map: GlMap, id: string, { grid, rows }: Field, of: 
     glslVersion: GLSL3, vertexShader: overVertex, fragmentShader: overFragment, uniforms: { picture: { value: picture.texture }, depth: { value: 0.999999 } },
     transparent: true, premultipliedAlpha: true, depthWrite: false, depthFunc: GreaterDepth,
   })
-  add(lying, new PlaneGeometry(1, 1, POINTS - 1, POINTS - 1), new RawShaderMaterial({ uniforms, glslVersion: GLSL3, vertexShader: sheetVertex, fragmentShader: sheetFragment, side: DoubleSide, blending: NoBlending }))
+  // A camera that is low is as low as that ground, which is a little over the real one, or under it: what is by the camera had no shade then.
+  // There it is that of a plane under the camera
+  const ofGround = { uniforms, glslVersion: GLSL3, fragmentShader: sheetFragment, side: DoubleSide, blending: NoBlending } as const
+  add(lying, new PlaneGeometry(1, 1, POINTS - 1, POINTS - 1), new RawShaderMaterial({ ...ofGround, vertexShader: sheetVertex }))
+  add(lying, new PlaneGeometry(1, 1), new RawShaderMaterial({ ...ofGround, vertexShader: floorVertex }))
   add(over, new PlaneGeometry(2, 2), laid)
   if (wet) add(scene, ribbons(5800, 1), new RawShaderMaterial({ uniforms, glslVersion: GLSL3, vertexShader: trailVertex, fragmentShader: trailFragment, depthWrite: false, side: DoubleSide, transparent: true }))
 
@@ -124,6 +131,8 @@ export function weatherLayer(map: GlMap, id: string, { grid, rows }: Field, of: 
       const meter = c.meterInMercatorCoordinateUnits(), looking = ground.update(c.x, c.y, scale / 2)
       u.groundAt.value.set(...ground.place(c.x, c.y, scale))
       u.rise.value.set(meter / scale, c.z / scale)
+      const eye = cameraEye(map)
+      u.under.value = (floorUnder(map.queryTerrainElevation([eye.lng, eye.lat]), eye.alt) * meter - c.z) / scale
       const renderer = rendererOf(map, gl)
       picture.setSize(Math.ceil(gl.drawingBufferWidth / COARSE), Math.ceil(gl.drawingBufferHeight / COARSE))
       renderer.setRenderTarget(picture)

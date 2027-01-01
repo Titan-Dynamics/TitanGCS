@@ -71,6 +71,17 @@ void main() {
   gl_Position = place * vec4(local, surface(local) + lift, 1.0);
 }`
 
+// The ground under the eye as a plane, where the sheet is not (weather-layer.ts): behind all of the sheet, and as near to the eye as it is.
+export const floorVertex = common + `
+in vec3 position;
+uniform float under; // how high the ground under the eye is
+out vec2 local;
+void main() {
+  local = position.xy;
+  gl_Position = place * vec4(local, under, 1.0);
+  gl_Position.z = gl_Position.w*.999999;
+}`
+
 // The sky of Decorative clouds. Shape and
 // detail are generated from TP's noise texture.
 const cloudVolume = `
