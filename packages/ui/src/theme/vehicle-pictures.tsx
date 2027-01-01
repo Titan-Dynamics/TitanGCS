@@ -17,3 +17,31 @@ export const subPicture = (
     <path opacity=".5" d="M57 28.5c2.6 0 4 3.2 4 6.5 0 1.2-.6 2-1.6 2.5v1c1 .5 1.6 1.3 1.6 2.5 0 3.3-1.4 6.5-4 6.5z" />
   </>
 )
+/** A rover from its side, as its model on the map (rover.glb): a truck with its cab, fenders and off-road tires. */
+export const roverPicture = (
+  <>
+    <path fillRule="evenodd" d="M3.5 31l4-7H18l6-11h19l9 11h5l4 7v7h-1.6a13.8 13.8 0 0 0-24.8 0h-5.2a13.8 13.8 0 0 0-24.8 0H3.5zM22.5 24h10v-7.5h-6.2zM35.5 24h12.3l-6.2-7.5h-6.1z" />
+    {[17, 47].map((x) => (
+      <g key={x} fill="none" stroke="currentColor">
+        <circle cx={x} cy="45" r="9.5" strokeWidth="4.5" /><circle cx={x} cy="45" r="11.8" strokeWidth="2" strokeDasharray="3 2.3" /><circle cx={x} cy="45" r="3.2" fill="currentColor" stroke="none" />
+      </g>
+    ))}
+  </>
+)
+/** A helicopter from its side: the cabin with its window, the tail with its rotor, and the skids. */
+export const heliPicture = (
+  <>
+    <path opacity=".5" d="M3 12h48M62.5 26a5 5 0 1 1-10 0a5 5 0 1 1 10 0z" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+    <path fillRule="evenodd" d="M25.5 12H29v7.5h3c5 0 8.5 2.5 10.5 6.5L54 27.5 56 18h4l-1 14.5L43 36c-2 6-7 9.5-14 9.5H17C9.5 45.5 5 41.5 5 35c0-9 8-15.3 20.5-15.5zM10 34h11.5v-9.3C15 25.3 10.800 28.800 10 34z" />
+    <path d="M17 45l-2.5 8M33 45l2.5 8M5 50c1 2.2 2.5 3 5 3h34" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+  </>
+)
+const hull = 'M17.5 3c3.4 5 4.8 11 4.8 18v18.48l-9.6-2.56V21c0-7 1.4-13 4.8-18zM12.8 49.45l9.2 2.45c-.6 3.6-2.2 6.7-4.5 9.1-2.4-2.5-4.1-6.6-4.7-11.55z'
+/** A boat from above, as its model on the map (boat.glb): two hulls, the deck between them, and the arch over them with its motor. */
+export const boatPicture = (
+  <>
+    <path d={hull} /><path d={hull} transform="matrix(-1 0 0 1 64 0)" />
+    <path opacity=".5" d="M24.3 16h15.4v14H24.3z" />
+    <path d="M13 39l15 4h1.5v-5.5a2.5 2.5 0 0 1 5 0V43H36l15-4v8.5l-15 4h-2.8V60h-2.4v-8.5H28l-15-4z" />
+  </>
+)

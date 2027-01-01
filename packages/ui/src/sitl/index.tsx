@@ -13,7 +13,7 @@ import { swipeTo } from '../map/swipe.ts'
 import { useShortcut } from '../shell/shortcuts.ts'
 import { useTouchBarButtons } from '../shell/touch-bar.ts'
 import { services, useSetting, useUnits } from '../stores/index.ts'
-import { quadPlanePicture, subPicture } from '../theme/vehicle-pictures.tsx'
+import { boatPicture, heliPicture, quadPlanePicture, roverPicture } from '../theme/vehicle-pictures.tsx'
 import { cameraAtStart, CameraCard, CameraOptionsCard } from './CameraCard.tsx'
 import { clearStorage } from '../storage/clear.ts'
 import { HeadingDial } from './HeadingDial.tsx'
@@ -27,18 +27,18 @@ import { Terminal } from './Terminal.tsx'
 
 /**
  * `model`: what the tile starts while the Model box is empty; '' is the vehicle's own. `swarm`: several can be started at once:
- * TP's are all but the helicopter (SITL.Layout.cs Swarms), and the two that TP hasn't are started one at a time as they were.
+ * TP's are all but the helicopter (SITL.Layout.cs Swarms), and the quadplane and the boat are started one at a time as they were.
  */
 interface Tile { /** what the choice of it is kept as (SITL_Vehicle), wherever it is in the list */ id: number; name: string; about: string; vehicle: SitlVehicle; model: string; swarm?: true; picture: ReactNode }
 const arms = [[46.1, 17.9], [46.1, 46.1], [17.9, 46.1], [17.9, 17.9]] as const
 const plane = <path d="M32 8c2 0 3 3 3 6v8l20 11v5l-20-6v10l6 5v4l-9-3-9 3v-4l6-5V32L9 38v-5l20-11v-8c0-3 1-6 3-6z" />
 const tiles: readonly Tile[] = [
   { id: 1, name: 'Plane', about: 'Fixed wing', vehicle: 'plane', model: '', swarm: true, picture: plane },
-  { id: 0, name: 'Multirotor', about: 'Quad, hexa, octa', vehicle: 'copter', model: '', swarm: true, picture: <>{arms.map(([x, y]) => <g key={`${x}${y}`} fill="none" stroke="currentColor" strokeWidth="3"><line className="dim" x1="32" y1="32" x2={x} y2={y} /><circle cx={x} cy={y} r="8" /></g>)}<rect x="27" y="27" width="10" height="10" rx="2" /></> },
-  { id: 2, name: 'Rover', about: 'Car', vehicle: 'rover', model: '', swarm: true, picture: <><rect x="18" y="14" width="28" height="36" rx="6" />{[[10, 16], [48, 16], [10, 36], [48, 36]].map(([x, y]) => <rect key={`${x}${y}`} className="dim" fill="currentColor" x={x} y={y} width="6" height="12" rx="2" />)}</> },
-  { id: 3, name: 'Helicopter', about: 'Traditional', vehicle: 'copter', model: 'heli', picture: <><rect x="4" y="18" width="52" height="3" rx="1.5" className="dim" fill="currentColor" /><rect x="28" y="20" width="3" height="8" /><ellipse cx="29" cy="35" rx="15" ry="9" /><path d="M42 32l17-1v4l-17 3z" /><rect x="57" y="25" width="3" height="14" rx="1.5" /></> },
+  { id: 0, name: 'Copter', about: 'Quad, hexa, octa', vehicle: 'copter', model: '', swarm: true, picture: <>{arms.map(([x, y]) => <g key={`${x}${y}`} fill="none" stroke="currentColor" strokeWidth="3"><line className="dim" x1="32" y1="32" x2={x} y2={y} /><circle cx={x} cy={y} r="8" /></g>)}<rect x="27" y="27" width="10" height="10" rx="2" /></> },
+  { id: 2, name: 'Rover', about: 'Car', vehicle: 'rover', model: '', swarm: true, picture: roverPicture },
+  { id: 3, name: 'Heli', about: 'Traditional', vehicle: 'copter', model: 'heli', picture: heliPicture },
   { id: 4, name: 'QuadPlane', about: 'Vertical take-off', vehicle: 'plane', model: 'quadplane', picture: quadPlanePicture },
-  { id: 5, name: 'Sub', about: 'Underwater', vehicle: 'sub', model: '', picture: subPicture },
+  { id: 5, name: 'Boat', about: 'Surface vessel', vehicle: 'rover', model: 'motorboat', picture: boatPicture },
 ]
 
 /** The map opens on the place there is, and the screen has it from here. */

@@ -165,6 +165,10 @@ function Install() {
       options={[{ value: 'OFFICIAL', label: 'Stable' }, { value: 'BETA', label: 'Beta' }, { value: 'DEV', label: 'Dev', tip: 'List the development (latest) firmware' }]} />}>
       {release === 'DEV' && <div className="fx g8 s12 yl"><Icon name="warn" size={15} />Built from the newest code, before it has been tested for a release. Install at your own risk.</div>}
       {list?.old && <div className="fx g8 s12 yl"><Icon name="warn" size={15} />{`The list of firmware couldn't be downloaded now. This is the one from ${new Date(list.fetched).toLocaleDateString()}.`}</div>}
+      {/* keeps its line while something is installed, so that the vehicles stay where they are */}
+      <p className={cx('m0', problem ? 'yl' : 't2')} style={{ visibility: job ? 'hidden' : undefined }} role="status">{seen
+        ? `Found a board on ${portName(seen.path)}: ${seen.info.chip || 'unknown processor'}, board type ${seen.info.boardId}, revision ${seen.info.boardRevision}, bootloader ${seen.info.revision}`
+        : problem ?? 'Connect a flight controller to begin'}</p>
       <Tiles label="Vehicle" press="button" least={230} value={tile}
         options={vehicleKinds.map((k) => ({
           value: k.type, title: k.title, text: k.text, note: note(k.type), art: <svg viewBox="0 0 64 64" width={56} height={56} fill="currentColor">{k.icon}</svg>,
@@ -175,11 +179,7 @@ function Install() {
           setTile(k.type)
           start(() => installTile(k, release, list!.versions[release][k.type]!))
         }} />
-      {job ? <JobCard job={job} /> : (
-        <div className="fwjob" role="status"><span className={problem ? 'yl' : 't2'}>{seen
-          ? `Found a board on ${portName(seen.path)}: ${seen.info.chip || 'unknown processor'}, board type ${seen.info.boardId}, revision ${seen.info.boardRevision}, bootloader ${seen.info.revision}`
-          : problem ?? 'Connect a flight controller to begin'}</span></div>
-      )}
+      {job && <JobCard job={job} />}
       {inBrowser && (
         <div className="fx g6 wrap s12">
           <AllowPort /><AllowPort kind="dfu" />
