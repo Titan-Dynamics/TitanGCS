@@ -25,6 +25,29 @@ export interface PluginLog { name: string; path: string; size: number; modified:
 /** What a plugin's WebSocket said: a message as text or as bytes, or that it is closed (after which nothing more comes). */
 export type PluginSocketEvent = { id: string } & ({ type: 'message'; text?: string; bytes?: Uint8Array } | { type: 'close'; code: number; reason: string })
 export interface PluginServicesEvents { pluginSocket: PluginSocketEvent }
+/**
+ * What a plugin's native part said: a message for its worker, a line it wrote to its console, or that its process ended (after
+ * which nothing more comes). `error`: what it last wrote to its error output, where it ended by itself.
+ */
+export type PluginNativeEvent = { id: string } & ({ type: 'message'; data: unknown } | { type: 'log'; text: string; error: boolean } | { type: 'exit'; code: number | null; error: string })
+export interface PluginDesktopEvents { pluginNative: PluginNativeEvent }
+/** The file of a plugin that is its native part, as plugin.json may name it: in the plugin's folder. */
+export const NATIVE_FILE = /^(?!\/)(?!.*\.\.)[\w./ -]+\.[cm]?js$/
+/**
+ * A plugin's native part (plugin.json `native`): a program of Node's in a process of its own, which the main process starts, as it
+ * does the link host's. It has what Node has, and so everything the person may do on this computer: the plugin names the
+ * permission `native`, and the person agreed to it. docs/plugins.md, Native part.
+ */
+export const pluginDesktopMethods = {
+  /** Starts it, by the plugin's folder name; one that runs already is ended first. Answers once its file is loaded. */
+  'plugins.nativeStart': method(z.object({ id: z.string().min(1).max(200) })).returns<void>(),
+  /** To its `plugin.onMessage`. Refused when it does not run. */
+  'plugins.nativeSend': method(z.object({ id: z.string(), data: z.unknown() })).returns<void>(),
+  /** Asks it to end (`plugin.onStop`), and ends it after three seconds if it has not. */
+  'plugins.nativeStop': method(z.object({ id: z.string() })).returns<void>(),
+  /** Opens the folder a plugin's native part keeps its files in, made if it isn't there. */
+  'plugins.openData': method(z.object({ id: z.string().min(1).max(200) })).returns<void>(),
+} as const
 export interface PluginFetched { status: number; headers: Record<string, string>; bytes: Uint8Array }
 const asked = z.object({
   url: z.string().max(8192), method: z.string().regex(/^[A-Za-z]+$/).default('GET'),

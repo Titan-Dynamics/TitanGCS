@@ -126,6 +126,11 @@ export function serveDesktop(port: Port, win: Window, { settings, mounts, lines,
       showFolder(`${dataDir}/${folder}`)
     },
     'clipboard.write': ({ text }) => copy(win, text),
+    // a program of a plugin's own runs in the desktop app alone
+    'plugins.nativeStart': notHere('A plugin’s native part runs'),
+    'plugins.nativeSend': notHere('A plugin’s native part runs'),
+    'plugins.nativeStop': () => undefined,
+    'plugins.openData': notHere('A plugin’s folder is opened'),
     // the browser shows its own list, and a website opens in a tab of its own
     'bluetooth.choose': () => undefined,
     'webview.show': notHere('Websites are shown inside the app'),

@@ -8,6 +8,7 @@ import { readWithSidecars } from './files.ts'
 import type { platformMethods } from '@tgcs/core/api/platform.ts'
 import type { Handlers } from '@tgcs/core/rpc/index.ts'
 import type { Launches } from './launch.ts'
+import type { NativeParts } from './plugin-native.ts'
 import type { AppLog } from './logging.ts'
 import type { Settings } from './settings.ts'
 import { onThemes, prepareThemes, readOwnThemes, watchThemes } from './themes.ts'
@@ -26,7 +27,7 @@ export function folders(): { dataDir: string; logDir: string } {
 export const besideApp = (name: string): string => join(dirname(app.getPath('exe')), name)
 
 /** What main does for one window's page, until it is closed or loaded again. */
-export function serveDesktop(port: Port, win: BrowserWindow, web: WebViews, settings: Settings, windows: Windows, log: AppLog, launches: Launches, platform: Handlers<typeof platformMethods>): Server<DesktopEvents> {
+export function serveDesktop(port: Port, win: BrowserWindow, web: WebViews, settings: Settings, windows: Windows, log: AppLog, launches: Launches, platform: Handlers<typeof platformMethods>, natives: NativeParts): Server<DesktopEvents> {
   let chooseRadio: ((id: string) => void) | undefined
   // Electron tells of the list as it grows, each time with a new way to answer
   const onRadios = (e: Electron.Event, devices: Electron.BluetoothDevice[], answer: (id: string) => void) => {
@@ -107,13 +108,24 @@ export function serveDesktop(port: Port, win: BrowserWindow, web: WebViews, sett
       if (failed) throw new Error(failed)
     },
     'clipboard.write': ({ text }) => clipboard.writeText(text),
+    'plugins.nativeStart': ({ id }) => natives.start(id),
+    'plugins.nativeSend': ({ id, data }) => { natives.send(id, data) },
+    'plugins.nativeStop': ({ id }) => natives.stop(id),
+    'plugins.openData': async ({ id }) => {
+      const path = natives.dataOf(id)
+      await mkdir(path, { recursive: true })
+      const failed = await shell.openPath(path)
+      if (failed) throw new Error(failed)
+    },
   })
+  const offNative = natives.on((e) => { server.emit('pluginNative', e) })
   web.page((event, data) => server.emit(event, data))
   const off = onThemes(() => server.emit('themes', {}))
   return {
     ...server,
     close: () => {
       off()
+      offNative()
       server.close()
     },
   }

@@ -481,6 +481,7 @@ export function startFakeDesktop(port: Port): void {
     'webview.hide': () => undefined,
     'webview.reload': ({ tool }) => desktop.emit('webview', { tool, state: 'failed', error: 'There are no websites in a made-up app.' }),
     'webview.choose': () => undefined,
+    'plugins.nativeStart': () => { throw new Error('A plugin’s native part runs in the desktop app only.') }, 'plugins.nativeSend': () => undefined, 'plugins.nativeStop': () => undefined, 'plugins.openData': () => undefined,
     'clipboard.write': ({ text }) => navigator.clipboard.writeText(text),
   })
 }

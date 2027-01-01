@@ -8,10 +8,11 @@ import { unitMultiplier } from '@tgcs/core/util/units.ts'
 import { API, manifest, type HudPart, type Manifest, type Permission, type VehicleRef } from '@tgcs/plugins'
 import { PluginManager, type Contribution, type PluginFile, type PluginStatus, type PluginWorker } from '@tgcs/plugins/host.ts'
 import type { Callback, FromPlugin } from '@tgcs/plugins/protocol.ts'
-import { link, services } from '../stores/clients.ts'
+import { desktop, link, services } from '../stores/clients.ts'
 import { onSettings, readSetting, writeSetting } from '../stores/settings.ts'
 import { readUnits } from '../stores/units.ts'
 import { onFields, readFields, useVehicles } from '../stores/vehicles.ts'
+import { inBrowser } from '../stores/browser.ts'
 import { inOwnWindow } from '../windows/registry.ts'
 import { calls } from './calls.ts'
 import { shareObjects } from './share.ts'
@@ -156,6 +157,16 @@ export function startPlugins(): void {
     patch: (plugin, screen, patch) => { patched.get(`${plugin}:${screen}`)?.(patch) },
     tell: (plugin, screen, data) => { told.get(`${plugin}:${screen}`)?.(data) },
     log: (id, text) => { console.info(`plugin ${id}:`, text) },
+    // the main process runs it, as it does the app's own processes: there is none in a browser
+    ...(!inBrowser && { native: {
+      start: (file) => desktop.call('plugins.nativeStart', { id: file.id }),
+      stop: (id) => { void desktop.call('plugins.nativeStop', { id }).catch(() => undefined) },
+    } }),
+  })
+  desktop.on('pluginNative', (e) => {
+    if (e.type === 'message') manager!.native(e.id, e.data)
+    else if (e.type === 'log') manager!.nativeLog(e.id, e.text, e.error)
+    else manager!.nativeEnded(e.id, e.code, e.error)
   })
   link.on('watched', (m: WatchedMessage) => {
     const v = useVehicles.getState().vehicles[m.key]

@@ -12,6 +12,7 @@ import type { platformMethods } from '@tgcs/core/api/platform.ts'
 import type { Handlers } from '@tgcs/core/rpc/index.ts'
 import type { Flashing } from './flashing.ts'
 import type { Launches } from './launch.ts'
+import type { NativeParts } from './plugin-native.ts'
 import { LogViewer } from './log-viewer.ts'
 import { platformHandlers } from './platform.ts'
 import type { AppLog } from './logging.ts'
@@ -69,6 +70,7 @@ export class Windows {
   readonly #settings: Settings
   readonly #log: AppLog
   readonly #launches: Launches
+  readonly #natives: NativeParts
   readonly #platform: Handlers<typeof platformMethods>
   readonly #hosts = new Map<HostName, Host>()
   /** the windows whose page has asked for its ports, with what main serves each */
@@ -83,7 +85,8 @@ export class Windows {
 
   readonly flashing: Flashing
 
-  constructor(settings: Settings, log: AppLog, launches: Launches, flashing: Flashing) {
+  constructor(settings: Settings, log: AppLog, launches: Launches, flashing: Flashing, natives: NativeParts) {
+    this.#natives = natives
     this.flashing = flashing
     this.#launches = launches
     this.#platform = platformHandlers(settings, flashing)
@@ -118,7 +121,7 @@ export class Windows {
   #connect(win: BrowserWindow): void {
     this.#served.get(win)?.close()
     const { port1, port2 } = new MessageChannelMain()
-    this.#served.set(win, serveDesktop(portOf(port2), win, this.#web.get(win)!, this.#settings, this, this.#log, this.#launches, this.#platform))
+    this.#served.set(win, serveDesktop(portOf(port2), win, this.#web.get(win)!, this.#settings, this, this.#log, this.#launches, this.#platform, this.#natives))
     win.webContents.postMessage('tgcs:port', { name: 'desktop' }, [port1])
     // one that shows nothing yet needs nothing of the vehicles
     if (win !== this.#spare?.win) this.#connectHosts(win)

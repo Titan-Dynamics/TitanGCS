@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, nativeTheme, MessageChannelMain } from 'electron'
+import { app, nativeTheme, MessageChannelMain, utilityProcess } from 'electron'
 import type { ServicesPort } from '../shared/ports.ts'
 import { start } from './code.ts'
 import { configureAll } from './configure.ts'
@@ -12,6 +12,7 @@ import { AppLog, clearLogs, errorLogs, logLimit } from './logging.ts'
 import { Launches, ownArguments } from './launch.ts'
 import { setMenu } from './menu.ts'
 import { createUpdater, keepCrashes } from './platform.ts'
+import { NativeParts } from './plugin-native.ts'
 import { registerSchemes, serveApp, serveTiles } from './protocols.ts'
 import { lockDown } from './security.ts'
 import { parseConfigXml } from '@tgcs/core/settings/config-xml.ts'
@@ -100,7 +101,19 @@ if (!app.requestSingleInstanceLock({ args: ownArguments(), folder: process.cwd()
     }, devBuild)) return
     if (quitting) return
     const flashing = new Flashing()
-    const windows = new Windows(settings, log, launches, flashing)
+    // the native parts of plugins, each a process as the link host is: what it writes goes to the app's log
+    const natives = new NativeParts(join(folders().dataDir, 'plugins'), join(folders().dataDir, 'plugins-data'), ({ id, file, data }) => {
+      const child = utilityProcess.fork(join(import.meta.dirname, 'pluginhost.mjs'), [id, file, data], { serviceName: `TitanGCS plugin ${id}`, stdio: 'pipe' })
+      return {
+        post: (m) => { child.postMessage(m) },
+        onMessage: (cb) => { child.on('message', cb) },
+        onOutput: (cb) => { for (const [from, error] of [[child.stdout, false], [child.stderr, true]] as const) from?.on('data', (d: Buffer) => { cb(d.toString(), error) }) },
+        onExit: (cb) => { child.on('exit', cb) },
+        kill: () => { child.kill() },
+      }
+    })
+    natives.on((e) => { if (e.type === 'log') log.write(`plugin ${e.id}`, e.error ? 'error' : 'info', e.text) })
+    const windows = new Windows(settings, log, launches, flashing, natives)
     // Processes start one after another, and each can take most of a second: first the window, then its page, then the others
     app.once('browser-window-created', (_e, win) => win.webContents.once('did-finish-load', () => start()?.works()))
     const load = windows.openMain(Object.fromEntries(new URLSearchParams(process.env['TGCS_QUERY'] ?? '')))
@@ -151,7 +164,7 @@ if (!app.requestSingleInstanceLock({ args: ownArguments(), folder: process.cwd()
       if (stopped) return
       e.preventDefault()
       stopped = true
-      void Promise.all([link.stop(), services.stop()]).then(() => log.close()).finally(() => app.quit())
+      void Promise.all([link.stop(), services.stop(), natives.stopAll()]).then(() => log.close()).finally(() => app.quit())
     })
     Object.assign(globalThis, { tgcsHosts: { link, services } }) // for the end-to-end tests, which can evaluate in main
   })

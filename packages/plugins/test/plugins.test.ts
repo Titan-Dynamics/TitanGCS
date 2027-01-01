@@ -434,3 +434,81 @@ describe('the interface of api 2', () => {
     expect(calls).toEqual([['notes', 'notify', ['Radio 3 lost', 'emergency']], ['notes', 'notify', ['Battery low', 'warning']]])
   })
 })
+describe('the interface of api 3: a native part, and what a plugin offers', () => {
+  const native = (id: string, plugin: Plugin): PluginFile => ({ ...file(id, plugin), manifest: manifest.parse({ name: id, native: 'native.cjs', permissions: ['native', 'connect'], api: 3 }) })
+  /** A manager whose native parts are started by `start`. */
+  const withNative = (start: (f: PluginFile) => Promise<void>, stopped: string[] = []) => {
+    manager.close()
+    manager = new PluginManager({
+      createWorker: (f) => {
+        let out: (m: FromPlugin) => void = () => undefined
+        let alive = true
+        const take = startRuntime({ post: (m) => { queueMicrotask(() => { if (alive) out(structuredClone(m)) }) }, load: (main) => Promise.resolve({ default: modules.get(main)! }) })
+        return { post: (m) => { const c = structuredClone(m); queueMicrotask(() => { if (alive) take(c) }) }, onMessage: (cb) => { out = cb }, onError: () => undefined, terminate: () => { alive = false; ended.push(f.id) } }
+      },
+      call: (f, method, args) => { calls.push([f.id, method, args]); return answers[method] },
+      watch: () => undefined, log: (_, t) => { logs.push(t) }, changed: () => undefined, native: { start, stop: (id) => { stopped.push(id) } },
+    })
+  }
+  it('plugin.json: a native part is a file of the plugin, and needs its permission', () => {
+    expect(manifest.safeParse({ name: 'N', native: 'native.cjs', permissions: ['native'] }).success).toBe(true)
+    expect(manifest.safeParse({ name: 'N', native: 'native.cjs' }).success).toBe(false)
+    expect(manifest.safeParse({ name: 'N', native: '../native.js', permissions: ['native'] }).success).toBe(false)
+    expect(manifest.safeParse({ name: 'N', native: '/usr/bin/x.js', permissions: ['native'] }).success).toBe(false)
+    expect(API).toBe(3)
+  })
+  it('the native part is started before the plugin, talks both ways, and is stopped with it', async () => {
+    const order: string[] = [], heard: unknown[] = [], stopped: string[] = []
+    let started!: () => void
+    withNative(() => { order.push('native'); return new Promise<void>((done) => { started = done }) }, stopped)
+    const f = native('radio', { init: () => void order.push('init'), loaded: (host) => { host.native.onMessage((d) => { heard.push(d) }); void host.native.send({ go: 1 }) } })
+    manager.set([f], () => true)
+    await tick()
+    expect(order).toEqual(['native'])
+    // what it says before the plugin listens waits for it
+    manager.native('radio', { early: true })
+    started()
+    await tick()
+    manager.native('radio', new Uint8Array([1, 2]))
+    await tick()
+    expect(order).toEqual(['native', 'init'])
+    expect(heard).toEqual([{ early: true }, new Uint8Array([1, 2])])
+    expect(calls).toContainEqual(['radio', 'nativeSend', [{ go: 1 }]])
+    manager.set([f], () => false)
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(stopped).toEqual(['radio'])
+  })
+  it('one whose native part does not start, or ends by itself, is failed with the reason', async () => {
+    withNative((f) => (f.id === 'never' ? Promise.reject(new Error('There is no file native.cjs')) : Promise.resolve()))
+    const loaded = vi.fn()
+    manager.set([native('never', { loaded }), native('dies', {})], () => true)
+    await tick()
+    expect(loaded).not.toHaveBeenCalled()
+    expect(manager.status.get('never')).toMatchObject({ state: 'failed', errors: ['Its native part did not start: There is no file native.cjs'] })
+    expect(manager.status.get('dies')!.state).toBe('running')
+    manager.nativeLog('dies', 'TypeError: x is not a function', true)
+    manager.nativeEnded('dies', 1, 'TypeError: x is not a function')
+    expect(manager.status.get('dies')).toMatchObject({ state: 'failed', errors: ['TypeError: x is not a function', 'Its native part ended with code 1: TypeError: x is not a function'] })
+    expect(ended).toContain('dies')
+  })
+  it('without anything to run it (a browser) a plugin with a native part does not start', async () => {
+    manager.set([native('here', {})], () => true)
+    await tick()
+    expect(manager.status.get('here')).toMatchObject({ state: 'failed', errors: ['Its native part did not start: A plugin with a native part runs in the desktop app alone'] })
+  })
+  it('a vehicle and a video are offered with the permission connect, and taken back by what the app answered', async () => {
+    answers = { linkOffer: { id: 'p:1', connected: true }, videoOffer: { id: 'p:2' } }
+    let got: unknown
+    manager.set([file('offers', { loaded: async (host) => {
+      const l = await host.link.offer({ name: 'Radio', url: 'udp://127.0.0.1:14990' }), v = await host.video.offer({ name: 'Radio', url: 'rtsp://127.0.0.1:8560/x' })
+      got = l.connected
+      await l.withdraw()
+      await v.withdraw()
+    } }, ['connect']), file('may-not', { loaded: (host) => host.link.offer({ name: 'x', url: 'udp://127.0.0.1:1' }).then(() => undefined, (e: Error) => { logs.push(e.message) }) })], () => true)
+    await tick()
+    await tick()
+    expect(got).toBe(true)
+    expect(calls).toEqual([['offers', 'linkOffer', [{ name: 'Radio', url: 'udp://127.0.0.1:14990' }]], ['offers', 'videoOffer', [{ name: 'Radio', url: 'rtsp://127.0.0.1:8560/x' }]], ['offers', 'offerWithdraw', ['p:1']], ['offers', 'offerWithdraw', ['p:2']]])
+    expect(logs).toEqual(['linkOffer needs the permission connect in plugin.json'])
+  })
+})

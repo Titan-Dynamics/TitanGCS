@@ -14,6 +14,8 @@ export type ToPlugin =
   | { t: 'message'; name: string; vehicle: VehicleRef; time: number; data: Record<string, unknown> }
   | { t: 'reply'; call: number; value?: unknown; error?: string }
   | { t: 'paint'; width: number; height: number; dpr: number }
+  /** what its native part sent */
+  | { t: 'native'; data: unknown }
   | { t: 'ping' }
   | { t: 'stop' }
 export type FromPlugin =

@@ -29,6 +29,7 @@ export const CALLS = {
   // any server: a plugin does online what it needs to
   fetch: null, fetchOpen: null, socketOpen: null, socketSend: null, socketClose: null,
   audioStart: 'microphone', audioStop: 'microphone', audioCancel: 'microphone',
+  nativeSend: 'native', nativeFolder: 'native', linkOffer: 'connect', videoOffer: 'connect', offerWithdraw: 'connect',
   message: null, confirm: null, prompt: null, toast: null, speak: null, notify: null,
 } as const satisfies Record<string, Permission | null>
 export type CallName = keyof typeof CALLS
@@ -44,13 +45,18 @@ export interface Services {
   watch(plugin: string, names: string[]): void
   log(plugin: string, text: string): void
   changed(): void
+  /**
+   * The native part of a plugin that has one (plugin.json `native`): `start` answers once it runs, and fails where there is nothing
+   * to run it (a browser). What it says and that it ended come back through `native` and `nativeEnded`.
+   */
+  native?: { start(plugin: PluginFile): Promise<void>; stop(plugin: string): void }
 }
 const PING = 3000
 /** pings in a row without an answer, after which it is stopped */
 const PATIENCE = 4
 const ERRORS = 50
 
-interface Running { file: PluginFile; worker: PluginWorker; unanswered: number; painting: boolean; over: AbortController; readsCs: boolean; stopped?: () => void }
+interface Running { file: PluginFile; worker: PluginWorker; unanswered: number; painting: boolean; over: AbortController; readsCs: boolean; /** it has a native part, which was asked to start */ native?: boolean; stopped?: () => void }
 export class PluginManager {
   readonly status = new Map<string, PluginStatus>()
   readonly contributions = new Map<string, Contribution>()
@@ -101,7 +107,34 @@ export class PluginManager {
     })
     worker.post({ t: 'vehicles', selected: this.#world.selected, all: this.#world.all })
     worker.post({ t: 'cs', whole: true, values: this.#world.cs })
-    worker.post({ t: 'start', main: file.main, manifest: file.manifest })
+    const begin = () => { worker.post({ t: 'start', main: file.main, manifest: file.manifest }) }
+    if (file.manifest.native === undefined) return begin()
+    // its native part first: the plugin finds it running
+    const native = this.#s.native
+    r.native = true
+    void (native ? native.start(file) : Promise.reject(new Error('A plugin with a native part runs in the desktop app alone'))).then(() => {
+      if (this.#running.get(file.id) === r) begin()
+    }, (e: unknown) => {
+      if (this.#running.get(file.id) !== r) return
+      this.#error(file.id, `Its native part did not start: ${e instanceof Error ? e.message : String(e)}`)
+      this.#end(file.id)
+      this.#state(file.id, 'failed')
+    })
+  }
+  /** What a plugin's native part sent, for its worker. */
+  native(plugin: string, data: unknown): void { this.#running.get(plugin)?.worker.post({ t: 'native', data }) }
+  /** A line its native part wrote to its console. */
+  nativeLog(plugin: string, text: string, error: boolean): void {
+    if (!this.#running.has(plugin)) return
+    if (error) this.#error(plugin, text)
+    else this.#s.log(plugin, text)
+  }
+  /** Its native part ended by itself: the plugin is of no use without it. */
+  nativeEnded(plugin: string, code: number | null, error: string): void {
+    if (!this.#running.has(plugin)) return
+    this.#error(plugin, `Its native part ended${code === null ? '' : ` with code ${code}`}${error && `: ${error}`}`)
+    this.#end(plugin)
+    this.#state(plugin, 'failed')
   }
   /** TP's Exit, for which it has a second. */
   stop(id: string): void {
@@ -118,8 +151,10 @@ export class PluginManager {
     r.worker.post({ t: 'stop' })
   }
   #forget(id: string): void {
-    this.#running.get(id)?.over.abort()
+    const r = this.#running.get(id)
+    r?.over.abort()
     this.#running.delete(id)
+    if (r?.native) this.#s.native?.stop(id)
     for (const [k, c] of this.contributions) if (c.plugin === id) this.contributions.delete(k)
     this.pictures.get(id)?.close()
     this.pictures.delete(id)

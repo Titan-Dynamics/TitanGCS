@@ -10,9 +10,11 @@ import type { Callback } from '@tgcs/plugins/protocol.ts'
 import { confirm, prompt, showMessage } from '../components/dialogs.tsx'
 import { toast } from '../components/toasts.ts'
 import { say } from '../speech/speaker.ts'
-import { link, services } from '../stores/clients.ts'
+import { addressSource } from '@tgcs/core/camera/stream.ts'
+import type { TransportSpec } from '@tgcs/core/api/link.ts'
+import { desktop, link, services } from '../stores/clients.ts'
 import { readSetting, writeSetting } from '../stores/settings.ts'
-import { readParam, useVehicles } from '../stores/vehicles.ts'
+import { readParam, useLinks, useVehicles } from '../stores/vehicles.ts'
 
 const keyOf = (key: unknown): string => {
   const k = typeof key === 'string' ? key : useVehicles.getState().selected
@@ -124,6 +126,32 @@ async function samplesOf(parts: Blob[]): Promise<Float32Array> {
     void decoder.close()
   }
 }
+// ---- what a plugin offers: a vehicle at an address, a video stream. Each is the plugin's until it takes it back or stops
+
+interface Offered { plugin: string; withdraw(): Promise<void> }
+const offers = new Map<string, Offered>()
+const leaving = new Set<string>()
+let offerCount = 0
+function offered(file: PluginFile, signal: AbortSignal, withdraw: () => Promise<void>): string {
+  const id = `${file.id}:${++offerCount}`
+  offers.set(id, { plugin: file.id, withdraw })
+  if (!leaving.has(file.id)) {
+    leaving.add(file.id)
+    signal.addEventListener('abort', () => {
+      leaving.delete(file.id)
+      for (const [k, o] of offers) if (o.plugin === file.id) { offers.delete(k); void o.withdraw().catch(() => undefined) }
+    }, { once: true })
+  }
+  return id
+}
+/** `udp://host:port` and `tcp://host:port`, as a link to it. */
+export function linkOf(url: unknown): { transport: TransportSpec; at: string } {
+  const m = /^(udp|tcp):\/\/([A-Za-z0-9_.-]+|\[[0-9A-Fa-f:]+\]):(\d{1,5})\/?$/.exec(String(url).trim()), port = Number(m?.[3])
+  if (!m || port < 1 || port > 65_535) throw new Error('A link is offered as udp://host:port or tcp://host:port')
+  return { transport: { kind: m[1] === 'udp' ? 'udpcl' : 'tcp', host: m[2]!, port }, at: `${m[2]!}:${port}` }
+}
+const linksAt = (kind: string, at: string) => Object.values(useLinks.getState().links).filter((l) => l.kind === kind && l.label.endsWith(at))
+
 export interface CallContext { file: PluginFile; /** the plugin was turned off or ended */ signal: AbortSignal; /** calls a function the plugin gave, in its worker */ tell(cb: Callback, ...args: unknown[]): void }
 // any: the arguments a plugin sent, which the schemas of the link host and the services check
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -249,6 +277,34 @@ export const calls: Record<CallName, (c: CallContext, ...a: any[]) => unknown> =
   audioCancel: ({ file }, id: string) => { if (recordings.get(String(id))?.plugin === file.id) endRecording(String(id)) },
   socketSend: ({ file }, id: string, data: string | Uint8Array) => services.call('plugins.socketSend', { id: socketOf(file, id), ...(typeof data === 'string' ? { text: data } : { bytes: new Uint8Array(data) }) }),
   socketClose: ({ file }, id: string) => services.call('plugins.socketClose', { id: socketOf(file, id) }),
+  nativeSend: ({ file }, data: unknown) => desktop.call('plugins.nativeSend', { id: file.id, data }),
+  nativeFolder: ({ file }) => desktop.call('plugins.openData', { id: file.id }),
+  // as the simulator's Start joins it (sitl/run.ts): the address the person chose last stays theirs, and a vehicle that is connected is not left
+  linkOffer: async ({ file, signal }, o: { name?: unknown; url?: unknown; getParams?: unknown }) => {
+    const { transport, at } = linkOf(o?.url), name = String(o?.name ?? '').trim().slice(0, 60) || file.manifest.name
+    const [{ connect, disconnect, useConnects }] = await Promise.all([import('../stores/connect.ts')])
+    const id = offered(file, signal, async () => { await Promise.all(linksAt(transport.kind, at).filter((l) => l.state !== 'closed').map((l) => disconnect(l.id))) })
+    const busy = useConnects.getState().list.length > 0 || Object.values(useLinks.getState().links).some((l) => l.state === 'open' || l.state === 'connecting')
+    if (busy) return { id, connected: false }
+    const kept = ['TCP_host', 'TCP_port', 'UDP_host', 'UDP_port', 'comport'].map((k) => [k, readSetting(k, '')] as const)
+    const connected = connect(transport, name, { getParams: o?.getParams !== false })
+    for (const [k, v] of kept) writeSetting(k, v === '' ? null : v)
+    return { id, connected: await connected }
+  },
+  videoOffer: async ({ file, signal }, o: { name?: unknown; url?: unknown }) => {
+    const source = addressSource(String(o?.url ?? '')), name = String(o?.name ?? '').trim().slice(0, 60) || file.manifest.name
+    if (!source || source.kind === 'device' || source.kind === 'pipeline') throw new Error('A video is offered by its address, as rtsp://host:port/path')
+    const { startVideo, stopVideo, useVideo } = await import('../video/store.ts')
+    const started = await startVideo('hud', source, name)
+    // only what this offer began is stopped: the person may have chosen another since
+    return { id: offered(file, signal, async () => { if (useVideo.getState().hud.run === started.run) await stopVideo('hud') }) }
+  },
+  offerWithdraw: async ({ file }, id: string) => {
+    const o = offers.get(String(id))
+    if (o?.plugin !== file.id) return
+    offers.delete(String(id))
+    await o.withdraw()
+  },
   getSetting: ({ file: f }, key) => {
     const v = readSetting(owned(f, key), '\u0000')
     return v === '\u0000' ? undefined : v

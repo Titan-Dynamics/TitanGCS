@@ -90,6 +90,8 @@ export const nodeBuilds: BuildOptions[] = [
   node('src/main/start.ts', 'start.mjs'),
   node('src/linkhost/index.ts', 'linkhost.mjs'),
   node('src/services/index.ts', 'services.mjs'),
+  // the process of a plugin's native part
+  node('src/pluginhost/index.ts', 'pluginhost.mjs'),
   // a script's thread, beside the Python it loads
   node('../../packages/outputs/src/scripts-worker.ts', 'scripts/worker.mjs'),
   // a sandboxed preload can only be CommonJS

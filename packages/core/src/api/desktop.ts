@@ -4,6 +4,7 @@ import { method } from '../rpc/index.ts'
 import type { LaunchRequest } from '../link/command-line.ts'
 import type { ThemeSource } from '../theme/index.ts'
 import { platformMethods } from './platform.ts'
+import { pluginDesktopMethods, type PluginDesktopEvents } from './plugins.ts'
 import { webviewMethods, type WebViewEvents } from './webview.ts'
 
 const filters = z.array(z.object({ name: z.string(), extensions: z.array(z.string()) })).default([])
@@ -85,9 +86,10 @@ export const desktopMethods = {
   'bluetooth.choose': method(z.object({ id: z.string().nullable() })).returns<void>(),
   ...webviewMethods,
   ...platformMethods,
+  ...pluginDesktopMethods,
   'clipboard.write': method(z.object({ text: z.string() })).returns<void>(),
 } as const
-export interface DesktopEvents extends WebViewEvents {
+export interface DesktopEvents extends WebViewEvents, PluginDesktopEvents {
   /** there is something to take: `app.takeLaunches` */
   launch: Record<string, never>
   /** to the main window: another window asks for one of the app's windows, `window.inMain` */

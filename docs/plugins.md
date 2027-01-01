@@ -62,6 +62,8 @@ Calls that act on a vehicle, the plan, logs or the simulator need a permission d
 | Start and stop SITL (desktop only) | `host.sitl` |
 | Record from the microphone, for example for speech-to-text | `host.audio.record` |
 | Store persistent settings | `host.settings` |
+| Run a program of its own on the computer, with files, serial ports and sockets (desktop only) | `native` in `plugin.json`, `host.native` |
+| Have the app connect to a vehicle and a video stream it serves, as the app joins its simulator | `host.link.offer`, `host.video.offer` |
 
 A plugin keeps its own configuration UI inside its screen or its FLY tab.
 
@@ -109,8 +111,12 @@ items and dashboard values keep updating while its own screen is hidden.
   drawn with the app's components, so they match the active theme. A plugin's custom HTML page is rendered in a sandboxed
   iframe served from an origin of the plugin's own. It can run a script file of the plugin, which reaches nothing of the app
   or of other plugins; it talks to the worker by messages.
+- **Native parts are not isolated.** A plugin that names a `native` file gets a process of its own, started by the main
+  process, with Node and full access to the computer (see [Native part](#native-part)). It talks to the plugin's worker by
+  messages and to nothing else in the app. The consent prompt says so, in its own words, before the plugin first runs.
 - **Cleanup.** When a plugin is disabled or terminated, its screens, markers, HUD items, dashboard values and subscriptions
-  are removed, and pending commands are not retried.
+  are removed, and pending commands are not retried. Its native part is asked to stop and ended after 3 s; links and video it
+  offered are closed.
 - **Unattended sends.** A plugin with `vehicle.send`, `params.write` or `mission.write` can send from its loop without user
   interaction. The consent prompt states this. The app does not retry on the plugin's behalf and always returns the vehicle's
   response.
@@ -162,7 +168,7 @@ The module's default export may define:
   "author": "A. Pilot",
   "repository": "https://github.com/a-pilot/orbit-helper",
   "main": "index.js",
-  "api": 2,
+  "api": 3,
   "permissions": ["vehicle.send"]
 }
 ```
@@ -176,7 +182,8 @@ The schema is strict: an unknown key fails validation and the plugin is listed a
 | `author` | Shown in the plugin list |
 | `repository` | HTTPS URL of the plugin's source repository, e.g. `https://github.com/owner/repo`. Optional. Shown as a link in the plugin list |
 | `main` | Entry module. Defaults to `index.js`. May import sibling files |
-| `api` | API version the plugin targets. Currently `2`. A plugin targeting a newer version than the app supports is not loaded |
+| `native` | A `.js`, `.cjs` or `.mjs` file of the plugin that runs as a program of its own. Optional. Needs the permission `native`. See [Native part](#native-part) |
+| `api` | API version the plugin targets. Currently `3` (`2` and below have no native part and no offers). A plugin targeting a newer version than the app supports is not loaded |
 | `permissions` | See below |
 | `settings` | App settings the plugin reads and writes by their own keys. The plugin's own settings do not need declaring |
 
@@ -194,6 +201,8 @@ The schema is strict: an unknown key fails validation and the plugin is listed a
 | `tak` | `map.tak`, and `share: true` in `map.set` |
 | `microphone` | `audio.record`, and `getUserMedia({ audio })` in the plugin's page |
 | `camera` | `getUserMedia({ video })` in the plugin's page |
+| `native` | The `native` file of `plugin.json`, `host.native` |
+| `connect` | `host.link.offer`, `host.video.offer` |
 
 `host.cs`, `params.get`, network access, and all other UI, map, HUD and dashboard calls need no permission.
 
@@ -478,13 +487,74 @@ security policy does not apply. Details:
   same without the `Response` wrapper. The timeout applies to the status line only, not to the body.
 - `fetch` times out after 30 s; `host.net.fetch` takes `timeout` in seconds (max 300). No cookies are stored or sent.
 - Up to 32 WebSockets can be open at once across all plugins. Open sockets are closed when the plugin stops.
-- Raw TCP and UDP sockets are not available.
+- Raw TCP and UDP sockets are not available in the worker; a [native part](#native-part) has Node's.
 - In the browser build, requests are made by the browser, so CORS applies and plain HTTP/WS is blocked on an HTTPS page.
+
+### Native part
+
+For what a worker cannot do (a serial port, raw TCP or UDP, files, a server on a local port, a child process), a plugin can
+carry a program of its own. It is a JavaScript file named in `plugin.json`, which the desktop app runs in a process of its
+own with Node's modules, for as long as the plugin is enabled:
+
+```json
+{ "name": "My Radio", "main": "index.js", "native": "native.cjs", "api": 3, "permissions": ["native", "connect"] }
+```
+
+```js
+// native.cjs: Node, in its own process
+const dgram = require('node:dgram'), fs = require('node:fs'), path = require('node:path')
+fs.appendFileSync(path.join(plugin.dataDir, 'log.txt'), 'started\n')   // a folder of the plugin's own
+plugin.onMessage((m) => { if (m.ask === 'port') plugin.send({ port: 14555 }) })
+plugin.onStop(async () => { /* close ports and files: 3 s, then the process is ended */ })
+
+// index.js: the worker
+host.native.onMessage(async (m) => {
+  if (m.port) await host.link.offer({ name: 'My Radio', url: `udp://127.0.0.1:${m.port}` })
+})
+await host.native.send({ ask: 'port' })
+```
+
+- `plugin` is a global of the native part: `id`, `dataDir`, `send(data)`, `onMessage(cb)`, `onStop(cb)`. `host.native` is
+  the worker's end: `send(data)`, `onMessage(cb)`, `openFolder()` (shows `dataDir` in the file manager). Data is
+  structured-cloned, so typed arrays arrive as they are. Messages sent before the other end listens are queued (1000 at most).
+- The native part starts before the worker's `init`. If it fails to load, or does not load within 20 s, the plugin does not
+  run and the list shows why. If it ends by itself later, the plugin is stopped and the reason is shown.
+- It is an ES module or CommonJS by its extension (`.mjs`, `.cjs`; `.js` follows the nearest `package.json`, CommonJS
+  without one). It can `require` Node's built-in modules and files of the plugin. It cannot `require` the app's packages:
+  bundle what it needs. Native modules (`.node`) must be N-API prebuilds for each platform the plugin supports; the process
+  is Electron's, not plain Node.
+- `plugin.dataDir` is `<data folder>/plugins-data/<plugin id>/`. It is made before the native part starts and is kept when
+  the plugin is updated or removed.
+- What it writes to its console goes to the app's log, prefixed with the plugin's id.
+- It runs with the user's rights and nothing checks what it does. The consent prompt for a plugin with the `native`
+  permission says so and its button is marked as dangerous. Only the desktop app runs native parts: in the browser and
+  Android builds a plugin that has one does not start.
+
+### Offering a vehicle and video
+
+A plugin that serves MAVLink or video on an address (usually its native part, on a port of this computer) can have the app
+connect to it, as the app connects to its own simulator. Both need the `connect` permission.
+
+```js
+const link = await host.link.offer({ name: 'My Radio', url: 'udp://127.0.0.1:14555' })   // or tcp://host:port
+if (!link.connected) host.log('another vehicle is connected, or the connect was cancelled')
+const video = await host.video.offer({ name: 'My Radio', url: 'rtsp://127.0.0.1:8554/cam' })
+await link.withdraw()      // disconnects it; video.withdraw() stops the video if it is still the one playing
+```
+
+- `link.offer` opens the connect dialog and resolves when the vehicle is connected and, unless `getParams: false`, its
+  parameters are read. `udp://` is an outbound UDP link: the app sends its heartbeat to the address first, so the server
+  learns where to answer.
+- An offer is not made while another link is open or connecting: it resolves with `connected: false`, and the user can
+  connect by hand later. The user's own last address in the Connection settings is left as it was.
+- `video.offer` puts the stream in the HUD (`rtsp://`, `udp://`, `tcp://` or `http://`, as in the Video settings). It
+  replaces what the HUD shows.
+- Offers are withdrawn when the plugin stops.
 
 ## Limitations
 
-A plugin cannot open its own windows, access the filesystem (other than logs through `host.logs`), open serial ports or raw
-TCP/UDP sockets, add to or modify the
+A plugin's worker and page cannot open windows, access the filesystem (other than logs through `host.logs`), or open serial
+ports or raw TCP/UDP sockets: a [native part](#native-part) can, on the desktop app. No plugin can add to or modify the
 app's built-in screens (SETUP, SETTINGS, the Actions tab), or register keyboard shortcuts. If you need any of these, open an
 issue rather than patching the app.
 

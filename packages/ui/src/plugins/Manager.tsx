@@ -16,6 +16,8 @@ const mayDo = (p: PluginStatus): string[] => [
 ]
 /** what it may send a vehicle by itself, without a press: said before it is first run */
 const sends = (p: PluginStatus): boolean => p.manifest.permissions.some((x) => x === 'vehicle.send' || x === 'params.write' || x === 'mission.write')
+/** it brings a program that the app does not hold to anything: said apart, and before the rest */
+const native = (p: PluginStatus): boolean => p.manifest.permissions.includes('native')
 
 /** In SETTINGS, where Ctrl+P goes. TP Plugin/PluginUI.cs, whose changes wait for a restart; here they work at once. */
 export default function Manager() {
@@ -25,7 +27,7 @@ export default function Manager() {
   useEffect(() => { void refresh() }, [])
   const change = async (p: PluginStatus, on: boolean) => {
     const asks = mayDo(p)
-    if (on && !await confirm({ title: 'Plugins', text: `Run ${p.manifest.name}${p.manifest.author && ` by ${p.manifest.author}`}? ${asks.length ? `It may:\n\n${asks.map((a) => `•  ${a}`).join('\n')}${sends(p) ? '\n\nIt runs in the background and can send to the vehicle without asking.' : ''}` : 'It asks for nothing beyond the interface.'}`, action: 'Run' })) return
+    if (on && !await confirm({ title: 'Plugins', text: `Run ${p.manifest.name}${p.manifest.author && ` by ${p.manifest.author}`}? ${asks.length ? `It may:\n\n${asks.map((a) => `•  ${a}`).join('\n')}${sends(p) ? '\n\nIt runs in the background and can send to the vehicle without asking.' : ''}${native(p) ? '\n\nThis plugin runs a program of its own, which can do anything you can do on this computer. Run it only if you trust where it came from.' : ''}` : 'It asks for nothing beyond the interface.'}`, action: 'Run', ...(native(p) && { danger: true }) })) return
     turn(p, on)
   }
   const failed = plugins.filter((p) => p.errors.length)

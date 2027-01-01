@@ -21,6 +21,9 @@ export function startRuntime({ post, load, canvas, online }: Surroundings): (m: 
   const subscriptions = new Set<{ names: ReadonlySet<string>; cb: (m: Message) => void }>()
   const vehicleListeners = new Set<(v: VehicleRef | undefined) => void>()
   const painters = new Set<Parameters<PluginHost['hud']['onPaint']>[0]>()
+  const fromNative = new Set<(data: unknown) => void>()
+  /** what the native part said before anything listened */
+  let nativeWaiting: unknown[] = []
   const cs: Record<string, unknown> = {}
   let vehicle: VehicleRef | undefined
   let vehicles: VehicleRef[] = []
@@ -185,6 +188,19 @@ export function startRuntime({ post, load, canvas, online }: Surroundings): (m: 
     net: { fetch: fetchFrom, stream, connect },
     audio: { record: async () => { const id = await call<string>('audioStart'); return { stop: () => call<Float32Array>('audioStop', id), cancel: () => call<undefined>('audioCancel', id) } } },
     settings: { get: (key) => call('getSetting', key), set: (key, value) => call('setSetting', key, value) },
+    native: {
+      send: (data) => call('nativeSend', data),
+      openFolder: () => call('nativeFolder'),
+      onMessage: (cb) => {
+        fromNative.add(cb)
+        const was = nativeWaiting
+        nativeWaiting = []
+        for (const data of was) void guard(() => { cb(data) })
+        return () => { fromNative.delete(cb) }
+      },
+    },
+    link: { offer: async (o) => { const { id, connected } = await call<{ id: string; connected: boolean }>('linkOffer', o); return { connected, withdraw: () => call('offerWithdraw', id) } } },
+    video: { offer: async (o) => { const { id } = await call<{ id: string }>('videoOffer', o); return { withdraw: () => call('offerWithdraw', id) } } },
     ui: {
       addMapMenu: menu('mapMenu'), addHudMenu: menu('hudMenu'), addPlanMenu: menu('planMenu'),
       addTab: (id, title) => surface('tab', id, { title }),
@@ -290,6 +306,9 @@ export function startRuntime({ post, load, canvas, online }: Surroundings): (m: 
         else c?.reject(new Error(m.error))
         return
       }
+      case 'native':
+        if (!fromNative.size) { if (nativeWaiting.length < 1000) nativeWaiting.push(m.data) } else for (const cb of fromNative) void guard(() => { cb(m.data) })
+        return
       case 'paint': return void paint(m)
       case 'ping': return post({ t: 'pong' })
       case 'stop':

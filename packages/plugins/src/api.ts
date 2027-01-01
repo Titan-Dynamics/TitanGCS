@@ -8,8 +8,8 @@
  */
 import { z } from 'zod'
 
-/** The interface as it is now. A plugin.json that asks for a later one is not run. 1: what TP's plugins had. 2: screens, HUD items, dashboard values, the PLAN map, logs, missions, the network. */
-export const API = 2
+/** The interface as it is now. A plugin.json that asks for a later one is not run. 1: what TP's plugins had. 2: screens, HUD items, dashboard values, the PLAN map, logs, missions, the network. 3: a native part, and a vehicle and a video the plugin offers. */
+export const API = 3
 export const permissions = {
   'vehicle.read': 'Read the messages of every vehicle',
   'vehicle.send': 'Send commands, modes and messages to vehicles',
@@ -21,6 +21,8 @@ export const permissions = {
   tak: 'Read what TAK sends, and share what it draws on the maps with TAK',
   microphone: 'Record from the microphone',
   camera: 'Use the camera',
+  connect: 'Connect the app to a vehicle and a video stream at addresses it names',
+  native: 'Run a program of its own with full access to this computer: its files, its devices and its network',
 } as const
 export type Permission = keyof typeof permissions
 
@@ -37,11 +39,16 @@ export const manifest = z.strictObject({
   /** an ES module whose default export is a Plugin; it may import files beside it */
   main: z.string().regex(/^(?!\/)(?!.*\.\.)[\w./ -]+\.m?js$/, 'a .js or .mjs file in the plugin’s folder').default('index.js'),
   permissions: z.array(z.enum(Object.keys(permissions) as [Permission, ...Permission[]])).default([]),
+  /**
+   * A program of Node's that the desktop app runs in a process of its own while the plugin is on, with everything Node has: a .js, .cjs
+   * or .mjs file in the plugin's folder. It needs the permission `native`. docs/plugins.md, Native part.
+   */
+  native: z.string().regex(/^(?!\/)(?!.*\.\.)[\w./ -]+\.[cm]?js$/, 'a .js, .cjs or .mjs file in the plugin’s folder').optional(),
   /** settings of the app it reads and writes under their own names; its own need no mention */
   settings: z.array(z.string()).default([]),
   /** the interface it was written for: API */
   api: z.number().int().min(1).default(1),
-})
+}).refine((m) => m.native === undefined || m.permissions.includes('native'), { path: ['native'], message: 'needs the permission native' })
 export type Manifest = z.infer<typeof manifest>
 
 export interface Plugin {
@@ -207,6 +214,16 @@ export interface Socket {
   onClose(cb: (e: { code: number; reason: string }) => void): Off
 }
 
+/** What a plugin offered the app, until it takes it back. */
+export interface Offer {
+  /** Takes it back: the connection is closed, or the video stopped, if the app still has it. */
+  withdraw(): Promise<void>
+}
+/** A vehicle's MAVLink at an address: `udp://host:port` (the app sends there first, and is answered), or `tcp://host:port`. */
+export interface LinkOffer { name: string; url: string; /** read the parameters once connected, as Connect does; true with none */ getParams?: boolean }
+/** A video stream by its address, as the video settings take one: `rtsp://host:port/path`, `udp://host:port`, `tcp://host:port`. */
+export interface VideoOffer { name: string; url: string }
+
 export interface PluginHost {
   /**
    * The selected vehicle's state under TP's names, in the units the settings choose: `host.cs['roll']`. A value that is not
@@ -283,6 +300,30 @@ export interface PluginHost {
      * then is what `stop` gives. One recording at a time for each plugin, and it ends when the plugin stops.
      */
     record(): Promise<Recording>
+  }
+  /**
+   * The plugin's native part (plugin.json `native`), which the desktop app started before `init`: a program with Node's reach, in a
+   * process of its own. In it, `plugin.send(data)` and `plugin.onMessage(cb)` talk with these. Permission: native
+   */
+  readonly native: {
+    send(data: unknown): Promise<void>
+    /** What it sent; what came before anything listened waits for the first that does. */
+    onMessage(cb: (data: unknown) => void): Off
+    /** Shows the folder the native part keeps its files in (`plugin.dataDir` there) in the system's file manager. */
+    openFolder(): Promise<void>
+  }
+  /**
+   * A vehicle the plugin reaches by itself (a radio, a simulator, a bridge) and serves at an address of this computer or the network:
+   * the app connects to it as it does to the simulator it starts, unless another vehicle is connected already, when it is left to the
+   * person (the Connection panel has it under its name). Permission: connect
+   */
+  readonly link: {
+    /** Answers once the app is connected, or with why it could not; `connected` false: it was not tried, a vehicle is connected. */
+    offer(o: LinkOffer): Promise<Offer & { connected: boolean }>
+  }
+  /** A video stream the plugin serves: it plays in the HUD from now on, in place of what played there. Permission: connect */
+  readonly video: {
+    offer(o: VideoOffer): Promise<Offer>
   }
   readonly settings: {
     get(key: string): Promise<string | undefined>
