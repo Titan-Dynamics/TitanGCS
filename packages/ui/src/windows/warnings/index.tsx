@@ -1,5 +1,6 @@
 import { defaultText, formatWarnings, newWarning, parseWarnings, warningColors, type Warning } from '@tgcs/core/warnings/warnings.ts'
 import { Button, Checkbox, Field, IconButton, NumberField, Select, type Option } from '../../components/index.ts'
+import { can } from '../../stores/browser.ts'
 import { useSetting } from '../../stores/index.ts'
 import { ListFooter, ReadingCells, useReadings } from '../checklist/cells.tsx'
 import { countOf, useStored, type StoredList } from '../checklist/stored.ts'
@@ -25,7 +26,7 @@ export default function WarningManager() {
       )}
       <ListFooter list={warningList} add="Add a warning" onAdd={() => save([...list, newWarning()])}>
         <span className="t3 s12">{countOf(warningList, list.length)}</span>
-        <Checkbox checked={speak} onChange={setSpeak} tip="Speech, as in SETTINGS. Without it they are only shown on the HUD">Speak them</Checkbox>
+        {can.speech && <Checkbox checked={speak} onChange={setSpeak} tip="Speech, as in SETTINGS. Without it they are only shown on the HUD">Speak them</Checkbox>}
       </ListFooter>
     </>
   )

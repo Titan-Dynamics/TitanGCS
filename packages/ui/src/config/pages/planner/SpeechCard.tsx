@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { speechDefaults, type SpeechConfig } from '@tgcs/core/api/speech.ts'
 import { severityText } from '@tgcs/core/state/severity.ts'
 import { Button, Card, Checkbox, Fold, IconButton, KeyValue, prompt, Select } from '../../../components/index.ts'
+import { can } from '../../../stores/browser.ts'
 import { link, readSetting, readUnits, useSetting, writeSetting } from '../../../stores/index.ts'
 import { hush, say, voiceKey, voices } from '../../../speech/speaker.ts'
 import { toggleVario, useVario } from '../../../speech/vario.ts'
@@ -76,8 +77,8 @@ export function SpeechCard() {
     say(await link.call('speech.preview', { text: readSetting('speechcustom', speechDefaults.speechcustom) }).catch(() => 'Speech is on'))
   }
   return (
-    <Card title="Messages and speech">
-      <div className="col">
+    <Card title={can.speech ? 'Messages and speech' : 'Messages'}>
+      {can.speech && <div className="col">
         <Checkbox checked={on} onChange={(v) => {
           setOn(v)
           if (!v) hush()
@@ -88,11 +89,11 @@ export function SpeechCard() {
             <Checkbox checked={armedOnly} onChange={setArmedOnly}>Only when armed</Checkbox>
           </div>
         </Fold>
-      </div>
-      <KeyValue name="Voice"><Select label="Voice" onCard width={190} disabled={!list.length} value={list.some((v) => v.voiceURI === voice) ? voice : ''} onChange={setVoice}
+      </div>}
+      {can.speech && <KeyValue name="Voice"><Select label="Voice" onCard width={190} disabled={!list.length} value={list.some((v) => v.voiceURI === voice) ? voice : ''} onChange={setVoice}
         options={[{ value: '', label: list.length ? "The system's voice" : 'No voices on this computer' }, ...list.map((v) => ({ value: v.voiceURI, label: v.name, hint: v.lang }))]} />
-        <Button disabled={!list.length} onClick={() => void test()}>Test</Button></KeyValue>
-      <KeyValue name="Severity shown and spoken"><Select label="Severity" onCard width={190} value={severity} onChange={setSeverity}
+        <Button disabled={!list.length} onClick={() => void test()}>Test</Button></KeyValue>}
+      <KeyValue name={can.speech ? 'Severity shown and spoken' : 'Severity shown'}><Select label="Severity" onCard width={190} value={severity} onChange={setSeverity}
         options={severities.map((s, value) => ({ value, label: value === 0 ? s : value === 7 ? 'Everything' : `${s} and above` }))} /></KeyValue>
       <KeyValue name="Vario: the climb rate as a tone"><Button onClick={toggleVario}>{vario ? 'Stop vario' : 'Start vario'}</Button></KeyValue>
     </Card>

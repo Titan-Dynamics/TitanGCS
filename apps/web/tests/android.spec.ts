@@ -46,6 +46,21 @@ test.describe('the Android app on a tablet', () => {
     await expect(ekf.getByRole('button', { name: 'Pop Out' })).toHaveCount(0)
     expect(page.context().pages()).toHaveLength(1)
   })
+  test('has no speech to set up, as its web view has none', async ({ app: { page, url } }) => {
+    await open(page, url)
+    await offers(page, ['Message severity', 'Vario'], ['Speech'])
+    await page.getByRole('button', { name: 'SETTINGS', exact: true }).click()
+    await expect(page.getByRole('combobox', { name: 'Severity' })).toBeVisible()
+    await expect(page.getByText('Enable speech')).toHaveCount(0)
+    await expect(page.getByRole('combobox', { name: 'Voice' })).toHaveCount(0)
+    // the limits stay: the HUD warns at them too
+    await page.goto(`${url}?fake=1&quiet=1`)
+    await page.getByRole('button', { name: 'Show the screens' }).click()
+    await page.getByRole('button', { name: 'SETUP', exact: true }).click()
+    await page.getByRole('button', { name: 'Battery Monitor' }).click()
+    await expect(page.getByLabel('Alert below this voltage').last()).toBeVisible()
+    await expect(page.getByText('Low battery alert')).toHaveCount(0)
+  })
   test('has nothing that needs a serial port but the vehicle’s link', async ({ app: { page, url } }) => {
     await open(page, url)
     await offers(page, ['MAVLink Signing', 'Sik Radio', 'GCS ID'], [
