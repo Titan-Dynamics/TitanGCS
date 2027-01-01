@@ -433,7 +433,7 @@ const { image, view: at } = await host.map.capture({ maxSize: 1280 })   // a JPE
 
 - `corners` are the picture's four corners as latitudes and longitudes, clockwise from the top left. With `pitch` 0, a
   pixel's place is between them in Web Mercator, whatever the `bearing`.
-- `capture` fails while the map is tilted (3D), and while neither FLY nor PLAN is open. It waits up to five seconds for
+- `capture` fails while the map is tilted (3D), while it is zoomed out so far that the Earth is round, and while neither FLY nor PLAN is open. It waits up to five seconds for
   tiles still coming in. The picture is at most `maxSize` pixels (4096 at most) on its longer side.
 - Titan Planner gave plugins the maps themselves (`FDGMapControl`, `FPGMapControl`); these are what its plugins took
   from them, the view area and `ToImage`.

@@ -5,6 +5,7 @@
  */
 import type { Map as GlMap } from 'maplibre-gl'
 import type { LatLng, MapCapture, MapView } from '@tgcs/plugins'
+import { mercatorX, mercatorY } from '@tgcs/core/util/mercator.ts'
 
 type Screen = MapView['screen']
 const offered = new Map<GlMap, { screen: Screen; shown: () => boolean }>()
@@ -32,6 +33,17 @@ export function viewOf(map: GlMap, screen: Screen, width?: number, height?: numb
     corners: [at(map.unproject([0, 0])), at(map.unproject([w, 0])), at(map.unproject([w, h])), at(map.unproject([0, h]))],
     width: width ?? w, height: height ?? h,
   }
+}
+
+/**
+ * Whether so much of a globe (globe.ts) is in view that a place in the picture is no more where its corners say, in Web Mercator: off by
+ * over a 200th of the way from the top left corner to the middle, halfway along it. Closer in a globe is as good as flat.
+ */
+export function isRound(map: GlMap): boolean {
+  const { clientWidth: w, clientHeight: h } = map.getContainer(), put = (x: number, y: number) => { const p = map.unproject([x, y]); return { x: mercatorX(p.lng), y: mercatorY(p.lat) } }
+  const a = put(0, 0), b = put(w, h), p = put(w / 4, h / 4)
+  const off = Math.hypot(p.x - (a.x + (b.x - a.x) / 4), p.y - (a.y + (b.y - a.y) / 4))
+  return !(off <= Math.hypot(b.x - a.x, b.y - a.y) / 400)
 }
 
 function shownMap(): { map: GlMap; screen: Screen } {
@@ -62,6 +74,7 @@ export async function captureMap(o: { maxSize?: number; quality?: number } | und
   const quality = Math.min(1, Math.max(0.3, Number(o?.quality ?? 0.85) || 0.85))
   const { map, screen } = shownMap()
   if (map.getPitch() > 0.5) throw new Error('The map is tilted: turn it back to 2D for a picture of it')
+  if (isRound(map)) throw new Error('The map is zoomed out to a globe: zoom in for a picture of it')
   // what is still coming in, a few seconds at most: a picture of half the tiles is worse than a late one
   if (!map.areTilesLoaded()) await once(map, 'idle', 5000)
   signal.throwIfAborted()
