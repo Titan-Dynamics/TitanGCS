@@ -186,9 +186,12 @@ export function TfrLayer({ on }: { on: boolean }) {
   return <><GeoLayer id="tfr" data={data} layers={tfrLayers} />{tip && <Tip {...tip} />}</>
 }
 
+/** what it last said, which is there at once as the settings are opened again */
+let said: string | undefined
 /** Where the TFRs shown are from, for the map's settings. */
 export function TfrStatus() {
   // a place in the sea: it only says how those held are
-  const text = usePoll(async () => (await link.call('tfr.notices', { lat: 0, lng: 0, dataDir: await dataDir() })).status, 5000, '')
-  return <Fold open={text !== ''}><p className="s12 t3" style={{ paddingTop: 8 }}>{text}</p></Fold>
+  const text = usePoll(async () => (said = (await link.call('tfr.notices', { lat: 0, lng: 0, dataDir: await dataDir() })).status), 5000, said)
+  // the first answer is there without a move: only what changes after it folds
+  return text === undefined ? null : <Fold open={text !== ''}><p className="s12 t3" style={{ paddingTop: 8 }}>{text}</p></Fold>
 }
