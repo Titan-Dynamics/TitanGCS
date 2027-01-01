@@ -97,11 +97,14 @@ missions, parameter files and logs.
 
 ### On a phone or a tablet
 
+<img alt="Connection, with the code a phone scans to join the computer, over a plane in Chase" src=".github/screenshots/join.webp">
+
+- **Join a computer**: scan its code and the phone shows the same flight, with video. The computer decides who has control.
+
 <img alt="FLY on an Android tablet and an Android phone" src=".github/screenshots/devices.webp">
 
 - A phone has a layout made for touch, where commands that matter are sent by sliding. A tablet has the full interface, or that one if you
   choose it.
-- **Join a computer**: scan its code and the phone shows the same flight, with video. The computer decides who has control.
 - The Android app connects by itself too, over USB, UDP and TCP.
 
 ### In your colors
