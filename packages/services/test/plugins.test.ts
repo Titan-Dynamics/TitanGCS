@@ -185,11 +185,11 @@ describe('the examples the app comes with', () => {
   it('are put into the plugins folder, as plugins like any other', async () => {
     dir = await mkdtemp(join(tmpdir(), 'tgcs-plugins-'))
     await seedExamples(dir)
-    expect((await listPlugins(dir)).map((p) => [p.folder, (p.manifest as { name: string }).name, p.error])).toEqual([['terrain-radar', 'Terrain Radar', undefined]])
+    expect((await listPlugins(dir)).map((p) => [p.folder, (p.manifest as { name: string }).name, p.error])).toEqual([['lrh-dashboard', 'LRH Dashboard', undefined], ['terrain-radar', 'Terrain Radar', undefined]])
     expect((await readdir(join(dir, 'terrain-radar'))).sort()).toEqual(['index.js', 'page.js', 'plugin.json', 'radar.js'])
     // a later app's new example comes beside what is there
     await seedExamples(dir, { ...examples, other: { 'plugin.json': JSON.stringify({ name: 'Other' }), 'lib/a.js': '' } })
-    expect((await listPlugins(dir)).map((p) => p.folder)).toEqual(['other', 'terrain-radar'])
+    expect((await listPlugins(dir)).map((p) => p.folder)).toEqual(['lrh-dashboard', 'other', 'terrain-radar'])
     expect(await readFile(join(dir, 'other', 'lib', 'a.js'), 'utf8')).toBe('')
   })
   it('an app with another version of one puts it in place of what is there: changed, added to, or deleted', async () => {

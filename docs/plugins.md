@@ -36,7 +36,7 @@ missing, and we can discuss adding it to the API.
 | What | Where |
 |---|---|
 | API type definitions (`PluginHost`, manifest schema) | `packages/plugins/src/api.ts` |
-| The example that comes with the app: Terrain Radar | `packages/plugins/examples/terrain-radar/` |
+| The examples that come with the app: Terrain Radar, and the larger LRH Dashboard | `packages/plugins/examples/terrain-radar/`, `lrh-dashboard/` |
 
 ## Capabilities
 
@@ -138,9 +138,9 @@ The steps are in [Install a plugin](#install-a-plugin). The plugins folder takes
   the unpacked copy.
 - If a folder and a zip have the same id, the folder is used.
 - Errors are shown under the Errors button. `host.log` writes to the devtools console.
-- TitanGCS ships with an example plugin, Terrain Radar, installed at `plugins/terrain-radar/` and disabled by default.
-  App updates overwrite this folder, so local edits to it are lost. To modify the example, copy the folder to a new name
-  and edit the copy.
+- TitanGCS ships with two example plugins, Terrain Radar and the LRH Dashboard, installed at `plugins/terrain-radar/` and
+  `plugins/lrh-dashboard/` and disabled by default. App updates overwrite these folders, so local edits to them are lost. To
+  modify an example, copy its folder to a new name and edit the copy.
 
 ### Lifecycle
 
@@ -199,7 +199,7 @@ The schema is strict: an unknown key fails validation and the plugin is listed a
 
 ## Example plugin: Terrain Radar
 
-The example the app comes with: the ground ahead of the aircraft, colored by how far below it is. Its source is
+The smaller of the two the app comes with: the ground ahead of the aircraft, colored by how far below it is. Its source is
 `packages/plugins/examples/terrain-radar/`, and the same four files are in your plugins folder (`terrain-radar/`).
 
 **Do not edit `plugins/terrain-radar/` in place.** App updates overwrite it. Copy the folder to a new name (e.g.
@@ -238,6 +238,33 @@ Tests: `packages/plugins/test/plugins.test.ts` (the maths, and the plugin agains
 `packages/services/test/plugins.test.ts` (put into the folder, and replaced by a newer app's) and `apps/desktop/tests/plugins.spec.ts` (in the built
 app). After changing the example run `corepack pnpm gen:plugins`: the app carries its files as
 `packages/services/src/plugins/examples.json`, and a unit test fails while the two differ.
+
+## Example plugin: LRH Dashboard
+
+The Long Range Hooligans' dashboard: is there enough left to get home? A screen of its own, with three tabs. Live has the last
+minute of the battery, the efficiency and the link, and the range left against the distance home. Bingo has the battery to
+turn for home with at each waypoint, from a PPS export (the CSV file of Performance Prediction Software). PPS has the aircraft
+beside what that export predicted. Its source is `packages/plugins/examples/lrh-dashboard/`, and the same files are in your
+plugins folder (`lrh-dashboard/`). It is an example of a plugin with more in it: sums apart from the app, a page drawn by the
+worker, files the person picks, and texts in the app's languages.
+
+| File | What it does |
+|---|---|
+| `index.js` | The plugin: samples the vehicle, reads missions, keeps the settings and the export, and tells the page what changed |
+| `flight.js` | The last minute of flight, from `host.cs`, in meters and seconds whatever units the app shows |
+| `calc/` | The sums: the export, the range, the bingo levels, the battery, the comparison, the mission's route. Nothing of the app in them |
+| `view.js` | The page: each tab as HTML, and the parts of it that change |
+| `page.js` | The only script in the page: reads the file that is picked. Where a page has no script (the browser and Android builds) the export is pasted |
+| `words.js`, `logo.js` | The texts in Spanish, French and German, and the logo |
+
+| Permission | For |
+|---|---|
+| `mission.write` | Reading the vehicle's mission, which has no permission of its own. It writes none |
+| `plan` | The PLAN screen's mission, while the vehicle has none |
+| `vehicle.read` | Hearing that the vehicle's mission changed |
+
+Tests: `packages/plugins/test/lrh-sums.test.ts` (the sums), `lrh-dashboard.test.ts` (the page, and the plugin against a mock
+host) and `apps/desktop/tests/plugins.spec.ts` (in the built app).
 
 ## API details
 

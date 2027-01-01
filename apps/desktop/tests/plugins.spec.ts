@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
-import { expect, go, rail, test as base } from './app.ts'
+import { expect, go, rail, shot, test as base } from './app.ts'
 
 /** A plugin of two files, one that hangs, and one whose plugin.json is wrong, in the folder before the app starts. */
 const test = base
@@ -190,6 +190,54 @@ test('Terrain Radar, the example the app comes with: in a new install’s folder
   await to(page, 'FLY')
   await page.getByRole('tab', { name: 'Terrain', exact: true }).click()
   await expect(frame.locator('#state')).toHaveText(/^(Clear|Terrain Ahead|No Data)$/)
+})
+
+test.describe('the LRH Dashboard', () => {
+  test.use({ settings: { CoT_share: 'False' } })
+  /** a made-up aircraft with 200 Wh */
+  const PPS = ['Airspeed (m/s),Range (km),Endurance (h),Total Drag (N),Efficiency (Wh/km),Power (W),,AUW,Stall Speed,Cruise Speed,Prop,Motor',
+    ...[95, 85, 81, 80, 84, 93, 108, 130, 160].map((w, i) => [10 + i * 2, (200 / w) * (10 + i * 2) * 3.6, 200 / w, 3, w / (10 + i * 2) / 3.6, w].join(',') + (i === 0 ? ',,3.9,9,16,13x8,2820' : ''))].join('\n')
+  test('is live, and shows a PPS export, which is there again with its settings after a start', async ({ started, relaunch }) => {
+    test.setTimeout(90_000)
+    const { page, userData } = started, lrh = page.frameLocator('iframe[title="LRH"]')
+    await page.keyboard.press('ControlOrMeta+p')
+    await row(page, 'LRH Dashboard').getByRole('checkbox').click({ force: true })
+    await expect(page.getByText('Read and write the missions of vehicles').last()).toBeVisible()
+    await page.getByRole('button', { name: 'Run', exact: true }).click()
+    await expect(row(page, 'LRH Dashboard')).toContainText('Running')
+    await to(page, 'LRH')
+    await expect(lrh.locator('[data-stat="Battery"]')).toHaveText(/\d+%/)
+    await expect(lrh.getByRole('figure')).toHaveCount(8)
+    // the lines go on by themselves
+    const line = lrh.locator('.chart polyline').first(), was = await line.getAttribute('points')
+    await expect.poll(() => line.getAttribute('points')).not.toBe(was)
+    await page.waitForTimeout(3000)
+    await shot(page, 'lrh-live')
+
+    const file = join(userData, 'made-up.csv')
+    writeFileSync(file, PPS)
+    await lrh.getByLabel('Load PPS').setInputFiles(file)
+    await expect(lrh.getByText('PPS: made-up.csv · 200 Wh · 10 to 26 m/s')).toBeVisible()
+    await lrh.getByRole('tab', { name: 'Bingo' }).click()
+    // the vehicle's own, which the plugin asked it for
+    await expect(lrh.getByText(/^Vehicle mission · /)).toBeVisible()
+    await expect(lrh.locator('tbody tr').last()).toContainText('RTL')
+    await shot(page, 'lrh-bingo')
+    await lrh.getByRole('spinbutton', { name: 'Margin' }).fill('0')
+    await lrh.getByRole('spinbutton', { name: 'Margin' }).press('Tab')
+    await expect(lrh.getByText('MO MODE', { exact: true })).toBeVisible()
+    await lrh.getByRole('tab', { name: 'PPS' }).click()
+    await expect(lrh.getByText('Power vs Airspeed')).toBeVisible()
+    await shot(page, 'lrh-pps')
+
+    const again = (await relaunch()).page, back = again.frameLocator('iframe[title="LRH"]')
+    await again.getByRole('main', { name: 'FLY' }).waitFor()
+    await go(again, 'LRH')
+    await expect(back.getByText('PPS: made-up.csv · 200 Wh · 10 to 26 m/s')).toBeVisible()
+    await expect(back.locator('#logo')).toHaveClass('mo')
+    await back.getByRole('button', { name: 'Clear PPS' }).click()
+    await expect(back.getByText(/^No PPS export loaded/)).toBeVisible()
+  })
 })
 
 test('How to install plugins, in the manager, opens the guide in Help', async ({ started }) => {

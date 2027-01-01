@@ -1,0 +1,9 @@
+{
+  "name": "LRH Dashboard",
+  "version": "1.0.0",
+  "author": "Titan Dynamics",
+  "main": "index.js",
+  "permissions": ["vehicle.read", "plan", "mission.write"],
+  "settings": ["distunits", "altunits", "speedunits", "TXT_homelat", "TXT_homelng", "TXT_homealt", "language"],
+  "api": 2
+}
