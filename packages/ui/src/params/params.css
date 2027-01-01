@@ -1,18 +1,18 @@
 .pageview>.scroll:has(>.param-list){padding:0;gap:0;overflow:hidden}
 .param-list{flex:1 1 0;min-width:0;min-height:0;display:flex}
 .param-list>.col{min-width:0}
-.param-list .tools{height:48px;flex:none;padding:0 10px}
+.param-list .param-tools{height:48px;flex:none;padding:0 10px}
 /* the icons at its ends have room around them of their own */
-[data-form="full"] .param-list .tools{padding:0 2px 0 4px}
+[data-form="full"] .param-list .param-tools{padding:0 2px 0 4px}
 /* with every button in it none is narrower than it is, but the search, which says so itself: that is how the line is measured (FullParamList.tsx) */
-.param-list .tools.whole>:not(.grow){flex-shrink:0}
+.param-list .param-tools.whole>:not(.grow){flex-shrink:0}
 /* the buttons as high as the search; where fingers press them they are higher (touch.css) */
-[data-form="full"] .param-list .tools>.btn{height:30px;border-radius:var(--r-fld)}
-[data-form="full"] .param-list .tools>.dots{width:18px}
+[data-form="full"] .param-list .param-tools>.btn{height:30px;border-radius:var(--r-fld)}
+[data-form="full"] .param-list .param-tools>.dots{width:18px}
 /* the filter, while there is one */
-.param-list .tools>.lit{color:var(--cy)}
+.param-list .param-tools>.lit{color:var(--cy)}
 /* the search is apart from what is before it */
-.param-list .tools>.btn+.find{margin-left:8px}
+.param-list .param-tools>.btn+.find{margin-left:8px}
 .param-list .groups{height:100%;padding:6px 4px 8px;gap:0;background:var(--k);--under:var(--k)}
 .param-list .vt .row>.c>.col{min-width:0}
 .param-list .val{display:block;width:100%;text-align:right;overflow:hidden;text-overflow:ellipsis}

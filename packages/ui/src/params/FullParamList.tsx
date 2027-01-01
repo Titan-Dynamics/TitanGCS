@@ -251,7 +251,7 @@ export function FullParamList({ embedded = false }: { embedded?: boolean }) {
     >
       {!embedded && <WriteKey write={write} />}
       <div className="col grow" ref={main}>
-        <div ref={tools} className={cx('fx tools nw', roomy ? 'g4 whole' : 'g6')}>
+        <div ref={tools} className={cx('fx param-tools nw', roomy ? 'g4 whole' : 'g6')}>
           {!phone && <IconButton icon="list" iconSize={20} className="bare" label={groups ? 'Hide the groups' : 'Show the groups'} aria-expanded={groups} onClick={() => showGroups(!groups)} />}
           {roomy && <>
             <Button size="small" icon="folder" onClick={load}>Load</Button>
