@@ -2,11 +2,12 @@
 import './firmware.css'
 import type { FirmwareFile, FirmwareList, FirmwareSource, InstallProgress, InstallStep } from '@tgcs/core/api/services-firmware.ts'
 import type { FirmwareInfo, Release } from '@tgcs/core/firmware/manifest.ts'
-import { useEffect, useState, type ReactNode } from 'react'
-import { Button, confirm, cx, Icon, ProgressBar, Segmented, showError, Tiles } from '../../../components/index.ts'
+import { useEffect, useState, type ReactNode, type Ref } from 'react'
+import { Beside, Button, confirm, cx, Fold, Icon, ProgressBar, Segmented, showError, Tiles } from '../../../components/index.ts'
 import { AllowPort } from '../../../connection/AllowPort.tsx'
 import { inBrowser } from '../../../stores/browser.ts'
 import { desktop, link, services, useLinks, useSelectedVehicle } from '../../../stores/index.ts'
+import { useArrive } from '../../../theme/motion.ts'
 import { SetupPage } from '../mandatory/parts.tsx'
 import { updateBootloader, updateBootloaderOnUsb } from './bootloader.ts'
 import { chooseBoard, chooseDfu, portName, type Target } from './boards.tsx'
@@ -96,24 +97,33 @@ function JobCard({ job }: { job: Job }) {
             return <span key={step} className={state}>{state === 'done' ? <Icon name="check" size={14} /> : <i />}{state === 'now' ? `${doing[step]}${last && last.percent >= 0 ? ` ${Math.floor(last.percent)}%` : ''}` : done}</span>
           })}
         </div>}
-        {job.cancel && <Button size="small" onClick={job.cancel}>Cancel</Button>}
-        {job.state !== 'running' && <Button size="small" style={install.length ? undefined : { marginLeft: 'auto' }} onClick={() => useJob.setState({ job: undefined })}>Close</Button>}
+        {!install.length && <span className="grow" />}
+        <Beside open={job.cancel !== undefined}><Button size="small" onClick={job.cancel}>Cancel</Button></Beside>
+        <Beside open={job.state !== 'running'}><Button size="small" onClick={() => useJob.setState({ job: undefined })}>Close</Button></Beside>
       </div>
       <ProgressBar large label="Upload" value={job.state === 'running' ? last?.percent ?? -1 : job.state === 'done' ? 100 : last && last.percent >= 0 ? last.percent : 0} tone={job.state === 'failed' ? 'bad' : job.state === 'done' ? 'good' : undefined} />
       <div className={cx('s12', job.state === 'failed' ? 'rd' : 't2')} role="status" style={{ whiteSpace: 'pre-line' }}>{`${job.what}. ${job.state === 'running' ? last?.text ?? '' : job.result ?? ''}`}</div>
-      {job.state === 'running' && !job.cancel && install.length > 0 && <div className="s12 yl">Leave the board plugged in: it has no firmware until this is done.</div>}
+      <Comes of={job.state === 'running' && !job.cancel && install.length > 0}>{() => <div className="s12 yl">Leave the board plugged in: it has no firmware until this is done.</div>}</Comes>
     </section>
   )
 }
+/** What comes and goes on the page: its room opens and closes, with the gap before it. As it goes it still shows what it had. */
+function Comes<T>({ of, children }: { of: T | false | undefined; children: (what: T) => ReactNode }) {
+  const [last, setLast] = useState(of)
+  if (of && of !== last) setLast(of)
+  const shown = of || last
+  return <div className="fwfold"><Fold open={!!of}>{shown && children(shown)}</Fold></div>
+}
+
 function Way({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   return <section><h3 className="h3">{title}</h3><p>{text}</p><div className="fx g6 wrap">{children}</div></section>
 }
 
-function Connected() {
+function Connected({ arrive }: { arrive: Ref<HTMLDivElement> }) {
   const vehicle = useSelectedVehicle()!
   const job = useJob((s) => s.job)
   return (
-    <SetupPage title="Install Firmware">
+    <SetupPage ref={arrive} title="Install Firmware">
       <div className="fwways">
         <Way title="Connected" text="You cannot load new firmware while connected via MAVLink. Please press the Disconnect button at top right to end the current MAVLink session and enable the firmware loading screen.">
           <Button onClick={() => void link.call('link.disconnect', { linkId: vehicle.linkId }).catch((e) => showError('Disconnect', e))}>Disconnect</Button>
@@ -122,7 +132,7 @@ function Connected() {
           <Button variant="danger-text" disabled={job?.state === 'running'} onClick={() => void updateBootloader({ key: vehicle.key, name: 'the connected vehicle' })}>Bootloader Update</Button>
         </Way>
       </div>
-      {job && <JobCard job={job} />}
+      <Comes of={job}>{(j) => <JobCard job={j} />}</Comes>
     </SetupPage>
   )
 }
@@ -130,9 +140,10 @@ function Connected() {
 export default function Firmware() {
   const vehicle = useSelectedVehicle()
   const open = useLinks((s) => vehicle !== undefined && s.links[vehicle.linkId]?.state === 'open')
-  return open ? <Connected /> : <Install />
+  const arrive = useArrive(open ? 'connected' : 'install', 0, 'y', 0)
+  return open ? <Connected arrive={arrive} /> : <Install arrive={arrive} />
 }
-function Install() {
+function Install({ arrive }: { arrive: Ref<HTMLDivElement> }) {
   const [release, setRelease] = useState<Release>('OFFICIAL')
   const [list, setList] = useState<FirmwareList>()
   const [problem, setProblem] = useState<string>()
@@ -161,17 +172,17 @@ function Install() {
     return v ? `V${v} ${releases[release]}` : list ? (release === 'BETA' ? 'No beta version' : 'Not available') : problem ? 'Not available' : 'Loading'
   }
   return (
-    <SetupPage title="Install Firmware" actions={<Segmented label="Release" look="panel" style={{ marginLeft: 'auto' }} value={release} onChange={setRelease}
+    <SetupPage ref={arrive} title="Install Firmware" actions={<Segmented label="Release" look="accent" style={{ marginLeft: 'auto' }} value={release} onChange={setRelease}
       options={[{ value: 'OFFICIAL', label: 'Stable' }, { value: 'BETA', label: 'Beta' }, { value: 'DEV', label: 'Dev', tip: 'List the development (latest) firmware' }]} />}>
-      {release === 'DEV' && <div className="fx g8 s12 yl"><Icon name="warn" size={15} />Built from the newest code, before it has been tested for a release. Install at your own risk.</div>}
-      {list?.old && <div className="fx g8 s12 yl"><Icon name="warn" size={15} />{`The list of firmware couldn't be downloaded now. This is the one from ${new Date(list.fetched).toLocaleDateString()}.`}</div>}
+      <Comes of={release === 'DEV'}>{() => <div className="fx g8 s12 yl"><Icon name="warn" size={15} />Built from the newest code, before it has been tested for a release. Install at your own risk.</div>}</Comes>
+      <Comes of={list?.old && list}>{(l) => <div className="fx g8 s12 yl"><Icon name="warn" size={15} />{`The list of firmware couldn't be downloaded now. This is the one from ${new Date(l.fetched).toLocaleDateString()}.`}</div>}</Comes>
       {/* keeps its line while something is installed, so that the vehicles stay where they are */}
-      <p className={cx('m0', problem ? 'yl' : 't2')} style={{ visibility: job ? 'hidden' : undefined }} role="status">{seen
+      <p className={cx('fwfound m0', problem ? 'yl' : 't2', job && 'away')} role="status"><span key={`${seen?.path}${problem}`} className="fwin">{seen
         ? `Found a board on ${portName(seen.path)}: ${seen.info.chip || 'unknown processor'}, board type ${seen.info.boardId}, revision ${seen.info.boardRevision}, bootloader ${seen.info.revision}`
-        : problem ?? 'Connect a flight controller to begin'}</p>
+        : problem ?? 'Connect a flight controller to begin'}</span></p>
       <Tiles label="Vehicle" press="button" least={230} value={tile}
         options={vehicleKinds.map((k) => ({
-          value: k.type, title: k.title, text: k.text, note: note(k.type), art: <svg viewBox="0 0 64 64" width={56} height={56} fill="currentColor">{k.icon}</svg>,
+          value: k.type, title: k.title, text: k.text, note: <span key={note(k.type)} className="fwin">{note(k.type)}</span>, art: <svg viewBox="0 0 64 64" width={56} height={56} fill="currentColor">{k.icon}</svg>,
           label: `${k.title}, ${note(k.type)}`, disabled: busy || !list?.versions[release][k.type],
         }))}
         onPick={(type) => {
@@ -179,7 +190,7 @@ function Install() {
           setTile(k.type)
           start(() => installTile(k, release, list!.versions[release][k.type]!))
         }} />
-      {job && <JobCard job={job} />}
+      <Comes of={job}>{(j) => <JobCard job={j} />}</Comes>
       {inBrowser && (
         <div className="fx g6 wrap s12">
           <AllowPort /><AllowPort kind="dfu" />

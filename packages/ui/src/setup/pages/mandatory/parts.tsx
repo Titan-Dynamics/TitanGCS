@@ -1,6 +1,6 @@
 /** What the Mandatory Hardware pages are made of. */
 import './mandatory.css'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode, type Ref } from 'react'
 import type { CommandResult } from '@tgcs/core/api/link.ts'
 import type { Write } from '@tgcs/core/setup/types.ts'
 import { Button, Card, cx, Icon, KeyValue, showError } from '../../../components/index.ts'
@@ -9,9 +9,9 @@ import { rebootAutopilot } from '../../../shell/commands.ts'
 import { desktop, useField, useParams, useSelectedKey, useSelectedVehicle, useVehicles } from '../../../stores/index.ts'
 
 /** `about`: a line under the title, as TP's CardPage has one. `width`: the most the page takes of a wide window, in px. */
-export function SetupPage({ title, about, width, warning, actions, children }: { title: string; about?: string; width?: number; warning?: string | undefined; actions?: ReactNode; children: ReactNode }) {
+export function SetupPage({ ref, title, about, width, warning, actions, children }: { ref?: Ref<HTMLDivElement>; title: string; about?: string; width?: number; warning?: string | undefined; actions?: ReactNode; children: ReactNode }) {
   return (
-    <div className="sp" style={width ? { maxWidth: width } : undefined}>
+    <div ref={ref} className="sp" style={width ? { maxWidth: width } : undefined}>
       <header className="sh"><h2 className="h1">{title}</h2>{actions}{warning && <span className="warning"><Icon name="warn" size={15} className="yl" />{warning}</span>}</header>
       {about && <p className="about sa">{about}</p>}
       {children}

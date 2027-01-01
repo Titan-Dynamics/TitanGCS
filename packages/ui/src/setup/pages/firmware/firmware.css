@@ -7,3 +7,11 @@
 .fwways>section{background:var(--p2);border-radius:var(--r3);padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px}
 .fwways p{font-size:12px;color:var(--t2);line-height:1.4;flex:1 1 auto}
 .fwfilters{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:12px}
+/* what comes and goes (Comes): no gap is left where nothing is, and what changes its words fades to the new ones */
+.fwfold{margin-top:calc(-1*var(--fold-gap,12px))}.fwfold>.fold-box>*{margin-top:var(--fold-gap,12px)}
+.fwjob{--fold-gap:10px}.fwjob .beside{--gap:12px}
+.fwin,.fwsteps,.fwsteps svg{animation:turn-fade-in var(--normal) var(--ease)}
+.fwsteps>span{transition:color var(--normal)}
+.fwfound{transition:opacity var(--normal) var(--ease),visibility var(--normal)}.fwfound.away{opacity:0;visibility:hidden}
+.fwways .btn{transition:opacity var(--normal) var(--ease),scale var(--quick) var(--ease),background-color var(--quick),filter var(--quick)}
+@media (prefers-reduced-motion:reduce){.fwin,.fwsteps,.fwsteps svg{animation:none}.fwfound,.fwways .btn{transition:none}}
