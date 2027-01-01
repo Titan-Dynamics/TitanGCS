@@ -68,7 +68,7 @@ export const shapes = {
   monitor: '<path d="M4 5h16v11H4zM2 20h20"/>',
   phone: '<path d="M7 3h10v18H7zM11 18h2"/>',
   // a cube that is open at every other corner, by the maintainer: `cube` is what 3D has
-  sitl: '<path d="M13.9 4.07L20 7.5v7.2M18.1 17.57L12 21l-6.1-3.43M4 14.7V7.5l6.1-3.43"/><path d="M7.4 9.4L12 12l4.6-2.6M12 12v5.3"/>',
+  sitl: '<path d="M14.19 2.88L21.2 6.83L21.2 15.1M19.02 18.41L12 22.35L4.99 18.41M2.8 15.1L2.8 6.83L9.81 2.88"/><path d="M6.71 9.01L12 12L17.29 9.01M12 12L12 18.09"/>',
   star: '<path d="M12 2.25L14.65 9.11L21.99 9.51L16.28 14.14L18.17 21.24L12 17.25L5.83 21.24L7.72 14.14L2.01 9.51L9.35 9.11z"/>',
   diamond: '<path d="M12 4.2 19.8 12 12 19.8 4.2 12z"/>',
   sun: '<circle cx="11.25" cy="11.25" r="4.5"/><path d="M11.25 0.75v3M11.25 18.75v3M0.75 11.25h3M18.75 11.25h3M6.45 6.45l-1.6-1.6M16.05 16.05l1.6 1.6M6.45 16.05l-1.6 1.6M16.05 6.45l1.6-1.6"/>',
