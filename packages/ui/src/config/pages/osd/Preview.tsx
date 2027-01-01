@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { captionOf } from '@tgcs/core/osd/captions.ts'
 import { DJI, NTSC_ROWS, onScreen, type Grid, type OsdItem } from '@tgcs/core/osd/config.ts'
 import { token, useTokens } from '../../../theme/tokens.ts'
@@ -6,7 +6,7 @@ import font from './clarity.png?url'
 
 /** The font's characters: 16 by 16 of 12 by 18 with a line between. TP OSDConfigurator clarity.png. */
 const W = 12, H = 18
-let sheet: Promise<HTMLCanvasElement> | undefined
+let sheet: Promise<HTMLCanvasElement> | undefined, loaded: HTMLCanvasElement | undefined
 const loadFont = () => (sheet ??= (async () => {
   const image = new Image()
   image.src = font
@@ -20,7 +20,7 @@ const loadFont = () => (sheet ??= (async () => {
   // only black and white are drawn: the gray is what is seen through
   for (let i = 0; i < p.length; i += 4) if (p[i] !== p[i + 1] || (p[i] !== 0 && p[i] !== 255)) p[i + 3] = 0
   g.putImageData(data, 0, 0)
-  return c
+  return (loaded = c)
 })())
 
 export interface PreviewProps {
@@ -41,7 +41,7 @@ export interface PreviewProps {
 /** A screen as the vehicle draws it; an item is dragged to its place. TP OSDConfigurator Visualizer.cs, LayoutControl.cs. */
 export function Preview({ items, grid, digital, names, width, accent, slots, value, selected, onSelect, onMove }: PreviewProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [image, setImage] = useState<HTMLCanvasElement>()
+  const [image, setImage] = useState(loaded)
   // drawn with every render, and so in a new theme's colors
   useTokens((s) => s.all)
   const drag = useRef<{ name: string; dx: number; dy: number }>(undefined)
@@ -53,7 +53,8 @@ export function Preview({ items, grid, digital, names, width, accent, slots, val
     const { text, offset } = captionOf(item, names, slots), lines = text.split('\n')
     return { item, lines, x: (value(item.x) ?? 0) - offset, y: value(item.y) ?? 0, width: Math.max(1, ...lines.map((l) => l.length)) }
   })
-  useEffect(() => {
+  // before it is seen: it has its new size by then, and would be the old picture stretched to it
+  useLayoutEffect(() => {
     const sees = { skyTop: token('osdPreview.skyTop'), skyBottom: token('osdPreview.skyBottom'), groundTop: token('osdPreview.groundTop'), groundBottom: token('osdPreview.groundBottom'), line: token('osdPreview.line') }
     const c = canvas.current, g = c?.getContext('2d')
     if (!c || !g || !image) return

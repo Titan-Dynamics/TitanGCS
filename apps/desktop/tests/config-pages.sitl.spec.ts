@@ -22,9 +22,9 @@ test('a copter: tuned, fenced, and its files', async ({ page, sitl, started }) =
   await connect(page, sitl)
   await resize(page, 1440, 900)
 
-  await test.step('Extended Tuning waits for Write Params, with roll and pitch locked', async () => {
+  await test.step('Extended Tuning waits for Write, with roll and pitch locked', async () => {
     await config(page, 'Extended Tuning')
-    const write = page.getByRole('button', { name: 'Write Params', exact: true })
+    const write = page.getByRole('button', { name: 'Write', exact: true })
     await expect(write).toBeDisabled()
     await expect(page.getByRole('checkbox', { name: 'Lock pitch and roll' })).toBeChecked()
     await type(page, 'Rate roll P', '0.15')
@@ -114,6 +114,7 @@ test.describe('a plane with an OSD', () => {
     await connect(page, sitl)
     await resize(page, 1440, 900)
     await config(page, 'Onboard OSD')
+    await page.getByRole('checkbox', { name: 'Write changes live' }).click()
     // its settings are the first tab, and each screen one after it
     await page.getByRole('tab', { name: 'Screen 1' }).click()
     const items = page.getByRole('listbox', { name: 'Screen 1 items' })

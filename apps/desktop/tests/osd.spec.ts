@@ -10,6 +10,10 @@ test('the OSD\'s settings and its screens are tabs; a screen has its settings in
   const bar = page.getByRole('button', { name: 'Refresh', exact: true }).locator('..')
   await expect(bar.getByRole('button')).toHaveText(['Refresh', 'Write', 'Discard Changes'])
   await expect(page.getByRole('button', { name: 'Write', exact: true })).toBeDisabled()
+  // each change goes by itself until that is turned off
+  const live = page.getByRole('checkbox', { name: 'Write changes live' })
+  await expect(live).toBeChecked()
+  await live.click()
   await expect(page.getByRole('tab')).toHaveText(['Settings', 'Screen 1', 'Screen 2'])
 
   // the OSD's own settings, one table

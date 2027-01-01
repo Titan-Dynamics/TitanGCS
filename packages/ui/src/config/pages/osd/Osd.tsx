@@ -1,6 +1,7 @@
 import './osd.css'
 import '../tuning/tuning.css'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { OsdSlot } from '@tgcs/core/api/osd.ts'
 import { ANALOG, osdConfig, pasteLayout, screenGrid, screenInUse, slotOf, type OsdItem, type OsdScreen } from '@tgcs/core/osd/config.ts'
 import { describeOsd, osdStep, osdWithin, showsWhat } from '@tgcs/core/osd/describe.ts'
@@ -114,7 +115,7 @@ function Place({ item, waiting: w }: { item: OsdItem; waiting: Waiting }) {
  * list of them, where each is shown or hidden and placed, with a bar between the two sides. The preview is at the screen's own
  * resolution. TP Controls/Osd/OsdScreenView.cs.
  */
-function Screen({ screen, waiting: w, slots, copied, onCopy }: { screen: OsdScreen; waiting: Waiting; /** undefined until the vehicle has said */ slots: ReadonlyMap<string, string> | undefined; copied: OsdScreen | undefined; onCopy(): void }) {
+function Screen({ screen, waiting: w, live, slots, copied, onCopy }: { screen: OsdScreen; waiting: Waiting; live: boolean; /** undefined until the vehicle has said */ slots: ReadonlyMap<string, string> | undefined; copied: OsdScreen | undefined; onCopy(): void }) {
   const [names, setNames] = useSetting('OSDItemNames', false)
   const [picked, setPicked] = useState<string>()
   const [search, setSearch] = useState('')
@@ -143,7 +144,8 @@ function Screen({ screen, waiting: w, slots, copied, onCopy }: { screen: OsdScre
     if (!el) return
     const read = () => setRoom((r) => (r.width === el.clientWidth && r.height === el.clientHeight ? r : { width: el.clientWidth, height: el.clientHeight }))
     read()
-    const watch = new ResizeObserver(read)
+    // at once: a frame later the preview would be seen in the size that it had
+    const watch = new ResizeObserver(() => flushSync(read))
     watch.observe(el)
     return () => watch.disconnect()
   }, [inUse])
@@ -152,7 +154,7 @@ function Screen({ screen, waiting: w, slots, copied, onCopy }: { screen: OsdScre
   if (!inUse) return (
     <div className="osd-screen">
       <Strip screen={screen} waiting={w} names={undefined} />
-      <p className="t2">Its items are here once it is in use. Tick Use this screen, then press Write and Refresh.</p>
+      <p className="t2">{live ? 'Its items are here once it is in use. Tick Use this screen, then press Refresh.' : 'Its items are here once it is in use. Tick Use this screen, then press Write and Refresh.'}</p>
     </div>
   )
   const move = (i: OsdItem, x: number, y: number) => w.set([[i.x, x], [i.y, y]])
@@ -205,7 +207,7 @@ const LIVE_MS = 400
 function Osd({ vehicle }: { vehicle: string }) {
   const w = useChanges()
   const armed = useField<boolean>('armed', false)
-  const [live, setLive] = useSetting('OSDWriteLive', false)
+  const [live, setLive] = useSetting('OSDWriteLive', true)
   const [tab, setTab] = useState('settings')
   const [copied, setCopied] = useState<OsdScreen>()
   const [slots, setSlots] = useState<readonly OsdSlot[]>()
@@ -282,7 +284,7 @@ function Osd({ vehicle }: { vehicle: string }) {
         if (/^screen[56]$/.test(id) && !slots && !asking) void readSlots()
       }} />
       <div className="osd-tab" role="tabpanel" aria-label={screen?.name ?? 'Settings'}>
-        {screen ? <Screen key={screen.number} screen={screen} waiting={w} slots={slotNames} copied={copied} onCopy={() => setCopied(screen)} /> : (
+        {screen ? <Screen screen={screen} waiting={w} live={live} slots={slotNames} copied={copied} onCopy={() => setCopied(screen)} /> : (
           <div className="osd-all">
             <Settings label="OSD settings" names={config.options} waiting={w} />
             {config.screens.length === 0 && <p className="t2">Its screens are here once its type is set and the vehicle has restarted.</p>}
