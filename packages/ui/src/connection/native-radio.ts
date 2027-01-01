@@ -8,6 +8,8 @@ export type NativeOpen = { kind: 'usb'; device: string; port: number; baud: numb
 export interface NativeHost {
   list(): Promise<{ ports: NativePort[]; addresses: string[] }>
   open(what: NativeOpen, onData: (d: Uint8Array) => void, onGone: (why: string) => void): Promise<{ write(d: Uint8Array): Promise<void>; close(): Promise<void> }>
+  /** Puts a file where the person wants it: the data for the name they gave it, which it answers, or null where they want none. */
+  save(name: string, dataFor: (as: string) => Blob): Promise<string | null>
   /** something was plugged in or out */
   onUsb(changed: () => void): void
   keepRunning(on: boolean, text: string): Promise<void>

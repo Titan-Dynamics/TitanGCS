@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest'
-import { mount, setRoot } from '../src/files.ts'
+import { isPicked, mount, setRoot } from '../src/files.ts'
 import { createWriteStream, existsSync } from '../src/shims/fs.ts'
 import { appendFile, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from '../src/shims/fs-promises.ts'
 import { once } from '../src/shims/events.ts'
@@ -57,6 +57,7 @@ test('a picked file has a path while the page is open; what is written beside it
   await writeFile('/picked/p1/flight.kml', 'kml')
   expect(await readFile('/picked/p1/flight.kml', 'utf8')).toBe('kml')
   expect(await readdir('/picked/p1')).toEqual(['dropped.bin', 'flight.bin', 'flight.kml'])
+  expect(['flight.bin', 'flight.kml'].map((name) => isPicked(`/picked/p1/${name}`))).toEqual([true, false])
   await expect(readFile('/picked/p2/flight.bin')).rejects.toMatchObject({ code: 'ENOENT' })
 })
 
@@ -66,6 +67,7 @@ test('a picked folder is written to itself', async () => {
   await mkdir('/picked/p3/photos/geotagged')
   await writeFile('/picked/p3/photos/geotagged/1.jpg', 'x')
   expect((folder.all.get('geotagged') as FakeFolder).all.has('1.jpg')).toBe(true)
+  expect(isPicked('/picked/p3/photos/geotagged/1.jpg')).toBe(true)
 })
 
 test('a file is read and written here and there', async () => {

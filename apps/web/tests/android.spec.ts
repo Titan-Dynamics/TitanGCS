@@ -4,9 +4,13 @@ import { expect, test } from './app.ts'
 
 /** Runs before the page's own code: what apps/mobile/src/main.ts puts there, and none of what a web view has not. */
 function webView(): void {
-  const nothing = async () => undefined
-  Object.assign(globalThis, { tgcsNative: {
+  const nothing = async () => undefined, saved: [string, string][] = []
+  Object.assign(globalThis, { saved, tgcsNative: {
     list: async () => ({ ports: [], addresses: [] }), open: async () => { throw new Error('Nothing is plugged in.') }, onUsb() {}, keepRunning: nothing, keepScreenOn: nothing, colorBars: nothing,
+    save: async (name: string, dataFor: (as: string) => Blob) => {
+      saved.push([name, await dataFor(name).text()])
+      return name
+    },
   } })
   for (const name of ['serial', 'usb', 'bluetooth', 'wakeLock']) Reflect.deleteProperty(Navigator.prototype, name)
   for (const name of ['speechSynthesis', 'showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker']) Reflect.deleteProperty(window, name)
@@ -45,6 +49,23 @@ test.describe('the Android app on a tablet', () => {
     await expect(ekf.getByRole('button', { name: 'Close' })).toBeVisible()
     await expect(ekf.getByRole('button', { name: 'Pop Out' })).toHaveCount(0)
     expect(page.context().pages()).toHaveLength(1)
+  })
+  test('saves a file by Android’s own window, and opens one of any kind', async ({ app: { page, url } }) => {
+    await open(page, url)
+    await page.getByRole('button', { name: 'SETTINGS', exact: true }).click()
+    await page.getByRole('button', { name: 'Open Folder' }).click()
+    const files = page.getByRole('dialog', { name: 'Files', exact: true })
+    await expect(files.getByRole('button', { name: 'Add a Folder…' })).toHaveCount(0)
+    await files.getByRole('button', { name: 'Download theme.schema.json' }).click()
+    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { saved: [string, string][] }).saved.map(([name, text]) => [name, text.includes('$schema')]))).toEqual([['theme.schema.json', true]])
+    await files.getByRole('button', { name: 'Close' }).click()
+    // with endings Android knows none of, its window closes the app
+    await page.getByRole('button', { name: 'TOOLS' }).click()
+    await page.getByRole('button', { name: 'Open: Review Log [Legacy]' }).click()
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Load A Log' }).click()])
+    expect(await chooser.element().getAttribute('accept') ?? '').toBe('')
+    await chooser.setFiles({ name: 'picked.param', mimeType: 'application/octet-stream', buffer: Buffer.from('NOT_A_LOG,1\n') })
+    await expect(page.getByRole('dialog').filter({ hasText: 'picked.param' }).first()).toBeVisible()
   })
   test('has nothing that needs a folder of the tablet', async ({ app: { page, url } }) => {
     await open(page, url)

@@ -1,4 +1,5 @@
 /** The browser's windows for choosing files, and what is chosen as a path that the workers can open too. */
+import { native } from '@tgcs/ui/connection/native-radio.ts'
 import { mount, type Picked } from './files.ts'
 
 export interface Filter { name: string; extensions: readonly string[] }
@@ -10,7 +11,8 @@ interface Pickers {
   showSaveFilePicker(o: { suggestedName: string; types?: PickerType[]; id?: string }): Promise<Handle>
   showDirectoryPicker(o: { mode: 'readwrite'; id?: string }): Promise<FileSystemDirectoryHandle>
 }
-const pickers = window as unknown as Partial<Pickers>
+/** not Android's web view's, which has them in some versions, where they fail */
+const pickers = native() ? {} : window as unknown as Partial<Pickers>
 
 /** The browser takes letters, digits and a few signs, 16 of them at most. One for any file is the browser's own "All files". */
 export function typesOf(filters: readonly Filter[]): PickerType[] {
@@ -29,11 +31,11 @@ async function orNull<T>(work: Promise<T>): Promise<T | null> {
   }
 }
 
-/** Where the browser has no such window (Firefox, Safari): a plain file input. */
+/** Where the browser has no such window (Firefox, Safari): a plain file input. Android's for any file: it knows no such endings, and with those alone Capacitor's window crashes the app. */
 function byInput(filters: readonly Filter[], multiple: boolean): Promise<File[] | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input')
-    Object.assign(input, { type: 'file', multiple, accept: typesOf(filters).flatMap((t) => Object.values(t.accept).flat()).join() })
+    Object.assign(input, { type: 'file', multiple, accept: native() ? '' : typesOf(filters).flatMap((t) => Object.values(t.accept).flat()).join() })
     input.onchange = () => resolve([...(input.files ?? [])])
     input.oncancel = () => resolve(null)
     input.click()
@@ -55,13 +57,16 @@ export async function pickSave(name: string, filters: readonly Filter[]): Promis
     throw e
   }
 }
-/** Into the browser's own folder for downloads. */
-export function download(name: string, data: Blob): void {
+/** Into the browser's own folder for downloads; the Android app asks where to. Its name there, or null where it was not wanted. */
+export async function download(name: string, dataFor: (as: string) => Blob): Promise<string | null> {
+  const app = native()
+  if (app) return app.save(name, dataFor)
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(data)
+  a.href = URL.createObjectURL(dataFor(name))
   a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
+  return name
 }
 
 /** Gives picked files a path. The workers know of it before anybody is told it. */

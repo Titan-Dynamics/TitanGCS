@@ -73,14 +73,13 @@ export function serveDesktop(port: Port, win: Window, { settings, mounts, lines,
     'file.save': async ({ name, filters, text, byExtension, data }) => {
       const to = await pickSave(name, filters)
       if (to === null) return null
-      const as = to?.name ?? name
-      const blob = new Blob([(data as Uint8Array<ArrayBuffer> | undefined) ?? byExtension?.[path.extname(as).slice(1).toLowerCase()] ?? text])
+      const dataFor = (as: string) => new Blob([(data as Uint8Array<ArrayBuffer> | undefined) ?? byExtension?.[path.extname(as).slice(1).toLowerCase()] ?? text])
       if (!to) {
-        download(as, blob)
-        return { path: as }
+        const as = await download(name, dataFor)
+        return as === null ? null : { path: as }
       }
       const out = await to.createWritable()
-      await out.write(blob)
+      await out.write(dataFor(to.name))
       await out.close()
       return { path: (await mounts.add([to])).paths[0]! }
     },
