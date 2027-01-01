@@ -21,6 +21,7 @@
 .btn.busy:disabled{opacity:1;color:var(--t2)}
 .btn .count{background:var(--k);color:var(--t1);border-radius:var(--r3);padding:0 6px;margin-left:2px;font-weight:var(--w6)}
 .ib{width:30px;height:30px;border-radius:var(--r-fld);display:inline-flex;align-items:center;justify-content:center;color:var(--t2);flex:none}
+.ib.sm{width:26px;height:26px;border-radius:var(--r2)}
 .ib.f{background:var(--p3);color:var(--t1);box-shadow:var(--line)}
 .ib:hover:not(:disabled){background:var(--p3);color:var(--t1)}
 .ib.f:hover:not(:disabled){background:var(--p4)}

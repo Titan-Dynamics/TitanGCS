@@ -119,7 +119,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
             <Line label="Coordinates"><Select label="Coordinates" onCard value={coordSystem(system)} onChange={setSystem} width={110} options={COORD_SYSTEMS.map((v) => ({ value: v, label: v }))} /></Line>
             <div className="fx g6 wrap">
               <Button className="grow" onClick={() => void openCache()}>Cache folder</Button>
-              <Button className="grow" onClick={() => { onClose(); showWindow('offline-maps') }}>Offline maps</Button>
+              <Button className="grow" variant="accent" onClick={() => { onClose(); showWindow('offline-maps') }}>Offline maps</Button>
             </div>
           </Group>
           <Group title="Weather" info="Sends map locations to Open-Meteo and RainViewer (both non-commercial use only) and NASA or EUMETSAT. Clouds are from satellites, up to an hour old, and rain from radars, up to 45 minutes old, or a forecast where there are none. Decorative clouds are made up. Lightning is not measured. Wind is NOAA's forecast: on Auto it is higher the further out the map is.">

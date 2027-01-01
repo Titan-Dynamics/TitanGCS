@@ -106,7 +106,7 @@ test('an area is picked with Alt, downloaded, exported, deleted and imported aga
   await ask.getByRole('button', { name: 'Download' }).click()
 
   const win = page.getByRole('dialog', { name: 'Offline Maps', exact: true })
-  const row = win.getByRole('row', { name: /Field/ })
+  const row = win.getByRole('option', { name: /Field/ })
   await expect(row).toContainText('100%')
   await expect(row).toContainText('12-16')
   await expect(win.getByText(/^Cache: [\d,]+ tiles, /)).toBeVisible()
@@ -135,7 +135,7 @@ test('an area is picked with Alt, downloaded, exported, deleted and imported aga
   await win.getByRole('button', { name: 'Rename' }).click()
   await page.getByRole('textbox', { name: 'Name:' }).fill('Paddock')
   await page.getByRole('dialog', { name: 'Rename area' }).getByRole('button', { name: 'Rename' }).click()
-  await expect(win.getByRole('row', { name: /Paddock/ })).toBeVisible()
+  await expect(win.getByRole('option', { name: /Paddock/ })).toBeVisible()
 
   // TP's Ctrl+X
   await win.getByRole('button', { name: 'Close' }).click()
@@ -156,7 +156,7 @@ test('an area is picked with Alt, downloaded, exported, deleted and imported aga
   await away(page)
   await resize(page, 900, 640)
   await openTool(page, 'Offline Maps')
-  await expect(win.getByRole('row', { name: /Paddock/ })).toBeVisible()
+  await expect(win.getByRole('option', { name: /Paddock/ })).toBeVisible()
   await shot(page, 'maps-offline-light-narrow')
 })
 
@@ -202,7 +202,7 @@ test('Offline Maps downloads what its own map shows, which opens where FLY is, a
   await highest.press('Tab')
   await shot(page, 'maps-download-own')
   await ask.getByRole('button', { name: 'Download' }).click()
-  const row = win.getByRole('row', { name: /^Area / })
+  const row = win.getByRole('option', { name: /^Area / })
   await expect(row).toContainText('1-17')
   await expect(row).toContainText('100%')
   await shot(page, 'maps-offline-one')

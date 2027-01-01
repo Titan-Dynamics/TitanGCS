@@ -1,6 +1,5 @@
 /* its boxes as those of SETTINGS and Map settings, on the ground they have there */
 .win:has(>.wb>.tools) { --under: var(--k); background: var(--k); }
-.wt > .el:has(.tools-search) { overflow: visible; margin-left: 8px; }
 .tools { display: flex; flex-direction: column; gap: 10px; }
 .wb > .tools { height: min(720px, calc(100vh - 130px)); min-height: 260px; }
 .tools-cols { flex: 1 1 0; min-height: 0; overflow: auto; scrollbar-gutter: stable; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 6px; }

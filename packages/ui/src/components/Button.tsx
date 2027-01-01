@@ -46,14 +46,16 @@ export interface IconButtonProps extends ButtonBase {
   /** its name, for screen readers and as the tooltip */
   label: string
   iconSize?: number
+  /** as high as a small Button */
+  small?: boolean
   /** with a fill, for one that stands among fields */
   filled?: boolean
   /** for a toggle */
   pressed?: boolean
 }
-export function IconButton({ icon, label, iconSize = 16, filled, pressed, className, ...rest }: IconButtonProps) {
+export function IconButton({ icon, label, small, iconSize = small ? 14 : 16, filled, pressed, className, ...rest }: IconButtonProps) {
   return (
-    <button type="button" data-part="icon-button" className={cx('ib', filled && 'f', className)} aria-label={label} data-tip={label} aria-pressed={pressed} {...rest}>
+    <button type="button" data-part="icon-button" className={cx('ib', small && 'sm', filled && 'f', className)} aria-label={label} data-tip={label} aria-pressed={pressed} {...rest}>
       <Icon name={icon} size={iconSize} />
     </button>
   )

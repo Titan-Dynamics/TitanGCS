@@ -13,7 +13,7 @@ const group = 'Maps & Terrain' as const
 
 export const windows: AppWindow[] = [
   {
-    id: 'offline-maps', title: 'Offline Maps', width: 640, keywords: 'download prefetch mappack area export import cache tiles', View: later(() => import('./OfflineMaps.tsx')),
+    id: 'offline-maps', title: 'Offline Maps', width: 640, keywords: 'download prefetch mappack area export import cache tiles', View: later(() => import('./OfflineMaps.tsx')), Head: later(() => import('./CacheSize.tsx')),
     tool: { group, text: 'Download map areas, and move them between computers' },
   },
   { id: 'map-cache', title: 'Map Cache', width: 720, keywords: 'gmapcache tiles disk space remove clear', View: later(() => import('./MapCache.tsx')), tool: { group, text: 'What the map cache holds, and removing it' } },

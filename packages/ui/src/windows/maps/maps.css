@@ -1,11 +1,9 @@
-.offline-maps .areas { max-height: 300px; overflow: auto; outline-offset: 2px; }
-.offline-maps .head { position: sticky; top: 0; z-index: 1; padding: 4px 10px; background: var(--p2); }
-.offline-maps .head > *, .offline-maps .row > * { flex: none; }
-.offline-maps .head > .grow, .offline-maps .row > .grow { flex: 1 1 0; min-width: 0; }
-.offline-maps .row { cursor: default; user-select: none; }
-.offline-maps .preview { width: 170px; height: 170px; display: grid; place-items: center; border-radius: var(--r3); overflow: hidden; background: var(--p1); }
-.offline-maps .preview > div { display: grid; }
-.offline-maps .preview i { position: relative; box-shadow: 0 0 0 .5px color-mix(in srgb,var(--tk-map-casing) 55%,transparent); aspect-ratio: 1; overflow: hidden; }
+.offline-maps .areas { max-height: min(440px, 60vh); overflow: auto; outline-offset: 2px; }
+.offline-maps .card { gap: 12px; padding: 8px 12px 8px 8px; cursor: default; user-select: none; }
+.offline-maps .preview { position: relative; flex: none; width: 88px; height: 88px; display: grid; place-items: center; border-radius: var(--r2); overflow: hidden; background: var(--p1); }
+.offline-maps .seld .preview { background: var(--tk-selection-mark); }
+.offline-maps .preview > div { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: grid; }
+.offline-maps .preview i { position: relative; aspect-ratio: 1; overflow: hidden; }
 .offline-maps .preview .gap { background: repeating-linear-gradient(45deg, var(--p3) 0 5px, var(--p1) 5px 10px); }
 .offline-maps .preview img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .offline-maps > .empty { padding: 12px 24px; }
