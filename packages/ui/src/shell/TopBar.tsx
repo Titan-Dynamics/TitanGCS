@@ -30,7 +30,7 @@ export function TopBar({ panelOpen, onTogglePanel }: { panelOpen: boolean; onTog
       <JoystickChip />
       <span className="grow" />
       <LayoutButton />
-      <IconButton icon="search" label={`Search everything, ${key}`} iconSize={22} className="bare" disabled={!search} onClick={search} />
+      <IconButton icon="search" label={`Search everything, ${key}`} iconSize={20} className="bare" disabled={!search} onClick={search} />
       <ConnectionChip vehicle={vehicle} open={panelOpen} onClick={onTogglePanel} />
     </header>
   )
