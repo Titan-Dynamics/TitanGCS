@@ -33,9 +33,9 @@ interface Tile { /** what the choice of it is kept as (SITL_Vehicle), wherever i
 const tiles: readonly Tile[] = [
   { id: 1, name: 'Plane', about: 'Fixed wing', vehicle: 'plane', model: '', swarm: true, picture: planePicture },
   { id: 0, name: 'Copter', about: 'Quad, hexa, octa', vehicle: 'copter', model: '', swarm: true, picture: copterPicture },
-  { id: 2, name: 'Rover', about: 'Car', vehicle: 'rover', model: '', swarm: true, picture: roverPicture },
+  { id: 2, name: 'Rover', about: 'Surface vehicle', vehicle: 'rover', model: '', swarm: true, picture: roverPicture },
   { id: 3, name: 'Heli', about: 'Traditional', vehicle: 'copter', model: 'heli', picture: heliPicture },
-  { id: 4, name: 'QuadPlane', about: 'Vertical take-off', vehicle: 'plane', model: 'quadplane', picture: quadPlanePicture },
+  { id: 4, name: 'VTOL', about: '4+1 quadplane', vehicle: 'plane', model: 'quadplane', picture: quadPlanePicture },
   { id: 5, name: 'Boat', about: 'Surface vessel', vehicle: 'rover', model: 'motorboat', picture: boatPicture },
 ]
 
