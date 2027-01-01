@@ -17,7 +17,7 @@ const files = (app: ElectronApplication, path: string) => app.evaluate(({ dialog
 }, path)
 /** Pressed in another test, which looks at more of it. */
 const elsewhere: Record<string, string> = {
-  'Everywhere F12': 'connections.spec', 'Everywhere Ctrl+T': 'connections.spec', 'Everywhere Alt+H': 'video.spec',
+  'Everywhere F12': 'connections.spec', 'Everywhere Ctrl+T': 'connections.spec', 'Everywhere Alt+H': 'video.spec', 'Map Alt+Drag': 'maps.spec',
   'Layout editor Ctrl+Z': 'fly-layout.spec', 'Layout editor Ctrl+Y': 'fly-layout.spec', 'Layout editor Ctrl+Shift+Z': 'fly-layout.spec', 'Layout editor Escape': 'fly-layout.spec',
 }
 const done = new Set<string>() // a test that fails starts a new process, where the ones before it are not known
@@ -38,14 +38,14 @@ test('those that work everywhere', async ({ started: { page } }) => {
   const views = page.getByRole('radiogroup', { name: 'View' }), hud = page.getByRole('checkbox', { name: 'HUD', exact: true })
   // once the map is back with its vehicle, which the views that go with it wait for
   await expect(views.getByRole('radio', { name: 'Chase', exact: true })).toBeEnabled()
-  await press(page, '3D map', 'Alt+F', 'Alt+f')
+  await press(page, 'Map', 'Alt+F', 'Alt+f')
   await expect(views.getByRole('radio', { name: 'FPV', exact: true })).toBeChecked()
   const shown = await hud.isChecked()
   await page.keyboard.press('Alt+h')
   await page.waitForTimeout(200)
   await expect(hud).toBeChecked({ checked: shown })
   await page.keyboard.press('Alt+h')
-  await press(page, '3D map', 'Alt+F', 'Alt+f')
+  await press(page, 'Map', 'Alt+F', 'Alt+f')
   await expect(views.getByRole('radio', { name: 'Chase', exact: true })).toBeChecked()
   // each opens its window, in the page
   for (const [keys, title] of [['Ctrl+J', 'Joystick'], ['Ctrl+F', 'Tools'], ['Ctrl+G', 'NMEA'], ['Ctrl+L', 'LRH Dashboard'], ['Ctrl+Shift+L', 'Spectrogram'], ['Ctrl+X', 'Map Cache'], ['Ctrl+W', 'Propagation']] as const) {

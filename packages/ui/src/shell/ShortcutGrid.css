@@ -1,0 +1,11 @@
+.shortcuts-title { margin: 24px 0 16px; }
+/* a place's shortcuts stay together, in as many columns as there is room for */
+.shortcuts { columns: 380px; column-gap: 32px; }
+.shortcuts > section { break-inside: avoid; padding-bottom: 16px; }
+.shortcuts h3 { margin: 0 0 4px; text-transform: uppercase; letter-spacing: .05em; }
+.shortcuts dl { margin: 0; }
+.shortcuts dl > div { display: flex; gap: 8px; align-items: center; min-height: 28px; padding: 2px 0; }
+.shortcuts dt { flex: none; }
+.shortcuts dd { margin: 0; min-width: 0; }
+.shortcuts i { padding: 0 3px; font-style: normal; font-size: 11px; color: var(--t3); }
+.shortcuts .kbd { display: inline-block; min-width: 22px; padding: 2px 7px; text-align: center; font: inherit; font-size: 12px; color: var(--t1); border: 1px solid color-mix(in srgb, var(--t3) 45%, transparent); border-bottom-width: 2px; }

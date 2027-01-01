@@ -15,7 +15,7 @@ describe('the list of keyboard shortcuts', () => {
     const line = (s: { keys: string; text: string }) => `${s.keys}: ${s.text}`
     const tab = (s: { keys: string }) => /^Ctrl\+\d$/.test(s.keys)
     expect(used.filter(tab)).toHaveLength(10)
-    expect([...new Set(used.filter((s) => !tab(s)).map(line))].sort()).toEqual(shortcutList.filter((s) => !s.keys.includes(' to ')).map(line).sort())
+    expect([...new Set(used.filter((s) => !tab(s)).map(line))].sort()).toEqual(shortcutList.filter((s) => !/ to |Drag/.test(s.keys)).map(line).sort())
   })
   it("shows a Mac's own keys there", () => {
     expect([keysText('Ctrl+Shift+W', true), keysText('Ctrl+Shift+W', false), keysText('F2', true)]).toEqual(['⌘ ⇧ W', 'Ctrl Shift W', 'F2'])

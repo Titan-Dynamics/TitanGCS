@@ -136,7 +136,7 @@ export default function Planner() {
         </div>
         <div className="col"><SpeechCard /><StorageCard />{!inBrowser && <UpdatesCard />}</div>
       </div>
-      {!finger && <><h2 className="h2">Keyboard shortcuts</h2><ShortcutGrid columns={4} /></>}
+      {!finger && <><h2 className="h2 shortcuts-title">Keyboard shortcuts</h2><ShortcutGrid /></>}
     </>
   )
 }

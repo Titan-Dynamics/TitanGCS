@@ -210,7 +210,7 @@ function ViewSwitch({ vehicle, children }: { vehicle: boolean; children?: ReactN
   // does where it is turned on: the one that was set, or the one there is without
   const [traffic, setTraffic] = useSetting('enableadsb', false)
   // TP's key of its 3D map
-  useShortcut('Alt+F', 'Look from the vehicle, and back', () => { if (vehicle) setMode(mode === 'fpv' ? 'chase' : 'fpv') })
+  useShortcut('Alt+F', 'Toggle FPV mode', () => { if (vehicle) setMode(mode === 'fpv' ? 'chase' : 'fpv') })
   // from above alone, with Limited
   const limited = useLimited()
   return (

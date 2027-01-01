@@ -1,12 +1,40 @@
+import './ShortcutGrid.css'
+import { Fragment } from 'react'
 import { keysText, shortcutList } from './shortcut-list.ts'
 
-export const ShortcutGrid = ({ columns }: { columns: number }) => (
-  <div role="list" aria-label="Keyboard shortcuts" style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill,minmax(max(220px,${100 / columns - 2}%),1fr))`, gap: '8px 16px' }}>
-    {shortcutList.map((s) => (
-      <div key={s.where + s.keys} role="listitem" className="fx g8" data-tip={s.where}>
-        <span className="kbd" style={{ minWidth: 52, textAlign: 'center' }}>{keysText(s.keys)}</span>
-        <span className="col" style={{ minWidth: 0 }}><span className="t2">{s.text}</span>{s.where !== 'Everywhere' && <span className="t3 s12">{s.where}</span>}</span>
-      </div>
+/** By where they work, in the list's order. Keys that do the same there share a line: Delete / Backspace. */
+const places = new Map<string, Map<string, string[]>>()
+for (const { where, keys, text } of shortcutList) {
+  const lines = places.get(where) ?? new Map<string, string[]>()
+  places.set(where, lines.set(text, [...(lines.get(text) ?? []), keys]))
+}
+
+/** Each key as it is on the keyboard: Ctrl + Shift + Z, and Ctrl + 1 – 0. */
+const Keys = ({ keys }: { keys: string }) => (
+  <span className="nw">
+    {keys.split('+').map((part, i) => (
+      <Fragment key={part}>
+        {i > 0 && <i>+</i>}
+        {part.split(' to ').map((key, n) => <Fragment key={key}>{n > 0 && <i>–</i>}<kbd className="kbd" translate="no">{keysText(key)}</kbd></Fragment>)}
+      </Fragment>
+    ))}
+  </span>
+)
+
+export const ShortcutGrid = () => (
+  <div className="shortcuts">
+    {[...places].map(([where, lines]) => (
+      <section key={where} aria-label={where}>
+        <h3 className="cap">{where}</h3>
+        <dl>
+          {[...lines].map(([text, all]) => (
+            <div key={text}>
+              <dt>{all.map((keys, i) => <Fragment key={keys}>{i > 0 && <i>/</i>}<Keys keys={keys} /></Fragment>)}</dt>
+              <dd className="t2">{text}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     ))}
   </div>
 )
