@@ -1,4 +1,4 @@
-// The shapes in spec/design/icons, drawn on 24 x 24 and stroked in the text's color; td-mark has its own box (Icon.tsx).
+// The app's icons, drawn on 24 x 24 and stroked in the text's color; td-mark has its own box (Icon.tsx).
 // One drawn anew is drawn for 16 px, where 1.5 units are a pixel: its lines on pixels' centres ((n + 0.5) * 1.5) and a
 // pixel or two clear inside each shape, or it blurs into a blot (net, radio, setup, grid, sun).
 export const shapes = {

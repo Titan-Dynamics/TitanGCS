@@ -1,4 +1,4 @@
-/** A command goes to the vehicle it was asked for, and nothing starts after a Stop. docs/parity/safety.md */
+/** A command goes to the vehicle it was asked for, and nothing starts after a Stop. docs/safety.md */
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'

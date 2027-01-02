@@ -3,7 +3,7 @@ import { buzz } from '../../components/Slide.tsx'
 import { useMap, type LngLat } from '../../map/MapView.tsx'
 import { useForm } from '../../stores/form.ts'
 
-/** Held this long the map has its commands; a finger that moved this far first is dragging it. spec/docs/13-mobile.md */
+/** Held this long the map has its commands; a finger that moved this far first is dragging it. docs/mobile.md */
 const HELD = 450, MOVED = 12
 
 /** Press and hold on the map, in place of the right-click. */

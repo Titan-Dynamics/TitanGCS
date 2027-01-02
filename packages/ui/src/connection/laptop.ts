@@ -1,4 +1,4 @@
-/** Joined to a laptop: its vehicles take the place of this device's own link host. spec/docs/13-mobile.md, "With the laptop" */
+/** Joined to a laptop: its vehicles take the place of this device's own link host. docs/adr/0017-joined-devices.md */
 import { create } from 'zustand'
 import type { Port } from '@tgcs/core/rpc/index.ts'
 import { hex, readJoinLink, unhex, words, type JoinCode, type Role } from '@tgcs/core/share/session.ts'

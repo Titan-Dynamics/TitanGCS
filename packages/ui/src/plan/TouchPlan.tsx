@@ -18,7 +18,7 @@ import { PlanMap } from './PlanMap.tsx'
 import { setPlanSettings } from './state.ts'
 import { readPlan, writePlan } from './transfer.tsx'
 
-/** The map, and the list under it or beside it. spec/reference/mobile/html/Plan.html, PlanAdd.html, TabletPlan.html */
+/** The map, and the list under it or beside it. docs/mobile.md */
 export function TouchPlan({ profile }: { profile: MissionProfile | undefined }) {
   const { adding, settings } = useTouchPlan(), { upright } = useForm(), ask = useTouchState((s) => s.ask), v = usePlan().vehicle, can = useCanSend(v)
   const [tall, setTall] = useState(false)

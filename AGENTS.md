@@ -4,10 +4,8 @@ This file provides guidance to coding agents (Claude Code, Codex, Copilot and ot
 
 ## What this is
 
-TitanGCS is a port of Titan Planner (Titan Dynamics' fork of Mission Planner, C# WinForms) to Electron, React
-and TypeScript: a ground control station for ArduPilot vehicles over MAVLink, on Windows, macOS and Linux. The
-reference implementation is the Titan Planner clone at `../TitanPlanner` (branch `ui-overhaul`, commit `8beccac`). The
-spec is in `spec/`; read `spec/README.md` next.
+TitanGCS is a ground control station for ArduPilot vehicles over MAVLink, on Windows, macOS, Linux, Android and in a browser,
+in Electron, React and TypeScript. `docs/engineering.md` says how it is put together; read it next.
 
 ## Build & run
 
@@ -42,7 +40,7 @@ corepack pnpm dev       # the app from source, reloading the interface as it cha
 
 ### CI
 
-GitHub Actions, `.github/workflows/ci.yml`, as Titan Planner's `main.yml`:
+GitHub Actions, `.github/workflows/ci.yml`:
 
 - **check**, on every push and pull request: types, lint and the unit tests (`pnpm check`), a few minutes. Nothing is
   published without it.
@@ -64,6 +62,8 @@ GitHub Actions, `.github/workflows/ci.yml`, as Titan Planner's `main.yml`:
   updates), as the app is opened; every build's version ends in CI's run number (`0.5.0.123`), so nobody has to raise
   it for an update to be seen. An update is the app's own code (`*-code-*.br`, 9 MB); one of Electron, `resources/`, `start.ts` or
   `electron-builder.yml` is a whole package. `version` in `apps/desktop/package.json` is raised for a new 0.x alone.
+- The releases page lists builds by their tags' days and names, not by when they were published: `.github/scripts/release-tag.sh` dates each tag so
+  that the newest build is first.
 - Release notes (the body, and the `ChangeLog.txt` asset the updater shows) come from
   `.github/scripts/release-notes.sh`: every commit since the last `TitanGCS-*` release (for the development
   build, what it has that the newest release doesn't). `bash .github/scripts/release-notes.sh dev` previews them.
@@ -84,7 +84,6 @@ TGCS_APP=<the packaged program> corepack pnpm --filter @tgcs/desktop exec playwr
 - App tests are in `apps/desktop/tests`. They start the built app with its own settings folder and no visible window;
   `?fake=1` in the query gives it a made-up vehicle (`packages/ui/src/stores/fake.ts`). Screenshots go to
   `apps/desktop/test-results/shots`.
-- Titan Planner's tests in `../TitanPlanner/MissionPlannerTests` are ported where they cover a feature.
 - A test must not open a visible window, nor leave a process behind.
 - **What gets a test.** Logic, and every bug that is fixed: a unit test. What a person does that matters (a connection, an
   arming, a mode, a write to the vehicle, a file read or written, a screen that opens): an app test, with `SMOKE` where it
@@ -110,16 +109,15 @@ packages/core/         MAVLink codec, links and vehicles, state, params, mission
 packages/transports/   Node transports: serial, TCP, UDP, WebSocket, BLE, WinUSB, file
 packages/services/     Services: video, SITL, firmware, tile cache, elevation, HTTP server, updater
 packages/outputs/      What the link host sends on: mirrors, NMEA, ADS-B, CoT, Follow Me, terrain, web server
-packages/plugins/      Titan Planner's sample plugins, ported
+packages/plugins/      What plugins run in, and what they may call (docs/plugins.md)
 packages/ui/           React components, screens, design tokens
 packages/i18n/         The app's texts in Spanish, French and German, by their English (src/strings.json)
-tools/                 Code generators (MAVLink, parameter metadata), the list of texts without a translation, and the parity status tool
-spec/                  The plan and spec this was built from
-docs/                  docs/adr (decisions), docs/parity (proof of each parity area), docs/engineering.md
+tools/                 Code generators (MAVLink, parameter metadata), the list of texts without a translation
+docs/                  adr (decisions), engineering.md, safety.md (what is sent to a vehicle), mobile.md, motion.md, plugins.md, themes.md, recon.md
 ```
 
 - `packages/core` must run in Node, in a browser and in a web worker (lint enforces no `node:*`, `electron` or DOM
-  imports). That is what keeps a later tablet build possible.
+  imports). That is what lets the browser and the Android app run it.
 - What needs TCP, UDP or a program of the computer is hidden in a browser: `inBrowser` in `packages/ui/src/stores/browser.ts`,
   `desktopOnly` on a window. A new `node:*` import in `packages/services`, `outputs` or `transports` needs a shim in
   `apps/web/src/shims`, or `web:build` fails.
@@ -135,12 +133,10 @@ docs/                  docs/adr (decisions), docs/parity (proof of each parity a
 
 ## Conventions & gotchas
 
-- **Read the C# before writing the TypeScript.** For every feature, open the Titan Planner files the parity matrix
-  names and port the behaviour, including edge cases, retries, timeouts, unit handling and message ordering. Cite them
-  in a comment (`TP FlightData.cs`, with lines where it helps). Never invent protocol behaviour, parameter names,
-  message fields or file formats: where Titan Planner does not settle it, cite the ArduPilot or MAVLink documentation.
-- **Names follow Titan Planner.** Interface wording (FLY, PLAN, SETUP, CONFIG, Parameters, Write Params, ...)
-  and setting keys are Titan Planner's, so its settings and files read here.
+- **Never invent protocol behaviour, parameter names, message fields or file formats.** They come from ArduPilot's and MAVLink's
+  documentation and source, edge cases, retries, timeouts, units and message order included; a comment says which where it isn't obvious.
+- **Names stay.** Setting keys, file formats and the names of screens and features are what people's settings, files and habits
+  are made of: renaming one is the maintainer's to decide.
 - **Strict TypeScript.** No `any` without a comment saying why.
 - **Strings.** The app speaks English, Spanish, French and German. A text is written in English where it is shown, and nothing has to
   ask for its translation: it is looked up as its element is made (`packages/ui/src/jsx/translate.ts`).
@@ -158,42 +154,32 @@ docs/                  docs/adr (decisions), docs/parity (proof of each parity a
 
 ## TitanGCS notes
 
-### The three sources of truth
+### Rules that hold always
 
-| Question | Answer comes from |
-|---|---|
-| What must it do? | `../TitanPlanner` source, and `spec/reference/TP_CHANGES.md` for what the fork added |
-| What must it look like? | `spec/design/mocks/html/*.html` and `spec/design/tokens.json` |
-| What is in scope, in what order, and how is it proven? | `spec/docs/07-parity-matrix.md` and `spec/docs/10-plan.md` |
-
-When they disagree: behaviour follows Titan Planner, appearance follows the mocks, and the disagreement is put to the
-maintainer instead of being resolved silently. When the mock and the code disagree about content (a missing button, an
-extra field), the Titan Planner behaviour wins and the screen gains the control in the mock's style.
-
-### Non-negotiable rules
-
-1. **No regressions.** A feature that works in Titan Planner must work here. If something cannot be ported (a
-   Windows-only API, a C# plugin), stop and put it to the maintainer, with the options. Never drop it quietly.
-2. **Port the tests too.** Where `../TitanPlanner/MissionPlannerTests` covers a feature, port those tests and make them pass.
-3. **A parity item is done only with evidence.** Mark a row in the parity matrix as done only when its listed proof
-   passes: a unit test, a SITL test, or a named manual check with a recorded result. "Implemented" is not a status.
-   Statuses live in `tools/parity/status.json`; `node tools/parity/status.ts` writes them into the matrix.
-4. **Safety-relevant actions are explicit.** Arming, disarming, mode changes, motor tests, parameter writes, mission
+1. **No regressions.** What works keeps working. If something has to go, put it to the maintainer, with the options. Never drop it
+   quietly.
+2. **Done means proven**: by a unit test, a SITL test, or a named manual check with a recorded result. "Implemented" is not a status.
+3. **Safety-relevant actions are explicit.** Arming, disarming, mode changes, motor tests, parameter writes, mission
    writes, firmware flashing and reboot are sent only from a deliberate user action, are never retried silently, and
-   always report the vehicle's answer (`docs/parity/safety.md`).
-5. **The interface never blocks on the vehicle.**
-6. **Bugs that come from Titan Planner are fixed here**, with a test, and recorded in the `docs/parity` file of their area.
-7. **Licence.** Titan Planner is GPL v3 (`COPYING.txt`). This port is a derived work.
+   always report the vehicle's answer. `docs/safety.md` has each of them, and the test that holds it.
+4. **The interface never blocks on the vehicle.**
+5. **Licence.** TitanGCS is GPL v3 (`COPYING.txt`), and some of its code derives from other GPL v3 programs. Their credits, in the
+   README and in the app's licenses window, stay.
 
 ### Working method
 
-- Work one phase of `spec/docs/10-plan.md` at a time. Do not start a phase before the previous one's exit criteria pass.
-- Before a feature: list the Titan Planner files you read. After: list the tests that prove it and update the parity
-  matrix row.
-- Keep commits small, with a plain sentence for a subject. One that finishes a row of the parity matrix may start with
-  that row's ID (`P-CONN-04: UDP client link`); nothing else is numbered.
+- Keep commits small, with a plain sentence for a subject.
 - **Product identity and data folders.** The app is "TitanGCS", `com.titandynamics.titangcs`
   (`apps/desktop/electron-builder.yml`). Its settings folder is the Electron user data folder named after it (on macOS
   `~/Library/Application Support/TitanGCS`); its data folder (logs, parameters, tiles, SRTM) is
-  `Documents/TitanGCS`. It installs beside Titan Planner, and takes nothing of its settings or files over. A test keeps the former
-  name out (`apps/desktop/test/name.test.ts`): it was Titan Planner Web until 0.4.0.
+  `Documents/TitanGCS`. A test keeps the name it had until 0.4.0 out (`apps/desktop/test/name.test.ts`).
+
+### History
+
+TitanGCS began in December 2026 as a port of TitanPlanner, a fork of Mission Planner in C#, and has gone its own way since: that is
+no longer what it is measured by, and nothing new is described by it. What is left of it:
+
+- Setting keys with odd names (`FlightData_Layout`, `CHK_resetapmonconnect`, `norcreceiver`), and the formats of mission, parameter,
+  fence, grid and joystick files. Other programs and people's files have them, so they stay.
+- The names a Python script finds (`Script`, `cs`, `MAV`), for the scripts people have.
+- Comments that say `TP` and a `.cs` file name where a behaviour came from.

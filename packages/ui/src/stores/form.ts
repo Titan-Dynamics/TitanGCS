@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { onSettings, readSetting } from './settings.ts'
 
-/** How the interface is laid out: the full one, or the mobile one in the size of a phone or a tablet. spec/docs/13-mobile.md, "Which layout" */
+/** How the interface is laid out: the full one, or the mobile one in the size of a phone or a tablet. docs/mobile.md, "Which layout" */
 export type Form = 'full' | 'phone' | 'tablet'
 /** SETTINGS: Auto is the mobile one on a phone, and the full one on all else */
 export const FORM = 'Interface_Form'

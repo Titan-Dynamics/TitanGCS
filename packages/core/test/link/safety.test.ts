@@ -1,4 +1,4 @@
-/** What must not be sent twice, must not wait, and must not go to another vehicle. docs/parity/safety.md */
+/** What must not be sent twice, must not wait, and must not go to another vehicle. docs/safety.md */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { arm, doCommand, doCommandInt, setMode } from '../../src/link/index.ts'
 import { MAV_CMD, MAV_RESULT } from '../../src/mavlink/index.ts'

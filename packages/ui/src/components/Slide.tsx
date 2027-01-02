@@ -20,7 +20,7 @@ export interface SlideProps {
 }
 /**
  * What sends a command on touch, in place of the desktop's question: the knob is taken to the end and let go. Sooner it springs
- * back, and a canceled pointer sends nothing. Enter or Space on the knob does the same. spec/docs/13-mobile.md
+ * back, and a canceled pointer sends nothing. Enter or Space on the knob does the same. docs/mobile.md
  */
 export function Slide({ children, onSent, danger, disabled }: SlideProps) {
   const [at, setAt] = useState<number>()

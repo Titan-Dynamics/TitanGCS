@@ -1,5 +1,5 @@
 /* What a finger needs of the shared parts: 56 for commands and what is in sheets, 48 for the rest, 44 for Close and tabs; text of 13 or
-   more. spec/docs/13-mobile.md, "The rules of touch". The full interface has none of it but the first line */
+   more. docs/mobile.md, "The rules of touch". The full interface has none of it but the first line */
 [data-finger] body{touch-action:manipulation;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 [data-mobile]{
   --tk-font-size:15px;

@@ -1,4 +1,4 @@
-/** Recon's HUD (src/hud/recon): where its marks go, against spec/reference/recon-theme/recon-hud.svg, and what they say. */
+/** Recon's HUD (src/hud/recon): where its marks go, and what they say. docs/recon.md */
 import { afterEach, describe, expect, test } from 'vitest'
 import { resolveTheme } from '@tgcs/core/theme/index.ts'
 import { hudView } from '../src/fly/hud/views.ts'

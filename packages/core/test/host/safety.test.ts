@@ -1,4 +1,4 @@
-/** The whole link host: what stops when a link is let go, a window closes or the app quits, and what goes to which vehicle. docs/parity/safety.md */
+/** The whole link host: what stops when a link is let go, a window closes or the app quits, and what goes to which vehicle. docs/safety.md */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { linkMethods, type LinkEvents } from '../../src/api/link.ts'
 import { LinkHost, type LinkPlatform } from '../../src/host/link-host.ts'

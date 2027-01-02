@@ -1,8 +1,8 @@
 # 0008. Joysticks are read with the Gamepad API, in the main window
 
-Status: accepted, 2026-12-18. Settled for macOS; Windows and Linux are still to be tried with a real joystick.
+Status: accepted, 2026-12-18. Tried with a real joystick on Windows (2026-12-25, below); macOS and Linux are still to be.
 
-Titan Planner (TP) reads joysticks with DirectInput on Windows and from `/dev/input` on Linux. Here the main window reads them with `navigator.getGamepads()` and passes each reading to the link host, which makes the channels and sends them at TP's rate. No dependency is added.
+The main window reads joysticks with `navigator.getGamepads()` and passes each reading to the link host, which makes the channels and sends them at a fixed rate. No dependency is added.
 
 ## Does it work while the window isn't focused?
 
@@ -19,8 +19,8 @@ The link host gives the channels back when no reading came for a second, when th
 ## What it costs
 
 - Chromium lists a joystick only once something on it was pressed or moved. The page says so.
-- At most 16 axes and 32 buttons. TP reads 128 buttons.
-- Pads that Chromium knows have its "standard" layout. `packages/ui/src/joystick/gamepad.ts` puts their buttons in DirectInput's order, so that configurations exported from TP keep their meaning.
+- At most 16 axes and 32 buttons.
+- Pads that Chromium knows have its "standard" layout. `packages/ui/src/joystick/gamepad.ts` puts their buttons in DirectInput's order, so that configurations made with DirectInput keep their meaning.
 
 ## Not chosen
 
@@ -31,12 +31,12 @@ The link host gives the channels back when no reading came for a second, when th
 
 An Xbox controller on Bluetooth (045e:02e0), Windows 11, Electron 45.8.1.
 
-- **It was not listed.** `getGamepads()` had nothing of it until a button on it was pressed, as said above. TP lists a joystick as
-  it is plugged in and has its icon on the bar then, so to the person it was not recognized.
+- **It was not listed.** `getGamepads()` had nothing of it until a button on it was pressed, as said above, so to the
+  person who had just plugged it in it was not recognized.
 - **Electron lists it by WebHID** at once, without a press: `navigator.hid.getDevices()`, with the app's rules granting game
   controllers and nothing else (usage page 1, usages 4, 5 and 8: `apps/desktop/src/main/security.ts`). Its name there is "Xbox
   Bluetooth Gamepad", and its one input report has X, Y, Rx, Ry and Z of 16 bits, 16 buttons and a hat, which is what DirectInput
-  gives TP.
+  gives.
 - **It sends nothing at rest.** Opened for three seconds with nothing on it touched, no report came. Read by HID, where its sticks
   are would not be known until one moves, and a throttle that stays where it is put would be taken for centered. WebHID can't ask
   a device for its state.
@@ -47,7 +47,7 @@ list and on the top bar as soon as it is plugged in, under the name HID has for 
 not read yet", the page says to press a button, and Enable says so in place of flying. Chromium's gamepad is matched to the one HID
 lists by vendor and product, and its own name kept as the name its settings may have been saved under before.
 
-**Its own window.** The joystick's window is a window of its own, as TP's. A window has its own gamepads and its own page, so the
+**Its own window.** The joystick's window is a window of its own. A window has its own gamepads and its own page, so the
 main window goes on reading the joystick and flying with it, and the joystick's window asks it to (`session.ts`, a
 `BroadcastChannel`): closed, it leaves the joystick flying.
 

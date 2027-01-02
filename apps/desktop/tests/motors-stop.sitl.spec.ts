@@ -1,4 +1,4 @@
-/** However the window goes while a motor test runs, the motors stop: seen over a second connection to the simulator. docs/parity/safety.md */
+/** However the window goes while a motor test runs, the motors stop: seen over a second connection to the simulator. docs/safety.md */
 import { once } from 'node:events'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createConnection } from 'node:net'

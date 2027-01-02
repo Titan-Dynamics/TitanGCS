@@ -710,11 +710,11 @@ export class CurrentState extends StateFields {
       if (v.lastValidPacket > 0) {
         const quiet = now - v.lastValidPacket
         // over the last two seconds (RecentLoss), and 100 only with nothing lost: TP's counts fade over minutes and are
-        // cut down to a whole number, so one lost packet kept it at 99 for minutes (docs/parity/link-automatic.md)
+        // cut down to a whole number, so one lost packet kept it at 99 for minutes
         const quality = qualityOf(v.packetsNotLost, v.packetsLost)
         // TP MainV2.SerialReader "attenuate the link qualty over time": times 0.8 each second with no packet. TP does
         // it once a second while this sets it back from the counts many times a second, so it shows 100 with a dip
-        // each second until 10 s have passed; here it falls as TP meant it to (docs/parity/link-automatic.md).
+        // each second until 10 s have passed; here it falls as TP meant it to.
         this.linkqualitygcs = quiet > 10000 ? 0 : quiet >= 1000 ? Math.trunc(quality * 0.8 ** Math.floor(quiet / 1000)) : quality
       }
       this.#countDistanceTraveled()

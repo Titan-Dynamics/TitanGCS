@@ -28,7 +28,7 @@ import { GoingSheet, RingInfo } from './Going.tsx'
 import { Lost, LostNote, useLost } from './Lost.tsx'
 import { GoingPin, Ring } from './Ring.tsx'
 
-/** FLY on a phone and a tablet: the HUD, the mission, the map, and a panel with every tab. spec/reference/mobile/html/Fly.html */
+/** FLY on a phone and a tablet: the HUD, the mission, the map, and a panel with every tab. docs/mobile.md */
 export function TouchFly() {
   const { form, upright } = useForm(), v = useSelectedVehicle()
   const { up, ring, going, ask } = useTouchState()

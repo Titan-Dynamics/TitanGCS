@@ -12,4 +12,4 @@ The wind on the map is that of NOAA's GFS model, all of the world at one height 
 
 **Heights:** 10 m and 100 m are over the ground. 500, 800, 1500, 3000, 5500, 9000 and 12000 m are the pressure levels 950, 925, 850, 700, 500, 300 and 200 hPa, over the sea, whose height varies with the weather by some hundreds of meters.
 
-The slant of the rain is still by Open-Meteo's wind, which comes with the rain it forecasts.
+The slant of the rain is still by Open-Meteo's wind, which comes with the rain it forecasts. So does how far one sees, which is what Fog / haze goes by at Realtime.

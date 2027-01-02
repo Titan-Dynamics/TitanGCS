@@ -1,4 +1,4 @@
-/** Faults Titan Planner had and fixed (spec/docs/07-parity-matrix.md, P-FIX and P-UP) that nothing but the screens shows. The others: docs/parity/fixes.md. */
+/** Faults that were fixed once and that nothing but the screens shows. */
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'

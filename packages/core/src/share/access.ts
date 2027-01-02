@@ -1,6 +1,6 @@
 /**
  * What a joined phone or tablet may ask of the laptop's link host. Only what is listed is let through, by the laptop: files, firmware,
- * settings, scripts, programs, SSH and the links themselves never are, with or without control. spec/docs/13-mobile.md, "With the laptop"
+ * settings, scripts, programs, SSH and the links themselves never are, with or without control. docs/adr/0017-joined-devices.md
  */
 import type { linkMethods, LinkEvents } from '../api/link.ts'
 import type { OutputId } from '../api/outputs.ts'

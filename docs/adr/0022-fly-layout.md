@@ -18,7 +18,7 @@ The panels of the FLY screen can be put anywhere: docked beside each other, or f
 
 **No library:** the HUD's shape sets the size of its side, and the strip under the map closes to its own height, which are rules of this screen. No layout library was compared for it.
 
-**Kept** in `FlightData_Layout`, those with a name in `FlightData_Layouts`, and the order of the tabs where there is one strip in `FlightData_OneStripTabs`. Without one, the screen is Titan Planner's two columns, from the sizes that were kept before (`split_MainH`, `split_SubMainLeft`, `split_MapBottom`, `HudSwap`).
+**Kept** in `FlightData_Layout`, those with a name in `FlightData_Layouts`, and the order of the tabs where there is one strip in `FlightData_OneStripTabs`. Without one, the screen is two columns, from the sizes that were kept before (`split_MainH`, `split_SubMainLeft`, `split_MapBottom`, `HudSwap`).
 
 The dashboard's columns and rows are the layout's too, so that it can be one row along the bottom in one and fill its tab in another. Its tiles are the same in all. A ready layout with columns and rows of its own takes nothing from the person's: they are kept beside it (`own`), and come back with one that has none.
 

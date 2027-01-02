@@ -1,4 +1,4 @@
-/** Every button that reboots an autopilot asks in the same way, and none does it to a vehicle that is armed. docs/parity/safety.md */
+/** Every button that reboots an autopilot asks in the same way, and none does it to a vehicle that is armed. docs/safety.md */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'

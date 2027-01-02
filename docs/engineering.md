@@ -1,6 +1,6 @@
 # Engineering guide
 
-How this repository is put together, for anyone adding to it. The rules in `AGENTS.md` come first; the spec is in `spec/`.
+How this repository is put together, for anyone adding to it. The rules in `AGENTS.md` come first.
 
 ## Commands
 
@@ -50,19 +50,19 @@ Each of these is found or joined with one line, so that parts can be built side 
 
 ## State
 
-- The link host is authoritative. `Vehicle.state` is a `CurrentState` with TP's field names, in **SI units** (TP multiplies into display units inside `CurrentState`; we convert where a value is shown, with `core/src/util/units.ts`).
+- The link host is authoritative. `Vehicle.state` is a `CurrentState`, in **SI units**; they are converted where a value is shown, with `core/src/util/units.ts`. Its field names are what scripts, plugins and dashboards ask for, so they stay.
 - It publishes `fast` (attitude, position, speeds: latest wins, display rate), `state` (diffs of everything else, 5 Hz) and events. `packages/ui/src/stores` mirrors them. The HUD and the map read the fast channel from a ref inside `requestAnimationFrame`; they do not re-render React per packet.
-- Commands name their vehicle explicitly (`vehicle: VehicleKey`) and resolve once, with a `CommandResult`. Nothing is retried beyond what TP's `MAVLinkInterface.cs` retries. Opening a page sends nothing.
+- Commands name their vehicle explicitly (`vehicle: VehicleKey`) and resolve once, with a `CommandResult`. Nothing is retried beyond the few times its request has in `core/src/link`. Opening a page sends nothing.
 
 ## Code
 
 - TypeScript strict, `erasableSyntaxOnly` (no `enum`, no parameter properties, no namespaces), imports with their `.ts` extension. No `any` without a comment saying why.
-- A ported function names its TP source once in a comment (`TP CurrentState.cs UpdateCurrentSettings`). Other comments say why, not what. American spelling, TP's words for features.
-- Behavior comes from the TP snapshot at commit `8beccac`, and what was brought over since from `development` at `43e057b72`. Something TP does that can't be ported is put to the maintainer; nothing is dropped quietly.
+- Comments say why, not what. American spelling.
+- Nothing that works is dropped quietly: it is put to the maintainer.
 - Floats from the wire are 32-bit: compare parameter values through `Math.fround`.
 - UI: use the components in `packages/ui/src/components` and the theme's tokens (`docs/themes.md`). No color outside the tokens: `packages/ui/test/theme-names.test.ts`. Every control has an accessible name.
 
 ## Tests
 
-- `packages/<name>/test/**/*.test.ts` run with `test`; `*.sitl.test.ts` with `test:sitl`. Tests ported from `MissionPlannerTests` keep TP's test names.
-- A parity row is `done` only when its named proof passes. `docs/parity/status.md` has the state of every row; `docs/parity/<area>.md` the behavior found in TP's source and what proves each line.
+- `packages/<name>/test/**/*.test.ts` run with `test`; `*.sitl.test.ts` with `test:sitl`.
+- What gets a test, and which are run when, is in `AGENTS.md`.

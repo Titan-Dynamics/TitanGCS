@@ -39,7 +39,7 @@ if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => {
 export const Shown = createContext(true)
 export const useShown = (): boolean => useContext(Shown)
 
-/** A key while the component is shown. TP's keys are in spec/docs/06-screens.md, section 8. */
+/** A key while the component is shown. */
 export function useShortcut(keys: string, description: string, run: () => void): void {
   const latest = useRef(run), shown = useShown()
   useEffect(() => {

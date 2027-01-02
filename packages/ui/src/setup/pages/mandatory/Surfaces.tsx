@@ -1,4 +1,4 @@
-/** The Control Surfaces check of spec/docs/06-screens.md. It sends nothing but SERVOn_REVERSED, by a press. */
+/** The Control Surfaces check. It sends nothing but SERVOn_REVERSED, by a press. */
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { isReceived, sticksOf } from '@tgcs/core/setup/channels.ts'
 import { checksOf, stepsOf, stickOf, surfacesOf, type Check, type Step, type Surface, type SurfaceKind, type Way } from '@tgcs/core/setup/surfaces.ts'

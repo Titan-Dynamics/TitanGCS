@@ -1,4 +1,4 @@
-/** Radios, modules, CAN, signing and RTK have nothing to send on a read-only link, and say so. docs/parity/safety.md */
+/** Radios, modules, CAN, signing and RTK have nothing to send on a read-only link, and say so. docs/safety.md */
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'

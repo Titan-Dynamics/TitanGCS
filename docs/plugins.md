@@ -390,7 +390,7 @@ How objects are drawn:
 
 - A unit (`type` starting `a-`) gets its MIL-STD-2525 frame in the color of its affiliation, unless `color` is set.
 - Everything else is drawn in `color`, or the theme's accent when none is set.
-- Map Settings > Overlays > Cursor on Target hides all CoT objects, plugin and TAK alike.
+- Map settings > Overlays > Cursor on Target hides all CoT objects, plugin and TAK alike.
 
 Receiving from TAK (`host.map.tak()`):
 
@@ -435,8 +435,6 @@ const { image, view: at } = await host.map.capture({ maxSize: 1280 })   // a JPE
   pixel's place is between them in Web Mercator, whatever the `bearing`.
 - `capture` fails while the map is tilted (3D), while it is zoomed out so far that the Earth is round, and while neither FLY nor PLAN is open. It waits up to five seconds for
   tiles still coming in. The picture is at most `maxSize` pixels (4096 at most) on its longer side.
-- Titan Planner gave plugins the maps themselves (`FDGMapControl`, `FPGMapControl`); these are what its plugins took
-  from them, the view area and `ToImage`.
 
 Once added by the user, a dashboard value behaves like any built-in tile (trend, bar, gauge, alert levels). Tiles are keyed by
 plugin folder name and value `id`; changing either orphans existing tiles.
@@ -524,11 +522,11 @@ Map drawing is limited to what a CoT object describes: points, lines, areas and 
 width. There are no custom marker icons, images, or per-object HTML. TAK connections are plain TCP, UDP or multicast; TLS
 connections to a TAK server with certificates are not supported.
 
-## Porting a Titan Planner plugin
+## Rewriting a C# plugin
 
-C# plugins cannot be loaded. They must be rewritten against `host`.
+C# plugins of other ground stations cannot be loaded. They must be rewritten against `host`.
 
-| Titan Planner | TitanGCS |
+| C# | TitanGCS |
 |---|---|
 | `Init()`, `Loaded()`, `Loop()`, `Exit()`, `loopratehz` | `init`, `loaded`, `loop`, `exit`, `loopRateHz` |
 | `Host.cs.alt` | `host.cs.alt` |

@@ -2,7 +2,7 @@
 
 Status: accepted, 2026-12-18.
 
-Titan Planner (TP) draws 26 of its 90 maps on grids that aren't Web Mercator, and reads GeoTIFF through GDAL. MapLibre draws Web Mercator only, so the services process turns such tiles into Web Mercator ones. For that it must read and write pictures.
+Seven of the app's 44 maps, Lithuania's two and the polar ones, are on grids that aren't Web Mercator, and people bring GeoTIFF files of their own. MapLibre draws Web Mercator only, so the services process turns such tiles into Web Mercator ones. For that it must read and write pictures.
 
 | Package | Licence | Use |
 |---|---|---|
@@ -21,6 +21,4 @@ Not chosen:
 - `@jsquash`: its WASM files would have to be found and shipped beside the bundled services.
 - A canvas in the window: tiles for offline packs are made without a window, and the window should not do this work.
 
-On 2026-12-27 the maintainer took out 19 of the 26 with the other maps that no longer answer and those of China and Russia. Seven are left: Lithuania's two and the polar maps.
-
-What this gives up: GDAL's other formats. TP's window takes any file GDAL can open; here it is GeoTIFF, with 8-bit imagery or one band of heights.
+What this gives up: GDAL's other formats. A map file is GeoTIFF, with 8-bit imagery or one band of heights.

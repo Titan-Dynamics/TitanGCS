@@ -2,7 +2,7 @@
 
 Status: accepted, 2026-12-18.
 
-Titan Planner (TP) reaches Bluetooth LE radios through a Windows library (`CommsBLE.cs`) and boards with the WinUSB driver through LibUsbDotNet (`CommsWinUSB.cs`). Here both use what Chromium has: Web Bluetooth and WebUSB. The main window opens the radio (`packages/ui/src/connection/radios.ts`) and passes its bytes to the link host (`packages/transports/src/radio.ts`), where everything else about a link is.
+Bluetooth LE radios, and boards with the WinUSB driver, are reached with what Chromium has: Web Bluetooth and WebUSB. The main window opens the radio (`packages/ui/src/connection/radios.ts`) and passes its bytes to the link host (`packages/transports/src/radio.ts`), where everything else about a link is.
 
 Why:
 
@@ -14,5 +14,5 @@ Costs:
 
 - A radio's link ends if the main window is reloaded or crashes. Serial, TCP and UDP links don't.
 - Bytes take one more hop between processes.
-- Web Bluetooth gives each radio an id of Chromium's own, not its address, so TP's `BLE_<address>` names can't be kept.
+- Web Bluetooth gives each radio an id of Chromium's own, not its address, so a radio can't be named by its address.
 - WebUSB is allowed on Windows only. Elsewhere such a device is a serial port already.

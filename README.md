@@ -15,10 +15,10 @@ Windows, macOS, Linux, Android and the browser.
 <img alt="FLY: the HUD, the dashboard and the vehicle followed over 3D terrain" src=".github/screenshots/fly.webp">
 
 </div>
+<br>
 
-TitanGCS flies, plans, sets up and simulates multirotors, planes, VTOLs, helicopters, rovers and subs over MAVLink. It's based on [Titan Planner](https://github.com/Titan-Dynamics/TitanPlanner), the Titan Dynamics edition of Mission Planner,
-rebuilt from the ground up in TypeScript, React and Electron. It needs no .NET and no Mono, and it reads Titan Planner's
-missions, parameter files and logs.
+Initially built with inspiration from [TitanPlanner](https://github.com/Titan-Dynamics/TitanPlanner), [TitanGroundControl](https://github.com/Titan-Dynamics/TitanGroundControl), and other commonly used software, TitanGCS was designed from the ground up to serve as the one GCS to rule them all.
+It is built in TypeScript, React and Electron, and reads the usual ArduPilot mission files, parameter files and logs as other GCS. The world needed an up-to-date, modern tool for operating UAS - and it's finally here!
 
 ## What it does
 
@@ -41,9 +41,12 @@ missions, parameter files and logs.
 
 ### Watch the weather
 
+<img alt="Wind, clouds and rain on the globe, down through the clouds to the ground in 3D, and out again" src=".github/screenshots/weather-globe.webp">
+
 <img alt="Clouds and wind over the coast and among the Himalayas, and flying in the rain, from behind and from above" src=".github/screenshots/weather.webp">
 
 - Clouds from satellites, rain from radars and wind from 10 m to 12 km up, on the 2D and the 3D map.
+- Fog and haze, as thick as you like or as the forecast has them, on the map and in the simulated camera.
 
 ### Any time of day
 
@@ -72,8 +75,8 @@ missions, parameter files and logs.
 <img alt="PLAN: a mission in 3D, with its fences, rally points and terrain profile" src=".github/screenshots/plan.webp">
 
 - Missions, fences and rally points, checked against the terrain and the fence as you draw.
-- Survey grids with camera footprints, a terrain profile, and mission files that Mission Planner reads too.
-- Some 90 map providers, your own WMS, WMTS and custom maps, and offline maps to take to the field.
+- Survey grids with camera footprints, a terrain profile, and mission files that other ground stations read too.
+- More than 40 map providers, your own WMS, WMTS and custom maps, and offline maps to take to the field.
 
 ### Setup
 
@@ -142,7 +145,7 @@ is a folder with a JSON file: [write your own](docs/themes.md).
 - **Connections:** serial, TCP, UDP, WebSocket, Bluetooth LE and WinUSB, auto-connect, discovery on the network, MAVLink
   signing, and mirrors to other ground stations.
 - **Video:** RTSP, UDP, MJPEG, HLS, capture cards and GStreamer pipelines, with the HUD recorded over it.
-- **Extend it:** [JavaScript plugins](docs/plugins.md) with permissions, and [Titan Planner](https://github.com/Titan-Dynamics/TitanPlanner)'s Python scripts.
+- **Extend it:** [JavaScript plugins](docs/plugins.md) with permissions, and Python scripts.
 
 ## Install
 
@@ -155,7 +158,9 @@ is a folder with a JSON file: [write your own](docs/themes.md).
 | **Android** 8 or later | `TitanGCS-…-android.apk` |
 
 Get them from the [latest release](https://github.com/Titan-Dynamics/TitanGCS/releases/latest), or the newest changes from
-the [development build](https://github.com/Titan-Dynamics/TitanGCS/releases/tag/development-build). To update,
+the [development build](https://github.com/Titan-Dynamics/TitanGCS/releases/tag/development-build).
+
+The app then updates itself as it is opened, unless you untick **Install updates on start** in SETTINGS. On Android,
 install the newer one over it.
 
 The installers are not signed yet, so the system asks the first time:
@@ -199,18 +204,9 @@ corepack pnpm dev
 [docs/engineering.md](docs/engineering.md) says how it is put together, [AGENTS.md](AGENTS.md) has the rules and the other
 commands, and [docs/adr](docs/adr) why things are as they are.
 
-## How far along it is
-
-Version 0.5 is a preview: keep a ground station you trust at hand while you fly with it. Each feature of [Titan Planner](https://github.com/Titan-Dynamics/TitanPlanner) has
-a row in the [parity matrix](spec/docs/07-parity-matrix.md) with the test that proves it, or what is still missing. The
-Titan Planner bugs found and fixed on the way are in [docs/parity](docs/parity).
-
-Something wrong or missing? TOOLS > Help > **Report a problem** opens an [issue](https://github.com/Titan-Dynamics/TitanGCS/issues)
-with your version filled in.
-
 ## Data and credits
 
-- [Titan Planner](https://github.com/Titan-Dynamics/TitanPlanner) and
+- [TitanPlanner](https://github.com/Titan-Dynamics/TitanPlanner) and
   [Mission Planner](https://github.com/ArduPilot/MissionPlanner), which this is built on, and
   [ArduPilot](https://ardupilot.org), whose [firmware](https://firmware.ardupilot.org/), simulator and
   [terrain heights](https://terrain.ardupilot.org/) (SRTM) it uses
@@ -226,4 +222,4 @@ with your version filled in.
 
 ## License
 
-[GPL v3](COPYING.txt), as [Titan Planner](https://github.com/Titan-Dynamics/TitanPlanner).
+[GPL v3](COPYING.txt).

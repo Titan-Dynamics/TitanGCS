@@ -1,4 +1,4 @@
-/* How long things take and how they slow down is the theme's: motion.quick and the rest. The rules: spec/docs/05-ui-design-system.md, "Motion" */
+/* How long things take and how they slow down is the theme's: motion.quick and the rest. The rules: docs/motion.md */
 /* the picture of what has left: it stands still while it goes */
 .leaving,.leaving *,.leaving ::before,.leaving ::after{animation:none!important;transition:none!important}
 .leaving::backdrop{animation:scrim-out .15s var(--ease-leave) var(--hold,0s) forwards!important}

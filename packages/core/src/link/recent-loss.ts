@@ -1,7 +1,7 @@
 /**
  * Packets received and lost over the last two seconds, for a link quality that follows the link as it is now. TP fades
  * its counts by 0.8 every 5 s instead (MAVLinkInterface.cs readPacketAsync), so a loss is still in its figure minutes
- * later; see docs/parity/link-automatic.md.
+ * later.
  */
 export const RECENT_MS = 2000
 const BUCKET_MS = 250

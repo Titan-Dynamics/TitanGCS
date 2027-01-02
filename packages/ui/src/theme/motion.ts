@@ -1,5 +1,5 @@
 /**
- * How the interface moves; the rules are in spec/docs/05-ui-design-system.md, "Motion". What appears or changes state moves by
+ * How the interface moves; the rules are in docs/motion.md. What appears or changes state moves by
  * CSS, with the times in motion.css. Here is what CSS alone cannot do: what leaves, what slides from one place to another, and
  * which way a page comes from.
  *

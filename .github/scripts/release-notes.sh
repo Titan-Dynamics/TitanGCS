@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Release notes for the releases ci.yml publishes, measured from the last
-# TitanGCS-* release. Titan Planner's .github/scripts/release-notes.sh,
-# without its upstream section: this repository has no upstream it merges.
+# TitanGCS-* release.
 #
 #   release-notes.sh <dev|main> [notes.md] [ChangeLog.txt]
 #

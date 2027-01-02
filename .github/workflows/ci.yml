@@ -217,10 +217,11 @@ jobs:
         if: ${{ env.IS_DEV == 'true' }}
         shell: bash
         run: |
-          # Replace the rolling release, and its tag so the new one is created on this commit
+          # Replace the rolling release and its tag
           gh release delete development-build --yes --cleanup-tag || true
           gh api -X DELETE "repos/$GH_REPO/git/refs/tags/development-build" > /dev/null 2>&1 || true
-          gh release create development-build --target "$GITHUB_SHA" --prerelease --title "Development Build" \
+          bash .github/scripts/release-tag.sh development-build
+          gh release create development-build --verify-tag --prerelease --title "Development Build" \
             --notes-file notes/release-notes.md \
             dist/*/*.dmg dist/*/*.zip dist/*/*.exe dist/*/*.AppImage dist/*/*.deb dist/*/*.apk dist/*/*.br \
             checksums.txt version.txt notes/ChangeLog.txt
@@ -232,7 +233,8 @@ jobs:
           VERSION: ${{ steps.files.outputs.VERSION }}
         run: |
           # its number is this run's, so only a run that is started over finds its release there already, and fails
-          gh release create "TitanGCS-$VERSION" --target "$GITHUB_SHA" --latest --title "TitanGCS $VERSION" \
+          bash .github/scripts/release-tag.sh "TitanGCS-$VERSION"
+          gh release create "TitanGCS-$VERSION" --verify-tag --latest --title "TitanGCS $VERSION" \
             --notes-file notes/release-notes.md \
             dist/*/*.dmg dist/*/*.zip dist/*/*.exe dist/*/*.AppImage dist/*/*.deb dist/*/*.apk dist/*/*.br \
             checksums.txt version.txt notes/ChangeLog.txt

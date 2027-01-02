@@ -1,6 +1,6 @@
 /**
  * Dowding: the service's contacts, and the antenna tracker that follows one. TP Plugins/Dowding/DowdingPlugin.cs and
- * DowdingUI.cs, ExtLibs/WebAPIs/Dowding/Dowding.cs. ONVIF cameras are not ported: docs/parity/plugins.md.
+ * DowdingUI.cs, ExtLibs/WebAPIs/Dowding/Dowding.cs. ONVIF cameras are not in it.
  */
 import { WebSocket } from 'ws'
 import type { dowdingMethods, DowdingPart, DowdingState } from '@tgcs/core/api/dowding.ts'

@@ -2,7 +2,7 @@ import { useRef, type ComponentProps } from 'react'
 
 /**
  * A button that acts as the finger leaves it, not on `click`: Chrome drops a click that comes soon after another touch, and
- * Loiter must not be lost that way. A press that slid off it does nothing. spec/docs/13-mobile.md
+ * Loiter must not be lost that way. A press that slid off it does nothing. docs/mobile.md
  */
 export function Press({ onPress, ...rest }: Omit<ComponentProps<'button'>, 'onClick' | 'type'> & { onPress(): void }) {
   const down = useRef<number>(undefined)

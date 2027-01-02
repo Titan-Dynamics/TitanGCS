@@ -18,7 +18,7 @@ import { followTouch, useTouchState } from './state.ts'
 import { TouchBar } from './TouchBar.tsx'
 import { inBrowser } from '../../stores/browser.ts'
 
-/** The frame on a phone and a tablet: the state at the top, the screens at the foot, or at the left on its side. spec/docs/13-mobile.md */
+/** The frame on a phone and a tablet: the state at the top, the screens at the foot, or at the left on its side. docs/mobile.md */
 export function TouchShell({ children }: { children: ReactNode }) {
   useEffect(followTouch, [])
   const { page, sheet, ask, locked } = useTouchState()

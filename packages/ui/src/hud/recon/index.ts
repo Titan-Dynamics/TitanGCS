@@ -15,7 +15,7 @@ const tones: Record<Exclude<Tone, 'plain'>, () => string> = { caution: () => tok
 type Point = readonly [number, number]
 interface TextOptions { size: number; weight?: number; color?: string; align?: CanvasTextAlign }
 
-/** Recon, an instrument in white with what is commanded in one color: one frame of it, as drawHud. spec/docs/12-recon-theme.md */
+/** Recon, an instrument in white with what is commanded in one color: one frame of it, as drawHud. docs/recon.md */
 export function drawRecon(ctx: CanvasRenderingContext2D, width: number, height: number, dpr: number, d: HudData, o: HudOptions, now: number): Zone[] {
   const g = geometry(width, height)
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)

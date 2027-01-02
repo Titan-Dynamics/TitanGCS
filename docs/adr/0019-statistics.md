@@ -2,7 +2,7 @@
 
 Status: accepted by the maintainer, 2026-12-26. It takes the place of the earlier answer, none.
 
-The interface sends what of it is used to PostHog's US cloud, as TP does (`ExtLibs/Utilities/Tracking.cs`), to a project of its own. `packages/ui/src/analytics`:
+The interface sends what of it is used to PostHog's US cloud, to a project of its own. `packages/ui/src/analytics`:
 
 - `events.ts` is the whole list: which calls to the other processes are counted, which settings, and what is said of each. An event's properties are picked one by one, never passed on.
 - `index.ts` starts it 3 s after the interface, and follows the screens, the theme, the parameters' loading (`paramsLoaded`), the arming and the links lost while armed.

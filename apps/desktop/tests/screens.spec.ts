@@ -1,7 +1,7 @@
 /**
  * Every screen and main page, dark and light: no console error, nothing wider than its place, no text cut off or on top of other text,
  * no squashed control, readable text. Each is kept in test-results/screens/<theme>; with TGCS_SHEETS they are put together in contact sheets
- * beside the mocks (test-results/screens/sheets).
+ * (test-results/screens/sheets).
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -12,7 +12,6 @@ import { expect, go, rail, resize, test } from './app.ts'
 /** another theme than the standard one: TGCS_THEME=aviator */
 const themeId = process.env['TGCS_THEME'] ?? ''
 const out = join(import.meta.dirname, '..', 'test-results', themeId ? `screens-${themeId}` : 'screens')
-const mocks = join(import.meta.dirname, '..', '..', '..', 'spec', 'design', 'mocks', 'png')
 
 /** In the page: what is wrong with what it shows. */
 const faults = (): string[] => {
@@ -277,13 +276,13 @@ for (const theme of ['dark', 'light'] as const) {
 /** Six to a sheet, drawn in a page: `TGCS_SHEETS=1`. */
 test.describe('contact sheets', () => {
   test.skip(!process.env['TGCS_SHEETS'], 'only for looking at')
-  test('ours and the mocks’', async () => {
+  test('dark and light', async () => {
     test.setTimeout(300_000)
     // a browser's path, where Playwright's own is not installed
     const browser = await chromium.launch(process.env['TGCS_CHROMIUM'] ? { executablePath: process.env['TGCS_CHROMIUM'] } : {})
     const page = await browser.newPage({ viewport: { width: 1920, height: 1290 } })
     await mkdir(join(out, 'sheets'), { recursive: true })
-    for (const [kind, dir] of [['dark', join(out, 'dark')], ['light', join(out, 'light')], ['mock-dark', join(mocks, 'dark')], ['mock-light', join(mocks, 'light')]] as const) {
+    for (const [kind, dir] of [['dark', join(out, 'dark')], ['light', join(out, 'light')]] as const) {
       const files = existsSync(dir) ? readdirSync(dir).filter((f) => /\.(png|jpg)$/.test(f)).sort() : []
       const index: string[] = []
       for (let i = 0; i < files.length; i += 6) {

@@ -1,4 +1,4 @@
-/** Spectra of known signals. TP has no tests of its FFT; the real batches were compared with numpy's (docs/parity/logs.md). */
+/** Spectra of known signals. TP has no tests of its FFT; the real batches were compared with numpy's. */
 import { describe, expect, it } from 'vitest'
 import { BinLog } from '../../src/logs/bin.ts'
 import { Fft, fftSources, samplesOf, spectrogram, spectrogramColor, spectrum, wavSamples } from '../../src/logs/fft.ts'

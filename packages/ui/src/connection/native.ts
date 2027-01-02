@@ -1,4 +1,4 @@
-/** Finding a TitanLRS TX on a phone, waking it, and holding on to it. spec/docs/13-mobile.md, "On its own: the link" */
+/** Finding a TitanLRS TX on a phone, waking it, and holding on to it. docs/mobile.md, "The link of a TitanLRS TX" */
 import { create } from 'zustand'
 import { encodeV2, FrameParser } from '@tgcs/core/mavlink/frame.ts'
 import { MAV_AUTOPILOT, MAV_TYPE } from '@tgcs/core/mavlink/generated/enums.ts'

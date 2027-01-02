@@ -1,6 +1,6 @@
 # 0020. Rain radar from RainViewer
 
-Status: proposed, 2026-12-28. The maintainer has to settle the terms of use before a release.
+Status: in the app since 0.7.0 (2026-12-30). The terms of use are still to be settled by the maintainer.
 
 The weather overlay shows rain as radars measure it, in steps of color as the Bureau of Meteorology's radar has. It is asked for only while Weather and its Rain are on.
 
