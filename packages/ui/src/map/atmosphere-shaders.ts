@@ -1,6 +1,6 @@
 /** The shaders of the map's sky and of its ground's light (atmosphere.ts), in meters east, north and up of the place under the eye, the heights over the sea. */
 import { AIR } from '@tgcs/core/map3d/sun.ts'
-import { DIMS } from './fog.ts'
+import { airShader, DIMS } from './air.ts'
 import { lensFlare, madeClouds, madeSky } from './made-clouds.ts'
 
 const f = (v: number): string => (Number.isInteger(v) ? `${v}.` : String(v))
@@ -274,6 +274,19 @@ void main() {
   c *= amount;
   color = vec4(clamp(c+(hash(gl_FragCoord.xy)-.5)/255.*step(.002,max(c.r,max(c.g,c.b))),0.,1.),1.);
 }`
+const deepGround = `// How far into the view the ground is at a point of the screen; none: NONE. Also where it is further than anything is drawn: from
+// the vehicle the depth is of centimeters to 300 km, and by the horizon its steps are so long that the last is endlessly far.
+// What is rounded up to 1 there is kept as 0, as if it were right at the eye: it was black.
+const float NONE = 3e5;
+float deep(vec2 uv) {
+  // each part is so many 256ths, kept as the nearest 255th (weather-shaders.ts)
+  vec4 kept = round(texture(groundDepth,uv)*255.);
+  kept += .5*(step(127.5,kept)+step(128.5,kept));
+  float z = dot(kept/256.,vec4(1./16777216.,1./65536.,1./256.,1.));
+  float near = (z-depths.x)/depths.y;
+  return z >= 1. || z < .004 || near*NONE <= 1. ? NONE : 1./near;
+}
+`
 /**
  * The ground: the map's own picture of it lit by the sun where it is now, each slope by how it faces it, and seen through the air. The
  * maintainer's own look of a low sun: the air has the color of the sky behind it, so that a hill goes from orange at its foot to the
@@ -287,19 +300,7 @@ uniform vec4 wRow; // how far into the view a point is: w
 uniform vec2 depths, edge; // the depth of a point w into the view is x+y/w; from where to where the ground goes into the sky, in w
 uniform float column; // how much air there is straight down
 uniform vec2 haze; // 1 / meters through which sea level's air dims by e, 1 / meters over which it thins by e
-// How far into the view the ground is at a point of the screen; none: NONE. Also where it is further than anything is drawn: from
-// the vehicle the depth is of centimeters to 300 km, and by the horizon its steps are so long that the last is endlessly far.
-// What is rounded up to 1 there is kept as 0, as if it were right at the eye: it was black.
-const float NONE = 3e5;
-float deep(vec2 uv) {
-  // each part is so many 256ths, kept as the nearest 255th (weather-shaders.ts)
-  vec4 kept = round(texture(groundDepth,uv)*255.);
-  kept += .5*(step(127.5,kept)+step(128.5,kept));
-  float z = dot(kept/256.,vec4(1./16777216.,1./65536.,1./256.,1.));
-  float near = (z-depths.x)/depths.y;
-  return z >= 1. || z < .004 || near*NONE <= 1. ? NONE : 1./near;
-}
-void main() {
+${deepGround}void main() {
   vec2 uv = ndc*.5+.5;
   vec3 d = lookAt(ndc), was = texture(frame,uv).rgb;
   float w = deep(uv);
@@ -353,4 +354,41 @@ void main() {
     sum += (1.-high)*sensed(mix(own*lit*keep+fog*(1.-keep),fog,gone));
   }
   color = vec4(sum,1.);
+}`
+/**
+ * The weather's fog and rain before all there is on the map (fog-layer.ts), as the simulated vehicles' cameras have them
+ * (sitl/camera/shaders.ts). `sunlit`: in the light of the sky above; else of one color.
+ */
+export const weatherFogFragment = (sunlit: boolean): string => `${sunlit ? seen : `precision highp float;
+in vec2 ndc;
+uniform vec3 ray0, rayX, rayY, plain;
+out vec4 color;
+vec3 lookAt(vec2 at) { return normalize(ray0+at.x*rayX+at.y*rayY); }
+`}
+uniform vec3 eye;
+uniform sampler2D groundDepth;
+uniform vec4 wRow;
+uniform vec2 depths;
+uniform vec4 fog; // 1 / meters through which that of its foot dims by e, 1 / meters over which it thins by e, its foot's height above the sea, and how much of the air it is
+uniform float rain; // how much of the light it takes in a meter
+${deepGround}${airShader}
+void main() {
+  vec3 d = lookAt(ndc);
+  float w = deep(ndc*.5+.5), far = w/dot(wRow.xyz,d), taken_;
+  // before the sky as far as they are deep
+  if (w >= NONE && d.z >= 0.) taken_ = (fog.x*exp(-max(eye.z-fog.z,0.)*fog.y)/fog.y+rain*1000.)/max(d.z,.01);
+  else {
+    if (w >= NONE) far = max(far,-eye.z/d.z);
+    taken_ = far*(fog.x*thick(eye.z-fog.z,eye.z+d.z*far-fog.z,fog.y)+rain);
+  }
+  float a = 1.-exp(-taken_);
+${sunlit ? `  // looking down, where all sides meet, the sky across from the sun's: groundFragment
+  vec3 side = normalize(vec3(d.xy+vec2(1e-5,0.),0.)), across = normalize(vec3(-u_sun.y+1e-4,u_sun.x,0.)), c = vec3(0.);
+  float down = smoothstep(.9,.99,-d.z);
+  if (high > 0.) c += high*taken(foggy(mix(airAt(side),airAt(across),down),fog.w),0.);
+  if (high < 1.) c += (1.-high)*sensed(foggy(mix(skyColor(side),skyColor(across),down),fog.w));` : `  // fog is all but gray, whatever color the theme's sky is, and never as white as what is written over it
+  vec3 c = foggy(plain,fog.w);
+  c = mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),.7*fog.w);
+  c *= min(1.,.93/max(c.r,max(c.g,c.b)));`}
+  color = vec4(c*a,a);
 }`

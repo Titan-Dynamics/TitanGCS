@@ -30,6 +30,8 @@ import { cameraEye } from './eye.ts'
 import { baseOf } from './poses.ts'
 import { CloudMap } from './cloud-map.ts'
 import { cloudKind } from './cloud-setting.ts'
+import { FOG_LAYER, WeatherFog } from './fog-layer.ts'
+import { haze, mayFog } from './fog-setting.ts'
 import { Lightning } from './lightning.ts'
 import { RainMap, weatherRain } from './rain-map.ts'
 import { earthOf, earthUniforms, horizonOf, layOver } from './globe.ts'
@@ -38,7 +40,6 @@ import { STARS } from './stars.ts'
 import type { Reading } from './weather.ts'
 import { isReady, rendererOf } from './scene3d.ts'
 import { mapSight, repaint } from './sight.ts'
-import { haze } from './sky.ts'
 import { GLARE, SunGlare } from './sun-glare.ts'
 
 /** a sheet in meters east and north of the eye's place, at a height above sea level */
@@ -309,13 +310,13 @@ const maps = new WeakSet<GlMap>()
 export const OVER = ['vehicle-models', 'scene-3d']
 /**
  * What is to be moved so that the weather lies in its order right under the first of OVER, or last of all: the sky and the air
- * before the ground, the clouds' shadows on it, the clouds, the rain, the wind over them, and the sun's glare over all of it.
+ * before the ground, the clouds' shadows on it, the clouds, the fog before them, the rain, the wind over them, and the sun's glare over all of it.
  * Imagery that is loaded or exchanged goes on top of them otherwise.
  */
 export function outOfPlace(order: readonly string[]): { ids: string[]; before: string | undefined } | undefined {
   const before = order.find((id) => OVER.includes(id)), has = (id: string) => order.filter((o) => o === id)
   const some = (name: string) => order.filter((id) => id.startsWith(name))
-  const ids = [...has(ATMOSPHERE), ...has(STARS), ...some('shadows-'), ...has('clouds'), ...some('rain-'), ...has('wind'), ...has(GLARE)]
+  const ids = [...has(ATMOSPHERE), ...has(STARS), ...some('shadows-'), ...has('clouds'), ...has(FOG_LAYER), ...some('rain-'), ...has('wind'), ...has(GLARE)]
   const end = before === undefined ? order.length : order.indexOf(before)
   return ids.every((id, i) => order[end - ids.length + i] === id) ? undefined : { ids, before }
 }
@@ -338,6 +339,9 @@ export function addClouds(map: GlMap, own = true): void {
         map.addLayer(sky)
         map.addLayer(new SunGlare(map, sky))
       } else if (has && !wanted) for (const id of [GLARE, ATMOSPHERE]) if (map.getLayer(id)) map.removeLayer(id)
+      const fog = map.getLayer(FOG_LAYER) !== undefined, thick = own && mayFog()
+      if (thick && !fog) map.addLayer(new WeatherFog(map, () => clouds!.sky))
+      else if (fog && !thick) map.removeLayer(FOG_LAYER)
       const wrong = outOfPlace(map.getLayersOrder())
       for (const id of wrong?.ids ?? []) map.moveLayer(id, wrong!.before)
     } catch { /* the map is gone, or between two styles */ }
@@ -347,7 +351,7 @@ export function addClouds(map: GlMap, own = true): void {
   map.on('styledata', place)
   if (!own) return
   // as Map Settings has it, at once: nothing else may draw the map for a while
-  const chosen = () => [cloudKind(), timeOfDay(), readSetting(HOUR, HOUR_DEFAULT)].join()
+  const chosen = () => [cloudKind(), mayFog(), timeOfDay(), readSetting(HOUR, HOUR_DEFAULT)].join()
   let was = chosen()
   const off = onSettings(() => {
     if (was === (was = chosen())) return

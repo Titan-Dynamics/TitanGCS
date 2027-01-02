@@ -2,7 +2,7 @@ import './sitl.css'
 import type { Map as GlMap } from 'maplibre-gl'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { unitText } from '@tgcs/core/util/units.ts'
-import { Button, Card, Checkbox, Combobox, confirm, cx, Field, KeyValue, NumberField, ProgressBar, prompt, Segmented, Select, Tabs, Tiles } from '../components/index.ts'
+import { Button, Card, Checkbox, Combobox, confirm, cx, Field, KeyValue, NumberField, ProgressBar, prompt, Segmented, Select, Tiles } from '../components/index.ts'
 import { MapMarker, MapView, NorthButton, Scale, TiltButton, useMap, ZoomRail, type LngLat } from '../map/index.ts'
 import { WherePill } from '../map/WherePill.tsx'
 import { useGround } from '../map/heights.ts'
@@ -120,12 +120,11 @@ export default function Sitl() {
     setSaved(JSON.stringify(parsePlaces(saved).filter((p) => p.Name !== chosen.Name)))
     choose(firstPlace.Name)
   }
-  // from a start to Stop what they print is in the map's place, and the rest is off: TP SITL.Layout.cs ShowRunning. The first
-  // vehicle's until another is picked
+  // from a start to Stop what they print is in the map's place, a swarm's side by side, and the rest is off: TP SITL.Layout.cs ShowRunning
   const text = printed.find((p) => picked.run === status.run && p.vehicle === picked.vehicle) ?? printed[0]
   const nameOf = (n: number) => (n === 0 ? 'Simulator output' : `Vehicle ${n}`)
   const pick = (vehicle: number) => setPicked({ run: status.run, vehicle })
-  // the camera is that vehicle's too
+  // whose camera it is: the first vehicle's until another is picked
   const seen = status.instances?.find((i) => text && (text.vehicle === 0 || i.sysid === text.vehicle))
   // from Start until Stop, whether or not what was started still runs; and whether that is a swarm, whose vehicles have numbers
   // (TP RunningSwarm)
@@ -145,9 +144,13 @@ export default function Sitl() {
   return (
     <div className="body sitl">
       {text && (
-        <div className="pn sitl-printed">
-          {printed.length > 1 && <Tabs label="Simulators" tabs={printed.map((p) => ({ id: String(p.vehicle), label: nameOf(p.vehicle) }))} value={String(text.vehicle)} onChange={(id) => pick(Number(id))} />}
-          <Terminal key={`${status.run} ${text.vehicle}`} printed={text} label={nameOf(text.vehicle)} />
+        <div className="sitl-printed">
+          {printed.map((p) => (
+            <div key={`${status.run} ${p.vehicle}`} className="pn">
+              {p.vehicle > 0 && <div className="ph"><span className="ttl el">{nameOf(p.vehicle)}</span></div>}
+              <Terminal printed={p} label={nameOf(p.vehicle)} />
+            </div>
+          ))}
         </div>
       )}
       <div className="pn rel" style={{ display: text && 'none' }}>

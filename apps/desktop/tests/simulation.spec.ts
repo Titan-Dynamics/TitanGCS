@@ -84,7 +84,7 @@ const downloads = process.env['TGCS_SITL_DOWNLOADS']
 test.describe('a swarm of simulators', () => {
   test.skip(!downloads, 'TGCS_SITL_DOWNLOADS names no folder of downloaded simulators')
   test.use({ query: '', settings: { sitl_download_version: '3', loadwpsonconnect: 'False' } })
-  test('each has a tab with what it prints, and Stop brings the map back', async ({ started: { page, userData } }) => {
+  test('each has a terminal beside the others, and Stop brings the map back', async ({ started: { page, userData } }) => {
     test.setTimeout(120_000)
     const to = join(userData, 'TitanGCS', 'sitl')
     await mkdir(to, { recursive: true })
@@ -103,12 +103,10 @@ test.describe('a swarm of simulators', () => {
     await expect(first).toContainText('-s1')
     await expect(map(page)).toBeHidden()
     await shot(page, 'simulation-terminals')
-    await page.getByRole('tab', { name: 'Vehicle 2' }).click()
     await expect(second).toContainText('SERIAL0 on TCP port')
-    await expect(first).toHaveCount(0)
     await button(page, 'Stop Swarm').click()
     await expect(map(page)).toBeVisible({ timeout: 20_000 })
-    await expect(page.getByRole('tab')).toHaveCount(0)
+    await expect(first).toHaveCount(0)
     await expect(page.locator('.vcard')).toHaveCount(0)
   })
 })

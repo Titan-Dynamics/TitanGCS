@@ -5,6 +5,7 @@
 import { cameraPicture, isAnalog, type CameraMode } from '@tgcs/core/api/services-camera.ts'
 import { OFF } from '@tgcs/core/map3d/daylight.ts'
 import { metersPerWorld } from '@tgcs/core/util/mercator.ts'
+import { eased, foggyOf, type AirNow } from '../../map/air.ts'
 import { MADE_BASE, madeBase, madeCover, madeFrom, madeOver } from '../../map/made-clouds.ts'
 import { Clipmap } from './clipmap.ts'
 import { deckAt, SkyClouds } from './clouds.ts'
@@ -204,6 +205,7 @@ export class Renderer {
   #rollSpeed = 0
   #clock = 0
   readonly #rain = new RainOnLens()
+  #air: AirNow | undefined
 
   constructor(shared: Shared, store: TileStore) {
     this.#shared = shared
@@ -266,9 +268,9 @@ export class Renderer {
 
   /**
    * Draws the picture, which read() has a moment later. `dt`: s since the last. `weak`: how bad the analog signal is, 0..1.
-   * `wind`: m/s the clouds move east and north. False when three are still being read back: this one is left out.
+   * `wind`: m/s the clouds move east and north; `air`: what it is to be, a moment later. False when three are still being read back: this one is left out.
    */
-  render(view: View, dt: number, weak: number, wind: readonly [number, number], at: number, rain: Rain = { rate: 0, wind: [0, 0] }): boolean {
+  render(view: View, dt: number, weak: number, wind: readonly [number, number], at: number, air: AirNow, rain: Rain = { rate: 0, own: 0, wind: [0, 0] }): boolean {
     const f = this.#frames, buffer = this.#buffers.shift()
     if (!f || !buffer) return false
     const { gl, programs } = this.#shared, m = cameras[this.#mode], { width: w, height: h } = cameraPicture[this.#mode]
@@ -292,9 +294,11 @@ export class Renderer {
     // the clouds made up are the map's, in its light, and with Time of day Off its own: over the ground here, and with the simulator's wind
     const own = this.#shared.time.kind === OFF, made = own ? this.#ground + MADE_BASE : madeBase(view.home ?? this.#ground, alt), cam = [(here.x - this.#anchor.x) * meters, (this.#anchor.y - here.y) * meters] as const
     const base = this.#shared.clouds.sky?.base ?? made, wet = this.#rain
-    wet.step(dt, alt < base ? rain : { ...rain, rate: 0 }, { x: cam[0], y: cam[1], alt }, axes, view.shake, w / h)
+    wet.step(dt, alt < base ? rain : { ...rain, rate: 0, own: 0 }, { x: cam[0], y: cam[1], alt }, axes, view.shake, w / h)
+    const thick = this.#air = eased(this.#air, alt < base ? air : { ...air, rain: 0 }, dt)
     const common: Values = {
-      u_rain: wet.dark, u_sun: sun, u_sunlight: light.sunlight, u_sun_flat: light.flat, u_disc: light.disc, u_sky_top: light.top, u_sky_toward: light.toward, u_sky_away: light.away, u_cloudlight: light.clouds, u_cam: [...cam, alt], u_noise: 0,
+      // the fog's foot is no higher than the ground the vehicle flies over
+      u_rain: [wet.gray, thick.rain], u_air: thick.clear, u_fog: [thick.fog, thick.thins, Math.min(thick.foot, view.home ?? this.#ground), foggyOf(thick.fog + thick.rain)], u_sun: sun, u_sunlight: light.sunlight, u_sun_flat: light.flat, u_disc: light.disc, u_sky_top: light.top, u_sky_toward: light.toward, u_sky_away: light.away, u_cloudlight: light.clouds, u_cam: [...cam, alt], u_noise: 0,
       // clear sky near the layer of clouds, and without Decorative ones
       u_cloud: [made, this.#shared.clouds.clear ? 0 : madeCover(own ? MADE_BASE - above : made - alt)], u_drift: this.#drift,
       u_cloud_at: own ? madeFrom(-this.#drift[0], -this.#drift[1]) : madeOver(view.lat, view.lng, Date.now() / 1000, ...cam),
@@ -326,11 +330,12 @@ export class Renderer {
     bindProgram(gl, programs.sky, { ...common, ...looks })
     this.#shared.fill()
     ;[...this.#height.textures, ...this.#image.textures].forEach((t, i) => this.#bind(i + 1, gl.TEXTURE_2D_ARRAY, t))
+    const edge = Math.min(RING_LAST, Math.max(30_000, 3570 * Math.sqrt(Math.max(alt, 1)) * 1.3 + 20_000))
     bindProgram(gl, programs.ground, {
       ...common, u_view_proj: project(axes, tx, ty), u_inv_s: unit, u_dem_texel: meters / 2 ** HEIGHT.zoom / TILE, u_ground: this.#ground,
-      u_dem: 1, u_dem_lv: heightLevels, u_luma: 2, u_chroma: 3, u_have: 4, u_img_lv: imageLevels, u_reach: [...ahead, REACH], u_sharp: 0,
+      u_dem: 1, u_dem_lv: heightLevels, u_luma: 2, u_chroma: 3, u_have: 4, u_img_lv: imageLevels, u_reach: [...ahead, REACH], u_sharp: 0, u_edge: edge,
     })
-    this.#shared.ground(Math.min(RING_LAST, Math.max(30_000, 3570 * Math.sqrt(Math.max(above, 1)) * 1.3 + 20_000)))
+    this.#shared.ground(edge)
     gl.disable(gl.CULL_FACE)
     if (f.buffer) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f.draw)
@@ -340,7 +345,7 @@ export class Renderer {
 
     const pixel = (t: Target) => [1 / t.width, 1 / t.height], [a1, b1] = f.glow1, [a2, b2] = f.glow2
     // what is seen of the sky in rain: a drop has much of it in it
-    const dull = mixed([0.5, 0.62, 0.85], [0.52, 0.57, 0.62], wet.dark[0]).map((v, i) => v * light.top[i]!) as Vec3
+    const dull = mixed([0.5, 0.62, 0.85], [0.52, 0.57, 0.62], wet.gray).map((v, i) => v * light.top[i]!) as Vec3
     if (wet.streaks) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, f.scene.frame)
       gl.viewport(0, 0, f.scene.width, f.scene.height)
@@ -416,7 +421,7 @@ export class Renderer {
     this.#bind(2, gl.TEXTURE_2D, f.water.texture)
     this.#pass('wet', f.wet, a1, {
       u_softer: 1, u_water: 2, u_tan: this.#half, u_src_tan: this.#sceneHalf, u_lens: [m.k1, m.k2, m.fringe], u_wide: wide, u_open: m.open,
-      u_mist: 0.12 * this.#rain.dark[0], u_high: high, u_dull: dull,
+      u_mist: 0.12 * this.#rain.gray, u_high: high, u_dull: dull,
     })
   }
   #bind(unit: number, kind: number, texture: WebGLTexture): void {

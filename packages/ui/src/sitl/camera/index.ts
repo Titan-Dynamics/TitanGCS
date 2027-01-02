@@ -6,6 +6,7 @@ import { showError } from '../../components/dialogs.tsx'
 import { cloudKind } from '../../map/cloud-setting.ts'
 import { HOUR, timeOfDay } from '../../map/daylight.ts'
 import { rainAt, useShownRain, useShownSky, type ShownSky } from '../../map/shown-sky.ts'
+import { WeatherAir } from '../../map/weather-air.ts'
 import { services } from '../../stores/clients.ts'
 import { onSettings, readSetting } from '../../stores/settings.ts'
 import { readField, useVehicles } from '../../stores/vehicles.ts'
@@ -72,6 +73,7 @@ function open(instance: number): void {
     .catch(() => undefined).then(() => {
       if (!mine()) return
       feeds.delete(instance)
+      airs.delete(instance)
       tell({ t: 'close', instance })
       useDrawn.setState({ [instance]: undefined })
       if (feeds.size) return
@@ -89,12 +91,14 @@ function vehicleOf(instance: number): string | undefined {
   const sysid = useSitl.getState().status.instances?.find((i) => i.instance === instance)?.sysid, { vehicles } = useVehicles.getState()
   return simulated().flatMap((l) => l.vehicles).find((v) => vehicles[v]?.sysid === sysid && vehicles[v]?.compid === 1)
 }
-/** What is new about where a camera is: the motors shake it, and the rain the map shows falls on it too. */
+const airs = new Map<number, WeatherAir>()
+/** What is new about where a camera is: the motors shake it, the rain the map shows falls on it too, and it has the map's Fog / haze, of its own place. */
 function about(instance: number): void {
   const v = vehicleOf(instance), lat = readField('lat', v), lng = readField('lng', v)
   tell({ t: 'armed', instance, armed: v === undefined ? undefined : readField<boolean>('armed', v) })
   const at = v !== undefined && lat && lng ? mercator(lat, lng) : undefined
-  tell({ t: 'rain', instance, rate: at ? rainAt(useShownRain.getState().rain, at.x, at.y) : 0 })
+  if (!airs.has(instance)) airs.set(instance, new WeatherAir())
+  tell({ t: 'weather', instance, rain: at ? rainAt(useShownRain.getState().rain, at.x, at.y) : 0, air: airs.get(instance)!.at(at) })
 }
 
 /** The map's clouds, while they are Realtime: also with the map away, as on the SITL screen. Decorative ones are the cameras' own, and else the sky is clear. */
@@ -120,11 +124,12 @@ function followTime(): void {
 export function followCameras(): void {
   useSitl.subscribe(sync)
   useShownSky.subscribe(followSky)
-  onSettings(() => { followSky(); followTime() })
+  const all = () => { for (const instance of feeds.keys()) about(instance) }
+  onSettings(() => { followSky(); followTime(); all() })
   followSky()
   followTime()
   sync()
-  setInterval(() => { for (const instance of feeds.keys()) about(instance) }, 1000)
+  setInterval(all, 1000)
 }
 
 /** Small pictures of what it draws, while they are looked at. Returns what ends them. */

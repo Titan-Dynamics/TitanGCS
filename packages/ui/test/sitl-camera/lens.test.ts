@@ -70,17 +70,22 @@ describe('the drops on the lens', () => {
 it('begins and ends over a few seconds, and leaves the camera as it was', () => {
   const rain = new RainOnLens(), axes = [[1, 0, 0], [0, 0, 1], [0, -1, 0]] as [[number, number, number], [number, number, number], [number, number, number]]
   let t = 0
-  const go = (seconds: number, rate: number) => { for (const to = t + seconds; t < to; t += 1 / 30) rain.step(1 / 30, { rate, wind: [3, 0] }, { x: 0, y: 15 * t, alt: 100 }, axes, true, 16 / 9) }
+  const go = (seconds: number, rate: number, own = rate) => { for (const to = t + seconds; t < to; t += 1 / 30) rain.step(1 / 30, { rate, own, wind: [3, 0] }, { x: 0, y: 15 * t, alt: 100 }, axes, true, 16 / 9) }
   go(1, 0)
-  expect([rain.count, rain.streaks, ...rain.dark]).toEqual([0, 0, 0, 0])
+  expect([rain.count, rain.streaks, rain.gray]).toEqual([0, 0, 0])
   go(0.3, 40)
   expect(rain.rate).toBeLessThan(20)
   go(15, 40)
   expect(rain.rate).toBe(40)
   expect(rain.count).toBeGreaterThan(20)
   expect(rain.streaks).toBeGreaterThan(1000)
+  expect(rain.gray).toBeGreaterThan(0.99)
+  // the map's rain falls on it as hard, and leaves it the map's sky and light
+  go(30, 40, 0)
+  expect(rain.streaks).toBeGreaterThan(1000)
+  expect(rain.gray).toBe(0)
   go(90, 0)
-  expect([rain.count, rain.streaks, ...rain.dark]).toEqual([0, 0, 0, 0])
+  expect([rain.count, rain.streaks, rain.gray]).toEqual([0, 0, 0])
 })
 
 it('is as hard as the map has it: the radar’s, and the forecast’s where no radar sees', () => {

@@ -12,6 +12,7 @@ import type { Light, Rgb } from '@tgcs/core/map3d/daylight.ts'
 import type { Atmosphere, Drawn } from './atmosphere.ts'
 import { fullVertex, glareFragment, raysFragment, sourceFragment, spreadFragment } from './atmosphere-shaders.ts'
 import { cloudKind } from './cloud-setting.ts'
+import { isFoggy } from './fog-layer.ts'
 import { isReady, rendererOf } from './scene3d.ts'
 import { onScreen } from './view-rays.ts'
 
@@ -100,8 +101,8 @@ export class SunGlare implements CustomLayerInterface {
       for (const t of [p.light, p.half, p.rays]) t.setSize(w, h)
       for (const t of [p.across, p.bloom]) t.setSize(Math.ceil(width / BLOOM), Math.ceil(height / BLOOM))
     }
-    // the weather's clouds are looked for in the picture, and a low sun's light is put to what is in it
-    const weather = cloudKind() === 'Realtime'
+    // the weather's clouds and fog are looked for in the picture, and a low sun's light is put to what is in it
+    const weather = cloudKind() === 'Realtime' || isFoggy(map)
     p.source.weather.value = weather ? 1 : 0
     if (weather || sky.light.high < 1) {
       let frame = p.source.frame.value

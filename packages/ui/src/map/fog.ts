@@ -16,14 +16,13 @@
  * what is under that line to the ground. Where the ground ends before it, the map's dark background showed between the two.
  */
 import type { Map as GlMap } from 'maplibre-gl'
+import { DIMS } from './air.ts'
 import { SKY, TERRAIN } from './internals.ts'
 
 /** The air as it is now: its color 0 to 1, meters in one of the map's own units, 1 / meters through which sea level's air dims by e, 1 / meters over which it thins by e, and the eye's height, meters above sea level. */
 export interface Air { color: readonly [number, number, number]; metersPerUnit: number; invReach: number; invHeight: number; eye: number; /** where the map stops drawing the ground, in its own units: the air is whole there, and its edge not seen */ far: number; /** how much of it there is, 0..1: the light of a time of day has its own (atmosphere.ts) */ amount: number; /** how much of its color is under the sky's line where no ground is drawn, 0..1: none from above, where there is no sky */ under: number }
 /** the share of the way to the ground's far edge from which the ground goes into the air's color, whole at the edge */
 export const EDGE_FROM = 0.55, EDGE_TO = 0.97
-/** how much of the air's dimming each color takes, blue the most: also with a Time of day (atmosphere-shaders.ts) */
-export const DIMS = 'vec3(0.85,1.2,1.9)'
 
 /** A vertex shader of the ground's with the eye's distance (the clip's w, in the map's own units) and the height of each point, in meters. */
 export const fogVertex = (source: string): string | undefined =>

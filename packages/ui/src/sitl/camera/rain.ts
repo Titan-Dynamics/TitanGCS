@@ -158,6 +158,8 @@ void main() {
 export interface Rain {
   /** mm/h */
   rate: number
+  /** how much of it is of the camera's own slider, which brings a sky of its own: under the map's rain the sky and the light are the map's */
+  own: number
   /** where the air goes, m/s to the east and north */
   wind: readonly [number, number]
 }
@@ -166,8 +168,6 @@ type Vec3 = [number, number, number]
 const FALLS = 6.5, SHUTTER = 1 / 110
 /** The most of the lines there are of drops in the air, and the size of the space they come round in, m: both of its boxes (streakVertex). */
 const STREAKS = 8000, ROUND = 3.5 * 13
-/** How much of the light rain takes in a meter: 1.076 R^0.67 dB in a km, for R in mm/h; half of that, as a pilot is to see where they go. */
-export const takenBy = (rate: number): number => (0.5 * 1.076 * rate ** 0.67) / 4343
 
 /** One camera's: how hard it rains there now, and its lens. */
 export class RainOnLens {
@@ -175,6 +175,7 @@ export class RainOnLens {
   readonly instances = new Float32Array(MOST_DROPS * DROP_FLOATS)
   /** eased towards what it is to be, as showers begin and end */
   rate = 0
+  #own = 0
   count = 0
   #last: { x: number; y: number; alt: number } | undefined
   #moves: Vec3 = [0, 0, 0]
@@ -189,6 +190,8 @@ export class RainOnLens {
   step(dt: number, rain: Rain, here: { x: number; y: number; alt: number }, axes: readonly [Vec3, Vec3, Vec3], shake: boolean, wide: number): void {
     this.rate += (rain.rate - this.rate) * (1 - Math.exp(-dt / 1.5))
     if (Math.abs(this.rate - rain.rate) < 0.02) this.rate = rain.rate
+    this.#own += (rain.own - this.#own) * (1 - Math.exp(-dt / 1.5))
+    if (Math.abs(this.#own - rain.own) < 0.02) this.#own = rain.own
     const last = this.#last
     this.#last = here
     if (last && dt > 0) {
@@ -204,8 +207,8 @@ export class RainOnLens {
     this.water.step(dt, { rate: this.rate, drops: seen(this.#by), air: seen(air), down: [-axes[0][2], -axes[1][2]], shake, wide })
     this.count = this.water.write(this.instances)
   }
-  /** How much of the sky is rain cloud, and how much of the light the rain takes in a meter. */
-  get dark(): [number, number] { return [1 - Math.exp(-this.rate / 1.2), this.rate > 0 ? takenBy(this.rate) : 0] }
+  /** How much of the sky is rain cloud: the slider's. It takes no light on the way: how far one sees is Fog / haze's alone (map/air.ts), or from high up nothing was seen in it. */
+  get gray(): number { return 1 - Math.exp(-this.#own / 1.2) }
   get streaks(): number { return this.rate > 0.05 ? Math.min(STREAKS, Math.round(1200 + 900 * Math.sqrt(this.rate))) : 0 }
   get falling(): Values { return { u_gone: this.#gone, u_go: this.#by.map((v) => v * SHUTTER) } }
 }

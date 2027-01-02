@@ -9,7 +9,6 @@ import { groundOf, onGround } from './heights.ts'
 import { HeldHeight, landAround, placeOf, type CeilingMap, type CloudHeight } from './ceiling.ts'
 import { ceilingNow } from './wind-source.ts'
 import { CloudMap, type Tiers } from './cloud-map.ts'
-import { readField, useVehicles } from '../stores/vehicles.ts'
 import { coverAt, type Satellite } from './satellite.ts'
 import { FORECAST_FRESH, FORECAST_OLD, FRESH, RADAR_FRESH, forecastOf, radarOf, satelliteOf } from './weather-source.ts'
 import { weatherLayer } from './weather-layer.ts'
@@ -18,6 +17,7 @@ import { RainMap, weatherRain, type Rains } from './rain-map.ts'
 import { useCloudKind } from './cloud-setting.ts'
 import { useLimited } from './quality.ts'
 import { weatherSky } from './clouds.ts'
+import { vehiclePlace } from './weather-air.ts'
 import { isGlobe } from './globe.ts'
 import { useWind } from './use-wind.ts'
 import { useShownRain, useShownSky } from './shown-sky.ts'
@@ -35,12 +35,6 @@ let layers = 0
 function viewOf(map: GlMap): [x: number, y: number, span: number] {
   const c = MercatorCoordinate.fromLngLat(map.getCenter().wrap()), { clientWidth: w, clientHeight: h } = map.getContainer()
   return [c.x, c.y, Math.max(w, h) / (512 * 2 ** map.getZoom())]
-}
-
-/** the selected vehicle's place there, if it has one */
-function vehiclePlace(): MercatorCoordinate | undefined {
-  const { selected } = useVehicles.getState(), lat = readField('lat', selected), lng = readField('lng', selected)
-  return lat && lng && Math.abs(lat) < 85 ? MercatorCoordinate.fromLngLat([lng, lat]) : undefined
 }
 
 const covers = (s: Satellite, x: number, y: number) => Math.abs(x - s.left - s.span / 2 - Math.round(x - s.left - s.span / 2)) < s.span / 2 && Math.abs(y - s.top - s.span / 2) < s.span / 2

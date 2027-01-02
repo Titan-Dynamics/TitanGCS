@@ -1,7 +1,7 @@
 /** The camera in a simulated vehicle's nose: what it starts with, and the one of a vehicle that runs. The maintainer's ardupilot-sitl, sitl_gui.py. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cameraDefaults, cameraModes, cameraRates, cameraUrl, isAnalog, type CameraAtStart, type CameraMode, type CameraOptions, type SitlCamera } from '@tgcs/core/api/services-camera.ts'
-import { Button, Card, Field, KeyValue, NumberField, Segmented, Select, Slider, toClipboard } from '../components/index.ts'
+import { Button, Card, KeyValue, NumberField, Segmented, Select, Slider, toClipboard } from '../components/index.ts'
 import { readSetting, useSetting, writeSetting } from '../stores/index.ts'
 import { CAMERA_PORT, cameraPort } from '../video/presets.ts'
 import { setCamera, useDrawn, watchPreview } from './camera/index.ts'
@@ -81,7 +81,7 @@ export function CameraCard({ instance, camera, alone, children }: { instance: nu
       {camera.live && <Preview instance={instance} />}
       <Options value={camera} onChange={change} onDrag={(changes) => void setCamera(instance, changes)} portLocked={camera.on} />
       <KeyValue name="URL">
-        <Field onCard width={220} aria-label="Camera URL" readOnly value={url} />
+        <span className="el" style={{ userSelect: 'text' }}>{url}</span>
         <Button size="small" onClick={() => toClipboard(url, 'Copied')}>Copy</Button>
       </KeyValue>
     </Card>

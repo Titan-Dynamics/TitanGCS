@@ -140,11 +140,18 @@ test('weather fields on the map survive the tilt and stop when disabled', async 
   await page.getByRole('button', { name: 'Map settings' }).click()
   await clouds('Off')
   // the sun over the tilted map: each time of day draws, and only Custom has an hour
-  const time = settings.getByRole('combobox', { name: 'Time of day' }), hour = settings.getByRole('slider', { name: 'Hour of the day' }), haze = settings.getByRole('spinbutton', { name: 'Haze' })
+  const time = settings.getByRole('combobox', { name: 'Time of day' }), hour = settings.getByRole('slider', { name: 'Hour of the day' }), haze = settings.getByRole('spinbutton', { name: 'Haze amount' }), fog = settings.getByRole('combobox', { name: 'Fog / haze' })
   await expect(time).toHaveText('Off')
   await expect(haze).toHaveValue('10')
   await haze.fill('80')
   await haze.press('Enter')
+  // the weather's has no amount to set
+  for (const kind of ['Realtime', 'Decorative']) {
+    await fog.click()
+    await page.getByRole('option', { name: kind, exact: true }).click()
+    await expect(fog).toHaveText(kind)
+    await expect(haze).toHaveCount(kind === 'Decorative' ? 1 : 0)
+  }
   // the haze that was set stays with each
   for (const kind of ['Day', 'Golden hour', 'Night', 'Realtime', 'Off', 'Custom']) {
     await time.click()

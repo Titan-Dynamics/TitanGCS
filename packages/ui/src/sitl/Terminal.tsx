@@ -9,7 +9,7 @@ const Lines = memo(function Lines({ from, lines }: Block) {
  * What a simulator prints, to read and to copy. It follows the end, unless it was scrolled away from there or some of it is
  * selected (TP's: unless the text has the keyboard). TP SITL.Layout.cs Terminal, Append.
  */
-export function Terminal({ printed, label }: { printed: Printed; label: string }) {
+export const Terminal = memo(function Terminal({ printed, label }: { printed: Printed; label: string }) {
   const box = useRef<HTMLDivElement>(null)
   const atEnd = useRef(true)
   useLayoutEffect(() => {
@@ -32,4 +32,4 @@ export function Terminal({ printed, label }: { printed: Printed; label: string }
       {blocks(printed).map((b) => <Lines key={b.at} {...b} />)}
     </div>
   )
-}
+})

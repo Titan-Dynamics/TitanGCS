@@ -10,6 +10,8 @@ it('keeps calm, clear, dry conditions and subzero temperatures', () => {
 })
 
 it('does not present missing, stale or invalid weather as current', () => {
+  expect(reading({ current }, now)?.visibility).toBeUndefined()
+  expect(reading({ current: { ...current, visibility: 1200 } }, now)?.visibility).toBe(1200)
   expect(reading({ current }, now + 1800000)).toBeUndefined()
   for (const change of [{ rain: null }, { cloud_cover: 101 }, { wind_speed_10m: -1 }, { interval: 0 }]) {
     expect(reading({ current: { ...current, ...change } }, now)).toBeUndefined()

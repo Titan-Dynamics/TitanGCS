@@ -1,13 +1,13 @@
 const fields = ['wind_speed_10m', 'wind_direction_10m', 'cloud_cover', 'rain', 'temperature_2m'] as const
-// How high the clouds are: these may be missing.
-const heights = ['dew_point_2m', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high'] as const
+// How high the clouds are, and how far one sees near the ground: these may be missing.
+const more = ['dew_point_2m', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high', 'visibility'] as const
 
 // https://open-meteo.com/en/docs - current values, UTC Unix seconds, rain over the preceding interval.
 export function weatherUrl(points: { lat: number; lng: number }[]): string {
   const query = new URLSearchParams({
     latitude: points.map(p => p.lat.toFixed(2)).join(','),
     longitude: points.map(p => p.lng.toFixed(2)).join(','),
-    current: [...fields, ...heights].join(','), wind_speed_unit: 'ms', timeformat: 'unixtime',
+    current: [...fields, ...more].join(','), wind_speed_unit: 'ms', timeformat: 'unixtime',
   })
   return 'https://api.open-meteo.com/v1/forecast?' + query
 }
@@ -44,7 +44,8 @@ export function reading(data: unknown, now = Date.now()) {
   const base = cloudBaseOf(temp, value('dew_point_2m'), value('cloud_cover_low'), value('cloud_cover_mid'), value('cloud_cover_high'))
   // the ground there, above sea level
   const ground = 'elevation' in data && typeof data.elevation === 'number' && Number.isFinite(data.elevation) ? data.elevation : 0
-  return { time, wind, from, cloud, rain, temp, base, ground, minutes, utc: new Date(time).toISOString().slice(11, 16) }
+  const sees = value('visibility'), visibility = sees >= 0 ? sees : undefined
+  return { time, wind, from, cloud, rain, temp, base, ground, visibility, minutes, utc: new Date(time).toISOString().slice(11, 16) }
 }
 
 export type Reading = NonNullable<ReturnType<typeof reading>>
@@ -90,7 +91,7 @@ export function parseField(grid: Grid, raw: unknown, now = Date.now()): Field | 
 // For the satellites' clouds alone, when there is no forecast.
 export const nothing: Field = (() => {
   const grid = weatherGrid(.5, .5, 1)
-  return { grid, rows: grid.points.map(() => ({ time: 0, wind: 0, from: 0, cloud: 0, rain: 0, temp: 0, base: DEFAULT_BASE, ground: 0, minutes: 15, utc: '' })) }
+  return { grid, rows: grid.points.map(() => ({ time: 0, wind: 0, from: 0, cloud: 0, rain: 0, temp: 0, base: DEFAULT_BASE, ground: 0, visibility: undefined, minutes: 15, utc: '' })) }
 })()
 
 // The forecast of the grid's point nearest to a place, if the place is in the grid.

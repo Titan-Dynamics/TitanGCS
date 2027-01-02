@@ -1,5 +1,6 @@
 /** The camera's shaders: the ones of the maintainer's ardupilot-sitl (sitl_video.py), in WebGL 2's language. */
 import { EARTH_RADIUS } from '@tgcs/core/mission/geodesy.ts'
+import { AIR_HEIGHT, airShader, DIMS } from '../../map/air.ts'
 import { lensFlare, madeClouds, madeSky } from '../../map/made-clouds.ts'
 import { cloudMap } from '../../map/weather-shaders.ts'
 import { HEIGHT, IMAGE } from './layers.ts'
@@ -28,11 +29,18 @@ uniform vec4 u_deck;
 uniform float u_live;      // 1 while there are any: they take the place of the ones made up here
 uniform sampler2D u_clouds;      // their picture, times its alpha
 uniform vec2 u_scene_px;   // a pixel of the scene
-uniform vec2 u_rain;       // how much of the sky is rain cloud, and how much of the light the rain takes in a meter
+uniform vec2 u_rain;       // how much of the sky is rain cloud, by the camera's own rain, and how much of the light the map's takes in a meter
+uniform float u_air;       // the map's clear air: 1 / m through which sea level's dims by e
+uniform vec4 u_fog;        // the weather's fog: that of its foot, 1 / m over which it thins by e, the foot's height above the sea, and how much of the air is fog
 
 // The sky it rains from: one gray, brightest overhead.
 vec3 dullSky(vec3 d) {
     return u_sky_top * vec3(0.56, 0.61, 0.67) * mix(0.72, 1.0, sqrt(clamp(d.z, 0.0, 1.0)));
+}
+${airShader}// What far things go into: the sky over them, and in fog a brighter one with less of its color.
+vec3 airColor(vec3 d) {
+    vec3 level = normalize(vec3(d.xy + vec2(1e-5, 0.0), 0.0)), c = skyColor(level);
+    return mix(foggy(c, u_fog.w), dullSky(level), u_rain.x);
 }
 `
 
@@ -56,6 +64,11 @@ void rainCloud(vec3 d) {      // over all that is there, with some of its shape
     f_color.rgb = mix(f_color.rgb, dullSky(d) * (1.0 + 0.55 * shape * smoothstep(0.02, 0.35, d.z)), u_rain.x);
     f_color.a *= 1.0 - u_rain.x;
 }
+void fogged(vec3 d) {         // the fog and the rain between here and the sky, as far as they are deep
+    float fog = u_fog.x * exp(-max(u_cam.z - u_fog.z, 0.0) * u_fog.y) / u_fog.y + u_rain.y * 1000.0 * (1.0 - u_rain.x);
+    float keep = exp(-fog / max(d.z, 0.01));
+    f_color = vec4(mix(airColor(d), f_color.rgb, keep), f_color.a * keep);
+}
 void main() {
     vec3 d = normalize(u_fwd + v_ndc.x * u_right + v_ndc.y * u_up);
     float mu = dot(d, u_sun);
@@ -66,6 +79,7 @@ void main() {
         c = c * (1.0 - cloud.a) + cloud.rgb + u_disc * u_sunlight * vec3(1.0, 0.94, 0.82) * 300.0 * smoothstep(0.999976, 0.999990, mu) * open;
         f_color = vec4(c, open);
         rainCloud(d);
+        fogged(d);
         return;
     }
     float t = cloudAway(d.z, u_cam.z);
@@ -79,6 +93,7 @@ void main() {
     c += u_disc * u_sunlight * vec3(1.0, 0.94, 0.82) * 300.0 * smoothstep(0.999976, 0.999990, mu) * through;
     f_color = vec4(c, through);       // alpha: how much of the sun shows here (the ground writes 0)
     rainCloud(d);
+    fogged(d);
 }
 `
 
@@ -179,6 +194,7 @@ export const groundFragment = `${scene}
 ${cloudMap}
 uniform float u_inv_s;
 uniform float u_sharp;
+uniform float u_edge;            // how far the ground is drawn, m
 uniform sampler2DArray u_luma, u_chroma, u_have;
 uniform vec4 u_img_lv[IMG_LEVELS];
 uniform vec3 u_reach;            // the circle each level is drawn in: its center from the camera, its radius (tiles)
@@ -262,13 +278,16 @@ void main() {
     } else shade = cloudCover(wp + u_sun.xy * ((u_cloud.x - z) / high));
     float shadow = 1.0 - 0.62 * shade;
     vec3 light = u_sunlight * vec3(1.0, 0.95, 0.87) * relief * shadow * 0.80 * u_sun_flat + u_sky_top * vec3(0.50, 0.62, 0.80) * 0.24;
-    // in the rain it comes from all of the sky, and wet ground is darker
-    light = mix(light, u_sky_top * vec3(0.92, 0.97, 1.02) * 0.27 * mix(1.0, n.z, 0.5), u_rain.x);
+    // in the rain more of it comes from all of the sky, and wet ground is darker
+    light = mix(light, u_sky_top * vec3(0.92, 0.97, 1.02) * 0.27 * mix(1.0, n.z, 0.5), u_rain.x * 0.6);
     vec3 c = mix(albedo, pow(albedo, vec3(1.12)) * 0.82, u_rain.x) * 3.4 * light;
 
     // Air between here and there: it dims what is far, blue first, and adds its own light.
-    vec3 keep = exp(-dist * (vec3(0.85, 1.2, 1.9) / 36000.0 + u_rain.y)), level = normalize(vec3(v_rel.xy, 0.0));
-    c = c * keep + mix(skyColor(level), dullSky(level), u_rain.x) * (1.0 - keep);
+    float tall = z + dot(v_en, v_en) / (2.0 * EARTH_R);
+    vec3 keep = exp(-dist * (${DIMS} * u_air * thick(u_cam.z, tall, ${1 / AIR_HEIGHT}) + u_fog.x * thick(u_cam.z - u_fog.z, tall - u_fog.z, u_fog.y) + u_rain.y));
+    // it ends within the air, not at a line
+    keep *= 1.0 - smoothstep(0.6, 0.97, length(v_en) / u_edge);
+    c = c * keep + airColor(v_rel) * (1.0 - keep);
     if (u_live > 0.5) {
         // clouds are before what is on their other side; a hill goes up into them softly
         float beyond = (u_deck.x > 0.0 ? 1.0 : -1.0) * (v_rel.z + dot(v_en, v_en) / (2.0 * EARTH_R) - u_deck.x);

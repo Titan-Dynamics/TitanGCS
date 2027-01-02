@@ -1,6 +1,7 @@
 /** Draws and encodes the cameras of the simulated vehicles, all on one WebGL context, away from the interface. sitl_video.py Feed. */
 import { isAnalog, type CameraFeed } from '@tgcs/core/api/services-camera.ts'
 import { sleep } from '@tgcs/core/util/time.ts'
+import { airFor, type AirNow } from '../../map/air.ts'
 import type { ShownSky } from '../../map/shown-sky.ts'
 import { Encoder } from './encoder.ts'
 import { HEIGHT, mercator, tileHeight, type Fetched } from './layers.ts'
@@ -14,8 +15,8 @@ export type ToCamera =
   | { t: 'open' | 'close'; instance: number }
   | { t: 'feed'; instance: number; feed: CameraFeed }
   | { t: 'armed'; instance: number; armed: boolean | undefined }
-  /** the rain the map shows where it is, mm/h */
-  | { t: 'rain'; instance: number; rate: number }
+  /** the rain the map shows where it is, mm/h, and the air there */
+  | { t: 'weather'; instance: number; rain: number; air: AirNow }
   /** a small picture of what it draws, now and then */
   | { t: 'preview'; instance: number; on: boolean }
   /** the clouds of the map's weather, for all of them; without it they have clouds of their own, or none with `clear` */
@@ -59,6 +60,7 @@ export const rainOfSlider = (percent: number): number => 60 * (percent / 100) **
 class Drawer {
   armed: boolean | undefined
   rain = 0
+  air = airFor(0)
   preview = false
   readonly #instance: number
   readonly #track = new Track()
@@ -142,18 +144,18 @@ class Drawer {
     if (this.#encoder?.mode !== s.mode || this.#encoder.fps !== s.fps) this.#open(s)
     // the air moves away from where the wind comes from
     const from = (s.wind.direction * Math.PI) / 180, speed = 2.5 + 1.6 * s.wind.speed, wind = [-Math.sin(from) * speed, -Math.cos(from) * speed] as const
-    const rain: Rain = { rate: Math.max(this.rain, rainOfSlider(s.rain)), wind: [-Math.sin(from) * s.wind.speed, -Math.cos(from) * s.wind.speed] }
+    const own = rainOfSlider(s.rain), rain: Rain = { rate: Math.max(this.rain, own), own, wind: [-Math.sin(from) * s.wind.speed, -Math.cos(from) * s.wind.speed] }
     if (!view) {
       // Nothing says where it is: there is no stream. The map at home is loaded meanwhile, so that the stream starts with it there.
       if (this.#live) {
         this.#live = false
         post({ t: 'picture', instance: this.#instance, picture: null })
       }
-      this.#renderer.render({ ...s.home, alt: ON_GROUND, roll: 0, pitch: 0, yaw: (s.home.heading * Math.PI) / 180, shake: false }, dt, 0, wind, now)
+      this.#renderer.render({ ...s.home, alt: ON_GROUND, roll: 0, pitch: 0, yaw: (s.home.heading * Math.PI) / 180, shake: false }, dt, 0, wind, now, this.air)
     } else if (!this.#encoder?.behind) {
       // a weak signal comes and goes: the slider sets how bad it is on average
       this.#weather = Math.min(1, Math.max(0, this.#weather + (Math.random() - 0.5) * 0.9 * Math.sqrt(dt) - (this.#weather - 0.5) * 0.6 * dt))
-      this.#live = this.#renderer.render(view, dt, isAnalog(s.mode) ? (s.noise / 100) * (0.72 + 0.56 * this.#weather) : 0, wind, now, rain) || this.#live
+      this.#live = this.#renderer.render(view, dt, isAnalog(s.mode) ? (s.noise / 100) * (0.72 + 0.56 * this.#weather) : 0, wind, now, this.air, rain) || this.#live
     }
     this.#last = now
     setTimeout(this.#read, 2)
@@ -259,7 +261,7 @@ self.onmessage = ({ data: m }: MessageEvent<ToCamera>) => {
     case 'close': close(m.instance); break
     case 'feed': drawer?.feed(m.feed); break
     case 'armed': if (drawer) drawer.armed = m.armed; break
-    case 'rain': if (drawer) drawer.rain = m.rate; break
+    case 'weather': if (drawer) Object.assign(drawer, { rain: m.rain, air: m.air }); break
     case 'preview': if (drawer) drawer.preview = m.on; break
   }
 }

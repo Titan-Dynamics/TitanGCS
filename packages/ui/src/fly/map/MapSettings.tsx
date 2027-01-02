@@ -16,7 +16,7 @@ import { WIND_HEIGHT } from '../../map/use-wind.ts'
 import { FLAT, GLOBE, MAP_SHAPE, SHAPE_DEFAULT } from '../../map/globe.ts'
 import { TRACKPAD } from '../../map/camera.ts'
 import { RIGHT_DRAG } from '../../map/right-button.ts'
-import { HAZE, HAZE_DEFAULT } from '../../map/sky.ts'
+import { FOG, FOG_DEFAULT, HAZE, HAZE_DEFAULT, useFogKind } from '../../map/fog-setting.ts'
 import { CLOUDS, useCloudKind } from '../../map/cloud-setting.ts'
 import { HOUR, TIME_OF_DAY } from '../../map/daylight.ts'
 import { allKeys as all3D, COLOR, COLOR2, defaults as in3D, hasOwnColors, keys as keys3D, toArgb, useMap3D } from '../../map3d/settings.ts'
@@ -47,7 +47,7 @@ const keys = [
   ...lines.map(([, key]) => key), LENGTH, 'GMapMarkerBase_InactiveStyle', 'mapicondesc', 'Map2D_ClickWaypointGoThere',
   'Map2D_ShowWind', WIND_UNIT, 'Map2D_ShowPosition', 'Map2D_CoordinateSystem', 'NUM_tracklength', 'MapType', ELEVATION_SOURCE, 'mapCache', MAP_SHAPE,
   'Weather_Wind', WIND_HEIGHT, CLOUDS, TIME_OF_DAY, HOUR, 'Weather_Rain', 'showairports', 'ShowNoFly', SHOW_COT, 'showtfr', 'enableadsb', ADSB_MOST, ADSB_MODELS, 'ClickSwapMAV',
-  ...all3D.filter((k) => k !== keys3D.hud), HAZE, TRACKPAD, RIGHT_DRAG, STATS, QUALITY,
+  ...all3D.filter((k) => k !== keys3D.hud), FOG, HAZE, TRACKPAD, RIGHT_DRAG, STATS, QUALITY,
 ]
 /**
  * The one map's settings: TP's Map2DSettingsDialog.cs and what the tilted map takes of its Map3DSettingsDialog.cs.
@@ -65,6 +65,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
   const [access, setAccess] = useSetting('mapCache', 'ServerAndCache')
   const [shape, setShape] = useSetting<string>(MAP_SHAPE, SHAPE_DEFAULT)
   const [clouds, setClouds] = useCloudKind()
+  const [fog, setFog] = useFogKind(), [haze, setHaze] = useSetting(HAZE, HAZE_DEFAULT)
   const [time, setTime] = useSetting(TIME_OF_DAY, OFF as string), [hour, setHour] = useSetting(HOUR, HOUR_DEFAULT)
   const [wind] = useSetting('Weather_Wind', false), [windHeight, setWindHeight] = useSetting(WIND_HEIGHT, 'Auto')
   const [traffic, setTraffic] = useSetting('enableadsb', false)
@@ -125,7 +126,7 @@ export function MapSettings({ onClose }: { onClose(): void }) {
               <Button className="grow" variant="accent" onClick={() => { onClose(); showWindow('offline-maps') }}>Offline maps</Button>
             </div>
           </Group>
-          <Group title="Weather" info="Sends map locations to Open-Meteo and RainViewer (both non-commercial use only) and NASA or EUMETSAT. Clouds are from satellites, up to an hour old, and rain from radars, up to 45 minutes old, or a forecast where there are none. Decorative clouds are made up. Lightning is not measured. Wind is NOAA's forecast: on Auto it is higher the further out the map is.">
+          <Group title="Weather" info="Sends map locations to Open-Meteo and RainViewer (both non-commercial use only) and NASA or EUMETSAT. Clouds are from satellites, up to an hour old, and rain from radars, up to 45 minutes old, or a forecast where there are none. Realtime fog is a forecast. Decorative clouds and haze are made up. Lightning is not measured. Wind is NOAA's forecast: on Auto it is higher the further out the map is.">
             <div className="col">
               <div className="fx g12 wrap">
                 <Toggle label="Wind" setting="Weather_Wind" off />
@@ -142,7 +143,10 @@ export function MapSettings({ onClose }: { onClose(): void }) {
               </Line>
               <Under open={time === CUSTOM && !limited}><span className="mono">{`${String(Math.floor(hour)).padStart(2, '0')}:${hour % 1 ? '30' : '00'}`}</span><span className="grow fx"><Slider label="Hour of the day" value={hour} min={0} max={23.5} step={0.5} onChange={setHour} /></span></Under>
             </div>
-            <Amount label="Haze" setting={HAZE} first={HAZE_DEFAULT} min={0} max={100} step={10} decimals={0} unit="%" off={limited} />
+            <div className="col">
+              <Line label="Fog / haze" off={limited}><Select label="Fog / haze" onCard disabled={limited} value={limited ? FOG_DEFAULT : fog} onChange={setFog} width={182} options={[{ value: 'Decorative', label: 'Decorative' }, { value: 'Realtime', label: 'Realtime' }]} /></Line>
+              <Under open={fog !== 'Realtime' && !limited}><span>Amount:</span><NumberField onCard aria-label="Haze amount" value={haze} min={0} max={100} step={10} decimals={0} unit="%" width={110} steppers onChange={setHaze} /></Under>
+            </div>
           </Group>
         </div>
         <div className="col">
