@@ -94,10 +94,9 @@ function ElectronPage({ tool, title, unreachable, first, margin = '-16px -18px -
 /** A site in the room it is given, in the app: Help's guide. */
 export const SiteView = ({ tool, title }: { tool: WebTool; title: string }) => <ElectronPage tool={tool} title={title} margin="0" />
 const am32First = { tag: 'AM32 Configurator', text: 'Disconnect TitanGCS from the vehicle before using the AM32 configurator.' }
-export const Am32 = () => <WebToolPage tool="am32" title="AM32" first={am32First} />
-export const TitanLrs = () => <WebToolPage tool="titanlrs" title="TitanLRS" />
+export const Am32 = () => <WebToolPage tool="am32" title="AM32 Configurator" first={am32First} />
+export const TitanLrs = () => <WebToolPage tool="titanlrs" title="TitanLRS Flasher" />
 export const Backpack = () => (
-  <WebToolPage tool="backpack" title="Backpack" unreachable="This page is only useful when connected to MAVLink telemetry through an ExpressLRS or TitanLRS radio's backpack WiFi." />
+  <WebToolPage tool="backpack" title="LRS Backpack" unreachable="This page is only useful when connected to MAVLink telemetry through an ExpressLRS or TitanLRS radio's backpack WiFi." />
 )
 export const EdgeTx = () => <WebToolPage tool="edgetx" title="EdgeTX Buddy" />
-export const ArduPilot = () => <WebToolPage tool="ardupilot" title="ArduPilot Tools" />

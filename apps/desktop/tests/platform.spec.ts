@@ -27,7 +27,7 @@ test('a website is shown in a view of its own that can reach nothing of the app'
   try {
     const views = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.contentView.children.length), none = await views()
     await openSetup(page)
-    await page.getByRole('button', { name: 'TitanLRS' }).click()
+    await page.getByRole('button', { name: 'TitanLRS Flasher' }).click()
     const view = () => app.evaluate(({ BrowserWindow }) => {
       const v = BrowserWindow.getAllWindows()[0]!.contentView.children.at(-1) as Electron.WebContentsView | undefined
       return v && { visible: v.getVisible(), bounds: v.getBounds(), title: v.webContents.getTitle(), url: v.webContents.getURL() }
@@ -44,7 +44,7 @@ test('a website is shown in a view of its own that can reach nothing of the app'
     await inside('out.click()')
     await new Promise((r) => setTimeout(r, 300))
     expect((await view())!.url).toBe(url)
-    await page.getByRole('button', { name: 'Backpack' }).click()
+    await page.getByRole('button', { name: 'LRS Backpack' }).click()
     await expect(page.getByText('No answer from 127.0.0.1.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
     await shot(page, 'web-tools-unreachable')
@@ -60,7 +60,7 @@ test('a website is shown in a view of its own that can reach nothing of the app'
 test('each Web Tool opens its own site, and one that asks for a device is given only what is chosen', async ({ started }) => {
   await started.stop()
   const { launch } = await import('./app.ts')
-  const tools = { am32: 'AM32', titanlrs: 'TitanLRS', backpack: 'Backpack', edgetx: 'EdgeTX Buddy', ardupilot: 'ArduPilot Tools' }
+  const tools = { am32: 'AM32 Configurator', titanlrs: 'TitanLRS Flasher', backpack: 'LRS Backpack', edgetx: 'EdgeTX Buddy' }
   const { app, page, stop } = await launch(started.userData, '', { env: { TGCS_WEB_TOOLS: JSON.stringify(Object.fromEntries(Object.keys(tools).map((k) => [k, url + k]))) } })
   const front = <T>(code?: string) => app.evaluate(({ BrowserWindow }, c) => {
     const v = (BrowserWindow.getAllWindows()[0]!.contentView.children as Electron.WebContentsView[]).find((x) => x !== undefined && 'webContents' in x && x.getVisible() && x.webContents.getURL().startsWith('http'))
@@ -80,13 +80,8 @@ test('each Web Tool opens its own site, and one that asks for a device is given 
       await expect(page.getByRole('button', { name: 'Open in the browser' })).toHaveCount(0)
       await expect.poll(() => front<string>(), name).toBe(url + id)
     }
-    // pressed again, it is back at the list of its tools
-    await front("void (location.href = 'ardupilot/PIDReview')")
-    await expect.poll(() => front<string>()).toBe(url + 'ardupilot/PIDReview')
-    await page.getByRole('button', { name: 'ArduPilot Tools', exact: true }).click()
-    await expect.poll(() => front<string>()).toBe(url + 'ardupilot')
     // told no, the site gets nothing
-    for (const [name, kind] of [['TitanLRS', 'serial'], ['EdgeTX Buddy', 'usb']] as const) {
+    for (const [name, kind] of [['TitanLRS Flasher', 'serial'], ['EdgeTX Buddy', 'usb']] as const) {
       await page.getByRole('button', { name, exact: true }).click()
       await expect.poll(() => front<string>()).toBe(url + (kind === 'usb' ? 'edgetx' : 'titanlrs'))
       const asked = front<string>(`navigator.${kind}.${kind === 'usb' ? "requestDevice({ filters: [] })" : 'requestPort()'}.then(() => 'given', (e) => e.name)`)

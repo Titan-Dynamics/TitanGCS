@@ -93,7 +93,7 @@ test.describe('the Android app on a tablet', () => {
   test('has nothing that needs a serial port but the vehicle’s link', async ({ app: { page, url } }) => {
     await open(page, url)
     await offers(page, ['MAVLink Signing', 'Sik Radio', 'GCS ID'], [
-      'Install Firmware', 'RTK/GPS Inject', 'Bluetooth Setup', 'Antenna Tracker', 'AM32', 'DFU Mode', 'MAVLink Mirror', 'NMEA', 'Cursor on Target', 'microdrones', 'Follow Me', 'Moving Base', 'Reboot board on serial connect',
+      'Install Firmware', 'RTK/GPS Inject', 'Bluetooth Setup', 'Antenna Tracker', 'AM32 Configurator', 'DFU Mode', 'MAVLink Mirror', 'NMEA', 'Cursor on Target', 'microdrones', 'Follow Me', 'Moving Base', 'Reboot board on serial connect',
     ])
     await page.locator('.top .chip.conn').click()
     await expect(page.getByRole('button', { name: 'Add a Serial Port' })).toHaveCount(0)

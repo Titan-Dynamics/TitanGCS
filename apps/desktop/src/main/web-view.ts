@@ -132,7 +132,7 @@ export class WebViews {
     const site = new URL(urlOf(tool)).origin
     const kinds: readonly string[] = webTools[tool].devices
     const may = (permission: string, origin: string) => new URL(origin).origin === site
-      && (kinds.includes(permission) || permission === 'clipboard-sanitized-write' || permission === 'fullscreen' || (permission === 'fileSystem' && (tool === 'edgetx' || tool === 'ardupilot')))
+      && (kinds.includes(permission) || permission === 'clipboard-sanitized-write' || permission === 'fullscreen' || (permission === 'fileSystem' && tool === 'edgetx'))
     s.setPermissionRequestHandler((_c, permission, done, d) => done(may(permission, d.requestingUrl ?? 'null:')))
     s.setPermissionCheckHandler((_c, permission, origin) => origin !== '' && may(permission, origin))
     const ask = <T>(kind: Kind, first: T[], name: (d: T) => WebDevice, answer: (id: string) => void, added: (cb: (d: T, there: boolean) => void) => () => void) => {

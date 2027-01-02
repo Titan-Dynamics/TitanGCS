@@ -140,7 +140,7 @@ for (const theme of ['dark', 'light'] as const) {
 
     test.describe('a quad', () => {
       // nothing is asked of the real websites
-      test.use({ query: 'fake=1&flown=1', env: { TGCS_WEB_TOOLS: JSON.stringify({ am32: 'http://127.0.0.1:9/', titanlrs: 'http://127.0.0.1:9/', backpack: 'http://127.0.0.1:9/', edgetx: 'http://127.0.0.1:9/', ardupilot: 'http://127.0.0.1:9/' }) } })
+      test.use({ query: 'fake=1&flown=1', env: { TGCS_WEB_TOOLS: JSON.stringify({ am32: 'http://127.0.0.1:9/', titanlrs: 'http://127.0.0.1:9/', backpack: 'http://127.0.0.1:9/', edgetx: 'http://127.0.0.1:9/' }) } })
       test('FLY with each tab', async ({ started: { page } }) => {
         const errors = watch(page)
         await resize(page, 1440, 900)

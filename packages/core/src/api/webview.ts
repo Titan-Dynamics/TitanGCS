@@ -13,7 +13,6 @@ export const webTools = {
   titanlrs: { url: 'https://titan-dynamics.github.io/TitanLRS-Web-Flasher/', devices: ['serial', 'usb'] },
   backpack: { url: 'http://10.0.0.1/', devices: [] },
   edgetx: { url: 'https://buddy.edgetx.org/#/flash', devices: ['usb', 'hid'] },
-  ardupilot: { url: 'https://firmware.ardupilot.org/Tools/WebTools/', devices: ['serial', 'usb'] },
   'guide-ardupilot': { url: 'https://ardupilot.org/ardupilot/', devices: [] },
   'guide-plane': { url: 'https://ardupilot.org/plane/', devices: [] },
   'guide-copter': { url: 'https://ardupilot.org/copter/', devices: [] },
