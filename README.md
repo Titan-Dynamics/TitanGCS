@@ -129,6 +129,14 @@ missions, parameter files and logs.
 Seven themes, each dark and light: Titan Dynamics, Aviator, Recon, Glacier, Neon Dusk, Burnt Kermit and Dark Rouge. A theme
 is a folder with a JSON file: [write your own](docs/themes.md).
 
+### Swarm
+
+<img alt="FLY with 24 planes: the swarm's list, two of them in 3D, and the vehicles in Connection" src=".github/screenshots/swarm-fly.webp">
+
+- Tick the vehicles you want and set their mode, arm, disarm or send them home together, with a delay between them if you like.
+- **Formation** keeps the rest in their places beside a leader, and **Follow the Leader** sends them along its path.
+- Stacked orbits for planes and stacked loiters for copters, each at its own height.
+
 ### And
 
 - **Connections:** serial, TCP, UDP, WebSocket, Bluetooth LE and WinUSB, auto-connect, discovery on the network, MAVLink
