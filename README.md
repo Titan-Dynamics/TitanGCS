@@ -85,11 +85,26 @@ missions, parameter files and logs.
 - Every parameter with its description, range and default, with search, compare and favorites.
 - DroneCAN, RTK injection, SiK radios, TitanLRS, MAVFTP, and logs with graphs, FFT and automatic analysis.
 
+### Review your logs
+
+<img alt="The UAV Log Viewer: graphs of a flight, and the flight replayed in 3D" src=".github/screenshots/log-viewer.webp">
+
+<img alt="PID Review of a flight" src=".github/screenshots/pid-review.webp">
+
+<img alt="Filter Review, MAGFit, Hardware Report and Filter Tool" src=".github/screenshots/logs.webp">
+
+- Graph anything in a log and replay the flight in 3D, in the UAV Log Viewer.
+- Hardware Report, MAGFit, Filter Review, PID Review and Filter Tool, ported from [ArduPilot's web tools](https://github.com/ArduPilot/WebTools) and built into the app.
+- See what is fitted to the vehicle, calibrate its compasses from a flight, and try filters against the noise it flew with.
+- What you change is saved as a parameter file.
+
 ### Simulate
 
 <img alt="SITL: pick a vehicle and a place, and press Start" src=".github/screenshots/simulation.webp">
 
-<img alt="SITL: a swarm of five planes, and the camera of the first" src=".github/screenshots/swarm.webp">
+<img alt="SITL: what each of a swarm's planes prints, and the camera of the first" src=".github/screenshots/swarm.webp">
+
+<img width="42%" alt="The simulated camera in the rain, with the HUD over it" src=".github/screenshots/sim-rain.webp"> <img width="56%" alt="The simulated camera turning past the setting sun towards a mountain" src=".github/screenshots/sim-sunset.webp">
 
 - ArduPilot's own simulator built in: pick a vehicle and a place, press **Start**.
 - Wind, turbulence, speed, swarms, and a simulated TitanLRS link with range and fading.
@@ -191,6 +206,7 @@ with your version filled in.
   [Mission Planner](https://github.com/ArduPilot/MissionPlanner), which this is built on, and
   [ArduPilot](https://ardupilot.org), whose [firmware](https://firmware.ardupilot.org/), simulator and
   [terrain heights](https://terrain.ardupilot.org/) (SRTM) it uses
+- Log reviews: [ArduPilot WebTools](https://github.com/ArduPilot/WebTools)
 - Motor diagrams: [ArduPilot documentation](https://ardupilot.org/copter/docs/connect-escs-and-motors.html) (CC BY-SA 3.0)
 - Terrain heights on the map: [Mapzen's terrain tiles](https://registry.opendata.aws/terrain-tiles/) on AWS
 - Live traffic: [adsb.fi](https://adsb.fi) open data, for personal, non-commercial use
