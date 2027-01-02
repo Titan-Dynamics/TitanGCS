@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { AppInfo } from '@tgcs/core/api/desktop.ts'
 import { Button, Card, Checkbox, IconButton, LinkButton, showError, showMessage, Tag } from '../components/index.ts'
 import { checkForUpdate, devUpdates, update, useUpdate } from '../shell/platform.tsx'
-import { desktop, useSetting } from '../stores/index.ts'
+import { desktop, readSetting, useSetting } from '../stores/index.ts'
 import { useSelectedVehicle } from '../stores/vehicles.ts'
 import { problemUrl, repository } from './links.ts'
 
@@ -26,11 +26,17 @@ export function UpdatesCard() {
   const info = useAppInfo(), report = useReport()
   const [dev, setDev] = useSetting('beta_updates', devUpdates)
   const [atStart, setAtStart] = useSetting('update_at_start', true)
-  const { check, checking } = useUpdate()
+  const last = useUpdate(), check = last.dev === dev ? last.check : undefined
   const offered = check?.offered
-  const look = () => void checkForUpdate().then((c) => { if (!c?.offered) void showMessage('Updates', `No update found.\n${c?.running ?? ''}`) }, (e: unknown) => showError('Updates', e))
+  const [checking, setChecking] = useState(false)
+  const look = () => {
+    setChecking(true)
+    void checkForUpdate().finally(() => setChecking(false)).then((c) => { if (!c.offered) void showMessage('Updates', `No update found.\n${c.running}`) }, (e: unknown) => showError('Updates', e))
+  }
+  // as the card opens, and for the other kind once that is chosen; without an answer it says only what runs
+  useEffect(() => { if (!readSetting('offline', false)) checkForUpdate().catch(() => undefined) }, [dev])
   return (
-    <Card title={<span className="fx g8">Updates{info && <Tag>{`Running ${info.version}`}</Tag>}</span>} end={<IconButton icon="github" iconSize={18} label="GitHub" onClick={() => openPage(repository)} />}>
+    <Card title={<span className="fx g8">Updates{info && (check?.latest ? <Tag tone="accent">{`Running latest, ${info.version}`}</Tag> : <Tag>{`Running ${info.version}`}</Tag>)}{offered && <Tag tone="accent">{`Latest ${offered.version}`}</Tag>}</span>} end={<IconButton icon="github" iconSize={18} label="GitHub" onClick={() => openPage(repository)} />}>
       {offered && (
         <div className="col g6" role="status">
           <span className="bb">{offered.dev ? 'A new dev build is available' : `TitanGCS ${offered.version} is available`}</span>

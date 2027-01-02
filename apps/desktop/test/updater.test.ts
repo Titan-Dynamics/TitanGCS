@@ -63,7 +63,7 @@ describe('the updater (TP Update.cs)', () => {
   })
   it('offers a newer release with its latest changes', async () => {
     release('latest/download', '0.3.0', {}, 'Titan Planner\n* One (1111111)\n* Two (2222222)\n')
-    expect(await updater().check(false)).toEqual({ running: 'Running 0.2.0. The latest release is 0.3.0.', offered: { version: '0.3.0', dev: false, changes: ['Two', 'One'], page: `${address}/latest` } })
+    expect(await updater().check(false)).toEqual({ running: 'Running 0.2.0. The latest release is 0.3.0.', latest: false, offered: { version: '0.3.0', dev: false, changes: ['Two', 'One'], page: `${address}/latest` } })
   })
   it('follows the development builds or the releases, never both', async () => {
     release('latest/download', '0.5.0.101')
@@ -79,6 +79,16 @@ describe('the updater (TP Update.cs)', () => {
     expect(await offered('0.5.0.100', true)).toMatchObject({ version: '0.5.0.102', dev: true })
     served.delete('/releases/download/development-build/version.txt')
     expect(await offered('0.5.0.100', true)).toBeUndefined()
+  })
+  it('says that the latest runs only where it knows that', async () => {
+    release('latest/download', '0.5.0.101')
+    release('download/development-build', '0.5.0.105')
+    const latest = async (version: string, dev: boolean) => (await updater({ version }).check(dev)).latest
+    expect(await latest('0.5.0.101', false)).toBe(true)
+    expect(await latest('0.5.0.101', true)).toBe(false)
+    expect(await latest('0.5.0.105', true)).toBe(true)
+    served.delete('/releases/download/development-build/version.txt')
+    expect(await latest('0.5.0.105', true)).toBe(false)
   })
   it('says so when the host answers something else', async () => {
     release('latest/download', '<html>sign in</html>')

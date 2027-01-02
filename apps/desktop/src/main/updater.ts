@@ -96,13 +96,13 @@ export class Updater {
     const running = `Running ${isDev ? 'development build ' : ''}${version}. ${isDev ? 'Newer than the latest release.' : behind ? `The latest release is ${release}.` : 'This is the latest release.'}`
     if (offered === undefined) {
       this.#offer = undefined
-      return { running }
+      return { running, latest: newest !== undefined }
     }
     this.#pick = undefined
     if (this.#offer?.version !== offered) this.#ready = undefined
     this.#offer = { base, version: offered }
     const changes = parseChangeLog(await this.#text(`${base}/ChangeLog.txt`).catch(() => ''), 5)
-    return { running, offered: { version: offered, dev, changes, page: dev ? `${address}/tag/development-build` : `${address}/latest` } }
+    return { running, latest: false, offered: { version: offered, dev, changes, page: dev ? `${address}/tag/development-build` : `${address}/latest` } }
   }
 
   async #choose(): Promise<{ name: string; sum: string; code: boolean }> {

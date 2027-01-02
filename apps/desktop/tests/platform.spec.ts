@@ -135,6 +135,7 @@ test.describe('updates', () => {
     await go(page, 'SETTINGS')
     await page.getByRole('button', { name: 'Check for Updates' }).click()
     await expect(page.getByText('TitanGCS 99.0.0 is available')).toBeVisible()
+    await expect(page.getByText('Latest 99.0.0', { exact: true })).toBeVisible()
     await expect(page.getByRole('listitem').filter({ hasText: /^(Newer|Older)$/ })).toHaveText(['Newer', 'Older'])
     await shot(page, 'update')
     await page.getByRole('button', { name: 'Update', exact: true }).click()

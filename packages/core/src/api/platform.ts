@@ -4,6 +4,8 @@ import { method } from '../rpc/index.ts'
 export interface UpdateCheck {
   /** "Running 0.2.0. This is the latest release." */
   running: string
+  /** nothing newer is out, of the kind that was asked for; false as well when that is not known */
+  latest: boolean
   /** one that can be had */
   offered?: { version: string; dev: boolean; changes: string[]; page: string } | undefined
 }

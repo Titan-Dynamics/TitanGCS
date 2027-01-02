@@ -15,17 +15,18 @@ declare const TGCS_CHANNEL: string | undefined
 /** "Dev (Beta) updates" as long as nobody chose: a development build goes on with development builds, a release with releases. */
 export const devUpdates = typeof TGCS_CHANNEL === 'string' && TGCS_CHANNEL !== 'release'
 
-/** What the last check said: shown by the Updates card. */
-export const useUpdate = create<{ check?: UpdateCheck | undefined; checking: boolean }>(() => ({ checking: false }))
-export async function checkForUpdate(): Promise<UpdateCheck | undefined> {
-  useUpdate.setState({ checking: true })
-  try {
-    const check = await desktop.call('update.check', { dev: readSetting('beta_updates', devUpdates) })
-    useUpdate.setState({ check })
+/** What the last check said, and whether it was for Dev updates: shown by the Updates card. */
+export const useUpdate = create<{ check?: UpdateCheck | undefined; dev?: boolean }>(() => ({}))
+let before: Promise<unknown> = Promise.resolve()
+/** One after the other: what the last one offers is what main downloads. */
+export function checkForUpdate(): Promise<UpdateCheck> {
+  const look = before.then(async () => {
+    const dev = readSetting('beta_updates', devUpdates), check = await desktop.call('update.check', { dev })
+    useUpdate.setState({ check, dev })
     return check
-  } finally {
-    useUpdate.setState({ checking: false })
-  }
+  })
+  before = look.catch(() => undefined)
+  return look
 }
 export async function update(): Promise<void> {
   const offered = useUpdate.getState().check?.offered
