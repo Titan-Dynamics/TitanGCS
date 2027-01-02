@@ -146,7 +146,8 @@ export default function Sitl() {
       {text && (
         <div className="sitl-printed">
           {printed.map((p) => (
-            <div key={`${status.run} ${p.vehicle}`} className="pn">
+            // its name selects it too
+            <div key={`${status.run} ${p.vehicle}`} className="pn" onClick={(e) => e.currentTarget.querySelector<HTMLElement>('.sitl-terminal')?.focus({ preventScroll: true })}>
               {p.vehicle > 0 && <div className="ph"><span className="ttl el">{nameOf(p.vehicle)}</span></div>}
               <Terminal printed={p} label={nameOf(p.vehicle)} />
             </div>

@@ -23,6 +23,8 @@ export const Terminal = memo(function Terminal({ printed, label }: { printed: Pr
         // out of sight it has no height, and says nothing about where the person left it
         if (el.clientHeight > 0) atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8
       }}
+      // its scroll bars come with it, and take some of its height
+      onFocus={({ currentTarget: el }) => { if (atEnd.current) el.scrollTop = el.scrollHeight }}
       onKeyDown={(e) => {
         if (e.key.toLowerCase() !== 'a' || !(e.ctrlKey || e.metaKey)) return
         e.preventDefault()
