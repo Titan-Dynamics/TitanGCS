@@ -51,7 +51,7 @@ test('locations are kept, chosen and removed, and a swarm has its count and spac
   await screen.getByRole('button', { name: 'Remove' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click()
   await expect(location).toHaveText('Apollo XI Field')
-  await expect(screen.getByRole('spinbutton', { name: 'Count' })).toHaveValue('10')
+  await expect(screen.getByRole('spinbutton', { name: 'Count' })).toHaveValue('4')
   await expect(screen.getByRole('spinbutton', { name: 'Spacing' })).toHaveValue('10')
   await expect(screen.getByRole('checkbox', { name: 'Logging' })).toBeChecked()
   await expect(screen.getByRole('checkbox', { name: 'Radio link on' })).toBeChecked()

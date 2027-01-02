@@ -78,7 +78,7 @@ export default function Sitl() {
   // TP's swarm is a count over 1, which starts at 1 each time (SITL.Layout.cs SwarmCard). By the maintainer a tick has it on, off
   // until it is ticked and kept as the camera's and the radio's are, and it is of two at least
   const [several, setSeveral] = useSetting('SITL_Swarm', false)
-  const [count, setCount] = useState(10), [spacing, setSpacing] = useSetting('SITL_SwarmSpacing', 10)
+  const [count, setCount] = useState(4), [spacing, setSpacing] = useSetting('SITL_SwarmSpacing', 10)
   const [oneLink, setOneLink] = useSetting('SITL_SwarmOneLink', true)
   // whether Start starts a swarm, and all of it on one link, which a rover's can't be: TP Swarm, OneLink
   const swarm = tile.swarm === true && several, one = oneLink && tile.vehicle !== 'rover'
